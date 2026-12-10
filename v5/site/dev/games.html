@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dev · 互动玩法</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, sans-serif; background: #1b1d21; color: #ddd; }
+  #bar { position: fixed; left: 0; right: 0; top: 0; height: 40px; display: flex; gap: 6px; align-items: center; padding: 0 8px; background: #22252b; z-index: 2; overflow-x: auto; white-space: nowrap; }
+  #bar button, #bar select { height: 28px; padding: 0 9px; border-radius: 5px; border: 1px solid #444a53; background: #2c3038; color: #eee; cursor: pointer; }
+  #bar button:hover { background: #363b45; }
+  #bar .sep { width: 1px; height: 22px; background: #444a53; margin: 0 4px; }
+  #log { position: fixed; right: 8px; bottom: 8px; max-width: 420px; max-height: 40vh; overflow: auto; background: rgba(0,0,0,.75); padding: 6px 8px; border-radius: 6px; font: 11px/1.45 ui-monospace, monospace; z-index: 3; pointer-events: none; }
+  iframe { position: fixed; left: 0; top: 40px; width: 100%; height: calc(100% - 40px); border: 0; background: #f4f5f7; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <b>互动玩法</b>
+  <button data-g="muto">木头人</button>
+  <button data-g="diff">找不同</button>
+  <button data-g="hanky">丢手绢</button>
+  <button data-g="focus">专注力</button>
+  <button data-g="bixian">请笔仙</button>
+  <button id="stop">停</button>
+  <span class="sep"></span>
+  <button id="fshow">火：显示</button>
+  <button id="fout">灭一把</button>
+  <button id="freset">火=3</button>
+  <span class="sep"></span>
+  <select id="stage"><option value="">跳段…</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+  <button id="safe">安全模式</button>
+  <select id="strip"><option value="">拆模块…</option><option value="stage">没有舞台</option><option value="audio">没有声音</option><option value="ui">没有 live/superchat</option><option value="chat">没有弹幕引擎</option></select>
+  <button id="fresh">清存档重开</button>
+</div>
+<div id="log"></div>
+<iframe id="f" src="../index.html"></iframe>
+<script>
+// 真站点放在 iframe 里，这里只负责把 js/games/games.js 塞进去、触发各个玩法。
+const f = document.getElementById('f');
+const logEl = document.getElementById('log');
+const log = (...a) => { const d = document.createElement('div'); d.textContent = a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); logEl.prepend(d); while (logEl.children.length > 40) logEl.lastChild.remove(); };
+const W = () => f.contentWindow;
+function inject() {
+  const w = W(); if (!w || !w.document) return;
+  if (w.WW && w.WW.games) return;
+  const s = w.document.createElement('script'); s.src = '../js/games/games.js?dev=' + Date.now();
+  s.onload = () => {
+    log('games.js loaded');
+    for (const e of ['games:start', 'games:end', 'games:round', 'games:flame', 'games:flamesOut']) w.WW.bus?.on(e, (p) => log(e, p || {}));
+  };
+  w.document.body.append(s);
+}
+f.addEventListener('load', () => { const t = setInterval(() => { if (W().WW && W().WW.director) { clearInterval(t); inject(); } }, 300); });
+document.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', async () => {
+  inject();
+  const w = W(); const k = b.dataset.g;
+  log('start', k);
+  const r = await w.WW.games.start(k, { force: true });
+  log('result', k, r);
+}));
+document.getElementById('stop').onclick = () => W().WW.games?.stop();
+document.getElementById('fshow').onclick = () => W().WW.games?.flames.show();
+document.getElementById('fout').onclick = () => log('flames', W().WW.games?.flames.out('dev'));
+document.getElementById('freset').onclick = () => W().WW.games?.flames.set(3);
+document.getElementById('stage').onchange = (e) => { if (e.target.value) W().WW.director?.enter(+e.target.value); e.target.value = ''; };
+document.getElementById('safe').onclick = () => { const w = W(); const on = !w.WW.safeMode; w.WW.ui?.live?.safeMode?.(on); log('safe', on); };
+document.getElementById('strip').onchange = (e) => {
+  const w = W(), v = e.target.value; e.target.value = '';
+  if (v === 'stage') w.WW.stage = null;
+  if (v === 'audio') w.WW.audio = undefined;
+  if (v === 'ui') { if (w.WW.ui.live) w.WW.ui.live.caption = undefined; if (w.WW.ui.chat) w.WW.ui.chat.superchat = undefined; }
+  if (v === 'chat') w.WW.chat = undefined;
+  log('removed', v);
+};
+document.getElementById('fresh').onclick = () => { try { W().localStorage.clear(); } catch (e) { /* */ } f.src = '../index.html?' + Date.now(); };
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>选片</title>
+<style>
+  :root { --bg:#16171a; --row:#1e2024; --sel:#2b3340; --fg:#d9dbe0; --dim:#8a8f99; --keep:#5fbf7a; --rej:#6b6f78; --maybe:#e0b050; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:#101114; padding:10px 16px; border-bottom:1px solid #2a2c31; }
+  .tabs button { background:none; border:1px solid #33363c; color:var(--fg); padding:4px 12px; margin-right:6px; border-radius:4px; cursor:pointer; }
+  .tabs button.on { background:#2b3340; border-color:#4a5a73; }
+  .help { color:var(--dim); font-size:12px; margin-top:6px; }
+  .bar { height:3px; background:#2a2c31; margin-top:8px; position:relative; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; background:#7aa2d8; width:0; }
+  main { padding:8px 16px 80px; }
+  h2 { font-size:15px; margin:22px 0 6px; color:#b8c4d6; }
+  h2 small { color:var(--dim); font-weight:normal; margin-left:8px; }
+  .row { display:grid; grid-template-columns: 28px 1fr 70px 70px; gap:10px; align-items:center; padding:7px 10px; background:var(--row);
+         margin:3px 0; border-radius:4px; cursor:pointer; border-left:3px solid transparent; }
+  .row.sel { background:var(--sel); }
+  .row.keep { border-left-color:var(--keep); } .row.keep .st { color:var(--keep); }
+  .row.reject { opacity:.45; } .row.reject .st { color:var(--rej); }
+  .row.maybe { border-left-color:var(--maybe); } .row.maybe .st { color:var(--maybe); }
+  .row .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .s { color:var(--dim); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .n { color:#9a8f7a; font-size:12px; }
+  .row .d, .row .st { color:var(--dim); font-size:12px; text-align:right; }
+  .play { width:22px; height:22px; border-radius:50%; border:1px solid #556; display:flex; align-items:center; justify-content:center; font-size:10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
+  .card { background:var(--row); border-radius:4px; padding:6px; cursor:pointer; border:2px solid transparent; }
+  .card.sel { border-color:#7aa2d8; } .card.keep { border-color:var(--keep); } .card.reject { opacity:.35; } .card.maybe { border-color:var(--maybe); }
+  .card img { width:100%; display:block; border-radius:2px; }
+  .card .s { color:var(--dim); font-size:11px; height:3em; overflow:hidden; }
+  #big { position:fixed; inset:0; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; z-index:9; }
+  #big img { max-width:96vw; max-height:94vh; }
+  .count { color:var(--dim); font-size:12px; margin-left:10px; }
+  a { color:#7aa2d8; }
+</style></head><body>
+<header>
+  <div class="tabs" id="tabs"></div>
+  <div class="help">↑↓ 选择 · 空格 播放/暂停 · ←→ 快退/快进 5 秒 · <b>1</b> 留 · <b>2</b> 扔 · <b>3</b> 待定 · 0 清除 · 回车 看大图 · 每次改动自动保存<span class="count" id="count"></span></div>
+  <div class="bar"><i id="prog"></i></div>
+</header>
+<main id="main"></main>
+<div id="big"><img id="bigimg"></div>
+<audio id="au" preload="none"></audio>
+<script>
+const $ = s => document.querySelector(s);
+const au = $('#au');
+let deck = null, items = [], picks = {}, sel = 0;
+const MARK = {keep: '留', reject: '扔', maybe: '待定'};
+
+async function loadDecks() {
+  const ds = await (await fetch('/api/decks')).json();
+  $('#tabs').innerHTML = '';
+  for (const d of ds) {
+    const b = document.createElement('button');
+    b.textContent = `${d.name} (${d.count})`; b.dataset.id = d.id;
+    b.onclick = () => openDeck(d.id);
+    $('#tabs').appendChild(b);
+  }
+  const want = location.hash.slice(1) || (ds.find(d => d.count) || ds[0]).id;
+  openDeck(want);
+}
+
+async function openDeck(id) {
+  deck = id; location.hash = id; au.pause();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  const r = await (await fetch('/api/deck/' + id)).json();
+  items = r.items; picks = r.picks || {}; sel = 0;
+  render();
+}
+
+function render() {
+  const main = $('#main'); main.innerHTML = '';
+  let group = null, box = null;
+  items.forEach((it, i) => {
+    if (it.group !== group) {
+      group = it.group;
+      const n = items.filter(x => x.group === group);
+      const k = n.filter(x => picks[x.id] === 'keep').length;
+      const h = document.createElement('h2'); h.innerHTML = `${esc(group)}<small>${n.length} 个 · 留 ${k}</small>`;
+      main.appendChild(h);
+      box = document.createElement('div'); if (it.kind === 'image') box.className = 'grid';
+      main.appendChild(box);
+    }
+    const st = picks[it.id] || '';
+    let el;
+    if (it.kind === 'image') {
+      el = document.createElement('div'); el.className = 'card ' + st;
+      el.innerHTML = `<img loading="lazy" src="${it.url}"><div class="t">${esc(it.title)} <b>${MARK[st] || ''}</b></div><div class="s">${esc(it.sub || '')}</div>`;
+    } else {
+      el = document.createElement('div'); el.className = 'row ' + st;
+      const page = it.page ? ` · <a href="${it.page}" target="_blank" rel="noopener">来源</a>` : '';
+      el.innerHTML = `<div class="play">▶</div><div><div class="t">${esc(it.title)}</div><div class="s">${esc(it.sub || '')}${page}</div>` +
+        (it.note ? `<div class="n">${esc(it.note).slice(0, 200)}</div>` : '') +
+        `</div><div class="d">${it.dur ? fmt(it.dur) : ''}</div><div class="st">${MARK[st] || ''}</div>`;
+    }
+    el.dataset.i = i;
+    el.onclick = e => { if (e.target.tagName === 'A') return; select(i, true); };
+    box.appendChild(el);
+  });
+  const c = Object.values(picks);
+  $('#count').textContent = ` · 共 ${items.length} · 留 ${c.filter(x => x === 'keep').length} · 待定 ${c.filter(x => x === 'maybe').length} · 扔 ${c.filter(x => x === 'reject').length}`;
+  highlight();
+}
+
+function highlight() {
+  document.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('sel', +el.dataset.i === sel));
+  const el = document.querySelector(`[data-i="${sel}"]`);
+  if (el) el.scrollIntoView({block: 'nearest'});
+}
+
+function select(i, play) {
+  sel = Math.max(0, Math.min(items.length - 1, i)); highlight();
+  const it = items[sel];
+  if (it && it.kind === 'audio' && play) { au.src = it.url; au.volume = levelFor(it); au.play(); }
+}
+
+async function mark(v) {
+  const it = items[sel]; if (!it) return;
+  if (v) picks[it.id] = v; else delete picks[it.id];
+  await fetch('/api/picks/' + deck, {method: 'POST', body: JSON.stringify(picks)});
+  const keep = sel; render(); select(Math.min(items.length - 1, keep + 1), items[keep].kind === 'audio');
+}
+
+document.addEventListener('keydown', e => {
+  if ($('#big').style.display === 'flex') { $('#big').style.display = 'none'; e.preventDefault(); return; }
+  const it = items[sel];
+  if (e.key === 'ArrowDown' || e.key === 'j') { select(sel + 1, true); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' || e.key === 'k') { select(sel - 1, true); e.preventDefault(); }
+  else if (e.key === ' ') { if (it && it.kind === 'audio') { if (au.src.endsWith(it.url) && !au.paused) au.pause(); else { if (!au.src.endsWith(it.url)) { au.src = it.url; au.volume = levelFor(it); } au.play(); } } e.preventDefault(); }
+  else if (e.key === 'ArrowRight') { au.currentTime += 5; e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { au.currentTime = Math.max(0, au.currentTime - 5); e.preventDefault(); }
+  else if (e.key === '1') mark('keep');
+  else if (e.key === '2') mark('reject');
+  else if (e.key === '3') mark('maybe');
+  else if (e.key === '0') mark(null);
+  else if (e.key === 'Enter' && it && it.kind === 'image') { $('#bigimg').src = it.url; $('#big').style.display = 'flex'; }
+});
+$('#big').onclick = () => $('#big').style.display = 'none';
+au.ontimeupdate = () => { $('#prog').style.width = (au.duration ? au.currentTime / au.duration * 100 : 0) + '%'; };
+// level-match found tracks to the -18 LUFS of our renders, so louder files don't win by loudness alone
+function levelFor(it) { return (typeof it.lufs === 'number') ? Math.min(1, Math.pow(10, (-18 - it.lufs) / 20)) : 1; }
+function fmt(s) { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+loadDecks();
+</script></body></html>

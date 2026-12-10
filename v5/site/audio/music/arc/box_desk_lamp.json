@@ -1,0 +1,11 @@
+{
+ "song": "desk_lamp",
+ "title": "台灯",
+ "tempo": 0.88,
+ "cents": -40,
+ "notes_kept": 61,
+ "notes_total": 101,
+ "duration_s": 131.4,
+ "engine": "tools/music/lofi.py (compose + render_stem, GeneralUser GS music box)",
+ "script": "art/v5/audio/v5_audio_agent/musicbox_build.py"
+}

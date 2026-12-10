@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script>
+  // ?frame：这一页不显示测试台，而是把 ../index.html 原样读进来，加上演示数据（js/ui/placeholder.js）再写出来。
+  // 正式的 index.html 不加载 placeholder.js；演示和测试都走这里：dev/ui-test.html?frame&demo 或 ?frame&bench。
+  window.WW_FRAME = new URLSearchParams(location.search).has('frame');
+  if (window.WW_FRAME) {
+    document.documentElement.style.background = '#f6f0e6';
+    fetch('../index.html', { cache: 'no-cache' }).then((r) => r.text()).then((h) => {
+      h = h.replace('<head>', '<head>\n<base href="../">\n<script>document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[href^=\'#\']"); if (a) { e.preventDefault(); location.hash = a.getAttribute("href"); } }, true);<\/script>');
+      h = h.replace('<script type="module" src="./js/main.js">', '<script src="./js/ui/placeholder.js"><\/script>\n<script type="module" src="./js/main.js">');
+      document.open(); document.write(h); document.close();
+    });
+  }
+</script>
+<title>UI 测试台</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 12.5px/1.45 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; color: #2b2420; background: #ece6dc; }
+  body { display: grid; grid-template-columns: 340px 1fr; }
+  aside { height: 100vh; overflow: auto; padding: 10px 12px 40px; border-right: 1px solid #d8cdbd; background: #f7f3ec; }
+  h1 { font-size: 14px; margin: 2px 0 8px; }
+  h2 { font-size: 12px; margin: 12px 0 5px; color: #8a6a52; text-transform: uppercase; letter-spacing: .04em; }
+  .g { display: flex; flex-wrap: wrap; gap: 4px; }
+  button { font: inherit; padding: 3px 7px; border: 1px solid #cdbda6; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: #fbefe3; border-color: #c0643c; }
+  select, input { font: inherit; padding: 2px 4px; }
+  #log { margin-top: 10px; height: 230px; overflow: auto; padding: 6px; border: 1px solid #d8cdbd; border-radius: 6px; background: #1f1a16; color: #e9dccb; font: 11px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  #log b { color: #f2c46d; font-weight: 400; }
+  main { position: relative; }
+  iframe { width: 100%; height: 100vh; border: 0; display: block; background: #fff; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>WW.ui 测试台 <small style="color:#999;font-weight:400">每个按钮调一个接口</small></h1>
+  <div class="row"><label>视口 <select id="vp"><option value="100%">铺满</option><option value="1440">1440</option><option value="1280">1280</option><option value="390">390（手机）</option></select></label>
+    <button data-x="location.reload()">重载</button></div>
+  <div class="row"><label>页面 <select id="mode"><option value="ui-test.html?frame&amp;demo">演示数据（导演关）</option><option value="ui-test.html?frame&amp;bench">空页面（导演关）</option><option value="../index.html">真的（导演开）</option></select></label></div>
+
+  <h2>数据</h2>
+  <div class="g">
+    <button data-u="WW.uiDemo.fill()">填演示数据</button>
+    <button data-u="WW.uiDemo.wire()">接上演示事件</button>
+    <button data-u="WW.uiDemo.stopTrickle()">停弹幕流</button>
+  </div>
+
+  <h2>画面叠加层 live.*</h2>
+  <div class="g">
+    <button data-u="ui.live.setBadge({day: 1031, start: Date.now() - 6432000})">setBadge</button>
+    <button data-u="ui.live.setCount(5)">setCount(5)</button>
+    <button data-u="ui.live.setCount(5 + Math.floor(Math.random()*40))">setCount(随机)</button>
+    <button data-u="ui.live.setPomodoro({mode:'focus', endsAt: Date.now() + 1122000})">番茄 专注</button>
+    <button data-u="ui.live.setPomodoro({mode:'break', endsAt: Date.now() + 250000})">番茄 休息</button>
+    <button data-u="ui.live.setPomodoro({mode:'focus', endsAt: Date.now() + 4000})">番茄 4 秒后结束</button>
+    <button data-u="ui.live.setMic(false)">麦 关</button>
+    <button data-u="ui.live.setMic(true)">麦 开</button>
+    <button data-u="ui.live.setSticky([{text:'背单词 50 个',checked:false},{text:'刷两套题',checked:false},{text:'等你来',checked:false}])">便利贴</button>
+    <button data-u="ui.live.setSticky([{text:'背单词 50 个',checked:false},{text:'刷两套题',checked:false},{text:'等你来',checked:true}])">☑ 等你来</button>
+    <button data-u="ui.live.setSticky([{text:'背单词 50 个',checked:false},{text:'刷两套题',checked:false},{text:'等你来',checked:true},{text:'今天雨好大 你那边也在下吗',checked:null}])">+ 一行原话</button>
+    <button data-u="ui.live.setSticky(null)">便利贴 隐藏</button>
+    <button data-u="ui.live.setMusic({title:'下雨的周二', idx:3, total:8})">音乐</button>
+    <button data-u="ui.live.setMusic({title:'下雨的周二', idx:3, total:8, loop:true})">音乐 循环</button>
+    <button data-u="ui.live.setMusic({title:'雨声 · 白噪音'})">白噪音</button>
+    <button data-u="ui.live.setMusic({ended:true})">播放列表已结束</button>
+    <button data-u="ui.live.trackingLost(true)">追踪丢失</button>
+    <button data-u="ui.live.trackingLost(false)">追踪恢复</button>
+    <button data-u="ui.live.setLatency('延迟 0.0s')">延迟 0.0s</button>
+    <button data-u="ui.live.setLatency('延迟 -2.3s')">延迟 -2.3s</button>
+    <button data-u="ui.live.setLatency(null)">延迟 自动</button>
+    <button data-u="ui.live.paused(true)">paused(true)</button>
+    <button data-u="ui.live.paused(false)">paused(false)</button>
+    <button data-u="ui.live.banner.show({text:'她开播的时候提醒你一下', ok:'开启提醒', no:'以后再说'})">banner.show</button>
+    <button data-u="ui.live.banner.hide()">banner.hide</button>
+    <button data-u="log('banner.rect', ui.live.banner.rect())">banner.rect</button>
+    <button data-u="ui.live.cover('none')">cover none</button>
+    <button data-u="ui.live.setCoverImage('realcam', ui._.asset('img/real/realcam.jpg')); ui.live.cover('realcam')">cover realcam</button>
+    <button data-u="ui.live.cover('endcard')">cover endcard</button>
+    <button data-u="ui.live.cover('offline')">cover offline</button>
+    <button data-u="ui.live.endcard.show({durText:'3 小时 59 分', next:'晚风吹'})">endcard.show</button>
+    <button data-u="ui.live.soundChip(true)">soundChip on</button>
+    <button data-u="ui.live.soundChip(false)">soundChip off</button>
+    <button data-u="ui.live.loading(0.3)">loading 30%</button>
+    <button data-u="ui.live.loading(false)">loading 收起</button>
+    <button data-u="ui.live.controls.show()">controls.show</button>
+    <button data-u="log('controls', ui.live.controls.state())">controls.state</button>
+  </div>
+
+  <h2>弹幕 chat.*</h2>
+  <div class="g">
+    <button data-u="last = ui.chat.push({user:'芝士焗饭', text:'主播今天在写啥w', color:'#d9822b', avatar:'zhishi', badge:'雾里 Lv.5'})">viewer</button>
+    <button data-u="last = ui.chat.push({user:'雾雾', kind:'her', text:'数学 第 3 套（小声）'})">her</button>
+    <button data-u="ui.chat.setSelf({name:'晚风吹', avatar:'cat'}); last = ui.chat.push({user:'晚风吹', kind:'self', self:true, text:'大家晚上好'})">self</button>
+    <button data-u="last = ui.chat.push({user:'雾雾', kind:'her', text:'@晚风吹 欢迎～'})">@我</button>
+    <button data-u="last = ui.chat.push({kind:'system', text:'一位新观众进入了直播间'})">system</button>
+    <button data-u="last = ui.chat.push({kind:'qbox', user:'雾雾', text:'你平时用什么笔'})">qbox</button>
+    <button data-u="last = ui.chat.push({kind:'gift', user:'小满', gift:'热可可', count:1, badge:'雾里 Lv.3'})">gift</button>
+    <button data-u="last = ui.chat.push({kind:'recall', user:'芝士焗饭'})">recall</button>
+    <button data-u="last = ui.chat.push({user:'小满', kind:'deleted', color:'#5f9a4c', avatar:'xiaoman'})">deleted</button>
+    <button data-u="last = ui.chat.push({user:'小满', text:'她是不是——', color:'#5f9a4c', avatar:'xiaoman', badge:'雾里 Lv.3'}); setTimeout(()=>ui.chat.replace(last,{kind:'deleted'}),1500)">半句→删除</button>
+    <button data-u="ui.chat.replace(last, {kind:'recall'})">replace(最后)→撤回</button>
+    <button data-u="ui.chat.remove(last)">remove(最后)</button>
+    <button data-u="ui.chat.push({user:'小满', text:'[比心] [加油]', color:'#5f9a4c', avatar:'xiaoman'})">表情</button>
+    <button data-u="for(let i=0;i<50;i++) ui.chat.push({user:['夜航','小满','27'][i%3], text:'第 '+i+' 条 一二三四五六七八九十'.repeat(1+(i%3))}, {quiet:true})">push 50</button>
+    <button data-u="burst(500)">push 500 + 测帧率</button>
+    <button data-u="ui.chat.prependHistory([{user:'南风', text:'晚上好', day:1019, time:'22:10', label:'陪你自习 · 第 1,019 天'},{user:'南风', text:'？', day:1019, time:'23:58'}])">prependHistory</button>
+    <button data-u="ui.chat.loadHistory()">loadHistory（演示数据）</button>
+    <button data-u="ui.chat.typing(true, '雾雾')">typing on</button>
+    <button data-u="ui.chat.typing(false)">typing off</button>
+    <button data-u="ui.chat.notice('发言太快了，休息一下吧')">notice</button>
+    <button data-u="ui.chat.setInput({enabled:false, placeholder:'直播已结束'})">输入框 禁用</button>
+    <button data-u="ui.chat.setInput({enabled:true, placeholder:'说点什么吧'})">输入框 恢复</button>
+    <button data-u="ui.chat.setMark(true)">干血印 on</button>
+    <button data-u="ui.chat.setMark(false)">干血印 off</button>
+    <button data-u="ui.chat.gifts.add(1)">+1 杯热可可</button>
+    <button data-u="ui.chat.setOptions(['好', '再等等', '我也在写数学'])">setOptions</button>
+    <button data-u="ui.chat.setOptions(null)">setOptions(null)</button>
+    <button data-u="ui.chat.setSelf({badge:'雾里 Lv.1'})">setSelf badge</button>
+    <button data-u="ui.chat.clear()">clear</button>
+  </div>
+
+  <h2>在线名单 viewers.*</h2>
+  <div class="g">
+    <button data-u="ui.viewers.set(WW.uiDemo.viewers)">set 4 人</button>
+    <button data-u="ui.viewers.setState('夜航','grey')">夜航 变灰</button>
+    <button data-u="ui.viewers.setState('夜航','watching')">夜航 亮</button>
+    <button data-u="ui.viewers.add({name:'晚风吹', avatar:'cat'})">加入 晚风吹</button>
+  </div>
+
+  <h2>取名 nick.*</h2>
+  <div class="g">
+    <button data-u="ui.nick.open({}).then(r => log('nick.open →', r))">open</button>
+    <button data-u="ui.nick.result({ok:false, level:0, text:'名字最多 12 个字'})">level 0</button>
+    <button data-u="ui.nick.result({ok:false, level:1, text:'起一个你自己的名字吧', category:'junk'})">level 1</button>
+    <button data-u="ui.nick.result({ok:false, level:2, text:'告诉我你叫什么。', category:'junk'})">level 2</button>
+    <button data-u="ui.nick.result({ok:false, level:3, text:'这里只有一个主播。', category:'impersonation'})">level 3 冒充</button>
+    <button data-u="ui.nick.result({ok:false, level:3, text:'在。', category:'zaima'})">level 3 在吗</button>
+    <button data-u="ui.nick.result({ok:true})">ok</button>
+    <button data-u="ui.nick.close()">close</button>
+  </div>
+
+  <h2>下面的区块</h2>
+  <div class="g">
+    <button data-u="ui.vods.set(WW.uiDemo.vods)">vods.set</button>
+    <button data-u="ui.vods.add({id:'extra', title:'陪你自习 · 加更', day: WW.clock.dayNumber(), lighting:'night', durSec:182, plays:1, desc:''}, {top:true, badge:'加更'})">vods.add 加更</button>
+    <button data-u="ui.members.set(WW.uiDemo.members)">members.set</button>
+    <button data-u="ui.members.add({name:'晚风吹', avatar:'cat', joinedAt: Date.now() - 600000, first:'大家晚上好', last:'拜拜', lastAt: Date.now(), state:'watching'})">members.add 玩家</button>
+    <button data-u="ui.members.setState('在吗','grey')">在吗 变灰</button>
+    <button data-u="ui.members.add({name:'asdf', avatar:'default', joinedDay: WW.clock.dayNumber(), level:0, state:'deleted', deleted:true})">add 已注销</button>
+    <button data-u="ui.members.setWatchExtra('晚风吹', 3 * 86400000)">setWatchExtra</button>
+    <button data-u="ui.setFollowers('+1')">setFollowers('+1')</button>
+    <button data-u="ui.live.holdMini(true)">holdMini(true)</button>
+    <button data-u="ui.live.holdMini(false)">holdMini(false)</button>
+    <button data-u="ui.memberCard.open('在吗', doc.querySelector('.mrow[data-name=&quot;在吗&quot;]'))">卡片 在吗</button>
+    <button data-u="ui.info.set({followers: 12047})">关注 +1</button>
+    <button data-u="ui.points.add(10)">积分 +10</button>
+    <button data-u="ui.points.set(500)">积分 500</button>
+    <button data-u="ui.fanart.set(WW.uiDemo.fanart)">fanart.set</button>
+    <button data-u="ui.profile.setListening('第一场雪')">最近在听</button>
+  </div>
+
+  <h2>弹窗</h2>
+  <div class="g">
+    <button data-u="ui.vodPlayer.open(ui.vods.get('d1029') || WW.uiDemo.vods[1])">vodPlayer.open</button>
+    <button data-u="ui.vodPlayer.setPreview(ui._.asset('img/room/room_night.jpg'))">setPreview(空房间)</button>
+    <button data-u="ui.vodPlayer.pushChat({user:'芝士焗饭', text:'来了w', color:'#d9822b', avatar:'zhishi', time:'21:14'})">pushChat</button>
+    <button data-u="ui.vodPlayer.pushChat({user: ui.chat.self().name || '晚风吹', text:'大家晚上好', kind:'self', self:true, time:'21:15'})">pushChat 同名</button>
+    <button data-u="ui.vodPlayer.seek(7985, true)">seek 2:13:05</button>
+    <button data-u="ui.vodPlayer.setRate(2)">rate 2</button>
+    <button data-u="log('vod state', ui.vodPlayer.state())">state</button>
+    <button data-u="ui.vodPlayer.close()">close</button>
+    <button data-u="ui.qbox.open()">qbox.open</button>
+    <button data-u="ui.qbox.setQueue(2)">setQueue(2)</button>
+    <button data-u="ui.qbox.hint('好好问嘛')">hint 好好问嘛</button>
+    <button data-u="ui.qbox.close()">qbox.close</button>
+    <button data-u="ui.confirm({text:'确定不再关注雾雾吗？'}).then(v => log('confirm →', v))">confirm</button>
+    <button data-u="showGap()">modalGapRect（画框）</button>
+  </div>
+
+  <h2>小东西</h2>
+  <div class="g">
+    <button data-u="ui.toast('谢谢关注～')">toast</button>
+    <button data-u="ui.setSiteName('晚风吹的自习室')">setSiteName</button>
+    <button data-u="ui.setSiteName('雾雾的自习室')">站名复原</button>
+    <button data-u="ui.setFavicon(ui._.asset('img/ui/favicon-eye.svg'))">favicon 眼睛</button>
+    <button data-u="ui.setFavicon(null)">favicon 复原</button>
+    <button data-u="ui.setTitle('（1）雾雾的自习室')">setTitle（1）</button>
+    <button data-u="ui.setTitle(null)">setTitle(null)</button>
+    <button data-u="log('title', doc.title)">看标题</button>
+    <button data-u="log('playerRect', ui.playerRect())">playerRect</button>
+    <button data-u="ui.notice.reset()">提示条 重来</button>
+    <button data-u="ui.go('/about')">#/about</button>
+    <button data-u="ui.go('/faq')">#/faq</button>
+    <button data-u="ui.go('/schedule')">#/schedule</button>
+    <button data-u="ui.go('/fanart')">#/fanart</button>
+    <button data-u="ui.go('/privacy')">#/privacy</button>
+    <button data-u="ui.go('/members')">#/members</button>
+    <button data-u="ui.go('/vods')">#/vods</button>
+    <button data-u="ui.go('/')">#/</button>
+  </div>
+
+  <h2>事件 <button data-x="logEl.innerHTML=''" style="float:right">清空</button></h2>
+  <label><input type="checkbox" id="quiet" checked> 不记 vod:time / ui:scroll / chat:input</label>
+  <div id="log"></div>
+</aside>
+<main><iframe id="f" src="ui-test.html?frame&amp;demo"></iframe></main>
+<script>
+if (!window.WW_FRAME) {
+  const f = document.getElementById('f');
+  const logEl = document.getElementById('log');
+  let W, ui, doc, last = null;
+  function log(...a) {
+    const s = a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' ');
+    logEl.insertAdjacentHTML('afterbegin', '<div>' + s.replace(/[<&]/g, (c) => ({ '<': '&lt;', '&': '&amp;' }[c])).replace(/^(\S+)/, '<b>$1</b>') + '</div>');
+  }
+  const NOISY = new Set(['vod:time', 'ui:scroll', 'chat:input', 'ui:resize']);
+  // iframe 里的页面是 document.write 出来的，load 可能来两次；等 WW.ui 准备好再接上，每个页面只接一次
+  function attach() {
+    const W0 = f.contentWindow;
+    if (!W0) return;
+    if (!(W0.WW && W0.WW.ui && W0.WW.ui.isReady && W0.WW.bus)) { setTimeout(attach, 150); return; }
+    if (W0.__bench) return;
+    W0.__bench = true;
+    W = W0; ui = W.WW.ui; doc = W.document;
+    W.addEventListener('error', (e) => log('PAGE ERROR', e.message));
+    W.WW.bus.on('*', (evt, p) => {
+      if (document.getElementById('quiet').checked && NOISY.has(evt)) return;
+      let s = ''; try { s = JSON.stringify(p, (k, v) => (v && v.nodeType ? '[node]' : v)); } catch (e) { s = '…'; }
+      log(evt, s && s.length > 160 ? s.slice(0, 160) + '…' : s || '');
+    });
+    log('ready', 'iframe 已加载');
+  }
+  f.addEventListener('load', attach);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    try {
+      if (b.dataset.u) { const WW = W.WW; new Function('WW', 'ui', 'doc', 'log', 'burst', 'showGap', 'return (' + b.dataset.u.replace(/last = /g, 'window.__last = ').replace(/\blast\b(?!\s*=)/g, 'window.__last') + ')')
+        .call(W, WW, ui, doc, log, burst, showGap); }
+      if (b.dataset.x) new Function('logEl', b.dataset.x)(logEl);
+    } catch (err) { log('ERROR', String(err)); }
+  });
+  document.getElementById('mode').addEventListener('change', (e) => { f.src = e.target.value; });
+  document.getElementById('vp').addEventListener('change', (e) => { f.style.width = e.target.value === '100%' ? '100%' : e.target.value + 'px'; });
+  function showGap() {
+    const r = ui.modalGapRect();
+    log('modalGapRect', r && { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) });
+    if (!r) return;
+    const d = doc.createElement('div');
+    Object.assign(d.style, { position: 'fixed', left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px', outline: '2px dashed #f0f', zIndex: 9999, pointerEvents: 'none' });
+    doc.body.append(d); setTimeout(() => d.remove(), 2500);
+  }
+  // 一次推 500 条，然后滚动 2 秒测帧率
+  function burst(n) {
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) ui.chat.push({ user: ['夜航', '芝士焗饭', '小满', '27'][i % 4], text: '测试 ' + i + ' 这一条稍微长一点，看看换行以后的高度'.slice(0, 6 + (i * 7) % 30), badge: { level: 1 + (i % 12) } }, { quiet: true });
+    const t1 = performance.now();
+    const list = doc.querySelector('.chat-list');
+    let frames = 0, worst = 0, prev = performance.now(); const start = prev;
+    function step(now) {
+      frames++; worst = Math.max(worst, now - prev); prev = now;
+      list.scrollTop = (Math.sin((now - start) / 300) * 0.5 + 0.5) * (list.scrollHeight - list.clientHeight);
+      if (now - start < 2000) W.requestAnimationFrame(step);
+      else log('burst', { push_ms: Math.round(t1 - t0), fps: Math.round(frames / 2), worst_frame_ms: Math.round(worst), rows: list.children.length });
+    }
+    W.requestAnimationFrame(step);
+  }
+}
+</script>
+</body>
+</html>

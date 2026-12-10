@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>audio test · WW.audio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 13px/1.45 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; background: #15171c; color: #d7dae0; margin: 0; padding: 16px 20px 60px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #8b93a3; margin: 18px 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button { background: #262a33; color: #e6e8ec; border: 1px solid #3a404c; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+  button:hover { background: #303643; }
+  button.on { background: #35507a; border-color: #4d6fa6; }
+  #chip { display: none; position: fixed; top: 12px; right: 16px; background: #000a; border: 1px solid #fff4; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+  #status { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; background: #0d0f13; border: 1px solid #262a33; padding: 8px 10px; border-radius: 6px; min-height: 90px; }
+  #log { font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; background: #0d0f13; border: 1px solid #262a33; padding: 8px 10px; border-radius: 6px; height: 160px; overflow: auto; }
+  .meter { width: 260px; height: 10px; background: #0d0f13; border: 1px solid #262a33; border-radius: 3px; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: #59b37a; }
+  small { color: #8b93a3; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<h1>WW.audio 测试页</h1>
+<small>每个接口一个按钮。先点一下页面任何地方开启声音（第一次手势时创建 AudioContext）。加 <code>?nochip=1</code> 测没有 UI 的情况。</small>
+<div id="chip">点击开启声音</div>
+
+<h2>状态</h2>
+<div id="status">loading…</div>
+<div class="row" style="margin-top:6px"><span>输出</span><div class="meter"><i id="mbar"></i></div><span id="mdb"></span>
+  <span>人声</span><div class="meter"><i id="vbar"></i></div></div>
+
+<h2>开始 / 环境声</h2>
+<div class="row">
+  <button data-call="unlock">unlock()</button>
+  <button data-call="ambience" data-arg="true">ambience(true)</button>
+  <button data-call="ambience" data-arg="false">ambience(false)</button>
+  <button data-call="setRain" data-arg="false">setRain(false)</button>
+  <button data-call="setRain" data-arg="true">setRain(true)</button>
+  <button data-call="far" data-arg="true">far(true) 下播卡</button>
+  <button data-call="far" data-arg="false">far(false)</button>
+  <label>音量 <input id="vol" type="range" min="0" max="1" step="0.01" value="1"></label>
+</div>
+
+<h2>她的小动作</h2>
+<div class="row">
+  <button data-call="pen" data-arg="true">pen(true)</button>
+  <button data-call="pen" data-arg="false">pen(false)</button>
+  <button id="hold">按住写字</button>
+  <button data-call="typing" data-arg="true">typing(true)</button>
+  <button data-call="typing" data-arg="false">typing(false)</button>
+  <button data-call="key">key()</button>
+  <button data-sfx="keys_short">keys_short</button>
+  <button data-sfx="keys_long">keys_long</button>
+  <button data-sfx="page">page</button>
+  <button data-sfx="erase">erase</button>
+  <button data-sfx="cup_down">cup_down</button>
+  <button data-sfx="chair_1">chair 1</button>
+  <button data-sfx="chair_2">chair 2</button>
+  <button data-sfx="chair_3">chair 3</button>
+</div>
+<div class="row" style="margin-top:6px">
+  <button data-sfx="thunder" data-opts='{"delay":0}'>thunder now</button>
+  <button data-call="thunder">thunder() 闪电后几秒</button>
+  <button data-sfx="thunder_1" data-opts='{"delay":0}'>thunder 1</button>
+  <button data-sfx="thunder_2" data-opts='{"delay":0}'>thunder 2</button>
+  <button data-sfx="thunder_3" data-opts='{"delay":0}'>thunder 3</button>
+</div>
+
+<h2>直播间提示音</h2>
+<div class="row">
+  <button data-sfx="ping">ping</button>
+  <button id="pings">ping ×6</button>
+  <button data-sfx="gift">gift</button>
+  <button data-sfx="bell">bell 番茄钟</button>
+  <button data-sfx="drip">drip 眼睛</button>
+</div>
+
+<h2>弹窗 / 切换</h2>
+<div class="row">
+  <button data-call="muffle" data-arg="true">muffle(true)</button>
+  <button data-call="muffle" data-arg="false">muffle(false)</button>
+  <button data-call="cut" data-arg='"realroom"'>cut('realroom')</button>
+  <button data-call="cut" data-arg='"silence"'>cut('silence')</button>
+  <button data-call="cut" data-arg='"restore"'>cut('restore')</button>
+  <button id="climax">高潮时间线（14 秒）</button>
+</div>
+
+<h2>音乐</h2>
+<div class="row">
+  <button id="testlist">载入测试歌单（生成的音）</button>
+  <button data-m="play" data-arg="0">play(0)</button>
+  <button class="plist" data-list="break">play(0, {list:'break'})</button>
+  <button class="plist" data-list="guitar">play(0, {list:'guitar'})</button>
+  <button class="plist" data-list="synth">play(0, {list:'synth'})</button>
+  <button data-m="next">next()</button>
+  <button data-m="loop" data-arg="true">loop(true)</button>
+  <button data-m="loop" data-arg="false">loop(false)</button>
+  <button data-m="rate" data-arg="0.97">rate(0.97)</button>
+  <button id="rateRamp">rate(0.97, {over:20})</button>
+  <button data-m="rate" data-arg="1">rate(1)</button>
+  <button data-m="stopAfterCurrent">stopAfterCurrent()</button>
+  <button data-m="stop">stop()</button>
+  <button data-m="setEnabled" data-arg="false">setEnabled(false)</button>
+  <button data-m="setEnabled" data-arg="true">setEnabled(true)</button>
+  <button id="retitle">retitle(0, 你的第一条弹幕)</button>
+  <button data-m="current">current()</button>
+</div>
+
+<h2>人声 / 回放 / 点播</h2>
+<div class="row">
+  <button id="voice">voice(测试音)</button>
+  <button id="voicesil">静音中放 voice</button>
+  <button data-vod='{"music":"guitar","age":2}'>vod guitar age 2</button>
+  <button data-vod='{"music":"synth","age":1}'>vod synth age 1</button>
+  <button data-vod='{"music":"piano","age":0}'>vod piano age 0</button>
+  <button data-vod='false'>vod(false)</button>
+  <button data-call="bed" data-arg='"campfire"'>bed 篝火</button>
+  <button data-call="bed" data-arg='"cafe"'>bed 咖啡馆</button>
+  <button data-call="bed" data-arg='"library"'>bed 图书馆</button>
+  <button data-call="bed" data-arg="null">bed(null)</button>
+</div>
+
+<h2>事件</h2>
+<div id="log"></div>
+
+<script src="../js/core/bus.js"></script>
+<script>
+  // The page's own chip, standing in for WW.ui.live.soundChip (skipped with ?nochip=1).
+  if (!/nochip=1/.test(location.search)) {
+    window.WW = window.WW || {};
+    WW.ui = { live: { soundChip(show) { document.getElementById('chip').style.display = show ? 'block' : 'none'; } } };
+  }
+</script>
+<script src="../js/audio.js"></script>
+<script>
+(function () {
+  const A = WW.audio, $ = (s) => document.querySelector(s);
+  const logEl = $('#log');
+  const log = (...a) => { logEl.textContent += a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ') + '\n'; logEl.scrollTop = 1e9; };
+  window.__log = log;
+  WW.bus.on('*', (evt, p) => log('[bus]', evt, p === undefined ? '' : p));
+  const parse = (v) => (v === undefined ? undefined : JSON.parse(v));
+
+  document.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', () => {
+    const r = A[b.dataset.call](parse(b.dataset.arg)); log(b.dataset.call + '(' + (b.dataset.arg || '') + ')', r && r.title !== undefined ? r : '');
+  }));
+  document.querySelectorAll('[data-sfx]').forEach((b) => b.addEventListener('click', () => { A.sfx(b.dataset.sfx, parse(b.dataset.opts) || {}); log('sfx', b.dataset.sfx); }));
+  document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { const r = A.music[b.dataset.m](parse(b.dataset.arg)); log('music.' + b.dataset.m, r === undefined ? '' : r); }));
+  document.querySelectorAll('[data-vod]').forEach((b) => b.addEventListener('click', () => { window.__vod = A.vod(parse(b.dataset.vod)); log('vod', b.dataset.vod); }));
+  $('#vol').addEventListener('input', (e) => A.volume(+e.target.value));
+  $('#chip').addEventListener('click', () => A.unlock());
+
+  const hold = $('#hold');
+  hold.addEventListener('pointerdown', () => { A.pen(true); hold.classList.add('on'); });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) hold.addEventListener(t, () => { A.pen(false); hold.classList.remove('on'); });
+  $('#pings').addEventListener('click', () => { for (let i = 0; i < 6; i++) setTimeout(() => A.sfx('ping'), i * 380 + Math.random() * 200); });
+  document.querySelectorAll('.plist').forEach((b) => b.addEventListener('click', () => log('music.play(0, list ' + b.dataset.list + ')', A.music.play(0, { list: b.dataset.list }))));
+  $('#rateRamp').addEventListener('click', () => A.music.rate(0.97, { over: 20 }));
+  $('#retitle').addEventListener('click', () => A.music.retitle(0, '今天也下雨了吗'));
+
+  // ---- generated test material (no files needed)
+  function wavBlob(seconds, notes, seed) {
+    const sr = 22050, n = Math.floor(sr * seconds), d = new Int16Array(n);
+    let r = seed;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr; let v = 0;
+      notes.forEach((f, k) => { const st = k * 0.5 % seconds; const tt = t - st; if (tt >= 0) v += Math.sin(2 * Math.PI * f * t) * Math.exp(-tt * 1.4) * 0.18; });
+      r = (r * 16807) % 2147483647; v += ((r / 2147483647) - 0.5) * 0.004;
+      d[i] = Math.max(-1, Math.min(1, v)) * 32767;
+    }
+    const h = new DataView(new ArrayBuffer(44));
+    const W = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+    W(0, 'RIFF'); h.setUint32(4, 36 + n * 2, true); W(8, 'WAVE'); W(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true);
+    h.setUint16(22, 1, true); h.setUint32(24, sr, true); h.setUint32(28, sr * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
+    W(36, 'data'); h.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([h.buffer, d.buffer], { type: 'audio/wav' }));
+  }
+  $('#testlist').addEventListener('click', () => {
+    A.music.setPlaylist('now', [
+      { title: '测试 A', file: wavBlob(6, [262, 330, 392, 523], 7), lufs: -20 },
+      { title: '测试 B', file: wavBlob(6, [294, 349, 440, 587], 9), lufs: -20 },
+      { title: '测试 C', file: wavBlob(6, [247, 311, 370, 494], 11), lufs: -20 },
+    ]);
+    log('test playlist loaded (3 × 6 s)');
+  });
+  function testVoice() {
+    const c = A.ctx; if (!c) { log('start audio first'); return null; }
+    const sr = c.sampleRate, n = Math.floor(sr * 1.6), b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) { const t = i / sr; const f0 = 210 + 25 * Math.sin(t * 3); const env = Math.sin(Math.PI * t / 1.6) ** 2;
+      d[i] = env * 0.25 * (Math.sin(2 * Math.PI * f0 * t) + 0.5 * Math.sin(2 * Math.PI * 2 * f0 * t) + 0.25 * Math.sin(2 * Math.PI * 3 * f0 * t)); }
+    return b;
+  }
+  let vAn = null;
+  $('#voice').addEventListener('click', () => { const b = testVoice(); if (!b) return; const v = A.voice(b); vAn = v.analyser; v.ended.then((ok) => log('voice ended', ok)); });
+  $('#voicesil').addEventListener('click', () => { A.cut('silence'); setTimeout(() => { const b = testVoice(); if (!b) return; const v = A.voice(b); vAn = v.analyser; v.ended.then((ok) => { log('voice ended', ok); }); }, 600); });
+
+  // ---- climax timeline (horror §七), compressed: typing → face lost → real room → silence → voice → back
+  $('#climax').addEventListener('click', () => {
+    const T = (s, f) => setTimeout(f, s * 1000);
+    A.typing(true); log('climax: typing');
+    T(1.5, () => { A.typing(false); log('0.0 typing hard stop'); });
+    T(3.5, () => { A.cut('realroom'); log('2.0 realroom'); for (let i = 0; i < 5; i++) T(0.3 + i * 0.55, () => A.sfx('ping')); });
+    T(6.5, () => { A.cut('silence'); log('5.0 silence', A.meter()); });
+    T(9.0, () => log('7.5 still silent?', A.meter()));
+    T(11.0, () => { const b = testVoice(); if (b) { const v = A.voice(b); vAn = v.analyser; } log('9.5 voice'); });
+    T(15.5, () => { A.cut('restore'); A.pen(true); log('14 restore + pen'); });
+    T(19, () => A.pen(false));
+  });
+
+  // ---- status
+  const vbuf = new Float32Array(1024);
+  setInterval(() => {
+    const s = A.state(); const m = A.meter();
+    $('#status').textContent = JSON.stringify(s, null, 0).replace(/,"/g, ', "') + '\n' + (m ? `out rms ${m.rms.toFixed(1)} dBFS  peak ${m.peak.toFixed(4)}  zero ${m.zero}` : 'not started');
+    if (m) { const w = Math.max(0, Math.min(100, (m.rms + 70) / 70 * 100)); $('#mbar').style.width = w + '%'; $('#mdb').textContent = isFinite(m.rms) ? m.rms.toFixed(1) + ' dB' : '−∞'; }
+    if (vAn) { vAn.getFloatTimeDomainData(vbuf); let p = 0; for (const v of vbuf) p = Math.max(p, Math.abs(v)); $('#vbar').style.width = Math.min(100, p * 300) + '%'; }
+  }, 250);
+})();
+</script>
+</body>
+</html>

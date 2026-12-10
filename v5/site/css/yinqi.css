@@ -1,0 +1,50 @@
+/* 赛博阴气（js/yinqi.js）：牌位、纸钱、烧边、转发符、噪点里的往生咒、信息栏的分享按钮 */
+
+/* ---------------------------------------------------------------- 陪伴榜：一帧的牌位 */
+.lb-row.yq-tablet { background: #050505; color: #f4f2ee; border-radius: 0; box-shadow: inset 0 0 0 1px #2a2a2a; font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", serif; }
+.lb-row.yq-tablet .lb-n { color: #f4f2ee; font-weight: 600; letter-spacing: .3em; }
+.lb-row.yq-tablet .yq-tb-w { color: #cfcac2; font-size: 12px; letter-spacing: .2em; }
+.lb-row.yq-tablet .lb-v { color: #9a958d; font-family: inherit; }
+.lb-row.yq-tablet .lb-av { border-radius: 1px; filter: grayscale(1) contrast(1.15) brightness(.92); box-shadow: 0 0 0 1px #d9d6d0, 0 0 0 3px #050505; }
+
+/* ---------------------------------------------------------------- 积分：纸钱（一帧） */
+.act .ic.yq-ming { width: 17px; height: 17px; }
+
+/* ---------------------------------------------------------------- 清除记录：纸烧起来 */
+canvas.yq-burn { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2147483000; pointer-events: none; image-rendering: auto; filter: blur(.6px); }
+
+/* ---------------------------------------------------------------- 噪点里的往生咒（S3 起，画面坏掉的时候） */
+#player .yq-sutra { position: absolute; inset: -12%; z-index: 3; pointer-events: none; opacity: 0; background-repeat: repeat; background-size: 300px 260px; mix-blend-mode: screen; filter: blur(.35px); }
+#player .yq-sutra.on { opacity: .075; animation: grain .55s steps(4) infinite; }
+html.safe-mode #player .yq-sutra.on { animation: none; }
+
+/* ---------------------------------------------------------------- 转发符（弹幕里的一条，kind 'fu'，ui/chat.js 画） */
+.m-fu { position: relative; display: block; width: 170px; max-width: 100%; margin: 5px 0 2px; padding: 4px; border-radius: 3px; font-size: 12px; line-height: 1.25;
+  background: linear-gradient(115deg, #ff5fb0, #ffe35a 20%, #7ff3ff 40%, #c08bff 60%, #ff5fb0 80%, #ffe35a) 0 0 / 300% 300%; animation: yqGlit 1.4s steps(6) infinite; }
+.m-fu::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle, #fff 0 .9px, transparent 1.4px) 0 0 / 9px 9px, radial-gradient(circle, #fff 0 .7px, transparent 1.2px) 4px 5px / 11px 11px; animation: yqSpark .5s steps(2) infinite; }
+.m-fu::after { content: "✦"; position: absolute; right: -5px; top: -8px; font-size: 13px; color: #fff7a8; text-shadow: 0 0 3px #ff5fb0, 0 0 1px #fff; animation: yqStar .9s steps(2) infinite; }
+.fu-paper { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: .6em .5em .55em; border-radius: 1px; color: #b5121a; text-align: center;
+  background: repeating-linear-gradient(93deg, rgba(150, 100, 20, .05) 0 2px, transparent 2px 5px), linear-gradient(#f4dc7f, #ecc95b); box-shadow: inset 0 0 0 1px rgba(120, 70, 10, .25); }
+.fu-t { font-family: "STKaiti", "KaiTi", "Kaiti SC", "楷体", serif; font-weight: 700; font-size: 1.42em; letter-spacing: .12em; line-height: 1.15;
+  text-shadow: 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff, 1px 1px 1px rgba(90, 0, 0, .4); }
+.fu-fu { position: relative; width: 4.6em; height: 6em; margin: .35em 0; }
+.fu-fu svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fu-eye { position: absolute; left: 50%; top: 41%; width: 3.3em; height: 3.3em; margin: -1.65em 0 0 -1.65em; background: #a8101a; -webkit-mask: var(--eye) center / contain no-repeat; mask: var(--eye) center / contain no-repeat; opacity: .92; }
+.fu-s { margin-top: .3em; font-size: .9em; color: #5d4618; letter-spacing: .04em; }
+/* 转发的那几行：系统行的样子，头像 + 「谁 转发了这条消息」，下面一张小卡 */
+.msg.k-fu.is-fwd { flex-direction: column; align-items: center; padding: 4px 16px; background: none; box-shadow: none; }
+.msg.k-fu.is-fwd .m-body { flex: none; display: flex; flex-direction: column; align-items: center; color: var(--ink-3); font-size: 12px; }
+.m-fwd { display: inline-flex; align-items: center; gap: 5px; }
+.m-fwd img { width: 16px; height: 16px; border-radius: 50%; background: var(--paper-3); }
+.m-fwd b { font-weight: 600; color: var(--ink-2); }
+.m-fu.is-mini { width: 96px; font-size: 7px; padding: 3px; margin: 4px auto 1px; }
+.m-fu.is-mini::after { font-size: 9px; right: -4px; top: -6px; }
+@keyframes yqGlit { to { background-position: 300% 300%; } }
+@keyframes yqSpark { 50% { background-position: 3px 4px, 0 0; opacity: .55; } }
+@keyframes yqStar { 50% { opacity: .15; transform: scale(.7); } }
+html.safe-mode .m-fu, html.safe-mode .m-fu::before, html.safe-mode .m-fu::after { animation: none; }
+
+/* ---------------------------------------------------------------- 信息栏：分享 */
+.act-share .ic { width: 16px; height: 16px; }
+@media (max-width: 760px) { .ib-actions .act-share > span { display: none; } }

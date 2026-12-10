@@ -1,0 +1,41 @@
+{
+ "quad": [
+  [
+   0.2159,
+   0.05604
+  ],
+  [
+   0.5923,
+   0.06088
+  ],
+  [
+   0.57715,
+   0.34221
+  ],
+  [
+   0.2532,
+   0.34548
+  ]
+ ],
+ "tl": [
+  0.2159,
+  0.05604
+ ],
+ "tr": [
+  0.5923,
+  0.06088
+ ],
+ "br": [
+  0.57715,
+  0.34221
+ ],
+ "bl": [
+  0.2532,
+  0.34548
+ ],
+ "size": [
+  1600,
+  1000
+ ],
+ "note": "monitor screen (glowing area) corners as fractions of image width/height; same for now_clean and now_figure"
+}

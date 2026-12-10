@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>管理 · 雾雾的自习室</title>
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="login-form" class="card login-card" autocomplete="on">
+    <h1>雾雾的自习室 · 管理</h1>
+    <label>账号<input id="lg-user" name="username" autocomplete="username" required maxlength="64"></label>
+    <label>密码<input id="lg-pass" name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+    <button id="lg-btn" type="submit">登录</button>
+    <p id="lg-msg" class="msg" role="status" aria-live="polite"></p>
+    <p class="hint">密码不会离开这台设备：页面在本地算出一次性证明再发出去。</p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">雾雾的自习室 <span>管理</span></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="usage" aria-selected="true">用量</button>
+      <button role="tab" data-tab="players">玩家</button>
+      <button role="tab" data-tab="sessions">会话</button>
+      <button role="tab" data-tab="memes">她学会的梗</button>
+    </nav>
+    <div class="top-right">
+      <button id="prev-day" class="ghost" title="前一天" aria-label="前一天">‹</button>
+      <input id="day" type="date" aria-label="日期">
+      <button id="next-day" class="ghost" title="后一天" aria-label="后一天">›</button>
+      <button id="today" class="ghost">今天</button>
+      <button id="logout" class="ghost">退出</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-usage" class="tab">
+      <div id="u-tiles" class="tiles"></div>
+      <div class="card">
+        <div class="card-h"><h2>每小时</h2><div id="u-legend" class="legend"></div></div>
+        <div id="u-chart" class="chart"></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h2>按用途</h2></div>
+          <div class="tw"><table id="u-purposes"></table></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>模型 / 错误</h2></div>
+          <div class="tw"><table id="u-models"></table></div>
+          <div class="tw"><table id="u-errors"></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>最近 30 天</h2><span class="sub">点一行切到那天</span></div>
+        <div class="tw mid"><table id="u-days" class="clickable"></table></div>
+      </div>
+      <p id="u-note" class="note"></p>
+    </section>
+
+    <section id="tab-players" class="tab" hidden>
+      <div id="p-tiles" class="tiles"></div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h"><h2>走到第几段</h2><span class="sub">当天的玩家，按各自走得最远的一场</span></div>
+          <div id="p-funnel" class="funnel"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>结局与移出</h2></div>
+          <div class="tw"><table id="p-endings"></table></div>
+          <div class="tw"><table id="p-kicks"></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>最近 30 天</h2><span class="sub">点一行切到那天</span></div>
+        <div class="tw mid"><table id="p-days" class="clickable"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>陪伴榜（全部玩家）</h2><span id="p-board-n" class="sub"></span></div>
+        <div class="tw tall"><table id="p-board"></table></div>
+      </div>
+    </section>
+
+    <section id="tab-sessions" class="tab" hidden>
+      <div class="card">
+        <div class="filters">
+          <input id="s-q" type="search" placeholder="筛选：昵称 / 会话 / 玩家 / 设备" aria-label="筛选会话">
+          <label class="chk"><input id="s-all" type="checkbox">所有日期</label>
+          <span id="s-n" class="sub"></span>
+        </div>
+        <div class="tw tall"><table id="s-list" class="clickable"></table></div>
+      </div>
+      <div class="card">
+        <form id="g-form" class="filters">
+          <input id="g-q" type="search" placeholder="在所有会话里搜：他说的、她说的、事件…" aria-label="搜索会话内容" maxlength="80">
+          <label class="chk"><input id="g-re" type="checkbox">正则</label>
+          <label class="chk"><input id="g-day" type="checkbox">只搜当天</label>
+          <button type="submit">搜索</button>
+          <span id="g-n" class="sub"></span>
+        </form>
+        <div class="tw tall"><table id="g-hits" class="clickable"></table></div>
+      </div>
+      <div id="s-detail" class="card" hidden>
+        <div class="card-h"><h2 id="sd-title">会话</h2><button id="sd-close" class="ghost">收起</button></div>
+        <p id="sd-meta" class="meta"></p>
+        <div class="tw tall"><table id="sd-rows" class="timeline"></table></div>
+      </div>
+    </section>
+    <section id="tab-memes" class="tab" hidden>
+      <div id="m-tiles" class="tiles"></div>
+      <div class="card">
+        <div class="card-h"><h2>她学会的梗</h2><span class="sub">只存梗本身：词、意思、第一次见到的日期、命中次数。收进梗百科会先备份 memes.json。</span></div>
+        <p id="m-msg" class="msg" role="status" aria-live="polite"></p>
+        <div class="tw tall"><table id="m-list"></table></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="tip" class="tip" hidden></div>
+<script src="/admin/pbkdf2.js"></script>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

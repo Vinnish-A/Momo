@@ -1,0 +1,24 @@
+{
+ "files": [
+  "corridor.jpg",
+  "classroom.jpg",
+  "rainwindow.jpg",
+  "desklamp.jpg",
+  "stairwell.jpg",
+  "elevator.jpg",
+  "bunk.jpg",
+  "store.jpg",
+  "busstop.jpg",
+  "laundry.jpg",
+  "hallway.jpg",
+  "library.jpg",
+  "garage.jpg",
+  "twodesks.jpg",
+  "door17.jpg"
+ ],
+ "chair": "chair.jpg",
+ "size": [
+  320,
+  240
+ ]
+}

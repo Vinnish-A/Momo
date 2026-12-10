@@ -1,0 +1,54 @@
+{
+ "id": "d3_close",
+ "about": "Zero-shot prompt for her voice. Synthetic voice designed with MiniMax voice_design (no real person). Two MiniMax takes joined with 0.35 s of silence, 24 kHz mono.",
+ "source": [
+  "art/v5/audio/voice/candidates/d3_close/daily.mp3 (+ daily.json)",
+  "art/v5/audio/voice/candidates/d3_close/still.mp3 (+ still.json)"
+ ],
+ "design_prompt": "安静温柔的年轻女声，像贴在耳边说话，气声多，平静，没有情绪起伏，有一点距离感。普通话。",
+ "prompts": {
+  "call": {
+   "wav": "her_prompt.wav",
+   "text": "今天也一起自习吧。困了就趴一会儿，我在这里。阿北……你还在吗？"
+  },
+  "soft": {
+   "wav": "her_prompt.wav",
+   "text": "今天也一起自习吧。困了就趴一会儿，我在这里。阿北……你还在吗？",
+   "instruct": "请用温柔亲切、带一点笑意的语气，轻声说。"
+  },
+  "soft_whisper": {
+   "wav": "her_prompt.wav",
+   "text": "今天也一起自习吧。困了就趴一会儿，我在这里。阿北……你还在吗？",
+   "instruct": "请用很轻的气声，像贴着耳朵说悄悄话。"
+  },
+  "soft_warm": {
+   "wav": "her_prompt.wav",
+   "text": "今天也一起自习吧。困了就趴一会儿，我在这里。阿北……你还在吗？",
+   "instruct": "请用温柔亲切、带一点笑意的语气，轻声说。"
+  },
+  "soft_slow": {
+   "wav": "her_prompt.wav",
+   "text": "今天也一起自习吧。困了就趴一会儿，我在这里。阿北……你还在吗？",
+   "instruct": "请用温柔的语气，慢慢地、一句一顿地说，句尾轻轻拖长。"
+  },
+  "cheese": {
+   "wav": "cheese_prompt.wav",
+   "text": "滚滚长江东逝水，浪花淘尽英雄。是非成败转头空，青山依旧在。",
+   "room_wet": 0.0,
+   "instruct": "请用随意、有点疲惫的语气说，像一个男大学生边走路边打电话。"
+  },
+  "cheese_whisper": {
+   "wav": "cheese_prompt.wav",
+   "text": "滚滚长江东逝水，浪花淘尽英雄。是非成败转头空，青山依旧在。",
+   "room_wet": 0.0,
+   "instruct": "请用很轻的气声悄悄地说，有点害怕。"
+  }
+ },
+ "speed": {
+  "call": 1.0,
+  "soft": 1.0
+ },
+ "room_wet": 0.1,
+ "call_breath_db": -27.0,
+ "cheese_about": "Second voice, 芝士焗饭 (a viewer on the phone). Zero-shot prompt: freesound 452374 \"chinese_poem.wav\" by st888, CC0, 2.00-13.85 s, mono 24 kHz, loudness-normalised. Styles cheese / cheese_whisper (instruct); scored against this prompt."
+}

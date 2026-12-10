@@ -1,0 +1,13 @@
+{
+ "drone_low": {
+  "file": "audio/music/arc/drone_low.mp3",
+  "dur": 60.0,
+  "loop": true
+ },
+ "drone_dis": {
+  "file": "audio/music/arc/drone_dis.mp3",
+  "dur": 60.0,
+  "loop": true
+ },
+ "about": "paulstretch of the site playlist (tools/music, original), art/v5/audio/v5_audio_agent/drones_build.py"
+}
