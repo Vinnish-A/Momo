@@ -1,0 +1,793 @@
+{
+ "_about": "恐怖素材库（art/v5/horror_lib 选中的图）。导演按 used 字段安排，每张只用一次，不重复。",
+ "items": [
+  {
+   "id": "A01",
+   "title": "Hand cam: two pale hands at the desk edge",
+   "used": "S1 hand cam opens (normal); S3 the hands appear, nobody comments (T01, T24)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A01/A01_h2_x.jpg",
+     "size": "1536x1024",
+     "note": "her desk (plate p2) + hands come up over the front edge from below, as if someone under the desk holds on; masked edit composited, rest of frame untouched"
+    }
+   ]
+  },
+  {
+   "id": "A12",
+   "title": "500-day hotpot photo: every face goes still and stares into the lens",
+   "used": "S2 after the clip, 芝士焗饭 posts it; profile album (T13 + J12)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A12/A12_clean.jpg",
+     "size": "1536x1024",
+     "note": "第500天线下聚会合照，正常版（小林在正中拿筷子，他第486天加入；芝士焗饭在最右边、头发乱）"
+    },
+    {
+     "src": "./img/lib/A12/A12_post.jpg",
+     "size": "1536x1024",
+     "note": "扭曲版：同一张照片，六张脸的笑都没了，表情空白，全部直直盯着镜头；眼白有一点血丝、下眼睑发红，眼睛里没有反光；整张照片的光变冷、变平（比V手势和筷子都还在原处）。不说是谁（橘子汽水第412天以后就没再来，不在这张合照里）"
+    }
+   ]
+  },
+  {
+   "id": "A35",
+   "title": "Hotpot photo, aftermath: 芝士焗饭 drained grey, a hand on his shoulder",
+   "used": "Aftermath profile album; clip comments",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A35/A35_post.jpg",
+     "size": "1536x1024",
+     "note": "余波版：在 A12 扭曲版上，最右边乱头发的芝士焗饭脸色灰白没有血色，镜片后面两道细细的黑泪，一只苍白的手从他身后搭在他肩上（看不到手的主人）"
+    }
+   ]
+  },
+  {
+   "id": "A13",
+   "title": "Ceiling IR cam: a woman facing the corner",
+   "used": "S3 multi-cam (CH02); S4 water break: desk empty, corner empty too (T24)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A13/A13_c1.jpg",
+     "size": "1536x1024",
+     "note": "her room (corkboard, shelf, window, lamp, monitor) from the ceiling; figure in the corner reads at once"
+    },
+    {
+     "src": "./img/lib/A13/A13_e1_x.jpg",
+     "size": "1536x1024",
+     "note": "S4 version: same frame, corner empty (masked removal, composited)"
+    }
+   ]
+  },
+  {
+   "id": "A17",
+   "title": "1000-day memorial, 点睛 sequence (6 states)",
+   "used": "Sidebar memorial, one more each segment from S3; 在吗 in S4; 小自习君 in aftermath (T27); 27 is never taken (v5-lore §4): v3 skipped, v4b–v6b used instead of v4–v6",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A17/A17_v0.jpg",
+     "size": "1600x800",
+     "note": "installed anniv.jpg with blank white felt eyes (edit e2 composited over the eyes only)"
+    },
+    {
+     "src": "./img/lib/A17/A17_v1.jpg",
+     "size": "1600x800",
+     "note": "+小林 (teddy) pencil pupils"
+    },
+    {
+     "src": "./img/lib/A17/A17_v2.jpg",
+     "size": "1600x800",
+     "note": "+橘子汽水 (orange)"
+    },
+    {
+     "src": "./img/lib/A17/A17_v3.jpg",
+     "size": "1600x800",
+     "note": "+27 (white bear)"
+    },
+    {
+     "src": "./img/lib/A17/A17_v4.jpg",
+     "size": "1600x800",
+     "note": "+芝士焗饭 (cheese)"
+    },
+    {
+     "src": "./img/lib/A17/A17_v5.jpg",
+     "size": "1600x800",
+     "note": "+在吗: pencil eyes on the faceless one"
+    },
+    {
+     "src": "./img/lib/A17/A17_v6.jpg",
+     "size": "1600x800",
+     "note": "aftermath: +小自习君"
+    },
+    {
+     "src": "./img/lib/A17/A17_v4b.jpg",
+     "size": "1600x800",
+     "note": "v4 with 27 (white bear) pupils removed: v2 pixels composited over his eyes only"
+    },
+    {
+     "src": "./img/lib/A17/A17_v5b.jpg",
+     "size": "1600x800",
+     "note": "v5 with 27 (white bear) pupils removed: v2 pixels composited over his eyes only"
+    },
+    {
+     "src": "./img/lib/A17/A17_v6b.jpg",
+     "size": "1600x800",
+     "note": "v6 with 27 (white bear) pupils removed: v2 pixels composited over his eyes only"
+    }
+   ]
+  },
+  {
+   "id": "A22",
+   "title": "Slice frame: upside-down face from the upper-bunk curtain",
+   "used": "868 slice 00:38 (T30, with T16 scroll takeover)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A22/A22_c3.jpg",
+     "size": "1536x1024",
+     "note": "face and hair column read instantly at modal size; blank, eyes on the lens"
+    }
+   ]
+  },
+  {
+   "id": "A23",
+   "title": "Crowd avatars: everyone turns round (6 x 2)",
+   "used": "S4 crowd floods in, avatars swap one by one (T07); aftermath \"在线 2 人\"",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A23/A23_b1.jpg",
+     "size": "1024x1024",
+     "note": "1 bus stop (before)"
+    },
+    {
+     "src": "./img/lib/A23/A23_t1_1_x.jpg",
+     "size": "1024x1024",
+     "note": "1 after: turned, facing the lens"
+    },
+    {
+     "src": "./img/lib/A23/A23_t1_2_x.jpg",
+     "size": "1024x1024",
+     "note": "1 closest (S4, no caption): same man right at the lens, soaked, head and shoulders half the frame"
+    },
+    {
+     "src": "./img/lib/A23/A23_b2.jpg",
+     "size": "1024x1024",
+     "note": "2 lecture hall (before)"
+    },
+    {
+     "src": "./img/lib/A23/A23_t2c_2_x.jpg",
+     "size": "1024x1024",
+     "note": "2 after: the whole hall has turned round"
+    },
+    {
+     "src": "./img/lib/A23/A23_b3.jpg",
+     "size": "1024x1024",
+     "note": "3 cat + hallway (before)"
+    },
+    {
+     "src": "./img/lib/A23/A23_t3_1_x.jpg",
+     "size": "1024x1024",
+     "note": "3 after"
+    },
+    {
+     "src": "./img/lib/A23/A23_b5.jpg",
+     "size": "1024x1024",
+     "note": "4 umbrella (before)"
+    },
+    {
+     "src": "./img/lib/A23/A23_t5_2_x.jpg",
+     "size": "1024x1024",
+     "note": "4 after: face in umbrella shadow"
+    },
+    {
+     "src": "./img/lib/A23/A23_b6.jpg",
+     "size": "1024x1024",
+     "note": "5 bus window reflection (before)"
+    },
+    {
+     "src": "./img/lib/A23/A23_t6_2_x.jpg",
+     "size": "1024x1024",
+     "note": "5 after: reflection looks at you"
+    },
+    {
+     "src": "./img/lib/A23/A23_b7.jpg",
+     "size": "1024x1024",
+     "note": "6 dorm sinks (before)"
+    },
+    {
+     "src": "./img/lib/A23/A23_t7_1_x.jpg",
+     "size": "1024x1024",
+     "note": "6 after"
+    }
+   ]
+  },
+  {
+   "id": "A30",
+   "title": "Afterimage plate (G0 stare level)",
+   "used": "G0 level 4: stare 20 s, white screen, her face on the retina (T32)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A30/A30_r1.jpg",
+     "size": "1024x1536",
+     "note": "from her own render (her_front): negative in 3 tones, irises white, red fixation dots"
+    }
+   ]
+  },
+  {
+   "id": "A02",
+   "title": "Ad \"附近的自习搭子\": empty-chair avatars (4 rooms)",
+   "used": "S1 sidebar ad, swipe cards, 「距离 0.0km」 overlay",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A02/A02_c1.jpg",
+     "size": "1024x1024",
+     "note": "dorm"
+    },
+    {
+     "src": "./img/lib/A02/A02_c2.jpg",
+     "size": "1024x1024",
+     "note": "rented room"
+    },
+    {
+     "src": "./img/lib/A02/A02_c3.jpg",
+     "size": "1024x1024",
+     "note": "old-flat kitchen corridor, stool"
+    },
+    {
+     "src": "./img/lib/A02/A02_c4.jpg",
+     "size": "1024x1024",
+     "note": "classroom"
+    }
+   ]
+  },
+  {
+   "id": "A04",
+   "title": "Handprint inside the fogged window",
+   "used": "S2 ad thumb; S4 with a second print",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A04/A04_c1.jpg",
+     "size": "1536x1024",
+     "note": "print + finger line in condensation, inside"
+    }
+   ]
+  },
+  {
+   "id": "A05",
+   "title": "868 original: view through the wardrobe gap",
+   "used": "868 原片 frame 1, 0.9 s",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A05/A05_c1.jpg",
+     "size": "1536x1024",
+     "note": "gap, girl writing at the lamp"
+    }
+   ]
+  },
+  {
+   "id": "A06",
+   "title": "868 original: towel over the head, pointing",
+   "used": "868 原片 frame 2, 1.2 s (Ringu homage)",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A06/A06_c2.jpg",
+     "size": "1536x1024",
+     "note": "small in the dark corner, unexplained"
+    }
+   ]
+  },
+  {
+   "id": "A07",
+   "title": "868 original: black monitor reflects someone combing hair",
+   "used": "868 原片 frame 3, 1.0 s",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A07/A07_c1.jpg",
+     "size": "1536x1024",
+     "note": "reflection behind the empty chair"
+    }
+   ]
+  },
+  {
+   "id": "A08",
+   "title": "868 original: water dispenser bubbling in the dark",
+   "used": "868 原片 frame 4, 0.8 s",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A08/A08_c1.jpg",
+     "size": "1536x1024",
+     "note": "end of corridor, blue glow"
+    }
+   ]
+  },
+  {
+   "id": "A09",
+   "title": "868 original: pencil eye in the margin",
+   "used": "868 原片 frame 5; we overlay 17 in the pupil",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A09/A09_c1.jpg",
+     "size": "1536x1024",
+     "note": "graphite eye, eraser crumbs; a bit \"art class\""
+    }
+   ]
+  },
+  {
+   "id": "A11",
+   "title": "Replay d0412: face in the curtain gap",
+   "used": "Replay zoom tool, composited at 3% height (T23)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A11/A11_c2.jpg",
+     "size": "1536x1024",
+     "note": "green curtains like hers; cut the face out"
+    }
+   ]
+  },
+  {
+   "id": "A18",
+   "title": "Footprints in white powder towards the lens",
+   "used": "S3 photo; S4 wide cam (T28)",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A18/A18_c1.jpg",
+     "size": "1536x1024",
+     "note": "from the chair, last print cut by the bottom edge"
+    }
+   ]
+  },
+  {
+   "id": "A19a",
+   "title": "Buffer collage: stairwell chalk numbers",
+   "used": "Buffer grid; we overlay 13 / 15",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A19a/A19a_c1.jpg",
+     "size": "1536x1024",
+     "note": "smudged chalk, room to overlay"
+    }
+   ]
+  },
+  {
+   "id": "A19b",
+   "title": "Buffer collage: last row, open book",
+   "used": "Buffer grid; later the page turns",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A19b/A19b_c2.jpg",
+     "size": "1536x1024",
+     "note": "only the last row lit"
+    }
+   ]
+  },
+  {
+   "id": "A19c",
+   "title": "Buffer collage: sensor lights up the stairwell column",
+   "used": "Buffer grid; A41 frames",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A19c/A19c_c1.jpg",
+     "size": "1536x1024",
+     "note": "clean column; darken windows in code for the 2F/3F/4F frames (A41)"
+    }
+   ]
+  },
+  {
+   "id": "A19d",
+   "title": "Buffer collage: the door (we overlay 404)",
+   "used": "Buffer grid",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A19d/A19d_c1.jpg",
+     "size": "1536x1024",
+     "note": "blank paper, light under the door"
+    }
+   ]
+  },
+  {
+   "id": "A20",
+   "title": "Dorm: fingers on the bed curtain from inside",
+   "used": "868 comments 「小林宿舍 当晚」; S4 crowd posts (dorm answer)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A20/A20_c3.jpg",
+     "size": "1536x1024",
+     "note": "flash, fingers in the black gap"
+    }
+   ]
+  },
+  {
+   "id": "A21",
+   "title": "Home: two foot shadows under the door",
+   "used": "S4 crowd posts (home answer)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A21/A21_c1.jpg",
+     "size": "1536x1024",
+     "note": "two clear shadows"
+    }
+   ]
+  },
+  {
+   "id": "A27",
+   "title": "Dorm corridor CCTV: someone facing door 27",
+   "used": "S4 「小林宿舍楼道监控流出」; we overlay 27 + timestamp",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A27/A27_c1.jpg",
+     "size": "1536x1024",
+     "note": "door ajar with light, figure facing it"
+    }
+   ]
+  },
+  {
+   "id": "A28",
+   "title": "Window reflection shows two people; one chair",
+   "used": "S2/S4 her third photo 「雨好大」",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A28/A28_c1.jpg",
+     "size": "1536x1024",
+     "note": "two silhouettes in the glass, one empty chair"
+    }
+   ]
+  },
+  {
+   "id": "A34",
+   "title": "Notice on the door (rules, we overlay)",
+   "used": "868 comments; profile (T29)",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A34/A34_c1.jpg",
+     "size": "1024x1536",
+     "note": "blank A4, clear tape, flash hot spot"
+    }
+   ]
+  },
+  {
+   "id": "A36",
+   "title": "Aftermath ad: doorway into her lit room",
+   "used": "Aftermath sidebar ad 「您关注的主播正在您附近」",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/A36/A36_c2.jpg",
+     "size": "1536x1024",
+     "note": "chair turned to the door"
+    }
+   ]
+  },
+  {
+   "id": "A40",
+   "title": "Sticky note scan",
+   "used": "Profile, next to the locked diary",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/A40/A40_c1.jpg",
+     "size": "1024x1024",
+     "note": "blank, creased"
+    }
+   ]
+  },
+  {
+   "id": "H01",
+   "title": "Face under the duvet (J04)",
+   "used": "Buffer grid / crowd posts / 868 comments",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/H01/H01_c3.jpg",
+     "size": "1536x1024",
+     "note": "under-the-covers POV, she is in there too"
+    }
+   ]
+  },
+  {
+   "id": "H02",
+   "title": "Hair where it should not be",
+   "used": "Buffer grid; crowd posts",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/H02/H02_c2.jpg",
+     "size": "1536x1024",
+     "note": "hair out of the wardrobe gap to the floor"
+    }
+   ]
+  },
+  {
+   "id": "H03",
+   "title": "Stairwell: a face looking up from floors below",
+   "used": "Buffer grid; ending-v2 §3 「楼梯间往上看的脸」",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/H03/H03_c1.jpg",
+     "size": "1536x1024",
+     "note": "tiny face in the well, a beat late"
+    }
+   ]
+  },
+  {
+   "id": "H04",
+   "title": "Figure at the end of an ordinary corridor",
+   "used": "Buffer grid; ending-v2 §3 「走廊尽头的人」",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/H04/H04_d1.jpg",
+     "size": "1536x1024",
+     "note": "J09 daylight dorm corridor, her at the window end"
+    }
+   ]
+  },
+  {
+   "id": "H06",
+   "title": "Bed curtain lit from inside: one shadow too many",
+   "used": "Buffer grid; ending-v2 §3 「床帘里多一个影子」",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/H06/H06_c2.jpg",
+     "size": "1536x1024",
+     "note": "second, taller shadow bent over her"
+    }
+   ]
+  },
+  {
+   "id": "J03",
+   "title": "Stairwell two frames: empty, then a hand on the rail (research §6 J03)",
+   "used": "Buffer grid, frame swaps between two buffers",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/J03/J03_f1b.jpg",
+     "size": "1024x1536",
+     "note": "frame 1, daylight (J09)"
+    },
+    {
+     "src": "./img/lib/J03/J03_f2b_x.jpg",
+     "size": "1024x1536",
+     "note": "frame 2: a pale hand over the rail at the turn, fingertips down"
+    }
+   ]
+  },
+  {
+   "id": "C02",
+   "title": "Study room / library CCTV: one person left",
+   "used": "Buffer grid; replay",
+   "verdict": "ok",
+   "files": [
+    {
+     "src": "./img/lib/C02/C02_c2.jpg",
+     "size": "1536x1024",
+     "note": "figure head-down at the far table"
+    }
+   ]
+  },
+  {
+   "id": "C03",
+   "title": "Door peephole: someone right outside",
+   "used": "Crowd posts; T07 Parasocial door",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/C03/C03_c1.jpg",
+     "size": "1536x1024",
+     "note": "head bowed, hair over the face, filling the lens"
+    }
+   ]
+  },
+  {
+   "id": "G01-03",
+   "title": "芝士焗饭 连麦 walk home (front camera)",
+   "used": "S4 芝士焗饭 连麦 mini window (research §8 G01-G03)",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/G01-03/juhan_walk1.jpg",
+     "size": "720x1280",
+     "note": "walk1 = G03 landing #1, talking (G01_c2)"
+    },
+    {
+     "src": "./img/lib/G01-03/juhan_walk2.jpg",
+     "size": "720x1280",
+     "note": "walk2 = same landing again, pixel-identical background, he glances aside"
+    },
+    {
+     "src": "./img/lib/G01-03/juhan_walk3.jpg",
+     "size": "720x1280",
+     "note": "walk3 = same landing a third time, frowning, recognises it"
+    },
+    {
+     "src": "./img/lib/G01-03/juhan_walk_fig.jpg",
+     "size": "720x1280",
+     "note": "G01: a long-haired figure stands on the stairs behind him, head down (same plate as walk1-3)"
+    },
+    {
+     "src": "./img/lib/G01-03/juhan_dorm.jpg",
+     "size": "720x1280",
+     "note": "G02: in his upper bunk; pale fingers on the bed-curtain edge behind him, no face; he never turns"
+    }
+   ]
+  },
+  {
+   "id": "juhan_finals",
+   "title": "G-series install names (portrait 720x1280 + *_16x9.jpg 1280x720)",
+   "used": "S4 连麦 mini window",
+   "verdict": "strong",
+   "files": [
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk1.jpg",
+     "size": "720x1280",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk1_16x9.jpg",
+     "size": "1280x720",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk2.jpg",
+     "size": "720x1280",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk2_16x9.jpg",
+     "size": "1280x720",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk3.jpg",
+     "size": "720x1280",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk3_16x9.jpg",
+     "size": "1280x720",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk_fig.jpg",
+     "size": "720x1280",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_walk_fig_16x9.jpg",
+     "size": "1280x720",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_dorm.jpg",
+     "size": "720x1280",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_dorm_16x9.jpg",
+     "size": "1280x720",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_dorm_clean.jpg",
+     "size": "720x1280",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/juhan_finals/juhan_dorm_clean_16x9.jpg",
+     "size": "1280x720",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "climax_now",
+   "title": "climax 现在.jpg pair + mirror ghost + share wallpaper",
+   "used": "climax steps 3–5 (v5-ending-v2 §2)",
+   "verdict": "pending lead review",
+   "files": [
+    {
+     "src": "./img/lib/now/now_clean.jpg",
+     "size": "1600x1000",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/now/now_figure.jpg",
+     "size": "1600x1000",
+     "note": ""
+    },
+    {
+     "src": "./img/lib/now/now_quad.json",
+     "size": "",
+     "note": "monitor quad"
+    },
+    {
+     "src": "./img/scare/mirror_ghost.jpg",
+     "size": "1920x1080",
+     "note": "object-position 30% 50%"
+    },
+    {
+     "src": "./img/lib/share_wallpaper.jpg",
+     "size": "1920x1080",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "juhan_seq",
+   "title": "芝士焗饭 连麦 frame sequences (Gonjiam chest-cam redo)",
+   "used": "S4 芝士焗饭 连麦 split screen (director.js juhanSeq)",
+   "verdict": "pending lead review",
+   "files": [
+    {
+     "src": "./img/scene/juhan_seq/manifest.json",
+     "size": "",
+     "note": "shots A-D -> frames, fps 8, C swing frame 7, D hand_from 8"
+    },
+    {
+     "src": "./img/scene/juhan_seq/A/f01.jpg",
+     "size": "720x1280",
+     "note": "shot A: f01-f10"
+    },
+    {
+     "src": "./img/scene/juhan_seq/B/f01.jpg",
+     "size": "720x1280",
+     "note": "shot B: f01-f10"
+    },
+    {
+     "src": "./img/scene/juhan_seq/C/f01.jpg",
+     "size": "720x1280",
+     "note": "shot C: f01-f10"
+    },
+    {
+     "src": "./img/scene/juhan_seq/D/f01.jpg",
+     "size": "720x1280",
+     "note": "shot D: f01-f10"
+    }
+   ]
+  },
+  {
+   "id": "kick_lore",
+   "title": "Kick-lore build: empty-door avatar + VOD final frame with her room door open",
+   "used": "kick lore (structure agent): avatar of the account; last frame of the VOD",
+   "verdict": "new 2026-12-09",
+   "files": [
+    {
+     "src": "./img/ui/av-emptydoor.jpg",
+     "size": "256x256",
+     "note": "dark phone photo of an empty room (not her room), door half open onto black; no people, text-only gen"
+    },
+    {
+     "src": "./img/room/room_night_door.jpg",
+     "size": "1920x1080",
+     "note": "her room at night, second angle of room_night_plate (same empty chair, lamp on, rain on the window), her bedroom door standing open onto a black hallway; only this frame shows the door open"
+    }
+   ]
+  }
+ ]
+}

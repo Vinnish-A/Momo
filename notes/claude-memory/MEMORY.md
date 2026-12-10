@@ -1,0 +1,39 @@
+- [Horror quality bar](horror-quality-bar.md) — user rejected v1 as shallow; real dread, interactive climax, accurate score, native Chinese
+- [Immersion rules doc](immersion-rules-doc.md) — read docs/immersion-rules.md before writing copy/art; log every new immersion-breaker there
+- [Acceptance bar](acceptance-bar.md) — independent agent plays it through; must score ≥95 (rental site = 90); assets checked independently
+- [Test harness masks globals](test-harness-masks-globals.md) — fast-mode init script defines window.PR; always smoke-test with no init script
+- [Heredoc trips safety check](heredoc-trips-safety-check.md) — write patch scripts with Write and run them; inline heredoc Python gets refused
+- [Agent scores inflated](agent-scores-inflated.md) — agents scored 85–93 when the user scored 50; agent scores aren't proof of quality
+- [v4 content rework](v4-content-rework.md) — user chose a rework over polish (2026-12-07); add a haunted-computer layer for players who leave
+- [No padding waits](no-padding-waits.md) — no timer gating, but v5 was too fast: hold anomalies ≥8 s, lead-ins, slow burn, explore breathers after big beats
+- [LLM backend direction](llm-backend-direction.md) — original VTuber stream (docs/v5-design.md + v5-horror.md); DeepSeek via tools/_keys.load_llm(); haunting background-only
+- [Secrets location](project-secrets-location.md) — every API key/base URL goes in /mnt/f/monika/config/secrets.toml, read by tools/_keys.py; never under site/
+- [Design every detail](design-every-detail.md) — even the nickname field is designed: junk names rejected, escalating to a bleeding eye
+- [Asset sourcing](asset-sourcing.md) — server paused; APIs first (H3 image, MiniMax TTS), music composed by Claude + found CC, SFX found or synthesized
+- [Real player, not story](real-player-not-story.md) — scares land on the real person at the screen; no absorbed/replaced endings
+- [Browser features + folklore](browser-features-creative.md) — creative privacy-safe browser tricks, internet legends, memes, creepy audio
+- [Character motive required](character-motive-required.md) — every action follows from motive + rules; danger shows as vigilance; setups before payoffs (docs/v5-motives.md)
+- [Replays deterministic](replays-deterministic.md) — VODs pre-written, no LLM calls
+- [Scares: anomaly not gore](scares-anomaly-not-gore.md) — frame-breaking first; black tears OK; a little blood OK, never gore (2026-12-09); also collage images + non-character eerie bits (mascot, dead homepage)
+- [在吗 escalation](zaima-escalation.md) — never asking 在吗 escalates: flood → popups → stare/flash → kick + close page (plan §6.0)
+- [No defensive testing](no-defensive-testing.md) — test the main play-through only, then independent blind review
+- [Game invites: popup first](game-invites-popup-first.md) — first game pops up as if she didn't know, then she looks at you through it; later she invites; in-frame so phone works too
+- [Public site is http-only](public-site-http-only.md) — no secure context on 18920: no system notifications; every alert needs an in-page version; test via ww.test host mapping
+- [Memes: detect + 复读](memes-local-encyclopedia.md) — 梗百科 + web-search fallback + learned cache; punishment is content-agnostic 复读, passers get 现世报
+- [Self-audit feedback classes](self-audit-feedback-classes.md) — after user reports, sweep the whole piece for the same class of flaw; keep a checklist
+- [Visuals paired with sound](visuals-paired-with-sound.md) — every scary visual has a same-frame sound cue, DDLC-style (skip/detune/static/hard silence)
+- [Pacing varied, not formulaic](pacing-varied-not-formulaic.md) — mix peak shapes: multiple/unannounced peaks, eerie calm, false alarms
+- [Endings A/B](endings-a-b.md) — normal play = A (Ju-On approach); B cold, hidden triggers only; story pauses while tab hidden
+- [Peek around obstacles](peek-around-obstacles.md) — user insists: she leans around any panel covering the video to stare at you; brainstorm more UI-aware scares
+- [Public site snapshot](public-site-snapshot.md) — 8931 serves v5/site_live; changes reach the user only via tools/promote_live.py after checks
+- [Talk in Chinese](talk-in-chinese.md) — reply to the user in Chinese; restate + confirm visual effects before building
+- [Horror bar: real eye](horror-bar-real-eye.md) — replay-peek photo eye is the standard; rework anything cute/comic to it, push together
+- [Kick lore](kick-lore.md) — kick resets run; 笔仙 not sent off = curse follows you; passer-by precedent; unwelcome tiers by count
+- [Leaderboards + real names](leaderboard-real-names.md) — 陪伴榜/违规公示, real past nicknames as NPCs; store names+stats only, never chat text
+- [Session recording](session-recording.md) — full player sessions now recorded long-term (no IP) in server/state/sessions; review via tools/sessions.py
+- [TTS full phrases](tts-full-phrases.md) — voiced lines ≥~5 chars with name+particle (「大春 回来吧」), never 2–3 char fragments
+- [Lore canon](lore-canon.md) — docs/v5-lore.md (笔仙×咒怨, page=paper, mouse=pen) is root lore; every scare must fit it
+- [Liked: doodle + real eye](liked-doodle-realeye.md) — emote_mouth_cry.png style (grey doodle, one real eye, red tear line) praised; reference for anomaly art
+- [Ending C: regulars help](ending-c-help.md) — true clear = 两个人一起送走 with a trusting regular; regulars are LLM agents w/ scene card + hidden trust; per-run server secret
+- [No tests on 8931](no-tests-on-public-backend.md) — 8931 state is real (board/sessions/usage); test on state_test; stop backend before clearing state
+- [Harsh threats allowed](harsh-threats-allowed.md) — 「我要杀了你」-type threats OK in her curses (art); still no methods/gore/self-harm

@@ -1,0 +1,869 @@
+{
+ "_about": "图鉴（隐藏在在吗的个人主页「相册」里）。bit 是 cookie ww_dex 里的位号：只往后加，永远不改、不挪、不复用。src/also 按路径匹配（去掉 @2x/_sq/_16x9/_day/_lift/_thumb 后缀），由 js/dex.js 在图真的露出来、声音真的放出来的那一刻解锁。不收结局C的素材；结局B没有专属素材。thumb/full 由 scratchpad 的 build_dex.py 生成。",
+ "title": "赤石英雄",
+ "need": 0.75,
+ "groups": [
+  [
+   "live",
+   "直播间"
+  ],
+  [
+   "posts",
+   "大家发的"
+  ],
+  [
+   "vod",
+   "回放"
+  ],
+  [
+   "games",
+   "小游戏"
+  ],
+  [
+   "desk",
+   "桌面"
+  ],
+  [
+   "voice",
+   "录音"
+  ]
+ ],
+ "items": [
+  {
+   "id": "ch02",
+   "bit": 0,
+   "type": "image",
+   "group": "live",
+   "src": "img/lib/A13/A13_c1.jpg",
+   "title": "CH02",
+   "thumb": "img/dex/t_ch02.jpg"
+  },
+  {
+   "id": "realcam",
+   "bit": 1,
+   "type": "image",
+   "group": "live",
+   "src": "img/real/realcam.jpg",
+   "title": "CH01",
+   "thumb": "img/dex/t_realcam.jpg"
+  },
+  {
+   "id": "rc_one",
+   "bit": 2,
+   "type": "image",
+   "group": "live",
+   "src": "img/scene/realcam_one.jpg",
+   "title": "窗边",
+   "thumb": "img/dex/t_rc_one.jpg"
+  },
+  {
+   "id": "rc_near",
+   "bit": 3,
+   "type": "image",
+   "group": "live",
+   "src": "img/scene/realcam_near.jpg",
+   "title": "椅子后面",
+   "thumb": "img/dex/t_rc_near.jpg"
+  },
+  {
+   "id": "rc_crowd",
+   "bit": 4,
+   "type": "image",
+   "group": "live",
+   "src": "img/scene/realcam_crowd.jpg",
+   "title": "墙边",
+   "thumb": "img/dex/t_rc_crowd.jpg"
+  },
+  {
+   "id": "floor",
+   "bit": 5,
+   "type": "image",
+   "group": "live",
+   "src": "img/lib/A18/A18_c1.jpg",
+   "title": "地上",
+   "thumb": "img/dex/t_floor.jpg"
+  },
+  {
+   "id": "curtain",
+   "bit": 6,
+   "type": "image",
+   "group": "live",
+   "src": "img/room/creep/room_night_c2.jpg",
+   "title": "窗帘",
+   "also": [
+    "img/room/creep/fig_curtain_night.png",
+    "img/room/creep/room_night_c2_out.jpg"
+   ],
+   "full": "img/dex/full_curtain.jpg",
+   "thumb": "img/dex/t_curtain.jpg"
+  },
+  {
+   "id": "fig_corner",
+   "bit": 7,
+   "type": "image",
+   "group": "live",
+   "src": "img/room/creep/fig_corner_night.png",
+   "title": "角落",
+   "full": "img/dex/full_fig_corner.jpg",
+   "thumb": "img/dex/t_fig_corner.jpg"
+  },
+  {
+   "id": "fig_window",
+   "bit": 8,
+   "type": "image",
+   "group": "live",
+   "src": "img/room/creep/fig_window_night.png",
+   "title": "窗外",
+   "also": [
+    "img/room/creep/room_night_c5.jpg",
+    "img/room/creep/room_night_c5m.jpg"
+   ],
+   "full": "img/dex/full_fig_window.jpg",
+   "thumb": "img/dex/t_fig_window.jpg"
+  },
+  {
+   "id": "juhan",
+   "bit": 9,
+   "type": "image",
+   "group": "live",
+   "src": "img/scene/juhan_seq/C/f05.jpg",
+   "title": "楼梯",
+   "also": [
+    "img/scene/juhan_seq/C/f02.jpg",
+    "img/scene/juhan_seq/C/f03.jpg",
+    "img/scene/juhan_seq/C/f04.jpg",
+    "img/scene/juhan_seq/C/f06.jpg",
+    "img/scene/juhan_seq/C/f07.jpg",
+    "img/scene/juhan_walk_fig.jpg"
+   ],
+   "thumb": "img/dex/t_juhan.jpg"
+  },
+  {
+   "id": "crowd_av",
+   "bit": 10,
+   "type": "image",
+   "group": "live",
+   "src": "img/lib/A23/A23_t1_1_x.jpg",
+   "title": "头像",
+   "also": [
+    "img/lib/A23/A23_t1_2_x.jpg",
+    "img/lib/A23/A23_t2c_2_x.jpg",
+    "img/lib/A23/A23_t3_1_x.jpg",
+    "img/lib/A23/A23_t5_2_x.jpg",
+    "img/lib/A23/A23_t6_2_x.jpg",
+    "img/lib/A23/A23_t7_1_x.jpg"
+   ],
+   "thumb": "img/dex/t_crowd_av.jpg"
+  },
+  {
+   "id": "chicken",
+   "bit": 11,
+   "type": "image",
+   "group": "live",
+   "src": "img/scare/chicken_doodle.jpg",
+   "also": [
+    "img/scare/chicken_doodle_eye.jpg"
+   ],
+   "title": "鸡",
+   "thumb": "img/dex/t_chicken.jpg"
+  },
+  {
+   "id": "mascot",
+   "bit": 12,
+   "type": "image",
+   "group": "live",
+   "src": "img/mascot/normal_ghost.png",
+   "title": "小自习君",
+   "also": [
+    "img/mascot/watch_ghost.png",
+    "img/mascot/collage_ghost.png",
+    "img/mascot/back_ghost.png",
+    "img/mascot/offline_ghost.png",
+    "img/mascot/anniv_ghost.jpg"
+   ],
+   "thumb": "img/dex/t_mascot.jpg"
+  },
+  {
+   "id": "peek",
+   "bit": 13,
+   "type": "image",
+   "group": "live",
+   "src": "img/scare/peek_side.png",
+   "title": "探头",
+   "also": [
+    "img/scare/peek_side_void.png"
+   ],
+   "thumb": "img/dex/t_peek.jpg"
+  },
+  {
+   "id": "hang",
+   "bit": 14,
+   "type": "image",
+   "group": "live",
+   "src": "img/dex/hang.jpg",
+   "title": "倒挂",
+   "thumb": "img/dex/t_hang.jpg"
+  },
+  {
+   "id": "scare_real",
+   "bit": 15,
+   "type": "image",
+   "group": "live",
+   "src": "img/scare/real_tears.jpg",
+   "title": "脸",
+   "also": [
+    "img/scare/real.jpg",
+    "img/scare/real.png",
+    "img/scare/real_tears.png",
+    "img/scare/void.jpg",
+    "img/scare/void_tears.jpg",
+    "img/scare/smile.jpg",
+    "img/scare/smile_tears.jpg"
+   ],
+   "thumb": "img/dex/t_scare_real.jpg"
+  },
+  {
+   "id": "scare_tilt",
+   "bit": 16,
+   "type": "image",
+   "group": "live",
+   "src": "img/scare/tilt.jpg",
+   "title": "歪头",
+   "also": [
+    "img/scare/tilt.png",
+    "img/scare/tilt_tears.jpg",
+    "img/scare/tilt_tears.png"
+   ],
+   "thumb": "img/dex/t_scare_tilt.jpg"
+  },
+  {
+   "id": "eye",
+   "bit": 17,
+   "type": "image",
+   "group": "live",
+   "src": "img/eye/eye_bleed_3.jpg",
+   "title": "眼睛",
+   "also": [
+    "img/scare/eye_bleed_bw.jpg",
+    "img/eye/eye_bleed_1.jpg",
+    "img/eye/eye_bleed_2.jpg"
+   ],
+   "thumb": "img/dex/t_eye.jpg"
+  },
+  {
+   "id": "mirror_ghost",
+   "bit": 18,
+   "type": "image",
+   "group": "live",
+   "src": "img/scare/mirror_ghost.jpg",
+   "title": "黑屏",
+   "thumb": "img/dex/t_mirror_ghost.jpg"
+  },
+  {
+   "id": "hand_edge",
+   "bit": 19,
+   "type": "image",
+   "group": "live",
+   "src": "img/scare/hand_edge.png",
+   "title": "手指",
+   "also": [
+    "img/breach/fingers.png"
+   ],
+   "thumb": "img/dex/t_hand_edge.jpg"
+  },
+  {
+   "id": "hair",
+   "bit": 20,
+   "type": "image",
+   "group": "live",
+   "src": "img/breach/hair_1.png",
+   "title": "头发",
+   "also": [
+    "img/breach/hair_2.png",
+    "img/breach/hair_3.png",
+    "img/breach/hair_4.png",
+    "img/breach/hair_5.png",
+    "img/breach/hair_6.png"
+   ],
+   "thumb": "img/dex/t_hair.jpg"
+  },
+  {
+   "id": "rage_hand",
+   "bit": 21,
+   "type": "image",
+   "group": "live",
+   "src": "img/rage/hand_1.webp",
+   "title": "玻璃",
+   "also": [
+    "img/rage/hand_2.webp",
+    "img/rage/hand_3.webp"
+   ],
+   "thumb": "img/dex/t_rage_hand.jpg"
+  },
+  {
+   "id": "vol_hand",
+   "bit": 22,
+   "type": "image",
+   "group": "live",
+   "src": "img/vol/grip.webp",
+   "title": "音量",
+   "also": [
+    "img/vol/reach.webp"
+   ],
+   "thumb": "img/dex/t_vol_hand.jpg"
+  },
+  {
+   "id": "hotpot",
+   "bit": 23,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/A12/A12_post.jpg",
+   "title": "火锅",
+   "thumb": "img/dex/t_hotpot.jpg"
+  },
+  {
+   "id": "a20",
+   "bit": 24,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/A20/A20_c3.jpg",
+   "title": "床帘",
+   "thumb": "img/dex/t_a20.jpg"
+  },
+  {
+   "id": "a21",
+   "bit": 25,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/A21/A21_c1.jpg",
+   "title": "门缝",
+   "thumb": "img/dex/t_a21.jpg"
+  },
+  {
+   "id": "a27",
+   "bit": 26,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/A27/A27_c1.jpg",
+   "title": "楼道",
+   "thumb": "img/dex/t_a27.jpg"
+  },
+  {
+   "id": "c03",
+   "bit": 27,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/C03/C03_c1.jpg",
+   "title": "猫眼",
+   "thumb": "img/dex/t_c03.jpg"
+  },
+  {
+   "id": "h02",
+   "bit": 28,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/H02/H02_c2.jpg",
+   "title": "衣柜",
+   "thumb": "img/dex/t_h02.jpg"
+  },
+  {
+   "id": "a28",
+   "bit": 29,
+   "type": "image",
+   "group": "posts",
+   "src": "img/lib/A28/A28_c1.jpg",
+   "title": "雨好大",
+   "thumb": "img/dex/t_a28.jpg"
+  },
+  {
+   "id": "emote",
+   "bit": 30,
+   "type": "image",
+   "group": "posts",
+   "src": "img/collage/emote_mouth_cry.png",
+   "title": "表情",
+   "also": [
+    "img/collage/emote_mouth_slack.png"
+   ],
+   "thumb": "img/dex/t_emote.jpg"
+  },
+  {
+   "id": "chairface",
+   "bit": 31,
+   "type": "image",
+   "group": "posts",
+   "src": "img/collage/chairface.jpg",
+   "title": "椅子",
+   "thumb": "img/dex/t_chairface.jpg"
+  },
+  {
+   "id": "mirror",
+   "bit": 32,
+   "type": "image",
+   "group": "posts",
+   "src": "img/collage/mirror.jpg",
+   "title": "镜子",
+   "thumb": "img/dex/t_mirror.jpg"
+  },
+  {
+   "id": "classphoto",
+   "bit": 33,
+   "type": "image",
+   "group": "posts",
+   "src": "img/collage/classphoto.jpg",
+   "title": "毕业照",
+   "thumb": "img/dex/t_classphoto.jpg"
+  },
+  {
+   "id": "xl_fig",
+   "bit": 34,
+   "type": "image",
+   "group": "vod",
+   "src": "img/scene/xiaolin_cam_figure.jpg",
+   "title": "连麦",
+   "thumb": "img/dex/t_xl_fig.jpg"
+  },
+  {
+   "id": "xl_turn",
+   "bit": 35,
+   "type": "image",
+   "group": "vod",
+   "src": "img/scene/xiaolin_cam_turn.jpg",
+   "title": "连麦 2",
+   "thumb": "img/dex/t_xl_turn.jpg"
+  },
+  {
+   "id": "door",
+   "bit": 36,
+   "type": "image",
+   "group": "vod",
+   "src": "img/room/room_night_door.jpg",
+   "title": "门",
+   "thumb": "img/dex/t_door.jpg"
+  },
+  {
+   "id": "jump",
+   "bit": 37,
+   "type": "image",
+   "group": "games",
+   "src": "img/scare/jump_focus.jpg",
+   "title": "专注",
+   "thumb": "img/dex/t_jump.jpg"
+  },
+  {
+   "id": "real_wrong",
+   "bit": 38,
+   "type": "image",
+   "group": "games",
+   "src": "img/scare/real_wrong.jpg",
+   "title": "丢手绢",
+   "thumb": "img/dex/t_real_wrong.jpg"
+  },
+  {
+   "id": "behind",
+   "bit": 39,
+   "type": "image",
+   "group": "games",
+   "src": "img/scene/behind_you_figure.jpg",
+   "title": "你身后",
+   "also": [
+    "img/scene/behind_you_phone_figure.jpg"
+   ],
+   "thumb": "img/dex/t_behind.jpg"
+  },
+  {
+   "id": "f_a05",
+   "bit": 40,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A05/A05_c1.jpg",
+   "title": "0868_1.jpg",
+   "thumb": "img/dex/t_f_a05.jpg"
+  },
+  {
+   "id": "f_a06",
+   "bit": 41,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A06/A06_c2.jpg",
+   "title": "0868_2.jpg",
+   "thumb": "img/dex/t_f_a06.jpg"
+  },
+  {
+   "id": "f_a07",
+   "bit": 42,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A07/A07_c1.jpg",
+   "title": "0868_3.jpg",
+   "thumb": "img/dex/t_f_a07.jpg"
+  },
+  {
+   "id": "f_a22",
+   "bit": 43,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A22/A22_c3.jpg",
+   "title": "0868_4.jpg",
+   "thumb": "img/dex/t_f_a22.jpg"
+  },
+  {
+   "id": "f_a09",
+   "bit": 44,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A09/A09_c1.jpg",
+   "title": "0868_5.jpg",
+   "thumb": "img/dex/t_f_a09.jpg"
+  },
+  {
+   "id": "f_h06",
+   "bit": 45,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/H06/H06_c2.jpg",
+   "title": "床帘.jpg",
+   "thumb": "img/dex/t_f_h06.jpg"
+  },
+  {
+   "id": "f_a04",
+   "bit": 46,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A04/A04_c1.jpg",
+   "title": "窗.jpg",
+   "thumb": "img/dex/t_f_a04.jpg"
+  },
+  {
+   "id": "f_c02",
+   "bit": 47,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/C02/C02_c2.jpg",
+   "title": "CH01.jpg",
+   "thumb": "img/dex/t_f_c02.jpg"
+  },
+  {
+   "id": "f_h04",
+   "bit": 48,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/H04/H04_d1.jpg",
+   "title": "CH03.jpg",
+   "thumb": "img/dex/t_f_h04.jpg"
+  },
+  {
+   "id": "f_a08",
+   "bit": 49,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A08/A08_c1.jpg",
+   "title": "CH04.jpg",
+   "thumb": "img/dex/t_f_a08.jpg"
+  },
+  {
+   "id": "f_h03",
+   "bit": 50,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/H03/H03_c1.jpg",
+   "title": "1.jpg",
+   "thumb": "img/dex/t_f_h03.jpg"
+  },
+  {
+   "id": "f_j03",
+   "bit": 51,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/J03/J03_f2b_x.jpg",
+   "title": "3.jpg",
+   "thumb": "img/dex/t_f_j03.jpg"
+  },
+  {
+   "id": "f_a19c",
+   "bit": 52,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A19c/A19c_c1.jpg",
+   "title": "4.jpg",
+   "thumb": "img/dex/t_f_a19c.jpg"
+  },
+  {
+   "id": "f_a35",
+   "bit": 53,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/A35/A35_post.jpg",
+   "title": "火锅.jpg",
+   "thumb": "img/dex/t_f_a35.jpg"
+  },
+  {
+   "id": "now",
+   "bit": 54,
+   "type": "image",
+   "group": "desk",
+   "src": "img/lib/now/now_figure.jpg",
+   "title": "现在.jpg",
+   "thumb": "img/dex/t_now.jpg"
+  },
+  {
+   "id": "v_zaima",
+   "bit": 55,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/zaima_close.mp3",
+   "title": "在吗 你还在吗"
+  },
+  {
+   "id": "v_zaima_back",
+   "bit": 56,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/zaima_back.mp3",
+   "title": "你还是回来了呀"
+  },
+  {
+   "id": "v_behind",
+   "bit": 57,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/behind_you.mp3",
+   "title": "我在你后面"
+  },
+  {
+   "id": "v_here",
+   "bit": 58,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/brb_here.mp3",
+   "title": "我在这儿呢"
+  },
+  {
+   "id": "v_back",
+   "bit": 59,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/come_back.mp3",
+   "title": "你回来好不好呀"
+  },
+  {
+   "id": "v_welcome",
+   "bit": 60,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/welcome_back.mp3",
+   "title": "你终于回来啦"
+  },
+  {
+   "id": "v_noshot",
+   "bit": 61,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/dont_shoot.mp3",
+   "title": "别拍了好不好呀"
+  },
+  {
+   "id": "v_still",
+   "bit": 62,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/fallback_still.mp3",
+   "title": "你还在吗"
+  },
+  {
+   "id": "v_greet",
+   "bit": 63,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/greet_night.mp3",
+   "title": "晚上好呀 还没睡呀",
+   "also": [
+    "audio/voice/greet_late.mp3",
+    "audio/voice/greet_early.mp3",
+    "audio/voice/greet_morning.mp3",
+    "audio/voice/greet_noon.mp3",
+    "audio/voice/greet_afternoon.mp3",
+    "audio/voice/greet_evening.mp3"
+   ],
+   "slot": true
+  },
+  {
+   "id": "v_see",
+   "bit": 64,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/i_see_you.mp3",
+   "title": "我看得见你"
+  },
+  {
+   "id": "v_xlcall",
+   "bit": 65,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/xiaolin_call.mp3",
+   "title": "小林 你在吗"
+  },
+  {
+   "id": "v_xlhere",
+   "bit": 66,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/xiaolin_here.mp3",
+   "title": "我在"
+  },
+  {
+   "id": "v_mic17",
+   "bit": 67,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/mic_17.mp3",
+   "title": "第17题 又算错了"
+  },
+  {
+   "id": "v_onlyme",
+   "bit": 68,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/only_me.mp3",
+   "title": "这样就只看得到我了"
+  },
+  {
+   "id": "v_ragestop",
+   "bit": 69,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/rage_stop.mp3",
+   "title": "我让你别拍了"
+  },
+  {
+   "id": "v_ragedie",
+   "bit": 70,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/rage_die.mp3",
+   "title": "你给我去死吧"
+  },
+  {
+   "id": "v_where",
+   "bit": 71,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/where_did_you_go.mp3",
+   "title": "你去哪儿了呀"
+  },
+  {
+   "id": "v_ret_where",
+   "bit": 72,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/away/ret_where.mp3",
+   "title": "刚去哪了"
+  },
+  {
+   "id": "v_ret_1",
+   "bit": 73,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/away/ret_almost_1min.mp3",
+   "title": "你走了快一分钟"
+  },
+  {
+   "id": "v_ret_2",
+   "bit": 74,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/away/ret_2min.mp3",
+   "title": "你走了两分钟"
+  },
+  {
+   "id": "v_ret_m",
+   "bit": 75,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/away/ret_minutes.mp3",
+   "title": "你走了好几分钟"
+  },
+  {
+   "id": "v_ret_long",
+   "bit": 76,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/away/ret_long.mp3",
+   "title": "你走了好久"
+  },
+  {
+   "id": "g_cd",
+   "bit": 77,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/cd3.mp3",
+   "title": "三",
+   "also": [
+    "audio/voice/games/cd2.mp3",
+    "audio/voice/games/cd1.mp3"
+   ]
+  },
+  {
+   "id": "g_close",
+   "bit": 78,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/close_eyes.mp3",
+   "title": "闭上眼睛"
+  },
+  {
+   "id": "g_count",
+   "bit": 79,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/count.mp3",
+   "title": "一二三 木头人"
+  },
+  {
+   "id": "g_slow",
+   "bit": 80,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/count_mech.mp3",
+   "title": "一 二",
+   "also": [
+    "audio/voice/games/slow12.mp3"
+   ]
+  },
+  {
+   "id": "g_yourturn",
+   "bit": 81,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/your_turn.mp3",
+   "title": "该你了",
+   "also": [
+    "audio/voice/games/turn.mp3"
+   ]
+  },
+  {
+   "id": "g_moved",
+   "bit": 82,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/moved.mp3",
+   "title": "我看见你动了呀"
+  },
+  {
+   "id": "g_caught",
+   "bit": 83,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/caught.mp3",
+   "title": "我抓到你了呀"
+  },
+  {
+   "id": "g_letgo",
+   "bit": 84,
+   "type": "voice",
+   "group": "voice",
+   "src": "audio/voice/games/letgo.mp3",
+   "title": "你怎么松手了呀"
+  }
+ ]
+}

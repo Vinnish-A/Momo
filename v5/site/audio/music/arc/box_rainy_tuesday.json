@@ -1,0 +1,11 @@
+{
+ "song": "rainy_tuesday",
+ "title": "下雨的周二",
+ "tempo": 0.88,
+ "cents": -40,
+ "notes_kept": 58,
+ "notes_total": 109,
+ "duration_s": 132.9,
+ "engine": "tools/music/lofi.py (compose + render_stem, GeneralUser GS music box)",
+ "script": "art/v5/audio/v5_audio_agent/musicbox_build.py"
+}

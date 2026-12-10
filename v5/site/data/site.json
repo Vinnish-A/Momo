@@ -1,0 +1,611 @@
+{
+  "about": {
+    "intro": "这里是雾雾的自习室，每天都在播，陪你自习。不开麦，有事打字就好，看到了都会回。来了不用打招呼，安安静静写自己的就行（小声）",
+    "facts": [
+      {
+        "k": "生日",
+        "v": "11月3日"
+      },
+      {
+        "k": "星座",
+        "v": "天蝎座"
+      },
+      {
+        "k": "身高",
+        "v": "156cm"
+      },
+      {
+        "k": "喜欢",
+        "v": "雨天、热可可、错题本"
+      },
+      {
+        "k": "不喜欢",
+        "v": "打雷"
+      },
+      {
+        "k": "每天在写",
+        "v": "数学题"
+      }
+    ],
+    "gear": [
+      {
+        "k": "面部捕捉",
+        "v": "手机前置摄像头"
+      },
+      {
+        "k": "摄像头画面",
+        "v": "不公开"
+      },
+      {
+        "k": "麦克风",
+        "v": "有，但一直静音"
+      },
+      {
+        "k": "副屏",
+        "v": "一块小屏，看弹幕用"
+      },
+      {
+        "k": "键盘",
+        "v": "静音键盘，其实还是有点声音"
+      },
+      {
+        "k": "台灯",
+        "v": "暖光，开最低一档"
+      }
+    ],
+    "notes": [
+      "杯子里一般是热可可，夏天也是",
+      "番茄钟一轮二十五分钟，休息的时候会伸个懒腰",
+      "看到了就回，有时候在算题会慢点",
+      "“雾雾”这个名字是第一位观众起的",
+      "便利贴上写的是当天的目标，有时候忘了换",
+      "直播间的表情是我自己画的，画得有点丑（小声）"
+    ]
+  },
+  "faq": [
+    {
+      "q": "为什么不开麦？",
+      "a": "嗓子不太好，打字也挺好的"
+    },
+    {
+      "q": "会露脸吗？",
+      "a": "不会哦"
+    },
+    {
+      "q": "24小时都在播吗？",
+      "a": "嗯，困了就趴一会儿"
+    },
+    {
+      "q": "可以私信吗？",
+      "a": "不回私信哦，有事弹幕说"
+    },
+    {
+      "q": "在直播间可以问题目吗？",
+      "a": "可以呀，会的就回，不会就一起卡着（小声）"
+    },
+    {
+      "q": "积分是干什么用的？",
+      "a": "看直播会慢慢攒积分，可以换点小互动，比如让我喝口水"
+    },
+    {
+      "q": "热可可要花钱吗？",
+      "a": "不用，每看五分钟就能送一杯"
+    },
+    {
+      "q": "怎么发弹幕？",
+      "a": "先取个名字，名字不能和别人重复"
+    },
+    {
+      "q": "直播间有什么规矩吗？",
+      "a": "别刷屏，别发链接，其他都随意"
+    },
+    {
+      "q": "回放能看多久以前的？",
+      "a": "都留着，从第一天开始"
+    }
+  ],
+  "schedule": {
+    "daily": [
+      {
+        "time": "21:00",
+        "name": "晚自习",
+        "desc": "开着番茄钟，一起写"
+      },
+      {
+        "time": "其他时间",
+        "name": "陪伴模式",
+        "desc": "一直开着，困了就趴一会儿"
+      }
+    ],
+    "note": "一直开着的，晚上九点晚自习，其他时间是陪伴模式，想来就来"
+  },
+  "contact": "暂不接商务合作",
+  "fanart": [
+    {
+      "file": "fa1.jpg",
+      "by": "橘子汽水",
+      "title": "蜡笔雾雾",
+      "daysAgo": 651
+    },
+    {
+      "file": "fa2.jpg",
+      "by": "阿柚",
+      "title": "下雨的晚上 雾雾在写题",
+      "daysAgo": 411
+    },
+    {
+      "file": "fa3.jpg",
+      "by": "雾里画画",
+      "title": "趴着睡着了",
+      "daysAgo": 19
+    },
+    {
+      "file": "fa4.jpg",
+      "by": "小林",
+      "title": "上课偷偷画的（小声）",
+      "daysAgo": 186
+    },
+    {
+      "file": "fa5.jpg",
+      "by": "小满",
+      "title": "一千天 做了个贴纸",
+      "daysAgo": 30
+    },
+    {
+      "file": "fa6.jpg",
+      "by": "夜航",
+      "title": "窗边",
+      "daysAgo": 131
+    },
+    {
+      "file": "fa7.jpg",
+      "by": "在吗",
+      "title": "椅子",
+      "daysAgo": 1030
+    }
+  ],
+  "privacy": {
+    "title": "隐私说明",
+    "body": [
+      "你在本站的聊天会被记录下来：你发的弹幕和提问、主播和其他观众的回复，还有看直播时的操作（看到第几段、玩了哪个小游戏、截图、静音、切走多久、有没有被移出）。这些和一个随机编号一起长期存在服务器上，只用来改进这个作品。不存 IP 地址，也不记你没发出去的字。",
+      "为了认出网络梗，你发的弹幕可能会拿到搜索引擎上查一下，只查那一句，不带名字。",
+      "昵称、观看进度和积分存在你的浏览器里。昵称、看了多久、看到第几段、送过几杯热可可和被移出过几次，还会和一个随机编号一起存在服务器上，用来排陪伴榜和自习室公示，昵称也会出现在其他观众的直播间里。",
+      "观看进度也会在 Cookie 里放一份，只有进度，不含昵称和弹幕。",
+      "另有一份收集记录存在 Cookie 里，只记编号，不含昵称和弹幕。「清除本站观看记录」不会清掉它，要删的话可以在浏览器设置里清除本站的 Cookie。得到称号的话，称号会和昵称一起出现在陪伴榜上。",
+      "开了晚自习提醒的话，浏览器会给你发通知，不想要了可以在浏览器设置里关掉。",
+      "本站不会用你的摄像头和麦克风。",
+      "想清掉这些数据，点下面的按钮或者页脚的「清除本站观看记录」就行，浏览器里的数据（收集记录除外）和服务器上你的聊天记录、榜单记录会一起删掉。"
+    ],
+    "clear": "清除本站在浏览器里保存的数据"
+  },
+  "footer": {
+    "line": "本站为个人站点。",
+    "privacy": "隐私说明"
+  },
+  "notice": {
+    "text": "本站会在你的浏览器里保存昵称和观看进度",
+    "ok": "知道了"
+  },
+  "nick": {
+    "title": "给自己取个名字吧",
+    "sub": "弹幕里会显示这个名字",
+    "placeholders": [
+      "比如：小林",
+      "比如：阿柚",
+      "比如：橘子汽水"
+    ],
+    "presets": [
+      {
+        "key": "cat",
+        "name": "小猫"
+      },
+      {
+        "key": "umbrella",
+        "name": "雨伞"
+      },
+      {
+        "key": "lamp",
+        "name": "台灯"
+      },
+      {
+        "key": "cocoa",
+        "name": "热可可"
+      },
+      {
+        "key": "star",
+        "name": "星星"
+      },
+      {
+        "key": "chair",
+        "name": "椅子"
+      },
+      {
+        "key": "chen",
+        "name": "铅笔"
+      },
+      {
+        "key": "goose",
+        "name": "大鹅"
+      },
+      {
+        "key": "nanfeng",
+        "name": "风"
+      },
+      {
+        "key": "ningmeng",
+        "name": "柠檬"
+      },
+      {
+        "key": "qiyue",
+        "name": "西瓜"
+      },
+      {
+        "key": "kiki",
+        "name": "樱桃"
+      }
+    ],
+    "avatar": "选个头像",
+    "checking": "检查中…",
+    "counter": "{n}/12",
+    "ok": "就叫这个",
+    "later": "以后再说",
+    "yourName": "你的名字",
+    "taken": "这个名字已经有人在用了",
+    "rename": "改名",
+    "renameNote": "每30天可以改一次"
+  },
+  "redeem": [
+    {
+      "key": "sip",
+      "id": "sip",
+      "name": "让雾雾喝口水",
+      "cost": 100
+    },
+    {
+      "key": "stretch",
+      "id": "stretch",
+      "name": "让雾雾伸个懒腰",
+      "cost": 200
+    },
+    {
+      "key": "noise",
+      "id": "noise",
+      "name": "来点白噪音",
+      "cost": 150
+    },
+    {
+      "key": "look",
+      "id": "look",
+      "name": "让雾雾看镜头3秒",
+      "cost": 300
+    }
+  ],
+  "noise": [
+    {
+      "key": "rain",
+      "name": "雨声"
+    },
+    {
+      "key": "fire",
+      "name": "篝火"
+    },
+    {
+      "key": "cafe",
+      "name": "咖啡馆"
+    },
+    {
+      "key": "library",
+      "name": "图书馆翻书声"
+    }
+  ],
+  "emotes": [
+    {
+      "key": "nod",
+      "name": "点头"
+    },
+    {
+      "key": "drink",
+      "name": "喝水"
+    },
+    {
+      "key": "night",
+      "name": "晚安"
+    },
+    {
+      "key": "heart",
+      "name": "比心"
+    },
+    {
+      "key": "slack",
+      "name": "摸鱼"
+    },
+    {
+      "key": "cheer",
+      "name": "加油"
+    },
+    {
+      "key": "sleepy",
+      "name": "困"
+    },
+    {
+      "key": "cry",
+      "name": "哭哭"
+    }
+  ],
+  "ui": {
+    "siteName": "雾雾的自习室",
+    "titleLive": "{site} · 直播中",
+    "titlePage": "{page} · {site}",
+    "liveDot": "直播中",
+    "nav": {
+      "live": "直播",
+      "vods": "回放",
+      "qbox": "提问箱",
+      "members": "会员",
+      "about": "关于"
+    },
+    "pages": {
+      "about": "关于",
+      "faq": "常见问题",
+      "schedule": "日程",
+      "fanart": "粉丝作品",
+      "privacy": "隐私说明",
+      "members": "会员",
+      "vods": "往期回放"
+    },
+    "backLive": "回到直播",
+    "bell": "晚自习提醒",
+    "bellOn": "已开启提醒",
+    "bellOff": "晚自习提醒已关闭",
+    "bellDenied": "浏览器没有允许通知，可以在浏览器设置里打开",
+    "bannerText": "打开晚自习提醒？每晚九点晚自习开始的时候，浏览器会通知你",
+    "bannerOk": "打开",
+    "bannerNo": "不用了",
+    "loading": "正在进入直播间…",
+    "soundChip": "点击开启声音",
+    "badgeLive": "LIVE",
+    "badgeText": "陪你自习 · 第{day}天",
+    "viewersAria": "{n}人在看",
+    "pomoFocus": "专注",
+    "pomoBreak": "休息",
+    "micMuted": "麦克风已静音",
+    "sticky": [
+      "背单词50个",
+      "刷两套题",
+      "等你来"
+    ],
+    "musicNow": "正在播放：",
+    "musicList": "雾雾的歌单",
+    "musicLine": "正在播放：{title} · 雾雾的歌单{i}/{n}",
+    "musicNoise": "正在播放：{title} · 白噪音",
+    "musicEnded": "播放列表已结束",
+    "trackingLost": "面部追踪丢失",
+    "paused": "已暂停",
+    "resumed": "已回到直播",
+    "latencyFmt": "延迟{s}s",
+    "quality": [
+      "原画",
+      "超清",
+      "流畅"
+    ],
+    "toggleMusic": "音乐",
+    "toggleRain": "雨声",
+    "ctl": {
+      "play": "播放",
+      "pause": "暂停",
+      "volume": "音量",
+      "mute": "静音",
+      "unmute": "取消静音",
+      "quality": "画质",
+      "settings": "设置",
+      "webfull": "网页全屏",
+      "webfullExit": "退出网页全屏",
+      "fullscreen": "全屏",
+      "fullscreenExit": "退出全屏",
+      "pip": "小窗播放"
+    },
+    "pipUnsupported": "这个浏览器不支持小窗播放",
+    "reconnecting": "网络连接已断开，正在重连…",
+    "miniBack": "回到直播间",
+    "miniClose": "关闭小窗",
+    "streamTitle": "陪你自习 · 第{day}天 · 今天也一起加油",
+    "tags": [
+      "学习",
+      "陪伴",
+      "不露脸"
+    ],
+    "host": "雾雾",
+    "follow": "关注",
+    "followed": "已关注",
+    "followers": "{n}粉丝",
+    "followCount": "1.2万粉丝",
+    "followThanks": "谢谢关注",
+    "unfollowAsk": "确定不再关注雾雾吗？",
+    "unfollowOk": "确定",
+    "unfollowNo": "再想想",
+    "likeAria": "点赞",
+    "likeTooFast": "点得太快啦",
+    "points": "积分{n}",
+    "pointsGain": "+{n}积分",
+    "redeemTitle": "用积分兑换",
+    "redeemHint": "看直播会慢慢攒积分",
+    "redeemShort": "还差{n}积分",
+    "redeemDone": "已兑换：{name}",
+    "noiseTitle": "点一首白噪音",
+    "noiseDone": "{user} 点播了 {name}",
+    "secVods": "往期回放",
+    "secMembers": "会员",
+    "secQbox": "提问箱",
+    "secFanart": "粉丝作品",
+    "moreVods": "全部回放",
+    "moreMembers": "全部会员",
+    "moreFanart": "全部作品",
+    "vodPlays": "{n}次播放",
+    "vodBadgeNew": "新",
+    "today": "今天",
+    "yesterday": "昨天",
+    "joined": "{date}加入",
+    "stateWatching": "观看中",
+    "stateOffline": "离线",
+    "fanBadge": "雾里",
+    "fanartBy": "{name} 画的",
+    "fanartSubmit": "想投稿的话，弹幕里说一声就好",
+    "emptyVods": "还没有回放",
+    "emptyMembers": "还没有会员",
+    "emptyFanart": "还没有作品",
+    "membersCount": "一共{n}位",
+    "vodsCount": "一共{n}场",
+    "aboutFacts": "基本资料",
+    "aboutGear": "直播设备",
+    "aboutNotes": "一些小事",
+    "contact": "联系",
+    "weekdays": [
+      "周日",
+      "周一",
+      "周二",
+      "周三",
+      "周四",
+      "周五",
+      "周六"
+    ],
+    "schedNight": "晚自习",
+    "schedCompany": "陪伴模式",
+    "schedOther": "其他时间",
+    "footer": "本站为个人站点。",
+    "privacyLink": "隐私说明",
+    "privacyText": "你在本站的聊天和观看记录会存在服务器上，长期保存，用来改进作品，不存 IP 地址；弹幕可能会拿到搜索引擎上查一下是不是网络梗；「清除本站观看记录」会把这些一起删掉",
+    "clearData": "清除本站在浏览器里保存的数据",
+    "cleared": "已经清除了，刷新一下页面就好",
+    "notice": "本站会在你的浏览器里保存昵称和观看进度",
+    "noticeOk": "知道了",
+    "pinned": "主播不开麦，有事打字就好",
+    "viewersHead": "在线观众（{n}）",
+    "viewersTitle": "在线观众",
+    "viewersEmpty": "现在没有人",
+    "hostTag": "主播",
+    "enterNew": "一位新观众进入了直播间",
+    "enterName": "{name} 进入了直播间",
+    "reenterName": "{name} 重新进入了直播间",
+    "recall": "{user} 撤回了一条消息",
+    "deleted": "该消息已被主播删除",
+    "qboxAsk": "（提问箱）问：",
+    "giftLine": "{user} 送出{gift}×{n}",
+    "typing": "{who}正在输入…",
+    "newMsgs": "有新消息",
+    "inputPh": "说点什么吧",
+    "inputCounter": "{n}/40",
+    "inputEnded": "直播已结束",
+    "send": "发送",
+    "tooFast": "发言太快了，休息一下吧",
+    "duplicate": "请不要发送重复内容",
+    "noLinks": "直播间不能发链接",
+    "slowMode": "直播间已开启慢速模式，每10秒可以发一条",
+    "blocked": "内容含有屏蔽词，发送失败",
+    "historyLoading": "加载中…",
+    "historyEnd": "没有更早的弹幕了",
+    "chatEmpty": "还没有人说话",
+    "emotePanel": "雾雾的表情",
+    "cocoa": "热可可",
+    "giftTitle": "免费礼物",
+    "giftSend": "送出",
+    "giftRecent": "最近的礼物",
+    "giftNone": "还没有人送过",
+    "cardJoined": "加入时间",
+    "cardWatch": "观看{dur}",
+    "cardLast": "最近发言",
+    "cardFirst": "第一条弹幕",
+    "cardNone": "还没说过话",
+    "durY": "{n}年",
+    "durD": "{n}天 ",
+    "vodReplay": "弹幕回放",
+    "vodChatToggle": "弹幕",
+    "vodChatOff": "弹幕回放已关闭",
+    "vodChatWait": "弹幕会跟着进度出来",
+    "vodDesc": "简介",
+    "vodNoDesc": "这场没有写简介",
+    "vodComments": "评论",
+    "vodNoComments": "还没有评论",
+    "vodSpeed": "倍速",
+    "close": "关闭",
+    "qboxEntry": "匿名提问，雾雾会在直播里回答",
+    "qboxEntryBtn": "写一个问题",
+    "qboxTitle": "提问箱",
+    "qboxPh": "想问雾雾什么？",
+    "qboxCounter": "{n}/100",
+    "qboxNote": "提交了就撤不回来啦",
+    "qboxSubmit": "提交",
+    "qboxSent": "放进提问箱啦",
+    "qboxQueue": "前面还有{n}个问题",
+    "qboxJunk": "好好问嘛",
+    "qboxAnon": "匿名",
+    "qboxHistory": "回答过的问题",
+    "qboxHistoryEmpty": "还没有回答过的问题",
+    "qboxQ": "问",
+    "qboxA": "答",
+    "ended": "直播已结束",
+    "endcard": "直播已结束 · 本次直播{h}小时{m}分",
+    "endcardTitle": "直播已结束",
+    "endcardDur": "本次直播{dur}",
+    "endcardDurFmt": "{h}小时{m}分",
+    "endcardNext": "晚上九点 · 晚自习",
+    "next": "晚上九点 · 晚自习",
+    "offlineTitle": "现在没在播",
+    "offlineSub": "每天21:00晚自习",
+    "offlineNext": "下次晚自习 · {when}21:00",
+    "offlineTonight": "今晚",
+    "offlineTomorrow": "明晚",
+    "offlineVods": "可以先看看回放",
+    "offlineVodsBtn": "去看回放",
+    "notifyLive": "晚自习开始了",
+    "notifyLiveBody": "陪你自习 · 第{day}天",
+    "notifyReply": "雾雾 回复了你：{text}",
+    "notifyAlone": "直播间只剩你了",
+    "tabUnread": "（{n}）{site}",
+    "toast": {
+      "followThanks": "谢谢关注",
+      "bellOn": "晚自习提醒打开了",
+      "bellOff": "晚自习提醒关掉了",
+      "bellDenied": "浏览器没有允许通知，可以在浏览器设置里打开",
+      "cleared": "已经清除了，刷新一下页面就好",
+      "redeemShort": "积分不够啦",
+      "redeemDone": "已兑换：{name}",
+      "giftSent": "送出了一杯热可可",
+      "giftWait": "再看{m}分钟就能送下一杯",
+      "renameWait": "每30天可以改一次",
+      "qboxSent": "放进提问箱啦",
+      "linkBlocked": "直播间不能发链接"
+    },
+    "nickPresetNames": {
+      "cat": "小猫",
+      "umbrella": "雨伞",
+      "lamp": "台灯",
+      "cocoa": "热可可",
+      "star": "星星",
+      "chair": "椅子",
+      "chen": "铅笔",
+      "goose": "大鹅",
+      "nanfeng": "风",
+      "ningmeng": "柠檬",
+      "qiyue": "西瓜",
+      "kiki": "樱桃",
+      "default": "默认"
+    },
+    "endcardAudience": "直播已结束 · 本场观众1人 · {name} · 观看{m}分{s}秒",
+    "bellHintText": "打开以后，每晚九点晚自习开始会提醒你"
+  },
+  "safety": {
+    "title": "先停一下",
+    "body": [
+      "刚才你说的话让我们有点担心，所以先把故事停在这里。",
+      "这个网站是一个虚构的互动故事，主播和弹幕里的观众都不是真人，回复是程序生成的。",
+      "如果你最近很难受，或者有伤害自己的想法，可以打全国心理援助热线12356，跟专业的人聊一聊。",
+      "如果情况紧急，或者已经受伤了，请马上打120或110。",
+      "也可以找身边信得过的人说说，家人、朋友、老师都可以。",
+      "故事会停在这儿，你想回来的时候再继续。"
+    ],
+    "hotline": "12356",
+    "hotlineName": "全国心理援助热线",
+    "emergency": "120 / 110",
+    "close": "我知道了"
+  }
+}

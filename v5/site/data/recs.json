@@ -1,0 +1,101 @@
+{
+  "_about": "「猜你喜欢」推荐栏（UI 排版）。level 0 是正常的自习直播推荐；ui.recs.corrupt(level) 升到几，就把 level 不超过它的条目换进来，越往后越猎奇。plays 是数字，由界面格式化成「2.1万」。thumb 不在时用 fallback（level 0 的缩略图等美术出 img/recs/*.jpg）。全部虚构：没有真实的人、主播或案件。",
+  "items": [
+    {
+      "title": "【学习直播】考研数学陪伴 · 25分钟番茄钟",
+      "by": "晚自习的小陈",
+      "plays": 21000,
+      "level": 0,
+      "thumb": "./img/recs/study_math.jpg",
+      "fallback": "./img/recs/study_math.jpg"
+    },
+    {
+      "title": "凌晨图书馆白噪音 · 陪你写到天亮",
+      "by": "阿树在读书",
+      "plays": 87000,
+      "level": 0,
+      "thumb": "./img/recs/study_library.jpg",
+      "fallback": "./img/recs/study_library.jpg"
+    },
+    {
+      "title": "【自习】雨声加翻书声 4小时 不说话",
+      "by": "听雨自习室",
+      "plays": 156000,
+      "level": 0,
+      "thumb": "./img/recs/study_rain.jpg",
+      "fallback": "./img/recs/study_rain.jpg"
+    },
+    {
+      "title": "考研倒计时 · 每天一起打卡",
+      "by": "上岸了吗",
+      "plays": 9400,
+      "level": 0,
+      "thumb": "./img/recs/study_checkin.jpg",
+      "fallback": "./img/recs/study_checkin.jpg"
+    },
+    {
+      "title": "雾雾的自习室 · 第412天 她在看谁",
+      "by": "芝士焗饭",
+      "plays": 23000,
+      "level": 1,
+      "thumb": "./img/thumbs/d0412.jpg",
+      "fallback": "./img/thumbs/d0412.jpg"
+    },
+    {
+      "title": "空椅子4小时",
+      "by": "用户_8f3a2c",
+      "plays": 41000,
+      "level": 1,
+      "thumb": "./img/room/room_night.jpg",
+      "fallback": "./img/room/room_night.jpg"
+    },
+    {
+      "title": "【慎入】第868天原片 未删减",
+      "by": "搬运工0868",
+      "plays": 286000,
+      "level": 2,
+      "thumb": "./img/thumbs/d0868.jpg",
+      "fallback": "./img/thumbs/d0868.jpg"
+    },
+    {
+      "title": "雾雾真容",
+      "by": "吃瓜第一线",
+      "plays": 512000,
+      "level": 2,
+      "thumb": "./img/collage/mirror.jpg",
+      "fallback": "./img/thumbs/d1030.jpg"
+    },
+    {
+      "title": "椅子上有人 自己找",
+      "by": "夜猫子0302",
+      "plays": 98000,
+      "level": 2,
+      "thumb": "./img/collage/chairface.jpg",
+      "fallback": "./img/room/room_night.jpg"
+    },
+    {
+      "title": "雾雾直播间又有人被盯上了 速来",
+      "by": "游客4417",
+      "plays": 7200,
+      "level": 3,
+      "thumb": "./img/collage/peekshot.jpg",
+      "fallback": "./img/thumbs/d1032.jpg"
+    },
+    {
+      "title": "毕业照里多了一个人",
+      "by": "用户_19d07e",
+      "plays": 64000,
+      "level": 3,
+      "thumb": "./img/collage/classphoto.jpg",
+      "fallback": "./img/thumbs/d0869.jpg"
+    },
+    {
+      "title": "第1031天",
+      "by": "芝士焗饭",
+      "plays": 1286,
+      "level": 3,
+      "thumb": "./img/thumbs/afterleft.jpg",
+      "fallback": "./img/thumbs/afterleft.jpg"
+    }
+  ]
+}

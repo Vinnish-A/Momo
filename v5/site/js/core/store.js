@@ -1,0 +1,33 @@
+// 本地存储，统一加前缀 ww5:。值都是 JSON。
+(function (root) {
+  const WW = (root.WW = root.WW || {});
+  const P = 'ww5:';
+  let ls = null;
+  try { ls = root.localStorage; ls.setItem(P + '_t', '1'); ls.removeItem(P + '_t'); } catch (e) { ls = null; }
+  const mem = new Map();
+  // 「清除本站观看记录」：resetAll 带着 ?fresh=1 重新打开。别的模块还没加载，这里先把本站存的一切抹干净，再把参数去掉
+  const wipeAll = () => {
+    try { if (ls) for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (k && /^(ww|WW)/.test(k)) ls.removeItem(k); } } catch (e) { /* ignore */ }
+    try { const ss = root.sessionStorage; for (let i = ss.length - 1; i >= 0; i--) { const k = ss.key(i); if (k && /^(ww|WW)/.test(k)) ss.removeItem(k); } } catch (e) { /* ignore */ }
+    try { root.document.cookie = 'ww_s=; path=/; max-age=0'; } catch (e) { /* ignore */ }
+  };
+  try {
+    const u = new URL(root.location.href);
+    if (u.searchParams.has('fresh')) { wipeAll(); u.searchParams.delete('fresh'); root.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
+  } catch (e) { /* ignore */ }
+  let locked = false;     // 清除之后、页面走之前：谁也别再往里写（不然内存里的进度会在 pagehide 时写回去）
+  WW.store = {
+    get(k, def = null) {
+      try { const v = ls ? ls.getItem(P + k) : mem.get(k); return v == null ? def : JSON.parse(v); } catch (e) { return def; }
+    },
+    set(k, v) { if (locked) return; const s = JSON.stringify(v); if (ls) { try { ls.setItem(P + k, s); } catch (e) { mem.set(k, s); } } else mem.set(k, s); },
+    del(k) { if (ls) ls.removeItem(P + k); mem.delete(k); },
+    clear() {
+      if (ls) { for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (k && k.startsWith(P)) ls.removeItem(k); } }
+      mem.clear();
+    },
+    raw: () => ls,
+    lock() { locked = true; },
+    wipeAll,
+  };
+})(window);

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="64" height="64" fill="#e3cf62"/><ellipse cx="32" cy="35" rx="16" ry="12.5" transform="rotate(-22 32 35)" fill="#fff2a1"/>
+<path d="M45 24l4-3" stroke="#fff2a1" stroke-width="4" stroke-linecap="round"/><path d="M40 22c3-8 10-9 14-8-2 5-8 9-14 8z" fill="#6f9b4c"/>
+<ellipse cx="26" cy="31" rx="4" ry="2" transform="rotate(-30 26 31)" fill="#fffbe0"/></g></svg>

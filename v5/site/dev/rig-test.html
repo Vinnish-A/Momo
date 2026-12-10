@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>rig test · stage</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
+<script src="../js/core/bus.js"></script>
+<script src="../js/core/store.js"></script>
+<style>
+  body { font: 13px/1.45 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; background: #15171c; color: #d7dae0; margin: 0; padding: 12px 16px 40px; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8b93a3; margin: 12px 0 4px; }
+  .wrap { display: flex; gap: 16px; align-items: flex-start; }
+  .left { flex: none; }
+  .right { flex: 1; min-width: 380px; max-height: calc(100vh - 40px); overflow: auto; }
+  #player { width: 960px; height: 540px; background: #000; position: relative; }
+  #vodbox { width: 480px; height: 270px; background: #000; position: relative; margin-top: 10px; display: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  button { background: #262a33; color: #e6e8ec; border: 1px solid #3a404c; border-radius: 5px; padding: 3px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover { background: #303643; }
+  button.on { background: #35507a; border-color: #4d6fa6; }
+  button.dir { border-color: #7a3540; }
+  button.llm { border-color: #35706a; }
+  select, input { background: #0d0f13; color: #d7dae0; border: 1px solid #3a404c; border-radius: 4px; font: inherit; font-size: 12px; }
+  #log { font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; background: #0d0f13; border: 1px solid #262a33; padding: 6px 8px; border-radius: 6px; height: 150px; overflow: auto; width: 944px; margin-top: 8px; }
+  #info { font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #9aa3b2; }
+  .cover { position: absolute; z-index: 5; background: rgba(28,30,38,.96); color: #ccd; display: flex; align-items: center; justify-content: center; font-size: 15px; pointer-events: none; }
+  small { color: #8b93a3; }
+</style>
+</head>
+<body>
+<h1>stage 测试页 <small>clips by group · red = director-only · green = LLM may pick · shift-click the player = cursor glance</small></h1>
+<div class="wrap">
+  <div class="left">
+    <div id="player"></div>
+    <div id="log"></div>
+    <div id="vodbox"></div>
+  </div>
+  <div class="right">
+    <div id="info">loading…</div>
+    <h2>idle / activity</h2>
+    <div class="row">
+      <button id="idle" class="on">idle</button>
+      <button data-mode="study">study</button><button data-mode="break">break</button>
+      <select id="activity"><option>writing</option><option>problem</option><option>reading</option><option>memorise</option><option>typing</option><option>break</option></select>
+      <label>energy <input id="energy" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+      <button id="typing">typing</button>
+    </div>
+    <h2>gaze / face</h2>
+    <div class="row">
+      <button data-gaze="desk">desk</button><button data-gaze="monitor">monitor</button><button data-gaze="camera">camera</button><button data-gaze="camera-noblink">camera, no blink</button><button data-gaze="window">window</button><button data-gaze="auto">auto</button>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <select id="face"></select><label>w <input id="facew" type="number" min="0" max="0.5" step="0.05" value="0.3" style="width:50px"></label><button id="faceGo">expression</button>
+    </div>
+    <h2>peek (fake covers over the player)</h2>
+    <div class="row">
+      <button data-peek="banner">banner (top 45%)</button><button data-peek="strip">scroll strip (top 120px)</button><button data-peek="gap">modal gap (left 60px)</button><button id="unpeek">unpeek</button><button id="clearCover">remove cover</button>
+    </div>
+    <h2>tracking lost / climax</h2>
+    <div class="row">
+      <button id="freeze">freeze</button><button id="slump">slump</button><button id="recover">recover</button>
+      <button data-shot="stream">shot stream</button><button data-shot="close">shot close</button><button data-shot="empty">shot empty</button>
+      <button id="snapClose">snapClose</button><button id="realEye">realEye 80ms</button><button id="realEyeHold">realEye 2s</button>
+      <button id="pause">pause</button>
+    </div>
+    <h2>room</h2>
+    <div class="row">
+      <button data-light="night">night</button><button data-light="dusk">dusk</button><button data-light="day">day</button>
+      <button id="monitorFlash">monitorFlash</button><button id="phoneLight">phoneLight</button><button id="lightning">lightning</button><button id="hiccup">hiccup</button>
+      <label>rain <input id="rain" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+      <label>speed <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select></label>
+      <label>fps <select id="fps"><option>60</option><option>30</option><option>24</option><option>12</option></select></label>
+      <button id="mini">mini (30fps)</button><button id="visible" class="on">visible</button><button id="occ">occluder</button>
+      <button id="snapshot">snapshot</button><button id="vod">2nd VOD instance (dusk)</button>
+    </div>
+    <div id="clips"></div>
+  </div>
+</div>
+<script type="module">
+const log = (m) => { const el = document.getElementById('log'); el.textContent += m + '\n'; if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-12000); el.scrollTop = el.scrollHeight; };
+window.ERRS = [];
+window.addEventListener('error', (e) => { window.ERRS.push(String(e.message)); log('ERROR ' + e.message); });
+window.addEventListener('unhandledrejection', (e) => { window.ERRS.push(String(e.reason)); log('REJECT ' + e.reason); });
+import { createStage } from '../js/stage/stage.js';
+const q = new URLSearchParams(location.search);
+const player = document.getElementById('player');
+const stage = await createStage(player, { lighting: q.get('lighting') || 'night', seed: q.get('seed') ? +q.get('seed') : undefined, background: q.get('bg') || 'auto' });
+window.STAGE = stage;
+const EV = ['pen', 'page', 'sip', 'cupdown', 'cupup', 'chair', 'key', 'stretch', 'thunder', 'lightning', 'blow', 'penclick', 'tick', 'timer', 'pendrop', 'phone', 'peek', 'shot', 'clip'];
+const quiet = new Set(['pen', 'key']); const counts = {};
+for (const e of EV) stage.on(e, (p) => { counts[e] = (counts[e] || 0) + 1; if (!quiet.has(e)) log(`${(performance.now() / 1000).toFixed(1)} ${e} ${JSON.stringify(p)}`); });
+const $ = (id) => document.getElementById(id);
+const toggle = (el, on) => el.classList.toggle('on', on);
+
+// clip buttons, grouped
+const groups = {};
+for (const a of stage.actions()) (groups[a.group] ||= []).push(a);
+const box = $('clips');
+for (const g of Object.keys(groups)) {
+  const h = document.createElement('h2'); h.textContent = `${g} (${groups[g].length})`; box.appendChild(h);
+  const row = document.createElement('div'); row.className = 'row'; box.appendChild(row);
+  for (const a of groups[g]) {
+    const b = document.createElement('button'); b.textContent = a.name; b.title = `${a.zh}\n${a.dur}s · cd ${a.cooldown}s · ${a.who}${a.aka.length ? ' · aka ' + a.aka.join(', ') : ''}`;
+    if (a.who === 'dir') b.classList.add('dir'); else if (a.llm) b.classList.add('llm');
+    b.onclick = async () => {
+      if (a.name === 'peek') return doPeek('banner');
+      const r = await stage.play(a.name, { now: true }); log(`play ${a.name} -> ${JSON.stringify(r)}`);
+    };
+    row.appendChild(b);
+  }
+}
+const faces = $('face'); for (const f of stage.faces()) { const o = document.createElement('option'); o.textContent = f; faces.appendChild(o); }
+$('faceGo').onclick = () => stage.expression(faces.value, +$('facew').value, 400);
+
+let idleOn = true; $('idle').onclick = () => { idleOn = !idleOn; stage.idle(idleOn); toggle($('idle'), idleOn); };
+document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => stage.mode(b.dataset.mode)));
+$('activity').onchange = () => stage.activity($('activity').value);
+$('energy').oninput = () => stage.activity(null, { energy: +$('energy').value });
+let typing = false; $('typing').onclick = () => { typing = !typing; stage.typing(typing); toggle($('typing'), typing); };
+document.querySelectorAll('[data-gaze]').forEach((b) => (b.onclick = () => {
+  const g = b.dataset.gaze; if (g === 'camera-noblink') stage.gaze('camera', { hold: 4000, blink: false }); else stage.gaze(g, { hold: 3000 });
+}));
+player.addEventListener('click', (e) => { if (e.shiftKey) stage.cursorGlance(e.clientX, e.clientY); });
+
+// peek with a fake cover; the visible rect is what the cover leaves
+let cover = null;
+function setCover(kind) {
+  cover?.remove(); cover = document.createElement('div'); cover.className = 'cover';
+  const W = player.clientWidth, H = player.clientHeight;
+  if (kind === 'banner') Object.assign(cover.style, { left: 0, top: 0, width: W + 'px', height: Math.round(H * 0.45) + 'px' }), (cover.textContent = '主播已经离开了（假横幅）');
+  if (kind === 'strip') Object.assign(cover.style, { left: 0, top: '120px', width: W + 'px', height: (H - 120) + 'px' }), (cover.textContent = '页面往下滚了');
+  if (kind === 'gap') Object.assign(cover.style, { left: '60px', top: 0, width: (W - 60) + 'px', height: H + 'px' }), (cover.textContent = '弹窗');
+  player.appendChild(cover);
+  const r = player.getBoundingClientRect();
+  if (kind === 'banner') return new DOMRect(r.left, r.top + Math.round(H * 0.45), W, H - Math.round(H * 0.45));
+  if (kind === 'strip') return new DOMRect(r.left, r.top, W, 120);
+  return new DOMRect(r.left, r.top, 60, H);
+}
+async function doPeek(kind) { const rect = setCover(kind); const t0 = performance.now(); const r = await stage.peek(rect, { ms: 1000 }); log(`peek ${kind} -> ${JSON.stringify(r)} ${(performance.now() - t0).toFixed(0)}ms eyes ${JSON.stringify(stage.eyeScreenPos())}`); return r; }
+window.doPeek = doPeek; window.setCover = setCover;
+document.querySelectorAll('[data-peek]').forEach((b) => (b.onclick = () => doPeek(b.dataset.peek)));
+$('unpeek').onclick = async () => log('unpeek -> ' + JSON.stringify(await stage.unpeek()));
+$('clearCover').onclick = () => { cover?.remove(); cover = null; };
+
+$('freeze').onclick = () => stage.freeze();
+$('slump').onclick = async () => log('slump -> ' + JSON.stringify(await stage.slump()));
+$('recover').onclick = () => stage.recover();
+document.querySelectorAll('[data-shot]').forEach((b) => (b.onclick = () => stage.shot(b.dataset.shot)));
+$('snapClose').onclick = () => stage.snapClose();
+$('realEye').onclick = () => stage.realEye(80);
+$('realEyeHold').onclick = () => stage.realEye(2000);
+let paused = false; $('pause').onclick = () => { paused = !paused; stage.pause(paused); toggle($('pause'), paused); };
+document.querySelectorAll('[data-light]').forEach((b) => (b.onclick = () => stage.setLighting(b.dataset.light)));
+$('monitorFlash').onclick = () => stage.monitorFlash();
+$('phoneLight').onclick = () => stage.phoneLight();
+$('lightning').onclick = () => stage.lightning();
+$('hiccup').onclick = () => stage.hiccup(140);
+$('rain').oninput = () => stage.setRain(+$('rain').value);
+$('speed').onchange = () => stage.setSpeed(+$('speed').value);
+$('fps').onchange = () => stage.setFpsCap(+$('fps').value);
+let mini = false; $('mini').onclick = () => { mini = !mini; stage.setMini(mini); toggle($('mini'), mini); };
+let vis = true; $('visible').onclick = () => { vis = !vis; stage.setVisible(vis); toggle($('visible'), vis); };
+let occ = false; $('occ').onclick = () => { occ = !occ; stage.debugOccluder(occ); toggle($('occ'), occ); };
+$('snapshot').onclick = () => { const w = window.open(); w.document.write(`<img src="${stage.snapshot()}" style="max-width:100%">`); };
+let vod = null;
+$('vod').onclick = async () => {
+  if (vod) { vod.destroy(); vod = null; $('vodbox').style.display = 'none'; toggle($('vod'), false); return; }
+  $('vodbox').style.display = 'block'; vod = await createStage($('vodbox'), { lighting: 'dusk', mode: 'vod', seed: 7 }); window.VOD = vod; toggle($('vod'), true);
+};
+
+// info line
+let frames = 0, last = performance.now();
+(function tick() {
+  frames++; const now = performance.now();
+  if (now - last > 1000) {
+    const p = stage.performer;
+    $('info').textContent = `rAF ${(frames * 1000 / (now - last)).toFixed(0)}/s · body ${p.layers.body?.name || '-'} ${p.layers.body ? p.layers.body.t.toFixed(1) + '/' + p.layers.body.dur.toFixed(1) : ''} · head ${p.layers.head?.name || '-'} · special ${p.special?.type || '-'} · pen ${p.penInHand ? 'in hand' : 'down'} · recent ${p.brain.recent.join(',')} · ev ${JSON.stringify(counts)}`;
+    frames = 0; last = now;
+  }
+  requestAnimationFrame(tick);
+})();
+window.READY = true;
+log('ready: ' + stage.actions().length + ' actions');
+</script>
+</body>
+</html>

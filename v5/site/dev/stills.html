@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>stills · scare faces</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
+<script src="../js/core/bus.js"></script>
+<script src="../js/core/store.js"></script>
+<style>
+  body { margin: 0; background: #111; color: #ccc; font: 12px system-ui, sans-serif; }
+  #host { position: absolute; left: -99999px; top: 0; }
+  #out { display: block; max-width: 100vw; }
+  #help { padding: 8px 10px; white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<img id="out" alt="">
+<div id="help">stills.html: close-ups with the scareFace presets, rendered through STAGE.renderStill(opts) to a PNG data URL.
+query: preset=plain|stare|void|void_tears|smile|tilt|smile_tilt|all|real|real_tears|blood1|blood2|blood3|uncanny
+       shot=close|lunge|stream  size=1920x1080  lighting=night|dusk|day  lights=normal|dim|out|monitor  reflect=&lt;text&gt;
+script: await window.still({preset:'void_tears', shot:'lunge'}) -> data URL   (also window.STILL after load)
+        await STAGE.renderStill({shot:'close', scare:{eyes:'void', tears:true, smile:'wide', tilt:65}, realEyes:false, blood:0})
+</div>
+<div id="host"></div>
+<script type="module">
+window.ERRS = [];
+window.addEventListener('error', (e) => window.ERRS.push(String(e.message)));
+window.addEventListener('unhandledrejection', (e) => window.ERRS.push(String(e.reason)));
+import { createStage } from '../js/stage/stage.js';
+const q = Object.fromEntries(new URLSearchParams(location.search));
+const [W, H] = (q.size || '1920x1080').split('x').map(Number);
+const host = document.getElementById('host');
+Object.assign(host.style, { width: W + 'px', height: H + 'px' });
+const stage = await createStage(host, {
+  lighting: q.lighting || 'night', background: 'auto', seed: q.seed ? +q.seed : 20261208,
+  autoStart: false, idle: false, pixelRatio: 1 / Math.min(window.devicePixelRatio || 1, 1.5),
+});
+window.STAGE = stage;
+const PRESETS = {
+  plain: { stare: false, cold: false, scare: null },
+  stare: { scare: null },
+  void: { scare: { eyes: 'void' } },
+  void_tears: { scare: { eyes: 'void', tears: true } },
+  smile: { scare: { smile: 'wide' }, stare: false },
+  tilt: { scare: { tilt: 65 } },
+  smile_tilt: { scare: { smile: 'wide', tilt: 65 }, stare: false },
+  all: { scare: { eyes: 'void', tears: true, smile: 'wide', tilt: 65 }, stare: false },
+  real: { scare: null, realEyes: true },
+  real_tears: { scare: { eyes: 'real', tears: true } },
+  blood1: { scare: null, realEyes: true, blood: 1 },
+  blood2: { scare: null, realEyes: true, blood: 2 },
+  blood3: { scare: null, realEyes: true, blood: 3 },
+};
+window.still = async (p = {}) => {
+  const pr = PRESETS[p.preset || 'void'] || PRESETS.void;
+  if (p.reflect) stage.eyeReflect(p.reflect); else stage.eyeReflect(null);
+  if (p.preset === 'uncanny') stage.uncanny(1, { ms: 60000 }); else stage.uncanny(0);
+  // settle: hair and springs need a moment after a tilt
+  const url0 = await stage.renderStill({ ...pr, shot: p.shot || 'close', lights: p.lights, width: W, height: H, restore: false });
+  for (let i = 0; i < 40; i++) stage.step(1 / 60);
+  const url = stage.snapshot({ width: W, height: H });
+  void url0;
+  return url;
+};
+const url = await window.still(q);
+document.getElementById('out').src = url;
+window.STILL = url;
+window.OUT = { size: [W, H], errors: window.ERRS };
+window.READY = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# 机密与私有：绝不入库
+/config/
+**/secrets*.toml
+**/*.pem
+**/token.txt
+art/private_ref/
+
+# 大体积原始素材 / 归档
+/art/
+/archive/
+/site/
+research/datasets/
+
+# 运行时状态（玩家会话、榜单、用量、日志）
+v5/server/state/
+v5/server/state_test/
+v5/server/tts/*.pid
+**/*.log
+chrome.pid
+
+# 发布快照（与 v5/site 重复）与备份
+v5/site_live/
+v5/backups/
+v5/dev/
+
+# 杂项
+__pycache__/
+*.pyc
+node_modules/
+*.pre_*
+.DS_Store
+Thumbs.db

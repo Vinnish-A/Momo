@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>breakout · dev</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
+<script src="../js/core/bus.js"></script>
+<script src="../js/core/store.js"></script>
+<style>
+  body { margin: 0; background: #17181c; color: #c9ccd4; font: 13px system-ui, sans-serif; height: 100vh; overflow: hidden; }
+  header { height: 52px; background: #1f2026; border-bottom: 1px solid #2a2c33; display: flex; align-items: center; padding: 0 20px; }
+  #player { position: absolute; left: 24px; top: 76px; width: calc(100vw - 420px); aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; }
+  #host { position: absolute; inset: 0; }
+  #below { position: absolute; left: 24px; width: calc(100vw - 420px); padding: 12px 0; }
+  #chat { position: absolute; right: 16px; top: 76px; width: 364px; bottom: 16px; background: #1f2026; border-radius: 6px; display: flex; flex-direction: column; }
+  #chat .msgs { flex: 1; padding: 10px; line-height: 1.9; overflow: hidden; }
+  #chat-input { margin: 10px; height: 36px; border-radius: 4px; border: 1px solid #343743; background: #15161a; color: #ddd; padding: 0 10px; }
+  #modal { position: absolute; left: 34%; top: 38%; width: 360px; height: 180px; background: #24262d; border: 1px solid #3a3d48; border-radius: 8px; display: none; padding: 16px; box-sizing: border-box; }
+  #help { position: absolute; left: 24px; bottom: 8px; font: 11px ui-monospace, monospace; color: #666; white-space: pre; }
+</style>
+</head>
+<body>
+<header>雾雾的自习室 · dev breakout</header>
+<div id="player"><div id="host"></div></div>
+<div id="below">【自习】雾雾的自习室 · 一起写作业</div>
+<aside id="chat"><div class="msgs">小林：晚上好<br>路人甲：在写什么<br>阿七：好安静<br>…</div><input id="chat-input" placeholder="说点什么"></aside>
+<div id="modal">昵称<br><br><input placeholder="你的昵称"></div>
+<div id="help">STAGE.breakout('lean'|'peek'|'lunge'|'none', opts)   ?mode=lean&edge=top|left|right&hand=L|R&flat=1&modal=1</div>
+<script type="module">
+window.ERRS = [];
+window.addEventListener('error', (e) => window.ERRS.push(String(e.message)));
+window.addEventListener('unhandledrejection', (e) => window.ERRS.push(String(e.reason)));
+import { createStage } from '../js/stage/stage.js';
+const q = Object.fromEntries(new URLSearchParams(location.search));
+const player = document.getElementById('player');
+document.getElementById('below').style.top = (player.getBoundingClientRect().bottom + 4) + 'px';
+if (q.modal) document.getElementById('modal').style.display = 'block';
+const stage = await createStage(document.getElementById('host'), { lighting: q.lighting || 'night', background: 'auto', seed: 20261208 });
+window.STAGE = stage;
+window.READY = true;
+</script>
+</body>
+</html>
