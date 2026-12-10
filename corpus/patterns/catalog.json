@@ -1,0 +1,440 @@
+[
+  {
+    "id": "pat_gojo_will_win_context",
+    "name": "会赢的：跨消息接梗",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D02"
+      }
+    ],
+    "linked_memes": [
+      "jujutsu",
+      "g_huiyingde_gojo"
+    ],
+    "features": [
+      "前文有「会输吗」或同源角色/战斗讨论",
+      "后文接「会赢的」",
+      "结合说话者、消息顺序和反转语境判断引用"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。正例只是候选对话，缺少出处语境时也可以是正常对答。"
+    },
+    "examples": [
+      "观众：会输吗？玩家：会赢的。"
+    ],
+    "negative_examples": [
+      "观众：我们这局能赢吗？玩家：会赢的。"
+    ]
+  },
+  {
+    "id": "pat_communique_parody",
+    "name": "公报批判文风戏仿",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D04"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "用正式通告语体处理日常小事",
+      "点名多人并配合集团、流毒、清算等历史化措辞",
+      "夸张的权力叙事和实际场景发生反差"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原材料把历史公报和通用甩锅句式放在一组；不据此推定说话者政治立场。"
+    },
+    "examples": [
+      "经宿舍研究决定，一举粉碎以闹钟、被窝、枕头和回笼觉为首的赖床集团，彻底清算周一流毒。"
+    ],
+    "negative_examples": [
+      "经研究决定，下周起调整图书馆开放时间。"
+    ]
+  },
+  {
+    "id": "pat_baki_you_just_said",
+    "name": "刃牙组：你刚才说某事了吧",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D13"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "复述前一句并反问确认",
+      "在角色模仿、夸张硬汉或同源接梗语境中才有引用证据"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。普通确认问句只建话语模式，避免生成宽泛的直接判梗规则。"
+    },
+    "examples": [
+      "你刚才说中华武术不行了吧？"
+    ],
+    "negative_examples": [
+      "你刚才说会议改到三点了吧？"
+    ]
+  },
+  {
+    "id": "pat_orga_what_doing",
+    "name": "团长组：你这家伙干什么呢",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "linked_memes": [
+      "tuanzhang",
+      "orga"
+    ],
+    "features": [
+      "带称呼的责问",
+      "需要同源剧情、配乐、角色模仿或前后接句支持"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。文本本身高度日常化，孤立一句不具有可确认的作品身份。"
+    },
+    "examples": [
+      "你这家伙，干什么呢！"
+    ],
+    "negative_examples": [
+      "你这家伙，干什么呢！别把颜料倒到桌上。"
+    ]
+  },
+  {
+    "id": "pat_kaltsit_obscure_prose",
+    "name": "凯尔希体：宏大晦涩文风",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D18"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "把简单问题换成抽象的历史、命运、抉择叙述",
+      "夹杂虚构地名或宏大意象",
+      "长句延迟回应当前问题，形成风格戏仿"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。「300字」是来源的夸张描述，不设成身份阈值；文风特征只支持语义候选。"
+    },
+    "examples": [
+      "也许你并不明白倒一杯可可在历史长河中的重量，但正如雨夜自习室的尘埃终将落定，你的杯子早已承载所有选择的余温。"
+    ],
+    "negative_examples": [
+      "杯子放在桌上，热水有点烫，倒可可时慢一点。"
+    ]
+  },
+  {
+    "id": "pat_game_apology_parody",
+    "name": "游戏公告式道歉",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D19"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "玩家称呼开头",
+      "反馈、道歉、连夜开会、补偿等公告结构",
+      "结合虚构事件、补偿荒诞性或明确仿写语境识别戏仿"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。真实服务公告可有同样结构；道歉本身不构成玩梗或虚伪证据。"
+    },
+    "examples": [
+      "亲爱的铲屎官：近期我们收到了大家关于猫咪凌晨跑酷的反馈，我们深感愧疚，已连夜召开猫窝会议，聊表心意，奉上三百根猫毛。"
+    ],
+    "negative_examples": [
+      "亲爱的玩家：服务器维护延迟，我们深感抱歉，补偿道具将在今晚发放。"
+    ]
+  },
+  {
+    "id": "pat_quit_game_letter",
+    "name": "老玩家退坑宣言",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D20"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "先交代游戏资历或投入",
+      "用某次更新作为转折",
+      "以卸载、寒心、告别收束",
+      "是否反串需要说话者语境或明显夸张支持"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。保存退坑表达模式，不从投入金额或「寒心」推断反串。"
+    },
+    "examples": [
+      "从开服玩到现在的老玩家，氪了三万杯可可，本来以为能陪着走下去，但这次闹钟更新成早八真的让我寒心了，已卸载，江湖不见。"
+    ],
+    "negative_examples": [
+      "我从开服玩到现在，最近时间不够，决定卸载游戏。"
+    ]
+  },
+  {
+    "id": "pat_counterfactual_blame",
+    "name": "比赛后的反事实归责",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D33"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "将失利归因于某位决策者或版本",
+      "使用如果当时如何就早已获胜的反事实句",
+      "与特定赛事或「不Ban」引用联用时可成为梗候选"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。一般赛后复盘与反事实分析也满足表面结构，保留为模式候选。"
+    },
+    "examples": [
+      "都怪闹钟，如果当时Ban掉早八早就赢了。"
+    ],
+    "negative_examples": [
+      "复盘指出，如果当时换线，可能提高获胜概率。"
+    ]
+  },
+  {
+    "id": "pat_double_standard_argument",
+    "name": "你不能只在：一致性论证",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D34"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "并列两种条件",
+      "指出评价标准不一致",
+      "是否戏仿依赖上下文和借用身份"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。这是可以正常成立的逻辑论证；仅有句式不能判定玩梗、反串或恶意。"
+    },
+    "examples": [
+      "你不能只在赢了的时候才说版本平衡，而输了的时候就装看不见。"
+    ],
+    "negative_examples": [
+      "无论实验结果是否符合假设，都应该记录并公开。"
+    ]
+  },
+  {
+    "id": "pat_game_review_hyperbole",
+    "name": "跌落神坛式极化锐评",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D36"
+      }
+    ],
+    "linked_memes": [],
+    "features": [
+      "用跌落神坛等极端评价开头",
+      "堆叠数值怪、粪怪等社群评价词",
+      "与前作作绝对化对比"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。强烈差评可以是真实意见；不凭贬义词断言借梗或虚假评价。"
+    },
+    "examples": [
+      "闹钟大师跌落神坛！纯纯的数值怪、粪怪设计，根本不如旧闹钟一根毛！"
+    ],
+    "negative_examples": [
+      "新版本的数值设计与前作不同，我觉得第二关难度偏高。"
+    ]
+  },
+  {
+    "id": "pat_gacha_humblebrag",
+    "name": "晒卡与萌新求助的歧义",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D39"
+      }
+    ],
+    "linked_memes": [
+      "mengxin"
+    ],
+    "features": [
+      "自称萌新或随手抽卡",
+      "展示稀有、高强度或多份结果",
+      "追问能否使用或是否重开",
+      "需要角色强度知识和对话语境区分炫耀与真实求助"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。例句为结构候选；不据「萌新」「能用吗」自动推断装傻、炫耀或恶意。"
+    },
+    "examples": [
+      "萌新刚入坑，随便十连出了三个顶级SSR，请问这个角色能用吗？需要重开吗？"
+    ],
+    "negative_examples": [
+      "刚入坑不熟悉角色机制，这是我的初始队伍，请问怎样配队？"
+    ]
+  },
+  {
+    "id": "pat_verify_premise_first",
+    "name": "先问是不是再问为什么",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D42"
+      }
+    ],
+    "linked_memes": [
+      "xianwenshibushi"
+    ],
+    "features": [
+      "在讨论原因前要求确认前提",
+      "反问对方是否核实基本事实",
+      "有明确引用或仿写语境时才进一步识别为玩梗"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。保留普通逻辑功能；旧词库关联不等于本层直接采纳其剧情判定。"
+    },
+    "examples": [
+      "先问是不是，再问为什么。你连闹钟有没有响都没搞清楚，就在这虚空输出？"
+    ],
+    "negative_examples": [
+      "我们先确认实验现象是否存在，再分析原因。"
+    ]
+  },
+  {
+    "id": "pat_xiaohongshu_complaint",
+    "name": "家人们谁懂啊：密集平台口吻",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D43"
+      }
+    ],
+    "linked_memes": [
+      "jiarenmen",
+      "jms"
+    ],
+    "features": [
+      "称呼家人们或姐妹",
+      "连续使用咱就是说、一整个、下头、避雷、蹲后续等口语",
+      "依靠词组密度和夸张仿写语境作模式候选"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。自然使用平台口语可属于 slang；单个词或用户身份不构成戏仿证据。"
+    },
+    "examples": [
+      "家人们谁懂啊！咱就是说今天被闹钟背刺，一整个下头住了，避大雷！有没有懂的姐妹救救孩子，蹲一个后续！"
+    ],
+    "negative_examples": [
+      "家人们，明天出门记得带伞，天气预报说会下雨。"
+    ]
+  },
+  {
+    "id": "pat_accept_advice_makeover",
+    "name": "听劝改造求助",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D44"
+      }
+    ],
+    "linked_memes": [
+      "g_tingquan_baogai"
+    ],
+    "features": [
+      "明确请求外观、物品或作品改造建议",
+      "主动声明愿意听劝",
+      "可能有主打、绝不玻璃心等互动套语"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。真实求助也可采用该结构，保留为 discourse pattern，不推断流量动机。"
+    },
+    "examples": [
+      "听劝！本人是一把掉漆的椅子，求各位大神帮看看怎么改造，主打一个听劝，绝不玻璃心！"
+    ],
+    "negative_examples": [
+      "这是我的简历初稿，请大家帮忙指出可以改进的地方。"
+    ]
+  },
+  {
+    "id": "pat_neutral_bystander_claim",
+    "name": "纯路人：立场声明与辩护",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D48"
+      }
+    ],
+    "linked_memes": [
+      "g_chunluren"
+    ],
+    "features": [
+      "先声明不粉任何一方或纯路人",
+      "再提出有利于某方的解释",
+      "可出现善意、冤枉等辩护词"
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。立场声明与辩护可以真诚共存；文本不能证明粉丝身份、水军身份或洗地动机。"
+    },
+    "examples": [
+      "纯路人，不粉任何一方，但有一说一，我觉得闹钟这次真的太冤了，大家能不能对它多一点善意？"
+    ],
+    "negative_examples": [
+      "我只是路过现场，没有看见事情经过。",
+      "纯路人，不粉任何一方，但看完双方提供的完整录像，我觉得这次的责任需要按实际碰撞顺序判断。"
+    ]
+  }
+]

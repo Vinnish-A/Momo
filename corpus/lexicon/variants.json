@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "purpose": "Candidate augmentation; transformations are not semantic equivalence guarantees.",
+  "pinyin_source": "v5/site/data/pinyin_map.json",
+  "pinyin_source_id": "legacy_pinyin",
+  "rules": [
+    {"id":"leiting_homophone","from":"雷霆嘎巴","to":"雷亭嘎巴","entity_ids":["leiting"],"source_id":"legacy_tests","locator":"homophone.pos","context_required":true},
+    {"id":"shuodedaoli_homophone","from":"说的道理","to":"硕的道理","entity_ids":["shuodedaoli"],"source_id":"legacy_tests","locator":"homophone.pos","context_required":true},
+    {"id":"gunmu_homophone","from":"滚木","to":"棍木","entity_ids":["gunmu"],"source_id":"legacy_tests","locator":"homophone.pos","context_required":true},
+    {"id":"shuodedaoli_pinyin","from":"说的道理","to":"shuodedaoli","entity_ids":["shuodedaoli"],"source_id":"legacy_tests","locator":"homophone.pos","context_required":true},
+    {"id":"lanshou_spacing","from":"蓝瘦香菇","to":"蓝瘦 香菇","entity_ids":["lanshou"],"source_id":"legacy_tests","locator":"homophone.pos","context_required":true}
+  ]
+}

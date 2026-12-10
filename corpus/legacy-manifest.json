@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source_id": "legacy_memes",
+  "source_commit": "9d9314551cb590699b72f8966f42572d1f754b9d",
+  "metadata": {
+    "_about": "本地梗百科（js/memes.js 读）。玩家的话先在这里对：对上了按玩梗或串子处理（2026-12-09 起走戏言成谶 / 学舌：js/xiyan.js、docs/v5-lore.md §8；常驻观众认出来但不接），不交给模型。只收借来的话：抽象梗、二创宇宙、引战口号、整句名梗；日常网络用语（emo、内卷、躺平、摆烂、破防、社死、绝了……）不收。samples 是常见写法（含变体），fuzzy 是 samples 里故意不靠 exact/contains/regex、只给 guess 认的；chain 是接梗的下半句；note 一行，给判梗模型看。校验：node tools/content/memes_validate.js",
+    "version": "2026-12-08"
+  },
+  "files": {
+    "memes": {
+      "path": "v5/site/data/memes.json",
+      "sha256": "041e199433bcf86ef211d71723ca59595392f35e75a7a60cd01f812795a0b4e0",
+      "git_blob_sha": "cba1656b833c0c1f6a0d15f64af41269a34f0b8b"
+    },
+    "negatives": {
+      "path": "v5/site/data/meme_negatives.json",
+      "sha256": "ea28eddbb08b51bc6a8ca062fddbcba7519e2dc2bae543a1878cd34cbe000874",
+      "git_blob_sha": "104e0d49ae0f998b7ffa25944f70047a9369cc6e"
+    },
+    "tests": {
+      "path": "tools/content/memes_tests.json",
+      "sha256": "a3fbd5df4944e7e8919643224c2b2a4133407b511d1089b8315411edcf1fd6a2",
+      "git_blob_sha": "882a4c0f528a78a10925917bb3accba27dcbc701"
+    }
+  },
+  "counts": {
+    "entries": 2131,
+    "samples": 5758,
+    "negatives": 2670
+  },
+  "serialization": {
+    "indent": 1,
+    "ensure_ascii": false,
+    "trailing_newline": true
+  },
+  "negative_task": "legacy-default-meme-trigger",
+  "negative_scope": "meme/chuan 不触发；slang 可识别。继承回归数据，不作独立语义金标。",
+  "review": {
+    "status": "inherited",
+    "reviewer": "legacy_audit",
+    "notes": "结构与兼容已复核；词源和时间沿用旧库，未提升为已核实事实。"
+  }
+}

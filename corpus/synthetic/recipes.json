@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "seed": 20261210,
+  "max_records": 600,
+  "transforms": ["spacing", "fullwidth_ascii", "zero_width", "lexicon"],
+  "inputs": "reviewed train samples only",
+  "output_review_status": "pending",
+  "inherit_group_and_split": true,
+  "exclude_evaluation": true
+}

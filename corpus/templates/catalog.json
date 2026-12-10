@@ -1,0 +1,4605 @@
+[
+  {
+    "id": "tpl_gojo_airport",
+    "name": "机场独白：完整败后赞叹",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "linked_memes": [
+      "jjkGojo",
+      "jujutsu"
+    ],
+    "skeleton": [
+      {
+        "slot": "opponent"
+      },
+      {
+        "literal": "太强了，而且还没使出全力。就算没有"
+      },
+      {
+        "slot": "advantage"
+      },
+      {
+        "literal": "我也不一定能赢。真对不起"
+      },
+      {
+        "slot": "opponent"
+      },
+      {
+        "literal": "啊，没能让你尽兴。"
+      }
+    ],
+    "slots": {
+      "opponent": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "advantage": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "太强了，而且还没使出全力。就算没有",
+        "role": "strong"
+      },
+      {
+        "text": "我也不一定能赢。真对不起",
+        "role": "strong"
+      },
+      {
+        "text": "啊，没能让你尽兴。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。opponent 重复出现必须同值；独白身份独立于同作品的「会赢的」。"
+    },
+    "examples": [
+      "期末考试太强了，而且还没使出全力。就算没有附加题我也不一定能赢。真对不起期末考试啊，没能让你尽兴。"
+    ],
+    "negative_examples": [
+      "对手很强，我们认真复盘后再准备下一场比赛。"
+    ]
+  },
+  {
+    "id": "tpl_gojo_airport_defeat",
+    "name": "机场独白：即使没有优势也未必赢",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "linked_memes": [
+      "jjkGojo",
+      "jujutsu"
+    ],
+    "skeleton": [
+      {
+        "slot": "opponent"
+      },
+      {
+        "literal": "太强了，而且还没使出全力。就算没有"
+      },
+      {
+        "slot": "advantage"
+      },
+      {
+        "literal": "我也不一定能赢。"
+      }
+    ],
+    "slots": {
+      "opponent": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "advantage": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "太强了，而且还没使出全力。就算没有",
+        "role": "weak"
+      },
+      {
+        "text": "我也不一定能赢。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。这是有出处候选的截断片段；正常赛后评价仍需语境排除。"
+    },
+    "examples": [
+      "高数太强了，而且还没使出全力。就算没有证明题我也不一定能赢。"
+    ],
+    "negative_examples": [
+      "他还没使出全力，明天的训练要更加认真。"
+    ]
+  },
+  {
+    "id": "tpl_gojo_airport_apology",
+    "name": "机场独白：没能让你尽兴",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "linked_memes": [
+      "jjkGojo"
+    ],
+    "skeleton": [
+      {
+        "literal": "真对不起"
+      },
+      {
+        "slot": "opponent"
+      },
+      {
+        "literal": "啊，没能让你尽兴。"
+      }
+    ],
+    "slots": {
+      "opponent": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "真对不起",
+        "role": "weak"
+      },
+      {
+        "text": "啊，没能让你尽兴。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "真对不起期末考试啊，没能让你尽兴。"
+    ],
+    "negative_examples": [
+      "真对不起，今天临时停电，让你没能玩得尽兴。"
+    ]
+  },
+  {
+    "id": "tpl_gojo_will_win_dialogue",
+    "name": "会赢的：完整问答",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D02"
+      }
+    ],
+    "linked_memes": [
+      "jujutsu",
+      "g_huiyingde_gojo"
+    ],
+    "skeleton": [
+      {
+        "literal": "如果"
+      },
+      {
+        "slot": "opponent"
+      },
+      {
+        "literal": "完全复活，你可能会有点棘手。会输吗？会赢的。"
+      }
+    ],
+    "slots": {
+      "opponent": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "如果",
+        "role": "weak"
+      },
+      {
+        "text": "完全复活，你可能会有点棘手。会输吗？会赢的。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原资料使用多轮对白；这里保存连续文本骨架。单独的「会赢的」是普通回答也可能是引用。"
+    },
+    "examples": [
+      "如果期末考试完全复活，你可能会有点棘手。会输吗？会赢的。"
+    ],
+    "negative_examples": [
+      "你觉得明天的比赛会输吗？认真准备，还是有希望赢的。"
+    ]
+  },
+  {
+    "id": "tpl_yuanshen_preface",
+    "name": "你说得对：游戏简介开头",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D03"
+      }
+    ],
+    "linked_memes": [
+      "yuanshen"
+    ],
+    "skeleton": [
+      {
+        "literal": "你说得对，但是"
+      },
+      {
+        "slot": "product"
+      },
+      {
+        "literal": "是由"
+      },
+      {
+        "slot": "developer"
+      },
+      {
+        "literal": "自主研发的一款全新"
+      },
+      {
+        "slot": "genre"
+      },
+      {
+        "literal": "游戏。"
+      }
+    ],
+    "slots": {
+      "product": {
+        "min_chars": 1,
+        "max_chars": 32
+      },
+      "developer": {
+        "min_chars": 1,
+        "max_chars": 32
+      },
+      "genre": {
+        "min_chars": 1,
+        "max_chars": 24
+      }
+    },
+    "anchors": [
+      {
+        "text": "你说得对，但是",
+        "role": "weak"
+      },
+      {
+        "text": "自主研发的一款全新",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "你说得对，但是雾雾自习室是由笔仙自主研发的一款全新网页恐怖游戏。",
+      "你说得对，但是原神是由米哈游自主研发的一款全新开放世界冒险游戏。"
+    ],
+    "negative_examples": [
+      "这款游戏由我们自主研发，属于开放世界项目，目前还在测试。"
+    ]
+  },
+  {
+    "id": "tpl_yuanshen_world",
+    "name": "你说得对：幻想世界长文",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D03"
+      }
+    ],
+    "linked_memes": [
+      "yuanshen"
+    ],
+    "skeleton": [
+      {
+        "literal": "你说得对，但是"
+      },
+      {
+        "slot": "product"
+      },
+      {
+        "literal": "是由"
+      },
+      {
+        "slot": "developer"
+      },
+      {
+        "literal": "自主研发的一款全新开放世界冒险游戏。游戏发生在一个被称作“"
+      },
+      {
+        "slot": "world"
+      },
+      {
+        "literal": "”的幻想世界，在这里，被神选中的人将被授予“"
+      },
+      {
+        "slot": "gift"
+      },
+      {
+        "literal": "”，导引元素之力。"
+      }
+    ],
+    "slots": {
+      "product": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "developer": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "world": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "gift": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "你说得对，但是",
+        "role": "strong"
+      },
+      {
+        "text": "是由",
+        "role": "strong"
+      },
+      {
+        "text": "自主研发的一款全新开放世界冒险游戏。游戏发生在一个被称作“",
+        "role": "strong"
+      },
+      {
+        "text": "”的幻想世界，在这里，被神选中的人将被授予“",
+        "role": "strong"
+      },
+      {
+        "text": "”，导引元素之力。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。长文与短开头分别建模；源文本省略号表示截断，不能作为任意无界内容正则。"
+    },
+    "examples": [
+      "你说得对，但是自习室是由笔仙自主研发的一款全新开放世界冒险游戏。游戏发生在一个被称作“期末周”的幻想世界，在这里，被神选中的人将被授予“准考证”，导引元素之力。"
+    ],
+    "negative_examples": [
+      "我们写了一份游戏世界观介绍，说明了幻想世界的地点和角色能力。"
+    ]
+  },
+  {
+    "id": "tpl_responsibility_all_on",
+    "name": "一切责任全在某方",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D04"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "一切责任全在"
+      },
+      {
+        "slot": "target"
+      },
+      {
+        "literal": "。"
+      }
+    ],
+    "slots": {
+      "target": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "一切责任全在",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。通用责任表述可用于事实陈述，只产生弱候选。"
+    },
+    "examples": [
+      "一切责任全在早八闹钟。"
+    ],
+    "negative_examples": [
+      "双方已经核对事故经过，接下来依据合同确定责任。"
+    ]
+  },
+  {
+    "id": "tpl_content_farm_explainer",
+    "name": "营销号：怎么回事呢",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D05"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "是怎么回事呢？"
+      },
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "相信大家都很熟悉，但是"
+      },
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "是怎么回事呢，下面就让小编带大家一起了解吧。"
+      },
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "，其实就是"
+      },
+      {
+        "slot": "explanation"
+      },
+      {
+        "literal": "。小编也感到非常惊讶。"
+      }
+    ],
+    "slots": {
+      "topic": {
+        "min_chars": 1,
+        "max_chars": 60
+      },
+      "explanation": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "是怎么回事呢",
+        "role": "weak"
+      },
+      {
+        "text": "下面就让小编带大家一起了解吧",
+        "role": "strong"
+      },
+      {
+        "text": "小编也感到非常惊讶",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。topic 重复出现必须同值；这些写法也会出现在真实水文中，不能由锚点数量推定反讽。"
+    },
+    "examples": [
+      "雾雾喝可可是怎么回事呢？雾雾喝可可相信大家都很熟悉，但是雾雾喝可可是怎么回事呢，下面就让小编带大家一起了解吧。雾雾喝可可，其实就是雾雾正在喝可可。小编也感到非常惊讶。"
+    ],
+    "negative_examples": [
+      "下面介绍这款软件的安装过程，遇到错误可以在评论区说明。"
+    ]
+  },
+  {
+    "id": "tpl_content_farm_explainer_full",
+    "name": "营销号：解释与邀请评论完整句",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D05"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "是怎么回事呢？"
+      },
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "相信大家都很熟悉，但是"
+      },
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "是怎么回事呢，下面就让小编带大家一起了解吧。"
+      },
+      {
+        "slot": "topic"
+      },
+      {
+        "literal": "，其实就是"
+      },
+      {
+        "slot": "explanation"
+      },
+      {
+        "literal": "。小编也感到非常惊讶。欢迎在评论区告诉小编一起讨论哦！"
+      }
+    ],
+    "slots": {
+      "topic": {
+        "min_chars": 1,
+        "max_chars": 60
+      },
+      "explanation": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "是怎么回事呢",
+        "role": "weak"
+      },
+      {
+        "text": "下面就让小编带大家一起了解吧",
+        "role": "strong"
+      },
+      {
+        "text": "欢迎在评论区告诉小编一起讨论哦",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。补足来源的邀请评论尾句；与短骨架共享来源组。"
+    },
+    "examples": [
+      "雾雾喝可可是怎么回事呢？雾雾喝可可相信大家都很熟悉，但是雾雾喝可可是怎么回事呢，下面就让小编带大家一起了解吧。雾雾喝可可，其实就是雾雾正在喝可可。小编也感到非常惊讶。欢迎在评论区告诉小编一起讨论哦！"
+    ],
+    "negative_examples": [
+      "欢迎在评论区补充你遇到的安装问题，我们会逐项解答。",
+      "软件闪退是怎么回事呢？软件闪退相信大家都很熟悉，但是软件闪退是怎么回事呢，下面就让小编带大家一起了解吧。软件闪退，其实就是本次更新与旧缓存不兼容。小编也感到非常惊讶。欢迎在评论区告诉小编一起讨论哦！已确认解决方法是清理旧缓存并安装修订版。"
+    ]
+  },
+  {
+    "id": "tpl_crazy_thursday_story",
+    "name": "疯狂星期四：故事转折",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "linked_memes": [
+      "kfc",
+      "kfc2"
+    ],
+    "skeleton": [
+      {
+        "slot": "story"
+      },
+      {
+        "literal": "我需要你的帮助，今天是肯德基疯狂星期四，V我50，"
+      },
+      {
+        "slot": "promise"
+      },
+      {
+        "literal": "。"
+      }
+    ],
+    "slots": {
+      "story": {
+        "min_chars": 1,
+        "max_chars": 2000
+      },
+      "promise": {
+        "min_chars": 1,
+        "max_chars": 160
+      }
+    },
+    "anchors": [
+      {
+        "text": "疯狂星期四",
+        "role": "strong"
+      },
+      {
+        "text": "V我50",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。长篇铺垫有上限，金额邀请是梗式文本特征，不能据此认定真实诈骗。"
+    },
+    "examples": [
+      "笔仙寄来一封没有署名的信。我需要你的帮助，今天是肯德基疯狂星期四，V我50，下次考试带你上岸。"
+    ],
+    "negative_examples": [
+      "今天肯德基有星期四优惠，我们按菜单价格各自点餐。"
+    ]
+  },
+  {
+    "id": "tpl_crazy_thursday_punchline",
+    "name": "疯狂星期四：短结尾",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "linked_memes": [
+      "kfc",
+      "kfc2"
+    ],
+    "skeleton": [
+      {
+        "literal": "今天是疯狂星期四，V我50。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "今天是疯狂星期四，V我50。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "今天是疯狂星期四，V我50。"
+    ],
+    "negative_examples": [
+      "我把今天聚餐的50元转给你了。"
+    ]
+  },
+  {
+    "id": "tpl_crazy_thursday_kfc_transfer",
+    "name": "疯狂星期四：KFC与转我50",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "linked_memes": [
+      "kfc",
+      "kfc2"
+    ],
+    "skeleton": [
+      {
+        "literal": "今天KFC疯狂星期四，转我50。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "今天KFC疯狂星期四，转我50。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。保留来源明示的品牌缩写和转账措辞变体。"
+    },
+    "examples": [
+      "今天KFC疯狂星期四，转我50。"
+    ],
+    "negative_examples": [
+      "今天在KFC吃饭共花了100元，你转我50元就好。"
+    ]
+  },
+  {
+    "id": "tpl_kira_introduction",
+    "name": "吉良吉影式自我介绍",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D07"
+      }
+    ],
+    "linked_memes": [
+      "jojoMisc"
+    ],
+    "skeleton": [
+      {
+        "literal": "我的名字叫"
+      },
+      {
+        "slot": "identity"
+      },
+      {
+        "literal": "岁。住在"
+      },
+      {
+        "slot": "place"
+      },
+      {
+        "literal": "一带，未婚。我在"
+      },
+      {
+        "slot": "workplace"
+      },
+      {
+        "literal": "上班，每天都要加班到晚上8点才能回家。我不抽烟，酒仅止于浅尝。"
+      }
+    ],
+    "slots": {
+      "identity": {
+        "min_chars": 2,
+        "max_chars": 41
+      },
+      "place": {
+        "min_chars": 1,
+        "max_chars": 60
+      },
+      "workplace": {
+        "min_chars": 1,
+        "max_chars": 60
+      }
+    },
+    "anchors": [
+      {
+        "text": "我的名字叫",
+        "role": "weak"
+      },
+      {
+        "text": "岁。住在",
+        "role": "weak"
+      },
+      {
+        "text": "一带，未婚。我在",
+        "role": "weak"
+      },
+      {
+        "text": "上班，每天都要加班到晚上8点才能回家。我不抽烟，酒仅止于浅尝。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。identity 保存“姓名，年龄”整体身份片段，以“岁。住在”划定右边界；归一化会删除逗号，因此不对人名与年龄作无依据的独立切分，原文 span 仍保留标点。年龄数字合法性留给未来消费者；普通自我介绍不能仅凭开头召回后直接定性。"
+    },
+    "examples": [
+      "我的名字叫闹钟，3岁。住在雾雾书桌一带，未婚。我在自习室上班，每天都要加班到晚上8点才能回家。我不抽烟，酒仅止于浅尝。"
+    ],
+    "negative_examples": [
+      "我的名字叫小林，23岁，住在学校附近，现在在图书馆工作。"
+    ]
+  },
+  {
+    "id": "tpl_white_album_two_joys",
+    "name": "白学：两份快乐与反转",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D08"
+      }
+    ],
+    "linked_memes": [
+      "baixue"
+    ],
+    "skeleton": [
+      {
+        "literal": "为什么会变成这样呢……第一次有了"
+      },
+      {
+        "slot": "joy_a"
+      },
+      {
+        "literal": "，有了"
+      },
+      {
+        "slot": "joy_b"
+      },
+      {
+        "literal": "。两件快乐事情重合在一起。而这两份快乐，又给我带来更多的快乐。得到的，本该是像梦境一般幸福的时间……但是，为什么，会变成这样呢……"
+      }
+    ],
+    "slots": {
+      "joy_a": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "joy_b": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "为什么会变成这样呢……第一次有了",
+        "role": "strong"
+      },
+      {
+        "text": "，有了",
+        "role": "strong"
+      },
+      {
+        "text": "。两件快乐事情重合在一起。而这两份快乐，又给我带来更多的快乐。得到的，本该是像梦境一般幸福的时间……但是，为什么，会变成这样呢……",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原资料把该段台词的说话者写为冬马和纱；这项人物归属未核实，不能写入已确认知识。"
+    },
+    "examples": [
+      "为什么会变成这样呢……第一次有了周末，有了假期。两件快乐事情重合在一起。而这两份快乐，又给我带来更多的快乐。得到的，本该是像梦境一般幸福的时间……但是，为什么，会变成这样呢……"
+    ],
+    "negative_examples": [
+      "周末刚好赶上假期，我准备和朋友一起出门。"
+    ]
+  },
+  {
+    "id": "tpl_eren_ten_years",
+    "name": "至少十年：夸张占有式独白",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D09"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "不要啊！我不要"
+      },
+      {
+        "slot": "person"
+      },
+      {
+        "literal": "找别的"
+      },
+      {
+        "slot": "role"
+      },
+      {
+        "literal": "！我希望"
+      },
+      {
+        "slot": "person"
+      },
+      {
+        "literal": "心里只有我一个！就算我死了以后，也要在我心里待着，至少十年！"
+      }
+    ],
+    "slots": {
+      "person": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "role": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "不要啊！我不要",
+        "role": "strong"
+      },
+      {
+        "text": "找别的",
+        "role": "strong"
+      },
+      {
+        "text": "！我希望",
+        "role": "strong"
+      },
+      {
+        "text": "心里只有我一个！就算我死了以后，也要在我心里待着，至少十年！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。保留来源给出的「也要在我心里待着」词面，可能属于转述或译文差异，未冒充官方原句。"
+    },
+    "examples": [
+      "不要啊！我不要笔仙找别的考生！我希望笔仙心里只有我一个！就算我死了以后，也要在我心里待着，至少十年！"
+    ],
+    "negative_examples": [
+      "这份档案需要保存至少十年，请按规定归档。"
+    ]
+  },
+  {
+    "id": "tpl_mygo_why_perform",
+    "name": "MyGO：为什么要演奏",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D10"
+      }
+    ],
+    "linked_memes": [
+      "mygo"
+    ],
+    "skeleton": [
+      {
+        "literal": "为什么要演奏"
+      },
+      {
+        "slot": "piece"
+      },
+      {
+        "literal": "？！"
+      }
+    ],
+    "slots": {
+      "piece": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "为什么要演奏",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "为什么要演奏高数公式？！"
+    ],
+    "negative_examples": [
+      "为什么要演奏这首练习曲？老师说是为了训练节奏。"
+    ]
+  },
+  {
+    "id": "tpl_mygo_only_yourself",
+    "name": "MyGO：满脑子只想着自己",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D10"
+      }
+    ],
+    "linked_memes": [
+      "mygo"
+    ],
+    "skeleton": [
+      {
+        "literal": "你这个人，满脑子都只想着自己呢。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "你这个人，满脑子都只想着自己呢。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "你这个人，满脑子都只想着自己呢。"
+    ],
+    "negative_examples": [
+      "讨论团队安排时，也要考虑其他成员的时间。"
+    ]
+  },
+  {
+    "id": "tpl_mygo_lifetime",
+    "name": "MyGO：一辈子一起做某事",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D10"
+      }
+    ],
+    "linked_memes": [
+      "mygo"
+    ],
+    "skeleton": [
+      {
+        "literal": "一辈子和我一起"
+      },
+      {
+        "slot": "activity"
+      },
+      {
+        "literal": "吧！"
+      }
+    ],
+    "slots": {
+      "activity": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "一辈子和我一起",
+        "role": "weak"
+      },
+      {
+        "text": "吧！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。属于同源承诺式改编候选，单独表达长期愿望并不等于引用。"
+    },
+    "examples": [
+      "一辈子和我一起补考吧！"
+    ],
+    "negative_examples": [
+      "毕业后我们也保持联系吧。"
+    ]
+  },
+  {
+    "id": "tpl_jiaran_dog_cat",
+    "name": "做狗文学：狗猫转折",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D11"
+      }
+    ],
+    "linked_memes": [
+      "jiaran",
+      "fadian"
+    ],
+    "skeleton": [
+      {
+        "literal": "我好想做"
+      },
+      {
+        "slot": "person"
+      },
+      {
+        "literal": "小姐的狗啊。可是"
+      },
+      {
+        "slot": "person"
+      },
+      {
+        "literal": "小姐说她喜欢的是猫，我哭了。我知道既不是狗也不是猫的我为什么要哭的。"
+      }
+    ],
+    "slots": {
+      "person": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "我好想做",
+        "role": "strong"
+      },
+      {
+        "text": "小姐的狗啊。可是",
+        "role": "strong"
+      },
+      {
+        "text": "小姐说她喜欢的是猫，我哭了。我知道既不是狗也不是猫的我为什么要哭的。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原资料将虚拟主播与电锯人相关表达合并；此骨架只命名狗猫转折，不据此断言同一词源。"
+    },
+    "examples": [
+      "我好想做雾雾小姐的狗啊。可是雾雾小姐说她喜欢的是猫，我哭了。我知道既不是狗也不是猫的我为什么要哭的。"
+    ],
+    "negative_examples": [
+      "我想领养一只狗，但室友更喜欢猫，我们还在商量。"
+    ]
+  },
+  {
+    "id": "tpl_let_bullets_translate",
+    "name": "让子弹飞：翻译什么叫",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "linked_memes": [
+      "fanyiFanyi"
+    ],
+    "skeleton": [
+      {
+        "literal": "你给我翻译翻译，什么叫"
+      },
+      {
+        "slot": "thing"
+      },
+      {
+        "literal": "！"
+      }
+    ],
+    "slots": {
+      "thing": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "你给我翻译翻译，什么叫",
+        "role": "weak"
+      },
+      {
+        "text": "！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "你给我翻译翻译，什么叫准时下课！"
+    ],
+    "negative_examples": [
+      "请把这句英文翻译成中文，并解释关键词。"
+    ]
+  },
+  {
+    "id": "tpl_let_bullets_fairness",
+    "name": "让子弹飞：公平三连",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "linked_memes": [
+      "gongpingGongping"
+    ],
+    "skeleton": [
+      {
+        "literal": "公平，公平，还是他妈的公平！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "公平，公平，还是他妈的公平！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "公平，公平，还是他妈的公平！"
+    ],
+    "negative_examples": [
+      "考试评分要公平，申诉处理也应公平。"
+    ]
+  },
+  {
+    "id": "tpl_let_bullets_noodles",
+    "name": "让子弹飞：吃了几碗粉",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "linked_memes": [
+      "jiwanfen"
+    ],
+    "skeleton": [
+      {
+        "slot": "person"
+      },
+      {
+        "literal": "到底吃了几碗粉？"
+      }
+    ],
+    "slots": {
+      "person": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "到底吃了几碗粉？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "笔仙到底吃了几碗粉？"
+    ],
+    "negative_examples": [
+      "请问你刚才点了几碗粉，我来核对账单。"
+    ]
+  },
+  {
+    "id": "tpl_let_bullets_earn_standing",
+    "name": "让子弹飞：站着把钱挣了",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "linked_memes": [
+      "zhanzheZhengqian"
+    ],
+    "skeleton": [
+      {
+        "literal": "站着，还把钱挣了。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "站着，还把钱挣了。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "站着，还把钱挣了。"
+    ],
+    "negative_examples": [
+      "他今天在柜台站了一整天，工作结束后领了工资。"
+    ]
+  },
+  {
+    "id": "tpl_baki_unconcerned",
+    "name": "刃牙组：我无所谓但某方未必答应",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D13"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "我无所谓，但"
+      },
+      {
+        "slot": "party"
+      },
+      {
+        "literal": "未必答应。"
+      }
+    ],
+    "slots": {
+      "party": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "我无所谓，但",
+        "role": "weak"
+      },
+      {
+        "text": "未必答应。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "我无所谓，但我的期末成绩未必答应。"
+    ],
+    "negative_examples": [
+      "我个人没有意见，还需要征得其他组员同意。"
+    ]
+  },
+  {
+    "id": "tpl_baki_purity",
+    "name": "刃牙组：纯度太低",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D13"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "纯度，太低了！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "纯度，太低了！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "纯度，太低了！"
+    ],
+    "negative_examples": [
+      "这批试剂纯度太低，需要重新提纯。"
+    ]
+  },
+  {
+    "id": "tpl_baki_how_could_lose",
+    "name": "刃牙组：怎么会输给这种东西",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D13"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "slot": "tradition"
+      },
+      {
+        "literal": "怎么会输给这种东西！"
+      }
+    ],
+    "slots": {
+      "tradition": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "怎么会输给这种东西！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。固定评价句较通用；来源组的人物归属不自动覆盖所有子句。"
+    },
+    "examples": [
+      "四千年中华武术怎么会输给这种东西！"
+    ],
+    "negative_examples": [
+      "球队输掉这场比赛后，需要认真分析原因。"
+    ]
+  },
+  {
+    "id": "tpl_aizen_illusion",
+    "name": "镜花水月组：何时产生错觉",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D14"
+      }
+    ],
+    "linked_memes": [
+      "g_jinghuashuiyue"
+    ],
+    "skeleton": [
+      {
+        "literal": "你什么时候产生了"
+      },
+      {
+        "slot": "belief"
+      },
+      {
+        "literal": "的错觉？"
+      }
+    ],
+    "slots": {
+      "belief": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "你什么时候产生了",
+        "role": "weak"
+      },
+      {
+        "text": "的错觉？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "你什么时候产生了期末周还没开始的错觉？"
+    ],
+    "negative_examples": [
+      "我刚才看错了时间，现在已经核对清楚。",
+      "你什么时候产生了会议已经开始的错觉？我想核对一下通知里有没有写错时间。"
+    ]
+  },
+  {
+    "id": "tpl_aizen_admiration",
+    "name": "镜花水月组：憧憬与理解",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D14"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "憧憬是距离理解最遥远的感情。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "憧憬是距离理解最遥远的感情。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "憧憬是距离理解最遥远的感情。"
+    ],
+    "negative_examples": [
+      "我们讨论了憧憬、理解和尊重之间的区别。"
+    ]
+  },
+  {
+    "id": "tpl_one_piece_give_face",
+    "name": "海贼王组：给个面子",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D15"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "在座的各位，给我个面子，"
+      },
+      {
+        "slot": "action"
+      },
+      {
+        "literal": "吧。"
+      }
+    ],
+    "slots": {
+      "action": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "在座的各位，给我个面子，",
+        "role": "weak"
+      },
+      {
+        "text": "吧。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "在座的各位，给我个面子，停止布置作业吧。"
+    ],
+    "negative_examples": [
+      "各位请先安静，会议即将开始。"
+    ]
+  },
+  {
+    "id": "tpl_one_piece_ship_without",
+    "name": "海贼王组：没有某物的船不上",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D15"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "没有"
+      },
+      {
+        "slot": "thing"
+      },
+      {
+        "literal": "的船，我可不上。"
+      }
+    ],
+    "slots": {
+      "thing": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "没有",
+        "role": "weak"
+      },
+      {
+        "text": "的船，我可不上。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "没有可可的船，我可不上。"
+    ],
+    "negative_examples": [
+      "这条船没有合格的救生设备，我不能乘坐。"
+    ]
+  },
+  {
+    "id": "tpl_one_piece_old_era",
+    "name": "海贼王组：新时代没有承载的船",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D15"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "一个时代的残党，新时代没有能承载你的船。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "一个时代的残党，新时代没有能承载你的船。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。同一组台词可能来自不同角色，不把分组名称作为全部台词的说话者证据。"
+    },
+    "examples": [
+      "一个时代的残党，新时代没有能承载你的船。"
+    ],
+    "negative_examples": [
+      "这艘旧船已经无法承载新增的货物。"
+    ]
+  },
+  {
+    "id": "tpl_orga_dont_stop",
+    "name": "团长组：不要停下来",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "linked_memes": [
+      "tuanzhang",
+      "orga"
+    ],
+    "skeleton": [
+      {
+        "literal": "所以我说，不要停下来啊！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "所以我说，不要停下来啊！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "所以我说，不要停下来啊！"
+    ],
+    "negative_examples": [
+      "跑步时感觉不舒服就停下来休息。"
+    ]
+  },
+  {
+    "id": "tpl_orga_road_extends",
+    "name": "团长组：道路不断延伸",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "linked_memes": [
+      "tuanzhang",
+      "orga"
+    ],
+    "skeleton": [
+      {
+        "literal": "只要不停下来，道路就会不断延伸。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "只要不停下来，道路就会不断延伸。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "只要不停下来，道路就会不断延伸。"
+    ],
+    "negative_examples": [
+      "道路施工已经完成，公交线路恢复通行。"
+    ]
+  },
+  {
+    "id": "tpl_blade_senpai_watching",
+    "name": "橘前辈组：称呼在前",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D17"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "slot": "name"
+      },
+      {
+        "literal": "前辈，你为什么只是看着？！难道你真的背叛了吗？！"
+      }
+    ],
+    "slots": {
+      "name": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "前辈，你为什么只是看着？！难道你真的背叛了吗？！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "雾雾前辈，你为什么只是看着？！难道你真的背叛了吗？！"
+    ],
+    "negative_examples": [
+      "橘前辈正在旁边观察训练，稍后会给反馈。"
+    ]
+  },
+  {
+    "id": "tpl_blade_boroboro",
+    "name": "橘前辈组：菠萝菠萝哒",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D17"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "菠萝菠萝哒"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "菠萝菠萝哒",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "菠萝菠萝哒"
+    ],
+    "negative_examples": [
+      "今天买了两个菠萝，准备做水果沙拉。"
+    ]
+  },
+  {
+    "id": "tpl_huaqiang_ripe",
+    "name": "买瓜组：保熟吗",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "linked_memes": [
+      "huaqiang"
+    ],
+    "skeleton": [
+      {
+        "literal": "哥们儿，你这"
+      },
+      {
+        "slot": "product"
+      },
+      {
+        "literal": "保熟吗？"
+      }
+    ],
+    "slots": {
+      "product": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "哥们儿，你这",
+        "role": "weak"
+      },
+      {
+        "text": "保熟吗？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "哥们儿，你这高数保熟吗？"
+    ],
+    "negative_examples": [
+      "这只西瓜熟了吗？我想今天切开吃。"
+    ]
+  },
+  {
+    "id": "tpl_huaqiang_stall",
+    "name": "买瓜组：生瓜蛋子",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "linked_memes": [
+      "huaqiang"
+    ],
+    "skeleton": [
+      {
+        "literal": "我开"
+      },
+      {
+        "slot": "shop"
+      },
+      {
+        "literal": "的，能卖给你生瓜蛋子？"
+      }
+    ],
+    "slots": {
+      "shop": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "我开",
+        "role": "weak"
+      },
+      {
+        "text": "的，能卖给你生瓜蛋子？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "我开自习室的，能卖给你生瓜蛋子？"
+    ],
+    "negative_examples": [
+      "这家水果摊的瓜还没成熟，今天先不买。"
+    ]
+  },
+  {
+    "id": "tpl_huaqiang_pick_fight",
+    "name": "买瓜组：故意找茬",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "linked_memes": [
+      "huaqiang",
+      "huaqiangAI"
+    ],
+    "skeleton": [
+      {
+        "literal": "你故意找茬是不是？你要不要吧！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "你故意找茬是不是？你要不要吧！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "你故意找茬是不是？你要不要吧！"
+    ],
+    "negative_examples": [
+      "这个产品如果不合适，你可以申请退货。"
+    ]
+  },
+  {
+    "id": "tpl_wanglang_rebuke",
+    "name": "王朗组：完整斥责片段",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D22"
+      }
+    ],
+    "linked_memes": [
+      "wangsitu"
+    ],
+    "skeleton": [
+      {
+        "literal": "住口！无耻老贼！岂不知天下之人，皆愿生啖你肉……我从未见过有如此厚颜无耻之人！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "住口！无耻老贼！岂不知天下之人，皆愿生啖你肉……我从未见过有如此厚颜无耻之人！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "住口！无耻老贼！岂不知天下之人，皆愿生啖你肉……我从未见过有如此厚颜无耻之人！"
+    ],
+    "negative_examples": [
+      "论文引用了《三国演义》中的人物对话，准备分析修辞。"
+    ]
+  },
+  {
+    "id": "tpl_wanglang_shameless",
+    "name": "王朗组：厚颜无耻之人",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D22"
+      }
+    ],
+    "linked_memes": [
+      "wangsitu"
+    ],
+    "skeleton": [
+      {
+        "literal": "我从未见过有如此厚颜无耻之人！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "我从未见过有如此厚颜无耻之人！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "我从未见过有如此厚颜无耻之人！"
+    ],
+    "negative_examples": [
+      "我觉得这种做法不负责任，已经提出投诉。"
+    ]
+  },
+  {
+    "id": "tpl_jiege_let_me_see",
+    "name": "杰哥组：让我看看",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "linked_memes": [
+      "ajie"
+    ],
+    "skeleton": [
+      {
+        "literal": "听话，让我看看！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "听话，让我看看！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "听话，让我看看！"
+    ],
+    "negative_examples": [
+      "把作业拿过来让我看看，第三题可能算错了。"
+    ]
+  },
+  {
+    "id": "tpl_jiege_no",
+    "name": "杰哥组：不要啦",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "linked_memes": [
+      "ajie"
+    ],
+    "skeleton": [
+      {
+        "literal": "杰哥不要啦！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "杰哥不要啦！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "杰哥不要啦！"
+    ],
+    "negative_examples": [
+      "小杰说不用再给他添饭了。"
+    ]
+  },
+  {
+    "id": "tpl_jiege_dont_understand",
+    "name": "杰哥组：完全是不懂",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "linked_memes": [
+      "ajie",
+      "niheny"
+    ],
+    "skeleton": [
+      {
+        "literal": "我看你完全是不懂哦。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "我看你完全是不懂哦。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "我看你完全是不懂哦。"
+    ],
+    "negative_examples": [
+      "这部分你还没有理解，我们再看一遍例题。"
+    ]
+  },
+  {
+    "id": "tpl_jiege_good_stuff",
+    "name": "杰哥组：好康的",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "linked_memes": [
+      "ajie"
+    ],
+    "skeleton": [
+      {
+        "literal": "来，这个"
+      },
+      {
+        "slot": "thing"
+      },
+      {
+        "literal": "好康的，比游戏还刺激。"
+      }
+    ],
+    "slots": {
+      "thing": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "来，这个",
+        "role": "weak"
+      },
+      {
+        "text": "好康的，比游戏还刺激。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "来，这个积分题好康的，比游戏还刺激。"
+    ],
+    "negative_examples": [
+      "这份资料里有几道有趣的题，可以看一看。"
+    ]
+  },
+  {
+    "id": "tpl_yinmeng_numeric_proof",
+    "name": "数字论证：114514与Q.E.D.",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D24"
+      }
+    ],
+    "linked_memes": [
+      "yinmeng"
+    ],
+    "skeleton": [
+      {
+        "slot": "setup"
+      },
+      {
+        "literal": "114514，数字论证成立，Q.E.D.！"
+      }
+    ],
+    "slots": {
+      "setup": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "114514",
+        "role": "weak"
+      },
+      {
+        "text": "数字论证成立",
+        "role": "strong"
+      },
+      {
+        "text": "Q.E.D.",
+        "role": "weak"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原资料的 114514=(1+1-4+5+1+4) 不是成立的等式；原文作为主张保留，示例不复制该算术错误。"
+    },
+    "examples": [
+      "今天的课表数字都能凑成114514，数字论证成立，Q.E.D.！"
+    ],
+    "negative_examples": [
+      "订单编号是114514，请按编号查询配送状态。",
+      "114514是偶数，因为114514=2×57257。Q.E.D.。"
+    ]
+  },
+  {
+    "id": "tpl_yinmeng_numeric_proof_long",
+    "name": "数字论证：1919810变体",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D24"
+      }
+    ],
+    "linked_memes": [
+      "yinmeng"
+    ],
+    "skeleton": [
+      {
+        "slot": "setup"
+      },
+      {
+        "literal": "1919810，数字论证成立，Q.E.D.！"
+      }
+    ],
+    "slots": {
+      "setup": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "1919810",
+        "role": "weak"
+      },
+      {
+        "text": "数字论证成立",
+        "role": "strong"
+      },
+      {
+        "text": "Q.E.D.",
+        "role": "weak"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "黑板上的数字最后都能凑成1919810，数字论证成立，Q.E.D.！"
+    ],
+    "negative_examples": [
+      "该条记录的编号是1919810，请核对原始文件。"
+    ]
+  },
+  {
+    "id": "tpl_yinmeng_numeric_derivation",
+    "name": "数字论证：字数与有界算式",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D24"
+      }
+    ],
+    "linked_memes": [
+      "yinmeng"
+    ],
+    "skeleton": [
+      {
+        "slot": "subject"
+      },
+      {
+        "literal": "一共有"
+      },
+      {
+        "slot": "count"
+      },
+      {
+        "literal": "个字，把114514拆为1、1、4、5、1、4，"
+      },
+      {
+        "slot": "derivation"
+      },
+      {
+        "literal": "，数字论证成立，Q.E.D.！"
+      }
+    ],
+    "slots": {
+      "subject": {
+        "min_chars": 1,
+        "max_chars": 120
+      },
+      "count": {
+        "min_chars": 1,
+        "max_chars": 8
+      },
+      "derivation": {
+        "min_chars": 1,
+        "max_chars": 240
+      }
+    },
+    "anchors": [
+      {
+        "text": "114514",
+        "role": "weak"
+      },
+      {
+        "text": "数字论证成立",
+        "role": "strong"
+      },
+      {
+        "text": "Q.E.D.",
+        "role": "weak"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。保留原资料的字数与运算过程结构；例句的字数为8、算式值为8，没有把114514与8当成相等数值。derivation仅作文本槽位，不执行代码。"
+    },
+    "examples": [
+      "晚安雾雾明天再见一共有8个字，把114514拆为1、1、4、5、1、4，1+1-4+5+1+4=8，数字论证成立，Q.E.D.！"
+    ],
+    "negative_examples": [
+      "这句话一共有8个字，我们用程序重新核对了字数。"
+    ]
+  },
+  {
+    "id": "tpl_light_novel_long_title",
+    "name": "轻小说长标题：关于我转生",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D25"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "关于我转生变成"
+      },
+      {
+        "slot": "object"
+      },
+      {
+        "literal": "在"
+      },
+      {
+        "slot": "world"
+      },
+      {
+        "literal": "靠"
+      },
+      {
+        "slot": "skill"
+      },
+      {
+        "literal": "无敌却只想"
+      },
+      {
+        "slot": "wish"
+      },
+      {
+        "literal": "这件事"
+      }
+    ],
+    "slots": {
+      "object": {
+        "min_chars": 1,
+        "max_chars": 32
+      },
+      "world": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "skill": {
+        "min_chars": 1,
+        "max_chars": 60
+      },
+      "wish": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "关于我转生变成",
+        "role": "strong"
+      },
+      {
+        "text": "在",
+        "role": "strong"
+      },
+      {
+        "text": "靠",
+        "role": "strong"
+      },
+      {
+        "text": "无敌却只想",
+        "role": "strong"
+      },
+      {
+        "text": "这件事",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "关于我转生变成自动铅笔在期末周靠自动写字无敌却只想摸鱼这件事"
+    ],
+    "negative_examples": [
+      "这篇文章介绍了一本轻小说的标题和作者。"
+    ]
+  },
+  {
+    "id": "tpl_three_body_wallbreaker",
+    "name": "三体组：我是你的破壁人",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "linked_memes": [
+      "santi"
+    ],
+    "skeleton": [
+      {
+        "slot": "name"
+      },
+      {
+        "literal": "先生，我是你的破壁人。"
+      }
+    ],
+    "slots": {
+      "name": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "先生，我是你的破壁人。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "闹钟先生，我是你的破壁人。"
+    ],
+    "negative_examples": [
+      "王先生，我是负责这面墙维修的工人。"
+    ]
+  },
+  {
+    "id": "tpl_three_body_lord_ignores",
+    "name": "三体组：主不在乎",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "linked_memes": [
+      "santi"
+    ],
+    "skeleton": [
+      {
+        "literal": "主不在乎。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "主不在乎。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "主不在乎。"
+    ],
+    "negative_examples": [
+      "群主不在乎活动选在周六还是周日。"
+    ]
+  },
+  {
+    "id": "tpl_three_body_destroy",
+    "name": "三体组：毁灭你与你何干",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "linked_memes": [
+      "santi"
+    ],
+    "skeleton": [
+      {
+        "literal": "毁灭你，与你何干？"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "毁灭你，与你何干？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "毁灭你，与你何干？"
+    ],
+    "negative_examples": [
+      "这次数据清理与你的个人目录无关。"
+    ]
+  },
+  {
+    "id": "tpl_three_body_civilization",
+    "name": "三体组：给岁月以文明",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "linked_memes": [
+      "santi"
+    ],
+    "skeleton": [
+      {
+        "literal": "给岁月以文明，而不是给文明以岁月。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "给岁月以文明，而不是给文明以岁月。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "给岁月以文明，而不是给文明以岁月。"
+    ],
+    "negative_examples": [
+      "这门课介绍了文明发展的时间线。"
+    ]
+  },
+  {
+    "id": "tpl_blame_tokiomi",
+    "name": "都是某人的错",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D27"
+      }
+    ],
+    "linked_memes": [
+      "g_shichendecuo"
+    ],
+    "skeleton": [
+      {
+        "literal": "这一切都是"
+      },
+      {
+        "slot": "person"
+      },
+      {
+        "literal": "的错！"
+      }
+    ],
+    "slots": {
+      "person": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "这一切都是",
+        "role": "weak"
+      },
+      {
+        "text": "的错！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。除时臣等同源实体外，此句常是普通归责表达。"
+    },
+    "examples": [
+      "这一切都是时臣的错！"
+    ],
+    "negative_examples": [
+      "调查结论已经说明各环节存在的错误。",
+      "这一切都是传感器接线的错！更正接线后读数恢复正常。"
+    ]
+  },
+  {
+    "id": "tpl_killed_means_die",
+    "name": "人被杀就会死",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D27"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "人被杀，就会死。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "人被杀，就会死。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "人被杀，就会死。"
+    ],
+    "negative_examples": [
+      "急救培训介绍了危急情况下如何寻求帮助。"
+    ]
+  },
+  {
+    "id": "tpl_just_smile",
+    "name": "不知道为什么但只要微笑",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D27"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "虽然我不知道为什么，但只要微笑就好了。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "虽然我不知道为什么，但只要微笑就好了。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原资料归在 Fate 组，此句的常见作品关联可能不同；独立建条且保留出处待核，不继承 Fate 标签。"
+    },
+    "examples": [
+      "虽然我不知道为什么，但只要微笑就好了。"
+    ],
+    "negative_examples": [
+      "我不太清楚应该怎么安慰你，但愿意听你说。"
+    ]
+  },
+  {
+    "id": "tpl_karma_deduction",
+    "name": "功德扣分：分段递进",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D28"
+      }
+    ],
+    "linked_memes": [
+      "muyu"
+    ],
+    "skeleton": [
+      {
+        "literal": "笑了一下，功德-1；没绷住笑出声，功德-10；转发给朋友一起笑，直接坐高铁去见佛祖。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "笑了一下，功德-1；没绷住笑出声，功德-10；转发给朋友一起笑，直接坐高铁去见佛祖。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "笑了一下，功德-1；没绷住笑出声，功德-10；转发给朋友一起笑，直接坐高铁去见佛祖。"
+    ],
+    "negative_examples": [
+      "这次活动按完成任务的数量积分，漏做一题扣1分。"
+    ]
+  },
+  {
+    "id": "tpl_forever_god",
+    "name": "永远滴神",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D29"
+      }
+    ],
+    "linked_memes": [
+      "yyds"
+    ],
+    "skeleton": [
+      {
+        "slot": "subject"
+      },
+      {
+        "literal": "，永远滴神！"
+      }
+    ],
+    "slots": {
+      "subject": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "，永远滴神！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "可可，永远滴神！"
+    ],
+    "negative_examples": [
+      "这篇神话故事讲述了一位永生的神。"
+    ]
+  },
+  {
+    "id": "tpl_he_really_i_cry",
+    "name": "他真的我哭死",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D29"
+      }
+    ],
+    "linked_memes": [
+      "wokusi"
+    ],
+    "skeleton": [
+      {
+        "literal": "他真的，我哭死。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "他真的，我哭死。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。与「永远滴神」独立建条，不共享未经核实的主播词源。"
+    },
+    "examples": [
+      "他真的，我哭死。"
+    ],
+    "negative_examples": [
+      "听到朋友离开的消息，我真的哭了很久。"
+    ]
+  },
+  {
+    "id": "tpl_understand_gold_content",
+    "name": "懂不懂含金量",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D29"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "懂不懂"
+      },
+      {
+        "slot": "achievement"
+      },
+      {
+        "literal": "的含金量啊！"
+      }
+    ],
+    "slots": {
+      "achievement": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "懂不懂",
+        "role": "weak"
+      },
+      {
+        "text": "的含金量啊！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。不把相似的「含金量还在上升」当作已确认同源词条。"
+    },
+    "examples": [
+      "懂不懂连续三次准点起床的含金量啊！"
+    ],
+    "negative_examples": [
+      "这枚戒指的含金量是多少，能提供检测报告吗？"
+    ]
+  },
+  {
+    "id": "tpl_reason_but_why",
+    "name": "道理我都懂但是为什么",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D30"
+      }
+    ],
+    "linked_memes": [
+      "gezidaoli"
+    ],
+    "skeleton": [
+      {
+        "literal": "道理我都懂，但是为什么"
+      },
+      {
+        "slot": "subject"
+      },
+      {
+        "literal": "这么"
+      },
+      {
+        "slot": "quality"
+      },
+      {
+        "literal": "？"
+      }
+    ],
+    "slots": {
+      "subject": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "quality": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "道理我都懂，但是为什么",
+        "role": "weak"
+      },
+      {
+        "text": "这么",
+        "role": "weak"
+      },
+      {
+        "text": "？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。来源归属未核验，句式本身也可正常发问。"
+    },
+    "examples": [
+      "道理我都懂，但是为什么这只鸽子这么大？"
+    ],
+    "negative_examples": [
+      "道理我都懂，但还想再听一个具体例子。"
+    ]
+  },
+  {
+    "id": "tpl_shuode_daoli",
+    "name": "说的道理",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D30"
+      }
+    ],
+    "linked_memes": [
+      "shuodedaoli"
+    ],
+    "skeleton": [
+      {
+        "literal": "说的道理！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "说的道理！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "说的道理！"
+    ],
+    "negative_examples": [
+      "你说的道理我已经理解了。"
+    ]
+  },
+  {
+    "id": "tpl_very_stable",
+    "name": "我会非常稳健",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D30"
+      }
+    ],
+    "linked_memes": [
+      "dianGun"
+    ],
+    "skeleton": [
+      {
+        "literal": "我会非常稳健。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "我会非常稳健。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "我会非常稳健。"
+    ],
+    "negative_examples": [
+      "下一步计划以稳健为主，先完成手头的工作。"
+    ]
+  },
+  {
+    "id": "tpl_lubenwei_seventeen_cards",
+    "name": "十七张牌：吃屏幕承诺",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D31"
+      }
+    ],
+    "linked_memes": [
+      "lubenwei17_c"
+    ],
+    "skeleton": [
+      {
+        "literal": "十七张牌你能秒我？你能秒杀我？！你今天能十七张牌把"
+      },
+      {
+        "slot": "name"
+      },
+      {
+        "literal": "秒了，我当场就把这个电脑屏幕吃掉！"
+      }
+    ],
+    "slots": {
+      "name": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "十七张牌你能秒我？你能秒杀我？！你今天能十七张牌把",
+        "role": "strong"
+      },
+      {
+        "text": "秒了，我当场就把这个电脑屏幕吃掉！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "十七张牌你能秒我？你能秒杀我？！你今天能十七张牌把笔仙秒了，我当场就把这个电脑屏幕吃掉！"
+    ],
+    "negative_examples": [
+      "手里剩下十七张牌，这一轮需要重新计算出牌顺序。"
+    ]
+  },
+  {
+    "id": "tpl_qiezi_one_shot",
+    "name": "我起了一枪秒了",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D32"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "我起了，一枪秒了，有什么好说的？"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "我起了，一枪秒了，有什么好说的？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。只保存给定口头禅，不把「一枪秒了」主动/被动方向写成无歧义事实。"
+    },
+    "examples": [
+      "我起了，一枪秒了，有什么好说的？"
+    ],
+    "negative_examples": [
+      "我刚买好装备出门，就被对方击倒了。"
+    ]
+  },
+  {
+    "id": "tpl_qiezi_baigei_curse",
+    "name": "白给与WDNMD组合",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D32"
+      }
+    ],
+    "linked_memes": [
+      "baigei"
+    ],
+    "skeleton": [
+      {
+        "literal": "白给！WDNMD！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "白给！WDNMD！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "白给！WDNMD！"
+    ],
+    "negative_examples": [
+      "这件东西是活动赠品，可以免费领取。"
+    ]
+  },
+  {
+    "id": "tpl_why_not_ban",
+    "name": "为什么不Ban某角色",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D33"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "为什么不Ban"
+      },
+      {
+        "slot": "hero"
+      },
+      {
+        "literal": "？！"
+      }
+    ],
+    "slots": {
+      "hero": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "为什么不Ban",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。正常 BP 讨论同样会用此句，引用或反讽须结合比赛语境。"
+    },
+    "examples": [
+      "为什么不Ban猛犸？！"
+    ],
+    "negative_examples": [
+      "为什么不Ban这个角色？训练赛数据显示它的胜率很高。"
+    ]
+  },
+  {
+    "id": "tpl_sanguosha_one_star",
+    "name": "一星好评蒸蒸日上",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D35"
+      }
+    ],
+    "linked_memes": [
+      "g_zhengzhengrishang_irony"
+    ],
+    "skeleton": [
+      {
+        "literal": "今天又是美好的一天，打开"
+      },
+      {
+        "slot": "product"
+      },
+      {
+        "literal": "，给个一星好评，祝"
+      },
+      {
+        "slot": "product"
+      },
+      {
+        "literal": "蒸蒸日上！"
+      }
+    ],
+    "slots": {
+      "product": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "今天又是美好的一天，打开",
+        "role": "strong"
+      },
+      {
+        "text": "，给个一星好评，祝",
+        "role": "strong"
+      },
+      {
+        "text": "蒸蒸日上！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。product 重复出现须同值；原资料关于排行榜名次的说法未经本次核验。"
+    },
+    "examples": [
+      "今天又是美好的一天，打开早八模拟器，给个一星好评，祝早八模拟器蒸蒸日上！"
+    ],
+    "negative_examples": [
+      "今天给软件提交了一星评价，并写明闪退原因。"
+    ]
+  },
+  {
+    "id": "tpl_game_gives_confidence",
+    "name": "这就是某物带来的自信",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D35"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "这就是"
+      },
+      {
+        "slot": "product"
+      },
+      {
+        "literal": "带给我的自信。"
+      }
+    ],
+    "slots": {
+      "product": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "这就是",
+        "role": "weak"
+      },
+      {
+        "text": "带给我的自信。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "这就是三国杀带给我的自信。"
+    ],
+    "negative_examples": [
+      "长期练习让我更有信心参加比赛。"
+    ]
+  },
+  {
+    "id": "tpl_black_myth_bow",
+    "name": "既见某物为何不拜",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D37"
+      }
+    ],
+    "linked_memes": [
+      "jijianweilai"
+    ],
+    "skeleton": [
+      {
+        "literal": "既见"
+      },
+      {
+        "slot": "subject"
+      },
+      {
+        "literal": "，为何不拜？"
+      }
+    ],
+    "slots": {
+      "subject": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "既见",
+        "role": "weak"
+      },
+      {
+        "text": "，为何不拜？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "既见满分，为何不拜？"
+    ],
+    "negative_examples": [
+      "寺庙里正在举行礼拜，游客可以安静参观。"
+    ]
+  },
+  {
+    "id": "tpl_black_myth_robe",
+    "name": "衣裳与尘缘独白",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D37"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "若不披上这件衣裳，众生又怎知我尘缘已断、金海尽干。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "若不披上这件衣裳，众生又怎知我尘缘已断、金海尽干。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。「金海尽干」按用户提供文本保留；具体字词和台词说话者均待核实。"
+    },
+    "examples": [
+      "若不披上这件衣裳，众生又怎知我尘缘已断、金海尽干。"
+    ],
+    "negative_examples": [
+      "这件衣裳刚洗完，晾干以后再穿。"
+    ]
+  },
+  {
+    "id": "tpl_practice_if_bad",
+    "name": "菜就多练组合句",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D38"
+      }
+    ],
+    "linked_memes": [
+      "caiJiuDuolian",
+      "g_yiqian_xianzai"
+    ],
+    "skeleton": [
+      {
+        "literal": "菜就多练，输不起就别玩。以前是以前，现在是现在。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "菜就多练，输不起就别玩。以前是以前，现在是现在。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "菜就多练，输不起就别玩。以前是以前，现在是现在。"
+    ],
+    "negative_examples": [
+      "这道菜还做得不好，需要多练几次。"
+    ]
+  },
+  {
+    "id": "tpl_advantage_on_us",
+    "name": "发育三件套优势在我",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D40"
+      }
+    ],
+    "linked_memes": [
+      "g_youshizaiwo"
+    ],
+    "skeleton": [
+      {
+        "literal": "别急，这波不亏，还在发育期。等"
+      },
+      {
+        "slot": "carry"
+      },
+      {
+        "literal": "三件套出来，优势在我！"
+      }
+    ],
+    "slots": {
+      "carry": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "别急，这波不亏，还在发育期。等",
+        "role": "weak"
+      },
+      {
+        "text": "三件套出来，优势在我！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。需要事实局势或后续反转来支持嘴硬解读，不把正常战术判断标成必然反讽。"
+    },
+    "examples": [
+      "别急，这波不亏，还在发育期。等自动铅笔三件套出来，优势在我！"
+    ],
+    "negative_examples": [
+      "我们当前资源落后，但可以等待核心装备完成后再决定是否接团。",
+      "别急，这波不亏，还在发育期。等射手三件套出来，优势在我！我们目前经济领先、龙也多两条，按复盘计划打。"
+    ]
+  },
+  {
+    "id": "tpl_zhihu_just_landed",
+    "name": "谢邀刚下飞机拼贴",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D41"
+      }
+    ],
+    "linked_memes": [
+      "xieyao"
+    ],
+    "skeleton": [
+      {
+        "literal": "谢邀。人在"
+      },
+      {
+        "slot": "place"
+      },
+      {
+        "literal": "，刚下飞机。圈子太小，利益相关，匿了。年薪刚过百万，勉强温饱。"
+      }
+    ],
+    "slots": {
+      "place": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "谢邀。人在",
+        "role": "strong"
+      },
+      {
+        "text": "，刚下飞机。圈子太小，利益相关，匿了。年薪刚过百万，勉强温饱。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。组合文体形成反差；旅行位置与收入若单独出现可属于真实自述。"
+    },
+    "examples": [
+      "谢邀。人在宿舍，刚下飞机。圈子太小，利益相关，匿了。年薪刚过百万，勉强温饱。"
+    ],
+    "negative_examples": [
+      "谢谢邀请，我刚下飞机，晚点再回复你的问题。"
+    ]
+  },
+  {
+    "id": "tpl_zhihu_just_landed_full",
+    "name": "谢邀刚下飞机：以上侵删完整句",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D41"
+      }
+    ],
+    "linked_memes": [
+      "xieyao"
+    ],
+    "skeleton": [
+      {
+        "literal": "谢邀。人在"
+      },
+      {
+        "slot": "place"
+      },
+      {
+        "literal": "，刚下飞机。圈子太小，利益相关，匿了。年薪刚过百万，勉强温饱。以上，侵删。"
+      }
+    ],
+    "slots": {
+      "place": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "谢邀。人在",
+        "role": "strong"
+      },
+      {
+        "text": "，刚下飞机。圈子太小，利益相关，匿了。年薪刚过百万，勉强温饱。以上，侵删。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。明确保留原文的「以上，侵删」尾部；该落款本身可是真诚的版权说明。"
+    },
+    "examples": [
+      "谢邀。人在宿舍，刚下飞机。圈子太小，利益相关，匿了。年薪刚过百万，勉强温饱。以上，侵删。"
+    ],
+    "negative_examples": [
+      "感谢邀请，我刚下飞机，今晚整理资料后再答复。以上是目前掌握的信息。"
+    ]
+  },
+  {
+    "id": "tpl_shushu_confession",
+    "name": "鼠鼠自白：下水道收尾",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D45"
+      }
+    ],
+    "linked_memes": [
+      "shushu"
+    ],
+    "skeleton": [
+      {
+        "literal": "鼠鼠我啊，今天本来开开心心的，结果"
+      },
+      {
+        "slot": "event"
+      },
+      {
+        "literal": "，现在躲在下水道里不敢说话了，鼠鼠真的要碎了。"
+      }
+    ],
+    "slots": {
+      "event": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "鼠鼠我啊，今天本来开开心心的，结果",
+        "role": "strong"
+      },
+      {
+        "text": "，现在躲在下水道里不敢说话了，鼠鼠真的要碎了。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "鼠鼠我啊，今天本来开开心心的，结果带错了考试用的计算器，现在躲在下水道里不敢说话了，鼠鼠真的要碎了。"
+    ],
+    "negative_examples": [
+      "我养的仓鼠今天躲在窝里，吃东西和活动都正常。"
+    ]
+  },
+  {
+    "id": "tpl_a_friend_not_me",
+    "name": "我有一个朋友：强调不是自己",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D46"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "我有一个朋友（真不是我自己），他最近遇到了"
+      },
+      {
+        "slot": "event"
+      },
+      {
+        "literal": "，各位老哥帮忙出出主意，急，在线等！"
+      }
+    ],
+    "slots": {
+      "event": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "我有一个朋友（真不是我自己），他最近遇到了",
+        "role": "weak"
+      },
+      {
+        "text": "，各位老哥帮忙出出主意，急，在线等！",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。保留「朋友」的字面可能；不能把指代身份默认还原为说话者本人。"
+    },
+    "examples": [
+      "我有一个朋友（真不是我自己），他最近遇到了闹钟要求补发加班费的事，各位老哥帮忙出出主意，急，在线等！"
+    ],
+    "negative_examples": [
+      "我有一个朋友明天搬家，想问大家哪里能借到推车。"
+    ]
+  },
+  {
+    "id": "tpl_liuyi_combination",
+    "name": "六艺：典急孝乐绷赢组合",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D47"
+      }
+    ],
+    "linked_memes": [
+      "liuyi",
+      "yingmale"
+    ],
+    "skeleton": [
+      {
+        "literal": "典，太典了，怎么这就急了？不会真有人给"
+      },
+      {
+        "slot": "target"
+      },
+      {
+        "literal": "当孝子吧？真给我看乐了，完全绷不住，赢麻了属于是。"
+      }
+    ],
+    "slots": {
+      "target": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "典，太典了，怎么这就急了？不会真有人给",
+        "role": "strong"
+      },
+      {
+        "text": "当孝子吧？真给我看乐了，完全绷不住，赢麻了属于是。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。标注组合表达与潜在挑衅功能；是否针对真人攻击由上下文决定。"
+    },
+    "examples": [
+      "典，太典了，怎么这就急了？不会真有人给闹钟当孝子吧？真给我看乐了，完全绷不住，赢麻了属于是。"
+    ],
+    "negative_examples": [
+      "典型例题先别急，做完后放松一下绷紧的肩膀。"
+    ]
+  },
+  {
+    "id": "tpl_dark_crawling",
+    "name": "阴暗爬行：动作堆叠",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D49"
+      }
+    ],
+    "linked_memes": [
+      "fafengwenxue",
+      "fafengwenxue_c"
+    ],
+    "skeleton": [
+      {
+        "literal": "我变成了一只"
+      },
+      {
+        "slot": "creature"
+      },
+      {
+        "literal": "，在阴暗的角落里扭曲、尖叫、阴暗地爬行！（撕裂！翻滚！撞墙！）你们这群"
+      },
+      {
+        "slot": "target"
+      },
+      {
+        "literal": "怎么还不"
+      },
+      {
+        "slot": "demand"
+      },
+      {
+        "literal": "！"
+      }
+    ],
+    "slots": {
+      "creature": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "target": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "demand": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "我变成了一只",
+        "role": "strong"
+      },
+      {
+        "text": "，在阴暗的角落里扭曲、尖叫、阴暗地爬行！（撕裂！翻滚！撞墙！）你们这群",
+        "role": "strong"
+      },
+      {
+        "text": "怎么还不",
+        "role": "strong"
+      },
+      {
+        "text": "！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "我变成了一只水母，在阴暗的角落里扭曲、尖叫、阴暗地爬行！（撕裂！翻滚！撞墙！）你们这群闹钟怎么还不放假！"
+    ],
+    "negative_examples": [
+      "纪录片拍到一只蜥蜴在阴暗角落里缓慢爬行。"
+    ]
+  },
+  {
+    "id": "tpl_daiyu_not_welcome",
+    "name": "黛玉体：早知他来",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D50"
+      }
+    ],
+    "linked_memes": [
+      "daiyu"
+    ],
+    "skeleton": [
+      {
+        "literal": "早知他来，我就不来了。单单就我一个人没收到"
+      },
+      {
+        "slot": "thing"
+      },
+      {
+        "literal": "，原是我不配罢了，倒显得我小气了，横竖我是讨人嫌的。"
+      }
+    ],
+    "slots": {
+      "thing": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "早知他来，我就不来了。单单就我一个人没收到",
+        "role": "strong"
+      },
+      {
+        "text": "，原是我不配罢了，倒显得我小气了，横竖我是讨人嫌的。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。这是经典语言与网络仿写拼贴，不作为《红楼梦》逐字引文。"
+    },
+    "examples": [
+      "早知他来，我就不来了。单单就我一个人没收到放假通知，原是我不配罢了，倒显得我小气了，横竖我是讨人嫌的。"
+    ],
+    "negative_examples": [
+      "我没有收到会议通知，请再发给我一份。"
+    ]
+  },
+  {
+    "id": "tpl_ceo_expression_pie",
+    "name": "霸总体：三分三分四分",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D51"
+      }
+    ],
+    "linked_memes": [
+      "bazong"
+    ],
+    "skeleton": [
+      {
+        "literal": "他嘴角勾起一抹邪魅的微笑，眼神里透着三分凉薄、三分讥笑和四分漫不经心。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "他嘴角勾起一抹邪魅的微笑，眼神里透着三分凉薄、三分讥笑和四分漫不经心。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "他嘴角勾起一抹邪魅的微笑，眼神里透着三分凉薄、三分讥笑和四分漫不经心。"
+    ],
+    "negative_examples": [
+      "他笑着点了点头，然后继续看手中的文件。"
+    ]
+  },
+  {
+    "id": "tpl_ceo_playing_with_fire",
+    "name": "霸总体：女人你在玩火",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D51"
+      }
+    ],
+    "linked_memes": [
+      "bazong"
+    ],
+    "skeleton": [
+      {
+        "literal": "女人，你在玩火。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "女人，你在玩火。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "女人，你在玩火。"
+    ],
+    "negative_examples": [
+      "老师提醒学生不要玩火，要远离点燃的蜡烛。"
+    ]
+  },
+  {
+    "id": "tpl_ceo_cold_bankruptcy",
+    "name": "霸总体：天凉破产",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D51"
+      }
+    ],
+    "linked_memes": [
+      "bazong"
+    ],
+    "skeleton": [
+      {
+        "literal": "天凉了，让"
+      },
+      {
+        "slot": "surname"
+      },
+      {
+        "literal": "氏破产吧。"
+      }
+    ],
+    "slots": {
+      "surname": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "天凉了，让",
+        "role": "strong"
+      },
+      {
+        "text": "氏破产吧。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "天凉了，让闹钟氏破产吧。"
+    ],
+    "negative_examples": [
+      "天气转凉了，公司提醒员工注意保暖。"
+    ]
+  },
+  {
+    "id": "tpl_hearing_nothing",
+    "name": "听君一席话如听一席话",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D52"
+      }
+    ],
+    "linked_memes": [
+      "ruting",
+      "feihuawenxue_c"
+    ],
+    "skeleton": [
+      {
+        "literal": "听君一席话，如听一席话。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "听君一席话，如听一席话。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "听君一席话，如听一席话。"
+    ],
+    "negative_examples": [
+      "听完讲解，我对这道题的解法更清楚了。"
+    ]
+  },
+  {
+    "id": "tpl_ignore_facts",
+    "name": "抛开事实不谈的责问",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D52"
+      }
+    ],
+    "linked_memes": [],
+    "skeleton": [
+      {
+        "literal": "抛开事实不谈，难道你一点错都没有吗？"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "抛开事实不谈，难道你一点错都没有吗？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。独立的论辩/讽刺句，不把它定义为与同义反复相同的废话机制。"
+    },
+    "examples": [
+      "抛开事实不谈，难道你一点错都没有吗？"
+    ],
+    "negative_examples": [
+      "先核对事实，再判断各自是否有错。"
+    ]
+  },
+  {
+    "id": "tpl_last_time_was_last_time",
+    "name": "上次还是在上次",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D52"
+      }
+    ],
+    "linked_memes": [
+      "feihuawenxue_c"
+    ],
+    "skeleton": [
+      {
+        "literal": "上次见到这么"
+      },
+      {
+        "slot": "quality"
+      },
+      {
+        "literal": "的"
+      },
+      {
+        "slot": "thing"
+      },
+      {
+        "literal": "，还是在上次。"
+      }
+    ],
+    "slots": {
+      "quality": {
+        "min_chars": 1,
+        "max_chars": 40
+      },
+      "thing": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "上次见到这么",
+        "role": "strong"
+      },
+      {
+        "text": "的",
+        "role": "strong"
+      },
+      {
+        "text": "，还是在上次。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "上次见到这么离谱的作业，还是在上次。"
+    ],
+    "negative_examples": [
+      "上次见到这么大的西瓜，还是在去年的展销会。"
+    ]
+  },
+  {
+    "id": "tpl_look_in_my_eyes",
+    "name": "回答我：中英咆哮句",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D53"
+      }
+    ],
+    "linked_memes": [
+      "paoxiao"
+    ],
+    "skeleton": [
+      {
+        "literal": "回答我！Look in my eyes! Tell me why baby why! 说话！"
+      },
+      {
+        "slot": "question"
+      }
+    ],
+    "slots": {
+      "question": {
+        "min_chars": 1,
+        "max_chars": 180
+      }
+    },
+    "anchors": [
+      {
+        "text": "回答我！Look in my eyes! Tell me why baby why! 说话！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。原资料的年份、AI历史人物与起源描述未经核实；只收可观察的中英句式。"
+    },
+    "examples": [
+      "回答我！Look in my eyes! Tell me why baby why! 说话！为什么笔仙也要交作业？"
+    ],
+    "negative_examples": [
+      "英语老师让我们看着她的眼睛，并练习回答问题。"
+    ]
+  },
+  {
+    "id": "tpl_dont_know_body",
+    "name": "不知道我的身材很曼妙",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D54"
+      }
+    ],
+    "linked_memes": [
+      "shencaimanmiao"
+    ],
+    "skeleton": [
+      {
+        "literal": "不知道，我的身材很曼妙。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "不知道，我的身材很曼妙。",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。答非所问功能需要前文问题支持；是否淘宝旧截图及翻红时间留在来源主张中。"
+    },
+    "examples": [
+      "不知道，我的身材很曼妙。"
+    ],
+    "negative_examples": [
+      "我不知道这件衣服是否适合我的身材。"
+    ]
+  },
+  {
+    "id": "tpl_basic_contrast",
+    "name": "基础就不基础",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D55"
+      }
+    ],
+    "linked_memes": [
+      "jichu"
+    ],
+    "skeleton": [
+      {
+        "slot": "a"
+      },
+      {
+        "literal": "基础，"
+      },
+      {
+        "slot": "b"
+      },
+      {
+        "literal": "就不基础。"
+      }
+    ],
+    "slots": {
+      "a": {
+        "min_chars": 1,
+        "max_chars": 24
+      },
+      "b": {
+        "min_chars": 1,
+        "max_chars": 24
+      }
+    },
+    "anchors": [
+      {
+        "text": "基础",
+        "role": "weak"
+      },
+      {
+        "text": "就不基础",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "工资基础，工作量就不基础。",
+      "颜值基础，自信就不基础。"
+    ],
+    "negative_examples": [
+      "数学基础不好，先把基础概念学清楚。"
+    ]
+  },
+  {
+    "id": "tpl_calm_then_scramble",
+    "name": "从容计划与匆忙现实",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D56"
+      }
+    ],
+    "linked_memes": [
+      "congcongrongrong"
+    ],
+    "skeleton": [
+      {
+        "literal": "本来应该从从容容、游刃有余，现在是匆匆忙忙、连滚带爬。"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "本来应该从从容容、游刃有余，现在是匆匆忙忙、连滚带爬。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "本来应该从从容容、游刃有余，现在是匆匆忙忙、连滚带爬。"
+    ],
+    "negative_examples": [
+      "昨天准备得比较从容，今天因为堵车有些匆忙。"
+    ]
+  },
+  {
+    "id": "tpl_sifeng_three_piece",
+    "name": "司凤通透三件套",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D57"
+      }
+    ],
+    "linked_memes": [
+      "sifeng",
+      "bushaoxin",
+      "g_lulucao",
+      "g_wangqingyao"
+    ],
+    "skeleton": [
+      {
+        "literal": "每天早起练一遍噜噜操，午休跳段忘情摇，晚上听首司凤音乐，整个人都通透了，还不烧心！"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "每天早起练一遍噜噜操，午休跳段忘情摇，晚上听首司凤音乐，整个人都通透了，还不烧心！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。组件分别关联旧 sifeng/bushaoxin 与 Gemini 已建立的噜噜操/忘情摇实体；效果描述属于戏仿，不作为健康事实。"
+    },
+    "examples": [
+      "每天早起练一遍噜噜操，午休跳段忘情摇，晚上听首司凤音乐，整个人都通透了，还不烧心！"
+    ],
+    "negative_examples": [
+      "我早上做操，中午散步，晚上听音乐。"
+    ]
+  },
+  {
+    "id": "tpl_pinhaofan_hallucination",
+    "name": "拼好饭：吃出幻觉质问",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D58"
+      }
+    ],
+    "linked_memes": [
+      "g_pinhaofan_huanjue"
+    ],
+    "skeleton": [
+      {
+        "literal": "哥们你是不是吃拼好饭吃出幻觉了？大白天怎么开始说胡话了？"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "哥们你是不是吃拼好饭吃出幻觉了？大白天怎么开始说胡话了？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。现实食品安全或症状陈述按字面理解，不被这个语料候选否定。"
+    },
+    "examples": [
+      "哥们你是不是吃拼好饭吃出幻觉了？大白天怎么开始说胡话了？"
+    ],
+    "negative_examples": [
+      "吃完拼好饭后身体不舒服，我已经联系商家并准备就医。"
+    ]
+  },
+  {
+    "id": "tpl_pinhaofan_poisoning",
+    "name": "拼好饭：中毒质问变体",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D58"
+      }
+    ],
+    "linked_memes": [
+      "g_pinhaofan_huanjue"
+    ],
+    "skeleton": [
+      {
+        "literal": "哥们你是不是吃拼好饭中毒了？大白天怎么开始说胡话了？"
+      }
+    ],
+    "slots": {},
+    "anchors": [
+      {
+        "text": "哥们你是不是吃拼好饭中毒了？大白天怎么开始说胡话了？",
+        "role": "weak"
+      }
+    ],
+    "context_required": true,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。"
+    },
+    "examples": [
+      "哥们你是不是吃拼好饭中毒了？大白天怎么开始说胡话了？"
+    ],
+    "negative_examples": [
+      "吃饭后出现恶心和头晕，我担心食物有问题。"
+    ]
+  },
+  {
+    "id": "tpl_resign_to_research",
+    "name": "辞职在家研究三天三夜",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D59"
+      }
+    ],
+    "linked_memes": [
+      "cizhiyanjiu"
+    ],
+    "skeleton": [
+      {
+        "literal": "这段"
+      },
+      {
+        "slot": "material"
+      },
+      {
+        "literal": "含金量太高了，明天我就辞职在家，关上门专门研究三天三夜！"
+      }
+    ],
+    "slots": {
+      "material": {
+        "min_chars": 1,
+        "max_chars": 100
+      }
+    },
+    "anchors": [
+      {
+        "text": "这段",
+        "role": "strong"
+      },
+      {
+        "text": "含金量太高了，明天我就辞职在家，关上门专门研究三天三夜！",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。与旧辞职研究词条关联；正常辞职和研究安排仍按语境区分。"
+    },
+    "examples": [
+      "这段笔仙批改高数的对话含金量太高了，明天我就辞职在家，关上门专门研究三天三夜！"
+    ],
+    "negative_examples": [
+      "我计划辞职后准备研究生考试，已经安排好学习时间。"
+    ]
+  },
+  {
+    "id": "tpl_time_fears_eternal",
+    "name": "时间畏惧某物",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D60"
+      }
+    ],
+    "linked_memes": [
+      "yeshengGounai"
+    ],
+    "skeleton": [
+      {
+        "literal": "万物皆会腐朽，唯独时间畏惧"
+      },
+      {
+        "slot": "object"
+      },
+      {
+        "literal": "，宇宙的尽头是"
+      },
+      {
+        "slot": "object"
+      },
+      {
+        "literal": "。"
+      }
+    ],
+    "slots": {
+      "object": {
+        "min_chars": 1,
+        "max_chars": 40
+      }
+    },
+    "anchors": [
+      {
+        "text": "万物皆会腐朽，唯独时间畏惧",
+        "role": "strong"
+      },
+      {
+        "text": "，宇宙的尽头是",
+        "role": "strong"
+      },
+      {
+        "text": "。",
+        "role": "strong"
+      }
+    ],
+    "context_required": false,
+    "review": {
+      "status": "reviewed",
+      "reviewer": "schema_review",
+      "notes": "已复核结构、例句、语境边界和旧 ID 关联；出处、年代与传播程度保留为来源主张，未作外部核验。两次 object 绑定同值；整蛊包装的保质期主张不能作为真实食品信息。"
+    },
+    "examples": [
+      "万物皆会腐朽，唯独时间畏惧野生狗奶，宇宙的尽头是野生狗奶。"
+    ],
+    "negative_examples": [
+      "这瓶饮料已经过了保质期，准备按包装说明处理。"
+    ]
+  }
+]

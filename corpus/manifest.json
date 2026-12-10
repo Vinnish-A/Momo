@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "version": "2026.12.10.1",
+  "title": "Wu Language Corpus v1",
+  "paths": {
+    "entries": [
+      "corpus/entries/legacy.jsonl",
+      "corpus/entries/imported.jsonl"
+    ],
+    "templates": "corpus/templates/catalog.json",
+    "patterns": "corpus/patterns/catalog.json",
+    "imports": [
+      "corpus/imports/gemini.jsonl",
+      "corpus/imports/copypasta.jsonl"
+    ],
+    "examples": [
+      "corpus/examples/legacy.jsonl",
+      "corpus/examples/variant-seeds.jsonl"
+    ],
+    "evaluation": [
+      "corpus/eval/challenge.jsonl"
+    ],
+    "sources": "corpus/sources/catalog.json",
+    "relations": "corpus/relations/catalog.json",
+    "lexicon": "corpus/lexicon/variants.json"
+  },
+  "expected_imports": {
+    "gemini_604": 604,
+    "copypasta_60": 60
+  },
+  "exports": {
+    "directory": ".corpus-build",
+    "runtime": "legacy/memes.json",
+    "agent": "agent/knowledge.jsonl",
+    "local": "local/template-index.json"
+  },
+  "policy": {
+    "span_unit": "unicode_code_point",
+    "span_interval": "half_open",
+    "template_match": "candidate_only",
+    "template_max_input_code_points": 8192,
+    "eval_in_exports": false,
+    "source_claims_are_verified": false
+  }
+}
