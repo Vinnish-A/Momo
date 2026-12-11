@@ -1,0 +1,61 @@
+[
+  {
+    "id": "legacy_memes",
+    "type": "repository",
+    "title": "Momo 既有梗百科",
+    "path": "corpus/legacy-manifest.json",
+    "url": "https://github.com/Vinnish-A/Wu/blob/main/v5/site/data/memes.json",
+    "verification": "inherited",
+    "notes": "精确提交和字节哈希由 legacy-manifest 保存；词源、年代和旧分类均为继承主张。"
+  },
+  {
+    "id": "legacy_tests",
+    "type": "repository",
+    "title": "Momo 既有专项回归测试",
+    "path": "corpus/legacy-tests.json",
+    "verification": "inherited",
+    "notes": "测试表达旧识别器预期；不能当成独立语义评估金标。"
+  },
+  {
+    "id": "legacy_negatives",
+    "type": "repository",
+    "title": "Momo 既有不触发反例",
+    "path": "corpus/legacy-negatives.json",
+    "verification": "inherited",
+    "notes": "允许普通 slang 命中；不触发游戏梗判定不等于没有网络词汇。"
+  },
+  {
+    "id": "gemini_604",
+    "type": "attachment",
+    "title": "近期互联网烂俗梗盘点---Google-Gemini.md",
+    "path": "corpus/sources/gemini-604.md",
+    "verification": "unverified",
+    "notes": "用户提供的4个开篇词与001–600原始记录；词源、热度、年份、人物评价保留为来源主张。",
+    "sha256": "7fb28e8cf4e32b18d516a2b69c8e8ac6a74255cc12ac101c244ddda69857e8ed"
+  },
+  {
+    "id": "copypasta_60",
+    "type": "conversation",
+    "title": "用户提供的D01–D60定型文表",
+    "path": "corpus/sources/copypasta-60.md",
+    "verification": "unverified",
+    "notes": "保留60项原始表格；多来源组和来源混淆在各项review.notes中记录。",
+    "sha256": "34f7a2f2607942e2d3ddeeba1a65cdde9ee321a913b1420040b78a19b70c3b8b"
+  },
+  {
+    "id": "legacy_pinyin",
+    "type": "repository",
+    "title": "Momo 既有拼音表",
+    "path": "v5/site/data/pinyin_map.json",
+    "verification": "inherited",
+    "notes": "继续作为本地拼音索引基础；不把同音映射当成语义同一的保证。",
+    "sha256": "402d48cd9c0ee33cb80297a96b6834b970ad4eb49b4a1631291953b9285698e2"
+  },
+  {
+    "id": "editorial_v1",
+    "type": "editorial",
+    "title": "Corpus v1 编写与独立复核",
+    "verification": "authored",
+    "notes": "用于自行编写的评估、关系与合成策略；reviewed表示标注复核，不表示外部词源核实。"
+  }
+]

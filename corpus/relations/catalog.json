@@ -1,0 +1,1987 @@
+[
+  {
+    "id": "rel_f4406e0820a87a6395",
+    "from": "jjkGojo",
+    "to": "tpl_gojo_airport",
+    "type": "related_to",
+    "rationale": "“机场独白：完整败后赞叹”与知识条目“因为你是五条悟 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_d65b42fff229f20617",
+    "from": "jujutsu",
+    "to": "tpl_gojo_airport",
+    "type": "related_to",
+    "rationale": "“机场独白：完整败后赞叹”与知识条目“领域展开 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_ca65840ab9437e8d54",
+    "from": "jjkGojo",
+    "to": "tpl_gojo_airport_defeat",
+    "type": "related_to",
+    "rationale": "“机场独白：即使没有优势也未必赢”与知识条目“因为你是五条悟 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_eba9dca5458bc0bdf2",
+    "from": "jujutsu",
+    "to": "tpl_gojo_airport_defeat",
+    "type": "related_to",
+    "rationale": "“机场独白：即使没有优势也未必赢”与知识条目“领域展开 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_fa1024804cd771d67e",
+    "from": "jjkGojo",
+    "to": "tpl_gojo_airport_apology",
+    "type": "related_to",
+    "rationale": "“机场独白：没能让你尽兴”与知识条目“因为你是五条悟 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D01"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_2242e0ea8da6496ee5",
+    "from": "jujutsu",
+    "to": "tpl_gojo_will_win_dialogue",
+    "type": "related_to",
+    "rationale": "“会赢的：完整问答”与知识条目“领域展开 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D02"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_19b4c1aee5bafab473",
+    "from": "g_huiyingde_gojo",
+    "to": "tpl_gojo_will_win_dialogue",
+    "type": "related_to",
+    "rationale": "“会赢的：完整问答”与知识条目“会赢的 / 2.5 条悟”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D02"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f2fadb3d82583557cf",
+    "from": "tpl_yuanshen_preface",
+    "to": "yuanshen",
+    "type": "related_to",
+    "rationale": "“你说得对：游戏简介开头”与知识条目“原神引战”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D03"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_9caf85c151d9d1a09c",
+    "from": "tpl_yuanshen_world",
+    "to": "yuanshen",
+    "type": "related_to",
+    "rationale": "“你说得对：幻想世界长文”与知识条目“原神引战”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D03"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_2fe204dff54163bf6f",
+    "from": "kfc",
+    "to": "tpl_crazy_thursday_story",
+    "type": "related_to",
+    "rationale": "“疯狂星期四：故事转折”与知识条目“疯狂星期四 v我50”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_507b25e6ae7b39fcbc",
+    "from": "kfc2",
+    "to": "tpl_crazy_thursday_story",
+    "type": "related_to",
+    "rationale": "“疯狂星期四：故事转折”与知识条目“微我50”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_19b5969bbc305209fd",
+    "from": "kfc",
+    "to": "tpl_crazy_thursday_punchline",
+    "type": "related_to",
+    "rationale": "“疯狂星期四：短结尾”与知识条目“疯狂星期四 v我50”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_73fd1d92295c3e355b",
+    "from": "kfc2",
+    "to": "tpl_crazy_thursday_punchline",
+    "type": "related_to",
+    "rationale": "“疯狂星期四：短结尾”与知识条目“微我50”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_1b756331648f27d4e5",
+    "from": "kfc",
+    "to": "tpl_crazy_thursday_kfc_transfer",
+    "type": "related_to",
+    "rationale": "“疯狂星期四：KFC与转我50”与知识条目“疯狂星期四 v我50”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_1e9251239fac03cfff",
+    "from": "kfc2",
+    "to": "tpl_crazy_thursday_kfc_transfer",
+    "type": "related_to",
+    "rationale": "“疯狂星期四：KFC与转我50”与知识条目“微我50”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D06"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_350bafd91bc6ee6131",
+    "from": "jojoMisc",
+    "to": "tpl_kira_introduction",
+    "type": "related_to",
+    "rationale": "“吉良吉影式自我介绍”与知识条目“呀嘞呀嘞 / WRYYY / JOJO立”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D07"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_b7afa4a3580798c6c2",
+    "from": "baixue",
+    "to": "tpl_white_album_two_joys",
+    "type": "related_to",
+    "rationale": "“白学：两份快乐与反转”与知识条目“白学（为什么你会这么熟练）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D08"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_8601f4608b10304999",
+    "from": "mygo",
+    "to": "tpl_mygo_why_perform",
+    "type": "related_to",
+    "rationale": "“MyGO：为什么要演奏”与知识条目“为什么要演奏春日影”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D10"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_9c3c61f0e1d0bd63fe",
+    "from": "mygo",
+    "to": "tpl_mygo_only_yourself",
+    "type": "related_to",
+    "rationale": "“MyGO：满脑子只想着自己”与知识条目“为什么要演奏春日影”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D10"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_46cd2d402df3d9fc5c",
+    "from": "mygo",
+    "to": "tpl_mygo_lifetime",
+    "type": "related_to",
+    "rationale": "“MyGO：一辈子一起做某事”与知识条目“为什么要演奏春日影”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D10"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_78709f8c85fa37a699",
+    "from": "jiaran",
+    "to": "tpl_jiaran_dog_cat",
+    "type": "related_to",
+    "rationale": "“做狗文学：狗猫转折”与知识条目“嘉然今天吃什么”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D11"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_af4d219db2c94373d4",
+    "from": "fadian",
+    "to": "tpl_jiaran_dog_cat",
+    "type": "related_to",
+    "rationale": "“做狗文学：狗猫转折”与知识条目“发电文”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D11"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_34310aa2ac944e7b50",
+    "from": "fanyiFanyi",
+    "to": "tpl_let_bullets_translate",
+    "type": "related_to",
+    "rationale": "“让子弹飞：翻译什么叫”与知识条目“翻译翻译什么叫惊喜”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_5060b6a1c7f776c708",
+    "from": "gongpingGongping",
+    "to": "tpl_let_bullets_fairness",
+    "type": "related_to",
+    "rationale": "“让子弹飞：公平三连”与知识条目“公平公平还是公平”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_dc6b9f5c27e2c21eda",
+    "from": "jiwanfen",
+    "to": "tpl_let_bullets_noodles",
+    "type": "related_to",
+    "rationale": "“让子弹飞：吃了几碗粉”与知识条目“我吃了几碗粉”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_16da722643f64dafa5",
+    "from": "tpl_let_bullets_earn_standing",
+    "to": "zhanzheZhengqian",
+    "type": "related_to",
+    "rationale": "“让子弹飞：站着把钱挣了”与知识条目“站着把钱挣了”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D12"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c91cff5172e575ecbb",
+    "from": "g_jinghuashuiyue",
+    "to": "tpl_aizen_illusion",
+    "type": "related_to",
+    "rationale": "“镜花水月组：何时产生错觉”与知识条目“什么时候产生了我没用镜花水月的错觉”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D14"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c2ee3fda9e74eb0ec6",
+    "from": "tpl_orga_dont_stop",
+    "to": "tuanzhang",
+    "type": "related_to",
+    "rationale": "“团长组：不要停下来”与知识条目“团长 不要停下来啊”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f44f87fbb68bf390aa",
+    "from": "orga",
+    "to": "tpl_orga_dont_stop",
+    "type": "related_to",
+    "rationale": "“团长组：不要停下来”与知识条目“不要停下来啊（团长）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_4d052010515774d803",
+    "from": "tpl_orga_road_extends",
+    "to": "tuanzhang",
+    "type": "related_to",
+    "rationale": "“团长组：道路不断延伸”与知识条目“团长 不要停下来啊”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_030c9972bf07d2cf71",
+    "from": "orga",
+    "to": "tpl_orga_road_extends",
+    "type": "related_to",
+    "rationale": "“团长组：道路不断延伸”与知识条目“不要停下来啊（团长）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_823d01aa3eebecd683",
+    "from": "huaqiang",
+    "to": "tpl_huaqiang_ripe",
+    "type": "related_to",
+    "rationale": "“买瓜组：保熟吗”与知识条目“华强买瓜”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_bbf7e09b90c2dfc25c",
+    "from": "huaqiang",
+    "to": "tpl_huaqiang_stall",
+    "type": "related_to",
+    "rationale": "“买瓜组：生瓜蛋子”与知识条目“华强买瓜”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_edebab2fc46838af2e",
+    "from": "huaqiang",
+    "to": "tpl_huaqiang_pick_fight",
+    "type": "related_to",
+    "rationale": "“买瓜组：故意找茬”与知识条目“华强买瓜”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_abbfa554f28d661340",
+    "from": "huaqiangAI",
+    "to": "tpl_huaqiang_pick_fight",
+    "type": "related_to",
+    "rationale": "“买瓜组：故意找茬”与知识条目“华强买瓜（AI二创台词）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D21"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_2b795ff6f49c310070",
+    "from": "tpl_wanglang_rebuke",
+    "to": "wangsitu",
+    "type": "related_to",
+    "rationale": "“王朗组：完整斥责片段”与知识条目“厚颜无耻之人”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D22"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_95ed5a64571c35d9f1",
+    "from": "tpl_wanglang_shameless",
+    "to": "wangsitu",
+    "type": "related_to",
+    "rationale": "“王朗组：厚颜无耻之人”与知识条目“厚颜无耻之人”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D22"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f276458b39d81dd7e1",
+    "from": "ajie",
+    "to": "tpl_jiege_let_me_see",
+    "type": "related_to",
+    "rationale": "“杰哥组：让我看看”与知识条目“阿伟死了”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_08183f912e18fdee96",
+    "from": "ajie",
+    "to": "tpl_jiege_no",
+    "type": "related_to",
+    "rationale": "“杰哥组：不要啦”与知识条目“阿伟死了”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_131c38b387c696dd3f",
+    "from": "ajie",
+    "to": "tpl_jiege_dont_understand",
+    "type": "related_to",
+    "rationale": "“杰哥组：完全是不懂”与知识条目“阿伟死了”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_1006e9cc656a0b685d",
+    "from": "niheny",
+    "to": "tpl_jiege_dont_understand",
+    "type": "related_to",
+    "rationale": "“杰哥组：完全是不懂”与知识条目“你很勇喔”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_a4feb322e361a95f42",
+    "from": "ajie",
+    "to": "tpl_jiege_good_stuff",
+    "type": "related_to",
+    "rationale": "“杰哥组：好康的”与知识条目“阿伟死了”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D23"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f5773097cea0c167db",
+    "from": "tpl_yinmeng_numeric_proof",
+    "to": "yinmeng",
+    "type": "related_to",
+    "rationale": "“数字论证：114514与Q.E.D.”与知识条目“114514（淫梦）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D24"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_eefbea7133e9f799f1",
+    "from": "tpl_yinmeng_numeric_proof_long",
+    "to": "yinmeng",
+    "type": "related_to",
+    "rationale": "“数字论证：1919810变体”与知识条目“114514（淫梦）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D24"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_0d920c430b893b842b",
+    "from": "tpl_yinmeng_numeric_derivation",
+    "to": "yinmeng",
+    "type": "related_to",
+    "rationale": "“数字论证：字数与有界算式”与知识条目“114514（淫梦）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D24"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_be7e439a0ecc623df8",
+    "from": "santi",
+    "to": "tpl_three_body_wallbreaker",
+    "type": "related_to",
+    "rationale": "“三体组：我是你的破壁人”与知识条目“三体名句”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_d385096f0c07d72759",
+    "from": "santi",
+    "to": "tpl_three_body_lord_ignores",
+    "type": "related_to",
+    "rationale": "“三体组：主不在乎”与知识条目“三体名句”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_cb60e1fe56ec147df5",
+    "from": "santi",
+    "to": "tpl_three_body_destroy",
+    "type": "related_to",
+    "rationale": "“三体组：毁灭你与你何干”与知识条目“三体名句”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_a737c80a3ad531bdae",
+    "from": "santi",
+    "to": "tpl_three_body_civilization",
+    "type": "related_to",
+    "rationale": "“三体组：给岁月以文明”与知识条目“三体名句”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D26"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_65fe824d0a7a823192",
+    "from": "g_shichendecuo",
+    "to": "tpl_blame_tokiomi",
+    "type": "related_to",
+    "rationale": "“都是某人的错”与知识条目“都是时臣的错”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D27"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f05d824afeb6a3adde",
+    "from": "muyu",
+    "to": "tpl_karma_deduction",
+    "type": "related_to",
+    "rationale": "“功德扣分：分段递进”与知识条目“电子木鱼 功德+1”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D28"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_2986daad8fcfabfd19",
+    "from": "tpl_forever_god",
+    "to": "yyds",
+    "type": "related_to",
+    "rationale": "“永远滴神”与知识条目“yyds（永远的神）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D29"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_49bce1d2d12ff59215",
+    "from": "tpl_he_really_i_cry",
+    "to": "wokusi",
+    "type": "related_to",
+    "rationale": "“他真的我哭死”与知识条目“我哭死”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D29"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_9d8152d46d7c7dba91",
+    "from": "gezidaoli",
+    "to": "tpl_reason_but_why",
+    "type": "related_to",
+    "rationale": "“道理我都懂但是为什么”与知识条目“道理我都懂 但鸽子为什么这么大”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D30"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_db511c042fb52d8838",
+    "from": "shuodedaoli",
+    "to": "tpl_shuode_daoli",
+    "type": "related_to",
+    "rationale": "“说的道理”与知识条目“说的道理”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D30"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f3fec40c9323c96025",
+    "from": "dianGun",
+    "to": "tpl_very_stable",
+    "type": "related_to",
+    "rationale": "“我会非常稳健”与知识条目“电棍 / otto”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D30"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_8d095ab4f3d6fceef3",
+    "from": "lubenwei17_c",
+    "to": "tpl_lubenwei_seventeen_cards",
+    "type": "related_to",
+    "rationale": "“十七张牌：吃屏幕承诺”与知识条目“17张牌你能秒我”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D31"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_6ad403c0971456b723",
+    "from": "baigei",
+    "to": "tpl_qiezi_baigei_curse",
+    "type": "related_to",
+    "rationale": "“白给与WDNMD组合”与知识条目“白给”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D32"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_05ecb786a58da127a7",
+    "from": "g_zhengzhengrishang_irony",
+    "to": "tpl_sanguosha_one_star",
+    "type": "related_to",
+    "rationale": "“一星好评蒸蒸日上”与知识条目“蒸蒸日上”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D35"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_0fa62213c9b5cfedce",
+    "from": "jijianweilai",
+    "to": "tpl_black_myth_bow",
+    "type": "related_to",
+    "rationale": "“既见某物为何不拜”与知识条目“既见未来 为何不拜”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D37"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_afd4d89e09f8cbf890",
+    "from": "caiJiuDuolian",
+    "to": "tpl_practice_if_bad",
+    "type": "related_to",
+    "rationale": "“菜就多练组合句”与知识条目“菜就多练”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D38"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_e10fc9afa409689578",
+    "from": "g_yiqian_xianzai",
+    "to": "tpl_practice_if_bad",
+    "type": "related_to",
+    "rationale": "“菜就多练组合句”与知识条目“以前是以前，现在是现在”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D38"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_e83ab6281788c72d20",
+    "from": "g_youshizaiwo",
+    "to": "tpl_advantage_on_us",
+    "type": "related_to",
+    "rationale": "“发育三件套优势在我”与知识条目“优势在我”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D40"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_3e0a918a5b215e1342",
+    "from": "tpl_zhihu_just_landed",
+    "to": "xieyao",
+    "type": "related_to",
+    "rationale": "“谢邀刚下飞机拼贴”与知识条目“谢邀 人在美国刚下飞机”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D41"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_4765b7fbbff52716c5",
+    "from": "tpl_zhihu_just_landed_full",
+    "to": "xieyao",
+    "type": "related_to",
+    "rationale": "“谢邀刚下飞机：以上侵删完整句”与知识条目“谢邀 人在美国刚下飞机”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D41"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_cbf03d88e6468e51f4",
+    "from": "shushu",
+    "to": "tpl_shushu_confession",
+    "type": "related_to",
+    "rationale": "“鼠鼠自白：下水道收尾”与知识条目“鼠鼠我啊（鼠鼠文学）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D45"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_3f328e90b0f95ca0ff",
+    "from": "liuyi",
+    "to": "tpl_liuyi_combination",
+    "type": "related_to",
+    "rationale": "“六艺：典急孝乐绷赢组合”与知识条目“网络君子六艺：典、孝、急、乐、绷、赢”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D47"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_909a4575099dae6d51",
+    "from": "tpl_liuyi_combination",
+    "to": "yingmale",
+    "type": "related_to",
+    "rationale": "“六艺：典急孝乐绷赢组合”与知识条目“赢麻了”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D47"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c3620142b55d1b345f",
+    "from": "fafengwenxue",
+    "to": "tpl_dark_crawling",
+    "type": "related_to",
+    "rationale": "“阴暗爬行：动作堆叠”与知识条目“发疯文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D49"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_0c90f575dd8474fe75",
+    "from": "fafengwenxue_c",
+    "to": "tpl_dark_crawling",
+    "type": "related_to",
+    "rationale": "“阴暗爬行：动作堆叠”与知识条目“发疯文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D49"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_4a798ae8965e1ec1e7",
+    "from": "daiyu",
+    "to": "tpl_daiyu_not_welcome",
+    "type": "related_to",
+    "rationale": "“黛玉体：早知他来”与知识条目“林黛玉发疯文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D50"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_7864bca733b8160068",
+    "from": "bazong",
+    "to": "tpl_ceo_expression_pie",
+    "type": "related_to",
+    "rationale": "“霸总体：三分三分四分”与知识条目“霸总文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D51"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_696db68a87f1e0cb9a",
+    "from": "bazong",
+    "to": "tpl_ceo_playing_with_fire",
+    "type": "related_to",
+    "rationale": "“霸总体：女人你在玩火”与知识条目“霸总文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D51"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c7fbd306a7448d6332",
+    "from": "bazong",
+    "to": "tpl_ceo_cold_bankruptcy",
+    "type": "related_to",
+    "rationale": "“霸总体：天凉破产”与知识条目“霸总文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D51"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_30441a6699b82448fa",
+    "from": "ruting",
+    "to": "tpl_hearing_nothing",
+    "type": "related_to",
+    "rationale": "“听君一席话如听一席话”与知识条目“听君一席话 如听一席话”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D52"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_ea621a94597928f8b1",
+    "from": "feihuawenxue_c",
+    "to": "tpl_hearing_nothing",
+    "type": "related_to",
+    "rationale": "“听君一席话如听一席话”与知识条目“废话文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D52"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_05293147c9e90b3422",
+    "from": "feihuawenxue_c",
+    "to": "tpl_last_time_was_last_time",
+    "type": "related_to",
+    "rationale": "“上次还是在上次”与知识条目“废话文学”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D52"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_b8d6f28aa1d72fd0a3",
+    "from": "paoxiao",
+    "to": "tpl_look_in_my_eyes",
+    "type": "related_to",
+    "rationale": "“回答我：中英咆哮句”与知识条目“回答我 / Look in my eyes”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D53"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_ae9ee254673ea1a9a2",
+    "from": "shencaimanmiao",
+    "to": "tpl_dont_know_body",
+    "type": "related_to",
+    "rationale": "“不知道我的身材很曼妙”与知识条目“我的身材很曼妙”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D54"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_152fe2cb823da02518",
+    "from": "jichu",
+    "to": "tpl_basic_contrast",
+    "type": "related_to",
+    "rationale": "“基础就不基础”与知识条目“××基础 人就不基础”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D55"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_407c53d4aedf425435",
+    "from": "congcongrongrong",
+    "to": "tpl_calm_then_scramble",
+    "type": "related_to",
+    "rationale": "“从容计划与匆忙现实”与知识条目“从从容容 游刃有余”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D56"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_5c205345dac2535a79",
+    "from": "sifeng",
+    "to": "tpl_sifeng_three_piece",
+    "type": "related_to",
+    "rationale": "“司凤通透三件套”与知识条目“司凤（刷屏）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D57"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_7b1746f81cf35fa336",
+    "from": "bushaoxin",
+    "to": "tpl_sifeng_three_piece",
+    "type": "related_to",
+    "rationale": "“司凤通透三件套”与知识条目“不烧心”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D57"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_10534fda78e352f80a",
+    "from": "g_lulucao",
+    "to": "tpl_sifeng_three_piece",
+    "type": "related_to",
+    "rationale": "“司凤通透三件套”与知识条目“噜噜操”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D57"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_643bbcf6259e5ab930",
+    "from": "g_wangqingyao",
+    "to": "tpl_sifeng_three_piece",
+    "type": "related_to",
+    "rationale": "“司凤通透三件套”与知识条目“忘情摇 / 忘情牛肉面”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D57"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_b04279741c8c8a3708",
+    "from": "g_pinhaofan_huanjue",
+    "to": "tpl_pinhaofan_hallucination",
+    "type": "related_to",
+    "rationale": "“拼好饭：吃出幻觉质问”与知识条目“吃拼好饭中毒 / 拼好饭幻觉”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D58"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_d9b8a4af523dda3e2c",
+    "from": "g_pinhaofan_huanjue",
+    "to": "tpl_pinhaofan_poisoning",
+    "type": "related_to",
+    "rationale": "“拼好饭：中毒质问变体”与知识条目“吃拼好饭中毒 / 拼好饭幻觉”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D58"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_67f4c9d3bd9508a937",
+    "from": "cizhiyanjiu",
+    "to": "tpl_resign_to_research",
+    "type": "related_to",
+    "rationale": "“辞职在家研究三天三夜”与知识条目“我将辞职专心研究这个视频”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D59"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_bb589de3014ab04cc8",
+    "from": "tpl_time_fears_eternal",
+    "to": "yeshengGounai",
+    "type": "related_to",
+    "rationale": "“时间畏惧某物”与知识条目“野生狗奶”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D60"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_a19f13590c0e84a9d4",
+    "from": "jujutsu",
+    "to": "pat_gojo_will_win_context",
+    "type": "related_to",
+    "rationale": "“会赢的：跨消息接梗”与知识条目“领域展开 / Nah I'd win”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D02"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_5d6087b652d0119051",
+    "from": "g_huiyingde_gojo",
+    "to": "pat_gojo_will_win_context",
+    "type": "related_to",
+    "rationale": "“会赢的：跨消息接梗”与知识条目“会赢的 / 2.5 条悟”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D02"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_af2ec9cbf87f04ee3e",
+    "from": "pat_orga_what_doing",
+    "to": "tuanzhang",
+    "type": "related_to",
+    "rationale": "“团长组：你这家伙干什么呢”与知识条目“团长 不要停下来啊”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c8a205dacd2dde1cfa",
+    "from": "orga",
+    "to": "pat_orga_what_doing",
+    "type": "related_to",
+    "rationale": "“团长组：你这家伙干什么呢”与知识条目“不要停下来啊（团长）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D16"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_5ec6509d7b099b3a80",
+    "from": "mengxin",
+    "to": "pat_gacha_humblebrag",
+    "type": "related_to",
+    "rationale": "“晒卡与萌新求助的歧义”与知识条目“萌新”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D39"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f769f8eecdfac5c5f5",
+    "from": "pat_verify_premise_first",
+    "to": "xianwenshibushi",
+    "type": "related_to",
+    "rationale": "“先问是不是再问为什么”与知识条目“先问是不是 再问为什么”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D42"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c480a537f47063c144",
+    "from": "jiarenmen",
+    "to": "pat_xiaohongshu_complaint",
+    "type": "related_to",
+    "rationale": "“家人们谁懂啊：密集平台口吻”与知识条目“家人们谁懂啊”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D43"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_c5bc198626a1105067",
+    "from": "jms",
+    "to": "pat_xiaohongshu_complaint",
+    "type": "related_to",
+    "rationale": "“家人们谁懂啊：密集平台口吻”与知识条目“jms（姐妹们）”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D43"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_50edf1bfa4f4fd6c37",
+    "from": "g_tingquan_baogai",
+    "to": "pat_accept_advice_makeover",
+    "type": "related_to",
+    "rationale": "“听劝改造求助”与知识条目“听劝 / 听劝爆改”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D44"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_e66e6d76fc88fb5d97",
+    "from": "g_chunluren",
+    "to": "pat_neutral_bystander_claim",
+    "type": "related_to",
+    "rationale": "“纯路人：立场声明与辩护”与知识条目“纯路人”存在明确用法关联；保留两者识别粒度。",
+    "source_refs": [
+      {
+        "source_id": "copypasta_60",
+        "item_id": "D48"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_be321283302d281eb6",
+    "from": "tuweiqinghua",
+    "to": "tuweiqinghua_I",
+    "type": "related_to",
+    "rationale": "旧运行库存在相同的土味情话词面；保留原ID与匹配顺序，供知识检索聚合。",
+    "source_refs": [
+      {
+        "source_id": "legacy_memes"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_b185e1a550fe78851f",
+    "from": "daodun",
+    "to": "g_daodun_dog",
+    "type": "confusable_with",
+    "rationale": "狗相关空耳与旧库士兵台词“我的刀盾”共享词面，来源主张冲突，按上下文分开。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "007"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_0d20f1d8e4b2e6c74b",
+    "from": "g_yingliuzhizhu_dance",
+    "to": "lolJie",
+    "type": "confusable_with",
+    "rationale": "影流之主舞蹈梗与游戏角色劫共享称呼；人物讨论和舞蹈引用分别标注。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "159"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_055c753d5a5e5321b9",
+    "from": "chuanshanjia",
+    "to": "g_jitang_chuanshanjia",
+    "type": "confusable_with",
+    "rationale": "鸡汤相关角色梗与旧库“穿山甲到底说了什么”共享穿山甲词面；引用不同素材时按上下文分别标注。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "158"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_a94068656a7008898c",
+    "from": "g_shunen_dance",
+    "to": "mjNames",
+    "type": "confusable_with",
+    "rationale": "舒嫩舞步空耳与旧库“MJ宇宙”家长姓名接龙是不同表达；共享圈层标签不能证明语义相同。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "core_shunen"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "核对实体范围和方向；关系不证明历史同源。"
+    }
+  },
+  {
+    "id": "rel_f998d200b8b4eba2c5",
+    "from": "skyrimKnee",
+    "to": "xigaiZhongjian",
+    "type": "related_to",
+    "rationale": "两条旧实体都覆盖“膝盖中了一箭”，skyrimKnee另包含龙吼；按重叠范围关联并保留两个旧ID。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "539"
+      },
+      {
+        "source_id": "legacy_memes"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "对照两条继承定义与本次来源项，记录覆盖交集，不将整个条目合为同义。"
+    }
+  },
+  {
+    "id": "rel_21408967548da0cdc1",
+    "from": "g_luxunshuoguo",
+    "to": "luxunMeishuo",
+    "type": "related_to",
+    "rationale": "广义鲁迅托名话语模式与旧“我没说过这句话”反署名台词相关；后者是该话语生态中的特定反转句，不等同于所有托名引用。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "312"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "对照来源映射和独立复核结果，显式保存广义/特定表达之间的关联。"
+    }
+  },
+  {
+    "id": "rel_3430e2b5c2225f725f",
+    "from": "g_danxue",
+    "to": "nongrendanren",
+    "type": "related_to",
+    "rationale": "来源明确用“淡人／浓人”作风格对照；旧 nongrendanren 表示这组人称对照，g_danxue 则表示更广的风格话语模式。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "355"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "对照来源映射和独立复核结果，显式保存广义/特定表达之间的关联。"
+    }
+  },
+  {
+    "id": "rel_d5c343e19cf5cfede2",
+    "from": "caoxian666",
+    "to": "g_caoxian",
+    "type": "related_to",
+    "rationale": "旧 caoxian666 收录同一曹县夸张素材家族的喊麦和“宇宙中心”说法；新条目专门表示“北上广曹”等城市排序改写，保留窄句式身份并显式关联。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "479"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "对照来源映射和独立复核结果，显式保存广义/特定表达之间的关联。"
+    }
+  },
+  {
+    "id": "rel_08feb5971365a115e7",
+    "from": "g_naliguile_huaxibi",
+    "to": "lihuaxian",
+    "type": "related_to",
+    "rationale": "旧 lihuaxian 表示“79元哪里贵了”等直播引用；新条目专门解释“哪李贵了”改字与花西币计价衍生表达，与旧主梗显式关联。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "552"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "对照来源映射和独立复核结果，显式保存广义/特定表达之间的关联。"
+    }
+  },
+  {
+    "id": "rel_6120f49d58fd838eb3",
+    "from": "bingdundun",
+    "to": "yidunNanqiu",
+    "type": "related_to",
+    "rationale": "两条旧实体都覆盖冰墩墩与一墩难求话题中的表达，保存交集并保留原有运行时身份与顺序。",
+    "source_refs": [
+      {
+        "source_id": "gemini_604",
+        "item_id": "597"
+      },
+      {
+        "source_id": "legacy_memes"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "reviewer": "root",
+      "notes": "按最终映射与独立复核记录关联，不自动合并旧词条。"
+    }
+  }
+]

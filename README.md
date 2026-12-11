@@ -15,6 +15,7 @@
 | `tools/` | 生图、配音、处理、测试、发布脚本。`promote_live.py` 把 `v5/site` 发布成线上快照 `v5/site_live`；`sessions.py` 查看玩家会话 |
 | `material/` | 原始音乐 / 绘图素材 |
 | `research/` | 恐怖作品与手法调研笔记 |
+| `corpus/` | [Momo Language Corpus v1](corpus/README.md)：统一知识条目、来源映射、定型文、话语模式、语义标注与独立评估；离线构建和复核工具位于 `tools/content/corpus_*.{js,py}` |
 
 ## 本地运行
 
