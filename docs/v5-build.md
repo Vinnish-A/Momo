@@ -101,7 +101,7 @@ An original, warm, hand-made personal VTuber site. It must not look like any rea
   - The change is instant, with no animation.
   - Font: a Chinese handwriting webfont under OFL (e.g. Long Cang). Subset it to GB2312 level 1 plus ASCII so arbitrary player text renders. Put it in `fonts/`.
 - `setMusic({title, idx, total, loop, ended})`
-  - Thin bar at the bottom: 「正在播放：下雨的周二 · 雾雾的歌单 3/8」.
+  - Thin bar at the bottom: 「正在播放：下雨的周二 · 寞寞的歌单 3/8」.
   - A loop icon lights when `loop` is set; `ended` shows 「播放列表已结束」.
 - `trackingLost(on)`: small centred text 「面部追踪丢失」 in an original "streaming software" style.
 - `controls`, on hover:
@@ -129,7 +129,7 @@ An original, warm, hand-made personal VTuber site. It must not look like any rea
 - `prependHistory(msgs)`
   - Infinite scroll upward with date separators (今天 / 昨天 / 12月1日 / 2025年…).
   - The source is a callback `WW.ui.chat.historyProvider = async (beforeCursor) => ({msgs, cursor})`.
-- `typing(on, who)`: the 「雾雾正在输入…」 row above the input.
+- `typing(on, who)`: the 「寞寞正在输入…」 row above the input.
 - `notice(text)`: a local-only grey notice for rate limits and the like.
 - Input
   - Placeholder 「说点什么吧」, 40-character counter, Enter sends.
