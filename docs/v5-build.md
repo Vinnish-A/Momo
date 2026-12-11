@@ -236,7 +236,7 @@ Files: `js/stage/stage.js` (exports `createStage(host, opts)`), `js/stage/rig.js
 - `stage.cursorGlance(clientX, clientY)`: eyes flick to the point, then back.
 - `stage.freeze()`, `stage.slump()` (head drops forward, shoulders sag, arms fall below the desk, hair physics keeps going) and `stage.recover()`.
 - `stage.shot(name)`.
-- `stage.realEye(ms)`: swap the iris texture for a real-eye texture for `ms`. Extract the model's eye/iris texture to `art/v5/model/textures/` and describe its UV layout in your report; the lead makes the real version. Until then use a placeholder.
+- `stage.realEye(ms)`: swap the iris texture for a real-eye texture for `ms`. Keep the model's eye and iris source textures and UV notes in [Motions](https://github.com/Vinnish-A/Motions); the lead makes the real version. Until then use a placeholder.
 - `stage.pause(bool)`: freeze the frame. The director may still move her head while the frame is paused.
 - `stage.setLighting(name)`, `stage.setSpeed(k)`, `stage.setVisible(bool)`, `stage.monitorFlash()`, `stage.phoneLight()`, `stage.lightning()`.
 - `stage.on(evt, fn)`. Events: `pen` {on}, `page`, `sip`, `cupdown`, `chair`, `key`, `stretch`, `thunder`. The sound engine uses these, so pen sound follows the hand.

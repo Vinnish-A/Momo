@@ -13,6 +13,7 @@
 //            第四次数的时候什么声音都没有；转回来：她坐在桌前写字，像什么都没发生过；你的脚步声没了，她屏幕上那条木头人的跑道上，你的纸人不见了
 //   结果、导演钩子、没理你的两条出口（轮间 20 秒没动静；该你了 40 秒没动静）和 2D 一样
 import { mount, createPlayer, loadVRM, THREE } from './engine.js';
+import { MOMO_MODEL_URL } from '../../character-model.js';
 
 const WW = window.WW;
 const G = WW.games, A = G.audio, el = G._el;
@@ -303,7 +304,7 @@ async function build(W, S) {
   W.flashlight({ intensity: 7.5, range: 8, angle: 0.4, penumbra: 0.6 });
   W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, stepGain: -13, lookHint: '' });
   // ---- 她
-  const vrm = await loadVRM(W, G.asset('models/placeholder.vrm'));
+  const vrm = await loadVRM(W, MOMO_MODEL_URL);
   S.her = makeHer(W, vrm);
   S.her.placeFacing(HER0.x, HER0.z, START.x, START.z);
   S.her.look(true);
