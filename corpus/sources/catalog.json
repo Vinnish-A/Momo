@@ -2,7 +2,7 @@
   {
     "id": "legacy_memes",
     "type": "repository",
-    "title": "Wu 既有梗百科",
+    "title": "Momo 既有梗百科",
     "path": "corpus/legacy-manifest.json",
     "url": "https://github.com/Vinnish-A/Wu/blob/main/v5/site/data/memes.json",
     "verification": "inherited",
@@ -11,7 +11,7 @@
   {
     "id": "legacy_tests",
     "type": "repository",
-    "title": "Wu 既有专项回归测试",
+    "title": "Momo 既有专项回归测试",
     "path": "corpus/legacy-tests.json",
     "verification": "inherited",
     "notes": "测试表达旧识别器预期；不能当成独立语义评估金标。"
@@ -19,7 +19,7 @@
   {
     "id": "legacy_negatives",
     "type": "repository",
-    "title": "Wu 既有不触发反例",
+    "title": "Momo 既有不触发反例",
     "path": "corpus/legacy-negatives.json",
     "verification": "inherited",
     "notes": "允许普通 slang 命中；不触发游戏梗判定不等于没有网络词汇。"
@@ -45,7 +45,7 @@
   {
     "id": "legacy_pinyin",
     "type": "repository",
-    "title": "Wu 既有拼音表",
+    "title": "Momo 既有拼音表",
     "path": "v5/site/data/pinyin_map.json",
     "verification": "inherited",
     "notes": "继续作为本地拼音索引基础；不把同音映射当成语义同一的保证。",

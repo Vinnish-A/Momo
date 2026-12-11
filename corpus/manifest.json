@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "version": "2026.12.10.1",
-  "title": "Wu Language Corpus v1",
+  "title": "Momo Language Corpus v1",
   "paths": {
     "entries": [
       "corpus/entries/legacy.jsonl",

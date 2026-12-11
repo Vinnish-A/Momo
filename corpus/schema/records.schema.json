@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Wu Language Corpus v1 records",
+  "title": "Momo Language Corpus v1 records",
   "description": "Each JSONL row or catalog item is validated against its named $defs record. Cross-record constraints are checked by corpus_validate.js.",
   "$defs": {
     "review": {

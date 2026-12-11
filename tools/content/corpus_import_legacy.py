@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import Wu's legacy corpus without changing its runtime behavior.
+"""Import Momo's legacy corpus without changing its runtime behavior.
 
 Run once to initialize; use --check for a read-only audit. After the existing
 admin panel promotes learned memes, --sync imports its append-only additions.

@@ -1,6 +1,6 @@
-# 雾雾的自习室（v5）
+# 寞寞（Momo）· 自习室 v5
 
-一个伪装成「陪伴学习直播间」的网页心理恐怖作品。主播雾雾是一个 3D 学习主播，弹幕区里有老观众、路人和你。设定根基是「赛博笔仙 × 咒怨」：网页是纸，鼠标是笔；问了「在吗」的人，走之前得送她走。
+一个伪装成「陪伴学习直播间」的网页心理恐怖作品。主播寞寞是一个 3D 学习主播，弹幕区里有老观众、路人和你。设定根基是「赛博笔仙 × 咒怨」：网页是纸，鼠标是笔；问了「在吗」的人，走之前得送她走。
 
 > 早期版本（v1–v4，钢琴老师 The Practice Room）的代码不在本仓库，只留了设计文档；旧 README 见 `docs/README-v3-practice-room.md`。
 
@@ -15,7 +15,7 @@
 | `tools/` | 生图、配音、处理、测试、发布脚本。`promote_live.py` 把 `v5/site` 发布成线上快照 `v5/site_live`；`sessions.py` 查看玩家会话 |
 | `material/` | 原始音乐 / 绘图素材 |
 | `research/` | 恐怖作品与手法调研笔记 |
-| `corpus/` | [Wu Language Corpus v1](corpus/README.md)：统一知识条目、来源映射、定型文、话语模式、语义标注与独立评估；离线构建和复核工具位于 `tools/content/corpus_*.{js,py}` |
+| `corpus/` | [Momo Language Corpus v1](corpus/README.md)：统一知识条目、来源映射、定型文、话语模式、语义标注与独立评估；离线构建和复核工具位于 `tools/content/corpus_*.{js,py}` |
 
 ## 本地运行
 
