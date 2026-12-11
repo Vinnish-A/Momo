@@ -8,6 +8,7 @@ import { Ink } from './ink.js';
 import { makeBreach } from './breach.js';
 import { makeNotebook } from './notebook.js';
 import { startPhoneBreak } from './phonebreak.js';
+import { MOMO_MODEL_URL } from '../character-model.js';
 
 const SITE = new URL('../../', import.meta.url);
 const V3 = THREE.Vector3;
@@ -110,7 +111,7 @@ export function applyRoomSidecar(cfg, j) {
 }
 
 export async function createStage(host, opts = {}) {
-  const o = { lighting: 'night', background: 'auto', mode: 'live', speed: 1, idle: true, model: new URL('models/placeholder.vrm', SITE).href, ...opts };
+  const o = { lighting: 'night', background: 'auto', mode: 'live', speed: 1, idle: true, model: MOMO_MODEL_URL, ...opts };
   const cfg = merge(JSON.parse(JSON.stringify(STAGE_CONFIG)), o.config || {});
   const rng = makeRng(o.seed ?? ((Math.random() * 2 ** 32) >>> 0));
   const corr = { act: {}, jk: { acc: 0, wrong: 0, lastWrong: 0, drove: false }, stretchOn: false }; // corrupt(): declared early, the frame loop reads it

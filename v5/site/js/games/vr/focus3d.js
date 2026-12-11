@@ -14,6 +14,7 @@
 //            身后最后一步，耳边一口气，同一帧黑掉。然后和 2D 一样收：面板关掉，直播里她凑到玻璃前看着你。
 // 结果、原因、detail（fails / jumped / peeked / level）和 2D 一样，导演那边不用改。
 import { mount, createPlayer, loadVRM, THREE } from './engine.js';
+import { MOMO_MODEL_URL } from '../../character-model.js';
 
 const WW = window.WW;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -87,7 +88,7 @@ export async function play(g) {
       peekBB.show(false);
       // 她（第一关尽头）：直播里那个模型，背对着你，脸朝墙。加载不了就用照片人影
       try {
-        const vrm = await Promise.race([loadVRM(W, G.asset('models/placeholder.vrm')), new Promise((r) => setTimeout(() => r(null), o.vrmWaitMs || 15000))]);
+        const vrm = await Promise.race([loadVRM(W, MOMO_MODEL_URL), new Promise((r) => setTimeout(() => r(null), o.vrmWaitMs || 15000))]);
         if (vrm) {
           her = vrm; W.scene.add(vrm.scene);
           const nb = (n) => vrm.humanoid.getNormalizedBoneNode(n);

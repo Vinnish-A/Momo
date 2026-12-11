@@ -1,6 +1,6 @@
 # v5 设计：寞寞的自习室（Momo）
 
-> 主角名「寞寞」是暂名，模型是占位模型（`v5/site/models/placeholder.vrm`），之后都会换。
+> 寞寞当前模型及后续建模、动作、表情与场景资产统一由 [Motions](https://github.com/Vinnish-A/Motions) 管理。旧占位模型收录在 Motions 的 Legacy 归档。
 > 这份文档讲两件事：一场直播从头到尾的所有细节，以及后端 agent 怎么接。
 > 恐怖怎么设计、哪些点子留或改，见 `v5-horror.md`；两份有冲突时以那份为准。
 

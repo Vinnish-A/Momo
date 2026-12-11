@@ -18,7 +18,12 @@
 
 ## 本地运行
 
+**[Motions](https://github.com/Vinnish-A/Motions) 是 Momo 素材的唯一来源。** 后续所有素材都从 Motions 取用并在那里维护，包括建模源文件、模型、骨架、动作、表情、贴图、直播场景和小游戏资产。Momo 仓库记录 Motions 子模块的版本，游戏服务器从该版本读取所需素材。
+
 ```bash
+# 在 Momo 仓库根目录取得与本版本对应的素材
+git submodule update --init --recursive
+
 # 1. 密钥放在 config/secrets.toml（不入库），由 tools/_keys.py 读取
 # 2. 后端 + 静态站
 cd v5/server
@@ -29,6 +34,8 @@ WW5_PORT=8970 WW5_STATE=$PWD/state_test ./run.sh
 ```
 
 `WW5_STATE` 是运行时状态目录（榜单、会话、用量），不入库；测试一律用单独的 state 目录。
+
+游戏使用 `Motions/site/models/momo-aloof.vrm` 以及 `Motions/assets/momo-games/img/` 下的场景与特效。用上述后端启动站点，后端会按原有 URL 提供已迁移素材。旧模型和旧动作见 Motions 的 [Legacy 归档](https://github.com/Vinnish-A/Motions/tree/main/Legacy)。
 
 ## 当前进度（2026-12-09）
 

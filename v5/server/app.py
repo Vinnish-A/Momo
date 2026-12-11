@@ -17,6 +17,7 @@ import re
 import secrets
 import time
 from collections import deque
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request
@@ -36,6 +37,10 @@ from schemas import SMILE_FACES, REGULARS, Beat, TurnReq, BoardProgress, BoardFo
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.abspath(os.environ.get('WW5_SITE') or os.path.join(HERE, '..', 'site'))   # 8931（公网）用验过的快照 site_live，见 tools/promote_live.py
 TTS_URL = os.environ.get('WW5_TTS_URL', 'http://127.0.0.1:8971')
+MOTIONS = Path(HERE).parents[1] / 'Motions'
+MOMO_MODEL = MOTIONS / 'site/models/momo-aloof.vrm'
+MOTION_IMAGES = MOTIONS / 'assets/momo-games/img'
+MOTION_IMAGE_DIRS = ('breach', 'eye', 'games', 'real', 'room', 'scare', 'scene', 'vol', 'vr')
 
 log = logging.getLogger('ww5')
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -654,6 +659,18 @@ async def index(request: Request):
 regs.HARASS = lambda sid: (SESS[sid].harass if sid in SESS else 0)   # 结局 C：骚扰计数扣信任（只读数字）
 app.include_router(regs.router)                    # 常驻观众 tick / 送走验证（regs.py）
 app.include_router(admin.router)                   # 管理面板(admin.py)：要在静态站之前挂上
+
+if not MOMO_MODEL.is_file() or not all((MOTION_IMAGES / name).is_dir() for name in MOTION_IMAGE_DIRS):
+    raise RuntimeError('Missing Motions assets. Run git submodule update --init --recursive in the Momo checkout.')
+
+
+@app.api_route('/models/momo-aloof.vrm', methods=['GET', 'HEAD'])
+async def momo_model():
+    return FileResponse(MOMO_MODEL, media_type='model/gltf-binary', headers={'Cache-Control': 'no-cache'})
+
+
+for name in MOTION_IMAGE_DIRS:
+    app.mount(f'/img/{name}', StaticFiles(directory=MOTION_IMAGES / name), name=f'motions-{name}')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':

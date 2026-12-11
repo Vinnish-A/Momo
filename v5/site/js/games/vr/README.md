@@ -122,7 +122,7 @@ const pl = createPlayer(W, { x, z, yaw, eye: 1.58, radius: 0.24, speed: 1.35, st
 
 ## Her (VRM)
 
-`const vrm = await loadVRM(W, G.asset('models/placeholder.vrm'))` loads the same model the stream shows (browser-cached), snapped to the pixel grid, casting shadows, with the MToon outline hulls hidden (after snapping they poke through hair and face as black specks; `loadVRM(W, url, {outline: true})` keeps them). Add `vrm.scene` to `W.scene` and call `vrm.update(dt)` in a tick. Pose her with `vrm.humanoid.getNormalizedBoneNode('head')` and so on; `vrm.expressionManager.setValue('happy', 0.5)`; `vrm.lookAt.target = W.camera`. `muto3d.js` has helpers for a standing pose, an arms-down pose, the over-turned head, sitting and writing (`posePresets`).
+`const vrm = await loadVRM(W, MOMO_MODEL_URL)` loads the same [Motions](https://github.com/Vinnish-A/Motions) model as the stream. Import `MOMO_MODEL_URL` from `../../character-model.js`. The model snaps to the pixel grid and casts shadows. MToon outline hulls are hidden by default to keep them from poking through the face and hair. Pass `{outline: true}` as the third argument to keep them. Add `vrm.scene` to `W.scene` and call `vrm.update(dt)` in a tick. Pose her with `vrm.humanoid.getNormalizedBoneNode('head')`, set expressions with `vrm.expressionManager.setValue('happy', 0.5)`, and set `vrm.lookAt.target = W.camera` to follow the player. `muto3d.js` has pose presets for standing, turning, sitting, and writing.
 
 ## Scares above the 3D layer
 
