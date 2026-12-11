@@ -315,7 +315,7 @@ Kizuna AI and the first wave of "virtual YouTubers" were human performers (voice
 - **Priority order:**
   1. Director-forced beats.
   2. The player's first message.
-  3. Player messages that address her (`@雾雾`, a question mark, 主播/你).
+  3. Player messages that address her (`@寞寞`, a question mark, 主播/你).
   4. Other player messages.
   5. Question-box items.
   6. Scripted-viewer chatter, which never gets a direct reply more than once per 2 min.

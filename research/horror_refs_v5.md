@@ -1,4 +1,4 @@
-# 雾雾的自习室 · 成熟恐怖作品手法参考（v5，2026-12-08）
+# 寞寞的自习室 · 成熟恐怖作品手法参考（v5，2026-12-08）
 
 给：主控、舞台、美术、小游戏、文案、浏览器特性。
 **2026-12-09 补充：** 按用户的新要求加了 §6「咒怨专章」、§7「节奏」和 §8「昆池岩」，对齐 `docs/v5-ending-v2.md`（20 分钟、A/B 结局、咒怨元素表）。和 ending-v2 冲突的地方以 ending-v2 为准。
@@ -243,7 +243,7 @@
 
 **T31 · 对方撤回了一条消息（中文聊天软件的语法）**
 - 来源：微信、QQ 的撤回提示，人人每天都见；"撤回"比"显示出来"更吓人，因为你永远不知道她撤回了什么。
-- 怎么搬：【页面】S4 私信「我出门了」「我到楼下了」之间，插三行「雾雾 撤回了一条消息」，一行接一行，每行间隔 1.5 秒。最后那条「我在你后面」没有撤回，而是一条**语音消息**（4 秒），自动播放。
+- 怎么搬：【页面】S4 私信「我出门了」「我到楼下了」之间，插三行「寞寞 撤回了一条消息」，一行接一行，每行间隔 1.5 秒。最后那条「我在你后面」没有撤回，而是一条**语音消息**（4 秒），自动播放。
 - 放哪：S4 去倒水。
 
 **T32 · 让观众盯着、跟着念，然后告诉他那是诅咒（《咒》，2022）**
@@ -281,7 +281,7 @@
 | A07 | 868 原片·黑显示器里梳头 | `turned-off black computer monitor on a desk, its glossy screen faintly reflecting a figure behind the empty chair combing long black hair, very dark, faint reflection only` | 原片第 3 帧，1.0 秒 | 反射里的人，看不见脸 |
 | A08 | 868 原片·饮水机在黑暗中冒泡 | `dorm water dispenser in a dark corridor, big blue water bottle glowing faintly, air bubbles rising, nobody around, long exposure noise` | 原片第 4 帧，0.8 秒（午夜凶铃的井，换成宿舍饮水机） | 物件恐怖 |
 | A09 | 868 原片·第17题上的铅笔眼睛 | `extreme close-up of an exercise book page, a pencil-drawn eye in the margin, the pupil filled with tiny handwritten digits, graphite smudges` | 原片第 5 帧；瞳孔里的数字叠「17」【需叠中文】 | 符号 |
-| A10 | 868 原片·末帧「在吗」 | 纯黑底加白字，不需要生成 | 原片末帧；接着平台弹出「雾雾 邀请你连麦」，响铃（午夜凶铃看完录像带电话就响）【需叠中文】 | 格式 |
+| A10 | 868 原片·末帧「在吗」 | 纯黑底加白字，不需要生成 | 原片末帧；接着平台弹出「寞寞 邀请你连麦」，响铃（午夜凶铃看完录像带电话就响）【需叠中文】 | 格式 |
 | A11 | 回放 d0412 窗帘缝里的脸 | `dark curtain gap in a dim room, a barely visible pale human face peering through the gap, eyes catching a little light, heavily underexposed, webcam noise`（缩小合成进现有回放帧，只占 3% 画高） | 回放「放大」工具；评论「03:12 放大窗帘缝」（T23） | 要玩家自己找 |
 | A12 | 第500天线下聚会合照：两张脸扭糊 | `candid phone photo of six young Chinese university students around a cheap hotpot table, 2023, on-camera flash, cluttered warm background, ordinary faces`；小林、橘子汽水的脸在后期做旋涡和竖向拖影 | S2 切片后，芝士焗饭贴出；个人主页相册（T13） | 坏的是普通人的脸，不是她 |
 | A13 | 全景机位：角落面墙站着的人 | `ceiling-mounted CCTV view of a small rented bedroom at night, fisheye, monochrome infrared, desk with lamp and monitor, empty office chair with faint haze, a woman with long black hair standing motionless in the far corner facing the wall, arms at sides, grainy` | S3 开放的多机位；时间戳「2026-12-08 星期二 23:41:07 CH02」由我们叠【需叠中文】（T24） | 新空间、新人物、新仪器 |
@@ -292,7 +292,7 @@
 |---|---|---|---|---|
 | A14 | 窗玻璃反光里"像脸"的一团 | `night window glass reflecting a dim room, a faint ambiguous pale shape near the top corner of the reflection that could be a face, very low contrast, phone noise` | 真实机位上平台的人脸识别框「检测到人脸 ×2 · 97%」框住那一团（抖音式"特效识别到空处的脸"）；识别框由代码画【需叠中文】 | 仪器替你"看见" |
 | A15 | 表情包「盯」：眼睛像素往下流 | 对现有表情包做 T02 的拖拽处理（代码或手工），不经过图像模型 | S3 她在聊天里发的表情包 | 渲染坏掉，不是新的脸 |
-| A16 | 她的形态键超限帧 | 实时 3D（T20），另存一张 160 px 的低清截帧给推荐栏用 | S3 身体不对劲的顶点；推荐栏缩略图「雾雾 卡模了？」 | 用她自己的几何体撑坏 |
+| A16 | 她的形态键超限帧 | 实时 3D（T20），另存一张 160 px 的低清截帧给推荐栏用 | S3 身体不对劲的顶点；推荐栏缩略图「寞寞 卡模了？」 | 用她自己的几何体撑坏 |
 | A17 | 第1000天纪念图·点睛序列（5 版） | `child's crayon drawing on lined exercise-book paper, a girl at a desk and five round plush-doll friends holding hands, dolls have blank white eyes with no pupils, scanned, paper texture`，之后每版只用遮罩加一个铅笔圆点，被点睛的那个玩偶改成正面 | 侧栏纪念图，S3 起每段换一版（T27） | 民俗；渐进变化；不是她 |
 | A18 | 地上白灰里的脚印走向镜头 | `top-down phone flash photo of a dark wooden floor lightly dusted with white powder, a line of bare human footprints leading from an office chair toward the camera, the last footprint cut off by the bottom edge, grainy` | S3 她发的桌面照片（橡皮屑版本，换成桌面材质）；S4 全景机位（T28） | 物证，指向玩家 |
 | A19a | 缓冲拼贴·楼梯粉笔编号跳号 | `concrete school stairwell, chalk numbers written on each step, flash photo, one step's number out of sequence, dim green exit-sign light` | 缓冲拼贴的一格；数字我们叠「13」「15」【需叠中文】 | 校园怪谈 |
@@ -308,7 +308,7 @@
 | # | 素材 | 一句话生成提示 | 用在哪 | 为什么不是重复 |
 |---|---|---|---|---|
 | A23 | 人群头像·全员回头（12 张 × 2 版） | 例：`night bus stop, one person far away facing the road`→ 用遮罩改成 `…the same person now turned facing the camera`；还有猫和床（背景里有人）、教室后排背影、便利店夜景、雨中的伞、车窗倒影等 | S4 人群涌入时一张张错开切换（T07） | Chilla 式凝视，铺满一整排 |
-| A24 | 「雾雾真容」：曼德拉第 ② 步那种"就差一点" | `photoreal webcam frame of a young woman with long black hair at a study desk at night, warm lamp, ordinary face`，后期把两眼外移 6%、嘴角拉宽 15%、磨皮，不做别的改动 | S4 游客贴图「p了一张 雾雾真容」；推荐栏悬停放大 | 微妙的不对，不是怪物 |
+| A24 | 「寞寞真容」：曼德拉第 ② 步那种"就差一点" | `photoreal webcam frame of a young woman with long black hair at a study desk at night, warm lamp, ordinary face`，后期把两眼外移 6%、嘴角拉宽 15%、磨皮，不做别的改动 | S4 游客贴图「p了一张 寞寞真容」；推荐栏悬停放大 | 微妙的不对，不是怪物 |
 | A25 | 手部机位·第二双手在本子上写「在吗」 | A01 同一机位，`…the pale hands now holding a pencil, writing on the page`；字我们叠【需叠中文】 | S4 去倒水时，主画面椅子空着，手部机位里的书还在被写 | 她不在，可桌上有人在写 |
 | A26 | 截图里站在椅子后的她 | 实时 3D 截图相机渲染（T15）：她站在椅子后面，头歪 30 度，运动模糊加压暗，脸埋在阴影里 | S2 起的截图按钮；每截一次近一点 | 玩家自己"拍"出来的 |
 | A27 | 宿舍楼道监控：27 号门外站着一个人 | `dormitory corridor CCTV, high angle, night, door number plate area blank, door slightly open with light, a figure standing in the corridor facing that door, unmoving, monochrome grain`；门牌「27」、时间戳由我们叠【需叠中文】 | S4 人群里有人贴「小林宿舍楼道监控流出」 | 别人的楼道（不碰玩家住处），不涉及任何真实案件 |
@@ -350,7 +350,7 @@
 4. **「回放最近 30 秒」循环（T26）。** 弹幕原样重来，连错别字都一样，只有她一直看着你，外加一条「未登录用户：在吗」。重复让玩家自己当侦探，看过的人反而更容易发现不同。
 5. **小游戏一律"快成功时出手"，并加一关视觉残留（T15、T32，A30）。** G0 加第 4 关「注视训练：盯住鼻梁上的四个点 20 秒，鼠标别离开红点」。这是中文网络上流传很久的"盯四个点三十秒再看白墙"视错觉格式，人人见过（熟悉的东西歪一点）。时间一到，面板切成纯白，玩家自己的视网膜上浮出她的脸，持续好几秒，怎么眨眼都在。这一下没有闪光，安全模式也能用；吓人的东西**确实在他眼睛里**。其余小游戏都把出手点放在离成功只差一步的时候。
 6. **截图按钮（T15）。** 截图相机多看到一层：她站在椅子后面，每截一次近一点。这一下是玩家自己按出来的，看过的人还会特意去截，能截出第一遍没见过的位置。
-7. **午夜凶铃式的「868 原片」，看完就来电话（T12 原片，A05–A10）。** 推荐栏里那条「【慎入】第868天原片」做成 40 秒、互不相干的片段：衣柜缝的机位、顶毛巾指人的人、黑显示器里梳头、饮水机、铅笔眼睛、「在吗」。一放完，平台立刻弹出「雾雾 邀请你连麦」并响铃，拒接后小窗里再响一次。全都不是她的脸。
+7. **午夜凶铃式的「868 原片」，看完就来电话（T12 原片，A05–A10）。** 推荐栏里那条「【慎入】第868天原片」做成 40 秒、互不相干的片段：衣柜缝的机位、顶毛巾指人的人、黑显示器里梳头、饮水机、铅笔眼睛、「在吗」。一放完，平台立刻弹出「寞寞 邀请你连麦」并响铃，拒接后小窗里再响一次。全都不是她的脸。
 8. **照片上的人脸被扭（T13，A12/A35）。** 聚会合照里被选中的人脸是扭的，余波里芝士焗饭也扭了；人群头像全员回头（T07，A23）。这是一套"新的坏脸"，而且坏的是普通人。
 9. **两套民俗机制：点睛和撒灰（T27、T28）。** 纪念图的玩偶每段多点一只眼睛；橡皮屑和白灰里的脚印走向镜头、在画面下沿断掉。都是渐进的，每次回来多一点，正好服务"看过一遍的人"。
 10. **变体池加上记得你看过什么。** 每个大节拍准备 2–3 个变体（素材池按 seed 抽），时间点加 ±15 秒抖动。回访玩家第一次看到的那个变体被记下，下一局换另一个，被替掉的位置留一个"空"：比如上次在窗帘缝里的脸，这次窗帘缝空着，聊天里有人说「上次那个不在了」，然后它出现在**手部机位**里。余波的屏幕录像（T23）再把这一局里他没看到的东西补给他看。
