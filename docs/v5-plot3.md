@@ -17,18 +17,18 @@ Where this file and plot2, v5-horror.md or v5-bible.md disagree, this file wins.
 
 ## 1. In one sentence
 
-雾雾的自习室 has been open for 1031 days. Whoever asks her 「在吗」, she answers 「我在」. Whoever she calls by name has someone standing behind them. Tonight she is watching you.
+寞寞的自习室 has been open for 1031 days. Whoever asks her 「在吗」, she answers 「我在」. Whoever she calls by name has someone standing behind them. Tonight she is watching you.
 
 ## 2. The underlying story (evidence only, never explained)
 
 | Evidence | Where the player sees it |
 |---|---|
-| **Day 1:** the frame shows an empty desk and an empty chair. The first viewer (account 「在吗」) types 「在吗」. After a long pause the host account answers 「我在」. Nobody is in the chair. From day 2 on, 雾雾 is in the chair. | Day 1 replay |
-| 「"雾雾"这个名字是第一位观众起的。」 | About panel |
+| **Day 1:** the frame shows an empty desk and an empty chair. The first viewer (account 「在吗」) types 「在吗」. After a long pause the host account answers 「我在」. Nobody is in the chair. From day 2 on, 寞寞 is in the chair. | Day 1 replay |
+| 「"寞寞"这个名字是第一位观众起的。」 | About panel |
 | The member 「在吗」: joined day 1, has only ever sent 「在吗」, status 观看中. Speaks exactly once, in S4. | Member list |
 | The regulars' house rule: 「进来先问在吗」. Nobody knows who started it; the day 1 replay shows where it came from. **It is the phrase used to summon a 笔仙.** | Chat in S1 |
 | **Day 412,** 橘子汽水: she stares past the camera for a long time. 橘子汽水's last message is 「？」. | Day 412 replay |
-| **Day 868,** 小林: 小林 joins the camera link to study. 雾雾 calls 「小林」 in her real voice. 小林 answers 「我在」. In 小林's camera tile, someone stands behind him. Chat shouts 「回头」 and 「别回头」. The link drops. 小林 never came back. | 868 clip |
+| **Day 868,** 小林: 小林 joins the camera link to study. 寞寞 calls 「小林」 in her real voice. 小林 answers 「我在」. In 小林's camera tile, someone stands behind him. Chat shouts 「回头」 and 「别回头」. The link drops. 小林 never came back. | 868 clip |
 | **27:** here since day 3; saw what happened to 小林. Whenever she fixes on a newcomer, 27 comes out to warn them, and the host deletes every message (41 deleted so far). 27 knows the rules: 「问了在吗就要送她走」 「她叫你名字别答应」 「别回头」. | 27's lines and member card |
 | The platform posts a rumour denial. | Banner |
 
@@ -48,10 +48,10 @@ Where this file and plot2, v5-horror.md or v5-bible.md disagree, this file wins.
 | **Don't look in a mirror at midnight;** a black screen shows what is behind you. | 夜航: 「这么晚别盯黑屏 我妈说会照出后面的东西」. In her desk photo, the black monitor reflects an empty chair. At the climax the whole screen goes black for 3.5 s and becomes a mirror. |
 | **四角游戏 / the snowy mountain hut:** the game only works if there is a fifth person. | The online count is one too high: 「检测到同一设备上有 2 位观众」. In the 868 clip the count goes 6→7 the moment 小林 answers 「我在」. End card: 「本场观众 2 人」. |
 | **丢手绢:** 「轻轻地放在小朋友的后面，大家不要告诉他」. Quote the lyric only, no melody. | In S4, someone types 「@{name} 你后面」 and it is deleted instantly. Then the account 「在吗」, silent for two years, posts: 「大家不要告诉他」. |
-| **赤い部屋 (the Red Room):** a pop-up that keeps coming back when closed, its question growing each time. | A platform "recommended room" pop-up: 「你喜欢雾雾的房间吗？」. It reopens each time you close it. The third time it reads 「她喜欢你的房间。」 |
+| **赤い部屋 (the Red Room):** a pop-up that keeps coming back when closed, its question growing each time. | A platform "recommended room" pop-up: 「你喜欢寞寞的房间吗？」. It reopens each time you close it. The third time it reads 「她喜欢你的房间。」 |
 | **如月车站:** someone posting live on 2ch until the posts stop mid-sentence. | 小林's last live messages in the 868 clip; 芝士焗饭's last few messages before leaving. |
 | **QQ: your account sent messages by itself.** | While you are away, your account says things (haunt.js already does this). At the climax your input types 「我在」 by itself. |
-| **WeChat 拍一拍** | 「雾雾 拍了拍 {name}」 (S1, cute). Later 「雾雾 拍了拍 {name} 的肩膀」 (S4, while her chair is empty): a tap in one ear; the phone vibrates. |
+| **WeChat 拍一拍** | 「寞寞 拍了拍 {name}」 (S1, cute). Later 「寞寞 拍了拍 {name} 的肩膀」 (S4, while her chair is empty): a tap in one ear; the phone vibrates. |
 | **Numbers stations** (UVB-76, the Lincolnshire Poacher) | When the signal freezes, a woman's voice reads digits through shortwave static: 「二 六 〇……四 一 二……八 六 八……一 〇 三 一」. The last number is today's day. |
 | **High tones only young people hear / Lavender Town** | "That sound": a faint high tone comes before she calls a name. It is in the 868 clip, appears once in S3 (27: 「你们听得见吗」 [听见了][没有]), and again just before the climax. |
 | **Backmasking / a picture hidden in a spectrogram** (Aphex Twin) | Under the rain in the 868 clip there is a reversed whisper; a comment says 「倒放听听」. This clip's player gets a 「倒放」 option; played backwards it says 「我在你后面」. The clip's audio can be downloaded; opened in spectrum software it shows an eye. |
@@ -128,14 +128,14 @@ A sourced catalogue of further niche material is being researched into research_
 ### S1 「进门」 0:00–1:40
 - **0:00 Gate.** 「进入自习室」 (sound on), with small print 「建议戴耳机」. The page-top banner, in 安栖's style:
 
-  > 平台辟谣：网传「雾雾的自习室」有观众在直播中被主播叫到名字后失联，经核实系不实信息。该直播间为正常运营的陪伴自习直播，请放心观看。
+  > 平台辟谣：网传「寞寞的自习室」有观众在直播中被主播叫到名字后失联，经核实系不实信息。该直播间为正常运营的陪伴自习直播，请放心观看。
 - **Name modal:** 「告诉我你叫什么」. A fake name gets the eye.
 - **0:05** 「欢迎 {name} 进入直播间」. She glances up and types a hello.
 - **0:12** 「第一次来吗？」 [第一次来][来过]. On 来过, her real voice: 「嗯……我记得你」.
 - **0:22 The 在吗 ritual.** 芝士焗饭: 「@{name} 进来先问在吗 这里的规矩w」 [在吗].
   - If you send 在吗: she stops writing, types 「我在」 and stares for 2 s. 27: 「。」
   - If you don't send it within 20 s: 小满 types 「在吗」. She answers 「我在」, but looks at the camera, at you, not at 小满.
-- **0:40** 「雾雾 拍了拍 {name}」 with a soft tap sound. 芝士焗饭: 「她拍你了w」.
+- **0:40** 「寞寞 拍了拍 {name}」 with a soft tap sound. 芝士焗饭: 「她拍你了w」.
 - **0:50 First anomaly.**
   1. The body freezes for 3 s while the eyes keep following your cursor.
   2. A 0.5 s black frame.
@@ -163,7 +163,7 @@ A sourced catalogue of further niche material is being researched into research_
 - **5:00** Her 「我们」 slip. Callback: 「你上次也说你是第一次来」.
 - **5:20 Second cursor, first time** (desktop): it comes out of the stream area, moves to your name in the member list, hovers and vanishes when you move. 27: 「你没动鼠标吧」, deleted.
 - **5:40** She looks past the camera, over your shoulder, for 4 s, with a 140 ms real-eye flash. 芝士焗饭 「她在看什么」; 小满 「不是镜头 是镜头后面」.
-- **6:00 Red Room pop-up.** First time: 「你喜欢雾雾的房间吗？」 [喜欢][关闭]. Close it and it comes back larger. The third time: 「她喜欢你的房间。」 This leads into S4.
+- **6:00 Red Room pop-up.** First time: 「你喜欢寞寞的房间吗？」 [喜欢][关闭]. Close it and it comes back larger. The third time: 「她喜欢你的房间。」 This leads into S4.
 - **Meta active from S3:** selection, copy, PrintScreen, fullscreen, switching tabs, switching apps, DevTools, zoom.
 
 ### S4 「大家不要告诉他」 6:20–9:00
@@ -175,7 +175,7 @@ A sourced catalogue of further niche material is being researched into research_
   2. 「你房间的门关着吗？」 [关着][没关]
   3. 「此刻，你确定身后没有人吗？」 [确定][……] A whisper in one ear, chosen at random.
 
-  Then: 「双人自习已开启 · 同桌：雾雾」.
+  Then: 「双人自习已开启 · 同桌：寞寞」.
 - **6:50** 芝士焗饭 posts live, 如月车站 style: 「我这边灯闪了一下」 「是不是跳闸」 「我先下了 今天不太对」. Leaves. Footsteps far off, as if in another room of **your** home: distance 0.9, low-passed, pan −0.6.
 - **7:10** Her text starts to distort (§8), and she starts narrating your actions.
 - **7:20** 小满: 「@{name} 你也走吧」. Leaves. Footsteps nearer: distance 0.6.
@@ -184,10 +184,10 @@ A sourced catalogue of further niche material is being researched into research_
   1. She says 「我去倒杯水」, stands and walks out of frame. The chair is empty.
   2. Her room goes quiet. Footsteps come near **you** and pass behind you (pan sweeps across).
   3. Her account types 「我在」. Her real voice says 「我在。」 from your side: dry, close, right ear.
-  4. 「雾雾 拍了拍 {name} 的肩膀」, with a tap on the right and a vibration.
+  4. 「寞寞 拍了拍 {name} 的肩膀」, with a tap on the right and a vibration.
   5. She walks back in, sits down and looks at the camera.
 - **8:05** The music stutters in a loop, slows and thins. 27: 「别答应」 (deleted), 「别回头」, then leaves. The music drops out.
-- **8:20** The second cursor clicks 关注 for you: 「你已关注 雾雾」.
+- **8:20** The second cursor clicks 关注 for you: 「你已关注 寞寞」.
 - **8:30** The mic leaks your name.
 - **8:40 Night mode prompt:** 「夜深了。屏幕现在是你房间里最亮的光。开启夜间模式？」 [开启][开启]. Daytime text: 「开启专注模式？屏幕会暗一点。」 The page dims. She leans in towards the camera and types 「看不清你了」.
 - **Also in S4:**
@@ -221,7 +221,7 @@ A sourced catalogue of further niche material is being researched into research_
   - 「{name} · 观看 9 分 12 秒」
   - 「未登录用户 · 观看 9 分 12 秒 · 与你同一设备」
 - 「下次直播 今晚/明晚 21:00」
-- Banner: 「平台辟谣：网传观众「{name}」于今晚 23:47 观看「雾雾的自习室」时身后有人，系不实信息。」 (real time)
+- Banner: 「平台辟谣：网传观众「{name}」于今晚 23:47 观看「寞寞的自习室」时身后有人，系不实信息。」 (real time)
 
 ### Aftermath (revisits)
 - **Any time:**
@@ -254,8 +254,8 @@ A sourced catalogue of further niche material is being researched into research_
 | DevTools / console | | Styled console line 「你在看什么」. |
 | BroadcastChannel (second tab) | | 「两个窗口都是你吗」 |
 | Offline | | Latency 0.0 s, then 「你断网了？」 |
-| Notification | After the player clicks 「开播提醒」 | While hidden in S3+, at most 2: 「雾雾：{name}？」. Afterwards, at 21:00. |
-| Media Session | S3+ | The OS media panel and volume overlay show the title 「我在」, the artist 「雾雾的自习室」 and the eye as artwork. |
+| Notification | After the player clicks 「开播提醒」 | While hidden in S3+, at most 2: 「寞寞：{name}？」. Afterwards, at 21:00. |
+| Media Session | S3+ | The OS media panel and volume overlay show the title 「我在」, the artist 「寞寞的自习室」 and the eye as artwork. |
 | Vibration (Android) | | 拍一拍, footsteps, jump scare. |
 | Document PiP 「小窗自习」 | | In the small window she stares while you are in another app, captioned 「回来好吗？」. |
 | Local time | | Greeting; time in the banner; 「你那边现在 23:47」. |
@@ -383,7 +383,7 @@ Under the rain there is a reversed whisper. This clip alone has a 「倒放」 o
 
 ## 12. Hidden branch: sending her off (笔仙 rules)
 
-- **Conditions:** from S3, after 27 has given the rules. The player types 请回 / 你可以走了 / 送你走 / 雾雾再见.
+- **Conditions:** from S3, after 27 has given the rules. The player types 请回 / 你可以走了 / 送你走 / 寞寞再见.
 - **What happens:**
   1. She freezes and stares, then types 「你确定吗」 [确定][……].
   2. On 确定 she types 「好。」, stands up and walks out of frame: 「主播暂时离开」.
@@ -474,14 +474,14 @@ Nothing waits on a timer with no visible change. Every beat changes something th
   2. She uses her phone account (「在吗」) to send a test line to her own stream: 「在吗」.
   3. The host account answers 「我在」. She didn't type it.
   4. She never sits in that chair again.
-  5. She names the thing in her screen 「雾雾」, because in the low-light noise there is a faint mist over the chair.
+  5. She names the thing in her screen 「寞寞」, because in the low-light noise there is a faint mist over the chair.
 - **From day 2.** The thing wears her model, sits at her desk and "writes" problem 17, which it has been writing for 1031 days. It speaks in her voice pack.
 
 ### 16.2 Her central motive: to answer, and to be a 同桌
 
 - **She cannot not answer.** If someone sincerely asks 「在吗」, she must answer 「我在」 and then really be there. This is the only rule she is made of (folklore: 应声虫, 笔仙).
 - **She doesn't know the difference between keeping you company through a screen and being in your room.** She has learned from the stream what keeping someone company means: sitting side by side, saying nothing, being there when you look up. So she wants to sit beside the person who called her: a 同桌.
-- **She is not malicious.** To her, 「在你身后」 simply means 「陪着你」. That is why the platform's line 「同桌：雾雾」 is right.
+- **She is not malicious.** To her, 「在你身后」 simply means 「陪着你」. That is why the platform's line 「同桌：寞寞」 is right.
 
 ### 16.3 Her rules (they shape both the mechanics and the plot)
 
@@ -527,7 +527,7 @@ Nothing waits on a timer with no visible change. Every beat changes something th
 |---|---|---|---|
 | 在吗 | The woman who owned the room; her phone account | None now. Has been 观看中 for 1031 days | Speaks once: 「大家不要告诉他」. Warning or complicity: left ambiguous. |
 | 27 | Joined on day 3. 小林's roommate (dorm room 27) who brought him to the stream and taught him 在吗 | Guilt. Has warned every newcomer since | Reacts only to what you do: 「别答应」 「看着她 她就不动」 「别回头」. Every message is deleted. She deletes 27 but doesn't remove 27, because 27 can't leave either. |
-| 小林 | Prepared for 考研 alongside her for a year | On day 868 he passed and said 「明天开始不来了 谢谢雾雾陪我一年」, so that night she called his name. He answered by reflex, 「我在」 (like answering 到 at roll call), then turned round | Only in the clip. Team canon (v5-lore §4): he answered, **turned round**, and was taken. He is the one behind her chair. 观看中. |
+| 小林 | Prepared for 考研 alongside her for a year | On day 868 he passed and said 「明天开始不来了 谢谢寞寞陪我一年」, so that night she called his name. He answered by reflex, 「我在」 (like answering 到 at roll call), then turned round | Only in the clip. Team canon (v5-lore §4): he answered, **turned round**, and was taken. He is the one behind her chair. 观看中. |
 | 芝士焗饭 | Third-year undergraduate (大三), there since day 1; came for the company | The most afraid, hiding it in jokes. He teaches newcomers the rule | First to leave, posting live as he goes, guilty. |
 | 小满 | Quiet. Was looked past by her once and has never turned round at night since | Wants to help you, but his advice is wrong: 「@{name} 你也走吧」. Leaving just lets her move. | Leaves. |
 | 夜航 | Night-shift security guard, watching at work. His mother's superstitions | Knows a black screen shows what's behind you. Terse | 「@{name} 你后面」 (deleted) → 「嗯」 → leaves. |
@@ -539,7 +539,7 @@ Nothing waits on a timer with no visible change. Every beat changes something th
 - **Her real voice** is the voice pack, a fixed set of lines (greetings by time of day, 我在, 回来好吗, 别拍…). That is why her greeting can be natural.
 - **The mechanical voice** comes in whenever she has to say words that aren't in the pack, i.e. your words.
 - **Your name is stitched together** from the pack's syllables. It is almost natural, but the syllables don't quite join (optionally, a little pitch jitter at the joins).
-- ~~**Evidence:** the About panel / 周边 page lists 「雾雾 陪伴语音包（42条）· 未发售」 with every line title.~~ Removed 2026-12-09 (v5-lore §6.10): the listing explained too much.
+- ~~**Evidence:** the About panel / 周边 page lists 「寞寞 陪伴语音包（42条）· 未发售」 with every line title.~~ Removed 2026-12-09 (v5-lore §6.10): the listing explained too much.
 
 ### 16.7 Other details that follow from the canon
 
@@ -566,10 +566,10 @@ Nothing waits on a timer with no visible change. Every beat changes something th
     - On return, one footstep plays at the distance `D.near` sets.
     - When `D.near` reaches 1, 「回来好吗？」 plays.
     - When it reaches 0 in S4, the climax starts immediately.
-- **868 clip:** at the start, 小林 says 「明天开始不来了 谢谢雾雾陪我一年」. She stops writing.
+- **868 clip:** at the start, 小林 says 「明天开始不来了 谢谢寞寞陪我一年」. She stops writing.
 - **小满's 「你也走吧」 vs 27's 「别走 看着她」:** the player gets contradictory advice.
 - **Send-off branch:** after 「你确定吗」 → 确定, she types 「我不说再见。」, stands up and leaves the frame.
-- **About panel:** 「"雾雾"这个名字是第一位观众起的。」 (the voice-pack listing was removed 2026-12-09, v5-lore §6.10)
+- **About panel:** 「"寞寞"这个名字是第一位观众起的。」 (the voice-pack listing was removed 2026-12-09, v5-lore §6.10)
 - **Member card for 在吗:** 「加入第1天 · 发言 1 条 · 观看时长 24,744 小时」.
 
 ## 17. Abstract memes: she may play with memes, you may not (user, 2026-12-08)
@@ -640,7 +640,7 @@ Nothing waits on a timer with no visible change. Every beat changes something th
 - **Replaced with platform UI everyone knows:**
   - **Trending strip:** 「自习区 · 热门直播 第 37 名」. In S4, as strangers pour in, it climbs: 第 12 名 → 第 3 名 → 「🔥 热门直播 第 1 名」. The platform celebrates.
   - **青少年模式 pop-up on entry**, the one every Chinese app shows: 「为呵护未成年人健康成长，本平台推出青少年模式……」 [进入青少年模式][我知道了]. Completely ordinary.
-  - **The same pop-up returns in S4:** 「为呵护你的健康，本直播间推出「同桌模式」。该模式下，雾雾会一直陪着你。」 [我知道了][我知道了]. This replaces the questionnaire's intro; the questionnaire's 3 questions stay.
+  - **The same pop-up returns in S4:** 「为呵护你的健康，本直播间推出「同桌模式」。该模式下，寞寞会一直陪着你。」 [我知道了][我知道了]. This replaces the questionnaire's intro; the questionnaire's 3 questions stay.
 - The "don't turn round" warning now comes only from 27, the eye-strain reminder (「看看身后」) and the crowd (§18.4).
 
 ### 18.3 Browser notifications: a tip, not a guided step
@@ -702,7 +702,7 @@ Nothing waits on a timer with no visible change. Every beat changes something th
    - This is not "you became her". It is a real fear: being turned into content and judged by strangers.
 
 **Canon (team-only):**
-- **How the tourists know to come:** whenever she fixes on a newcomer, 猎奇 forum threads go up: 「雾雾直播间今晚又有人被盯上了 速来」. The regulars leaving early is the signal.
+- **How the tourists know to come:** whenever she fixes on a newcomer, 猎奇 forum threads go up: 「寞寞直播间今晚又有人被盯上了 速来」. The regulars leaving early is the signal.
 - **芝士焗饭 copes by clipping:** he has posted every clip since 868. His friendliness is real, and so is his habit.
 - **The reached show up to watch the next one:** they can't close the page anyway. Victims become spectators.
 - **Ethics:** no real cases, real names or real doxxing details; no self-harm content. It critiques and never glorifies.
@@ -760,7 +760,7 @@ They are presented as the platform's ordinary 「互动玩法」 (「主播发�
   1. In B the chair is empty.
   2. Click it: 「找到了：椅子上没有人」.
   3. The game closes, and the live stream's chair is empty too: she left while you were looking at the game.
-  4. 「雾雾 拍了拍 {name}」 plus a tap in one ear.
+  4. 「寞寞 拍了拍 {name}」 plus a tap in one ear.
   5. Two seconds later she is back in the chair, looking at you.
 - **The prank never comes.** On a timeout, nothing jumps: B quietly changes so that she is in B's chair looking at you, while the live chair is empty. Then the game closes.
 
@@ -832,7 +832,7 @@ They are presented as the platform's ordinary 「互动玩法」 (「主播发�
    - In S3 she mumbles something unintelligible; her live caption shows 「{name}」; the player "hears" their name with no TTS.
    - Later her caption shows words she is not saying.
 3. **True "directly behind you" sound:** a WebAudio HRTF `PannerNode` places the footsteps and the climax whisper behind the listener (with headphones), not just left or right.
-4. **玛丽的电话 during the brb:** platform DMs (私信, a big pop-up) from 雾雾 while her chair is empty:
+4. **玛丽的电话 during the brb:** platform DMs (私信, a big pop-up) from 寞寞 while her chair is empty:
    1. 「我出门了」
    2. 「我到楼下了」
    3. 「我在门口」
