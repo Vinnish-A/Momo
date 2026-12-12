@@ -166,7 +166,10 @@ function makeHer(W, vrm) {
       nb('rightUpperArm').quaternion.copy(E(-0.75, 0, 0.92)); nb('rightLowerArm').quaternion.copy(E(0, 1.2, 0));
       nb('leftUpperArm').quaternion.copy(E(-0.7, 0, -0.95)); nb('leftLowerArm').quaternion.copy(E(0, -1.25, 0));
     } else {
-      nb('neck').quaternion.copy(E(down * 0.4, (o.yaw || 0) * 0.4, tilt * 0.4)); nb('head').quaternion.copy(E(down * 0.6, (o.yaw || 0) * 0.6, tilt * 0.6));
+      if (nb('leftShoulder')) nb('leftShoulder').quaternion.copy(E(0, 0, -0.055));
+      if (nb('spine')) nb('spine').quaternion.copy(E(0.035, 0, -0.02));
+      nb('neck').quaternion.copy(E((down || 0.04) * 0.4, (o.yaw || 0) * 0.4, (tilt || -0.035) * 0.4));
+      nb('head').quaternion.copy(E((down || 0.04) * 0.6, (o.yaw || 0) * 0.6, (tilt || -0.035) * 0.6));
     }
     her.pose = name;
     settle();
@@ -213,13 +216,19 @@ function makeHer(W, vrm) {
 // ---------------------------------------------------------------- 搭场景
 async function build(W, S) {
   const T = (draw, w, h, rep) => W.canvasTex(w, h, draw, { repeat: rep });
-  const floorT = T(TEX.floor, 256, 256, [3.4 / 1.1, 4.6 / 1.1]);
-  const wallT = T(TEX.wall, 256, 256, [1, 1]);
-  const ceilT = T(TEX.ceil, 128, 128, [3, 4]);
-  const woodT = T(TEX.wood, 256, 256), darkT = T(TEX.dark, 64, 64), duvetT = T(TEX.duvet, 256, 256), sheetT = T(TEX.sheet, 128, 128), curtT = T(TEX.curtain, 256, 256), doorT = T(TEX.door, 256, 512), paperT = T(TEX.paper, 512, 360);
-  const wallM = W.mat({ map: wallT, color: 0xcbc8be, roughness: 0.88 });
+  // 全部采用真实摄影测量扫描 CC0 PBR 贴图组（带 OpenGL 法线贴图与物理粗糙度贴图）
+  const [floorM, wallM, ceilM, deskM, duvetM, fabricDarkM, draftPhotoT] = await Promise.all([
+    W.pbr('old_wood_floor', { repeat: [2.8, 3.8], color: 0x726152, normalScale: [1.15, 1.15] }),
+    W.pbr('painted_plaster_wall', { repeat: [1, 1], color: 0x8d8b83, normalScale: [0.85, 0.85] }),
+    W.pbr('cracked_concrete', { repeat: [2.5, 3.2], color: 0x4b4d50, normalScale: [0.6, 0.6] }),
+    W.pbr('wood_table_worn', { repeat: [1.4, 1.4], color: 0x7a6552, normalScale: [0.95, 0.95] }),
+    W.pbr('denim_fabric', { repeat: [2.4, 3.2], color: 0x4c586b, normalScale: [0.8, 0.8] }),
+    W.pbr('denim_fabric', { repeat: [1.6, 1.6], color: 0x22262e, normalScale: [0.7, 0.7] }),
+    W.tex('img/photo/draft17.jpg', { max: 512 }),
+  ]);
+  const sheetT = T(TEX.sheet, 128, 128), curtT = T(TEX.curtain, 256, 256), doorT = T(TEX.door, 256, 512), paperT = T(TEX.paper, 512, 360);
   W.room(Object.assign({}, ROOM, {
-    wall: wallM, floor: W.mat({ map: floorT, color: 0xb8a998, roughness: 0.62 }), ceil: W.mat({ map: ceilT, color: 0x8c8c88, roughness: 0.92 }), texPerM: 1.1,
+    wall: wallM, floor: floorM, ceil: ceilM, texPerM: 0.85,
     holes: [{ wall: 'n', a0: WIN.a0, a1: WIN.a1, y0: WIN.y0, y1: WIN.y1 }, { wall: 's', a0: DOOR.a0, a1: DOOR.a1, y0: 0, y1: DOOR.y1 }],
   }));
   // 踢脚线
@@ -244,11 +253,15 @@ async function build(W, S) {
   const winFigT = await W.tex('img/room/creep/fig_window_night.png', { max: 512 });
   S.winFig = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.58), W.mat({ map: winFigT, transparent: true, unlit: true, color: 0x18202c, fog: false, depthWrite: false, affine: 0 }));
   S.winFig.position.set(wx - 0.18, WIN.y0 + 0.5, ROOM.z0 - 0.075); S.winFig.renderOrder = 2; S.winFig.visible = false; W.scene.add(S.winFig);
-  // 窗外很冷的一点光，照到窗前
-  S.winLight = W.light({ type: 'point', color: 0x6c82ab, intensity: 0.55, distance: 3.2, decay: 1.5, x: wx, y: 1.6, z: ROOM.z0 + 0.35 });
+  // 雨夜窗外透入的幽冷街灯/月光（带 1024 软阴影，从背后逆光勾勒窗前她的暗黑剪影，并在地板投出拉长黑影）
+  S.winSpot = W.light({
+    type: 'spot', color: 0x4d6b9c, intensity: 3.4, distance: 5.8, angle: 0.88, penumbra: 0.76, decay: 1.55,
+    x: wx, y: 1.72, z: ROOM.z0 - 0.05, target: [-0.45, 0.05, 0.95],
+    shadow: true, mapSize: 1024, shadowBias: -0.0008, seeR: 1.8,
+  });
+  S.winLight = W.light({ type: 'point', color: 0x48628e, intensity: 0.32, distance: 2.2, decay: 1.8, x: wx, y: 1.48, z: ROOM.z0 + 0.28 });
 
-  // ---- 书桌、显示器、台灯（关着）、书、本子、杯子、椅子
-  const deskM = W.mat({ map: woodT, color: 0xc2b29c });
+  // ---- 书桌、显示器（全屋另一处惨白偏蓝微光源）、台灯（前 3 轮关着）、实拍第 17 题草稿纸、椅子
   W.box({ x: (DESK.x0 + DESK.x1) / 2, z: (DESK.z0 + DESK.z1) / 2, w: DESK.x1 - DESK.x0, d: DESK.z1 - DESK.z0, y: DESK.top - 0.04, h: 0.04, mat: deskM });
   W.addCollider({ x0: DESK.x0, x1: DESK.x1, z0: DESK.z0, z1: DESK.z1, y0: 0, y1: DESK.top, name: 'desk', see: false });
   for (const x of [DESK.x0 + 0.03, DESK.x1 - 0.03]) W.box({ x, z: (DESK.z0 + DESK.z1) / 2, w: 0.04, d: 0.56, y: 0, h: DESK.top - 0.04, mat: deskM });
@@ -256,24 +269,31 @@ async function build(W, S) {
   S.monState = { thumb, prog: 0, fig: true };
   S.monT = W.canvasTex(512, 320, (c, w, h) => drawMonitor(c, w, h, S.monState));
   const mon = { x: 1.0, z: -2.08 };
-  W.box({ x: mon.x, z: mon.z, w: 0.2, d: 0.14, y: DESK.top, h: 0.02, color: 0x1a1c20 });
-  W.box({ x: mon.x, z: mon.z - 0.02, w: 0.05, d: 0.04, y: DESK.top, h: 0.22, color: 0x1a1c20 });
-  W.box({ x: mon.x, z: mon.z + 0.02, w: 0.6, d: 0.04, y: DESK.top + 0.16, h: 0.37, color: 0x15171b });
-  W.plane({ x: mon.x, y: DESK.top + 0.345, z: mon.z + 0.042, w: 0.56, h: 0.33, mat: W.mat({ map: S.monT, unlit: true, color: 0xa9b3c2, affine: 0.3 }) });
-  S.monLight = W.light({ type: 'point', color: 0x9fb4d4, intensity: 1.5, distance: 3.4, decay: 1.6, x: mon.x, y: DESK.top + 0.4, z: mon.z + 0.45, seeR: 1.0 });
-  // 台灯（前 3 轮关着，第 4 轮她坐回桌前写作业时亮起暖光）
-  W.box({ x: 0.32, z: -2.12, w: 0.16, d: 0.14, y: DESK.top, h: 0.02, color: 0x1e1f22 });
-  W.box({ x: 0.32, z: -2.14, w: 0.025, d: 0.025, y: DESK.top, h: 0.46, color: 0x1e1f22 });
-  S.lampShadeMat = W.mat({ color: 0x2a2b30, emissive: 0x000000 });
+  W.box({ x: mon.x, z: mon.z, w: 0.2, d: 0.14, y: DESK.top, h: 0.02, color: 0x121418 });
+  W.box({ x: mon.x, z: mon.z - 0.02, w: 0.05, d: 0.04, y: DESK.top, h: 0.22, color: 0x121418 });
+  W.box({ x: mon.x, z: mon.z + 0.02, w: 0.6, d: 0.04, y: DESK.top + 0.16, h: 0.37, color: 0x0e1014 });
+  S.monScreenMat = W.mat({ map: S.monT, unlit: true, color: 0xb4c8e8 });
+  W.plane({ x: mon.x, y: DESK.top + 0.345, z: mon.z + 0.042, w: 0.56, h: 0.33, mat: S.monScreenMat });
+  // 显示器向暗室投射惨白偏蓝扇形微光（带阴影：把椅背与人影长长投在木地板与床沿上，角落依然死黑）
+  S.monSpot = W.light({
+    type: 'spot', color: 0xb4cef6, intensity: 3.2, distance: 4.9, angle: 0.98, penumbra: 0.72, decay: 1.65,
+    x: mon.x, y: DESK.top + 0.35, z: mon.z + 0.07, target: [0.42, 0.48, 0.55],
+    shadow: true, mapSize: 1024, shadowBias: -0.0008, seeR: 2.2,
+  });
+  S.monLight = W.light({ type: 'point', color: 0x9cb8e2, intensity: 0.52, distance: 1.85, decay: 1.85, x: mon.x, y: DESK.top + 0.36, z: mon.z + 0.28, seeR: 1.1 });
+  // 台灯（前 3 轮熄灭，第 4 轮啪地亮起局部小团暖黄光圈，仅照亮书桌一隅，身后房间依然漆黑）
+  W.box({ x: 0.32, z: -2.12, w: 0.16, d: 0.14, y: DESK.top, h: 0.02, color: 0x17181b });
+  W.box({ x: 0.32, z: -2.14, w: 0.025, d: 0.025, y: DESK.top, h: 0.46, color: 0x17181b });
+  S.lampShadeMat = W.mat({ color: 0x222328, emissive: 0x000000, roughness: 0.7 });
   W.box({ x: 0.4, z: -2.08, w: 0.16, d: 0.12, y: DESK.top + 0.42, h: 0.08, mat: S.lampShadeMat, rotY: 0.4 });
-  S.deskLamp = W.light({ type: 'point', color: 0xffcf94, intensity: 0, distance: 3.2, decay: 1.5, x: 0.44, y: DESK.top + 0.36, z: -1.98, seeR: 1.6 });
+  S.deskLamp = W.light({ type: 'point', color: 0xffc478, intensity: 0, distance: 2.15, decay: 1.95, x: 0.46, y: DESK.top + 0.36, z: -1.95, seeR: 1.5 });
 
   // 幕后直播机位支架：对准她座位的手机/摄像头支架 + 微亮环形补光圈 + 红色直播指示灯 + 静音桌面麦
   W.box({ x: 0.66, z: -2.16, w: 0.09, d: 0.09, y: DESK.top, h: 0.015, color: 0x191b1f });
   W.box({ x: 0.66, z: -2.16, w: 0.018, d: 0.018, y: DESK.top + 0.015, h: 0.44, color: 0x23262c });
   const ringTex = W.canvasTex(128, 128, (c, w, h) => {
     c.clearRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(225,232,245,0.85)'; c.lineWidth = 10;
+    c.strokeStyle = 'rgba(135,152,180,0.26)'; c.lineWidth = 8;
     c.beginPath(); c.arc(w / 2, h / 2, w * 0.38, 0, Math.PI * 2); c.stroke();
     c.fillStyle = '#14171c'; c.fillRect(w * 0.38, h * 0.24, w * 0.24, h * 0.52);
     c.fillStyle = '#e04238'; c.beginPath(); c.arc(w * 0.5, h * 0.31, 4.5, 0, Math.PI * 2); c.fill();
@@ -287,7 +307,8 @@ async function build(W, S) {
   // 书、第 17 题草稿本、笔筒与旧圆珠笔、热可可马克杯
   W.box({ x: 1.42, z: -1.98, w: 0.26, d: 0.2, y: DESK.top, h: 0.06, color: 0x6f6458 });
   W.box({ x: 1.43, z: -1.98, w: 0.24, d: 0.19, y: DESK.top + 0.06, h: 0.05, color: 0x3d4c5e });
-  W.plane({ x: 0.66, y: DESK.top + 0.004, z: -1.89, w: 0.38, h: 0.27, rotX: -Math.PI / 2, rotZ: 0.08, mat: W.mat({ map: paperT, color: 0xe2dfd6 }) });
+  W.plane({ x: 0.68, y: DESK.top + 0.004, z: -1.89, w: 0.34, h: 0.25, rotX: -Math.PI / 2, rotZ: 0.07, mat: W.mat({ map: draftPhotoT, color: 0xd8d5cc, roughness: 0.9 }) });
+  W.plane({ x: 0.56, y: DESK.top + 0.003, z: -1.93, w: 0.30, h: 0.22, rotX: -Math.PI / 2, rotZ: -0.14, mat: W.mat({ map: paperT, color: 0xcfcac0, roughness: 0.92 }) });
   // 笔筒 + 草稿纸旁那支蓝帽旧圆珠笔
   W.box({ x: 0.46, z: -2.04, w: 0.065, d: 0.065, y: DESK.top, h: 0.105, color: 0x454c56 });
   W.box({ x: 0.52, z: -1.86, w: 0.14, d: 0.009, y: DESK.top + 0.005, h: 0.009, color: 0x26318c, rotY: 0.35 });
@@ -309,30 +330,55 @@ async function build(W, S) {
   const shelfT = await W.tex('img/room/room_night.jpg', { crop: [1350, 0, 1880, 130], max: 512 });
   W.box({ x: 1.2, z: ROOM.z0 + 0.12, w: 0.9, d: 0.22, y: 1.92, h: 0.03, color: 0x4a3e36 });
   W.plane({ x: 1.2, y: 2.06, z: ROOM.z0 + 0.13, w: 0.86, h: 0.22, mat: W.mat({ map: shelfT, color: 0xbcbcbc }) });
-  // 椅子：靠背朝你
-  const chairM = W.mat({ map: darkT, color: 0x40444e });
+  // 椅子：靠背朝你，搭着一件深色旧外套（轮廓在阴暗里像半个人影）
+  const chairM = fabricDarkM;
   S.chair = new THREE.Group(); W.scene.add(S.chair);
   W.box({ x: 0, z: 0, w: 0.46, d: 0.44, y: 0.44, h: 0.07, mat: chairM, parent: S.chair });
   W.box({ x: 0, z: 0.21, w: 0.46, d: 0.05, y: 0.5, h: 0.52, mat: chairM, parent: S.chair });
-  W.box({ x: 0, z: 0, w: 0.05, d: 0.05, y: 0.08, h: 0.36, color: 0x222428, parent: S.chair });
-  W.box({ x: 0, z: 0, w: 0.5, d: 0.05, y: 0.04, h: 0.04, color: 0x222428, parent: S.chair });
-  W.box({ x: 0, z: 0, w: 0.05, d: 0.5, y: 0.04, h: 0.04, color: 0x222428, parent: S.chair });
+  W.box({ x: -0.14, z: 0.24, w: 0.24, d: 0.08, y: 0.36, h: 0.62, mat: duvetM, rotY: -0.18, parent: S.chair }); // 搭在椅背垂下的旧外套
+  W.box({ x: 0, z: 0, w: 0.05, d: 0.05, y: 0.08, h: 0.36, color: 0x16181c, parent: S.chair });
+  W.box({ x: 0, z: 0, w: 0.5, d: 0.05, y: 0.04, h: 0.04, color: 0x16181c, parent: S.chair });
+  W.box({ x: 0, z: 0, w: 0.05, d: 0.5, y: 0.04, h: 0.04, color: 0x16181c, parent: S.chair });
   S.chair.position.set(CHAIR.x, 0, CHAIR.z); S.chair.rotation.y = 0.12;
   S.chairCol = W.addCollider({ x0: CHAIR.x - 0.26, x1: CHAIR.x + 0.26, z0: CHAIR.z - 0.25, z1: CHAIR.z + 0.27, y0: 0, y1: 1.02, name: 'chair' });
 
-  // ---- 床（左墙）
+  // ---- 床（左墙：悬空床腿，床底留出死黑空隙，被褥凌乱拱起）
   const bx = (BED.x0 + BED.x1) / 2, bz = (BED.z0 + BED.z1) / 2, bw = BED.x1 - BED.x0, bd = BED.z1 - BED.z0;
-  W.box({ x: bx, z: bz, w: bw, d: bd, y: 0, h: 0.32, mat: W.mat({ map: woodT, color: 0x8a7a68 }), collide: true, name: 'bed' });
-  W.box({ x: bx, z: bz, w: bw - 0.04, d: bd - 0.04, y: 0.32, h: 0.14, mat: W.mat({ map: sheetT, color: 0xb8bcc4 }) });
-  W.box({ x: bx + 0.02, z: bz + 0.25, w: bw - 0.02, d: bd - 0.6, y: 0.46, h: 0.08, mat: W.mat({ map: duvetT, color: 0x9aa6b8 }) });
-  W.box({ x: bx, z: BED.z0 + 0.22, w: 0.6, d: 0.32, y: 0.46, h: 0.11, mat: W.mat({ map: sheetT, color: 0xd0d2d6 }) });
-  W.box({ x: bx, z: BED.z0 - 0.03, w: bw, d: 0.05, y: 0, h: 0.85, mat: W.mat({ map: woodT, color: 0x7a6a58 }) });
-  // ---- 衣柜（右墙）
-  const wardM = W.mat({ map: woodT, color: 0xa69684 });
-  W.box({ x: ROOM.x1 - 0.28, z: -0.15, w: 0.56, d: 1.1, y: 0, h: 1.95, mat: wardM, collide: true, name: 'wardrobe' });
-  W.box({ x: ROOM.x1 - 0.565, z: -0.15, w: 0.01, d: 0.01, y: 0.2, h: 1.55, color: 0x3a3028 });
-  W.box({ x: ROOM.x1 - 0.575, z: -0.22, w: 0.02, d: 0.02, y: 0.95, h: 0.18, color: 0x9c9c98 });
-  W.box({ x: ROOM.x1 - 0.575, z: -0.08, w: 0.02, d: 0.02, y: 0.95, h: 0.18, color: 0x9c9c98 });
+  W.addCollider({ x0: BED.x0, x1: BED.x1, z0: BED.z0, z1: BED.z1, y0: 0, y1: 0.56, name: 'bed' });
+  for (const [lx, lz] of [[BED.x0 + 0.05, BED.z0 + 0.06], [BED.x1 - 0.05, BED.z0 + 0.06], [BED.x0 + 0.05, BED.z1 - 0.06], [BED.x1 - 0.05, BED.z1 - 0.06]]) {
+    W.box({ x: lx, z: lz, w: 0.06, d: 0.06, y: 0, h: 0.24, mat: deskM });
+  }
+  W.box({ x: bx, z: bz, w: bw, d: bd, y: 0.24, h: 0.08, mat: deskM });
+  W.box({ x: bx, z: bz, w: bw - 0.04, d: bd - 0.04, y: 0.32, h: 0.13, mat: W.mat({ map: sheetT, color: 0x7b808a, roughness: 0.9 }) });
+  // 凌乱拱起的被团
+  W.box({ x: bx + 0.03, z: bz + 0.22, w: bw - 0.04, d: bd - 0.62, y: 0.45, h: 0.09, mat: duvetM, rotY: 0.04 });
+  W.box({ x: bx - 0.05, z: bz + 0.05, w: 0.46, d: 0.58, y: 0.49, h: 0.07, mat: duvetM, rotY: -0.22 });
+  W.box({ x: bx - 0.04, z: BED.z0 + 0.24, w: 0.56, d: 0.30, y: 0.45, h: 0.10, mat: W.mat({ map: sheetT, color: 0x8e929c, roughness: 0.88 }), rotY: 0.09 });
+  W.box({ x: bx, z: BED.z0 - 0.03, w: bw, d: 0.05, y: 0, h: 0.85, mat: deskM });
+
+  // 地板散落的揉皱草稿纸团与书桌旁废纸篓
+  W.box({ x: 0.12, z: -1.58, w: 0.21, d: 0.21, y: 0, h: 0.25, color: 0x1c2026 });
+  for (const [px, pz, s] of [[0.28, -1.48, 0.042], [0.02, -1.36, 0.036], [0.46, -1.62, 0.038], [-0.24, -1.52, 0.034]]) {
+    W.box({ x: px, z: pz, w: s, d: s, y: 0, h: s * 0.85, color: 0x8e8c84, rotY: px * 7 });
+  }
+
+  // ---- 衣柜（右墙：柜门没关严，留出一道 8cm 死黑门缝；眼角余光扫过时门缝深处有微弱反光，正眼看去瞬间熄灭）
+  const wx0 = ROOM.x1 - 0.28;
+  W.addCollider({ x0: ROOM.x1 - 0.58, x1: ROOM.x1, z0: -0.72, z1: 0.42, y0: 0, y1: 1.95, name: 'wardrobe' });
+  W.box({ x: wx0, z: -0.70, w: 0.56, d: 0.04, y: 0, h: 1.95, mat: deskM });
+  W.box({ x: wx0, z: 0.40, w: 0.56, d: 0.04, y: 0, h: 1.95, mat: deskM });
+  W.box({ x: wx0, z: -0.15, w: 0.56, d: 1.14, y: 1.91, h: 0.04, mat: deskM });
+  W.box({ x: ROOM.x1 - 0.03, z: -0.15, w: 0.05, d: 1.10, y: 0, h: 1.92, mat: W.mat({ color: 0x030406, roughness: 0.98 }) }); // 柜内死黑背板
+  // 左扇门紧闭，右扇门虚掩外撇 11°，露出中间 8cm 幽黑门缝
+  W.box({ x: ROOM.x1 - 0.55, z: -0.43, w: 0.035, d: 0.50, y: 0.03, h: 1.88, mat: deskM });
+  W.box({ x: ROOM.x1 - 0.585, z: 0.14, w: 0.035, d: 0.48, y: 0.03, h: 1.88, mat: deskM, rotY: -0.19 });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0x9ab0cc, transparent: true, opacity: 0.0 });
+  const g1 = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 6, 6), glintMat);
+  const g2 = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 6, 6), glintMat);
+  g1.position.set(ROOM.x1 - 0.42, 1.44, -0.155);
+  g2.position.set(ROOM.x1 - 0.42, 1.44, -0.102);
+  W.scene.add(g1, g2);
+  S.wardGlint = { mat: glintMat, pos: new THREE.Vector3(ROOM.x1 - 0.44, 1.44, -0.13) };
   // ---- 门（关着）+ 黄铜猫眼 + 防盗链锁 + 门边接水红塑料盆（与筒子楼空间暗线呼应）
   const doorCx = (DOOR.a0 + DOOR.a1) / 2;
   W.box({ x: doorCx, z: ROOM.z1 + 0.03, w: DOOR.a1 - DOOR.a0, d: 0.05, y: 0, h: DOOR.y1, mat: W.mat({ map: doorT, color: 0x9b8d7a, roughness: 0.8 }), collide: true, name: 'door' });
@@ -353,11 +399,11 @@ async function build(W, S) {
     S.corner.show(false);
   }
 
-  // ---- 灯、手电、雾
-  W.flashlight({ intensity: 7.5, range: 8, angle: 0.4, penumbra: 0.6 });
-  W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, stepGain: -13, lookHint: '' });
-  // ---- 她
-  const vrm = await loadVRM(W, MOMO_MODEL_URL);
+  // ---- 无手电（保持 intensity: 0 兼容引擎接口，全靠显示器惨白微光与窗外雨夜冷光，暗处死黑）
+  W.flashlight({ intensity: 0, range: 0.1, angle: 0.2, penumbra: 0.5 });
+  W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, stepGain: -11, lookHint: '' });
+  // ---- 她（启用物理 PBR 光影：消除二次元平面亮白漫反射，让她大半身沉入浓黑剪影）
+  const vrm = await loadVRM(W, MOMO_MODEL_URL, { pbr: true });
   S.her = makeHer(W, vrm);
   S.her.placeFacing(HER0.x, HER0.z, START.x, START.z);
   S.her.look(true);
@@ -368,7 +414,7 @@ async function build(W, S) {
 // ---------------------------------------------------------------- 游戏
 export async function play(g) {
   const S = {};
-  const M = await mount(g, { title: '一二三木头人', build: (W) => build(W, S), minFps: 18, world: { hd: true, fog: 0.075, fogColor: 0x070a10, ambient: 0.48, ambientColor: 0x273247 } });
+  const M = await mount(g, { title: '一二三木头人', build: (W) => build(W, S), minFps: 18, world: { hd: true, fog: 0.125, fogColor: 0x010205, ambient: 0.022, ambientColor: 0x0b1322 } });
   if (!M) return null;
   const { world: W, P } = M;
   const pl = W.player, her = S.her;
@@ -376,6 +422,39 @@ export async function play(g) {
   const has = (n) => g.has(n);
   G._vr = { W, her, S, get phase() { return _phase; } };
   g.onEnd(() => { if (G._vr && G._vr.W === W) G._vr = null; });
+  // 真实环境声层：窗玻璃细雨声 + 显示器微弱电流底噪
+  let monStrobeUntil = 0, nextLightning = 7.5 + Math.random() * 6.0, lightClock = 0;
+  const _wDir = new THREE.Vector3(), _cFwd = new THREE.Vector3();
+  W.onTick((dt, t) => {
+    lightClock += dt;
+    // 显示器惨白冷光微弱刷新波动；第 2 轮拧头时屏幕接触不良剧烈冷闪
+    if (S.monSpot) {
+      let mk = 1.0 + Math.sin(t * 47.0) * 0.018 + Math.sin(t * 11.3) * 0.022;
+      if (performance.now() < monStrobeUntil) mk = (Math.sin(t * 95.0) > -0.15) ? 1.85 : 0.08;
+      S.monSpot.intensity = 3.2 * mk;
+      if (S.monLight) S.monLight.intensity = 0.52 * mk;
+    }
+    // 窗外雨夜偶尔一道极克制的远方闷雷冷闪（勾勒出窗前死寂站立的剪影）
+    if (lightClock > nextLightning && _phase !== 'done') {
+      nextLightning = lightClock + 11.0 + Math.random() * 9.0;
+      S.glassU.uFlash.value = 0.65;
+      if (!g.safe()) W.sfx('thunder', new THREE.Vector3(-0.85, 1.7, ROOM.z0 - 0.6), { gain: -20, rate: 0.86 });
+    }
+    if (S.glassU.uFlash.value > 0.001) {
+      S.glassU.uFlash.value *= Math.exp(-dt * 4.8);
+      if (S.winSpot) S.winSpot.intensity = 3.4 + S.glassU.uFlash.value * 5.2;
+    } else if (S.winSpot) {
+      S.winSpot.intensity = 3.4;
+    }
+    // 衣柜 8cm 黑缝里的视线陷阱：只在眼角余光（偏角 22°~48°）极其微弱地反一点冷光，一旦正眼看过去立刻死黑
+    if (S.wardGlint) {
+      W.camera.getWorldDirection(_cFwd);
+      _wDir.copy(S.wardGlint.pos).sub(W.camera.position).normalize();
+      const ang = Math.acos(clamp(_cFwd.dot(_wDir), -1, 1));
+      const periph = (ang > 0.38 && ang < 0.84 && _phase !== 'done' && !g.safe()) ? 0.34 : 0.0;
+      S.wardGlint.mat.opacity += (periph - S.wardGlint.mat.opacity) * Math.min(1, dt * (periph ? 3 : 22));
+    }
+  });
   let _phase = 'intro';
   const setPhase = (p) => { _phase = p; P.root.dataset.phase = p; };
   setPhase('intro');
@@ -479,7 +558,7 @@ export async function play(g) {
   function peMats() {
     if (PE.mats) return PE.mats;
     PE.mats = [];
-    her.vrm.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m?.uniforms?.litFactor && !m.isOutline && !PE.mats.some((e) => e.m === m)) PE.mats.push({ m }); });
+    her.vrm.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if ((m?.uniforms?.litFactor || m?.userData?.uDark) && !m.isOutline && !PE.mats.some((e) => e.m === m)) PE.mats.push({ m }); });
     return PE.mats;
   }
   function peSwitch(on) {
@@ -561,7 +640,7 @@ export async function play(g) {
     await g.sleep(Math.max(0, v.dur * 1000 - (g.now() - t0)));
     return h;
   }
-  const clockTick = () => A.synth.clock().then((b) => A.play(b, { gain: -4, pan: 0.0001 }));
+  const clockTick = () => A.play(G.asset('audio/sfx/cd_tick.mp3'), { gain: -5, raw: true }).catch(() => null);
   // 她那边的声音按她的位置放（左右、前后）
   const herSfx = (name, o = {}) => W.sfx(name, new THREE.Vector3(her.root.position.x, o.y != null ? o.y : 0.05, her.root.position.z), o);
   const sideOfHer = () => { const r = W.rel(her.head()); return clamp(r.x / Math.max(0.5, Math.hypot(r.x, r.z)), -0.85, 0.85) || 0.0001; };
@@ -694,8 +773,8 @@ export async function play(g) {
         // 第二轮：一下就转过来了：身子还对着窗户，头拧到背后看你。同一帧：骨头响 + 音乐被拖住走调 + 手电闪一下
         her.set('over', { deg: 168, side: 1 }); her.look(true);
         try { AU()?.corrupt?.('overturn', { ms: 4600 }); } catch (e) { /* ignore */ }
-        A.synth.creak().then((b) => A.play(b, { gain: g.safe() ? -12 : -2, pan: sideOfHer() }));
-        W.torch.flicker(260);
+        W.sfx('creak_real', new THREE.Vector3(her.root.position.x, 1.35, her.root.position.z), { gain: g.safe() ? -12 : -2, rate: 0.78 });
+        monStrobeUntil = performance.now() + 340;
         W.prompt('木头人', '', { red: true });
         // 你死死定住没动的时候，身体却不受控地自己往前挪了半步（脚下清晰一声踩踏 + 地板轻响 + 显示器纸人往前跳一格，不算你违规）
         await g.sleep(1650);
@@ -942,10 +1021,11 @@ export async function play(g) {
       g.detail.reveals = k + 1; g.detail.big = (g.detail.big || 0) + 1;
       if (k < 2) W.prompt('', '再背过身去 再数一次', { ms: 2600 });
     } else {
-      // 第四次：反预期收束——没有跳脸，暖台灯亮起，她安安静静坐在桌前写第 17 题，像什么都没发生过；你的脚步声没了，屏幕跑道上的纸人不见了
-      if (S.deskLamp) S.deskLamp.intensity = 2.35;
-      if (S.lampShadeMat?.emissive) S.lampShadeMat.emissive.setHex(0x6e4e2a);
-      W.torch.dim(0.72);
+      // 第四次：反预期收束——啪地一声实录机械开关响，书桌暖台灯亮起（仅照亮书桌 2 米小暖圈，身后房间依然漆黑），她安安静静写第 17 题
+      A.play(G.asset('audio/sfx/lamp_switch.mp3'), { gain: -4, raw: true }).catch(() => null);
+      if (S.deskLamp) S.deskLamp.intensity = 2.85;
+      if (S.lampShadeMat?.emissive) S.lampShadeMat.emissive.setHex(0x8c5e2b);
+      if (S.monSpot) S.monSpot.intensity = 1.6;
       try { AU()?.pen?.(true); } catch (e) { /* ignore */ }
       g.onEnd(() => { try { AU()?.pen?.(false); } catch (e) { /* ignore */ } });
       pl.steps = false;

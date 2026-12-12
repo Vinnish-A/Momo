@@ -16,7 +16,7 @@
 //   她的脸（real_wrong）从它头的位置一顿一顿长出来撑满（WW.fx.hit），八音盒塌一个半音，撑满那一帧声音一刀断。
 // 结束：蜡烛灭了，「游戏结束 · 本局6人」。黑里只剩名字，你旁边那个名牌。
 import { mount, createPlayer, loadVRM, THREE } from './engine.js';
-import { MOMO_WRAITH_MODEL_URL } from '../../character-model.js';
+import { MOMO_MODEL_URL, MOMO_WRAITH_MODEL_URL } from '../../character-model.js';
 
 const WW = window.WW, doc = document;
 const TAU = Math.PI * 2;
@@ -359,208 +359,401 @@ export async function play(g) {
   const realOk = {};
   for (const k in REAL) fetch(G.asset('audio/sfx/' + REAL[k])).then((r) => { realOk[k] = r.ok; }, () => { realOk[k] = false; });
 
-  // ================================================================== 场景
-  const S = { kid: null, flame: null, candle: null, cloth: null, moon: null, mode: 'seat' };
-  const LIGHT = [{ cand: 3.9, amb: 0.20, gain: 1.04 }, { cand: 3.2, amb: 0.15, gain: 0.98 }, { cand: 2.5, amb: 0.11, gain: 0.92 }, { cand: 1.85, amb: 0.08, gain: 0.86 }];
+  // ================================================================== 场景（14.4m × 18m 破败积水筒子楼公区 + 两侧无门幽深黑走廊 + 全真 3D 逆光低头人影）
+  const S = { kid: null, flame: null, candle: null, cloth: null, moon: null, mode: 'seat', eastBulb: null, fabricMats: null };
+  // 极暗烛光档位：彻底砍掉亮白底光，仅靠地面单根微弱残烛照亮粉笔圈周遭，3 米外没入浓黑深渊
+  // Three.js r172 物理坎德拉标定：圈心烛火在 2.8 米内强烈勾勒积水反光与 3D 蜷缩人影边缘，远景与两侧走廊沉入死黑
+  const LIGHT = [
+    { cand: 10.5, amb: 0.022, gain: 1.05 },
+    { cand: 8.2,  amb: 0.017, gain: 1.00 },
+    { cand: 6.0,  amb: 0.012, gain: 0.94 },
+    { cand: 4.1,  amb: 0.008, gain: 0.88 },
+  ];
   let lightK = 0;
   const karaoke = { on: false, kind: 'loop' };
+
+  // 基于真实 55 骨蒙皮人体 VRM (SkeletonUtils.clone) + Poly Haven 重磅冬装织物 PBR 构造围坐人物：
+  // 彻底告别胶囊几何体木偶！具备真实手指、屈膝褶皱、垂发与连帽阴影；「空白替身」直接采用白衣女鬼坐姿克隆体！
+  function captureHumanoidRawPose(vrm, poseFn) {
+    const H = vrm.humanoid;
+    const fingerBases = ['Index', 'Middle', 'Ring', 'Little'];
+    const fingerJoints = ['Proximal', 'Intermediate', 'Distal'];
+    const names = [
+      'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
+      'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm',
+      'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand',
+      'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg',
+      'leftFoot', 'rightFoot',
+      'leftThumbProximal', 'leftThumbIntermediate', 'rightThumbProximal', 'rightThumbIntermediate',
+    ];
+    for (const side of ['left', 'right']) {
+      for (const fb of fingerBases) {
+        for (const fj of fingerJoints) names.push(side + fb + fj);
+      }
+    }
+    const hipN = H.getNormalizedBoneNode('hips');
+    const hipY0 = hipN ? hipN.position.y : 0.86;
+    for (const n of names) {
+      const b = H.getNormalizedBoneNode(n);
+      if (b) b.rotation.set(0, 0, 0);
+    }
+    if (hipN) hipN.position.set(0, hipY0, 0);
+    // 手指自然微蜷搭在膝头，告别僵直平板手掌
+    for (const fb of fingerBases) {
+      for (const [fj, ang] of [['Proximal', 0.36], ['Intermediate', 0.42], ['Distal', 0.24]]) {
+        const bL = H.getNormalizedBoneNode('left' + fb + fj);
+        const bR = H.getNormalizedBoneNode('right' + fb + fj);
+        if (bL) bL.rotation.set(0, 0, -ang, 'YXZ');
+        if (bR) bR.rotation.set(0, 0, ang, 'YXZ');
+      }
+    }
+    const thL = H.getNormalizedBoneNode('leftThumbProximal'), thR = H.getNormalizedBoneNode('rightThumbProximal');
+    if (thL) thL.rotation.set(0.22, -0.25, -0.18, 'YXZ');
+    if (thR) thR.rotation.set(0.22, 0.25, 0.18, 'YXZ');
+
+    poseFn((n, x, y, z) => {
+      const b = H.getNormalizedBoneNode(n);
+      if (b) b.rotation.set(x, y, z, 'YXZ');
+    }, hipN, hipY0);
+    H.update();
+    vrm.scene.updateMatrixWorld(true);
+    try {
+      vrm.springBoneManager?.reset();
+      for (let step = 0; step < 48; step++) {
+        vrm.update(0.033);
+        vrm.scene.updateMatrixWorld(true);
+      }
+    } catch (e) { /* ignore */ }
+    // J_Aim_{L,R}_TopsUpperArm 是 J_Bip_{L,R}_UpperArm 的同级袖管跟随骨，直接对齐上臂旋转四元数以消除袖口翘边
+    const rawMap = {};
+    vrm.scene.traverse((o) => { if (o.isBone) rawMap[o.name] = o; });
+    if (rawMap.J_Aim_L_TopsUpperArm && rawMap.J_Bip_L_UpperArm) {
+      rawMap.J_Aim_L_TopsUpperArm.quaternion.copy(rawMap.J_Bip_L_UpperArm.quaternion);
+    }
+    if (rawMap.J_Aim_R_TopsUpperArm && rawMap.J_Bip_R_UpperArm) {
+      rawMap.J_Aim_R_TopsUpperArm.quaternion.copy(rawMap.J_Bip_R_UpperArm.quaternion);
+    }
+    vrm.scene.updateMatrixWorld(true);
+    const quats = {};
+    let hipPos = null;
+    vrm.scene.traverse((o) => {
+      if (o.isBone) {
+        quats[o.name] = o.quaternion.clone();
+        if (/Hips$/i.test(o.name)) hipPos = o.position.clone();
+      }
+    });
+    return { quats, hipPos };
+  }
+
+  function buildRealSkinnedSeatedHuman(W, p, look) {
+    const rig = new THREE.Group();
+
+    // 1. 身下的老式交叉矮木马扎
+    const stoolMat = S.woodPbrMat;
+    const seatMat = W.mat({ map: S.fabricDiff, normalMap: S.fabricNor, color: 0x1a1c20, roughness: 0.94 });
+    const addBox = (w, h, d, mat, x, y, z, rx = 0) => {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      if (rx) m.rotation.x = rx;
+      m.castShadow = true; m.receiveShadow = true;
+      rig.add(m);
+      W.disposers.push(() => geo.dispose());
+    };
+    addBox(0.30, 0.018, 0.24, seatMat, 0, 0.25, -0.04, 0);
+    for (const sgn of [-1, 1]) {
+      addBox(0.026, 0.29, 0.026, stoolMat, sgn * 0.13, 0.13, -0.04, 0.44);
+      addBox(0.026, 0.29, 0.026, stoolMat, sgn * 0.13, 0.13, -0.04, -0.44);
+    }
+
+    // 2. 克隆真实蒙皮人体（常驻观众用重制冬装的 donorAloof，第 3 轮坐进你位子的空白替身直接用白衣女鬼 donorWraith！）
+    const useWraith = !!(p.blank && S.wraith?.vrm);
+    const srcVrm = useWraith ? S.wraith.vrm : (S.donorAloof || S.wraith?.vrm);
+    const poseBank = useWraith ? S.wraithSeatedPoses : S.aloofSeatedPoses;
+
+    if (srcVrm && S.SkeletonUtils && poseBank) {
+      const model = S.SkeletonUtils.clone(srcVrm.scene);
+      const coatCol = new THREE.Color(look.body || '#262d38');
+      const pantsCol = new THREE.Color('#161920');
+      const darkSkinCol = new THREE.Color(p.blank ? '#6e6a64' : '#4a3f37');
+      const shortHair = !useWraith && look.hairStyle !== 'long';
+
+      const coatMat = W.mat({
+        map: S.fabricDiff,
+        normalMap: S.fabricNor,
+        roughnessMap: S.fabricRough,
+        color: coatCol,
+        roughness: 0.90,
+        normalScale: [0.95, 0.95],
+        side: THREE.DoubleSide,
+      });
+      const pantsMat = W.mat({
+        map: S.fabricDiff,
+        normalMap: S.fabricNor,
+        color: pantsCol,
+        roughness: 0.93,
+        side: THREE.DoubleSide,
+      });
+      const shoeMat = W.mat({ color: 0x181a1f, roughness: 0.85 });
+
+      model.traverse((m) => {
+        if (!m.isMesh) return;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        if (!useWraith) {
+          const remapMat = (oldM) => {
+            if (!oldM) return oldM;
+            const nm = String(oldM.name || m.name || '');
+            if (/HairPin|EyeHighlight/i.test(nm)) {
+              const hid = new THREE.MeshBasicMaterial({ visible: false });
+              W.disposers.push(() => hid.dispose());
+              return hid;
+            }
+            if (shortHair && /HairBack/i.test(nm)) {
+              const hid = new THREE.MeshBasicMaterial({ visible: false });
+              W.disposers.push(() => hid.dispose());
+              return hid;
+            }
+            if (/Tops/i.test(nm)) return coatMat;
+            if (/Bottoms|Body_00_SKIN/i.test(nm)) return pantsMat; // 穿深色长裤与长袖内搭，绝不在阴冷筒子楼露白大腿
+            if (/Shoes/i.test(nm)) return shoeMat;
+            if (/Hair/i.test(nm)) {
+              const hm = oldM.clone();
+              hm.color.setHex(0x0a0b0f);
+              hm.roughness = 0.54;
+              W.disposers.push(() => hm.dispose());
+              return hm;
+            }
+            if (/Face_00_SKIN|EyeWhite/i.test(nm)) {
+              const fm = oldM.clone();
+              fm.color.copy(darkSkinCol);
+              fm.roughness = 0.78;
+              W.disposers.push(() => fm.dispose());
+              return fm;
+            }
+            return oldM;
+          };
+          m.material = Array.isArray(m.material) ? m.material.map(remapMat) : remapMat(m.material);
+        }
+      });
+
+      // 收集克隆体骨骼，应用屈膝低头坐姿
+      const bones = {};
+      model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+      const poseKey = (p.zaima || p.blank) ? 'limp' : 'bowed';
+      const basePose = poseBank[poseKey] || poseBank.bowed;
+      for (const bName in basePose.quats) {
+        if (bones[bName]) bones[bName].quaternion.copy(basePose.quats[bName]);
+      }
+      const hipBone = Object.values(bones).find((b) => /Hips$/i.test(b.name));
+      if (hipBone && basePose.hipPos) hipBone.position.copy(basePose.hipPos);
+
+
+
+      // 不同常客体型微差（肩宽、身高），避免千篇一律
+      const sx = look.hood ? 1.08 : (p.name === '小满' ? 0.94 : 1.0);
+      const sy = p.name === '小满' ? 0.93 : (p.name === '夜航' ? 1.02 : 0.98);
+      model.scale.set(sx, sy, sx);
+      model.position.set(0, 0, -0.04);
+      rig.add(model);
+
+      p.bones = bones;
+      p.poseBank = poseBank;
+      p.poseKey = poseKey;
+    }
+
+    W.scene.add(rig);
+    p.h = look.h || 0.96;
+    p.rig = rig;
+    p.breathSeed = Math.random() * TAU;
+    p.noBreath = !!(p.zaima || p.blank);
+    p.bb = { pos: rig.position, show: (v) => { rig.visible = !!v; } };
+    p.tag = el('div', { class: 'hk3-tag' + (p.blank ? ' blank' : ''), text: p.name || '' });
+    W.hud.append(p.tag);
+  }
+
   async function build(W) {
     const { scene } = W;
-    // 筒子楼极暗空置室内：剥落深绿油漆墙裙 + 泛黄渗水灰泥上墙 + 龟裂潮湿水磨石水泥砖地
-    const wallTex = W.canvasTex(512, 512, (c, w, h) => {
-      c.fillStyle = '#555952'; c.fillRect(0, 0, w, h);
-      // 上墙渗水霉斑与竖向雨渍
-      for (let i = 0; i < 90; i++) {
-        const sx = Math.random() * w, sy = Math.random() * h * 0.66, sh = 30 + Math.random() * 160;
-        const g = c.createLinearGradient(0, sy, 0, sy + sh);
-        g.addColorStop(0, 'rgba(22,26,22,0.22)'); g.addColorStop(1, 'rgba(22,26,22,0)');
-        c.fillStyle = g; c.fillRect(sx, sy, 2 + Math.random() * 9, sh);
-      }
-      // 筒子楼标志性深绿墙裙（下 36%）+ 墨绿腰线 + 墙皮起泡剥落露灰底
-      const dadoY = Math.round(h * 0.64);
-      c.fillStyle = '#1b2b22'; c.fillRect(0, dadoY, w, h - dadoY);
-      c.fillStyle = '#0f1914'; c.fillRect(0, dadoY - 5, w, 8);
-      for (let i = 0; i < 65; i++) {
-        const px = Math.random() * w, py = dadoY + Math.random() * (h - dadoY);
-        c.fillStyle = Math.random() < 0.4 ? 'rgba(68,70,64,0.55)' : 'rgba(10,14,12,0.45)';
-        c.beginPath(); c.ellipse(px, py, 3 + Math.random() * 12, 2 + Math.random() * 8, Math.random() * 3, 0, TAU); c.fill();
-      }
-      // 踢脚潮湿黑霉渐变
-      const botG = c.createLinearGradient(0, h * 0.84, 0, h);
-      botG.addColorStop(0, 'rgba(0,0,0,0)'); botG.addColorStop(1, 'rgba(6,8,7,0.72)');
-      c.fillStyle = botG; c.fillRect(0, h * 0.84, w, h * 0.16);
-      for (let i = 0; i < 2400; i++) {
-        c.fillStyle = `rgba(0,0,0,${Math.random() * 0.14})`;
-        c.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-      }
-    });
+    // 1. 加载 Poly Haven 摄影测量扫描级 CC0 PBR 贴图组（绿墙裙剥落灰泥墙、积水反光水磨石水泥地、破旧暗木、重磅衣物织物）
+    const [wallMat, floorMat, ceilMat, woodPbrMat, rustMetalMat, fabricDiff, fabricNor, fabricRough] = await Promise.all([
+      W.pbr('tongzilou_dado', { norName: 'damaged_plaster', repeat: [1, 1], normalScale: [1.25, 1.25], color: 0xb8bca8 }),
+      W.pbr('tongzilou_floor', { norName: 'cracked_concrete', repeat: [7.5, 9.5], normalScale: [0.95, 0.95], color: 0xb0b6b2 }),
+      W.pbr('cracked_concrete', { repeat: [6, 8], color: 0x383c3e, normalScale: [0.8, 0.8] }),
+      W.pbr('wood_table_worn', { repeat: [1.5, 1.5], color: 0x564334, normalScale: [1.0, 1.0] }),
+      W.pbr('cracked_concrete', { repeat: [2, 2], color: 0x3b332d, metalness: 0.45, roughness: 0.72 }),
+      W.tex('img/games/pbr/denim_fabric_diff.jpg', { repeat: [3, 3], max: 256 }),
+      W.tex('img/games/pbr/denim_fabric_nor.jpg', { repeat: [3, 3], linear: true, max: 256 }),
+      W.tex('img/games/pbr/denim_fabric_rough.jpg', { repeat: [3, 3], linear: true, max: 256 }),
+    ]);
+    S.woodPbrMat = woodPbrMat;
+    S.fabricDiff = fabricDiff; S.fabricNor = fabricNor; S.fabricRough = fabricRough;
 
-    const floorTex = W.canvasTex(512, 512, (c, w, h) => {
-      c.fillStyle = '#282a28'; c.fillRect(0, 0, w, h);
-      // 4x4 水磨石水泥方砖分缝
-      const step = w / 4;
-      c.strokeStyle = 'rgba(8,10,10,0.78)'; c.lineWidth = 2.5;
-      for (let i = 0; i <= 4; i++) {
-        c.beginPath(); c.moveTo(i * step, 0); c.lineTo(i * step, h); c.stroke();
-        c.beginPath(); c.moveTo(0, i * step); c.lineTo(w, i * step); c.stroke();
-      }
-      // 细碎骨料颗粒与潮湿暗斑
-      for (let i = 0; i < 3600; i++) {
-        const v = Math.random() < 0.5 ? 14 : 56;
-        c.fillStyle = `rgba(${v},${v + 2},${v},${0.12 + Math.random() * 0.2})`;
-        c.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-      }
-      for (let i = 0; i < 18; i++) {
-        const wx = Math.random() * w, wy = Math.random() * h, wr = 18 + Math.random() * 52;
-        const wg = c.createRadialGradient(wx, wy, 2, wx, wy, wr);
-        wg.addColorStop(0, 'rgba(8,10,11,0.48)'); wg.addColorStop(1, 'rgba(8,10,11,0)');
-        c.fillStyle = wg; c.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
-      }
-    }, { repeat: [3.2, 3.0] });
-
-    const ceilTex = W.canvasTex(256, 256, (c, w, h) => {
-      c.fillStyle = '#1b1e1f'; c.fillRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(8,10,12,0.65)'; c.lineWidth = 2;
-      c.strokeRect(1, 1, w - 2, h - 2);
-      const g = c.createRadialGradient(w * 0.55, h * 0.45, 5, w * 0.55, h * 0.45, w * 0.42);
-      g.addColorStop(0, 'rgba(10,12,11,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-    }, { repeat: [4, 4] });
-
-    const wall = W.mat({ map: wallTex, roughness: 0.88 });
+    // 2. 14.4m × 18.0m 破败筒子楼整层公共大厅 / 废弃公共水房交界区，东西两侧墙留出无门扇的幽深黑走廊洞口！
+    const HALL = { x0: -7.2, x1: 7.2, z0: -9.0, z1: 9.0, h: 3.35 };
     W.room({
-      x0: -3.7, x1: 3.7, z0: -3.6, z1: 3.4, h: 2.95,
-      wall,
-      floor: W.mat({ map: floorTex, roughness: 0.56 }),
-      ceil: W.mat({ map: ceilTex, roughness: 0.94 }),
+      ...HALL,
+      wall: wallMat,
+      floor: floorMat,
+      ceil: ceilMat,
+      dadoUV: true,
+      texPerM: 0.28,
+      holes: [
+        { wall: 'w', a0: -2.8, a1: -0.3, y0: 0, y1: 2.62 }, // 西侧无门幽黑长走廊洞口
+        { wall: 'e', a0: 0.4, a1: 2.9, y0: 0, y1: 2.62 },   // 东侧无门幽黑长走廊洞口
+      ],
     });
 
-    // 天花板正中垂下的断电旧灯线与熄灭的 15W 脏灯泡
-    W.box({ x: 0, y: 2.42, z: 0, w: 0.014, h: 0.53, d: 0.014, color: 0x111315, cast: false });
-    W.box({ x: 0, y: 2.37, z: 0, w: 0.048, h: 0.055, d: 0.048, color: 0x2c2a26, cast: false });
+    // 东西两条延伸至 ±16m 的死黑长走廊隧道（看不见尽头的空间压迫感）
+    const corrDarkMat = W.mat({ color: 0x050706, roughness: 0.96 });
+    // 西走廊 (-7.2 -> -16.0, z: -2.8..-0.3)
+    W.plane({ w: 8.8, h: 2.6, x: -11.6, y: 0.002, z: -1.55, rotX: -Math.PI / 2, mat: floorMat });
+    W.box({ x: -11.6, y: 0, z: -2.86, w: 8.8, h: 2.65, d: 0.12, mat: wallMat, cast: false });
+    W.box({ x: -11.6, y: 0, z: -0.24, w: 8.8, h: 2.65, d: 0.12, mat: wallMat, cast: false });
+    W.box({ x: -11.6, y: 2.62, z: -1.55, w: 8.8, h: 0.12, d: 2.65, mat: ceilMat, cast: false });
+    W.box({ x: -15.95, y: 0, z: -1.55, w: 0.12, h: 2.65, d: 2.65, mat: corrDarkMat, cast: false });
+    // 西走廊极深处（14.6 米外）一盏老旧残破的墨绿「安全出口」微光牌，前面挂着两幅阴湿旧床单半遮半掩
+    const exitTex = W.canvasTex(128, 56, (c, w, h) => {
+      c.fillStyle = '#071c10'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#265c3a'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4);
+      c.fillStyle = '#4bb874'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('安全出口', w / 2, 36);
+    });
+    W.plane({ w: 0.36, h: 0.16, x: -14.8, y: 2.32, z: -1.55, rotY: Math.PI / 2, mat: W.mat({ map: exitTex, unlit: true, color: 0x58a876 }) });
+    // 远端幽绿「安全出口」指示灯（在积水走廊地面与门洞立柱边缘拉出一抹森冷幽绿反光，凸显 16 米深渊纵深）
+    W.light({ type: 'point', color: 0x229c54, intensity: 5.8, distance: 11.5, decay: 1.45, x: -13.8, y: 2.15, z: -1.55 });
+    W.light({ type: 'point', color: 0x185c34, intensity: 1.6, distance: 6.5, decay: 1.6, x: -8.2, y: 1.8, z: -1.55 });
+    // 西走廊半空晾挂的破旧阴湿床单剪影
+    W.plane({ w: 0.95, h: 1.45, x: -10.8, y: 1.65, z: -1.25, rotY: Math.PI / 2 + 0.08, mat: W.mat({ color: 0x161918, side: THREE.DoubleSide, roughness: 0.95 }), cast: true });
+    W.plane({ w: 0.75, h: 1.25, x: -12.6, y: 1.72, z: -1.85, rotY: Math.PI / 2 - 0.06, mat: W.mat({ color: 0x121514, side: THREE.DoubleSide, roughness: 0.95 }), cast: true });
 
-    // 北墙（z = -3.585）：潮湿剥落墙皮上的粉笔涂鸦（六个小人手拉手围成一圈，没人提）+ 锈蚀铁皮电表箱 + 裸露竖向锈水管
+    // 东走廊 (+7.2 -> +16.0, z: +0.4..+2.9)
+    W.plane({ w: 8.8, h: 2.6, x: 11.6, y: 0.002, z: 1.65, rotX: -Math.PI / 2, mat: floorMat });
+    W.box({ x: 11.6, y: 0, z: 0.34, w: 8.8, h: 2.65, d: 0.12, mat: wallMat, cast: false });
+    W.box({ x: 11.6, y: 0, z: 2.96, w: 8.8, h: 2.65, d: 0.12, mat: wallMat, cast: false });
+    W.box({ x: 11.6, y: 2.62, z: 1.65, w: 8.8, h: 0.12, d: 2.65, mat: ceilMat, cast: false });
+    W.box({ x: 15.95, y: 0, z: 1.65, w: 0.12, h: 2.65, d: 2.65, mat: corrDarkMat, cast: false });
+    // 东走廊深处接触不良、偶尔微闪一下的昏黄坏声控灯与铁栅栏门影
+    S.eastBulb = W.light({ type: 'point', color: 0xc87a32, intensity: 0, distance: 4.5, decay: 2.0, x: 13.6, y: 2.45, z: 1.65 });
+
+    // 3. 四根粗大剥落绿墙裙混凝土承重立柱（围在粉笔圈外围暗影交界处，接住一缕微弱烛火侧光并向四周投出巨大扇形黑影）
+    for (const [px, pz] of [[-3.15, -3.25], [3.15, -3.25], [-3.15, 3.35], [3.15, 3.35]]) {
+      const col = W.box({ x: px, y: 0, z: pz, w: 0.54, h: HALL.h, d: 0.54, mat: wallMat, collide: true });
+      const uv = col.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.45, uv.getY(i));
+      uv.needsUpdate = true;
+    }
+    // 天花板横纵混凝土大梁与乱拉下垂的黑电线
+    for (const bz of [-3.25, 3.35]) W.box({ x: 0, y: HALL.h - 0.34, z: bz, w: 14.4, h: 0.34, d: 0.42, mat: ceilMat, cast: false });
+    W.box({ x: 0.08, y: 2.38, z: 0.04, w: 0.014, h: 0.97, d: 0.014, color: 0x0b0c0e, cast: false });
+
+    // 左前方承重柱背面斑驳的粉笔六人拉手圈残迹（隐在暗处，烛光晃动时依稀可辨）
     const chalkWallTex = W.canvasTex(512, 256, (c, w, h) => {
       c.clearRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(218,222,212,0.34)'; c.fillStyle = 'rgba(218,222,212,0.34)'; c.lineWidth = 2.2;
-      const cx = w * 0.64, cy = h * 0.52, R = h * 0.25;
+      c.strokeStyle = 'rgba(205,208,196,0.28)'; c.lineWidth = 2.2;
+      const cx = w * 0.52, cy = h * 0.52, R = h * 0.25;
       c.beginPath(); c.ellipse(cx, cy + 4, R * 1.15, R * 0.52, 0, 0, TAU); c.stroke();
       for (let i = 0; i < 6; i++) {
         const a = -Math.PI / 2 + i / 6 * TAU, x = cx + Math.cos(a) * R * 1.15, y = cy + Math.sin(a) * R * 0.52;
         c.beginPath(); c.arc(x, y - 14, 3.6, 0, TAU); c.stroke();
-        c.beginPath();
-        c.moveTo(x, y - 10); c.lineTo(x, y + 1);
-        c.moveTo(x - 6, y - 5); c.lineTo(x + 6, y - 5);
-        c.moveTo(x, y + 1); c.lineTo(x - 4, y + 8);
-        c.moveTo(x, y + 1); c.lineTo(x + 4, y + 8);
-        c.stroke();
-      }
-      // 左侧粉笔「正」字划痕
-      c.lineWidth = 1.8; c.strokeStyle = 'rgba(210,214,205,0.22)';
-      for (let k = 0; k < 5; k++) {
-        const ox = w * 0.12 + k * 22, oy = h * 0.36;
-        c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + 14, oy); c.moveTo(ox + 7, oy); c.lineTo(ox + 7, oy + 14); c.moveTo(ox + 2, oy + 14); c.lineTo(ox + 15, oy + 14); c.stroke();
+        c.beginPath(); c.moveTo(x, y - 10); c.lineTo(x, y + 1); c.moveTo(x - 6, y - 5); c.lineTo(x + 6, y - 5);
+        c.moveTo(x, y + 1); c.lineTo(x - 4, y + 8); c.moveTo(x, y + 1); c.lineTo(x + 4, y + 8); c.stroke();
       }
     });
-    W.plane({ w: 2.6, h: 1.25, x: 0.25, y: 1.55, z: -3.582, mat: W.mat({ map: chalkWallTex, transparent: true, alphaTest: 0.08, roughness: 0.9 }) });
-    // 北墙老式灰铁电表箱与锈蚀立管
-    W.box({ x: -2.35, y: 1.32, z: -3.50, w: 0.46, h: 0.58, d: 0.16, color: 0x262c2a });
-    W.box({ x: -2.35, y: 1.46, z: -3.415, w: 0.28, h: 0.14, d: 0.01, color: 0x111518 });
-    W.box({ x: -3.42, y: 0, z: -3.42, w: 0.055, h: 2.95, d: 0.055, color: 0x33261e });
-    W.box({ x: 3.42, y: 0, z: -3.42, w: 0.045, h: 2.95, d: 0.045, color: 0x2f241d });
+    W.plane({ w: 1.5, h: 0.75, x: -2.2, y: 1.48, z: -8.97, mat: W.mat({ map: chalkWallTex, transparent: true, alphaTest: 0.06, roughness: 0.92 }) });
 
-    // 东墙（x = 3.685）：反锁的筒子楼旧木门 + 蓝白搪瓷门牌「0404」+ 黄铜猫眼 + 门口接水红塑料盆
-    const doorTex = W.canvasTex(256, 512, (c, w, h) => {
-      c.fillStyle = '#2d2620'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#1e2c24'; c.fillRect(10, h * 0.52, w - 20, h * 0.45);
-      c.strokeStyle = 'rgba(10,10,10,0.7)'; c.lineWidth = 5;
-      c.strokeRect(16, 18, w - 32, h * 0.42);
-      c.strokeRect(16, h * 0.54, w - 32, h * 0.40);
-      // 蓝白搪瓷门牌
-      c.fillStyle = '#142a4e'; c.fillRect(w * 0.36, h * 0.22, w * 0.28, 28);
-      c.strokeStyle = '#bfc6c4'; c.lineWidth = 1.5; c.strokeRect(w * 0.36, h * 0.22, w * 0.28, 28);
-      c.fillStyle = '#dce2e0'; c.font = 'bold 16px monospace'; c.textAlign = 'center'; c.fillText('0404', w * 0.5, h * 0.22 + 19);
-      // 猫眼
-      c.fillStyle = '#090b0d'; c.beginPath(); c.arc(w * 0.5, h * 0.31, 6, 0, TAU); c.fill();
-    });
-    W.plane({ w: 0.96, h: 2.08, x: 3.682, y: 1.04, z: -1.85, rotY: -Math.PI / 2, mat: W.mat({ map: doorTex, roughness: 0.82 }) });
-    W.box({ x: 3.65, y: 0.98, z: -1.48, w: 0.06, h: 0.04, d: 0.11, color: 0x4b463e }); // 旧铁门锁
-    // 墙角接漏水的红塑料盆
-    W.box({ x: 3.22, y: 0, z: -2.95, w: 0.34, h: 0.12, d: 0.34, color: 0x701a18 });
-    W.box({ x: 3.22, y: 0.02, z: -2.95, w: 0.29, h: 0.105, d: 0.29, color: 0x161a1e });
-
-    // 西墙（x = -3.685）：两扇带锈铁防盗栏杆的筒子楼雨夜暗窗（极微弱冷月雨光透入）
-    const winTex = W.canvasTex(256, 320, (c, w, h) => {
-      const g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#101824'); g.addColorStop(1, '#080c12');
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-      // 玻璃雨痕
-      c.strokeStyle = 'rgba(130,152,182,0.16)'; c.lineWidth = 1.2;
-      for (let i = 0; i < 75; i++) {
-        const rx = Math.random() * w, ry = Math.random() * h;
-        c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - 2, ry + 14 + Math.random() * 26); c.stroke();
-      }
-      // 窗框与竖向防盗铁栏杆
-      c.fillStyle = '#141312';
-      c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12); c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h);
-      c.fillRect(0, h * 0.48, w, 9);
-      for (let bx = 28; bx < w - 16; bx += 26) c.fillRect(bx, 0, 5, h);
-    });
-    const winMat = W.mat({ map: winTex, unlit: true, color: 0x7b8da8 });
-    for (const z of [-1.25, 1.25]) {
-      W.plane({ w: 1.35, h: 1.55, x: -3.682, y: 1.72, z, rotY: Math.PI / 2, mat: winMat });
-      W.box({ x: -3.63, y: 0.92, z, w: 0.12, h: 0.04, d: 1.42, color: 0x252826 }); // 水泥窗台
-    }
-    S.moon = W.light({ type: 'spot', color: 0x566e9c, intensity: 2.1, distance: 9, angle: 0.72, penumbra: 0.7, x: -3.6, y: 2.3, z: 0, target: [-0.4, 0, 0.2] });
-
-    // 推到四周墙根的筒子楼旧木桌、破方凳与杂物纸箱（合并几何体保持极低 draw call）
+    // 4. 高密度破败生活杂物：废弃水泥公共水池、生锈立管、翻倒搪瓷盆、蛇皮编织袋、散落湿报纸、破木桌烂板凳
     const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
-    const wood = [], metal = [], m4 = new THREE.Matrix4();
-    const part = (list, w, h, d, x, y, z, ry = 0) => { const b = new THREE.BoxGeometry(w, h, d); m4.makeRotationY(ry); m4.setPosition(x, y + h / 2, z); b.applyMatrix4(m4); list.push(b); };
-    const oldTable = (x, z, ry) => {
-      const c = Math.cos(ry), s = Math.sin(ry), at = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
-      let p = at(0, 0); part(wood, 0.78, 0.04, 0.52, p[0], 0.72, p[1], ry);
-      for (const [dx, dz] of [[-0.34, -0.21], [0.34, -0.21], [-0.34, 0.21], [0.34, 0.21]]) { p = at(dx, dz); part(wood, 0.045, 0.72, 0.045, p[0], 0, p[1], ry); }
-      // 倒扣在桌上的旧木方凳
-      p = at(0.05, 0.02); part(wood, 0.32, 0.03, 0.32, p[0], 0.76, p[1], ry + 0.2);
-      for (const [dx, dz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) { p = at(0.05 + dx, 0.02 + dz); part(metal, 0.028, 0.42, 0.028, p[0], 0.79, p[1], ry + 0.2); }
+    const woodList = [], metalList = [], sackList = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(1, 1, 1);
+    const eul = new THREE.Euler();
+    const part = (list, geo, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      eul.set(rx, ry, rz, 'YXZ'); q4.setFromEuler(eul); v3.set(x, y, z); m4.compose(v3, q4, s3);
+      geo.applyMatrix4(m4); list.push(geo);
     };
-    for (const z of [-2.3, -0.4, 1.6]) { oldTable(-3.22, z, Math.PI / 2 + 0.04); oldTable(3.22, z + 0.4, -Math.PI / 2 - 0.05); }
-    for (const x of [-1.7, 1.5]) oldTable(x, 2.95, Math.PI + (x > 0 ? 0.06 : -0.04));
-    // 墙角堆叠的旧木柜与受潮纸箱
-    part(wood, 0.88, 1.78, 0.46, -2.95, 0, -3.22, 0.05);
-    part(metal, 0.52, 0.38, 0.42, 2.65, 0, -3.18, -0.12);
-    part(metal, 0.44, 0.32, 0.36, 2.68, 0.38, -3.16, 0.08);
-    const propMesh = (list, color) => { const geo = mergeGeometries(list); list.forEach((b) => b.dispose()); const m = new THREE.Mesh(geo, W.mat({ color, roughness: 0.86 })); m.receiveShadow = true; m.castShadow = true; scene.add(m); return m; };
-    propMesh(wood, 0x3b2d22); propMesh(metal, 0x2d302e);
+    const boxP = (list, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) => part(list, new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, rx, ry, rz);
 
-    // 预加载中式白衣女鬼 3D 实体（第 2 轮歌停回头时直接贴在你背后半米处俯视你；加载不到则自动退回立牌兜底）
+    // 北侧暗影里的水泥公共长水池与锈水管
+    boxP(metalList, 3.4, 0.68, 0.65, -4.4, 0, -8.45, 0);
+    for (const fx of [-5.4, -4.4, -3.4]) {
+      boxP(metalList, 0.04, 1.35, 0.04, fx, 0.68, -8.82, 0);
+      boxP(metalList, 0.04, 0.04, 0.18, fx, 1.12, -8.72, 0);
+    }
+    // 两侧立柱与墙根杂乱推挤的破旧木桌、翻倒板凳、烂木箱
+    const oldTable = (x, z, ry, tilt = 0) => {
+      const c = Math.cos(ry), s = Math.sin(ry), at = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
+      let p2 = at(0, 0); boxP(woodList, 1.05, 0.045, 0.62, p2[0], 0.72, p2[1], ry, tilt);
+      for (const [dx, dz] of [[-0.46, -0.25], [0.46, -0.25], [-0.46, 0.25], [0.46, 0.25]]) { p2 = at(dx, dz); boxP(woodList, 0.05, 0.72, 0.05, p2[0], 0, p2[1], ry); }
+    };
+    for (const [tx, tz, tr] of [[-5.6, -5.2, 0.4], [-6.1, 2.8, 1.48], [5.8, -4.6, -1.32], [5.5, 5.2, -0.65], [-1.8, 6.8, 3.05], [2.4, -6.9, 0.15]]) {
+      oldTable(tx, tz, tr);
+    }
+    // 近圈暗影边缘翻倒的烂木方凳、破木条与鼓囊囊的蛇皮编织袋（在烛光边缘隐约露出破败杂物轮廓！）
+    for (const [sx, sz, sr] of [[-2.45, -1.95, 0.7], [2.58, -1.72, -0.5], [-2.72, 1.88, 1.2], [2.35, 2.45, -1.1]]) {
+      // 翻倒在地上的旧方凳
+      boxP(woodList, 0.34, 0.34, 0.035, sx, 0.02, sz, sr, 0.12);
+      boxP(woodList, 0.035, 0.035, 0.42, sx + 0.11, 0.04, sz + 0.16, sr);
+      boxP(woodList, 0.035, 0.035, 0.42, sx - 0.11, 0.04, sz + 0.16, sr);
+    }
+    // 倚在承重柱脚下的鼓胀蛇皮编织袋与破纸箱
+    for (const [bx, bz, s1, s2] of [[-2.82, -2.95, 0.42, 0.56], [-3.42, -2.78, 0.36, 0.44], [2.86, -2.92, 0.45, 0.52], [2.92, 3.02, 0.38, 0.48], [-2.85, 3.05, 0.44, 0.42]]) {
+      const sg = new THREE.SphereGeometry(s1 * 0.55, 10, 8);
+      sg.scale(1.15, s2 / (s1 * 0.8), 0.92);
+      part(sackList, sg, bx, s2 * 0.38, bz, 0.1, bx, -0.08);
+    }
+    // 四面墙根竖向锈铁排水管
+    for (const [px, pz] of [[-6.95, -6.8], [6.95, -6.8], [-6.95, 6.8], [6.95, 6.8]]) {
+      boxP(metalList, 0.065, HALL.h, 0.065, px, 0, pz);
+    }
+
+    const flushBatch = (list, mat) => {
+      if (!list.length) return;
+      const geo = mergeGeometries(list, false);
+      list.forEach((b) => b.dispose());
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true; m.receiveShadow = true;
+      scene.add(m);
+      W.disposers.push(() => geo.dispose());
+    };
+    flushBatch(woodList, woodPbrMat);
+    flushBatch(metalList, rustMetalMat);
+    flushBatch(sackList, W.mat({ map: fabricDiff, normalMap: fabricNor, color: 0x3b3830, roughness: 0.88 }));
+
+    // 地面散落的浸湿旧报纸、翻倒的暗红搪瓷脸盆（紧贴烛光衰减边缘，打破空旷干净感）
+    const newsTex = W.canvasTex(128, 96, (c, w, h) => {
+      c.fillStyle = '#6e6a5e'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#2d2c28'; c.fillRect(8, 8, w * 0.55, 10);
+      for (let y = 24; y < h - 8; y += 7) c.fillRect(8, y, w - 16 - (y % 3) * 14, 2.5);
+    });
+    const newsMat = W.mat({ map: newsTex, roughness: 0.65, color: 0x7c786c });
+    for (const [nx, nz, nr] of [[-1.78, -0.82, 0.42], [1.65, -1.18, -0.85], [-1.15, -1.92, 1.15], [1.92, 0.95, 0.28], [-2.12, 1.12, -0.54], [0.78, -2.24, 0.9]]) {
+      W.plane({ w: 0.36, h: 0.26, x: nx, y: 0.004, z: nz, rotX: -Math.PI / 2, rotZ: nr, mat: newsMat });
+    }
+    // 积水边翻倒的旧红搪瓷脸盆
+    W.box({ x: 2.15, y: 0, z: -2.05, w: 0.34, h: 0.11, d: 0.34, mat: W.mat({ color: 0x4d1412, roughness: 0.42 }) });
+    W.box({ x: -2.28, y: 0, z: 0.35, w: 0.30, h: 0.09, d: 0.30, mat: W.mat({ color: 0x3d4240, roughness: 0.48 }), rotY: 0.5 });
+
+    // 5. 预加载中式白衣女鬼 3D 实体（启用物理 PBR 光影，同时承担第 1–2 轮圈外跛行绕圈实体与第 2 轮歌停背后半米俯身凝视！）
     S.wraith = null;
     try {
-      const wVrm = await loadVRM(W, MOMO_WRAITH_MODEL_URL);
+      const wVrm = await loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true });
       if (wVrm) {
         const wRoot = new THREE.Group();
         wRoot.add(wVrm.scene);
         wRoot.visible = false;
         scene.add(wRoot);
         const H = wVrm.humanoid;
-        const setB = (n, x, y, z) => { const b = H?.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
-        setB('leftUpperArm', 0.05, 0.04, -1.36);
-        setB('rightUpperArm', 0.06, -0.04, 1.34);
-        setB('leftLowerArm', -0.08, -0.10, 0);
-        setB('rightLowerArm', -0.10, 0.12, 0);
         const hipsNode = H?.getNormalizedBoneNode('hips');
-        if (hipsNode) hipsNode.position.y -= 0.16; // 微曲膝俯身压低重心，逼近坐在地上的玩家视线高度
-        setB('leftUpperLeg', -0.26, 0, 0.03);
-        setB('rightUpperLeg', -0.22, 0, -0.03);
-        setB('leftLowerLeg', 0.44, 0, 0);
-        setB('rightLowerLeg', 0.38, 0, 0);
-        setB('spine', 0.24, 0, -0.05);
-        setB('chest', 0.16, 0, 0.03);
-        setB('neck', 0.22, 0, 0.08);
-        setB('leftShoulder', 0, 0, -0.09); // 左肩微塌的不对称死寂姿态
-        setB('head', 0.26, 0, -0.13); // 俯身低头隔着湿黑长发死死盯住坐姿的你
-        try { wVrm.expressionManager?.setValue('wraithWhisper', 0.65); } catch (e) { /* ignore */ }
+        const hipBaseY = hipsNode ? hipsNode.position.y : 0.86;
+        const setB = (n, x, y, z) => { const b = H?.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
+
+        // 右手攥着的旧白手绢 3D 垂布
+        const rHand = H?.getNormalizedBoneNode('rightHand');
+        const handClothMat = W.mat({ color: 0x9c9588, roughness: 0.9, side: THREE.DoubleSide });
+        const handCloth = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22, 2, 3), handClothMat);
+        handCloth.position.set(0.02, -0.11, 0.02);
+        handCloth.rotation.y = 0.4;
+        handCloth.castShadow = true;
+        if (rHand) rHand.add(handCloth);
+
         const settle = () => {
           try {
             wVrm.humanoid?.update();
@@ -568,131 +761,301 @@ export async function play(g) {
             wVrm.springBoneManager?.reset();
           } catch (e) { /* ignore */ }
         };
+        const setCrouchBehindPose = () => {
+          if (hipsNode) hipsNode.position.y = hipBaseY - 0.16;
+          setB('leftUpperArm', 0.05, 0.04, -1.36);
+          setB('rightUpperArm', 0.06, -0.04, 1.34);
+          setB('leftLowerArm', -0.08, -0.10, 0);
+          setB('rightLowerArm', -0.10, 0.12, 0);
+          setB('leftUpperLeg', -0.26, 0, 0.03);
+          setB('rightUpperLeg', -0.22, 0, -0.03);
+          setB('leftLowerLeg', 0.44, 0, 0);
+          setB('rightLowerLeg', 0.38, 0, 0);
+          setB('spine', 0.24, 0, -0.05);
+          setB('chest', 0.16, 0, 0.03);
+          setB('neck', 0.22, 0, 0.08);
+          setB('leftShoulder', 0, 0, -0.09);
+          setB('head', 0.26, 0, -0.13);
+        };
+        setCrouchBehindPose();
         settle();
+
         const placeFacing = (x, z, px, pz) => {
+          S.wraith.crouched = true;
+          setCrouchBehindPose();
+          W.dark(wRoot, 1.0);
           wRoot.position.set(x, 0, z);
           wRoot.rotation.y = Math.atan2(px - x, pz - z);
           settle();
         };
+
         let wt = 0;
         W.onTick((dt) => {
           if (!wRoot.visible) return;
           wt += dt;
-          // 11Hz 抽帧骨骼顿挫 + 19Hz 昆池岩式高频呢喃微颤
-          const qT = Math.floor(wt * 11) / 11;
-          const headNode = H?.getNormalizedBoneNode('head');
-          if (headNode) {
-            headNode.rotation.set(
-              0.26 + Math.sin(qT * 2.3) * 0.025,
-              Math.sin(wt * 19.0) * 0.014,
-              -0.14 + Math.cos(wt * 17.3) * 0.012
-            );
+          const qT = Math.floor(wt * 11) / 11; // 11Hz 抽帧骨骼量化顿挫
+          if (S.wraith.crouched) {
+            const headNode = H?.getNormalizedBoneNode('head');
+            if (headNode) {
+              headNode.rotation.set(
+                0.26 + Math.sin(qT * 2.3) * 0.025,
+                Math.sin(wt * 19.0) * 0.014,
+                -0.14 + Math.cos(wt * 17.3) * 0.012
+              );
+            }
+          } else {
+            // 圈外暗影中四拍舞踏式左迈右拖跛行：双臂死垂，低头长发遮脸，烛光在背后投出 5 米拉长鬼影
+            const K2 = S.kid;
+            const ph = (K2 && K2.walking) ? Math.floor(K2.phase * 11) / 11 * Math.PI : 0;
+            const stride = (K2 && K2.walking) ? Math.sin(ph) : 0;
+            if (hipsNode) hipsNode.position.y = hipBaseY - 0.05 - Math.max(0, stride) * 0.035;
+            setB('leftUpperLeg', -0.10 - Math.max(0, stride) * 0.42, 0, 0.02);
+            setB('leftLowerLeg', 0.18 + Math.max(0, stride) * 0.52, 0, 0);
+            setB('rightUpperLeg', 0.12 + Math.max(0, -stride) * 0.16, 0, -0.04); // 右赤足向后僵硬拖曳
+            setB('rightLowerLeg', 0.14 + Math.max(0, stride) * 0.22, 0, 0);
+            setB('spine', 0.16, Math.sin(ph) * 0.04, -0.06);
+            setB('chest', 0.10, 0, -0.03);
+            setB('leftShoulder', 0, 0, -0.09);
+            setB('leftUpperArm', 0.04 + stride * 0.04, 0.03, -1.37);
+            setB('rightUpperArm', 0.08 - stride * 0.03, -0.03, 1.33);
+            setB('neck', 0.20, 0, 0.06);
+            setB('head', 0.34 + Math.sin(qT * 2.1) * 0.02, Math.sin(wt * 18.0) * 0.01, -0.11);
           }
+          if (handCloth) handCloth.visible = !!(S.kid && S.kid.hk && !S.wraith.crouched);
           try {
-            wVrm.expressionManager?.setValue('wraithWhisper', 0.45 + 0.45 * Math.abs(Math.sin(wt * 18.5)));
+            wVrm.expressionManager?.setValue('wraithWhisper', 0.42 + 0.45 * Math.abs(Math.sin(wt * 18.5)));
           } catch (e) { /* ignore */ }
           wVrm.update(dt);
         });
-        S.wraith = { vrm: wVrm, root: wRoot, settle, placeFacing };
+        S.wraith = { vrm: wVrm, root: wRoot, handCloth, crouched: false, settle, placeFacing };
       }
     } catch (e) {
       S.wraith = null;
     }
-    // 地上的粉笔圈
-    const ringTex = W.canvasTex(256, 256, (c, w, h) => {
+
+    // 6. 地上的潮湿残缺粉笔圈与圈心唯一残烛（去掉旧版 4x4 像素方格光斑，改为真实柔和烛芯火苗与深衰减动态阴影）
+    const ringTex = W.canvasTex(512, 512, (c, w, h) => {
       c.clearRect(0, 0, w, h);
       const R = w * 0.42;
       for (let pass = 0; pass < 2; pass++) {
-        c.strokeStyle = pass ? 'rgba(235,234,226,.9)' : 'rgba(235,234,226,.55)'; c.lineWidth = pass ? 2.2 : 1.2;
+        c.strokeStyle = pass ? 'rgba(198,196,186,.68)' : 'rgba(180,178,168,.32)'; c.lineWidth = pass ? 2.6 : 1.4;
         let a = Math.random() * TAU;
         const end = a + TAU * 1.02;
-        while (a < end) { const L = 0.15 + Math.random() * 0.5; c.beginPath(); const r = R + (pass ? 0 : 2.5) + (Math.random() - 0.5) * 1.5; c.arc(w / 2, h / 2, r, a, a + L); c.stroke(); a += L + Math.random() * 0.04; }
+        while (a < end) {
+          const L = 0.10 + Math.random() * 0.38;
+          c.beginPath();
+          const r = R + (pass ? 0 : 2.5) + (Math.random() - 0.5) * 1.8;
+          c.arc(w / 2, h / 2, r, a, a + L);
+          c.stroke();
+          a += L + Math.random() * 0.07; // 潮湿地面粉笔线断断续续
+        }
       }
     });
     const ringW = RS * 2 / 0.84;
-    W.plane({ w: ringW, h: ringW, x: 0, y: 0.006, z: 0, rotX: -Math.PI / 2, mat: W.mat({ map: ringTex, alphaTest: 0.3, color: 0xd8d6cf, affine: 0.3 }) });
-    // 蜡烛：一小截白蜡烛，一个小碟子，火苗是一张一直对着你的小图
-    W.box({ x: 0, y: 0, z: 0, w: 0.16, h: 0.015, d: 0.16, color: 0x3a3530, cast: false });
-    S.wax = W.mat({ color: 0xe9dfcc, emissive: 0x8a7350, affine: 0 });
-    W.box({ x: 0, y: 0.015, z: 0, w: 0.05, h: 0.13, d: 0.05, mat: S.wax, cast: false });
-    const flameTex = W.canvasTex(16, 32, (c, w, h) => {
-      c.clearRect(0, 0, w, h);
-      c.fillStyle = '#ffcf80'; c.beginPath(); c.moveTo(8, 1); c.quadraticCurveTo(15, 18, 8, 31); c.quadraticCurveTo(1, 18, 8, 1); c.fill();
-      c.fillStyle = '#fff4d8'; c.beginPath(); c.moveTo(8, 12); c.quadraticCurveTo(11.5, 22, 8, 29); c.quadraticCurveTo(4.5, 22, 8, 12); c.fill();
-    });
-    S.flame = await W.billboard({ frames: [flameTex], w: 0.05, h: 0.1, x: 0, y: 0.148, z: 0, unlit: true, cast: false });
-    // 火苗周围一圈光晕：不用半透明，用 4×4 抖动的点阵（有就是有，没有就是没有）
-    const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-    const glowTex = W.canvasTex(48, 48, (c, w, h) => {
-      c.clearRect(0, 0, w, h);
-      const im = c.createImageData(w, h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const r = Math.hypot(x - w / 2 + 0.5, (y - h / 2 + 0.5) * 0.85) / (w / 2), a = Math.max(0, 1 - r) ** 2.2 * 0.75;
-        if (a > (BAY[(y % 4) * 4 + (x % 4)] + 0.5) / 16) { const i = (y * w + x) * 4; im.data[i] = 255; im.data[i + 1] = 176; im.data[i + 2] = 96; im.data[i + 3] = 255; }
-      }
-      c.putImageData(im, 0, 0);
-    });
-    S.glow = await W.billboard({ frames: [glowTex], w: 0.4, h: 0.4, x: 0, y: -0.01, z: 0, unlit: true, cast: false, color: 0xb07040 });
-    S.candle = W.light({ type: 'point', color: 0xff9e4d, intensity: LIGHT[0].cand, distance: 8.5, decay: 1.35, x: CANDLE.x, y: CANDLE.y, z: CANDLE.z, shadow: 1024, seeR: 6 });
-    S.candle.shadow.bias = -0.004;
+    W.plane({ w: ringW, h: ringW, x: 0, y: 0.005, z: 0, rotX: -Math.PI / 2, mat: W.mat({ map: ringTex, transparent: true, alphaTest: 0.12, color: 0xbab8b0, roughness: 0.9 }) });
 
-    // 人：一张一直对着你的剪影（正面 / 背面 / 侧面三帧），再加一张对着蜡烛、只投影子的看不见的牌
+    // 残破铁碟上的半截流泪白蜡烛
+    W.box({ x: 0, y: 0, z: 0, w: 0.15, h: 0.012, d: 0.15, mat: rustMetalMat, cast: false });
+    S.wax = W.mat({ color: 0xcabca4, emissive: 0x4d3418, roughness: 0.55 });
+    W.box({ x: 0, y: 0.012, z: 0, w: 0.038, h: 0.105, d: 0.038, mat: S.wax, cast: false });
+    const flameTex = W.canvasTex(64, 128, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      const g1 = c.createRadialGradient(w / 2, h * 0.62, 2, w / 2, h * 0.56, w * 0.44);
+      g1.addColorStop(0, 'rgba(255,246,214,0.98)');
+      g1.addColorStop(0.45, 'rgba(255,176,76,0.78)');
+      g1.addColorStop(1, 'rgba(255,110,24,0)');
+      c.fillStyle = g1;
+      c.beginPath(); c.moveTo(w / 2, 6); c.quadraticCurveTo(w * 0.86, h * 0.58, w / 2, h * 0.94); c.quadraticCurveTo(w * 0.14, h * 0.58, w / 2, 6); c.fill();
+    });
+    S.flame = await W.billboard({ frames: [flameTex], w: 0.048, h: 0.095, x: 0, y: 0.118, z: 0, unlit: true, cast: false });
+    S.flame.mesh.material.transparent = true;
+    S.flame.mesh.material.alphaTest = 0.02;
+    S.flame.mesh.material.depthWrite = false;
+
+    const glowTex = W.canvasTex(128, 128, (c, w, h) => {
+      const g2 = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w * 0.48);
+      g2.addColorStop(0, 'rgba(255,168,78,0.34)');
+      g2.addColorStop(0.45, 'rgba(255,124,42,0.10)');
+      g2.addColorStop(1, 'rgba(255,96,24,0)');
+      c.fillStyle = g2; c.fillRect(0, 0, w, h);
+    });
+    S.glow = await W.billboard({ frames: [glowTex], w: 0.34, h: 0.34, x: 0, y: 0.02, z: 0, unlit: true, cast: false });
+    S.glow.mesh.material.transparent = true;
+    S.glow.mesh.material.alphaTest = 0;
+    S.glow.mesh.material.depthWrite = false;
+    S.glow.mesh.material.blending = THREE.AdditiveBlending;
+
+    S.candle = W.light({
+      type: 'point', color: 0xff9a48, intensity: LIGHT[0].cand,
+      distance: 8.8, decay: 1.65,
+      x: CANDLE.x, y: 0.25, z: CANDLE.z,
+      shadow: 1024, seeR: 5.5,
+    });
+    S.candle.shadow.bias = -0.0028;
+    // 地面烛火漫射补光（不投阴影，模拟潮湿水磨石地面对围坐者膝头与下摆的微弱暖反射）
+    S.candleBounce = W.light({
+      type: 'point', color: 0xd9742a, intensity: 1.8,
+      distance: 4.6, decay: 1.85,
+      x: 0, y: 0.52, z: 0,
+    });
+    // 高处锈铁栏杆气窗渗入的雨夜冷蓝月光（从侧上方斜掠四根剥落绿墙裙承重立柱正面与远处北墙水池轮廓，地面暗角与两侧走廊依旧死黑）
+    for (const [wx2, wz2, tx2, tz2, inten] of [
+      [-5.8, -0.4, -3.15, -3.25, 15.5],
+      [5.8, -0.4, 3.15, -3.25, 15.5],
+      [0.0, -2.5, -1.6, -8.6, 11.0],
+    ]) {
+      W.light({
+        type: 'spot', color: 0x43608e, intensity: inten, distance: 13.5, angle: 0.62, penumbra: 0.86, decay: 1.45,
+        x: wx2, y: 3.05, z: wz2, target: [tx2, 1.25, tz2],
+      });
+    }
+
+    // 7. 加载 SkeletonUtils 与真实人体基底模型，预采样「抱膝深低头」「僵直垂手低头」「侧瞥」「抬头死盯」四组真实 55 骨坐姿！
+    S.SkeletonUtils = await import('three/addons/utils/SkeletonUtils.js');
+    try {
+      S.donorAloof = await loadVRM(W, MOMO_MODEL_URL, { pbr: true });
+    } catch (e) {
+      S.donorAloof = null;
+    }
+    const makePoseBank = (vrm) => {
+      if (!vrm) return null;
+      const sitLegs = (setB, hipN, hipY0) => {
+        if (hipN) hipN.position.set(0, hipY0 - 0.53, 0);
+        setB('leftUpperLeg', 1.34, 0.14, -0.06);
+        setB('rightUpperLeg', 1.34, -0.14, 0.06);
+        setB('leftLowerLeg', -1.56, 0, 0);
+        setB('rightLowerLeg', -1.56, 0, 0);
+        setB('leftFoot', 0.18, 0, 0);
+        setB('rightFoot', 0.18, 0, 0);
+      };
+      // 注意：VRM 0.x 归一化骨的腿部前抬与 muto3d 的 sit 一致（muto3d: leftUpperLeg = -1.45, leftLowerLeg = +1.50, spine = +0.16, head = +0.32！）
+      const sitBase = (setB, hipN, hipY0) => {
+        if (hipN) hipN.position.set(0, hipY0 - 0.46, 0);
+        setB('leftUpperLeg', -1.36, 0.10, 0.04);
+        setB('rightUpperLeg', -1.36, -0.10, -0.04);
+        setB('leftLowerLeg', 1.48, 0, 0);
+        setB('rightLowerLeg', 1.48, 0, 0);
+        setB('leftFoot', -0.12, 0, 0);
+        setB('rightFoot', -0.12, 0, 0);
+      };
+      void sitLegs;
+      return {
+        bowed: captureHumanoidRawPose(vrm, (setB, hipN, hipY0) => {
+          sitBase(setB, hipN, hipY0);
+          setB('spine', 0.28, 0, 0);
+          setB('chest', 0.18, 0, 0);
+          setB('leftShoulder', 0, 0, -0.06);
+          setB('rightShoulder', 0, 0, 0.06);
+          // 精确逆运动学解算：双肘自然贴肋下垂，手腕内收掌心朝下平搭在自己双膝上！
+          setB('leftUpperArm', -0.20, -0.20, -1.40);
+          setB('rightUpperArm', -0.20, 0.20, 1.40);
+          setB('leftLowerArm', 0.0, -1.05, -0.30);
+          setB('rightLowerArm', 0.0, 1.05, 0.30);
+          setB('leftHand', 1.05, 0, -0.18);
+          setB('rightHand', 1.05, 0, 0.18);
+          setB('neck', 0.28, 0, 0);
+          setB('head', 0.48, 0, 0); // 深深低头，重力解算后的 3D 发丝自然垂落遮住面孔
+        }),
+        limp: captureHumanoidRawPose(vrm, (setB, hipN, hipY0) => {
+          sitBase(setB, hipN, hipY0);
+          setB('spine', 0.24, 0, -0.03);
+          setB('chest', 0.16, 0, 0);
+          setB('leftUpperArm', -0.16, -0.15, -1.42);
+          setB('rightUpperArm', -0.16, 0.15, 1.42);
+          setB('leftLowerArm', 0.0, -0.92, -0.26);
+          setB('rightLowerArm', 0.0, 0.92, 0.26);
+          setB('leftHand', 1.02, 0, -0.15);
+          setB('rightHand', 1.02, 0, 0.15);
+          setB('neck', 0.30, 0, 0.05);
+          setB('head', 0.50, 0, -0.08);
+        }),
+        halfTurn: captureHumanoidRawPose(vrm, (setB, hipN, hipY0) => {
+          sitBase(setB, hipN, hipY0);
+          setB('spine', 0.20, 0.16, 0);
+          setB('chest', 0.12, 0.14, 0);
+          setB('leftUpperArm', -0.20, -0.20, -1.40);
+          setB('rightUpperArm', -0.20, 0.20, 1.40);
+          setB('leftLowerArm', 0.0, -1.02, -0.28);
+          setB('rightLowerArm', 0.0, 1.02, 0.28);
+          setB('leftHand', 1.05, 0, -0.18);
+          setB('rightHand', 1.05, 0, 0.18);
+          setB('neck', 0.12, 0.28, 0);
+          setB('head', 0.14, 0.36, -0.06);
+        }),
+        lookUp: captureHumanoidRawPose(vrm, (setB, hipN, hipY0) => {
+          sitBase(setB, hipN, hipY0);
+          setB('spine', 0.14, 0, 0);
+          setB('chest', 0.08, 0, 0);
+          setB('leftUpperArm', -0.20, -0.20, -1.40);
+          setB('rightUpperArm', -0.20, 0.20, 1.40);
+          setB('leftLowerArm', 0.0, -1.04, -0.28);
+          setB('rightLowerArm', 0.0, 1.04, 0.28);
+          setB('leftHand', 1.05, 0, -0.18);
+          setB('rightHand', 1.05, 0, 0.18);
+          setB('neck', 0.04, 0, 0);
+          setB('head', 0.06, 0, -0.05);
+        }),
+      };
+    };
+    S.aloofSeatedPoses = makePoseBank(S.donorAloof);
+    S.wraithSeatedPoses = makePoseBank(S.wraith?.vrm);
+    // 复原 S.wraith 默认俯身立姿，准备开局绕圈
+    if (S.wraith) S.wraith.placeFacing(0, -RW, 0, RS);
+    if (S.wraith) { S.wraith.crouched = false; S.wraith.root.visible = false; }
+
+    // 围坐的常驻观众与「在吗」：全部采用真实 55 骨蒙皮 3D 人物
     for (const p of people) {
       if (p.me) continue;
-      const look = LOOK[p.name] || { hairStyle: 'plain', h: 0.94, body: '#2b313b', skin: '#5c5752' };
+      const look = LOOK[p.name] || { hairStyle: 'plain', h: 0.94, body: '#232830', skin: '#4a433d' };
       p.look = look;
       await makeSeated(W, p, look);
     }
-    // 它
-    const kidTex = [];
-    for (const hk of [true, false]) for (const sw of [0, 1, -1]) kidTex.push(W.canvasTex(64, 160, (c, w, h) => drawKid(c, w, h, { swing: sw, hk })));
-    // 正脸那两帧画大一点：回头的时候它离你半米，整张脸占半个屏幕
-    kidTex.push(W.canvasTex(160, 400, (c, w, h) => drawKid(c, w, h, { swing: 0, hk: true, face: true })));
-    kidTex.push(W.canvasTex(160, 400, (c, w, h) => drawKid(c, w, h, { swing: 0, hk: false, face: true })));
-    const kb = await W.billboard({ frames: kidTex, w: 0.5, h: 1.22, x: 0, z: -RW });
-    // 它自己的材质：不要 PS1 的仿射贴图（半米远、仰着看的时候贴图会整个滑到一边，剪影和脸对不上）
-    const km = W.mat({ map: kidTex[0], alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0x303030, affine: 0 });
-    km.emissiveMap = kidTex[0]; km.needsUpdate = true; kb.mesh.material = km;
-    S.kid = { bb: kb, ang: -Math.PI / 2, x: 0, z: -RW, hk: true, walking: false, face: false, phase: 0, dir: 1, vis: true };
-    S.kid.sh = shadowCard(W, kb);
-    // 地上的手绢
-    const clothTex = W.canvasTex(32, 24, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ece6da'; c.strokeStyle = '#9e3229'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(2, 8); c.bezierCurveTo(8, 3, 12, 9, 16, 6); c.bezierCurveTo(21, 3, 26, 3, 30, 7); c.lineTo(28, 17); c.bezierCurveTo(24, 20, 20, 16, 16, 19); c.bezierCurveTo(10, 22, 5, 21, 3, 17); c.closePath(); c.fill(); c.stroke(); });
-    S.cloth = W.plane({ w: 0.3, h: 0.22, x: 0, y: 0.008, z: 0, rotX: -Math.PI / 2, mat: W.mat({ map: clothTex, alphaTest: 0.4, affine: 0.2 }) });
+
+    // 8. 圈外绕圈的「它」：优先直接驱动 3D 白衣女鬼实体在暗处跛行（压暗至逆光剪影亮度，只让烛火勾出破白裙摆与5米长影）；无 VRM 时退回 3D 黑影替身
+    const fallbackWalker = new THREE.Group();
+    if (!S.wraith) {
+      const fbP = { blank: true };
+      build3DSeatedHuman(W, fbP, { hairStyle: 'long', h: 1.15, body: '#12151a' });
+      fbP.tag.remove();
+      fallbackWalker.add(fbP.rig);
+      scene.add(fallbackWalker);
+    }
+    S.kid = {
+      ang: 0.25, x: Math.cos(0.25) * RW, z: Math.sin(0.25) * RW, vx: 0, vz: 0,
+      hk: true, walking: false, face: false, phase: 0, dir: 1, vis: true,
+      bb: {
+        pos: new THREE.Vector3(0, 0, -RW),
+        show: (v) => {
+          if (S.wraith) {
+            if (!S.wraith.crouched) S.wraith.root.visible = !!v;
+          } else {
+            fallbackWalker.visible = !!v;
+          }
+        },
+      },
+    };
+
+    // 掉在地上的旧脏白手绢
+    const clothTex = W.canvasTex(64, 48, (c, w, h) => {
+      c.clearRect(0, 0, w, h); c.fillStyle = '#bfb8a8'; c.strokeStyle = '#6e221c'; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(4, 14); c.bezierCurveTo(16, 6, 24, 16, 32, 11); c.bezierCurveTo(42, 6, 52, 6, 60, 14);
+      c.lineTo(56, 34); c.bezierCurveTo(48, 40, 40, 32, 32, 38); c.bezierCurveTo(20, 44, 10, 42, 6, 34); c.closePath(); c.fill(); c.stroke();
+    });
+    S.cloth = W.plane({ w: 0.30, h: 0.22, x: 0, y: 0.008, z: 0, rotX: -Math.PI / 2, mat: W.mat({ map: clothTex, alphaTest: 0.35, roughness: 0.9 }) });
     S.cloth.visible = false;
-    // 坐着的你（相机）
+
+    // 坐着的你（第一人称相机）
     S.pl = createPlayer(W, { x: 0, z: RS, yaw: 0, eye: EYE_SIT, speed: 0.001, touch: false, bob: 0, turnSpeed: 1.5 });
-    S.pl.locked = true; S.pl.steps = false; S.pl.pitch = -0.12;
-    W.onTick(preTick); W.ticks.unshift(W.ticks.pop());     // 先于玩家控制器：在它摆相机之前改好位置和朝向
+    S.pl.locked = true; S.pl.steps = false; S.pl.pitch = -0.10;
+    W.onTick(preTick); W.ticks.unshift(W.ticks.pop());
     W.onTick(postTick);
     placeSeats();
     seatCam(people.indexOf(me));
     S.W = W;
   }
-  // 只投影子的牌：对着蜡烛，自己不画（colorWrite:false），用剪影的透明度（MeshDistanceMaterial 带 alphaTest）
-  function shadowCard(W, bb) {
-    const geo = new THREE.PlaneGeometry(bb.w, bb.h, 1, 1); geo.translate(0, bb.h / 2, 0);
-    const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true; m.receiveShadow = false;
-    m.customDistanceMaterial = new THREE.MeshDistanceMaterial({ map: bb.frames[0], alphaTest: 0.5, side: THREE.DoubleSide });
-    W.scene.add(m);
-    bb.mesh.castShadow = false;
-    return m;
-  }
+
   async function makeSeated(W, p, look) {
-    const views = p.blank ? ['front', 'back', 'side', 'three'] : ['front', 'back', 'side'];
-    const [tw, th] = p.blank ? [360, 480] : [192, 256];
-    const tx = views.map((view) => W.canvasTex(tw, th, (c, w, h) => drawSeated(c, w, h, Object.assign({ view }, look))));
-    const h = look.h || 0.94;
-    p.h = h;
-    p.bb = await W.billboard({ frames: tx, w: h * 0.75, h, x: 0, z: 0 });
-    // 背光的时候也看得出一点人形；空白的那张脸自己亮一点（灰白的一块，在黑里对着你）
-    const bm = p.bb.mesh.material;
-    bm.emissive = new THREE.Color(p.blank ? 0x4a4a4a : 0x1c1c1c); bm.emissiveMap = tx[0]; bm.needsUpdate = true;
-    p.sh = shadowCard(W, p.bb);
-    p.frame = 0; p.flip = 1;
-    p.tag = el('div', { class: 'hk3-tag' + (p.blank ? ' blank' : ''), text: p.name || '' });
-    W.hud.append(p.tag);
+    buildRealSkinnedSeatedHuman(W, p, look);
   }
   function placeSeats() {
     const n = people.length;
@@ -701,7 +1064,7 @@ export async function play(g) {
   const seatYaw = (a) => Math.atan2(Math.cos(a), Math.sin(a));
   function seatCam(i) {
     const p = people[i], pl = S.pl;
-    pl.teleport(p.x * 1.0, p.z * 1.0, seatYaw(p.ang), -0.12);
+    pl.teleport(p.x * 1.0, p.z * 1.0, seatYaw(p.ang), -0.10);
     pl.eye = EYE_SIT;
     S.seatYaw = seatYaw(p.ang);
   }
@@ -722,9 +1085,8 @@ export async function play(g) {
       w.moving = Math.abs(w.v) > 0.01;
       w.dirS = lerp(w.dirS, w.v ? -Math.sign(w.v) : w.dirS * 0.98, 1 - Math.exp(-dt * 3));
       const x = Math.cos(w.ang) * RP, z = Math.sin(w.ang) * RP;
-      // 看着圈里，稍微偏向你走的方向（往右走就往右看一点）+ 自己拖的
       const yaw = seatYaw(w.ang) - w.dirS * 0.32 + w.drag;
-      pl.pos.set(x, 0, z); pl.yaw = yaw; pl.pitch = -0.4 + w.dragP;
+      pl.pos.set(x, 0, z); pl.yaw = yaw; pl.pitch = -0.36 + w.dragP;
       w.dist += Math.abs(da) * RP;
       if (w.moving) w.bobPh += Math.abs(da) * RP / 0.7 * Math.PI;
       w.bob = lerp(w.bob || 0, w.moving ? 1 : 0, 1 - Math.exp(-dt * 6));
@@ -733,66 +1095,123 @@ export async function play(g) {
       if (w.dist > 0.7) { w.dist = 0; ownStep(); }
     }
   }
-  // ---- 控制器之后：剪影换帧、名牌、蜡烛
+
+  // ---- 控制器之后：更新 3D 围坐人影姿态/呼吸/转头、圈外 3D 女鬼跛行、东走廊坏声控灯微闪、水房滴水实录声效与蜡烛摇曳
   const _v = new THREE.Vector3(), _r = new THREE.Vector3();
-  let flick = 1, flickT = 0, gutter = null;
+  let flick = 1, flickT = 0, gutter = null, nextDrip = 3.2, nextBulb = 5.5, ambTimer = 0;
   function postTick(dt, t) {
     const W = S.W, cam = W.camera;
     cam.updateMatrixWorld();
     _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
     const cx = cam.position.x, cz = cam.position.z;
-    // 蜡烛：慢慢地晃，偶尔一抖
+
+    // 筒子楼环境实录声效与远景黑走廊坏灯闪烁
+    ambTimer += dt;
+    if (ambTimer > nextDrip && !S.out) {
+      nextDrip = ambTimer + 4.4 + Math.random() * 4.2;
+      if (W.sfx && WW.audio?.started) W.sfx('drip', new THREE.Vector3(-4.4, 0.8, -8.3), { gain: -13, rate: 0.85 + Math.random() * 0.25 });
+    }
+    if (S.eastBulb) {
+      if (ambTimer > nextBulb && !S.out) {
+        if (ambTimer > nextBulb + 0.16) { S.eastBulb.intensity = 0; nextBulb = ambTimer + 6.0 + Math.random() * 6.5; }
+        else S.eastBulb.intensity = Math.random() > 0.35 ? 0.36 : 0.04;
+      } else {
+        S.eastBulb.intensity = 0;
+      }
+    }
+
+    // 蜡烛：慢慢晃动，偶尔被走廊穿堂阴风吹得一抖
     flickT -= dt;
-    if (flickT <= 0) { flickT = 0.05 + Math.random() * 0.12; flick = lerp(flick, 0.86 + Math.random() * 0.22, 0.6); if (Math.random() < 0.02) flick = 0.62; }
+    if (flickT <= 0) { flickT = 0.05 + Math.random() * 0.11; flick = lerp(flick, 0.84 + Math.random() * 0.24, 0.6); if (Math.random() < 0.025) flick = 0.56; }
     let gk = 1;
-    if (gutter) { const k = (performance.now() - gutter.t0) / 900; if (k >= 1) gutter = null; else gk = [0.15, 0.9, 0.05, 0.6, 0.1, 0.7, 0.4, 1][Math.floor(k * 8)]; }
+    if (gutter) { const k = (performance.now() - gutter.t0) / 900; if (k >= 1) gutter = null; else gk = [0.12, 0.88, 0.04, 0.56, 0.08, 0.68, 0.38, 1][Math.floor(k * 8)]; }
     const L = LIGHT[lightK];
     S.candle.intensity = S.out ? 0 : L.cand * flick * gk;
+    if (S.candleBounce) S.candleBounce.intensity = S.out ? 0 : (L.cand * 0.17 * flick * gk);
     S.flame.show(!S.out); S.glow.show(!S.out);
-    if (S.out && S.wax.emissive) S.wax.emissive.setHex(0x050403);   // 灭了：蜡也跟着暗下去（只剩一点余温）
-    S.glow.mesh.scale.setScalar(0.85 + flick * 0.18 * gk);
-    S.flame.mesh.scale.set(0.9 + flick * 0.12, 0.8 + flick * 0.3, 1);
-    // 坐着的人
+    if (S.out && S.wax.emissive) S.wax.emissive.setHex(0x030202);
+    S.glow.mesh.scale.setScalar(0.85 + flick * 0.16 * gk);
+    S.flame.mesh.scale.set(0.88 + flick * 0.12, 0.82 + flick * 0.26, 1);
+
+    // 更新每一个 3D 围坐人影（位置、朝向圈心、呼吸起伏、以及第 3 轮齐刷刷转头 / 空白替身死盯玩家）
     const rect = W.canvas.getBoundingClientRect(), hr = W.hud.getBoundingClientRect();
     for (const p of people) {
-      if (p.me || !p.bb) continue;
+      if (p.me || !p.rig) continue;
       let y = 0;
-      if (p.hop) { const k = (g.now() - p.hop) / 840; if (k >= 1) p.hop = 0; else y = Math.abs(Math.sin(k * TAU)) * 0.12; }
-      const lean = p.turned ? 0.07 : 0;
+      if (p.hop) { const k = (g.now() - p.hop) / 840; if (k >= 1) p.hop = 0; else y = Math.abs(Math.sin(k * TAU)) * 0.09; }
+      const lean = p.turned ? 0.06 : 0;
       const tx = cx - p.x, tz = cz - p.z, td = Math.hypot(tx, tz) || 1;
       const px = p.x + tx / td * lean, pz = p.z + tz / td * lean;
-      p.bb.pos.set(px, y, pz);
-      p.sh.position.set(px, y, pz); p.sh.rotation.set(0, Math.atan2(CANDLE.x - px, CANDLE.z - pz), 0);
-      // 朝哪：对着圈心（坐好的）。转过来的 / 空白的那个：一直是正面
-      const fx = -Math.cos(p.ang), fz = -Math.sin(p.ang);
-      const dot = (fx * tx + fz * tz) / td;
-      const sflip = fx * _r.x + fz * _r.z >= 0 ? 1 : -1;
-      let fr = 0;
-      if (p.forceFrame != null) fr = p.forceFrame;
-      else if (p.turned || p.faceMe) fr = 0;
-      else if (dot > 0.3) fr = 0; else if (dot < -0.3) fr = 1; else fr = 2;
-      const flip = fr === 2 || fr === 3 ? sflip : 1;
-      if (fr !== p.frame) { p.frame = fr; p.bb.setFrame(fr); p.bb.mesh.material.emissiveMap = p.bb.frames[fr]; }
-      p.bb.mesh.scale.x = flip;
-      // 名牌：头顶上
-      _v.set(px, y + p.h + 0.1, pz).project(cam);
+      p.rig.position.set(px, y, pz);
+
+      const baseYaw = Math.atan2(CANDLE.x - px, CANDLE.z - pz); // 默认面朝圈心蜡烛
+      const camYaw = Math.atan2(cx - px, cz - pz);
+      let bodyYaw = baseYaw;
+      let neckYaw = 0;
+      let neckPitch = 0.62; // 默认深深低头，整张脸埋进逆光阴影
+
+      if (p.turned || p.faceMe) {
+        // 第 3 轮齐刷刷转向你、或空白替身一直把脸对着你！
+        bodyYaw = camYaw;
+        neckPitch = 0.14;
+      } else if (p.forceFrame === 2) {
+        // 坐在你旁边侧着脸
+        bodyYaw = baseYaw;
+        neckYaw = 0.22;
+        neckPitch = 0.44;
+      } else if (p.forceFrame === 3) {
+        // 脖子咯吱先转一半停住
+        bodyYaw = lerp(baseYaw, camYaw, 0.35);
+        neckYaw = adiff(camYaw, bodyYaw) * 0.58;
+        neckPitch = 0.24;
+      }
+
+      p.rig.rotation.y = bodyYaw;
+      if (p.bones && p.poseBank) {
+        let targetPose = p.poseBank[p.poseKey] || p.poseBank.bowed;
+        if (p.turned || p.faceMe) targetPose = p.poseBank.lookUp;
+        else if (p.forceFrame === 3) targetPose = p.poseBank.halfTurn;
+        if (p._appliedPose !== targetPose) {
+          p._appliedPose = targetPose;
+          for (const bName in targetPose.quats) {
+            if (p.bones[bName]) p.bones[bName].quaternion.copy(targetPose.quats[bName]);
+          }
+        }
+        // 真实微弱脊背呼吸起伏（「在吗」与空白替身完全没有呼吸，死一般静止）
+        if (!p.noBreath && p._appliedPose) {
+          const sp = Object.values(p.bones).find((b) => /C_Chest$/i.test(b.name));
+          const baseQ = p._appliedPose.quats[sp?.name];
+          if (sp && baseQ) {
+            const br = Math.sin(t * 1.65 + p.breathSeed) * 0.014;
+            sp.quaternion.copy(baseQ);
+            sp.rotateX(br);
+          }
+        }
+      }
+
+      // 头顶名牌（柔和低调暗灰，绝不刺眼）
+      _v.set(px, y + p.h * 0.92 + 0.10, pz).project(cam);
       const on = _v.z < 1 && Math.abs(_v.x) < 1.05 && Math.abs(_v.y) < 1.05 && !S.tagsOff;
       p.tag.classList.toggle('off', !on);
       if (on) p.tag.style.transform = `translate(${((_v.x + 1) / 2 * rect.width + rect.left - hr.left).toFixed(1)}px,${((1 - _v.y) / 2 * rect.height + rect.top - hr.top).toFixed(1)}px) translate(-50%,-100%)`;
     }
-    // 它
+
+    // 更新圈外绕圈的 3D 实体 K
     const K = S.kid;
     if (K) {
-      K.bb.show(K.vis); K.sh.visible = K.vis;
       K.bb.pos.set(K.x, 0, K.z);
-      K.sh.position.set(K.x, 0, K.z); K.sh.rotation.set(0, Math.atan2(CANDLE.x - K.x, CANDLE.z - K.z), 0);
-      let fr;
-      if (K.face) fr = K.hk ? 6 : 7;
-      else { const ph = K.walking ? Math.floor(K.phase * 2) % 4 : 0; fr = (K.hk ? 0 : 3) + [0, 1, 0, 2][ph]; }
-      if (fr !== K.frame) { K.frame = fr; K.bb.setFrame(fr); const km = K.bb.mesh.material; km.map = km.emissiveMap = K.bb.frames[fr]; K.sh.customDistanceMaterial.map = K.bb.frames[fr]; }
-      const flip = K.face ? 1 : (K.vx * _r.x + K.vz * _r.z) >= 0 ? 1 : -1;
-      if (!K.face && (K.vx || K.vz)) K.flip = flip;
-      K.bb.mesh.scale.x = K.face ? 1 : K.flip || 1;
+      if (S.wraith && !S.wraith.crouched) {
+        S.wraith.root.visible = !!K.vis;
+        if (K.vis) {
+          W.dark(S.wraith.root, K.face ? 0.95 : 0.32); // 圈外绕行时压暗成深渊鬼影，只露裙摆边缘与地面长影
+          S.wraith.root.position.set(K.x, 0, K.z);
+          if (K.face) {
+            S.wraith.root.rotation.y = Math.atan2(cx - K.x, cz - K.z);
+          } else if (Math.hypot(K.vx, K.vz) > 1e-4) {
+            S.wraith.root.rotation.y = Math.atan2(K.vx, K.vz);
+          }
+        }
+      }
     }
     for (const f of frameFns) { try { f(dt); } catch (e) { console.warn(e); } }
     karaokeTick();
@@ -800,16 +1219,15 @@ export async function play(g) {
   const frameFns = new Set();
 
   // ================================================================== 开 3D（不行就 null → 2D）
-  const M = await mount(g, { title: TX.title || '丢手绢', build, minFps: 18, world: { hd: true, fog: 0.15, fogColor: 0x030406, ambient: LIGHT[0].amb, ambientColor: 0x131922, hfov: 78 } });
+  const M = await mount(g, { title: TX.title || '丢手绢', build, minFps: 18, world: { hd: true, fog: 0.105, fogColor: 0x010203, ambient: LIGHT[0].amb, ambientColor: 0x0b101a, hfov: 78 } });
   if (!M) return null;
   const { world: W, P } = M;
   const B = P.body;
   B.style.setProperty('--tb', (phoneish ? 104 : 116) + 'px');
   const ambient = W.scene.children.find((x) => x.isAmbientLight);
-  // lift：屋里的底光和画面增益按亮几档的来（蜡烛本身还是这一档）。第 3 轮你站到圈外，离蜡烛远了，不抬一档就几乎全黑（2026-12-09 试玩）
   function setLight(k, lift = 0) { lightK = clamp(k, 0, LIGHT.length - 1); const L = LIGHT[clamp(lightK - lift, 0, LIGHT.length - 1)]; if (ambient) ambient.intensity = L.amb; W.post.uGain.value = L.gain; }
   setLight(0);
-  G._vr = { W, kind: 'hanky', S, people, walk3, get phase() { return S.phase; }, get target() { return S.target ? S.target.name || '(blank)' : null; } };
+    G._vr = { W, kind: 'hanky', S, people, walk3, get phase() { return S.phase; }, get target() { return S.target ? S.target.name || '(blank)' : null; } };
   g.onEnd(() => { if (G._vr && G._vr.W === W) G._vr.kind = 'hanky:done'; });
   S.phase = 'intro';
   // 走字
@@ -1305,7 +1723,7 @@ export async function play(g) {
   g.check();
 
   // ---- 第 3 轮：你站起来，退到圈外；它坐进你的位子
-  if (S.wraith) { S.wraith.root.visible = false; K.vis = true; }
+  if (S.wraith) { S.wraith.crouched = false; W.dark(S.wraith.root, 0.35); K.vis = true; }
   S.phase = 'r3';
   g.round(3, { caught });
   P.setInfo('第3/3轮');

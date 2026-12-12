@@ -126,6 +126,10 @@ varying vec2 vUv;
 float B2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float B4(vec2 a){ return B2(.5 * a) * .25 + B2(a); }
 float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+vec3 acesFilmic(vec3 x){
+  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
 vec3 toSRGB(vec3 c){ c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main(){
   vec2 uv = vUv;
@@ -133,7 +137,11 @@ void main(){
   vec2 px = floor(uv * uLow);
   vec3 c = uHD > 0.5 ? texture2D(tLow, uv).rgb : texture2D(tLow, (px + .5) / uLow).rgb;
   c *= uGain;
-  { float l = max(max(c.r, c.g), c.b); if (l > 0.58) c *= (0.58 + (l - 0.58) / (1.0 + (l - 0.58) * 1.45)) / l; }
+  if (uHD > 0.5) {
+    c = acesFilmic(c);
+  } else {
+    float l = max(max(c.r, c.g), c.b); if (l > 0.58) c *= (0.58 + (l - 0.58) / (1.0 + (l - 0.58) * 1.45)) / l;
+  }
   c = toSRGB(c);
   float l = dot(c, vec3(.299, .587, .114));
   c = mix(vec3(l), c, uHD > 0.5 ? .90 : .82) * uGrade;
@@ -221,7 +229,7 @@ export function createWorld(o = {}) {
     tLow: { value: rt.texture }, uLow: { value: new THREE.Vector2(320, 240) }, uTime: { value: 0 }, uLevels: { value: isHD ? 255 : 31 }, uDither: { value: isHD ? 0.0 : 1.0 },
     uScan: { value: isHD ? 0.0 : 0.16 }, uNoise: { value: isHD ? 0.014 : 0.035 }, uVig: { value: isHD ? 0.48 : 0.55 }, uFade: { value: 0 }, uGain: { value: 1 }, uAspect: { value: 1.33 }, uShake: { value: 0 },
     uHD: { value: isHD ? 1.0 : 0.0 },
-    uLift: { value: isHD ? new THREE.Vector3(0.005, 0.007, 0.012) : new THREE.Vector3(0.012, 0.016, 0.026) },
+    uLift: { value: o.lift ? new THREE.Vector3(...o.lift) : (isHD ? new THREE.Vector3(0.0, 0.0, 0.0) : new THREE.Vector3(0.012, 0.016, 0.026)) },
     uGrade: { value: isHD ? new THREE.Vector3(0.96, 0.98, 1.03) : new THREE.Vector3(0.9, 0.97, 1.08) },
   };
   const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: postU, vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false }));
@@ -277,8 +285,16 @@ export function createWorld(o = {}) {
     const base = { color: m.color != null ? m.color : 0xffffff, map: m.map || null, side: m.side != null ? m.side : THREE.FrontSide, transparent: !!m.transparent,
       alphaTest: m.alphaTest || 0, opacity: m.opacity != null ? m.opacity : 1, fog: m.fog !== false, depthWrite: m.depthWrite != null ? m.depthWrite : true };
     if (m.unlit) mat = new THREE.MeshBasicMaterial(base);
-    else if (isHD && m.roughness != null) {
-      mat = new THREE.MeshStandardMaterial(Object.assign(base, { roughness: m.roughness, metalness: m.metalness || 0.02, bumpMap: m.bumpMap || null, bumpScale: m.bumpScale || 0.01 }));
+    else if (isHD && (m.roughness != null || m.normalMap || m.roughnessMap)) {
+      mat = new THREE.MeshStandardMaterial(Object.assign(base, {
+        roughness: m.roughness != null ? m.roughness : 0.85,
+        metalness: m.metalness != null ? m.metalness : 0.02,
+        normalMap: m.normalMap || null,
+        normalScale: m.normalScale ? new THREE.Vector2(m.normalScale[0], m.normalScale[1]) : new THREE.Vector2(1, 1),
+        roughnessMap: m.roughnessMap || null,
+        bumpMap: m.bumpMap || null,
+        bumpScale: m.bumpScale || 0.01,
+      }));
       if (m.emissive != null) mat.emissive = new THREE.Color(m.emissive);
       if (m.emissiveMap) mat.emissiveMap = m.emissiveMap;
       if (m.emissiveIntensity != null) mat.emissiveIntensity = m.emissiveIntensity;
@@ -303,7 +319,7 @@ export function createWorld(o = {}) {
       t.minFilter = m.mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
       t.generateMipmaps = !!m.mip;
     }
-    t.colorSpace = THREE.SRGBColorSpace;
+    t.colorSpace = m.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
     if (m.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(m.repeat[0], m.repeat[1]); }
     W.textures.add(t);
     return t;
@@ -328,6 +344,25 @@ export function createWorld(o = {}) {
     const t = prepTex(new THREE.CanvasTexture(cv), m);
     t.userData.aspect = sw / sh;
     return t;
+  };
+  // 加载真实扫描 PBR 贴图组（diff + nor + rough）并构造 MeshStandardMaterial
+  W.pbr = async function (baseName, m = {}) {
+    const rep = m.repeat || null;
+    const norName = m.norName || baseName;
+    const roughName = m.roughName || baseName;
+    const [diff, nor, rough] = await Promise.all([
+      W.tex(`img/games/pbr/${baseName}_diff.jpg`, { repeat: rep, max: m.max || 512 }),
+      m.nor === false ? null : W.tex(`img/games/pbr/${norName}_nor.jpg`, { repeat: rep, linear: true, max: m.max || 512 }),
+      m.rough === false ? null : W.tex(`img/games/pbr/${roughName}_rough.jpg`, { repeat: rep, linear: true, max: m.max || 512 }),
+    ]);
+    return W.mat(Object.assign({
+      map: diff,
+      normalMap: nor,
+      roughnessMap: rough,
+      roughness: m.roughness != null ? m.roughness : 1.0,
+      metalness: m.metalness != null ? m.metalness : 0.03,
+      normalScale: m.normalScale || [0.95, 0.95],
+    }, m));
   };
   // 自己画的贴图（木地板、墙纸……）：draw(ctx, w, h)；返回的贴图有 redraw()
   W.canvasTex = function (w, h, draw, m = {}) {
@@ -403,10 +438,15 @@ export function createWorld(o = {}) {
         else if (side === 's') m = W.box({ x: mid, z: z1 + T / 2, w: len, d: T, y: y0, h: y1 - y0, mat, collide: true, cast: false });
         else if (side === 'w') m = W.box({ x: x0 - T / 2, z: mid, w: T, d: len, y: y0, h: y1 - y0, mat, collide: true, cast: false });
         else m = W.box({ x: x1 + T / 2, z: mid, w: T, d: len, y: y0, h: y1 - y0, mat, collide: true, cast: false });
-        // 贴图按真实尺寸铺（每米 r.texPerM 次）
-        if (mat && mat.map && r.texPerM) {
-          const uv = m.geometry.attributes.uv; const s = side === 'n' || side === 's' ? len : len;
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * s * r.texPerM, (y0 + uv.getY(i) * (y1 - y0)) * r.texPerM);
+        // 贴图按真实尺寸铺（r.dadoUV 为 true 时纵向严格对应整面墙高 0..1 以锁定墙裙高度，横向按米平铺）
+        if (mat && mat.map && (r.texPerM || r.dadoUV)) {
+          const uv = m.geometry.attributes.uv;
+          const sx = r.texPerM || 0.35;
+          for (let i = 0; i < uv.count; i++) {
+            const u = uv.getX(i) * len * sx;
+            const v = r.dadoUV ? (y0 + uv.getY(i) * (y1 - y0)) / h : (y0 + uv.getY(i) * (y1 - y0)) * sx;
+            uv.setXY(i, u, v);
+          }
           uv.needsUpdate = true;
         }
         out.walls.push(m);
@@ -857,6 +897,40 @@ export async function loadVRM(W, url, o = {}) {
   vrm.scene.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; } });
   // MToon 的描边是一层反面外壳：顶点抖动以后它会从头发、脸里一个个黑点戳出来（看着像渲染坏了）。PS1 本来也没描边：关掉
   if (!o.outline) vrm.scene.traverse((m) => { if (m.isMesh) [].concat(m.material).forEach((x) => { if (x && x.isOutline) x.visible = false; }); });
+  if (o.pbr && W.hd) {
+    vrm.scene.traverse((m) => {
+      if (!m.isMesh) return;
+      const convertOne = (oldM) => {
+        if (!oldM || oldM.isOutline || oldM.visible === false) {
+          const hid = new THREE.MeshBasicMaterial({ visible: false });
+          W.disposers.push(() => hid.dispose());
+          return hid;
+        }
+        const nm = String(oldM.name || m.name || '').toLowerCase();
+        const isEye = /eye|iris|highlight/.test(nm) && !/lash|brow|line/.test(nm);
+        const isHair = /hair/.test(nm);
+        const isSkin = /skin|face|body/.test(nm);
+        const rough = isEye ? 0.16 : isHair ? 0.44 : isSkin ? 0.62 : 0.86;
+        const map = oldM.map || oldM.uniforms?.map?.value || null;
+        const col = (oldM.color && oldM.color.clone()) || new THREE.Color(0xffffff);
+        const aTest = oldM.alphaTest || (oldM.transparent ? 0.35 : 0);
+        const std = new THREE.MeshStandardMaterial({
+          name: oldM.name || m.name || '',
+          map,
+          color: col,
+          roughness: rough,
+          metalness: 0.02,
+          transparent: !!oldM.transparent && !aTest,
+          alphaTest: aTest,
+          side: oldM.side != null ? oldM.side : THREE.DoubleSide,
+          depthWrite: oldM.depthWrite !== false,
+        });
+        W.disposers.push(() => std.dispose());
+        return std;
+      };
+      m.material = Array.isArray(m.material) ? m.material.map(convertOne) : convertOne(m.material);
+    });
+  }
   W.ps1ify(vrm.scene);
   W.disposers.push(() => { try { V.VRMUtils.deepDispose(vrm.scene); } catch (e) { /* ignore */ } });
   return vrm;
