@@ -294,6 +294,13 @@
   function applyOutcome(res, contextText = '') {
     if (!res || !res.ok) return res;
 
+    const reqAct = res.motions_v2_plan && res.motions_v2_plan.requested_action
+      ? res.motions_v2_plan.requested_action
+      : null;
+    if (reqAct) {
+      WW.bus?.emit?.('mogents:requested_action', reqAct);
+    }
+
     if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
       try {
         root.motionLab.applyMogentsTurn(
@@ -302,6 +309,13 @@
         );
       } catch (_) { /* fallback to WW.stage */ }
     } else if (WW.stage && res.beat) {
+      if (reqAct && reqAct.learn_first && WW.stage.monitorScreen) {
+        const cv = buildOmenMonitorCanvas('动作参考 · ' + (reqAct.code || ''));
+        if (cv) {
+          WW.stage.monitorScreen(cv);
+          schedule(2400, () => WW.stage.monitorScreen(null));
+        }
+      }
       const b = res.beat;
       if (b.uncanny === 'pen_stop') {
         WW.stage.penRest?.(true, { look: 'camera' });
