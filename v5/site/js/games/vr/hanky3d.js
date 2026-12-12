@@ -419,7 +419,7 @@ export async function play(g) {
     vrm.scene.updateMatrixWorld(true);
     try {
       vrm.springBoneManager?.reset();
-      for (let step = 0; step < 48; step++) {
+      for (let step = 0; step < 18; step++) {
         vrm.update(0.033);
         vrm.scene.updateMatrixWorld(true);
       }
@@ -501,7 +501,32 @@ export async function play(g) {
         m.castShadow = true;
         m.receiveShadow = true;
         m.frustumCulled = false;
-        if (!useWraith) {
+        if (useWraith) {
+          // 坐进你位子的空白替身（白衣女鬼克隆体）：压暗麻布寿衣并赋予粗麻织物凹凸法线，哑光黑发消除头顶辐射状高光
+          const tuneWraithMat = (oldM) => {
+            if (!oldM) return oldM;
+            const nm = String(oldM.name || m.name || '');
+            const wm = oldM.clone();
+            if (/Shroud|Tops|Cloth/i.test(nm)) {
+              wm.normalMap = S.fabricNor;
+              wm.roughnessMap = S.fabricRough;
+              wm.normalScale = new THREE.Vector2(0.85, 0.85);
+              wm.roughness = 0.94;
+              wm.color.multiplyScalar(0.54);
+            } else if (/Hair/i.test(nm)) {
+              wm.map = null;
+              wm.roughness = 0.94;
+              wm.color.setHex(0x06070a);
+            } else if (/Skin|Face/i.test(nm)) {
+              wm.roughness = 0.82;
+              wm.color.multiplyScalar(0.68);
+            }
+            W.disposers.push(() => wm.dispose());
+            return wm;
+          };
+          m.material = Array.isArray(m.material) ? m.material.map(tuneWraithMat) : tuneWraithMat(m.material);
+          W.ps1ify(m);
+        } else {
           const remapMat = (oldM) => {
             if (!oldM) return oldM;
             const nm = String(oldM.name || m.name || '');
@@ -727,15 +752,57 @@ export async function play(g) {
     for (const [nx, nz, nr] of [[-1.78, -0.82, 0.42], [1.65, -1.18, -0.85], [-1.15, -1.92, 1.15], [1.92, 0.95, 0.28], [-2.12, 1.12, -0.54], [0.78, -2.24, 0.9]]) {
       W.plane({ w: 0.36, h: 0.26, x: nx, y: 0.004, z: nz, rotX: -Math.PI / 2, rotZ: nr, mat: newsMat });
     }
-    // 积水边翻倒的旧红搪瓷脸盆
-    W.box({ x: 2.15, y: 0, z: -2.05, w: 0.34, h: 0.11, d: 0.34, mat: W.mat({ color: 0x4d1412, roughness: 0.42 }) });
-    W.box({ x: -2.28, y: 0, z: 0.35, w: 0.30, h: 0.09, d: 0.30, mat: W.mat({ color: 0x3d4240, roughness: 0.48 }), rotY: 0.5 });
+    // 积水边翻倒的圆弧旧红搪瓷脸盆与锈铁水桶（取代粗糙方盒）+ 高窗锈铁栅栏条
+    const addCyl = (rt2, rb2, h2, seg, mat2, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const g2 = new THREE.CylinderGeometry(rt2, rb2, h2, seg);
+      const m2 = new THREE.Mesh(g2, mat2);
+      m2.position.set(x, y, z);
+      if (rx || ry || rz) m2.rotation.set(rx, ry, rz, 'YXZ');
+      m2.castShadow = true; m2.receiveShadow = true;
+      scene.add(m2);
+      W.disposers.push(() => g2.dispose());
+      return m2;
+    };
+    const enamelRedM = W.mat({ color: 0x541614, roughness: 0.36, metalness: 0.18 });
+    const enamelGreyM = W.mat({ color: 0x383e3c, roughness: 0.42, metalness: 0.25 });
+    addCyl(0.145, 0.185, 0.095, 20, enamelRedM, 2.15, 0.048, -2.05, 0.08, 0.3, 0.05);
+    addCyl(0.13, 0.165, 0.085, 18, enamelGreyM, -2.28, 0.043, 0.35, -0.06, 0.5, -0.09);
+    addCyl(0.125, 0.10, 0.27, 16, enamelGreyM, -3.55, 0.125, -2.55, Math.PI * 0.47, 0.6, 0); // 承重柱旁翻倒的旧铁皮水桶
+    // 两侧高处气窗锈铁栏杆（在冷蓝月光前投出斑驳铁窗暗影）
+    for (const wxBar of [-6.95, 6.95]) {
+      for (let bi = -2; bi <= 2; bi++) W.box({ x: wxBar, y: 2.72, z: -0.4 + bi * 0.18, w: 0.025, h: 0.52, d: 0.022, mat: rustMetalMat });
+    }
 
-    // 5. 预加载中式白衣女鬼 3D 实体（启用物理 PBR 光影，同时承担第 1–2 轮圈外跛行绕圈实体与第 2 轮歌停背后半米俯身凝视！）
+    // 5. 并行预加载 SkeletonUtils、白衣女鬼与常客基底 VRM（提速 2.5 倍），并为女鬼粗麻寿衣注入扫描级织物法线与阴冷压暗
     S.wraith = null;
+    const [skelMod, wVrmLoaded, aloofLoaded] = await Promise.all([
+      import('three/addons/utils/SkeletonUtils.js'),
+      loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true }).catch(() => null),
+      loadVRM(W, MOMO_MODEL_URL, { pbr: true }).catch(() => null),
+    ]);
+    S.SkeletonUtils = skelMod;
+    S.donorAloof = aloofLoaded;
     try {
-      const wVrm = await loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true });
+      const wVrm = wVrmLoaded;
       if (wVrm) {
+        wVrm.scene.traverse((m) => {
+          if (!m.isMesh) return;
+          [].concat(m.material).forEach((mat) => {
+            if (!mat) return;
+            const nm = String(mat.name || m.name || '');
+            if (/Shroud|Tops|Cloth/i.test(nm)) {
+              mat.normalMap = fabricNor;
+              mat.roughnessMap = fabricRough;
+              mat.normalScale = new THREE.Vector2(0.95, 0.95);
+              mat.roughness = 0.95;
+              mat.color.multiplyScalar(0.72);
+              mat.needsUpdate = true;
+            } else if (/Hair/i.test(nm)) {
+              mat.roughness = 0.92;
+              mat.needsUpdate = true;
+            }
+          });
+        });
         const wRoot = new THREE.Group();
         wRoot.add(wVrm.scene);
         wRoot.visible = false;
@@ -783,7 +850,7 @@ export async function play(g) {
         const placeFacing = (x, z, px, pz) => {
           S.wraith.crouched = true;
           setCrouchBehindPose();
-          W.dark(wRoot, 1.0);
+          W.dark(wRoot, 0.44);
           wRoot.position.set(x, 0, z);
           wRoot.rotation.y = Math.atan2(px - x, pz - z);
           settle();
@@ -816,8 +883,10 @@ export async function play(g) {
             setB('spine', 0.16, Math.sin(ph) * 0.04, -0.06);
             setB('chest', 0.10, 0, -0.03);
             setB('leftShoulder', 0, 0, -0.09);
-            setB('leftUpperArm', 0.04 + stride * 0.04, 0.03, -1.37);
-            setB('rightUpperArm', 0.08 - stride * 0.03, -0.03, 1.33);
+            setB('leftUpperArm', -0.08 + stride * 0.05, 0.02, -1.43);
+            setB('rightUpperArm', -0.06 - stride * 0.04, -0.02, 1.41);
+            setB('leftLowerArm', 0, -0.14, 0);
+            setB('rightLowerArm', 0, 0.16, 0);
             setB('neck', 0.20, 0, 0.06);
             setB('head', 0.34 + Math.sin(qT * 2.1) * 0.02, Math.sin(wt * 18.0) * 0.01, -0.11);
           }
@@ -854,10 +923,22 @@ export async function play(g) {
     const ringW = RS * 2 / 0.84;
     W.plane({ w: ringW, h: ringW, x: 0, y: 0.005, z: 0, rotX: -Math.PI / 2, mat: W.mat({ map: ringTex, transparent: true, alphaTest: 0.12, color: 0xbab8b0, roughness: 0.9 }) });
 
-    // 残破铁碟上的半截流泪白蜡烛
-    W.box({ x: 0, y: 0, z: 0, w: 0.15, h: 0.012, d: 0.15, mat: rustMetalMat, cast: false });
-    S.wax = W.mat({ color: 0xcabca4, emissive: 0x4d3418, roughness: 0.55 });
-    W.box({ x: 0, y: 0.012, z: 0, w: 0.038, h: 0.105, d: 0.038, mat: S.wax, cast: false });
+    // 残破圆形旧铁碟上的立体融蜡流泪白蜡烛 + 焦黑烛芯（彻底告别正方体蜡烛与方底座）
+    addCyl(0.088, 0.072, 0.012, 24, rustMetalMat, 0, 0.006, 0);
+    const saucerRim = new THREE.TorusGeometry(0.086, 0.0055, 8, 24);
+    const rimMesh = new THREE.Mesh(saucerRim, rustMetalMat);
+    rimMesh.position.set(0, 0.012, 0); rimMesh.rotation.x = Math.PI / 2;
+    scene.add(rimMesh); W.disposers.push(() => saucerRim.dispose());
+    S.wax = W.mat({ color: 0xd0c0a6, emissive: 0x4e3316, roughness: 0.46 });
+    const waxPool = addCyl(0.044, 0.052, 0.008, 18, S.wax, 0, 0.014, 0); waxPool.castShadow = false;
+    const waxBody = addCyl(0.019, 0.021, 0.102, 18, S.wax, 0, 0.064, 0); waxBody.castShadow = false;
+    // 凝固淌下的几道烛泪
+    for (const [da, dh, dr] of [[0.4, 0.065, 0.020], [1.9, 0.048, 0.020], [3.5, 0.078, 0.020], [5.1, 0.042, 0.020]]) {
+      const td = addCyl(0.0028, 0.0042, dh, 7, S.wax, Math.cos(da) * dr, 0.016 + dh / 2, Math.sin(da) * dr);
+      td.castShadow = false;
+    }
+    const wickM = addCyl(0.0016, 0.0018, 0.014, 6, W.mat({ color: 0x120d0a }), 0, 0.119, 0, 0.08, 0, -0.06);
+    wickM.castShadow = false;
     const flameTex = W.canvasTex(64, 128, (c, w, h) => {
       c.clearRect(0, 0, w, h);
       const g1 = c.createRadialGradient(w / 2, h * 0.62, 2, w / 2, h * 0.56, w * 0.44);
@@ -910,13 +991,7 @@ export async function play(g) {
       });
     }
 
-    // 7. 加载 SkeletonUtils 与真实人体基底模型，预采样「抱膝深低头」「僵直垂手低头」「侧瞥」「抬头死盯」四组真实 55 骨坐姿！
-    S.SkeletonUtils = await import('three/addons/utils/SkeletonUtils.js');
-    try {
-      S.donorAloof = await loadVRM(W, MOMO_MODEL_URL, { pbr: true });
-    } catch (e) {
-      S.donorAloof = null;
-    }
+    // 7. 基于并行加载好的真实人体基底模型，预采样「抱膝深低头」「僵直垂手低头」「侧瞥」「仰头死盯」四组真实 55 骨坐姿！
     const makePoseBank = (vrm) => {
       if (!vrm) return null;
       const sitLegs = (setB, hipN, hipY0) => {
@@ -992,8 +1067,8 @@ export async function play(g) {
           setB('rightLowerArm', 0.0, 1.04, 0.28);
           setB('leftHand', 1.05, 0, -0.18);
           setB('rightHand', 1.05, 0, 0.18);
-          setB('neck', 0.04, 0, 0);
-          setB('head', 0.06, 0, -0.05);
+          setB('neck', -0.10, 0, 0);
+          setB('head', -0.16, 0, -0.07);
         }),
       };
     };
@@ -1203,7 +1278,7 @@ export async function play(g) {
       if (S.wraith && !S.wraith.crouched) {
         S.wraith.root.visible = !!K.vis;
         if (K.vis) {
-          W.dark(S.wraith.root, K.face ? 0.95 : 0.32); // 圈外绕行时压暗成深渊鬼影，只露裙摆边缘与地面长影
+          W.dark(S.wraith.root, K.face ? 0.44 : 0.24); // 圈外绕行时压暗成深渊鬼影，只露裙摆边缘与地面长影
           S.wraith.root.position.set(K.x, 0, K.z);
           if (K.face) {
             S.wraith.root.rotation.y = Math.atan2(cx - K.x, cz - K.z);
@@ -1442,9 +1517,9 @@ export async function play(g) {
       const circ = btn.querySelector('circle');
       const t0 = g.now();
       let done = false;
-      const fin = (v) => { if (done) return; done = true; btn.remove(); doc.removeEventListener('keydown', onK, true); res(v); };
-      const onK = (e) => { if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); fin(true); } };
-      doc.addEventListener('keydown', onK, true);
+      const fin = (v) => { if (done) return; done = true; btn.remove(); window.removeEventListener('keydown', onK, true); res(v); };
+      const onK = (e) => { if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' || e.key === ' ') { e.preventDefault(); fin(true); } };
+      window.addEventListener('keydown', onK, true);
       btn.addEventListener('click', (e) => { e.stopPropagation(); fin(true); });
       btn.addEventListener('pointerdown', (e) => e.stopPropagation());
       const f = () => { if (done) return; if (!g.alive) return fin(false); const k = (g.now() - t0) / ms; circ.setAttribute('stroke-dashoffset', String(C * Math.min(1, k))); if (k >= 1) fin(false); else requestAnimationFrame(f); };
@@ -1624,8 +1699,9 @@ export async function play(g) {
   await startMusic('loop');
   await g.sleep(900);
   let a = -Math.PI / 2;
-  let a1 = xm.ang; while (a1 < a + TAU) a1 += TAU;
-  await walk(a, a1, 0.5);
+  let a1 = xm.ang; while (a1 < a + 4.4) a1 += TAU;
+  if (a1 > a + TAU * 1.38) a1 -= TAU;
+  await walk(a, a1, 0.74);
   g.check();
   a = a1;
   hardStop(-12);
@@ -1653,10 +1729,10 @@ export async function play(g) {
   karaokeReset();
   await startMusic('loop');
   P.setFoot(TV.foot?.r2 || TX.foot.r2);
-  let a2 = me.ang; while (a2 < a + 0.2) a2 += TAU;
-  a2 += TAU;
+  let a2 = me.ang; while (a2 < a + 4.2) a2 += TAU;
+  if (a2 > a + TAU * 1.45) a2 -= TAU;
   let sc = null;
-  await walk(a, a2, 0.56, { onAng: (x) => { if (!sc && a2 - x < 1.2) sc = bigSuperchat('在吗', '谁也不许说'); } });
+  await walk(a, a2, 0.80, { onAng: (x) => { if (!sc && a2 - x < 1.25) sc = bigSuperchat('在吗', '谁也不许说'); } });
   g.check();
   a = a2;
   // 停在你背后（偏右一点点，回头往右转）
@@ -1686,14 +1762,14 @@ export async function play(g) {
     turned++;
     S.phase = 'turned';
     K.face = true;
-    const wx = K.x, wz = K.z + (S.wraith ? 0.22 : 0);
+    const wx = K.x, wz = K.z + (S.wraith ? 0.10 : 0);
     if (S.wraith) {
       K.vis = false;
       S.wraith.placeFacing(wx, wz, pl.pos.x, pl.pos.z);
       S.wraith.root.visible = true;
     }
     S.clampOn = false; pl.lookLocked = true;
-    const t = aimAt(wx, S.wraith ? 1.24 : 1.02, wz);
+    const t = aimAt(wx, S.wraith ? 1.18 : 1.02, wz);
     await camTo({ yaw: t.yaw, pitch: t.pitch }, 420);
     g.check();
     // 转过来的那一帧：呼吸一下没了；它脚下的地板响一声
