@@ -22,17 +22,18 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const now = () => performance.now();
 const isTouch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
-// ---------------------------------------------------------------- 房间（米；-z 是窗户那面墙）
-const ROOM = { x0: -1.7, x1: 1.7, z0: -2.3, z1: 2.3, h: 2.55 };
-const WIN = { a0: -1.45, a1: -0.25, y0: 0.9, y1: 2.05 };
-const DOOR = { a0: 0.55, a1: 1.4, y1: 2.05 };
-const START = { x: 0.95, z: 1.78, yaw: 0.18 };
-const HER0 = { x: -0.82, z: -1.72 };             // 窗前（第 1–3 轮她面朝窗户数）
-const DESK = { x0: 0.05, x1: 1.62, z0: -2.3, z1: -1.7, top: 0.75 };
-const CHAIR = { x: 0.72, z: -1.32 };
-const BED = { x0: -1.7, x1: -0.82, z0: -0.95, z1: 1.15 };
-const AT_DESK = { x: 1.18, z: -1.2 };            // 第 3 轮以后你站的地方：她桌子跟前
-const CORNER = { x: -1.4, z: 2.0 };              // 角落里面朝墙的那个人（房主本人）
+// ---------------------------------------------------------------- 房间（米；-z 是窗户那面墙，+z 为进门幽黑玄关）
+// 精确标定三轮步程：门口玄关起点到窗前她全长 5.52 米（净可走 5.0 米），潜行步速 0.92 m/s，完整走满三轮才抵达她对面！
+const ROOM = { x0: -1.92, x1: 1.92, z0: -2.65, z1: 3.55, h: 2.62 };
+const WIN = { a0: -1.55, a1: -0.25, y0: 0.90, y1: 2.08 };
+const DOOR = { a0: 0.58, a1: 1.46, y1: 2.08 };
+const START = { x: 1.06, z: 3.12, yaw: 0.24 };
+const HER0 = { x: -0.86, z: -2.06 };             // 窗前（第 1–3 轮她面朝窗户数）
+const DESK = { x0: 0.08, x1: 1.78, z0: -2.65, z1: -1.98, top: 0.75 };
+const CHAIR = { x: 0.80, z: -1.56 };
+const BED = { x0: -1.92, x1: -0.96, z0: -0.92, z1: 1.32 };
+const AT_DESK = { x: 1.24, z: -1.42 };           // 第 3 轮以后你站的地方：她桌子跟前
+const CORNER = { x: -1.56, z: 3.16 };            // 玄关暗角面朝墙的那个人
 
 // ---------------------------------------------------------------- 贴图（自己画的，都很小）
 function noiseFill(c, w, h, base, amt, seed = 1) {
@@ -95,19 +96,45 @@ const TEX = {
 const GLASS_FS = `
 uniform sampler2D tOut; uniform float uTime, uFlash, uFig; varying vec2 vUv;
 float h1(float n){ return fract(sin(n * 91.345) * 47453.11); }
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float rainStreak(vec2 uv, float scale, float speedK, float seed){
+  vec2 st = vec2(uv.x * scale, uv.y * (scale * 0.22));
+  float id = floor(st.x);
+  float fx = fract(st.x) - 0.5;
+  float rnd = h1(id * 17.3 + seed);
+  if (rnd < 0.36) return 0.0;
+  float sp = (0.12 + rnd * 0.28) * speedK;
+  float t = fract(uv.y * 0.85 + uTime * sp + rnd * 6.7);
+  float wobble = sin(uv.y * 28.0 + rnd * 20.0) * 0.11;
+  float d = abs(fx - wobble);
+  float head = smoothstep(0.085, 0.01, d) * smoothstep(0.0, 0.025, t) * (1.0 - smoothstep(0.025, 0.075, t));
+  float trail = smoothstep(0.038, 0.005, d) * smoothstep(0.02, 0.34, t) * (1.0 - smoothstep(0.18, 0.44, t)) * 0.55;
+  return head + trail;
+}
+float microBeads(vec2 uv, float scale){
+  vec2 g = uv * vec2(scale, scale * 0.85);
+  vec2 id = floor(g), f = fract(g) - 0.5;
+  float r = h2(id);
+  if (r < 0.72) return 0.0;
+  vec2 off = (vec2(r, fract(r * 31.7)) - 0.5) * 0.45;
+  float rad = 0.08 + fract(r * 13.1) * 0.12;
+  return smoothstep(rad, rad * 0.25, length(f - off));
+}
 void main(){
   vec2 uv = vUv;
-  float cols = 34.0, col = floor(uv.x * cols), fx = fract(uv.x * cols);
-  float sp = .05 + h1(col) * .16, ph = h1(col + 7.1);
-  float y = fract(uv.y + uTime * sp + ph);
-  float drop = smoothstep(.06, 0., abs(fx - .5) - .12) * smoothstep(.0, .03, y) * (1. - smoothstep(.03, .22 + ph * .2, y));
-  float bead = step(.86, h1(floor(uv.x * 60.) * 13. + floor(uv.y * 40.)));
-  vec2 duv = uv + vec2((drop + bead * .5) * .012, drop * .02);
-  vec3 c = texture2D(tOut, duv).rgb;
-  c *= .55 + .45 * (1. - uv.y * .4);
-  c += vec3(.10, .12, .16) * (drop * .7 + bead * .25);
-  c += vec3(.55, .62, .78) * uFlash * (.6 + .4 * uv.y);
-  gl_FragColor = vec4(c, 1.);
+  float r1 = rainStreak(uv, 58.0, 1.0, 1.7);
+  float r2 = rainStreak(uv + vec2(0.013, 0.07), 96.0, 0.72, 9.3) * 0.7;
+  float bd = microBeads(uv, 128.0) * 0.45 + microBeads(uv + 0.31, 210.0) * 0.25;
+  float wet = r1 + r2 + bd;
+  vec2 refr = vec2((r1 - r2) * 0.016, wet * 0.022);
+  vec3 c = texture2D(tOut, clamp(uv + refr, 0.002, 0.998)).rgb;
+  // 压成阴冷深邃的雨夜底色，四周玻璃起一层微冷雾气凝露
+  c *= vec3(0.32, 0.38, 0.50) * (0.58 + 0.42 * (1.0 - uv.y * 0.45));
+  float edgeMist = smoothstep(0.42, 0.02, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+  c = mix(c, vec3(0.07, 0.095, 0.135), edgeMist * 0.38);
+  c += vec3(0.12, 0.16, 0.23) * (r1 * 0.75 + r2 * 0.55 + bd * 0.32);
+  c += vec3(0.50, 0.58, 0.76) * uFlash * (0.55 + 0.45 * uv.y);
+  gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
 const GLASS_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -157,14 +184,32 @@ function makeHer(W, vrm) {
     const tilt = o.tilt || 0, down = o.down || 0;
     if (name === 'over') {
       const a = (o.deg || 168) * Math.PI / 180 * (o.side || 1);
-      nb('neck').quaternion.copy(E(0, a * 0.45, 0)); nb('head').quaternion.copy(E(-0.05, a * 0.55, tilt));
+      if (nb('leftShoulder')) nb('leftShoulder').quaternion.copy(E(0, 0, -0.13));
+      if (nb('spine')) nb('spine').quaternion.copy(E(0.05, -0.06 * (o.side || 1), -0.05));
+      nb('leftUpperArm').quaternion.copy(E(0.04, 0, -1.31));
+      nb('rightUpperArm').quaternion.copy(E(-0.03, 0, 1.25));
+      nb('leftHand').quaternion.copy(E(0, 0, -0.22));
+      nb('neck').quaternion.copy(E(0.04, a * 0.44, (tilt || -0.14) * 0.35));
+      nb('head').quaternion.copy(E(-0.06, a * 0.56, (tilt || -0.14) * 0.75));
     } else if (name === 'sit') {
-      nb('hips').position.y = hipY0 - 0.36;
+      nb('hips').position.y = hipY0 - 0.38;
       nb('leftUpperLeg').quaternion.copy(E(-1.45, 0, 0.04)); nb('rightUpperLeg').quaternion.copy(E(-1.45, 0, -0.04));
       nb('leftLowerLeg').quaternion.copy(E(1.5, 0, 0)); nb('rightLowerLeg').quaternion.copy(E(1.5, 0, 0));
-      nb('spine').quaternion.copy(E(0.16, 0, 0)); nb('neck').quaternion.copy(E(0.12, 0, 0)); nb('head').quaternion.copy(E(0.32, -0.08, 0));
-      nb('rightUpperArm').quaternion.copy(E(-0.75, 0, 0.92)); nb('rightLowerArm').quaternion.copy(E(0, 1.2, 0));
-      nb('leftUpperArm').quaternion.copy(E(-0.7, 0, -0.95)); nb('leftLowerArm').quaternion.copy(E(0, -1.25, 0));
+      nb('spine').quaternion.copy(E(0.22, 0, 0)); nb('neck').quaternion.copy(E(0.16, 0, 0)); nb('head').quaternion.copy(E(0.34, -0.06, 0));
+      // 双肘自然下垂前探，手掌旋前朝下压在草稿纸上握笔写字（消除手掌侧翻悬空）
+      nb('rightUpperArm').quaternion.copy(E(-0.52, 0.16, 1.18)); nb('rightLowerArm').quaternion.copy(E(0, 1.16, 0.22));
+      nb('leftUpperArm').quaternion.copy(E(-0.48, -0.14, -1.20)); nb('leftLowerArm').quaternion.copy(E(0, -1.12, -0.20));
+      if (nb('rightHand')) nb('rightHand').quaternion.copy(E(0.95, -0.12, 0.18));
+      if (nb('leftHand')) nb('leftHand').quaternion.copy(E(1.02, 0.10, -0.15));
+      for (const fb of ['Index', 'Middle', 'Ring', 'Little']) {
+        const rP = nb('right' + fb + 'Proximal'), rI = nb('right' + fb + 'Intermediate');
+        const lP = nb('left' + fb + 'Proximal'), lI = nb('left' + fb + 'Intermediate');
+        const angR = (fb === 'Index' || fb === 'Middle') ? 0.45 : 0.78;
+        if (rP) rP.quaternion.copy(E(0, 0, angR));
+        if (rI) rI.quaternion.copy(E(0, 0, angR * 0.9));
+        if (lP) lP.quaternion.copy(E(0, 0, -0.32));
+        if (lI) lI.quaternion.copy(E(0, 0, -0.35));
+      }
     } else {
       if (nb('leftShoulder')) nb('leftShoulder').quaternion.copy(E(0, 0, -0.055));
       if (nb('spine')) nb('spine').quaternion.copy(E(0.035, 0, -0.02));
@@ -205,7 +250,7 @@ function makeHer(W, vrm) {
   W.onTick((dt) => {
     if (her.pose === 'sit') {   // 写字：右手前臂来回一点点
       her.writeT += dt;
-      nb('rightLowerArm').quaternion.copy(E(Math.sin(her.writeT * 7.3) * 0.04, 1.2 + Math.sin(her.writeT * 3.1) * 0.05, 0));
+      nb('rightLowerArm').quaternion.copy(E(Math.sin(her.writeT * 7.3) * 0.03, 1.16 + Math.sin(her.writeT * 3.1) * 0.045, 0.22));
     }
     vrm.update(her.frozen ? 0 : dt);
   });
@@ -232,89 +277,165 @@ async function build(W, S) {
     holes: [{ wall: 'n', a0: WIN.a0, a1: WIN.a1, y0: WIN.y0, y1: WIN.y1 }, { wall: 's', a0: DOOR.a0, a1: DOOR.a1, y0: 0, y1: DOOR.y1 }],
   }));
   // 踢脚线
-  for (const [x, z, w, d] of [[0, ROOM.z0 + 0.01, 3.4, 0.02], [0, ROOM.z1 - 0.01, 3.4, 0.02], [ROOM.x0 + 0.01, 0, 0.02, 4.6], [ROOM.x1 - 0.01, 0, 0.02, 4.6]]) W.box({ x, z, w, d, y: 0, h: 0.08, color: 0x5a4e44, cast: false });
+  const roomW = ROOM.x1 - ROOM.x0, roomD = ROOM.z1 - ROOM.z0, roomMidZ = (ROOM.z0 + ROOM.z1) / 2;
+  for (const [x, z, w, d] of [[0, ROOM.z0 + 0.01, roomW, 0.025], [0, ROOM.z1 - 0.01, roomW, 0.025], [ROOM.x0 + 0.01, roomMidZ, 0.025, roomD], [ROOM.x1 - 0.01, roomMidZ, 0.025, roomD]]) {
+    W.box({ x, z, w, d, y: 0, h: 0.085, color: 0x443930, cast: false });
+  }
+  const addMesh = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = W.scene) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz, 'YXZ');
+    m.castShadow = true; m.receiveShadow = true;
+    parent.add(m);
+    W.disposers.push(() => geo.dispose());
+    return m;
+  };
+  const darkMetalM = W.mat({ color: 0x1b1e24, roughness: 0.42, metalness: 0.65 });
+  const brushedSteelM = W.mat({ color: 0x7b828c, roughness: 0.34, metalness: 0.78 });
+  const ceramicM = W.mat({ color: 0xd8d2c6, roughness: 0.28, metalness: 0.04 });
 
-  // ---- 窗：窗框、窗台、外面的夜（直播房间那张画里窗外那一块），玻璃上淌雨；左边一大片窗帘
+  // ---- 窗：精细双扇木塑窗框、金属锁扣、积水内窗台、外面的雨夜与立体波浪褶皱布帘
   const outT = await W.tex('img/room/room_night.jpg', { crop: [24, 20, 530, 430], max: 640 });
   S.glassU = { tOut: { value: outT }, uTime: { value: 0 }, uFlash: { value: 0 }, uFig: { value: 0 } };
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(WIN.a1 - WIN.a0, WIN.y1 - WIN.y0), new THREE.ShaderMaterial({ uniforms: S.glassU, vertexShader: GLASS_VS, fragmentShader: GLASS_FS, fog: false }));
   glass.position.set((WIN.a0 + WIN.a1) / 2, (WIN.y0 + WIN.y1) / 2, ROOM.z0 - 0.09); W.scene.add(glass);
   W.onTick((dt) => { S.glassU.uTime.value += dt; });
-  const frameM = W.mat({ color: 0xd8d8d2 });
-  const wx = (WIN.a0 + WIN.a1) / 2, ww = WIN.a1 - WIN.a0;
-  W.box({ x: wx, z: ROOM.z0 - 0.06, w: ww, d: 0.05, y: WIN.y1 - 0.04, h: 0.04, mat: frameM });
-  W.box({ x: wx, z: ROOM.z0 - 0.06, w: 0.04, d: 0.05, y: WIN.y0, h: WIN.y1 - WIN.y0, mat: frameM });
-  W.box({ x: wx, z: ROOM.z0 + 0.04, w: ww + 0.12, d: 0.16, y: WIN.y0 - 0.04, h: 0.04, mat: frameM });     // 窗台
-  W.box({ x: -0.2, z: ROOM.z0 + 0.05, w: 3.0, d: 0.03, y: 2.38, h: 0.03, color: 0x8a8a86, cast: false });  // 窗帘杆
-  const curtM = W.mat({ map: curtT, color: 0x9aa89c, side: THREE.DoubleSide });
-  W.box({ x: -1.5, z: ROOM.z0 + 0.12, w: 0.36, d: 0.14, y: 0.06, h: 2.32, mat: curtM, collide: true, name: 'curtainL' });
-  S.curtainR = W.box({ x: -0.12, z: ROOM.z0 + 0.12, w: 0.26, d: 0.12, y: 0.06, h: 2.32, mat: curtM, name: 'curtainR' });
+  const frameM = W.mat({ color: 0x9c9c95, roughness: 0.55 });
+  const wx = (WIN.a0 + WIN.a1) / 2, ww = WIN.a1 - WIN.a0, wh = WIN.y1 - WIN.y0;
+  W.box({ x: wx, z: ROOM.z0 - 0.055, w: ww + 0.06, d: 0.055, y: WIN.y1 - 0.035, h: 0.04, mat: frameM });
+  W.box({ x: wx, z: ROOM.z0 - 0.055, w: ww + 0.06, d: 0.055, y: WIN.y0, h: 0.035, mat: frameM });
+  for (const fx of [WIN.a0 + 0.02, wx, WIN.a1 - 0.02]) W.box({ x: fx, z: ROOM.z0 - 0.055, w: 0.038, d: 0.055, y: WIN.y0, h: wh, mat: frameM });
+  W.box({ x: wx + 0.03, z: ROOM.z0 - 0.025, w: 0.018, d: 0.025, y: WIN.y0 + wh * 0.48, h: 0.065, mat: brushedSteelM }); // 窗户月牙锁扣
+  W.box({ x: wx, z: ROOM.z0 + 0.045, w: ww + 0.16, d: 0.17, y: WIN.y0 - 0.04, h: 0.04, mat: W.mat({ color: 0x86867f, roughness: 0.35 }) }); // 微湿反光内窗台
+  // 金属圆杆窗帘架 + 立体波浪竖褶布帘（取代生硬方砖）
+  addMesh(new THREE.CylinderGeometry(0.012, 0.012, 1.82, 10), brushedSteelM, wx - 0.06, 2.38, ROOM.z0 + 0.07, 0, 0, Math.PI / 2);
+  const curtM = W.mat({ map: curtT, color: 0x5c6b61, roughness: 0.92, side: THREE.DoubleSide });
+  const makePleatedCurtain = (xStart, width, folds) => {
+    const cg = new THREE.PlaneGeometry(width, 2.30, folds * 4, 10);
+    const pos = cg.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), py = pos.getY(i);
+      const u = (px / width + 0.5);
+      const wave = Math.sin(u * folds * Math.PI * 2) * 0.042 * (0.75 + 0.25 * (0.5 - py / 2.3));
+      pos.setZ(i, wave);
+    }
+    cg.computeVertexNormals();
+    return addMesh(cg, curtM, xStart, 1.21, ROOM.z0 + 0.105);
+  };
+  makePleatedCurtain(-1.62, 0.44, 5);
+  W.addCollider({ x0: -1.86, x1: -1.38, z0: ROOM.z0, z1: ROOM.z0 + 0.22, y0: 0, y1: 2.36, name: 'curtainL' });
+  S.curtainR = makePleatedCurtain(-0.18, 0.28, 4);
+
   // 窗外的人影（第 3 轮）：玻璃后面一块很暗的人形，糊的（隔着淌雨的玻璃）
   const winFigT = await W.tex('img/room/creep/fig_window_night.png', { max: 512 });
-  S.winFig = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.58), W.mat({ map: winFigT, transparent: true, unlit: true, color: 0x18202c, fog: false, depthWrite: false, affine: 0 }));
-  S.winFig.position.set(wx - 0.18, WIN.y0 + 0.5, ROOM.z0 - 0.075); S.winFig.renderOrder = 2; S.winFig.visible = false; W.scene.add(S.winFig);
-  // 雨夜窗外透入的幽冷街灯/月光（带 1024 软阴影，从背后逆光勾勒窗前她的暗黑剪影，并在地板投出拉长黑影）
+  S.winFig = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.58), W.mat({ map: winFigT, transparent: true, unlit: true, color: 0x151c28, fog: false, depthWrite: false, affine: 0 }));
+  S.winFig.position.set(wx - 0.16, WIN.y0 + 0.5, ROOM.z0 - 0.075); S.winFig.renderOrder = 2; S.winFig.visible = false; W.scene.add(S.winFig);
+  // 雨夜窗外透入的幽冷月光（收窄光束与亮度，只在她肩发边缘勾出一圈冷冽轮廓光，不再把整条腿照得通亮）
   S.winSpot = W.light({
-    type: 'spot', color: 0x4d6b9c, intensity: 3.4, distance: 5.8, angle: 0.88, penumbra: 0.76, decay: 1.55,
-    x: wx, y: 1.72, z: ROOM.z0 - 0.05, target: [-0.45, 0.05, 0.95],
-    shadow: true, mapSize: 1024, shadowBias: -0.0008, seeR: 1.8,
+    type: 'spot', color: 0x466394, intensity: 2.45, distance: 6.8, angle: 0.68, penumbra: 0.85, decay: 1.55,
+    x: wx, y: 1.74, z: ROOM.z0 - 0.05, target: [-0.55, 0.35, 0.85],
+    shadow: 1024, seeR: 5.8,
   });
-  S.winLight = W.light({ type: 'point', color: 0x48628e, intensity: 0.32, distance: 2.2, decay: 1.8, x: wx, y: 1.48, z: ROOM.z0 + 0.28 });
+  S.winLight = W.light({ type: 'point', color: 0x425c86, intensity: 0.26, distance: 2.1, decay: 1.85, x: wx, y: 1.48, z: ROOM.z0 + 0.26, seeR: 2.5 });
 
-  // ---- 书桌、显示器（全屋另一处惨白偏蓝微光源）、台灯（前 3 轮关着）、实拍第 17 题草稿纸、椅子
-  W.box({ x: (DESK.x0 + DESK.x1) / 2, z: (DESK.z0 + DESK.z1) / 2, w: DESK.x1 - DESK.x0, d: DESK.z1 - DESK.z0, y: DESK.top - 0.04, h: 0.04, mat: deskM });
+  // ---- 书桌、聚焦冷光显示器、关节臂圆罩金属台灯、机械键盘鼠标、立体陶瓷杯、圆笔筒与桌下插排线缆
+  const deskCx = (DESK.x0 + DESK.x1) / 2, deskCz = (DESK.z0 + DESK.z1) / 2, deskW = DESK.x1 - DESK.x0, deskD = DESK.z1 - DESK.z0;
+  W.box({ x: deskCx, z: deskCz, w: deskW, d: deskD, y: DESK.top - 0.038, h: 0.038, mat: deskM });
+  W.box({ x: deskCx, z: DESK.z0 + 0.03, w: deskW - 0.08, d: 0.025, y: 0.22, h: 0.48, mat: deskM }); // 书桌后挡板
   W.addCollider({ x0: DESK.x0, x1: DESK.x1, z0: DESK.z0, z1: DESK.z1, y0: 0, y1: DESK.top, name: 'desk', see: false });
-  for (const x of [DESK.x0 + 0.03, DESK.x1 - 0.03]) W.box({ x, z: (DESK.z0 + DESK.z1) / 2, w: 0.04, d: 0.56, y: 0, h: DESK.top - 0.04, mat: deskM });
+  for (const x of [DESK.x0 + 0.035, DESK.x1 - 0.035]) W.box({ x, z: deskCz, w: 0.042, d: deskD - 0.06, y: 0, h: DESK.top - 0.038, mat: deskM });
+  // 右侧桌下抽屉柜与铜拉手
+  W.box({ x: DESK.x1 - 0.22, z: deskCz + 0.01, w: 0.34, d: deskD - 0.08, y: 0.14, h: 0.56, mat: deskM });
+  for (const dy of [0.28, 0.46, 0.61]) W.box({ x: DESK.x1 - 0.22, z: DESK.z1 - 0.025, w: 0.08, d: 0.018, y: dy, h: 0.014, mat: brushedSteelM });
+
   const thumb = await W.image('img/room/room_night.jpg');
   S.monState = { thumb, prog: 0, fig: true };
   S.monT = W.canvasTex(512, 320, (c, w, h) => drawMonitor(c, w, h, S.monState));
-  const mon = { x: 1.0, z: -2.08 };
-  W.box({ x: mon.x, z: mon.z, w: 0.2, d: 0.14, y: DESK.top, h: 0.02, color: 0x121418 });
-  W.box({ x: mon.x, z: mon.z - 0.02, w: 0.05, d: 0.04, y: DESK.top, h: 0.22, color: 0x121418 });
-  W.box({ x: mon.x, z: mon.z + 0.02, w: 0.6, d: 0.04, y: DESK.top + 0.16, h: 0.37, color: 0x0e1014 });
-  S.monScreenMat = W.mat({ map: S.monT, unlit: true, color: 0xb4c8e8 });
-  W.plane({ x: mon.x, y: DESK.top + 0.345, z: mon.z + 0.042, w: 0.56, h: 0.33, mat: S.monScreenMat });
-  // 显示器向暗室投射惨白偏蓝扇形微光（带阴影：把椅背与人影长长投在木地板与床沿上，角落依然死黑）
+  const mon = { x: 1.06, z: -2.40 };
+  addMesh(new THREE.CylinderGeometry(0.10, 0.115, 0.014, 18), darkMetalM, mon.x, DESK.top + 0.007, mon.z);
+  W.box({ x: mon.x, z: mon.z - 0.03, w: 0.042, d: 0.035, y: DESK.top + 0.014, h: 0.21, mat: darkMetalM });
+  W.box({ x: mon.x, z: mon.z + 0.02, w: 0.62, d: 0.032, y: DESK.top + 0.155, h: 0.375, color: 0x0b0d11 });
+  S.monScreenMat = W.mat({ map: S.monT, unlit: true, color: 0xaec5e8 });
+  W.plane({ x: mon.x, y: DESK.top + 0.343, z: mon.z + 0.038, w: 0.585, h: 0.34, mat: S.monScreenMat });
+  // 显示器右下角极小电源白绿指示灯
+  W.box({ x: mon.x + 0.27, z: mon.z + 0.038, w: 0.008, d: 0.004, y: DESK.top + 0.162, h: 0.004, mat: W.mat({ color: 0x6ea8ff, unlit: true }) });
+  // 收窄显示器惨白冷光锥角（angle 0.55，精准照亮桌面、椅背与她半边侧脸，让左墙床底、天花板与玄关彻底沉入死黑）
   S.monSpot = W.light({
-    type: 'spot', color: 0xb4cef6, intensity: 3.2, distance: 4.9, angle: 0.98, penumbra: 0.72, decay: 1.65,
-    x: mon.x, y: DESK.top + 0.35, z: mon.z + 0.07, target: [0.42, 0.48, 0.55],
-    shadow: true, mapSize: 1024, shadowBias: -0.0008, seeR: 2.2,
+    type: 'spot', color: 0xaecaf6, intensity: 3.05, distance: 5.8, angle: 0.56, penumbra: 0.88, decay: 1.62,
+    x: mon.x, y: DESK.top + 0.34, z: mon.z + 0.06, target: [0.58, 0.42, -0.15],
+    shadow: 1024, seeR: 5.8,
   });
-  S.monLight = W.light({ type: 'point', color: 0x9cb8e2, intensity: 0.52, distance: 1.85, decay: 1.85, x: mon.x, y: DESK.top + 0.36, z: mon.z + 0.28, seeR: 1.1 });
-  // 台灯（前 3 轮熄灭，第 4 轮啪地亮起局部小团暖黄光圈，仅照亮书桌一隅，身后房间依然漆黑）
-  W.box({ x: 0.32, z: -2.12, w: 0.16, d: 0.14, y: DESK.top, h: 0.02, color: 0x17181b });
-  W.box({ x: 0.32, z: -2.14, w: 0.025, d: 0.025, y: DESK.top, h: 0.46, color: 0x17181b });
-  S.lampShadeMat = W.mat({ color: 0x222328, emissive: 0x000000, roughness: 0.7 });
-  W.box({ x: 0.4, z: -2.08, w: 0.16, d: 0.12, y: DESK.top + 0.42, h: 0.08, mat: S.lampShadeMat, rotY: 0.4 });
-  S.deskLamp = W.light({ type: 'point', color: 0xffc478, intensity: 0, distance: 2.15, decay: 1.95, x: 0.46, y: DESK.top + 0.36, z: -1.95, seeR: 1.5 });
+  S.monLight = W.light({ type: 'point', color: 0x92b2e0, intensity: 0.44, distance: 1.65, decay: 1.9, x: mon.x, y: DESK.top + 0.32, z: mon.z + 0.24, seeR: 2.2 });
 
-  // 幕后直播机位支架：对准她座位的手机/摄像头支架 + 微亮环形补光圈 + 红色直播指示灯 + 静音桌面麦
-  W.box({ x: 0.66, z: -2.16, w: 0.09, d: 0.09, y: DESK.top, h: 0.015, color: 0x191b1f });
-  W.box({ x: 0.66, z: -2.16, w: 0.018, d: 0.018, y: DESK.top + 0.015, h: 0.44, color: 0x23262c });
-  const ringTex = W.canvasTex(128, 128, (c, w, h) => {
+  // 键盘垫 + 机械键盘 + 无线鼠标
+  W.box({ x: mon.x - 0.02, z: -2.14, w: 0.62, d: 0.24, y: DESK.top + 0.001, h: 0.003, color: 0x15181e });
+  W.box({ x: mon.x - 0.08, z: -2.15, w: 0.36, d: 0.125, y: DESK.top + 0.004, h: 0.016, mat: darkMetalM, rotY: 0.03 });
+  for (let kr = 0; kr < 4; kr++) W.box({ x: mon.x - 0.08, z: -2.185 + kr * 0.024, w: 0.33, d: 0.017, y: DESK.top + 0.020, h: 0.006, color: 0x262a33, rotY: 0.03 });
+  addMesh(new THREE.SphereGeometry(0.032, 12, 8).scale(0.85, 0.55, 1.35), darkMetalM, mon.x + 0.19, DESK.top + 0.012, -2.14);
+
+  // 桌下墙根黑插线板（黑暗中一粒微弱暗红电源开关点，极具真实出租屋质感）与垂落电源黑线
+  W.box({ x: 0.62, z: -2.50, w: 0.22, d: 0.065, y: 0.0, h: 0.028, color: 0x1a1c20 });
+  W.box({ x: 0.53, z: -2.49, w: 0.012, d: 0.012, y: 0.028, h: 0.004, mat: W.mat({ color: 0xb82820, unlit: true }) });
+  addMesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.76, 6), darkMetalM, 0.68, 0.38, -2.54, 0.12, 0, -0.18);
+  addMesh(new THREE.CylinderGeometry(0.004, 0.004, 0.78, 6), darkMetalM, 0.96, 0.38, -2.53, -0.08, 0, 0.22);
+
+  // 精细双连杆圆罩建筑师台灯（前 3 轮熄灭，第 4 轮啪地亮起 2.15m 局部小团暖黄光圈）
+  addMesh(new THREE.CylinderGeometry(0.075, 0.082, 0.018, 18), darkMetalM, 0.28, DESK.top + 0.009, -2.44);
+  addMesh(new THREE.CylinderGeometry(0.009, 0.009, 0.28, 8), darkMetalM, 0.30, DESK.top + 0.14, -2.42, 0.18, 0, -0.22);
+  addMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 8), darkMetalM, 0.38, DESK.top + 0.35, -2.33, 0.42, 0, -0.45);
+  S.lampShadeMat = W.mat({ color: 0x20232a, emissive: 0x000000, roughness: 0.48, metalness: 0.45, side: THREE.DoubleSide });
+  addMesh(new THREE.ConeGeometry(0.078, 0.115, 18, 1, true), S.lampShadeMat, 0.46, DESK.top + 0.40, -2.23, 0.46, 0.25, -0.36);
+  S.deskLamp = W.light({ type: 'point', color: 0xffc478, intensity: 0, distance: 2.15, decay: 1.95, x: 0.47, y: DESK.top + 0.35, z: -2.20, seeR: 1.8 });
+
+  // 幕后直播机位支架：环形补光架 + 红色待机灯 + 圆柱电容桌面麦（红灯常亮 = 已静音）
+  addMesh(new THREE.CylinderGeometry(0.052, 0.058, 0.014, 14), darkMetalM, 0.70, DESK.top + 0.007, -2.46);
+  addMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.44, 8), darkMetalM, 0.70, DESK.top + 0.23, -2.46);
+  addMesh(new THREE.TorusGeometry(0.088, 0.009, 8, 24), W.mat({ color: 0x627088, emissive: 0x161d29, roughness: 0.4 }), 0.70, DESK.top + 0.48, -2.44);
+  W.box({ x: 0.70, z: -2.435, w: 0.058, d: 0.012, y: DESK.top + 0.43, h: 0.105, color: 0x111419 });
+  W.box({ x: 0.70, z: -2.427, w: 0.008, d: 0.004, y: DESK.top + 0.515, h: 0.008, mat: W.mat({ color: 0xe03c32, unlit: true }) });
+  addMesh(new THREE.CylinderGeometry(0.036, 0.04, 0.012, 14), darkMetalM, 0.84, DESK.top + 0.006, -2.26);
+  addMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 12), darkMetalM, 0.84, DESK.top + 0.08, -2.26, -0.15, 0, 0);
+  W.box({ x: 0.84, z: -2.242, w: 0.008, d: 0.005, y: DESK.top + 0.085, h: 0.008, mat: W.mat({ color: 0xd9473a, unlit: true }) });
+
+  // 习题册、实拍第 17 题草稿本、圆柱金属网格笔筒（插三支斜笔与直尺）、带把陶瓷马克杯（取代旧版方块杯）
+  W.box({ x: 1.54, z: -2.26, w: 0.24, d: 0.18, y: DESK.top, h: 0.045, color: 0x5c5247, rotY: -0.06 });
+  W.box({ x: 1.55, z: -2.26, w: 0.22, d: 0.17, y: DESK.top + 0.045, h: 0.036, color: 0x354456, rotY: 0.05 });
+  W.plane({ x: 0.64, y: DESK.top + 0.004, z: -2.14, w: 0.32, h: 0.23, rotX: -Math.PI / 2, rotZ: 0.07, mat: W.mat({ map: draftPhotoT, color: 0xd8d5cc, roughness: 0.9 }) });
+  W.plane({ x: 0.52, y: DESK.top + 0.003, z: -2.18, w: 0.28, h: 0.20, rotX: -Math.PI / 2, rotZ: -0.14, mat: W.mat({ map: paperT, color: 0xcfcac0, roughness: 0.92 }) });
+  addMesh(new THREE.CylinderGeometry(0.036, 0.033, 0.105, 16, 1, true), W.mat({ color: 0x383e48, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide }), 0.48, DESK.top + 0.053, -2.36);
+  addMesh(new THREE.CylinderGeometry(0.004, 0.004, 0.145, 8), W.mat({ color: 0x26318c }), 0.47, DESK.top + 0.08, -2.36, 0.18, 0, 0.22);
+  addMesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8), W.mat({ color: 0x8c2e28 }), 0.49, DESK.top + 0.078, -2.35, -0.16, 0, -0.19);
+  addMesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.14, 8), W.mat({ color: 0x26318c }), 0.49, DESK.top + 0.005, -2.10, Math.PI / 2, 0.35, 0); // 桌面上那支旧蓝帽圆珠笔
+  addMesh(new THREE.CylinderGeometry(0.038, 0.034, 0.096, 18), ceramicM, 0.22, DESK.top + 0.048, -2.14);
+  addMesh(new THREE.CylinderGeometry(0.033, 0.033, 0.004, 14), W.mat({ color: 0x2b1d14, roughness: 0.2 }), 0.22, DESK.top + 0.088, -2.14); // 杯中冷掉的黑咖啡反光面
+  addMesh(new THREE.TorusGeometry(0.024, 0.0055, 8, 16, Math.PI * 1.15), ceramicM, 0.182, DESK.top + 0.048, -2.14, 0, 0, Math.PI / 2);
+
+  // 北墙高处停在 10:31 的老式圆形石英挂钟（秒针卡在 31 秒原地微颤！）
+  const clockFaceT = W.canvasTex(256, 256, (c, w, h) => {
     c.clearRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(135,152,180,0.26)'; c.lineWidth = 8;
-    c.beginPath(); c.arc(w / 2, h / 2, w * 0.38, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = '#14171c'; c.fillRect(w * 0.38, h * 0.24, w * 0.24, h * 0.52);
-    c.fillStyle = '#e04238'; c.beginPath(); c.arc(w * 0.5, h * 0.31, 4.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#d8d4c8'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.46, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#252830'; c.lineWidth = 8; c.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      c.strokeStyle = '#2c3038'; c.lineWidth = i % 3 === 0 ? 4.5 : 2.2;
+      c.beginPath(); c.moveTo(w / 2 + Math.sin(a) * w * 0.36, h / 2 - Math.cos(a) * h * 0.36);
+      c.lineTo(w / 2 + Math.sin(a) * w * 0.42, h / 2 - Math.cos(a) * h * 0.42); c.stroke();
+    }
+    // 时针与分针死死停在 10:31
+    const drawHand = (ang, len, lw, col) => {
+      c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + Math.sin(ang) * w * len, h / 2 - Math.cos(ang) * h * len); c.stroke();
+    };
+    drawHand(((10 + 31 / 60) / 12) * Math.PI * 2, 0.23, 6, '#1c1f26');
+    drawHand((31 / 60) * Math.PI * 2, 0.34, 4, '#1c1f26');
+    c.fillStyle = '#1c1f26'; c.beginPath(); c.arc(w / 2, h / 2, 6, 0, Math.PI * 2); c.fill();
   });
-  W.plane({ x: 0.66, y: DESK.top + 0.48, z: -2.13, w: 0.20, h: 0.20, mat: W.mat({ map: ringTex, transparent: true, alphaTest: 0.15, unlit: true, side: THREE.DoubleSide }) });
-  // 静音麦克风（红灯常亮 = 已静音）
-  W.box({ x: 0.82, z: -1.94, w: 0.07, d: 0.07, y: DESK.top, h: 0.014, color: 0x1c1e22 });
-  W.box({ x: 0.82, z: -1.94, w: 0.026, d: 0.026, y: DESK.top + 0.014, h: 0.13, color: 0x282b32 });
-  W.box({ x: 0.82, z: -1.925, w: 0.01, d: 0.006, y: DESK.top + 0.09, h: 0.01, mat: W.mat({ color: 0xd9473a, unlit: true }) });
+  addMesh(new THREE.CylinderGeometry(0.135, 0.135, 0.032, 24), darkMetalM, 0.24, 2.02, ROOM.z0 + 0.018, Math.PI / 2, 0, 0);
+  W.plane({ x: 0.24, y: 2.02, z: ROOM.z0 + 0.036, w: 0.25, h: 0.25, mat: W.mat({ map: clockFaceT, transparent: true, alphaTest: 0.2, roughness: 0.45 }) });
+  const secHand = W.box({ x: 0.24, z: ROOM.z0 + 0.039, w: 0.004, d: 0.003, y: 1.93, h: 0.095, mat: W.mat({ color: 0xa82822 }), cast: false });
+  W.onTick((_, t) => { secHand.rotation.z = 0.10 + (Math.floor(t * 2) % 2) * 0.025; });
 
-  // 书、第 17 题草稿本、笔筒与旧圆珠笔、热可可马克杯
-  W.box({ x: 1.42, z: -1.98, w: 0.26, d: 0.2, y: DESK.top, h: 0.06, color: 0x6f6458 });
-  W.box({ x: 1.43, z: -1.98, w: 0.24, d: 0.19, y: DESK.top + 0.06, h: 0.05, color: 0x3d4c5e });
-  W.plane({ x: 0.68, y: DESK.top + 0.004, z: -1.89, w: 0.34, h: 0.25, rotX: -Math.PI / 2, rotZ: 0.07, mat: W.mat({ map: draftPhotoT, color: 0xd8d5cc, roughness: 0.9 }) });
-  W.plane({ x: 0.56, y: DESK.top + 0.003, z: -1.93, w: 0.30, h: 0.22, rotX: -Math.PI / 2, rotZ: -0.14, mat: W.mat({ map: paperT, color: 0xcfcac0, roughness: 0.92 }) });
-  // 笔筒 + 草稿纸旁那支蓝帽旧圆珠笔
-  W.box({ x: 0.46, z: -2.04, w: 0.065, d: 0.065, y: DESK.top, h: 0.105, color: 0x454c56 });
-  W.box({ x: 0.52, z: -1.86, w: 0.14, d: 0.009, y: DESK.top + 0.005, h: 0.009, color: 0x26318c, rotY: 0.35 });
-  W.box({ x: 0.2, z: -1.86, w: 0.08, d: 0.08, y: DESK.top, h: 0.1, color: 0xd9d4c8 });
-
-  // 墙面与屏幕边上的手写便利贴（走近可看清字迹）
+  // 墙面立体木框软木留言板 + 图钉固定照片/试卷 + 手写便利贴 + 书架藏书
   const makeNoteTex = (bg, l1, l2) => W.canvasTex(192, 192, (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(0, 0, w, 16);
@@ -322,86 +443,136 @@ async function build(W, S) {
     c.fillText(l1, 16, 76);
     if (l2) { c.font = '24px "Kaiti SC", KaiTi, serif'; c.fillText(l2, 16, 126); }
   });
-  W.plane({ x: 0.56, y: 1.44, z: ROOM.z0 + 0.016, w: 0.11, h: 0.11, rotZ: -0.06, mat: W.mat({ map: makeNoteTex('#efe29c', '☑ 等你来', '第 17 题') }) });
-  W.plane({ x: 1.32, y: 1.38, z: ROOM.z0 + 0.016, w: 0.11, h: 0.11, rotZ: 0.08, mat: W.mat({ map: makeNoteTex('#e9c9c4', '麦克风关好', '别看门外') }) });
-  // 软木板（直播画里那块）
-  const corkT = await W.tex('img/room/room_night.jpg', { crop: [870, 0, 1320, 120], max: 512 });
-  W.plane({ x: 0.85, y: 1.62, z: ROOM.z0 + 0.012, w: 0.92, h: 0.25, mat: W.mat({ map: corkT, color: 0xc8c8c8 }) });
-  const shelfT = await W.tex('img/room/room_night.jpg', { crop: [1350, 0, 1880, 130], max: 512 });
-  W.box({ x: 1.2, z: ROOM.z0 + 0.12, w: 0.9, d: 0.22, y: 1.92, h: 0.03, color: 0x4a3e36 });
-  W.plane({ x: 1.2, y: 2.06, z: ROOM.z0 + 0.13, w: 0.86, h: 0.22, mat: W.mat({ map: shelfT, color: 0xbcbcbc }) });
-  // 椅子：靠背朝你，搭着一件深色旧外套（轮廓在阴暗里像半个人影）
+  // 带木边框的软木板（取代发黑长条贴图）
+  W.box({ x: 0.96, z: ROOM.z0 + 0.012, w: 0.88, d: 0.018, y: 1.46, h: 0.42, mat: deskM });
+  const corkBoardT = W.canvasTex(256, 128, (c, w, h) => {
+    noiseFill(c, w, h, [118, 92, 66], 22, 41);
+    c.fillStyle = '#dedad0'; c.fillRect(18, 16, 68, 86);
+    c.fillStyle = '#2d3340'; for (let y = 28; y < 90; y += 9) c.fillRect(24, y, 52 - (y % 3) * 8, 2.5);
+    c.fillStyle = '#c8342b'; c.beginPath(); c.arc(52, 20, 4, 0, 7); c.fill();
+    c.fillStyle = '#262b34'; c.fillRect(108, 22, 58, 56);
+    c.fillStyle = '#d2cdc2'; c.fillRect(104, 18, 66, 6);
+    c.fillStyle = '#3b6ea8'; c.beginPath(); c.arc(136, 21, 4, 0, 7); c.fill();
+  });
+  W.plane({ x: 0.96, y: 1.67, z: ROOM.z0 + 0.023, w: 0.83, h: 0.37, mat: W.mat({ map: corkBoardT, roughness: 0.9 }) });
+  W.plane({ x: 0.62, y: 1.56, z: ROOM.z0 + 0.026, w: 0.10, h: 0.10, rotZ: -0.06, mat: W.mat({ map: makeNoteTex('#efe29c', '☑ 等你来', '第 17 题') }) });
+  W.plane({ x: 1.28, y: 1.54, z: ROOM.z0 + 0.026, w: 0.10, h: 0.10, rotZ: 0.08, mat: W.mat({ map: makeNoteTex('#e9c9c4', '麦克风关好', '别看门外') }) });
+  // 上方木搁板与一排参差不齐的旧课本
+  W.box({ x: 1.18, z: ROOM.z0 + 0.11, w: 0.94, d: 0.20, y: 2.02, h: 0.026, mat: deskM });
+  for (let bi = 0; bi < 9; bi++) {
+    const bh = 0.16 + (bi % 3) * 0.025, bw2 = 0.026 + (bi % 2) * 0.008;
+    const cols = [0x3c4a5c, 0x5c3a36, 0x455248, 0x62584a, 0x2d333d];
+    W.box({ x: 0.80 + bi * 0.042, z: ROOM.z0 + 0.10, w: bw2, d: 0.15, y: 2.046, h: bh, color: cols[bi % cols.length], rotY: bi === 8 ? 0.15 : 0 });
+  }
+
+  // 人体工学转椅：五星滚轮底座 + 气压杆 + 曲面靠背 + 搭在椅背垂下的深色旧连帽衫（暗影里极像半个人影）
   const chairM = fabricDarkM;
   S.chair = new THREE.Group(); W.scene.add(S.chair);
-  W.box({ x: 0, z: 0, w: 0.46, d: 0.44, y: 0.44, h: 0.07, mat: chairM, parent: S.chair });
-  W.box({ x: 0, z: 0.21, w: 0.46, d: 0.05, y: 0.5, h: 0.52, mat: chairM, parent: S.chair });
-  W.box({ x: -0.14, z: 0.24, w: 0.24, d: 0.08, y: 0.36, h: 0.62, mat: duvetM, rotY: -0.18, parent: S.chair }); // 搭在椅背垂下的旧外套
-  W.box({ x: 0, z: 0, w: 0.05, d: 0.05, y: 0.08, h: 0.36, color: 0x16181c, parent: S.chair });
-  W.box({ x: 0, z: 0, w: 0.5, d: 0.05, y: 0.04, h: 0.04, color: 0x16181c, parent: S.chair });
-  W.box({ x: 0, z: 0, w: 0.05, d: 0.5, y: 0.04, h: 0.04, color: 0x16181c, parent: S.chair });
-  S.chair.position.set(CHAIR.x, 0, CHAIR.z); S.chair.rotation.y = 0.12;
+  W.box({ x: 0, z: 0, w: 0.45, d: 0.43, y: 0.44, h: 0.065, mat: chairM, parent: S.chair });
+  W.box({ x: 0, z: 0.20, w: 0.43, d: 0.048, y: 0.50, h: 0.50, mat: chairM, parent: S.chair });
+  for (const sgn of [-1, 1]) {
+    W.box({ x: sgn * 0.235, z: 0.02, w: 0.032, d: 0.28, y: 0.61, h: 0.025, mat: darkMetalM, parent: S.chair });
+    W.box({ x: sgn * 0.235, z: 0.04, w: 0.024, d: 0.028, y: 0.46, h: 0.15, mat: darkMetalM, parent: S.chair });
+  }
+  addMesh(new THREE.ConeGeometry(0.16, 0.58, 10), duvetM, -0.11, 0.64, 0.25, 0.12, -0.2, 0.08, S.chair); // 搭在椅背垂下的旧外套褶皱
+  addMesh(new THREE.CylinderGeometry(0.024, 0.028, 0.36, 10), darkMetalM, 0, 0.26, 0, 0, 0, 0, S.chair);
+  for (let leg = 0; leg < 5; leg++) {
+    const la = (leg / 5) * Math.PI * 2;
+    addMesh(new THREE.BoxGeometry(0.032, 0.026, 0.26), darkMetalM, Math.sin(la) * 0.12, 0.07, Math.cos(la) * 0.12, 0, la, 0, S.chair);
+    addMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 8), darkMetalM, Math.sin(la) * 0.23, 0.024, Math.cos(la) * 0.23, 0, la, Math.PI / 2, S.chair);
+  }
+  S.chair.position.set(CHAIR.x, 0, CHAIR.z); S.chair.rotation.y = 0.16;
   S.chairCol = W.addCollider({ x0: CHAIR.x - 0.26, x1: CHAIR.x + 0.26, z0: CHAIR.z - 0.25, z1: CHAIR.z + 0.27, y0: 0, y1: 1.02, name: 'chair' });
 
-  // ---- 床（左墙：悬空床腿，床底留出死黑空隙，被褥凌乱拱起）
+  // ---- 床（左墙：悬空床腿留出 24cm 死黑床底深渊，曲面褶皱被褥 + 微陷枕头 + 床边一正一歪的拖鞋）
   const bx = (BED.x0 + BED.x1) / 2, bz = (BED.z0 + BED.z1) / 2, bw = BED.x1 - BED.x0, bd = BED.z1 - BED.z0;
   W.addCollider({ x0: BED.x0, x1: BED.x1, z0: BED.z0, z1: BED.z1, y0: 0, y1: 0.56, name: 'bed' });
   for (const [lx, lz] of [[BED.x0 + 0.05, BED.z0 + 0.06], [BED.x1 - 0.05, BED.z0 + 0.06], [BED.x0 + 0.05, BED.z1 - 0.06], [BED.x1 - 0.05, BED.z1 - 0.06]]) {
     W.box({ x: lx, z: lz, w: 0.06, d: 0.06, y: 0, h: 0.24, mat: deskM });
   }
-  W.box({ x: bx, z: bz, w: bw, d: bd, y: 0.24, h: 0.08, mat: deskM });
-  W.box({ x: bx, z: bz, w: bw - 0.04, d: bd - 0.04, y: 0.32, h: 0.13, mat: W.mat({ map: sheetT, color: 0x7b808a, roughness: 0.9 }) });
-  // 凌乱拱起的被团
-  W.box({ x: bx + 0.03, z: bz + 0.22, w: bw - 0.04, d: bd - 0.62, y: 0.45, h: 0.09, mat: duvetM, rotY: 0.04 });
-  W.box({ x: bx - 0.05, z: bz + 0.05, w: 0.46, d: 0.58, y: 0.49, h: 0.07, mat: duvetM, rotY: -0.22 });
-  W.box({ x: bx - 0.04, z: BED.z0 + 0.24, w: 0.56, d: 0.30, y: 0.45, h: 0.10, mat: W.mat({ map: sheetT, color: 0x8e929c, roughness: 0.88 }), rotY: 0.09 });
-  W.box({ x: bx, z: BED.z0 - 0.03, w: bw, d: 0.05, y: 0, h: 0.85, mat: deskM });
+  W.box({ x: bx, z: bz, w: bw, d: bd, y: 0.24, h: 0.075, mat: deskM });
+  W.box({ x: bx, z: bz, w: bw - 0.03, d: bd - 0.03, y: 0.315, h: 0.135, mat: W.mat({ map: sheetT, color: 0x6f7580, roughness: 0.92 }) });
+  // 曲面起伏褶皱棉被网格（告别生硬方块被子）
+  const quiltGeo = new THREE.PlaneGeometry(bw + 0.04, bd * 0.72, 14, 18);
+  quiltGeo.rotateX(-Math.PI / 2);
+  const qp = quiltGeo.attributes.position;
+  for (let i = 0; i < qp.count; i++) {
+    const qx = qp.getX(i), qz = qp.getZ(i);
+    const edgeDrop = Math.max(0, (Math.abs(qx) / (bw * 0.52) - 0.72)) * -0.18;
+    const lump = Math.sin(qx * 5.2 + qz * 2.8) * 0.028 + Math.cos(qz * 4.1 - qx * 3.0) * 0.022 + Math.exp(-((qx + 0.04) ** 2 + (qz - 0.08) ** 2) * 5.0) * 0.075;
+    qp.setY(i, edgeDrop + lump);
+  }
+  quiltGeo.computeVertexNormals();
+  addMesh(quiltGeo, duvetM, bx + 0.01, 0.465, bz + 0.22);
+  // 微陷椭圆软枕头与床头木栏板
+  addMesh(new THREE.SphereGeometry(0.24, 14, 10).scale(1.15, 0.32, 0.68), W.mat({ map: sheetT, color: 0x868b96, roughness: 0.9 }), bx - 0.02, 0.47, BED.z0 + 0.25, 0, 0.07, 0);
+  W.box({ x: bx, z: BED.z0 - 0.025, w: bw, d: 0.045, y: 0, h: 0.88, mat: deskM });
+  // 床边拖鞋（一只齐整，另一只斜踢进死黑床底半截！）
+  W.box({ x: BED.x1 + 0.12, z: 0.18, w: 0.095, d: 0.23, y: 0, h: 0.032, color: 0x2b313d, rotY: 0.08, cast: false });
+  W.box({ x: BED.x1 - 0.04, z: 0.42, w: 0.095, d: 0.23, y: 0, h: 0.032, color: 0x2b313d, rotY: -0.62, cast: false });
 
-  // 地板散落的揉皱草稿纸团与书桌旁废纸篓
-  W.box({ x: 0.12, z: -1.58, w: 0.21, d: 0.21, y: 0, h: 0.25, color: 0x1c2026 });
-  for (const [px, pz, s] of [[0.28, -1.48, 0.042], [0.02, -1.36, 0.036], [0.46, -1.62, 0.038], [-0.24, -1.52, 0.034]]) {
-    W.box({ x: px, z: pz, w: s, d: s, y: 0, h: s * 0.85, color: 0x8e8c84, rotY: px * 7 });
+  // 圆柱铁丝废纸篓 + 多面揉皱草稿纸团
+  addMesh(new THREE.CylinderGeometry(0.115, 0.09, 0.26, 14, 1, true), W.mat({ color: 0x1e222a, roughness: 0.6, side: THREE.DoubleSide }), 0.14, 0.13, -1.82);
+  for (const [px, pz, s] of [[0.28, -1.72, 0.028], [0.04, -1.60, 0.024], [0.46, -1.84, 0.026], [-0.20, -1.74, 0.022]]) {
+    addMesh(new THREE.DodecahedronGeometry(s, 0), W.mat({ color: 0x8d8b82, roughness: 0.95 }), px, s * 0.82, pz, px * 3, pz * 5, 0.4);
   }
 
-  // ---- 衣柜（右墙：柜门没关严，留出一道 8cm 死黑门缝；眼角余光扫过时门缝深处有微弱反光，正眼看去瞬间熄灭）
-  const wx0 = ROOM.x1 - 0.28;
-  W.addCollider({ x0: ROOM.x1 - 0.58, x1: ROOM.x1, z0: -0.72, z1: 0.42, y0: 0, y1: 1.95, name: 'wardrobe' });
-  W.box({ x: wx0, z: -0.70, w: 0.56, d: 0.04, y: 0, h: 1.95, mat: deskM });
-  W.box({ x: wx0, z: 0.40, w: 0.56, d: 0.04, y: 0, h: 1.95, mat: deskM });
-  W.box({ x: wx0, z: -0.15, w: 0.56, d: 1.14, y: 1.91, h: 0.04, mat: deskM });
-  W.box({ x: ROOM.x1 - 0.03, z: -0.15, w: 0.05, d: 1.10, y: 0, h: 1.92, mat: W.mat({ color: 0x030406, roughness: 0.98 }) }); // 柜内死黑背板
-  // 左扇门紧闭，右扇门虚掩外撇 11°，露出中间 8cm 幽黑门缝
-  W.box({ x: ROOM.x1 - 0.55, z: -0.43, w: 0.035, d: 0.50, y: 0.03, h: 1.88, mat: deskM });
-  W.box({ x: ROOM.x1 - 0.585, z: 0.14, w: 0.035, d: 0.48, y: 0.03, h: 1.88, mat: deskM, rotY: -0.19 });
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0x9ab0cc, transparent: true, opacity: 0.0 });
+  // ---- 衣柜（右墙中段：柜门虚掩留出 8cm 死黑门缝 + 金属竖拉手；眼角余光扫过时门缝深处微弱反光，正眼看去瞬间死黑）
+  const wx0 = ROOM.x1 - 0.29;
+  W.addCollider({ x0: ROOM.x1 - 0.60, x1: ROOM.x1, z0: -0.58, z1: 0.64, y0: 0, y1: 2.02, name: 'wardrobe' });
+  W.box({ x: wx0, z: -0.56, w: 0.58, d: 0.04, y: 0, h: 2.02, mat: deskM });
+  W.box({ x: wx0, z: 0.62, w: 0.58, d: 0.04, y: 0, h: 2.02, mat: deskM });
+  W.box({ x: wx0, z: 0.03, w: 0.58, d: 1.22, y: 1.98, h: 0.04, mat: deskM });
+  W.box({ x: ROOM.x1 - 0.03, z: 0.03, w: 0.05, d: 1.18, y: 0, h: 1.99, mat: W.mat({ color: 0x020305, roughness: 0.99 }) });
+  W.box({ x: ROOM.x1 - 0.57, z: -0.27, w: 0.035, d: 0.54, y: 0.03, h: 1.94, mat: deskM });
+  W.box({ x: ROOM.x1 - 0.59, z: -0.05, w: 0.014, d: 0.016, y: 0.92, h: 0.16, mat: brushedSteelM });
+  W.box({ x: ROOM.x1 - 0.605, z: 0.34, w: 0.035, d: 0.52, y: 0.03, h: 1.94, mat: deskM, rotY: -0.19 });
+  W.box({ x: ROOM.x1 - 0.575, z: 0.11, w: 0.014, d: 0.016, y: 0.92, h: 0.16, mat: brushedSteelM });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xa2b8d6, transparent: true, opacity: 0.0 });
   const g1 = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 6, 6), glintMat);
   const g2 = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 6, 6), glintMat);
-  g1.position.set(ROOM.x1 - 0.42, 1.44, -0.155);
-  g2.position.set(ROOM.x1 - 0.42, 1.44, -0.102);
+  g1.position.set(ROOM.x1 - 0.44, 1.46, 0.015);
+  g2.position.set(ROOM.x1 - 0.44, 1.46, 0.068);
   W.scene.add(g1, g2);
-  S.wardGlint = { mat: glintMat, pos: new THREE.Vector3(ROOM.x1 - 0.44, 1.44, -0.13) };
-  // ---- 门（关着）+ 黄铜猫眼 + 防盗链锁 + 门边接水红塑料盆（与筒子楼空间暗线呼应）
-  const doorCx = (DOOR.a0 + DOOR.a1) / 2;
-  W.box({ x: doorCx, z: ROOM.z1 + 0.03, w: DOOR.a1 - DOOR.a0, d: 0.05, y: 0, h: DOOR.y1, mat: W.mat({ map: doorT, color: 0x9b8d7a, roughness: 0.8 }), collide: true, name: 'door' });
-  W.box({ x: DOOR.a0 + 0.1, z: ROOM.z1 - 0.01, w: 0.12, d: 0.04, y: 1.0, h: 0.03, color: 0xb0b0aa });
-  W.box({ x: doorCx, z: ROOM.z1 + 0.002, w: 0.026, d: 0.015, y: 1.48, h: 0.026, color: 0x8f7a4a }); // 猫眼
-  W.box({ x: DOOR.a0 + 0.08, z: ROOM.z1 - 0.005, w: 0.09, d: 0.025, y: 1.38, h: 0.03, color: 0x6f7378 }); // 防盗锁扣
-  W.box({ x: DOOR.a0 - 0.16, z: ROOM.z1 - 0.005, w: 0.08, d: 0.01, y: 1.3, h: 0.12, color: 0xdcdcd6 });
-  // 门后墙根的红塑料盆与折伞
-  W.box({ x: 1.46, z: 2.02, w: 0.30, d: 0.30, y: 0, h: 0.11, color: 0x8f2422, collide: true, name: 'basin' });
-  W.box({ x: 1.46, z: 2.02, w: 0.25, d: 0.25, y: 0.02, h: 0.095, color: 0x222830 });
-  // ---- 天花板上的灯（不亮）
-  W.box({ x: 0, z: 0, w: 0.5, d: 0.5, y: ROOM.h - 0.06, h: 0.06, color: 0x9a9a96, cast: false });
+  S.wardGlint = { mat: glintMat, pos: new THREE.Vector3(ROOM.x1 - 0.46, 1.46, 0.04) };
 
-  // ---- 角落里那个人：一张照片，面朝墙角站着（立牌，永远朝着你）。只在手电边上看得到；正照过去，角落是空的
+  // ---- 进门死黑玄关区（z: 1.8..3.55）：墙上挂衣钩垂下一件深黑连帽长雨衣（回头或余光一瞥极像门口站着另一个低头黑影！）+ 鞋架与磨砂卫生间暗门
+  W.box({ x: ROOM.x0 + 0.02, z: 2.32, w: 0.03, d: 0.48, y: 1.66, h: 0.07, mat: deskM });
+  const coatDarkM = W.mat({ color: 0x0c0f15, roughness: 0.72 });
+  addMesh(new THREE.ConeGeometry(0.13, 0.28, 10), coatDarkM, ROOM.x0 + 0.13, 1.62, 2.34, 0.15, 0, -0.08); // 垂落的空连帽（像低垂的头颅！）
+  addMesh(new THREE.CylinderGeometry(0.14, 0.21, 1.02, 12), coatDarkM, ROOM.x0 + 0.13, 1.02, 2.34, 0.03, 0, -0.04); // 长雨衣躯干
+  W.addCollider({ x0: ROOM.x0, x1: ROOM.x0 + 0.34, z0: 2.08, z1: 2.58, y0: 0, y1: 1.75, name: 'raincoat', see: false });
+  // 右侧玄关窄木鞋架与磨砂暗玻洗手间紧闭门
+  W.box({ x: ROOM.x1 - 0.18, z: 2.35, w: 0.32, d: 0.72, y: 0, h: 0.48, mat: deskM, collide: true, name: 'shoerack' });
+  W.box({ x: ROOM.x1 - 0.025, z: 1.42, w: 0.045, d: 0.76, y: 0, h: 2.04, mat: W.mat({ map: doorT, color: 0x6a6054, roughness: 0.85 }) });
+  W.box({ x: ROOM.x1 - 0.05, z: 1.42, w: 0.01, d: 0.42, y: 0.96, h: 0.88, mat: W.mat({ color: 0x161d26, roughness: 0.35 }) }); // 洗手间暗黑磨砂玻璃窗格
+
+  // ---- 进户防盗门（关死）+ 黄铜猫眼 + 防盗链锁 + 门边接水红塑料圆盆与湿黑伞
+  const doorCx = (DOOR.a0 + DOOR.a1) / 2;
+  W.box({ x: doorCx, z: ROOM.z1 + 0.03, w: DOOR.a1 - DOOR.a0, d: 0.05, y: 0, h: DOOR.y1, mat: W.mat({ map: doorT, color: 0x8a7d6c, roughness: 0.8 }), collide: true, name: 'door' });
+  W.box({ x: DOOR.a0 + 0.11, z: ROOM.z1 - 0.015, w: 0.13, d: 0.04, y: 1.0, h: 0.028, mat: brushedSteelM });
+  addMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 12), W.mat({ color: 0x8f7a4a, metalness: 0.8, roughness: 0.3 }), doorCx, 1.48, ROOM.z1 - 0.002, Math.PI / 2, 0, 0); // 猫眼
+  W.box({ x: DOOR.a0 + 0.09, z: ROOM.z1 - 0.008, w: 0.10, d: 0.025, y: 1.38, h: 0.03, mat: brushedSteelM });
+  W.box({ x: DOOR.a0 - 0.16, z: ROOM.z1 - 0.006, w: 0.085, d: 0.012, y: 1.28, h: 0.085, color: 0xc8c8c2 }); // 墙面开关盒
+  // 门边红塑料圆脸盆（圆柱盆身+积水反光面）与斜靠墙角的黑长柄雨伞
+  addMesh(new THREE.CylinderGeometry(0.17, 0.135, 0.115, 20), W.mat({ color: 0x7c1f1d, roughness: 0.38 }), 1.62, 0.058, 3.22);
+  addMesh(new THREE.CylinderGeometry(0.15, 0.15, 0.005, 18), W.mat({ color: 0x121822, roughness: 0.12, metalness: 0.25 }), 1.62, 0.092, 3.22);
+  W.addCollider({ x0: 1.42, x1: 1.82, z0: 3.02, z1: 3.42, y0: 0, y1: 0.15, name: 'basin', see: false });
+  addMesh(new THREE.CylinderGeometry(0.022, 0.008, 0.84, 10), coatDarkM, 1.78, 0.42, 3.42, -0.12, 0, 0.10);
+
+  // ---- 天花板熄灭的圆形吸顶灯罩
+  addMesh(new THREE.CylinderGeometry(0.24, 0.22, 0.055, 22), W.mat({ color: 0x7a7c80, roughness: 0.5 }), 0, ROOM.h - 0.028, 0.35);
+
+  // ---- 角落里那个人：面朝玄关死黑墙角站着（余光可见，正眼盯过去瞬间消失伴随老木地板吱呀声）
   const cornerSrc = await G.firstImg(['img/games/vr/corner_a.png']) ? ['img/games/vr/corner_a.png', 'img/games/vr/corner_b.png'] : null;
   if (cornerSrc) {
-    S.corner = await W.billboard({ frames: cornerSrc, h: 1.6, x: CORNER.x, z: CORNER.z, y: 0, max: 192, color: 0xb4b8c0 });
+    S.corner = await W.billboard({ frames: cornerSrc, h: 1.6, x: CORNER.x, z: CORNER.z, y: 0, max: 192, color: 0x9aa2b0 });
     S.corner.show(false);
   }
 
-  // ---- 无手电（保持 intensity: 0 兼容引擎接口，全靠显示器惨白微光与窗外雨夜冷光，暗处死黑）
+  // ---- 无手电（保持 intensity: 0，全靠显示器惨白微光与窗外雨夜冷光，暗处死黑；潜行步速 0.92 m/s 匹配三轮 5.0m 纵深）
   W.flashlight({ intensity: 0, range: 0.1, angle: 0.2, penumbra: 0.5 });
-  W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, stepGain: -11, lookHint: '' });
+  W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, speed: 0.92, stride: 0.52, stepGain: -9, lookHint: '' });
   // ---- 她（启用物理 PBR 光影：消除二次元平面亮白漫反射，让她大半身沉入浓黑剪影）
   const vrm = await loadVRM(W, MOMO_MODEL_URL, { pbr: true });
   S.her = makeHer(W, vrm);
@@ -431,7 +602,7 @@ export async function play(g) {
     if (S.monSpot) {
       let mk = 1.0 + Math.sin(t * 47.0) * 0.018 + Math.sin(t * 11.3) * 0.022;
       if (performance.now() < monStrobeUntil) mk = (Math.sin(t * 95.0) > -0.15) ? 1.85 : 0.08;
-      S.monSpot.intensity = 3.2 * mk;
+      S.monSpot.intensity = 3.05 * mk;
       if (S.monLight) S.monLight.intensity = 0.52 * mk;
     }
     // 窗外雨夜偶尔一道极克制的远方闷雷冷闪（勾勒出窗前死寂站立的剪影）
@@ -442,9 +613,9 @@ export async function play(g) {
     }
     if (S.glassU.uFlash.value > 0.001) {
       S.glassU.uFlash.value *= Math.exp(-dt * 4.8);
-      if (S.winSpot) S.winSpot.intensity = 3.4 + S.glassU.uFlash.value * 5.2;
+      if (S.winSpot) S.winSpot.intensity = 2.45 + S.glassU.uFlash.value * 5.2;
     } else if (S.winSpot) {
-      S.winSpot.intensity = 3.4;
+      S.winSpot.intensity = 2.45;
     }
     // 衣柜 8cm 黑缝里的视线陷阱：只在眼角余光（偏角 22°~48°）极其微弱地反一点冷光，一旦正眼看过去立刻死黑
     if (S.wardGlint) {
@@ -671,12 +842,12 @@ export async function play(g) {
     const cam = W.camera.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(W.camera.getWorldQuaternion(new THREE.Quaternion()));
     const ang = Math.acos(clamp(dir.dot(p.clone().sub(cam).normalize()), -1, 1));
     if (!inFrame) { if (corner.gone) { corner.gone = false; corner.frame = (corner.frame + 1) % 2; c.setFrame(corner.frame); } c.show(true); return; }
-    if (!corner.gone && c.visible && ang < W.torch.angle * 0.5 && herDist() > 0.01) {
+    if (!corner.gone && c.visible && ang < 0.28 && herDist() > 0.01) {
       corner.gone = true; corner.vanish++; c.show(false);
       W.sfx('creak_real', new THREE.Vector3(CORNER.x, 0.05, CORNER.z), { gain: -9 });
       g.detail.cornerVanish = corner.vanish;
     }
-    if (!corner.gone && c.visible && !corner.seen && ang < W.torch.angle * 1.4) { corner.seen = now(); g.detail.cornerSeen = true; }
+    if (!corner.gone && c.visible && !corner.seen && ang < 0.72) { corner.seen = now(); g.detail.cornerSeen = true; }
   });
 
   // ---- 打雷（第 2 轮和第 3 轮中间）：窗外一亮，那一下她的头是朝着你的；亮完又对着窗。雷几乎同时（很近）
@@ -756,7 +927,7 @@ export async function play(g) {
     setPhase('count');
     pl.locked = false;
     W.prompt('她背过身去了', '往她那边走');
-    await g.sleep(n === 3 ? rnd(1200, 2200) : rnd(500, 1600));
+    await g.sleep(n === 3 ? rnd(600, 1050) : rnd(340, 680));
     if (n < 3) {
       const txt = ['一', '一、二', '一、二、三'];
       await sayVO('count', (i) => { if (i < 3) W.prompt(txt[i], '快走', { ms: 0 }); else W.prompt('一、二、三', '', { ms: 0 }); }, 750);
@@ -776,10 +947,10 @@ export async function play(g) {
         W.sfx('creak_real', new THREE.Vector3(her.root.position.x, 1.35, her.root.position.z), { gain: g.safe() ? -12 : -2, rate: 0.78 });
         monStrobeUntil = performance.now() + 340;
         W.prompt('木头人', '', { red: true });
-        // 你死死定住没动的时候，身体却不受控地自己往前挪了半步（脚下清晰一声踩踏 + 地板轻响 + 显示器纸人往前跳一格，不算你违规）
-        await g.sleep(1650);
+        // 你死死定住没动的时候，身体却不受控地自己往前挪了半步（恰好跨进 2 米凝视圈，触发黑暗中真眼缓缓睁开锁定你，不算你违规）
+        await g.sleep(1350);
         if (g.alive && !movedNow) {
-          const f = pl.forward(), toHer = Math.max(0.18, Math.min(0.46, herDist() - 0.72));
+          const f = pl.forward(), toHer = Math.max(0.22, Math.min(0.48, herDist() - 0.78));
           pl.shakeUntil = now() + 190;
           W.sfx('step_real', new THREE.Vector3(pl.pos.x, 0.05, pl.pos.z), { gain: -2, rate: 0.92 });
           W.sfx('creak_real', new THREE.Vector3(pl.pos.x, 0.04, pl.pos.z), { gain: -8, delay: 0.08 });
@@ -787,7 +958,7 @@ export async function play(g) {
           g.later(380, () => { prog = Math.max(prog, progNow()); S.monState.prog = prog; S.monT.redraw(); });
           g.detail.selfStep = true;
         }
-        await g.sleep(3000);
+        await g.sleep(2150);
         try { AU()?.corrupt?.('overturn', { phase: 'end' }); } catch (e) { /* ignore */ }
       }
     } else {
@@ -823,14 +994,14 @@ export async function play(g) {
       W.prompt('', '');
       her.root.position.y = 0;
       her.place(HER0.x, HER0.z); her.set('stand'); her.look(true);
-      pl.teleport(AT_DESK.x, AT_DESK.z); pl.lookAt(1.0, 1.0, -2.08);
+      pl.teleport(AT_DESK.x, AT_DESK.z); pl.lookAt(1.06, 1.05, -2.40);
       her.root.rotation.y = her.face(AT_DESK.x, AT_DESK.z);
       W.render();
     }
     setPhase('idle');
     pl.locked = true;
     if (movedNow) detected();
-    return { acted: d0 - herDist() > 0.22 || n === 3, moved: movedNow };
+    return { acted: (d0 - herDist() > 0.14) || (herDist() < 1.15) || n === 3, moved: movedNow };
   }
 
   // 她等你：轮与轮之间 20 秒没动静，画面跳一下她已经正对着你了；有动静就接着玩，50 秒还没有就算没理
@@ -865,7 +1036,7 @@ export async function play(g) {
   while (played < 3) {
     if (played > 0 && g.idle() > 20000 && !(await waitForYou())) return ignored('play');
     const n = played + 1;
-    if (n === 3 && !g.detail.lightning) { await g.sleep(1400); await lightning(); await g.sleep(2600); }
+    if (n === 3 && !g.detail.lightning) { await g.sleep(900); await lightning(); await g.sleep(1550); }
     if (n === 2) corner.on = true;
     const r = await round(n);
     if (n === 3) { moved[2] = r.moved; played++; break; }
@@ -911,7 +1082,13 @@ export async function play(g) {
 
   // 闭眼：空格 / 手机上一个按钮。闭着眼也算看不见她
   let eyesShut = false;
-  const shut = (on) => { if (eyesShut === on) return; eyesShut = on; W.fade(on ? 0.97 : 0, on ? 120 : 0); eyeBtn?.classList.toggle('is-held', on); };
+  const shut = (on) => {
+    if (eyesShut === on) return;
+    eyesShut = on;
+    W.fade(on ? 0.97 : 0, on ? 120 : 0);
+    eyeBtn?.classList.toggle('is-held', on);
+    if (!on && _phase === 'eyes' && counted) { counted = false; onReveal().catch(() => null); }
+  };
   let eyeBtn = null;
   if (touch) {
     eyeBtn = el('button', { class: 'wwvr-btn', type: 'button', text: '按住 闭眼' });
@@ -923,10 +1100,10 @@ export async function play(g) {
   g.on(document, 'keyup', (e) => { if (e.key === ' ') shut(false); }, true);
   g.onEnd(() => { shut(false); eyeBtn?.remove(); });
 
-  // 她看得见吗（你看不看得见她）
-  const herSeen = () => !eyesShut && W.seen(her.root, { points: her.points(), near: 1.15 }).seen;
-  // 第 k 次她停在离你多远：2.3、1.25、贴在你背后
-  const STOPS = [2.3, 1.25, 0.5];
+  // 无手电暗室下：只要没闭眼、她在视野内且未被家具完全遮挡，转头即立刻捕捉到她逆光剪影（杜绝中央暗区转头不触发 reveal 死锁）
+  const herSeen = () => !eyesShut && W.seen(her.root, { points: her.points(), near: 5.5 }).seen;
+  // 第 k 次她停在离你多远：2.65m、1.35m、0.5m（一步步逼近到贴脸）
+  const STOPS = [2.65, 1.35, 0.5];
   const N_REVEAL = 4;
   let reveal = 0, counting = false, counted = false, cnt = null;
   G._vr.st = () => ({ counting, counted, reveal, shut: eyesShut, seen: herSeen() });
@@ -981,7 +1158,7 @@ export async function play(g) {
       timers.push(g.later(1200, () => {
         if (!counting) return;
         her.root.position.y = 0; her.set('sit'); her.look(false);
-        her.place(CHAIR.x, CHAIR.z - 0.16, Math.PI);
+        her.place(CHAIR.x - 0.08, CHAIR.z - 0.26, Math.PI);
         S.chair.visible = true; W.removeCollider(S.chairCol);
         // 她坐着：挡住你，别让镜头钻进她头里（你正站在那儿就不挡，免得卡住）
         const sc = { x0: CHAIR.x - 0.3, x1: CHAIR.x + 0.3, z0: CHAIR.z - 0.5, z1: CHAIR.z + 0.3, y0: 0, y1: 1.4, name: 'her_sit', see: false }, pp = W.player.pos;
@@ -1021,8 +1198,11 @@ export async function play(g) {
       g.detail.reveals = k + 1; g.detail.big = (g.detail.big || 0) + 1;
       if (k < 2) W.prompt('', '再背过身去 再数一次', { ms: 2600 });
     } else {
-      // 第四次：反预期收束——啪地一声实录机械开关响，书桌暖台灯亮起（仅照亮书桌 2 米小暖圈，身后房间依然漆黑），她安安静静写第 17 题
+      W.prompt('', '');
+      peSwitch(false);
+      // 第四次：反预期收束——啪地一声实录机械开关响，书桌暖台灯亮起（仅照亮书桌 2 米小暖圈，身后房间依然漆黑），镜头自然落向桌前安安静静写第 17 题的她
       A.play(G.asset('audio/sfx/lamp_switch.mp3'), { gain: -4, raw: true }).catch(() => null);
+      { const h = her.head(); pl.lookAt(h.x, h.y - 0.10, h.z, 320); }
       if (S.deskLamp) S.deskLamp.intensity = 2.85;
       if (S.lampShadeMat?.emissive) S.lampShadeMat.emissive.setHex(0x8c5e2b);
       if (S.monSpot) S.monSpot.intensity = 1.6;
