@@ -15,6 +15,7 @@
 .wwg-bx-board{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
 .wwg-bx-board canvas{display:block;max-width:100%;max-height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 24px -12px rgba(0,0,0,.35);touch-action:none;cursor:grab}
 .wwg-bx-board canvas.held{cursor:grabbing}
+.wwg-bx-board canvas.wwg-bx-gl{position:absolute;pointer-events:none;box-shadow:none;background:transparent;z-index:2;cursor:default}
 .wwg-bixian.is-holding .wwg-quit{opacity:.4;pointer-events:none;cursor:default}
 .wwg-bx-side{flex:none;width:280px;display:flex;flex-direction:column;gap:10px;justify-content:center}
 .wwg-bx-chip{display:block;width:100%;min-height:50px;padding:8px 14px;border-radius:10px;border:1px solid var(--line-2,#d3d8de);background:#fff;color:var(--ink,#1f2329);font-size:clamp(18px,1.6vw,21px);font-weight:600;letter-spacing:.04em;text-align:left;cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation}
@@ -63,7 +64,13 @@
     P.body.append(boardWrap, side);
     const c = cv.getContext('2d');
     P.setFoot('请来了，<b>就不能松手</b>');
-    try { await Promise.race([document.fonts?.load?.('40px "WW Hand"') || 0, new Promise((r) => setTimeout(r, 1200))]); } catch (e) { /* ignore */ }
+    let bx3d = null;
+    const want3d = !o.flat && (() => { try { return new URLSearchParams(root.location.search).get('vr') !== '0'; } catch (e) { return true; } })();
+    const p3d = want3d
+      ? import(G.asset('js/games/vr/bixian-hand.js')).then((m) => { if (g.alive) bx3d = m.createBixian3DOverlay(boardWrap, cv); }).catch(() => { bx3d = null; })
+      : Promise.resolve();
+    try { await Promise.race([Promise.all([document.fonts?.load?.('40px "WW Hand"') || 0, p3d]), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { /* ignore */ }
+    g.onEnd(() => { if (bx3d) { bx3d.dispose(); bx3d = null; } });
 
     // ---- 纸（离屏画一次）
     const paper = document.createElement('canvas');
@@ -237,22 +244,36 @@
       // 画
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.drawImage(paper, 0, 0, BW, BH);
-      const px = (pen.x + jx) * BW, py = (pen.y + jy) * BH;
-      drawPen(px, py, pen.ang, holdId != null);
+      const nx = pen.x + jx, ny = pen.y + jy;
+      const px = nx * BW, py = ny * BH;
+      let pullX = 0, pullY = 0;
       // 你的指针和你捏住的那一点之间，一根很淡的线：跟手的时候几乎没有，被它拉开的时候越拉越长
       if (holdPt && holdId != null && !wild.on) {
         const r = cv.getBoundingClientRect(); const qx = holdPt.x - r.left, qy = holdPt.y - r.top;
         const mx = px - grab[0] * BW, my = py - grab[1] * BH, len = Math.hypot(mx - qx, my - qy);
+        pullX = (qx - mx) / Math.max(1, BW);
+        pullY = (qy - my) / Math.max(1, BH);
         if (len > 4) {
           c.save(); c.strokeStyle = `rgba(60,70,90,${Math.min(0.32, 0.12 + len / 600).toFixed(3)})`; c.lineWidth = 1.2; c.setLineDash([4, 5]);
           c.beginPath(); c.moveTo(qx, qy); c.lineTo(mx, my); c.stroke(); c.restore();
         }
       }
+      if (bx3d && bx3d.ready) {
+        bx3d.renderFrame({
+          BW, BH, dpr, fdt, tt,
+          nx, ny, ang: pen.ang,
+          held: holdId != null, auth: spirit.auth,
+          wildOn: wild.on, still: pen.still,
+          pullX, pullY, inkOn
+        });
+      } else {
+        drawPen(px, py, pen.ang, holdId != null);
+      }
       scratch(holdId != null || wild.on ? Math.hypot(pen.vx, pen.vy) : 0);
       raf = requestAnimationFrame(frame);
     }
     let raf = requestAnimationFrame(frame);
-    P.root.__bx = { pen: () => { const r = cv.getBoundingClientRect(), L = Math.min(BW, BH) * 0.42; return [r.left + pen.x * BW + Math.cos(pen.ang) * L * 0.5, r.top + pen.y * BH + Math.sin(pen.ang) * L * 0.5]; }, st: () => ({ started, busy, over, held: holdId != null }), pos: () => [pen.x, pen.y] };   // 测试用
+    P.root.__bx = { pen: () => { const r = cv.getBoundingClientRect(), L = Math.min(BW, BH) * 0.42; return [r.left + pen.x * BW + Math.cos(pen.ang) * L * 0.5, r.top + pen.y * BH + Math.sin(pen.ang) * L * 0.5]; }, st: () => ({ started, busy, over, held: holdId != null, has3d: !!(bx3d && bx3d.ready) }), pos: () => [pen.x, pen.y] };   // 测试用
     g.onEnd(() => cancelAnimationFrame(raf));
     function toBoard(x, y) { const r = cv.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; }
 

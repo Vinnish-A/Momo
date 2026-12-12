@@ -40,6 +40,7 @@ SITE = os.path.abspath(os.environ.get('WW5_SITE') or os.path.join(HERE, '..', 's
 TTS_URL = os.environ.get('WW5_TTS_URL', 'http://127.0.0.1:8971')
 MOTIONS = Path(HERE).parents[1] / 'Motions'
 MOMO_MODEL = MOTIONS / 'site/models/momo-aloof.vrm'
+MOMO_WRAITH_MODEL = MOTIONS / 'site/models/momo-wraith.vrm'
 MOTION_IMAGES = MOTIONS / 'assets/momo-games/img'
 MOTION_IMAGE_DIRS = ('breach', 'eye', 'games', 'phone', 'real', 'room', 'scare', 'scene', 'vol', 'vr')
 MOTION_VIDEOS = MOTIONS / 'assets/momo-games/video'
@@ -680,6 +681,12 @@ if not MOMO_MODEL.is_file() or not all((MOTION_IMAGES / name).is_dir() for name 
 @app.api_route('/models/momo-aloof.vrm', methods=['GET', 'HEAD'])
 async def momo_model():
     return FileResponse(MOMO_MODEL, media_type='model/gltf-binary', headers={'Cache-Control': 'no-cache'})
+
+
+@app.api_route('/models/momo-wraith.vrm', methods=['GET', 'HEAD'])
+async def momo_wraith_model():
+    target = MOMO_WRAITH_MODEL if MOMO_WRAITH_MODEL.is_file() else MOMO_MODEL
+    return FileResponse(target, media_type='model/gltf-binary', headers={'Cache-Control': 'no-cache'})
 
 
 for name in MOTION_IMAGE_DIRS:

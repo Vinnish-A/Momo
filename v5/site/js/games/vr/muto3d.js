@@ -74,7 +74,21 @@ const TEX = {
     c.strokeStyle = 'rgba(50,40,30,.55)'; c.lineWidth = 2;
     c.strokeRect(w * 0.14, h * 0.07, w * 0.72, h * 0.38); c.strokeRect(w * 0.14, h * 0.52, w * 0.72, h * 0.4);
   },
-  paper(c, w, h) { noiseFill(c, w, h, [214, 214, 206], 6, 31); c.fillStyle = 'rgba(60,70,90,.4)'; for (let y = 6; y < h; y += 5) c.fillRect(4, y, w - 8 - (y * 7) % 13, 1); },
+  paper(c, w, h) {
+    noiseFill(c, w, h, [236, 233, 222], 7, 31);
+    c.strokeStyle = 'rgba(105,135,175,.34)'; c.lineWidth = Math.max(1, h / 180);
+    for (let y = h * 0.14; y < h * 0.94; y += h * 0.075) { c.beginPath(); c.moveTo(w * 0.06, y); c.lineTo(w * 0.94, y); c.stroke(); }
+    c.strokeStyle = 'rgba(195,95,95,.38)'; c.beginPath(); c.moveTo(w * 0.12, 0); c.lineTo(w * 0.12, h); c.stroke();
+    c.fillStyle = '#26317a'; c.font = `600 ${Math.round(h * 0.075)}px "Kaiti SC", KaiTi, serif`;
+    c.fillText('17. 解：设 f(x) = ln(1+x) - x', w * 0.15, h * 0.22);
+    c.font = `${Math.round(h * 0.058)}px "Kaiti SC", KaiTi, serif`;
+    c.fillText('lim (n→1031)  ∑ a_k = 0', w * 0.17, h * 0.36);
+    c.fillText('当 x ∈ (0, 1) 时，f\'(x) < 0，单调递减', w * 0.16, h * 0.50);
+    // 右下角淡淡的「正」字计数与小字
+    c.fillStyle = 'rgba(42,48,108,.62)'; c.font = `${Math.round(h * 0.052)}px "Kaiti SC", KaiTi, serif`;
+    c.fillText('正 正 正 正  1030', w * 0.54, h * 0.80);
+    c.fillText('今天也有人来了', w * 0.58, h * 0.90);
+  },
 };
 
 // ---------------------------------------------------------------- 窗户：外面的夜（用直播房间画里窗外那一块）+ 玻璃上的雨
@@ -199,20 +213,20 @@ function makeHer(W, vrm) {
 // ---------------------------------------------------------------- 搭场景
 async function build(W, S) {
   const T = (draw, w, h, rep) => W.canvasTex(w, h, draw, { repeat: rep });
-  const floorT = T(TEX.floor, 64, 64, [3.4 / 1.2, 4.6 / 1.2]);
-  const wallT = T(TEX.wall, 64, 64, [1, 1]);
-  const ceilT = T(TEX.ceil, 32, 32, [3, 4]);
-  const woodT = T(TEX.wood, 32, 32), darkT = T(TEX.dark, 16, 16), duvetT = T(TEX.duvet, 64, 64), sheetT = T(TEX.sheet, 32, 32), curtT = T(TEX.curtain, 64, 64), doorT = T(TEX.door, 32, 64), paperT = T(TEX.paper, 32, 32);
-  const wallM = W.mat({ map: wallT, color: 0xc8c6bc });
+  const floorT = T(TEX.floor, 256, 256, [3.4 / 1.1, 4.6 / 1.1]);
+  const wallT = T(TEX.wall, 256, 256, [1, 1]);
+  const ceilT = T(TEX.ceil, 128, 128, [3, 4]);
+  const woodT = T(TEX.wood, 256, 256), darkT = T(TEX.dark, 64, 64), duvetT = T(TEX.duvet, 256, 256), sheetT = T(TEX.sheet, 128, 128), curtT = T(TEX.curtain, 256, 256), doorT = T(TEX.door, 256, 512), paperT = T(TEX.paper, 512, 360);
+  const wallM = W.mat({ map: wallT, color: 0xcbc8be, roughness: 0.88 });
   W.room(Object.assign({}, ROOM, {
-    wall: wallM, floor: W.mat({ map: floorT, color: 0xb6a898 }), ceil: W.mat({ map: ceilT, color: 0x8c8c88 }), texPerM: 1.1,
+    wall: wallM, floor: W.mat({ map: floorT, color: 0xb8a998, roughness: 0.62 }), ceil: W.mat({ map: ceilT, color: 0x8c8c88, roughness: 0.92 }), texPerM: 1.1,
     holes: [{ wall: 'n', a0: WIN.a0, a1: WIN.a1, y0: WIN.y0, y1: WIN.y1 }, { wall: 's', a0: DOOR.a0, a1: DOOR.a1, y0: 0, y1: DOOR.y1 }],
   }));
   // 踢脚线
   for (const [x, z, w, d] of [[0, ROOM.z0 + 0.01, 3.4, 0.02], [0, ROOM.z1 - 0.01, 3.4, 0.02], [ROOM.x0 + 0.01, 0, 0.02, 4.6], [ROOM.x1 - 0.01, 0, 0.02, 4.6]]) W.box({ x, z, w, d, y: 0, h: 0.08, color: 0x5a4e44, cast: false });
 
   // ---- 窗：窗框、窗台、外面的夜（直播房间那张画里窗外那一块），玻璃上淌雨；左边一大片窗帘
-  const outT = await W.tex('img/room/room_night.jpg', { crop: [24, 20, 530, 430], max: 160 });
+  const outT = await W.tex('img/room/room_night.jpg', { crop: [24, 20, 530, 430], max: 640 });
   S.glassU = { tOut: { value: outT }, uTime: { value: 0 }, uFlash: { value: 0 }, uFig: { value: 0 } };
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(WIN.a1 - WIN.a0, WIN.y1 - WIN.y0), new THREE.ShaderMaterial({ uniforms: S.glassU, vertexShader: GLASS_VS, fragmentShader: GLASS_FS, fog: false }));
   glass.position.set((WIN.a0 + WIN.a1) / 2, (WIN.y0 + WIN.y1) / 2, ROOM.z0 - 0.09); W.scene.add(glass);
@@ -227,7 +241,7 @@ async function build(W, S) {
   W.box({ x: -1.5, z: ROOM.z0 + 0.12, w: 0.36, d: 0.14, y: 0.06, h: 2.32, mat: curtM, collide: true, name: 'curtainL' });
   S.curtainR = W.box({ x: -0.12, z: ROOM.z0 + 0.12, w: 0.26, d: 0.12, y: 0.06, h: 2.32, mat: curtM, name: 'curtainR' });
   // 窗外的人影（第 3 轮）：玻璃后面一块很暗的人形，糊的（隔着淌雨的玻璃）
-  const winFigT = await W.tex('img/room/creep/fig_window_night.png', { max: 128 });
+  const winFigT = await W.tex('img/room/creep/fig_window_night.png', { max: 512 });
   S.winFig = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.58), W.mat({ map: winFigT, transparent: true, unlit: true, color: 0x18202c, fog: false, depthWrite: false, affine: 0 }));
   S.winFig.position.set(wx - 0.18, WIN.y0 + 0.5, ROOM.z0 - 0.075); S.winFig.renderOrder = 2; S.winFig.visible = false; W.scene.add(S.winFig);
   // 窗外很冷的一点光，照到窗前
@@ -240,26 +254,59 @@ async function build(W, S) {
   for (const x of [DESK.x0 + 0.03, DESK.x1 - 0.03]) W.box({ x, z: (DESK.z0 + DESK.z1) / 2, w: 0.04, d: 0.56, y: 0, h: DESK.top - 0.04, mat: deskM });
   const thumb = await W.image('img/room/room_night.jpg');
   S.monState = { thumb, prog: 0, fig: true };
-  S.monT = W.canvasTex(192, 120, (c, w, h) => drawMonitor(c, w, h, S.monState));
+  S.monT = W.canvasTex(512, 320, (c, w, h) => drawMonitor(c, w, h, S.monState));
   const mon = { x: 1.0, z: -2.08 };
   W.box({ x: mon.x, z: mon.z, w: 0.2, d: 0.14, y: DESK.top, h: 0.02, color: 0x1a1c20 });
   W.box({ x: mon.x, z: mon.z - 0.02, w: 0.05, d: 0.04, y: DESK.top, h: 0.22, color: 0x1a1c20 });
   W.box({ x: mon.x, z: mon.z + 0.02, w: 0.6, d: 0.04, y: DESK.top + 0.16, h: 0.37, color: 0x15171b });
   W.plane({ x: mon.x, y: DESK.top + 0.345, z: mon.z + 0.042, w: 0.56, h: 0.33, mat: W.mat({ map: S.monT, unlit: true, color: 0xa9b3c2, affine: 0.3 }) });
   S.monLight = W.light({ type: 'point', color: 0x9fb4d4, intensity: 1.5, distance: 3.4, decay: 1.6, x: mon.x, y: DESK.top + 0.4, z: mon.z + 0.45, seeR: 1.0 });
-  // 台灯（关着的）
+  // 台灯（前 3 轮关着，第 4 轮她坐回桌前写作业时亮起暖光）
   W.box({ x: 0.32, z: -2.12, w: 0.16, d: 0.14, y: DESK.top, h: 0.02, color: 0x1e1f22 });
   W.box({ x: 0.32, z: -2.14, w: 0.025, d: 0.025, y: DESK.top, h: 0.46, color: 0x1e1f22 });
-  W.box({ x: 0.4, z: -2.08, w: 0.16, d: 0.12, y: DESK.top + 0.42, h: 0.08, color: 0x232428, rotY: 0.4 });
-  // 书、本子、杯子
+  S.lampShadeMat = W.mat({ color: 0x2a2b30, emissive: 0x000000 });
+  W.box({ x: 0.4, z: -2.08, w: 0.16, d: 0.12, y: DESK.top + 0.42, h: 0.08, mat: S.lampShadeMat, rotY: 0.4 });
+  S.deskLamp = W.light({ type: 'point', color: 0xffcf94, intensity: 0, distance: 3.2, decay: 1.5, x: 0.44, y: DESK.top + 0.36, z: -1.98, seeR: 1.6 });
+
+  // 幕后直播机位支架：对准她座位的手机/摄像头支架 + 微亮环形补光圈 + 红色直播指示灯 + 静音桌面麦
+  W.box({ x: 0.66, z: -2.16, w: 0.09, d: 0.09, y: DESK.top, h: 0.015, color: 0x191b1f });
+  W.box({ x: 0.66, z: -2.16, w: 0.018, d: 0.018, y: DESK.top + 0.015, h: 0.44, color: 0x23262c });
+  const ringTex = W.canvasTex(128, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(225,232,245,0.85)'; c.lineWidth = 10;
+    c.beginPath(); c.arc(w / 2, h / 2, w * 0.38, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#14171c'; c.fillRect(w * 0.38, h * 0.24, w * 0.24, h * 0.52);
+    c.fillStyle = '#e04238'; c.beginPath(); c.arc(w * 0.5, h * 0.31, 4.5, 0, Math.PI * 2); c.fill();
+  });
+  W.plane({ x: 0.66, y: DESK.top + 0.48, z: -2.13, w: 0.20, h: 0.20, mat: W.mat({ map: ringTex, transparent: true, alphaTest: 0.15, unlit: true, side: THREE.DoubleSide }) });
+  // 静音麦克风（红灯常亮 = 已静音）
+  W.box({ x: 0.82, z: -1.94, w: 0.07, d: 0.07, y: DESK.top, h: 0.014, color: 0x1c1e22 });
+  W.box({ x: 0.82, z: -1.94, w: 0.026, d: 0.026, y: DESK.top + 0.014, h: 0.13, color: 0x282b32 });
+  W.box({ x: 0.82, z: -1.925, w: 0.01, d: 0.006, y: DESK.top + 0.09, h: 0.01, mat: W.mat({ color: 0xd9473a, unlit: true }) });
+
+  // 书、第 17 题草稿本、笔筒与旧圆珠笔、热可可马克杯
   W.box({ x: 1.42, z: -1.98, w: 0.26, d: 0.2, y: DESK.top, h: 0.06, color: 0x6f6458 });
   W.box({ x: 1.43, z: -1.98, w: 0.24, d: 0.19, y: DESK.top + 0.06, h: 0.05, color: 0x3d4c5e });
-  W.plane({ x: 0.66, y: DESK.top + 0.004, z: -1.9, w: 0.36, h: 0.25, rotX: -Math.PI / 2, rotZ: 0.12, mat: W.mat({ map: paperT, color: 0xd6d6d0 }) });
+  W.plane({ x: 0.66, y: DESK.top + 0.004, z: -1.89, w: 0.38, h: 0.27, rotX: -Math.PI / 2, rotZ: 0.08, mat: W.mat({ map: paperT, color: 0xe2dfd6 }) });
+  // 笔筒 + 草稿纸旁那支蓝帽旧圆珠笔
+  W.box({ x: 0.46, z: -2.04, w: 0.065, d: 0.065, y: DESK.top, h: 0.105, color: 0x454c56 });
+  W.box({ x: 0.52, z: -1.86, w: 0.14, d: 0.009, y: DESK.top + 0.005, h: 0.009, color: 0x26318c, rotY: 0.35 });
   W.box({ x: 0.2, z: -1.86, w: 0.08, d: 0.08, y: DESK.top, h: 0.1, color: 0xd9d4c8 });
+
+  // 墙面与屏幕边上的手写便利贴（走近可看清字迹）
+  const makeNoteTex = (bg, l1, l2) => W.canvasTex(192, 192, (c, w, h) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(0, 0, w, 16);
+    c.fillStyle = '#252b38'; c.font = '600 28px "Kaiti SC", KaiTi, serif';
+    c.fillText(l1, 16, 76);
+    if (l2) { c.font = '24px "Kaiti SC", KaiTi, serif'; c.fillText(l2, 16, 126); }
+  });
+  W.plane({ x: 0.56, y: 1.44, z: ROOM.z0 + 0.016, w: 0.11, h: 0.11, rotZ: -0.06, mat: W.mat({ map: makeNoteTex('#efe29c', '☑ 等你来', '第 17 题') }) });
+  W.plane({ x: 1.32, y: 1.38, z: ROOM.z0 + 0.016, w: 0.11, h: 0.11, rotZ: 0.08, mat: W.mat({ map: makeNoteTex('#e9c9c4', '麦克风关好', '别看门外') }) });
   // 软木板（直播画里那块）
-  const corkT = await W.tex('img/room/room_night.jpg', { crop: [870, 0, 1320, 120], max: 128 });
+  const corkT = await W.tex('img/room/room_night.jpg', { crop: [870, 0, 1320, 120], max: 512 });
   W.plane({ x: 0.85, y: 1.62, z: ROOM.z0 + 0.012, w: 0.92, h: 0.25, mat: W.mat({ map: corkT, color: 0xc8c8c8 }) });
-  const shelfT = await W.tex('img/room/room_night.jpg', { crop: [1350, 0, 1880, 130], max: 128 });
+  const shelfT = await W.tex('img/room/room_night.jpg', { crop: [1350, 0, 1880, 130], max: 512 });
   W.box({ x: 1.2, z: ROOM.z0 + 0.12, w: 0.9, d: 0.22, y: 1.92, h: 0.03, color: 0x4a3e36 });
   W.plane({ x: 1.2, y: 2.06, z: ROOM.z0 + 0.13, w: 0.86, h: 0.22, mat: W.mat({ map: shelfT, color: 0xbcbcbc }) });
   // 椅子：靠背朝你
@@ -286,10 +333,16 @@ async function build(W, S) {
   W.box({ x: ROOM.x1 - 0.565, z: -0.15, w: 0.01, d: 0.01, y: 0.2, h: 1.55, color: 0x3a3028 });
   W.box({ x: ROOM.x1 - 0.575, z: -0.22, w: 0.02, d: 0.02, y: 0.95, h: 0.18, color: 0x9c9c98 });
   W.box({ x: ROOM.x1 - 0.575, z: -0.08, w: 0.02, d: 0.02, y: 0.95, h: 0.18, color: 0x9c9c98 });
-  // ---- 门（关着）+ 门把手 + 开关
-  W.box({ x: (DOOR.a0 + DOOR.a1) / 2, z: ROOM.z1 + 0.03, w: DOOR.a1 - DOOR.a0, d: 0.05, y: 0, h: DOOR.y1, mat: W.mat({ map: doorT, color: 0xa49480 }), collide: true, name: 'door' });
+  // ---- 门（关着）+ 黄铜猫眼 + 防盗链锁 + 门边接水红塑料盆（与筒子楼空间暗线呼应）
+  const doorCx = (DOOR.a0 + DOOR.a1) / 2;
+  W.box({ x: doorCx, z: ROOM.z1 + 0.03, w: DOOR.a1 - DOOR.a0, d: 0.05, y: 0, h: DOOR.y1, mat: W.mat({ map: doorT, color: 0x9b8d7a, roughness: 0.8 }), collide: true, name: 'door' });
   W.box({ x: DOOR.a0 + 0.1, z: ROOM.z1 - 0.01, w: 0.12, d: 0.04, y: 1.0, h: 0.03, color: 0xb0b0aa });
+  W.box({ x: doorCx, z: ROOM.z1 + 0.002, w: 0.026, d: 0.015, y: 1.48, h: 0.026, color: 0x8f7a4a }); // 猫眼
+  W.box({ x: DOOR.a0 + 0.08, z: ROOM.z1 - 0.005, w: 0.09, d: 0.025, y: 1.38, h: 0.03, color: 0x6f7378 }); // 防盗锁扣
   W.box({ x: DOOR.a0 - 0.16, z: ROOM.z1 - 0.005, w: 0.08, d: 0.01, y: 1.3, h: 0.12, color: 0xdcdcd6 });
+  // 门后墙根的红塑料盆与折伞
+  W.box({ x: 1.46, z: 2.02, w: 0.30, d: 0.30, y: 0, h: 0.11, color: 0x8f2422, collide: true, name: 'basin' });
+  W.box({ x: 1.46, z: 2.02, w: 0.25, d: 0.25, y: 0.02, h: 0.095, color: 0x222830 });
   // ---- 天花板上的灯（不亮）
   W.box({ x: 0, z: 0, w: 0.5, d: 0.5, y: ROOM.h - 0.06, h: 0.06, color: 0x9a9a96, cast: false });
 
@@ -315,7 +368,7 @@ async function build(W, S) {
 // ---------------------------------------------------------------- 游戏
 export async function play(g) {
   const S = {};
-  const M = await mount(g, { title: '一二三木头人', build: (W) => build(W, S), minFps: 18 });
+  const M = await mount(g, { title: '一二三木头人', build: (W) => build(W, S), minFps: 18, world: { hd: true, fog: 0.075, fogColor: 0x070a10, ambient: 0.48, ambientColor: 0x273247 } });
   if (!M) return null;
   const { world: W, P } = M;
   const pl = W.player, her = S.her;
@@ -399,7 +452,7 @@ export async function play(g) {
     if (!plate || !g.alive) return;
     const E = plate.boxW, ic = plate.ic, cw = 1.7 * E, ch = 0.95 * E;
     const tex = (mirror) => {
-      const cv = document.createElement('canvas'); cv.width = 72; cv.height = Math.round(72 * ch / cw);
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.round(256 * ch / cw);
       const c = cv.getContext('2d');
       if (mirror) { c.translate(cv.width, 0); c.scale(-1, 1); }
       c.drawImage(plate.im, ic[0] - cw / 2, ic[1] - ch / 2, cw, ch, 0, 0, cv.width, cv.height);
@@ -407,7 +460,7 @@ export async function play(g) {
       const d = c.getImageData(0, 0, cv.width, cv.height), a = d.data;
       for (let i = 0; i < a.length; i += 4) { const l = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11; a[i] = (a[i] * 0.7 + l * 0.3) * 0.8; a[i + 1] = (a[i + 1] * 0.6 + l * 0.4) * 0.84; a[i + 2] = (a[i + 2] * 0.6 + l * 0.4) * 0.92; }
       c.putImageData(d, 0, 0);
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
       return t;
     };
     // 她的左眼（你看过去在右边）鼻子在图的左边
@@ -644,12 +697,15 @@ export async function play(g) {
         A.synth.creak().then((b) => A.play(b, { gain: g.safe() ? -12 : -2, pan: sideOfHer() }));
         W.torch.flicker(260);
         W.prompt('木头人', '', { red: true });
-        // 你定着的时候，你自己往前迈了一步。谁也没说什么
-        await g.sleep(1700);
-        if (g.alive) {
-          const f = pl.forward(), toHer = Math.max(0, Math.min(0.42, herDist() - 0.75));
-          pl.shakeUntil = now() + 160;
-          pl.push(f.x * toHer, f.z * toHer, 380);
+        // 你死死定住没动的时候，身体却不受控地自己往前挪了半步（脚下清晰一声踩踏 + 地板轻响 + 显示器纸人往前跳一格，不算你违规）
+        await g.sleep(1650);
+        if (g.alive && !movedNow) {
+          const f = pl.forward(), toHer = Math.max(0.18, Math.min(0.46, herDist() - 0.72));
+          pl.shakeUntil = now() + 190;
+          W.sfx('step_real', new THREE.Vector3(pl.pos.x, 0.05, pl.pos.z), { gain: -2, rate: 0.92 });
+          W.sfx('creak_real', new THREE.Vector3(pl.pos.x, 0.04, pl.pos.z), { gain: -8, delay: 0.08 });
+          pl.push(f.x * toHer, f.z * toHer, 360);
+          g.later(380, () => { prog = Math.max(prog, progNow()); S.monState.prog = prog; S.monT.redraw(); });
           g.detail.selfStep = true;
         }
         await g.sleep(3000);
@@ -886,7 +942,10 @@ export async function play(g) {
       g.detail.reveals = k + 1; g.detail.big = (g.detail.big || 0) + 1;
       if (k < 2) W.prompt('', '再背过身去 再数一次', { ms: 2600 });
     } else {
-      // 第四次：她在桌前写字，什么都没发生过；你的脚步声没了；她屏幕上那条跑道上你的纸人不见了
+      // 第四次：反预期收束——没有跳脸，暖台灯亮起，她安安静静坐在桌前写第 17 题，像什么都没发生过；你的脚步声没了，屏幕跑道上的纸人不见了
+      if (S.deskLamp) S.deskLamp.intensity = 2.35;
+      if (S.lampShadeMat?.emissive) S.lampShadeMat.emissive.setHex(0x6e4e2a);
+      W.torch.dim(0.72);
       try { AU()?.pen?.(true); } catch (e) { /* ignore */ }
       g.onEnd(() => { try { AU()?.pen?.(false); } catch (e) { /* ignore */ } });
       pl.steps = false;
@@ -935,8 +994,24 @@ export async function play(g) {
     g.S('shot', 'stream'); g.S('headTo', null);
     return { result: 'quit', reason: 'ignored', detail: g.detail };
   }
-  // 第四次以后：她在写字，你站在她屋里，过一会儿才收
-  await g.sleep(5200);
+  // 第四次以后：留出自由环视与室内探索窗口（默认 18 秒，可走近看她的直播支架、草稿本、便利贴与门口红盆；也可随时点按钮或按回车/E 提前离开）
+  shut(false);
+  eyeBtn?.remove();
+  pl.locked = false; pl.lookLocked = false;
+  const exploreMs = g.opts.exploreMs != null ? +g.opts.exploreMs : 18000;
+  foot(touch ? '她在写作业 · 可以走动看看屋里细节，或点右下角离开' : '她在写作业 · 可以走动看看屋里细节（按 Enter 结束）');
+  const leaveBtn = el('button', { class: 'wwvr-btn', type: 'button', text: '离开房间' });
+  W.hud.append(leaveBtn);
+  await new Promise((res) => {
+    let doneExp = false;
+    const finish = () => { if (doneExp) return; doneExp = true; leaveBtn.remove(); res(); };
+    const tm = g.later(exploreMs, finish);
+    leaveBtn.addEventListener('click', () => { g.clear(tm); finish(); });
+    g.on(document, 'keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === 'Escape') && !doneExp) { e.preventDefault(); g.clear(tm); finish(); }
+    }, true);
+    g.onEnd(finish);
+  });
   g.detail = Object.assign(g.detail, { moved, progress: +prog.toFixed(3), fps: Math.round(W.fps), q: W.q.level });
   const lost = !!moved[2];
   await g.endCard(lost ? '你输了' : '你赢了', lost ? '最后一轮她看见你动了' : '她回头的时候你一次也没动', { tone: lost ? 'lose' : '', ms: 2200 });
