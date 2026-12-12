@@ -111,7 +111,7 @@ def main() -> None:
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
-    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 64, mh
+    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 70 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
     print(
         f"  [PASS] Health endpoints: /api/health & /api/mogents/health "
         f"(templates={mh['copypasta_templates']}, requested_actions={mh['requested_actions_catalog']})"
@@ -149,7 +149,15 @@ def main() -> None:
         assert r_bye["motions_v2_plan"]["requested_action"]["code"] == "M38"
         assert r_bye["motions_v2_plan"]["requested_action"]["args"]["context"] == "goodbye"
         assert "拜拜" not in r_bye["beat"]["reply"][0]
-        print("  [PASS] /api/mogents/turn 64-action E2E: M01 dodge_step (learn+leaveChair), M02 ronin_kick (S3 anomaly), M38 goodbye taboo")
+        r_nl = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "叉腰表演我是奶龙我才是奶龙", "stage": 1}).json()
+        assert r_nl["motions_v2_plan"]["requested_action"]["code"] == "M66"
+        assert r_nl["motions_v2_plan"]["requested_action"]["high_frequency"] is True
+
+        r_fb = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "给我们整一个新活看看", "stage": 1}).json()
+        assert r_fb["motions_v2_plan"]["requested_action"]["id"] == "m65_nailoong_belly_laugh"
+        assert r_fb["motions_v2_plan"]["requested_action"]["is_fallback"] is True
+
+        print("  [PASS] /api/mogents/turn 70-action E2E: M01/M02/M38 + M66 Nailoong high-freq pose + M65 Nailoong belly-laugh fallback")
     finally:
         mogents_router.set_manager(prev_mgr)
 
