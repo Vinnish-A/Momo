@@ -40,7 +40,8 @@ TTS_URL = os.environ.get('WW5_TTS_URL', 'http://127.0.0.1:8971')
 MOTIONS = Path(HERE).parents[1] / 'Motions'
 MOMO_MODEL = MOTIONS / 'site/models/momo-aloof.vrm'
 MOTION_IMAGES = MOTIONS / 'assets/momo-games/img'
-MOTION_IMAGE_DIRS = ('breach', 'eye', 'games', 'real', 'room', 'scare', 'scene', 'vol', 'vr')
+MOTION_IMAGE_DIRS = ('breach', 'eye', 'games', 'phone', 'real', 'room', 'scare', 'scene', 'vol', 'vr')
+MOTION_VIDEOS = MOTIONS / 'assets/momo-games/video'
 
 log = logging.getLogger('ww5')
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -671,6 +672,8 @@ async def momo_model():
 
 for name in MOTION_IMAGE_DIRS:
     app.mount(f'/img/{name}', StaticFiles(directory=MOTION_IMAGES / name), name=f'motions-{name}')
+if (MOTION_VIDEOS / 'phone').is_dir():
+    app.mount('/video/phone', StaticFiles(directory=MOTION_VIDEOS / 'phone'), name='motions-video-phone')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':

@@ -1058,54 +1058,70 @@
     const S = stage(), C = chat(), A = audio(), U = ui(), B = D.data.beats?.chicken || {};
     const dm = U.live?.danmaku, SP = S?.phone, PC = await ensurePhonecast();
     const feed = B.feed || [];
-    const vIdx = Math.max(0, feed.findIndex((x) => x.video));
+    let vIdx = feed.findIndex((x) => x.target);
+    if (vIdx < 0) { for (let k = feed.length - 1; k >= 0; k--) if (feed[k]?.video) { vIdx = k; break; } }
+    vIdx = Math.max(0, vIdx);
+    try { WW.fx?.preload?.(feed.map((x) => x.img).filter(Boolean)); } catch (e) { /* ignore */ }
     // 1 拿起手机。先不说话，弹幕先发现
     if (SP?.pickUp) await SP.pickUp({ ms: 1900 }); else { S?.play?.('look_phone', { now: true }); S?.phoneLight?.(); await sleep(1800); }
-    let scroll = SP?.scroll ? SP.scroll({ ms: 60000, auto: !SP.flick }) : null;
+    let scroll = SP?.scroll ? SP.scroll({ ms: 95000, auto: !SP.flick }) : null;
     say(B.notice?.user || '芝士焗饭', B.notice?.text || '主播开始摸鱼了w');
     await sleep(4200);
     await C.herType(B.share || '等下刷到个好笑的', { raw: true });
     await sleep(1600);
-    // 2 投屏
+    // 2 投屏（第 1 张：同人图）
     PC?.open?.({ items: feed, title: B.cast_title || '雾雾的手机' });
-    if (B.cast) chat().later(1600, () => say(B.cast.user, B.cast.text));
-    await sleep(2600);
-    // 3 刷：一下一下往上翻，每条停两三秒；弹幕跟着评论
+    if (B.cast) chat().later(1400, () => say(B.cast.user, B.cast.text));
+    if (feed[0]?.react) chat().later(2100, () => (feed[0].react.user === 'her' ? C.herType(feed[0].react.text, { raw: true }) : say(feed[0].react.user, feed[0].react.text)));
+    await sleep(feed[0]?.stay || 2800);
+    // 3 刷：静态图滑走；遇到第 3 张「在这个小镇上」停顿点开播放，播完插播手碰键盘打字发「扎啤吧这个视频」，再继续往下刷
     for (let i = 1; i <= vIdx; i++) {
       if (SP?.flick) SP.flick(); else if (!SP?.scroll) S?.play?.('look_phone', { now: true });
       PC?.at?.(i);
       const it = feed[i] || {};
-      if (it.react) chat().later(rand(1800, 3000), () => (it.react.user === 'her' ? C.herType(it.react.text, { raw: true }) : say(it.react.user, it.react.text)));
-      await sleep(i === vIdx ? 1200 : (it.stay || rand(2600, 3400)));
+      if (i < vIdx && it.tapPlay && it.mp4 && PC?.playClip) {
+        await sleep(850);
+        scroll?.stop?.(); SP?.watch?.({ ms: (it.stay || 19900) + 1200 });
+        S?.phoneLight?.();
+        if (it.react) chat().later(Math.max(2500, (it.stay || 19900) - 2400), () => (it.react.user === 'her' ? C.herType(it.react.text, { raw: true }) : say(it.react.user, it.react.text)));
+        await PC.playClip({ ms: it.stay || 19900 });
+        await sleep(400);
+        if (it.afterType) {
+          await C.herType(it.afterType, { raw: true, typingMs: 2400 });
+          await sleep(650);
+        }
+        scroll = SP?.scroll ? SP.scroll({ ms: 60000, auto: !SP.flick }) : null;
+        continue;
+      }
+      if (it.react) chat().later(rand(1600, 2600), () => (it.react.user === 'her' ? C.herType(it.react.text, { raw: true }) : say(it.react.user, it.react.text)));
+      await sleep(i === vIdx ? 1100 : (it.stay || rand(2400, 3100)));
     }
-    // 4 停在视频上：她不刷了，看着
+    // 4 停在第 7 张「树上尖叫鸡互动视频（第二遍有彩蛋）」上
     scroll?.stop?.(); SP?.watch?.({ ms: 30000 });
     await C.herType(B.stop || '就这个', { raw: true });
-    await sleep(1800);
+    await sleep(1400);
     S?.expression?.('happy', 0.25, 400);
     S?.phoneLight?.();
     const h1 = A?.chicken?.({ broken: false });
-    PC?.play?.({ ms: 6000 });
-    await Promise.race([h1?.burst || sleep(2600), sleep(4500)]);
-    for (let i = 0; i < 6; i++) setTimeout(() => dm?.push?.(pick(['哈哈哈哈哈哈', '哈哈哈哈', '笑死', '哈哈哈哈哈哈哈'])), i * 420);
-    sayLines(B.react1, [1800, 2600]);
-    await Promise.race([h1?.ended || sleep(3000), sleep(5000)]);
+    PC?.play?.({ ms: 5400 });
+    await Promise.race([h1?.burst || sleep(2400), sleep(4200)]);
+    for (let i = 0; i < 6; i++) setTimeout(() => dm?.push?.(pick(['哈哈哈哈哈哈', '哈哈哈哈', '笑死', '哈哈哈哈哈哈哈'])), i * 400);
+    sayLines(B.react1, [1600, 2300]);
+    await Promise.race([h1?.ended || sleep(2800), sleep(4600)]);
     PC?.pause?.();
-    await sleep(1800);
+    await sleep(700);
     const src = feed[vIdx]?.img || './img/photo/chicken_hen.jpg';
     const id = await C.herType(B.her_post || '笑死', { raw: true, extra: { kind: 'photo', src, caption: B.her_post || '笑死' } });
-    await sleep(6500);
+    await sleep(2200);
     await peak(async () => {
-      // 5 再放一遍：声音慢下来变成人的尖叫，画面推近张开的嘴；尖叫那一下她被吓到，手机掉了，投屏断开
+      // 5 第二遍：零过渡！正常鸡叫到 1.18 秒毫无征兆直接变成尖锐女声尖叫并瞬间全屏闪图突脸
       await C.herType(B.replay || '再听一遍', { raw: true });
-      await sleep(1500);
+      await sleep(600);
       S?.phoneLight?.();
       const h2 = A?.chicken?.({ broken: true });
-      // 第二遍：画面去色，慢慢推近那只鸡张开的嘴
-      PC?.at?.(vIdx); PC?.play?.({ ms: 6400, broken: true, scale: 2.2, zoomTo: feed[vIdx]?.zoom || [0.53, 0.13] });
-      // 声音还在慢下来，她已经不看手机了：抬眼看着镜头，脸上什么都没有（v5-lore §6.4：她不是被吓到，是学人被吓到，学得不对）
-      setTimeout(() => { try { S?.expression?.('neutral', 0, 300); S?.headTo?.('camera', { ms: 900, hold: 16000, blink: false }); } catch (e) { /* ignore */ } }, 2600);
-      await Promise.race([h2?.burst || sleep(5800), sleep(7000)]);
+      PC?.at?.(vIdx); PC?.play?.({ ms: 1350, broken: true, scale: 1.55, zoomTo: feed[vIdx]?.zoom || [0.53, 0.13] });
+      setTimeout(() => { try { S?.expression?.('neutral', 0, 180); S?.headTo?.('camera', { ms: 420, hold: 16000, blink: false }); } catch (e) { /* ignore */ } }, 760);
+      await Promise.race([h2?.burst || sleep(1180), sleep(1800)]);
       PC?.burst?.();
       // 尖叫那一下：整个直播画面硬切成那张铅笔画（一只真的眼睛），声音同一帧；画面后面她已经抬着头看你（切回来时不转头）
       S?.headTo?.('camera', { ms: 0, snap: true, hold: 16000 });

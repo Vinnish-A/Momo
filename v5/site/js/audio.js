@@ -92,7 +92,7 @@
     // it stops dead at the burst point (5.86 s). The scream there is A.scream (one per frame); her phone landing on the
     // desk is played on Stage's phoneDrop {phase:'land'}
     chicken_phone: { file: 'chicken_phone.mp3', kind: 'oneshot', bus: 'voice', gain_db: 0, mom: -16 },
-    chicken_broken: { file: 'chicken_broken.mp3', kind: 'oneshot', bus: 'voice', gain_db: 0, mom: -16, burst: 5.86, cut: 6.48 },   // chicken only, ends dead at burst
+    chicken_broken: { file: 'chicken_broken.mp3', kind: 'oneshot', bus: 'voice', gain_db: 0, mom: -16, burst: 1.18, cut: 1.96 },   // chicken only, ends dead at burst
     scream_tail: { file: 'scream_tail.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },   // the rest of that scream, dry
     // 「咯咯」: a throat creak, re-sequenced from real recorded glottal pulses (freesound 786060 + 462865, CC0)
     croak: { kind: 'oneshot', bus: 'voice', gain_db: 0, mom: -20, variants: [{ file: 'croak_1.mp3' }, { file: 'croak_2.mp3' }, { file: 'croak_3.mp3' }, { file: 'croak_4.mp3' }] },
