@@ -107,9 +107,36 @@
       const gr = p.createLinearGradient(BW * 0.49, 0, BW * 0.51, 0);
       gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,.06)'); gr.addColorStop(0.52, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       p.fillStyle = gr; p.fillRect(BW * 0.49, 0, BW * 0.02, BH);
+      // 左侧撕扯活页装订孔残迹与右上角折角阴影（提升纸张实物精致感）
+      p.save();
+      for (let hy = BH * 0.11; hy < BH * 0.93; hy += BH * 0.115) {
+        p.fillStyle = 'rgba(14,12,10,0.82)';
+        p.beginPath(); p.arc(BW * 0.026, hy, Math.max(3.2, BW * 0.0065), 0, Math.PI * 2); p.fill();
+        p.strokeStyle = 'rgba(120,104,78,0.38)'; p.lineWidth = 1;
+        p.beginPath(); p.arc(BW * 0.026, hy, Math.max(4.4, BW * 0.0085), -0.7, 2.2); p.stroke();
+        // 撕口毛边缺口
+        p.fillStyle = 'rgba(12,10,9,0.75)';
+        p.fillRect(0, hy - 1.4, BW * 0.019, 2.8);
+      }
+      // 右下角陈旧茶渍暗圈与橡皮擦不净的前人铅笔残痕（1029 / 1030）
+      p.strokeStyle = 'rgba(116,92,58,0.13)'; p.lineWidth = 2.2;
+      p.beginPath(); p.arc(BW * 0.89, BH * 0.88, BW * 0.068, 0.2, Math.PI * 1.85); p.stroke();
+      p.fillStyle = 'rgba(72,74,82,0.13)';
+      p.font = `${Math.round(Math.min(BW, BH) * 0.028)}px "Kaiti SC", KaiTi, serif`;
+      p.save(); p.translate(BW * 0.86, BH * 0.075); p.rotate(-0.05);
+      p.fillText('1029  1030', -28, 0);
+      p.strokeStyle = 'rgba(72,74,82,0.16)'; p.lineWidth = 1.1;
+      p.beginPath(); p.moveTo(-32, -4); p.lineTo(36, -2); p.stroke();
+      p.restore();
+      // 右上角微卷狗耳折痕
+      p.fillStyle = 'rgba(70,58,42,0.18)';
+      p.beginPath(); p.moveTo(BW - 26, 0); p.lineTo(BW, 26); p.lineTo(BW - 24, 24); p.closePath(); p.fill();
+      p.fillStyle = '#d4c8ae';
+      p.beginPath(); p.moveTo(BW - 26, 0); p.lineTo(BW, 26); p.lineTo(BW - 26, 26); p.closePath(); p.fill();
+      p.restore();
       // 一块手汗印
       const sm = p.createRadialGradient(BW * 0.72, BH * 0.66, 2, BW * 0.72, BH * 0.66, BW * 0.12);
-      sm.addColorStop(0, 'rgba(150,130,90,.07)'); sm.addColorStop(1, 'rgba(150,130,90,0)'); p.fillStyle = sm; p.fillRect(0, 0, BW, BH);
+      sm.addColorStop(0, 'rgba(150,130,90,.085)'); sm.addColorStop(1, 'rgba(150,130,90,0)'); p.fillStyle = sm; p.fillRect(0, 0, BW, BH);
       // 圆珠笔写的字
       const ink = '#26318c';
       const hand = (txt, x, y, size, rot) => { p.save(); p.translate(x, y); p.rotate(rot); p.fillStyle = ink; p.font = `${size}px "WW Hand", "Kaiti SC", KaiTi, cursive`; p.textAlign = 'center'; p.textBaseline = 'middle'; p.globalAlpha = 0.92; p.fillText(txt, 0, 0); p.restore(); };
@@ -215,6 +242,24 @@
           c.fillStyle = hdG;
           c.fillRect(-BW * 0.2, -BH * 0.2, BW * 0.4, BH * 0.45);
           c.restore();
+          // 当「它」用力抢笔时（auth > 0.35），从对面黑影一侧向笔杆上端悄然探出一缕极淡的手腕半影（不遮字、只让人眼角发毛）
+          if (pr > 0.35 && auth > 0.25) {
+            const reach = Math.min(1, (pr - 0.35) * 1.4) * auth;
+            const tx = nx * BW + BW * 0.045, ty = Math.min(BH * 0.52, (pen.y * 0.62) * BH);
+            c.save();
+            const armG = c.createLinearGradient(hx + BW * 0.06, 0, tx, ty);
+            armG.addColorStop(0, `rgba(5, 4, 4, ${(0.16 * reach).toFixed(3)})`);
+            armG.addColorStop(0.65, `rgba(6, 5, 5, ${(0.09 * reach).toFixed(3)})`);
+            armG.addColorStop(1, 'rgba(6, 5, 5, 0)');
+            c.strokeStyle = armG;
+            c.lineCap = 'round';
+            c.lineWidth = BW * 0.075;
+            c.beginPath();
+            c.moveTo(hx + BW * 0.06, -BH * 0.02);
+            c.quadraticCurveTo(hx + BW * 0.08, ty * 0.55, tx, ty);
+            c.stroke();
+            c.restore();
+          }
         }
       }
       c.restore();
@@ -718,7 +763,7 @@
       if (!over) { presence = 0.20; A.play(G.asset('audio/sfx/pencil_glide_1.mp3'), { gain: -10, raw: true }).catch(() => null); await Promise.race([to('在', 2200), ended]); await g.sleep(800); }
       if (!over) await Promise.race([back(1000), ended]);
       if (!over) { mkChips(); setChips(true); }
-      const tEnd = (o.seconds || 72) * 1000;
+      const tEnd = (o.seconds || 58) * 1000;
       const tStart = g.now();
       if (g.present('小满')) g.later(16000, () => { if (!over) g.viewer('小满', '别松手啊'); });
       // 时间到了：不算赢。没人跟你一起送，它不走。笔自己滑到「在」，在那儿画一个圈（整局第一次：记下了），

@@ -858,7 +858,7 @@ export function createPlayer(W, o = {}) {
     // 头晃 + 脚步：走 0.7 米一步
     const spd = moved / Math.max(dt, 1e-4);
     const ph0 = P.phase;
-    P.phase += moved / 0.7;
+    P.phase += moved / (o.stride || 0.7);
     if (Math.floor(P.phase) !== Math.floor(ph0) && spd > 0.12) {
       P.nStep++;
       const quiet = slow && !forced;
@@ -909,21 +909,25 @@ export async function loadVRM(W, url, o = {}) {
         const nm = String(oldM.name || m.name || '').toLowerCase();
         const isEye = /eye|iris|highlight/.test(nm) && !/lash|brow|line/.test(nm);
         const isHair = /hair/.test(nm);
+        const isVeil = /veil|lash|brow|eyeline/.test(nm);
         const isSkin = /skin|face|body/.test(nm);
-        const rough = isEye ? 0.16 : isHair ? 0.44 : isSkin ? 0.62 : 0.86;
+        const rough = isEye ? 0.18 : isHair ? 0.82 : isSkin ? 0.68 : 0.88;
         const map = oldM.map || oldM.uniforms?.map?.value || null;
-        const col = (oldM.color && oldM.color.clone()) || new THREE.Color(0xffffff);
-        const aTest = oldM.alphaTest || (oldM.transparent ? 0.35 : 0);
+        const lf = oldM.uniforms?.litFactor?.value; const col = (lf && lf.isColor ? lf.clone() : (oldM.color && oldM.color.clone())) || new THREE.Color(0xffffff);
+        if (isHair) col.multiplyScalar(0.34);
+        const hadSoftAlpha = !!oldM.transparent && !(oldM.alphaTest > 0);
+        const keepBlend = hadSoftAlpha && (isHair || isVeil);
+        const aTest = keepBlend ? 0.02 : (oldM.alphaTest || (oldM.transparent ? 0.32 : 0));
         const std = new THREE.MeshStandardMaterial({
           name: oldM.name || m.name || '',
           map,
           color: col,
           roughness: rough,
-          metalness: 0.02,
-          transparent: !!oldM.transparent && !aTest,
+          metalness: 0.01,
+          transparent: keepBlend || (!!oldM.transparent && !aTest),
           alphaTest: aTest,
           side: oldM.side != null ? oldM.side : THREE.DoubleSide,
-          depthWrite: oldM.depthWrite !== false,
+          depthWrite: keepBlend ? false : (oldM.depthWrite !== false),
         });
         W.disposers.push(() => std.dispose());
         return std;
