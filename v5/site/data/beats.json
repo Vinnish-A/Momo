@@ -141,34 +141,39 @@
     "replay": "再听一遍",
     "feed": [
       {
-        "text": "期末周第三天\n还没开始复习",
-        "bg": "linear-gradient(160deg,#5a6b85,#232b38)",
-        "user": "熬夜冠军",
-        "caption": "有没有一样的",
-        "likes": "3.1万",
-        "comments": "2846"
-      },
-      {
         "img": "./img/fanart/fa3.jpg",
         "user": "雾里画画",
         "caption": "学习博主的真实状态",
         "likes": "1204",
         "comments": "96",
+        "stay": 2800,
         "react": {
           "user": "芝士焗饭",
           "text": "这不就是主播"
         }
       },
       {
-        "text": "∫ eˣ sin x dx\n\n会的扣1",
-        "bg": "linear-gradient(160deg,#2f4a3e,#18221d)",
-        "user": "高数救命",
-        "caption": "明天就考了",
-        "likes": "8.7万",
-        "comments": "1.2万",
+        "img": "./img/phone/mj_placeholder_1.jpg",
+        "user": "校园二创bot",
+        "caption": "",
+        "likes": "14.6万",
+        "comments": "8920",
+        "stay": 2300
+      },
+      {
+        "img": "./img/phone/town_rule.jpg",
+        "mp4": "./video/phone/town_rule.mp4",
+        "video": true,
+        "tapPlay": true,
+        "user": "方块镇怪谈",
+        "caption": "在这个小镇上 走到十字路口千万别回头",
+        "likes": "41.2万",
+        "comments": "2.6万",
+        "stay": 19900,
+        "afterType": "扎啤吧这个视频",
         "react": {
           "user": "小满",
-          "text": "这题我会 不说"
+          "text": "最后那一下有点瘆人"
         }
       },
       {
@@ -177,26 +182,42 @@
         "caption": "第一次画 别骂",
         "likes": "532",
         "comments": "41",
-        "stay": 4200,
+        "stay": 3400,
         "react": {
           "user": "her",
           "text": "谁画的 好可爱"
         }
       },
       {
-        "text": "下雨天\n适合睡觉\n不适合学习",
-        "bg": "linear-gradient(160deg,#3d4656,#151920)",
-        "user": "今天也下雨",
+        "img": "./img/fanart/fa2.jpg",
+        "user": "窗边速写",
+        "caption": "陪读打卡顺便摸了张水彩",
+        "likes": "1892",
+        "comments": "143",
+        "stay": 2900,
+        "react": {
+          "user": "芝士焗饭",
+          "text": "大触来了w"
+        }
+      },
+      {
+        "img": "./img/phone/mj_placeholder_2.jpg",
+        "user": "抽象整活馆",
         "caption": "",
-        "likes": "2.4万",
-        "comments": "903"
+        "likes": "9.8万",
+        "comments": "5412",
+        "stay": 2300
       },
       {
         "img": "./img/photo/chicken_hen.jpg",
         "video": true,
-        "zoom": [0.53, 0.13],
+        "target": true,
+        "zoom": [
+          0.53,
+          0.13
+        ],
         "user": "每日一笑",
-        "caption": "这只鸡在树上叫了一下午 邻居都疯了",
+        "caption": "树上尖叫鸡互动视频（第二遍有彩蛋）",
         "likes": "56.2万",
         "comments": "3.4万"
       }

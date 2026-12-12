@@ -19,7 +19,7 @@
 .pc-bar b{color:#fff;font-weight:600;border-bottom:2px solid #fff;padding-bottom:1px}
 .pc-feed{position:absolute;inset:0;transition:transform .42s cubic-bezier(.2,.7,.2,1)}
 .pc-card{position:absolute;left:0;right:0;height:100%;overflow:hidden;background:#222}
-.pc-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 30%;transition:transform 6s linear,filter 2s}
+.pc-card img,.pc-card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 30%;transition:transform 6s linear,filter 2s}
 .pc-txt{position:absolute;inset:0;display:flex;white-space:pre-line;align-items:center;justify-content:center;padding:12%;text-align:center;color:#fff;
   font-size:1.7em;line-height:1.45;font-weight:600;letter-spacing:.02em}
 .pc-meta{position:absolute;left:7%;right:22%;bottom:6.5%;color:#fff;font-size:.9em;line-height:1.4;text-shadow:0 1px 2px #000a}
@@ -61,10 +61,15 @@
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function card(it, i) {
     const c = document.createElement('div');
-    c.className = 'pc-card' + (it.video ? ' is-video is-paused' : '');
+    c.className = 'pc-card' + ((it.video || it.mp4) ? ' is-video is-paused' : '');
     c.style.top = i * 100 + '%';
+    const media = it.mp4
+      ? `<video src="${esc(it.mp4)}" ${it.img ? `poster="${esc(it.img)}"` : ''} playsinline preload="auto" draggable="false"></video>`
+      : (it.img
+          ? `<img src="${esc(it.img)}" alt="" draggable="false">`
+          : `<div class="pc-txt" style="background:${esc(it.bg || 'linear-gradient(160deg,#4b5d73,#1e2633)')}">${esc(it.text)}</div>`);
     c.innerHTML =
-      (it.img ? `<img src="${esc(it.img)}" alt="" draggable="false">` : `<div class="pc-txt" style="background:${esc(it.bg || 'linear-gradient(160deg,#4b5d73,#1e2633)')}">${esc(it.text)}</div>`) +
+      media +
       `<div class="pc-grad"></div><div class="pc-play"></div>` +
       `<div class="pc-meta"><b>@${esc(it.user)}</b>${esc(it.caption || '')}</div>` +
       `<div class="pc-side"><span class="h">${esc(it.likes || '')}</span><span class="c">${esc(it.comments || '')}</span></div>` +
@@ -93,7 +98,44 @@
       fit();
       requestAnimationFrame(() => requestAnimationFrame(() => win && win.classList.add('is-on')));
     },
-    at(i) { if (!feed) return; idx = Math.max(0, Math.min(cards.length - 1, i)); feed.style.transform = `translateY(${-idx * 100}%)`; },
+    at(i) {
+      if (!feed) return;
+      idx = Math.max(0, Math.min(cards.length - 1, i));
+      feed.style.transform = `translateY(${-idx * 100}%)`;
+      cards.forEach((c) => {
+        const v = c.querySelector('video');
+        if (!v) return;
+        try { v.pause(); v.currentTime = 0; } catch (e) { /* ignore */ }
+        c.classList.add('is-paused');
+      });
+    },
+    playClip(o = {}) {
+      const c = cards[idx]; if (!c) return Promise.resolve();
+      const v = c.querySelector('video'), bar = c.querySelector('.pc-prog i'), fallbackMs = o.ms || 20000;
+      c.classList.remove('is-paused');
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (done) return; done = true; clearTimeout(tm); resolve(); };
+        const tm = setTimeout(finish, fallbackMs + 400);
+        const startBar = (durMs) => {
+          if (!bar) return;
+          bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth;
+          bar.style.transition = `width ${durMs}ms linear`; bar.style.width = '100%';
+        };
+        if (!v) { startBar(fallbackMs); return; }
+        v.onended = finish;
+        v.onerror = () => { startBar(Math.min(4000, fallbackMs)); setTimeout(finish, Math.min(4000, fallbackMs)); };
+        try {
+          v.currentTime = 0;
+          v.muted = !!WW.safeMode;
+          v.volume = o.volume != null ? o.volume : 0.62;
+          const durMs = Number.isFinite(v.duration) && v.duration > 0 ? Math.round(v.duration * 1000) : fallbackMs;
+          startBar(durMs);
+          const p = v.play();
+          if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(finish); });
+        } catch (e) { finish(); }
+      });
+    },
     next() { P.at(idx + 1); return idx; },
     current() { return items[idx]; },
     // 放视频：进度条走 ms 毫秒；broken = 第二遍，画面去色、慢慢推近张开的嘴
@@ -148,6 +190,7 @@
     async drop(o = {}) {
       if (!win) return;
       const w = win;
+      w.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch (e) {} });
       w.classList.remove('is-burst'); w.classList.add('is-drop');
       await new Promise((r) => setTimeout(r, 520));
       w.classList.add('is-cut');
@@ -155,7 +198,7 @@
       if (win === w) P.close();
     },
     close(now) {
-      const w = win; win = null; feed = null; cards = [];
+      const w = win; if (w) w.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch (e) {} }); win = null; feed = null; cards = [];
       setTimeout(() => { if (!win) document.documentElement.classList.remove('pc-tall'); }, now ? 0 : 500);
       if (!w) return;
       if (now) { w.remove(); return; }
