@@ -1,0 +1,414 @@
+// Mogents 客户端与 16 项一语成谶具身/网页执行器桥接模块 (v5/site/js/mogents_client.js)
+// 连接后端 /api/mogents/*、直播舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
+// 提问箱铅笔圈字 WW.qbox、阴气异变 WW.yinqi、弹幕输入框共执一笔灰字与统一命名审查。
+(function (root) {
+  'use strict';
+
+  const WW = (root.WW = root.WW || {});
+  const doc = root.document;
+  const timers = new Set();
+  const history = [];
+
+  const SOUND_MAP = {
+    bulb_click_low: 'lamp_hum',
+    hum_elec: 'lamp_hum',
+    cloth_rub: 'cloth_drop',
+    wood_creak: 'creak_real_1',
+    cd_tick: 'cd_tick',
+    yq_hiss: 'yq_hiss',
+    yq_rustle: 'yq_rustle',
+    pen_tap: 'pen_tap_1',
+    glitch_short: 'glitch_stut_1',
+    pencil_glide: 'pencil_glide_1',
+    knock_ear_right: 'knock_hit_1',
+    eraser_wipe: 'erase_1',
+  };
+
+  function schedule(ms, fn) {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      try { fn(); } catch (e) { console.warn('[mogents]', e); }
+    }, Math.max(0, ms));
+    timers.add(id);
+    return id;
+  }
+
+  function clearScheduled() {
+    for (const id of timers) clearTimeout(id);
+    timers.clear();
+  }
+
+  async function resolveSid() {
+    if (WW.api && typeof WW.api.session === 'function') {
+      const s = await WW.api.session();
+      if (s) return s;
+    }
+    return '';
+  }
+
+  async function postMogents(endpoint, body, timeoutMs = 8500) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+    try {
+      const r = await fetch('./api/mogents/' + endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+        signal: ctl ? ctl.signal : undefined,
+      });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function playMappedSound(soundId) {
+    if (!soundId || soundId === 'none') return;
+    const mapped = SOUND_MAP[soundId] || soundId;
+    try { WW.audio?.sfx?.(mapped); } catch (_) { /* ignore */ }
+  }
+
+  function buildOmenMonitorCanvas(text) {
+    if (!doc) return null;
+    const cv = doc.createElement('canvas');
+    cv.width = 512;
+    cv.height = 320;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#0d1119';
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = '#251418';
+    c.fillRect(0, 0, cv.width, 28);
+    c.fillStyle = '#e05652';
+    c.font = '700 13px monospace';
+    c.fillText('SYNC ECHO · #17', 18, 19);
+    const line = String(text || '我知道你在复制什么').slice(0, 32);
+    c.fillStyle = '#f2dede';
+    c.font = '700 22px sans-serif';
+    c.fillText(line.slice(0, 16), 28, 118);
+    if (line.length > 16) c.fillText(line.slice(16, 32), 28, 154);
+    return cv;
+  }
+
+  function findChatInput() {
+    if (!doc) return null;
+    return doc.querySelector('#chat textarea, #chat input[type="text"], #chat input:not([type])');
+  }
+
+  function applyGhostHint(hintText) {
+    if (!hintText || !doc) return false;
+    const input = findChatInput();
+    if (!input) return false;
+    const prev = input.getAttribute('placeholder') || '';
+    input.setAttribute('data-mogents-prev-ph', prev);
+    input.setAttribute('placeholder', String(hintText));
+    WW.bus?.emit?.('mogents:ghost_hint', { text: String(hintText) });
+    return true;
+  }
+
+  function flashTopbarJossPaper() {
+    if (!doc) return;
+    if (WW.yinqi?.dev?.coin) {
+      try { WW.yinqi.dev.coin(); return; } catch (_) { /* fallback */ }
+    }
+    const host = doc.querySelector('#topbar .topbar-in') || doc.body;
+    const badge = doc.createElement('span');
+    badge.className = 'mogents-joss-flash';
+    badge.textContent = '冥币 · 伍拾';
+    Object.assign(badge.style, {
+      position: 'fixed',
+      right: '22px',
+      top: '14px',
+      padding: '3px 9px',
+      background: '#161412',
+      color: '#d8cfb8',
+      border: '1px solid #6e6656',
+      fontSize: '12px',
+      letterSpacing: '1px',
+      zIndex: '9999',
+      pointerEvents: 'none',
+    });
+    host.appendChild(badge);
+    schedule(680, () => badge.remove());
+  }
+
+  function flashMemorialBoard() {
+    if (!doc) return;
+    if (WW.yinqi?.dev?.tablet) {
+      try { WW.yinqi.dev.tablet(); return; } catch (_) { /* fallback */ }
+    }
+    const list = doc.getElementById('member-list');
+    if (!list) return;
+    const prevFilter = list.style.filter;
+    const prevOutline = list.style.outline;
+    list.style.filter = 'grayscale(1) contrast(1.45) invert(0.92)';
+    list.style.outline = '2px solid #111';
+    schedule(760, () => {
+      list.style.filter = prevFilter;
+      list.style.outline = prevOutline;
+    });
+  }
+
+  function runChatParrotAndRetract(text) {
+    const line = String(text || '666').slice(0, 20);
+    const regulars = ['芝士焗饭', '小满', '夜航'];
+    const inserted = [];
+    if (doc) {
+      const feed = doc.querySelector('#chat .chat-list, #chat .msgs, #chat');
+      if (feed) {
+        for (const name of regulars) {
+          const row = doc.createElement('div');
+          row.className = 'mogents-sync-parrot';
+          row.textContent = `${name}：${line}`;
+          Object.assign(row.style, { opacity: '0.86', fontSize: '12.5px', padding: '2px 8px' });
+          feed.appendChild(row);
+          inserted.push(row);
+        }
+      }
+    }
+    WW.bus?.emit?.('mogents:sync_parrot', { regulars, text: line, phase: 'emit' });
+    schedule(1350, () => {
+      playMappedSound('eraser_wipe');
+      for (const el of inserted) el.remove();
+      WW.bus?.emit?.('mogents:sync_parrot', { regulars, text: line, phase: 'retract' });
+    });
+  }
+
+  function triggerEffector(effectorId, opts = {}) {
+    const rec = {
+      effectorId,
+      at: Date.now(),
+      soundId: opts.sound_id || opts.soundId || 'none',
+    };
+    history.push(rec);
+    if (history.length > 40) history.shift();
+
+    playMappedSound(rec.soundId);
+
+    // Forward 3D room & body effectors directly to Motions runtime controller if mounted
+    if (root.motionLab && typeof root.motionLab.triggerMogentsEffector === 'function') {
+      try { root.motionLab.triggerMogentsEffector(effectorId, opts); } catch (_) { /* continue to WW.stage */ }
+    }
+
+    const S = WW.stage;
+    switch (effectorId) {
+      case 'lamp_cold_out': {
+        S?.lights?.('out', 850);
+        S?.coldLight?.(true);
+        schedule(8500, () => { S?.coldLight?.(false); S?.lights?.('normal', 1100); });
+        break;
+      }
+      case 'lamp_tungsten_red': {
+        S?.lights?.('dim', 650);
+        const host = doc?.getElementById('stage-host');
+        if (host) {
+          const prev = host.style.filter;
+          host.style.filter = 'sepia(0.38) hue-rotate(-36deg) saturate(1.55)';
+          schedule(7200, () => { host.style.filter = prev; S?.lights?.('normal', 900); });
+        }
+        break;
+      }
+      case 'curtain_cloth_press': {
+        S?.figures?.(1);
+        schedule(6500, () => S?.figures?.(0));
+        break;
+      }
+      case 'curtain_peek_hand': {
+        S?.edgeFingers?.({ ms: 2600 });
+        break;
+      }
+      case 'monitor_flash_text': {
+        const cv = buildOmenMonitorCanvas(opts.text || '');
+        if (cv && S?.monitorScreen) {
+          S.monitorScreen(cv);
+          schedule(3600, () => S.monitorScreen(null));
+        }
+        break;
+      }
+      case 'mic_ghost_meter': {
+        const playerEl = doc?.getElementById('player');
+        if (playerEl) {
+          playerEl.classList.add('mogents-mic-ghost');
+          schedule(4600, () => playerEl.classList.remove('mogents-mic-ghost'));
+        }
+        break;
+      }
+      case 'cocoa_steam_stop': {
+        S?.steam?.(false);
+        schedule(10000, () => S?.steam?.(true));
+        break;
+      }
+      case 'momo_smile_eye_desync': {
+        S?.realEyes?.(true, { blood: 1 });
+        schedule(4400, () => S?.realEyes?.(false));
+        break;
+      }
+      case 'momo_pen_hard_freeze': {
+        S?.penRest?.(true, { look: 'camera' });
+        schedule(4000, () => S?.penRest?.(false));
+        break;
+      }
+      case 'momo_face_scan_tear': {
+        S?.glitch?.('tear', 420, { sound: false });
+        break;
+      }
+      case 'qbox_pencil_inscribe': {
+        const word = String(opts.text || '').slice(0, 14);
+        if (WW.qbox && typeof WW.qbox.inscribe === 'function' && word) {
+          try { WW.qbox.inscribe(word); } catch (_) { S?.writeText?.(word); }
+        } else if (word) {
+          S?.writeText?.(word);
+        }
+        break;
+      }
+      case 'ui_coin_josspaper': {
+        flashTopbarJossPaper();
+        break;
+      }
+      case 'ui_board_memorial': {
+        flashMemorialBoard();
+        break;
+      }
+      case 'audio_delayed_knock': {
+        try { WW.audio?.sfx?.('knock_hit_2'); } catch (_) { /* ignore */ }
+        break;
+      }
+      case 'chat_sync_parrot_retract': {
+        runChatParrotAndRetract(opts.text || '');
+        break;
+      }
+      case 'input_ghost_echo': {
+        applyGhostHint(opts.ghostHint || opts.text || '我知道你什么意思');
+        break;
+      }
+      default:
+        break;
+    }
+
+    WW.bus?.emit?.('mogents:effector', rec);
+    return rec;
+  }
+
+  function applyOutcome(res, contextText = '') {
+    if (!res || !res.ok) return res;
+
+    if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
+      try {
+        root.motionLab.applyMogentsTurn(
+          { motions_v2_plan: res.motions_v2_plan, scheduled_effectors: [] },
+          { autoPlay: true, contextText },
+        );
+      } catch (_) { /* fallback to WW.stage */ }
+    } else if (WW.stage && res.beat) {
+      const b = res.beat;
+      if (b.uncanny === 'pen_stop') {
+        WW.stage.penRest?.(true, { look: 'camera' });
+        schedule(1800, () => WW.stage.penRest?.(false));
+      } else if (b.uncanny === 'stare') {
+        WW.stage.realEye?.(650);
+      }
+    }
+
+    const ghosts = res.ghost_suggestions || [];
+    if (ghosts.length > 0 && ghosts[0]) {
+      applyGhostHint(ghosts[0]);
+    }
+
+    const effectors = Array.isArray(res.scheduled_effectors) ? res.scheduled_effectors : [];
+    for (const eff of effectors) {
+      if (!eff || !eff.effector_id) continue;
+      const delayMs = Math.max(0, Number(eff.delay_sec || 0) * 1000);
+      const payload = Object.assign({}, eff, {
+        text: eff.text || contextText,
+        ghostHint: ghosts[0] || '',
+      });
+      if (delayMs <= 20) {
+        triggerEffector(eff.effector_id, payload);
+      } else {
+        schedule(delayMs, () => triggerEffector(eff.effector_id, payload));
+      }
+    }
+
+    if (res.kick_player) {
+      WW.bus?.emit?.('mogents:kick', { tag: res.departure_curse_tag || '被移出过' });
+    }
+    return res;
+  }
+
+  async function turn(textOrBody, opts = {}) {
+    const sid = await resolveSid();
+    const st = WW.director?.st || {};
+    const base = typeof textOrBody === 'string' ? { text: textOrBody } : Object.assign({}, textOrBody);
+    const body = Object.assign(
+      {
+        sid,
+        stage: st.stage || 1,
+        chair_empty: Boolean(WW.stage?.herHidden),
+        refresh_ghost_pen: opts.refreshGhostPen !== false,
+      },
+      base,
+    );
+    const res = await postMogents('turn', body, opts.timeoutMs || 8500);
+    if (res && opts.autoApply !== false) {
+      applyOutcome(res, body.text || '');
+    }
+    return res;
+  }
+
+  async function qbox(question, opts = {}) {
+    const sid = await resolveSid();
+    const st = WW.director?.st || {};
+    const res = await postMogents(
+      'qbox',
+      { sid, question: String(question || '').slice(0, 120), stage: st.stage || 2 },
+      opts.timeoutMs || 8500,
+    );
+    if (res && opts.autoApply !== false) {
+      applyOutcome(res, question);
+    }
+    return res;
+  }
+
+  async function nickname(name, opts = {}) {
+    const sid = await resolveSid();
+    return postMogents('nickname', { sid, name: String(name || '').slice(0, 24) }, opts.timeoutMs || 5000);
+  }
+
+  async function ghostPen(opts = {}) {
+    const sid = await resolveSid();
+    const res = await postMogents('ghost-pen', { sid, use_llm: Boolean(opts.useLlm) }, opts.timeoutMs || 4500);
+    if (res && Array.isArray(res.candidates) && res.candidates[0] && opts.autoApply !== false) {
+      applyGhostHint(res.candidates[0]);
+    }
+    return res;
+  }
+
+  async function checkpoint(action = 'sync_flags', slot = 'before_underworld', flags = {}) {
+    const sid = await resolveSid();
+    return postMogents('checkpoint', { sid, action, slot, flags }, 4500);
+  }
+
+  async function verifyDoor(code) {
+    const sid = await resolveSid();
+    return postMogents('verify-door', { sid, code: String(code || '').slice(0, 12) }, 4500);
+  }
+
+  const api = {
+    turn,
+    qbox,
+    nickname,
+    ghostPen,
+    checkpoint,
+    verifyDoor,
+    triggerEffector,
+    applyOutcome,
+    applyGhostHint,
+    clearScheduled,
+    history: () => [...history],
+  };
+
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  WW.mogents = api;
+})(typeof window !== 'undefined' ? window : globalThis);
