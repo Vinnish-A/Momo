@@ -87,8 +87,8 @@ const TEX = {
     c.fillText('当 x ∈ (0, 1) 时，f\'(x) < 0，单调递减', w * 0.16, h * 0.50);
     // 右下角淡淡的「正」字计数与小字
     c.fillStyle = 'rgba(42,48,108,.62)'; c.font = `${Math.round(h * 0.052)}px "Kaiti SC", KaiTi, serif`;
-    c.fillText('正 正 正 正  1030', w * 0.54, h * 0.80);
-    c.fillText('今天也有人来了', w * 0.58, h * 0.90);
+    c.fillText('令 g(x) = f(x) + x²/2', w * 0.46, h * 0.78);
+    c.fillText('g\'(0) = 0,  ∴ 取不到等号', w * 0.46, h * 0.90);
   },
 };
 
@@ -390,7 +390,7 @@ async function build(W, S) {
   // 幕后直播机位支架：环形补光架 + 红色待机灯 + 圆柱电容桌面麦（红灯常亮 = 已静音）
   addMesh(new THREE.CylinderGeometry(0.052, 0.058, 0.014, 14), darkMetalM, 0.70, DESK.top + 0.007, -2.46);
   addMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.44, 8), darkMetalM, 0.70, DESK.top + 0.23, -2.46);
-  addMesh(new THREE.TorusGeometry(0.088, 0.009, 8, 24), W.mat({ color: 0x627088, emissive: 0x161d29, roughness: 0.4 }), 0.70, DESK.top + 0.48, -2.44);
+  addMesh(new THREE.TorusGeometry(0.084, 0.0075, 8, 24), W.mat({ color: 0x232730, roughness: 0.65 }), 0.70, DESK.top + 0.48, -2.44);
   W.box({ x: 0.70, z: -2.435, w: 0.058, d: 0.012, y: DESK.top + 0.43, h: 0.105, color: 0x111419 });
   W.box({ x: 0.70, z: -2.427, w: 0.008, d: 0.004, y: DESK.top + 0.515, h: 0.008, mat: W.mat({ color: 0xe03c32, unlit: true }) });
   addMesh(new THREE.CylinderGeometry(0.036, 0.04, 0.012, 14), darkMetalM, 0.84, DESK.top + 0.006, -2.26);
@@ -455,8 +455,8 @@ async function build(W, S) {
     c.fillStyle = '#3b6ea8'; c.beginPath(); c.arc(136, 21, 4, 0, 7); c.fill();
   });
   W.plane({ x: 0.96, y: 1.67, z: ROOM.z0 + 0.023, w: 0.83, h: 0.37, mat: W.mat({ map: corkBoardT, roughness: 0.9 }) });
-  W.plane({ x: 0.62, y: 1.56, z: ROOM.z0 + 0.026, w: 0.10, h: 0.10, rotZ: -0.06, mat: W.mat({ map: makeNoteTex('#efe29c', '☑ 等你来', '第 17 题') }) });
-  W.plane({ x: 1.28, y: 1.54, z: ROOM.z0 + 0.026, w: 0.10, h: 0.10, rotZ: 0.08, mat: W.mat({ map: makeNoteTex('#e9c9c4', '麦克风关好', '别看门外') }) });
+  W.plane({ x: 0.62, y: 1.56, z: ROOM.z0 + 0.026, w: 0.095, h: 0.095, rotZ: -0.06, mat: W.mat({ map: makeNoteTex('#d8cb8a', '17题导数', '分类讨论') }) });
+  W.plane({ x: 1.28, y: 1.54, z: ROOM.z0 + 0.026, w: 0.095, h: 0.095, rotZ: 0.08, mat: W.mat({ map: makeNoteTex('#cdb2ad', '周四晚自习', '静音别忘') }) });
   // 上方木搁板与一排参差不齐的旧课本
   W.box({ x: 1.18, z: ROOM.z0 + 0.11, w: 0.94, d: 0.20, y: 2.02, h: 0.026, mat: deskM });
   for (let bi = 0; bi < 9; bi++) {
@@ -637,10 +637,7 @@ export async function play(g) {
 @media (max-width:759px){.wwg-muto.wwg-vr .wwg-body{height:auto}}
 .wwg-muto.wwg-vr .wwg-intro .k{display:block}
 .wwg-muto.wwg-vr .wwvr-foot{font-size:clamp(16px,1.6vw,20px);letter-spacing:.06em}
-.wwvr-det{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:2px solid #d14343;border-radius:4px;
-  background:rgba(10,12,16,.6);color:#f06a5a;font:700 20px/1 var(--mono,monospace);letter-spacing:.1em;pointer-events:none}
-.wwvr-det i{width:10px;height:10px;border-radius:50%;background:#d14343;animation:wwvrBlink .5s steps(1) infinite}
-@keyframes wwvrBlink{50%{opacity:.2}}
+
 `);
 
   // ---- 进度：离她有多近（0 = 门口，1 = 贴着她）
@@ -904,10 +901,7 @@ export async function play(g) {
   // 她转回窗户（每一轮开头，你看着她转）
   const turnAway = async () => { her.look(false); her.expr('happy', 0); her.set('stand'); await her.turn(Math.PI, 650); };
   function detected() {
-    A.synth.detect().then((b) => A.play(b, { gain: -4 }));
-    const det = el('div', { class: 'wwvr-det' }, el('i'), '检测到移动');
-    W.hud.append(det);
-    g.later(1600, () => det.remove());
+    W.sfx('creak_real', new THREE.Vector3(pl.pos.x, 0.04, pl.pos.z), { gain: -5, rate: 0.94 });
   }
   // 动了：被推回去一点（往门口那边）
   async function pushBack() {
