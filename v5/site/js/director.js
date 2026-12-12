@@ -1119,13 +1119,13 @@
       await sleep(600);
       S?.phoneLight?.();
       const h2 = A?.chicken?.({ broken: true });
-      PC?.at?.(vIdx); PC?.play?.({ ms: 1350, broken: true, scale: 1.55, zoomTo: feed[vIdx]?.zoom || [0.53, 0.13] });
-      setTimeout(() => { try { S?.expression?.('neutral', 0, 180); S?.headTo?.('camera', { ms: 420, hold: 16000, blink: false }); } catch (e) { /* ignore */ } }, 760);
-      await Promise.race([h2?.burst || sleep(1180), sleep(1800)]);
+      PC?.at?.(vIdx); PC?.play?.({ ms: 1500, broken: true, scale: 1.65, zoomTo: feed[vIdx]?.zoom || [0.53, 0.13] });
+      setTimeout(() => { try { S?.expression?.('neutral', 0, 180); S?.headTo?.('camera', { ms: 420, hold: 16000, blink: false }); } catch (e) { /* ignore */ } }, 980);
+      await Promise.race([h2?.burst || sleep(1340), sleep(1950)]);
       PC?.burst?.();
       // 尖叫那一下：整个直播画面硬切成那张铅笔画（一只真的眼睛），声音同一帧；画面后面她已经抬着头看你（切回来时不转头）
       S?.headTo?.('camera', { ms: 0, snap: true, hold: 16000 });
-      const hitMs = 780;
+      const hitMs = 860;
       screamHit(hitMs);
       // 尖叫那一下她手一抖，手机 0.25 秒后砸到桌上，正好对上声音里那一下（cut）
       if (SP?.drop && SP.holding) { await sleep(200); SP.drop({ still: true }); } else { await Promise.race([h2?.cut || sleep(500), sleep(1500)]); A?.sfx?.('phone_drop'); }
