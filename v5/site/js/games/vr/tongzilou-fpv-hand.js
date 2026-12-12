@@ -816,7 +816,8 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, rustMetalTex) {
     ctx.fillStyle = sg;
     ctx.fillRect(0, 0, 128, 128);
     const map = new THREE.CanvasTexture(c);
-    map.encoding = THREE.sRGBEncoding;
+    if ('colorSpace' in map && THREE.SRGBColorSpace) map.colorSpace = THREE.SRGBColorSpace;
+    else if ('encoding' in map) map.encoding = THREE.sRGBEncoding;
     map.anisotropy = maxAniso;
     return map;
   }
@@ -836,18 +837,22 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, rustMetalTex) {
   const fL = REST_LANDMARKS.fingers;
   const thL = REST_LANDMARKS.thumb;
 
-  const skinBaseColor = new THREE.Color(0xb2907e);
-  if (skinBaseColor.convertSRGBToLinear) skinBaseColor.convertSRGBToLinear();
-  else skinBaseColor.setRGB(Math.pow(0.698, 2.2), Math.pow(0.565, 2.2), Math.pow(0.494, 2.2));
+  const isModernThree = !!THREE.SRGBColorSpace;
+  const skinBaseColor = new THREE.Color(0xb89684);
+  if (!(THREE.ColorManagement && THREE.ColorManagement.enabled)) {
+    if (skinBaseColor.convertSRGBToLinear) skinBaseColor.convertSRGBToLinear();
+    else skinBaseColor.setRGB(Math.pow(0.72, 2.2), Math.pow(0.588, 2.2), Math.pow(0.518, 2.2));
+  }
 
-  const skinMat = new THREE.MeshStandardMaterial({
+  const skinMatOpts = {
     color: skinBaseColor,
-    roughness: 0.60,
+    roughness: 0.58,
     metalness: 0.01,
     vertexColors: true,
-    skinning: true,
-    envMapIntensity: 0.08
-  });
+    envMapIntensity: 0.10
+  };
+  if (!isModernThree) skinMatOpts.skinning = true;
+  const skinMat = new THREE.MeshStandardMaterial(skinMatOpts);
   skinMat.extensions = { derivatives: true };
 
   skinMat.onBeforeCompile = function (shader) {
@@ -1104,16 +1109,22 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, rustMetalTex) {
          float sssDot = dot( geometry.normal, directLight.direction );
          float sssWrap = smoothstep( -0.45, 0.22, sssDot ) * ( 1.0 - smoothstep( 0.04, 0.55, sssDot ) );
          reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3( 0.30, 0.068, 0.042 ) * sssWrap;`
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+         reflectedLight.indirectDiffuse += material.diffuseColor * vec3( 0.065, 0.016, 0.011 );`
       );
   };
 
-  const nailMat = new THREE.MeshStandardMaterial({
+  const nailMatOpts = {
     map: makeKeratinNailTextures(),
     roughness: 0.24,
     metalness: 0.03,
-    skinning: true, // CRITICAL for SkinnedMesh fingernails!
     envMapIntensity: 0.22
-  });
+  };
+  if (!isModernThree) nailMatOpts.skinning = true;
+  const nailMat = new THREE.MeshStandardMaterial(nailMatOpts);
 
   function createRiggedHandInstance(isRight, sleeveMat, cuffMat, buildLoftedTubeGeometry) {
     const sgn = isRight ? 1 : -1;
@@ -1227,8 +1238,7 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, rustMetalTex) {
 
   return { skinMat, nailMat, createRiggedHandInstance };
 }
-if (typeof window !== 'undefined') window.createAnatomicalFpvSystem = createAnatomicalFpvSystem;
-
 if (typeof window !== 'undefined') {
   window.createAnatomicalFpvSystem = createAnatomicalFpvSystem;
 }
+export { createAnatomicalFpvSystem };

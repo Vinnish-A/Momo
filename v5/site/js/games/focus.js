@@ -54,7 +54,8 @@
   // 3D 版（夜里学校的走廊，js/games/vr/focus3d.js）先试；没有 WebGL2、太慢、?vr=0 的话 play() 返回 null，走下面原来的 2D
   G.vrImport = G.vrImport || ((p) => import(G.asset(p) + '?v=1').catch((e) => { console.warn('[vr]', e); return null; }));
   G._def('focus', async function (g) {
-    if (!g.opts.flat) { const m = await G.vrImport('js/games/vr/focus3d.js'); const r = m && (await m.play(g)); if (r) return r; }
+    const want3d = Boolean(g.opts.force3d || (typeof location !== 'undefined' && /[?&]focus3d=1\b/.test(location.search)));
+    if (want3d && !g.opts.flat) { const m = await G.vrImport('js/games/vr/focus3d.js'); const r = m && (await m.play(g)); if (r) return r; }
     const o = g.opts;
     const light = o.light || G.light();
     const P = g.open({ title: '专注力训练', minW: 1000, minH: 600, phoneH: 0.86, peekStrip: o.peekStrip ?? 0.2 });

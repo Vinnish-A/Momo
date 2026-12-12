@@ -72,6 +72,26 @@ function patchPS1(mat, U, o = {}) {
   mat.needsUpdate = true;
   return mat;
 }
+// 高清模式下的压暗补丁：不做低像素顶点抖动吸附，只注入 uDark 供 photoEyes 压暗身体
+function patchDarkOnly(mat) {
+  if (mat.userData.ps1) return;
+  mat.userData.ps1 = true;
+  const prev = mat.onBeforeCompile;
+  mat.userData.uDark = mat.userData.uDark || { value: 1 };
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    if (/#include <dithering_fragment>/.test(sh.fragmentShader) && /#include <common>/.test(sh.fragmentShader)) {
+      sh.uniforms.uDark = mat.userData.uDark;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uDark;')
+        .replace('#include <dithering_fragment>', 'gl_FragColor.rgb *= uDark;\n#include <dithering_fragment>');
+    }
+  };
+  const key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
+  mat.customProgramCacheKey = () => key() + '|hdark';
+  mat.needsUpdate = true;
+}
+
 // 别人的材质（VRM 的 MToon 之类）只做顶点吸附
 function patchSnapOnly(mat, U) {
   if (mat.userData.ps1) return;
@@ -100,7 +120,7 @@ function patchSnapOnly(mat, U) {
 const POST_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const POST_FS = `
 precision highp float;
-uniform sampler2D tLow; uniform vec2 uLow; uniform float uTime, uLevels, uDither, uScan, uNoise, uVig, uFade, uGain, uAspect, uShake;
+uniform sampler2D tLow; uniform vec2 uLow; uniform float uTime, uLevels, uDither, uScan, uNoise, uVig, uFade, uGain, uAspect, uShake, uHD;
 uniform vec3 uLift, uGrade;
 varying vec2 vUv;
 float B2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
@@ -111,20 +131,22 @@ void main(){
   vec2 uv = vUv;
   uv.x += uShake * (hash(vec2(floor(uv.y * uLow.y * .25), floor(uTime * 24.))) - .5) * .02;
   vec2 px = floor(uv * uLow);
-  vec3 c = texture2D(tLow, (px + .5) / uLow).rgb;
+  vec3 c = uHD > 0.5 ? texture2D(tLow, uv).rgb : texture2D(tLow, (px + .5) / uLow).rgb;
   c *= uGain;
-  { float l = max(max(c.r, c.g), c.b); if (l > 0.55) c *= (0.55 + (l - 0.55) / (1.0 + (l - 0.55) * 1.6)) / l; }   // 高光软压：手电贴脸也不会糊成一片白
+  { float l = max(max(c.r, c.g), c.b); if (l > 0.58) c *= (0.58 + (l - 0.58) / (1.0 + (l - 0.58) * 1.45)) / l; }
   c = toSRGB(c);
   float l = dot(c, vec3(.299, .587, .114));
-  c = mix(vec3(l), c, .82) * uGrade;                 // 去一点饱和，偏冷
-  c = c * (1.0 - uLift) + uLift;                     // 黑位抬一点点，雨夜的蓝黑
-  float d = (B4(px) - .5) * uDither / uLevels;
-  c = floor((c + d) * uLevels + .5) / uLevels;       // 每通道 5 bit
-  float sl = .5 + .5 * cos(vUv.y * uLow.y * 6.2831853);
-  c *= 1.0 - uScan * sl;
+  c = mix(vec3(l), c, uHD > 0.5 ? .90 : .82) * uGrade;
+  c = c * (1.0 - uLift) + uLift;
+  if (uHD < 0.5) {
+    float d = (B4(px) - .5) * uDither / uLevels;
+    c = floor((c + d) * uLevels + .5) / uLevels;
+    float sl = .5 + .5 * cos(vUv.y * uLow.y * 6.2831853);
+    c *= 1.0 - uScan * sl;
+  }
   c += (hash(gl_FragCoord.xy + fract(uTime * 7.13) * 91.7) - .5) * uNoise;
   vec2 q = (vUv - .5) * vec2(uAspect, 1.0);
-  float v = smoothstep(.95, .25, length(q) / max(1.0, uAspect * .78));
+  float v = smoothstep(.96, .24, length(q) / max(1.0, uAspect * .78));
   c *= mix(1.0, v, uVig);
   c *= 1.0 - uFade;
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -137,6 +159,7 @@ function css() {
   s.textContent = `
 .wwvr{position:absolute;inset:0;overflow:hidden;background:#05070b;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .wwvr canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;outline:none;cursor:grab}
+.wwvr.is-hd canvas{image-rendering:auto}
 .wwvr canvas.is-drag{cursor:grabbing}
 .wwvr-hud{position:absolute;inset:0;pointer-events:none;z-index:3;font-family:var(--sans,system-ui,sans-serif)}
 .wwvr-prompt{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:min(92%,880px);text-align:center;color:#e9edf3;pointer-events:none;
@@ -169,17 +192,18 @@ html.wwvr-full .wwg-vr.wwvr-own{position:fixed!important;left:0!important;top:0!
 // createWorld({ host, pixels, fog, ambient, quality }) → world
 export function createWorld(o = {}) {
   css();
+  const isHD = !!o.hd;
   const host = o.host || document.createElement('div');
-  const root = document.createElement('div'); root.className = 'wwvr';
+  const root = document.createElement('div'); root.className = 'wwvr' + (isHD ? ' is-hd' : '');
   const canvas = document.createElement('canvas'); canvas.setAttribute('aria-label', o.label || '');
   canvas.tabIndex = -1;
   const hud = document.createElement('div'); hud.className = 'wwvr-hud';
   root.append(canvas, hud); host.append(root);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: isHD, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = o.shadows !== false;
-  renderer.shadowMap.type = THREE.BasicShadowMap;
+  renderer.shadowMap.type = isHD ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
   const scene = new THREE.Scene();
   const fogColor = new THREE.Color(o.fogColor != null ? o.fogColor : 0x05070c);
   scene.background = fogColor.clone();
@@ -191,18 +215,21 @@ export function createWorld(o = {}) {
   scene.add(ambient);
 
   const U = { snap: { value: new THREE.Vector2(160, 120) } };
-  const rt = new THREE.WebGLRenderTarget(320, 240, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType, depthBuffer: true });
+  const rtFilter = isHD ? THREE.LinearFilter : THREE.NearestFilter;
+  const rt = new THREE.WebGLRenderTarget(320, 240, { minFilter: rtFilter, magFilter: rtFilter, type: THREE.HalfFloatType, depthBuffer: true, samples: isHD ? 2 : 0 });
   const postU = {
-    tLow: { value: rt.texture }, uLow: { value: new THREE.Vector2(320, 240) }, uTime: { value: 0 }, uLevels: { value: 31 }, uDither: { value: 1.0 },
-    uScan: { value: 0.16 }, uNoise: { value: 0.035 }, uVig: { value: 0.55 }, uFade: { value: 0 }, uGain: { value: 1 }, uAspect: { value: 1.33 }, uShake: { value: 0 },
-    uLift: { value: new THREE.Vector3(0.012, 0.016, 0.026) }, uGrade: { value: new THREE.Vector3(0.9, 0.97, 1.08) },
+    tLow: { value: rt.texture }, uLow: { value: new THREE.Vector2(320, 240) }, uTime: { value: 0 }, uLevels: { value: isHD ? 255 : 31 }, uDither: { value: isHD ? 0.0 : 1.0 },
+    uScan: { value: isHD ? 0.0 : 0.16 }, uNoise: { value: isHD ? 0.014 : 0.035 }, uVig: { value: isHD ? 0.48 : 0.55 }, uFade: { value: 0 }, uGain: { value: 1 }, uAspect: { value: 1.33 }, uShake: { value: 0 },
+    uHD: { value: isHD ? 1.0 : 0.0 },
+    uLift: { value: isHD ? new THREE.Vector3(0.005, 0.007, 0.012) : new THREE.Vector3(0.012, 0.016, 0.026) },
+    uGrade: { value: isHD ? new THREE.Vector3(0.96, 0.98, 1.03) : new THREE.Vector3(0.9, 0.97, 1.08) },
   };
   const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: postU, vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false }));
   const postScene = new THREE.Scene(); postScene.add(post);
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   const W = {
-    THREE, scene, camera, renderer, canvas, hud, el: root, host, U, post: postU,
+    THREE, scene, camera, renderer, canvas, hud, el: root, host, U, post: postU, hd: isHD,
     colliders: [], zones: [], ticks: [], disposers: [], textures: new Set(), lights: [],
     q: { level: 0, pixels: o.pixels || 76800, k: 0 }, size: { w: 0, h: 0, lowW: 320, lowH: 240, aspect: 1.33 },
     running: false, paused: false, t: 0, fps: 60, frameMs: 16, dead: false,
@@ -214,11 +241,20 @@ export function createWorld(o = {}) {
     if (W.dead) return;
     const r = (root.isConnected ? root : host).getBoundingClientRect();
     const w = Math.max(64, r.width || 640), h = Math.max(64, r.height || 360), aspect = w / h;
-    const px = W.q.pixels * (W.q.level >= 2 ? 0.56 : 1);
-    const lowH = Math.round(Math.sqrt(px / aspect)), lowW = Math.round(lowH * aspect);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const kMax = W.q.level >= 1 ? 2 : 3;
-    const k = clamp(Math.round(h * dpr / lowH), 1, kMax);
+    let lowW, lowH, k;
+    if (isHD) {
+      const dpr = Math.min(1.65, window.devicePixelRatio || 1);
+      const qScale = W.q.level === 0 ? 1.0 : (W.q.level === 1 ? 0.78 : 0.60);
+      lowW = Math.max(320, Math.min(1920, Math.round(w * dpr * qScale)));
+      lowH = Math.max(240, Math.min(1200, Math.round(h * dpr * qScale)));
+      k = 1;
+    } else {
+      const px = W.q.pixels * (W.q.level >= 2 ? 0.56 : 1);
+      lowH = Math.round(Math.sqrt(px / aspect)); lowW = Math.round(lowH * aspect);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const kMax = W.q.level >= 1 ? 2 : 3;
+      k = clamp(Math.round(h * dpr / lowH), 1, kMax);
+    }
     if (w === W.size.w && h === W.size.h && lowW === W.size.lowW && k === W.q.k) return;
     W.size = { w, h, lowW, lowH, aspect }; W.q.k = k;
     rt.setSize(lowW, lowH);
@@ -235,18 +271,38 @@ export function createWorld(o = {}) {
   disposeLater(() => { ro ? ro.disconnect() : window.removeEventListener('resize', W.resize); });
 
   // ---- 材质、贴图
+  const maxAniso = isHD ? Math.min(4, renderer.capabilities.getMaxAnisotropy?.() || 1) : 1;
   W.mat = function (m = {}) {
     let mat;
     const base = { color: m.color != null ? m.color : 0xffffff, map: m.map || null, side: m.side != null ? m.side : THREE.FrontSide, transparent: !!m.transparent,
       alphaTest: m.alphaTest || 0, opacity: m.opacity != null ? m.opacity : 1, fog: m.fog !== false, depthWrite: m.depthWrite != null ? m.depthWrite : true };
     if (m.unlit) mat = new THREE.MeshBasicMaterial(base);
-    else { mat = new THREE.MeshLambertMaterial(base); if (m.emissive != null) mat.emissive = new THREE.Color(m.emissive); if (m.emissiveMap) mat.emissiveMap = m.emissiveMap; if (m.emissiveIntensity != null) mat.emissiveIntensity = m.emissiveIntensity; }
-    if (m.ps1 !== false) patchPS1(mat, U, m);
+    else if (isHD && m.roughness != null) {
+      mat = new THREE.MeshStandardMaterial(Object.assign(base, { roughness: m.roughness, metalness: m.metalness || 0.02, bumpMap: m.bumpMap || null, bumpScale: m.bumpScale || 0.01 }));
+      if (m.emissive != null) mat.emissive = new THREE.Color(m.emissive);
+      if (m.emissiveMap) mat.emissiveMap = m.emissiveMap;
+      if (m.emissiveIntensity != null) mat.emissiveIntensity = m.emissiveIntensity;
+    } else {
+      mat = new THREE.MeshLambertMaterial(base);
+      if (m.emissive != null) mat.emissive = new THREE.Color(m.emissive);
+      if (m.emissiveMap) mat.emissiveMap = m.emissiveMap;
+      if (m.emissiveIntensity != null) mat.emissiveIntensity = m.emissiveIntensity;
+    }
+    if (!isHD && m.ps1 !== false) patchPS1(mat, U, m);
     disposeLater(() => mat.dispose());
     return mat;
   };
   const prepTex = (t, m = {}) => {
-    t.magFilter = THREE.NearestFilter; t.minFilter = m.mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter; t.generateMipmaps = !!m.mip;
+    if (isHD && !m.nearest) {
+      t.magFilter = THREE.LinearFilter;
+      t.minFilter = m.mip === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+      t.generateMipmaps = m.mip !== false;
+      t.anisotropy = maxAniso;
+    } else {
+      t.magFilter = THREE.NearestFilter;
+      t.minFilter = m.mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
+      t.generateMipmaps = !!m.mip;
+    }
     t.colorSpace = THREE.SRGBColorSpace;
     if (m.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(m.repeat[0], m.repeat[1]); }
     W.textures.add(t);
@@ -264,7 +320,7 @@ export function createWorld(o = {}) {
     const cv = document.createElement('canvas');
     if (!im) { cv.width = cv.height = 4; const c = cv.getContext('2d'); c.fillStyle = m.missing || '#333'; c.fillRect(0, 0, 4, 4); return prepTex(new THREE.CanvasTexture(cv), m); }
     const [x0, y0, x1, y1] = m.crop || [0, 0, im.naturalWidth || im.width, im.naturalHeight || im.height];
-    const sw = x1 - x0, sh = y1 - y0, max = m.max || 256, k = Math.min(1, max / Math.max(sw, sh));
+    const sw = x1 - x0, sh = y1 - y0, max = m.max || (isHD ? 1024 : 256), k = Math.min(1, max / Math.max(sw, sh));
     cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
     const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     c.drawImage(im, x0, y0, sw, sh, 0, 0, cv.width, cv.height);
@@ -597,7 +653,7 @@ export function createWorld(o = {}) {
   // 别人的模型（VRM）：顶点也吸到像素格上
   // 把一个物体（比如 VRM 的她）整体压暗：k = 1 原样，0 全黑。只对 ps1ify 过的材质有效
   W.dark = function (obj, k) { obj.traverse((m) => { if (m.material) [].concat(m.material).forEach((x) => { if (x?.userData?.uDark) x.userData.uDark.value = k; }); }); };
-  W.ps1ify = function (obj) { obj.traverse((m) => { if (m.material) [].concat(m.material).forEach((x) => patchSnapOnly(x, U)); }); };
+  W.ps1ify = function (obj) { obj.traverse((m) => { if (m.material) [].concat(m.material).forEach((x) => (isHD ? patchDarkOnly(x) : patchSnapOnly(x, U))); }); };
 
   W.resize();
   return W;
