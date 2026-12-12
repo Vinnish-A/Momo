@@ -10,29 +10,36 @@
 (function (root) {
   'use strict';
   const WW = root.WW, G = WW.games, el = G._el, A = G.audio;
+  const deskTexUrl = G.asset('img/games/pbr/wood_table_worn_diff.jpg');
   G.css('wwg-css-bixian', `
-.wwg-bixian .wwg-body{display:flex;gap:16px;padding:14px;background:#eceae4}
+.wwg-panel.wwg-bixian{background:#07080b;color:#d6d0c4;border-color:#1b1e26}
+.wwg-bixian .wwg-head{background:#0b0d12;border-bottom-color:#191c24;color:#d2cdc2}
+.wwg-bixian .wwg-foot{background:#0b0d12;border-top-color:#191c24;color:#938e84}
+.wwg-bixian .wwg-foot b{color:#d8c4b8}
+.wwg-bixian .wwg-quit{background:#141720;border-color:#2a2f3c;color:#9ea4b0}
+.wwg-bixian .wwg-body{display:flex;gap:18px;padding:16px;background:radial-gradient(ellipse at 42% 48%, rgba(28,22,16,0.45) 0%, rgba(5,6,9,0.92) 72%, rgba(2,3,5,0.98) 100%), url("${deskTexUrl}") center/380px repeat #06070a}
 .wwg-bx-board{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
-.wwg-bx-board canvas{display:block;max-width:100%;max-height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 24px -12px rgba(0,0,0,.35);touch-action:none;cursor:grab}
+.wwg-bx-board canvas{display:block;max-width:100%;max-height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border-radius:2px;box-shadow:0 2px 6px rgba(0,0,0,.65),0 24px 56px rgba(0,0,0,.88);touch-action:none;cursor:grab}
 .wwg-bx-board canvas.held{cursor:grabbing}
 .wwg-bx-board canvas.wwg-bx-gl{position:absolute;pointer-events:none;box-shadow:none;background:transparent;z-index:2;cursor:default}
-.wwg-bixian.is-holding .wwg-quit{opacity:.4;pointer-events:none;cursor:default}
+.wwg-bixian.is-holding .wwg-quit{opacity:.28;pointer-events:none;cursor:default}
 .wwg-bx-side{flex:none;width:280px;display:flex;flex-direction:column;gap:10px;justify-content:center}
-.wwg-bx-chip{display:block;width:100%;min-height:50px;padding:8px 14px;border-radius:10px;border:1px solid var(--line-2,#d3d8de);background:#fff;color:var(--ink,#1f2329);font-size:clamp(18px,1.6vw,21px);font-weight:600;letter-spacing:.04em;text-align:left;cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation}
-.wwg-bx-chip i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(38,49,140,.2);z-index:0}
-.wwg-bx-chip.is-dwell{border-color:#26318c}
+.wwg-bx-chip{display:block;width:100%;min-height:50px;padding:8px 14px;border-radius:10px;border:1px solid #262a35;background:rgba(17,19,25,.88);color:#d8d2c5;font-size:clamp(18px,1.6vw,21px);font-weight:600;letter-spacing:.04em;text-align:left;cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation}
+.wwg-bx-chip:hover:not([disabled]){border-color:#3c445c;background:rgba(24,27,36,.94)}
+.wwg-bx-chip i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(68,84,185,.28);z-index:0}
+.wwg-bx-chip.is-dwell{border-color:#5465c8}
 .wwg-bx-chip span{position:relative;z-index:1}
-.wwg-bx-chip em{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:1;font-style:normal;font-size:13px;font-weight:500;color:var(--ink-3,#8a919c)}
+.wwg-bx-chip em{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:1;font-style:normal;font-size:13px;font-weight:500;color:#6c7280}
 .wwg-bixian.is-holding .wwg-bx-chip,.wwg-bixian.is-holding .wwg-bx-ask button{touch-action:none}
-.wwg-bx-chip.send{border-color:#c9b8b0;color:#7a4a3a}
-.wwg-bx-chip[disabled]{opacity:.45;cursor:default}
+.wwg-bx-chip.send{border-color:#4b2f29;color:#c98f80;background:rgba(26,16,15,.88)}
+.wwg-bx-chip[disabled]{opacity:.38;cursor:default}
 .wwg-bx-ask{display:flex;gap:8px}
-.wwg-bx-ask input{flex:1;min-width:0;height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line-2,#d3d8de);font-size:17px;background:#fff;-webkit-user-select:text;user-select:text}
-.wwg-bx-ask button{height:46px;padding:0 16px;font-size:17px}
-.wwg-bx-say{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 16px;border-radius:6px;background:rgba(255,255,255,.92);font-size:clamp(20px,2.2vw,26px);font-weight:600;letter-spacing:.1em;color:#2b2f6a;white-space:nowrap;pointer-events:none;z-index:4;box-shadow:0 2px 8px rgba(0,0,0,.1)}
-.wwg-bx-big{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:8px 18px;border-radius:8px;background:rgba(20,24,30,.82);color:#fff;font-size:clamp(18px,2vw,22px);font-weight:600;letter-spacing:.06em;white-space:nowrap;pointer-events:none;z-index:4}
-.wwg-bx-tag{flex:none;font-size:12.5px;color:#7a4a3a;background:#f3e9e4;padding:3px 8px;border-radius:5px}
-.wwg-bx-hint{font-size:15px;color:var(--ink-2,#5b626d);line-height:1.6}
+.wwg-bx-ask input{flex:1;min-width:0;height:46px;padding:0 12px;border-radius:10px;border:1px solid #282d38;font-size:17px;background:rgba(14,16,22,.92);color:#e0dacd;-webkit-user-select:text;user-select:text}
+.wwg-bx-ask button{height:46px;padding:0 16px;font-size:17px;background:#1a1e28;border-color:#2e3444;color:#d6d0c4}
+.wwg-bx-say{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:6px 18px;border-radius:6px;background:rgba(12,14,20,.88);border:1px solid rgba(90,104,168,.32);font-size:clamp(20px,2.2vw,26px);font-weight:600;letter-spacing:.1em;color:#b8c4f0;white-space:nowrap;pointer-events:none;z-index:4;box-shadow:0 4px 18px rgba(0,0,0,.65)}
+.wwg-bx-big{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:8px 18px;border-radius:8px;background:rgba(8,10,14,.90);border:1px solid rgba(255,255,255,.08);color:#e4dfd4;font-size:clamp(18px,2vw,22px);font-weight:600;letter-spacing:.06em;white-space:nowrap;pointer-events:none;z-index:4}
+.wwg-bx-tag{flex:none;font-size:12.5px;color:#c88878;background:rgba(90,38,32,.35);border:1px solid rgba(150,70,60,.3);padding:3px 8px;border-radius:5px}
+.wwg-bx-hint{font-size:14.5px;color:#7e8490;line-height:1.6}
 @media (max-width:759px){.wwg-bixian .wwg-body{flex-direction:column;padding:8px;gap:8px}.wwg-bx-side{width:auto;flex-direction:row;flex-wrap:wrap;gap:6px}.wwg-bx-chip{width:calc(50% - 3px);min-height:44px;font-size:17px;text-align:center}.wwg-bx-ask{width:100%}.wwg-bx-hint{width:100%}}
 `);
 
@@ -72,19 +79,26 @@
     try { await Promise.race([Promise.all([document.fonts?.load?.('40px "WW Hand"') || 0, p3d]), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { /* ignore */ }
     g.onEnd(() => { if (bx3d) { bx3d.dispose(); bx3d = null; } });
 
-    // ---- 纸（离屏画一次）
+    // ---- 纸（泛黄起皱的旧作业本纸 + 被抢笔时留下的深浅圆珠笔划痕）
     const paper = document.createElement('canvas');
-    let BW = 800, BH = 600, dpr = 1, inkOn = false;
+    let BW = 800, BH = 600, dpr = 1, inkOn = false, lampOut = false, presence = 0;
     const inkPts = [];
+    const dragStrokes = [];
+    let lastDragPt = null;
     const seed = G.hash(G.myName() + 'bx');
     const rnd = (() => { let s = seed || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })();
     function drawPaper() {
       paper.width = BW * dpr; paper.height = BH * dpr;
       const p = paper.getContext('2d');
       p.setTransform(dpr, 0, 0, dpr, 0, 0);
-      p.fillStyle = '#fbfaf4'; p.fillRect(0, 0, BW, BH);
-      // 纸的颗粒
-      for (let i = 0; i < 900; i++) { p.fillStyle = `rgba(120,110,90,${rnd() * 0.05})`; p.fillRect(rnd() * BW, rnd() * BH, 1.5, 1.5); }
+      p.fillStyle = '#e5dcc6'; p.fillRect(0, 0, BW, BH);
+      // 陈旧受潮纸纤维与边缘泛黄斑
+      const ageG = p.createRadialGradient(BW * 0.48, BH * 0.46, BW * 0.12, BW * 0.5, BH * 0.5, BW * 0.72);
+      ageG.addColorStop(0, 'rgba(255,248,232,0.26)');
+      ageG.addColorStop(0.65, 'rgba(175,156,118,0.12)');
+      ageG.addColorStop(1, 'rgba(92,76,52,0.34)');
+      p.fillStyle = ageG; p.fillRect(0, 0, BW, BH);
+      for (let i = 0; i < 1600; i++) { p.fillStyle = `rgba(88,76,56,${rnd() * 0.075})`; p.fillRect(rnd() * BW, rnd() * BH, 1.6, 1.6); }
       // 作业本横线 + 红色页边
       p.strokeStyle = 'rgba(110,150,200,.35)'; p.lineWidth = 1;
       for (let y = BH * 0.1; y < BH; y += BH * 0.068) { p.beginPath(); p.moveTo(0, y + 0.5); p.lineTo(BW, y + 0.5); p.stroke(); }
@@ -114,16 +128,96 @@
       for (let d = 0; d <= 9; d++) { const [x, y] = POS[String(d)]; hand(String(d), x * BW, y * BH + (rnd() - 0.5) * 6, S * 0.085, (rnd() - 0.5) * 0.15); }
       // 中间的小圈
       wobbleCircle(POS.o[0] * BW, POS.o[1] * BH, S * 0.05, S * 0.045, 1.4);
+      // 抢笔角力时划出的断续蓝黑圆珠笔墨痕
+      if (dragStrokes.length) {
+        p.save(); p.strokeStyle = '#1d2570'; p.lineCap = 'round';
+        for (const [x0, y0, x1, y1, al, lw] of dragStrokes) {
+          p.globalAlpha = al; p.lineWidth = lw;
+          p.beginPath(); p.moveTo(x0 * BW, y0 * BH); p.lineTo(x1 * BW, y1 * BH); p.stroke();
+        }
+        p.restore();
+      }
       // 它画下的圈（时间到了以后）
-      if (inkPts.length > 1) { p.save(); p.strokeStyle = ink; p.globalAlpha = 0.85; p.lineWidth = 1.8; p.lineCap = 'round'; p.lineJoin = 'round'; p.beginPath(); inkPts.forEach(([x, y], i) => (i ? p.lineTo(x * BW, y * BH) : p.moveTo(x * BW, y * BH))); p.stroke(); p.restore(); }
+      if (inkPts.length > 1) { p.save(); p.strokeStyle = ink; p.globalAlpha = 0.88; p.lineWidth = 2.0; p.lineCap = 'round'; p.lineJoin = 'round'; p.beginPath(); inkPts.forEach(([x, y], i) => (i ? p.lineTo(x * BW, y * BH) : p.moveTo(x * BW, y * BH))); p.stroke(); p.restore(); }
     }
     function inkTo(x, y) {
       const last = inkPts[inkPts.length - 1];
       if (last && Math.hypot(x - last[0], y - last[1]) < 0.002) return;
       inkPts.push([x, y]); if (!last) return;
       const p = paper.getContext('2d'); p.setTransform(dpr, 0, 0, dpr, 0, 0);
-      p.save(); p.strokeStyle = '#26318c'; p.globalAlpha = 0.85; p.lineWidth = 1.8; p.lineCap = 'round';
+      p.save(); p.strokeStyle = '#1e2778'; p.globalAlpha = 0.88; p.lineWidth = 2.0; p.lineCap = 'round';
       p.beginPath(); p.moveTo(last[0] * BW, last[1] * BH); p.lineTo(x * BW, y * BH); p.stroke(); p.restore();
+    }
+    function spiritScratchTo(x, y, force) {
+      if (force < 0.28) { lastDragPt = null; return; }
+      if (!lastDragPt) { lastDragPt = [x, y]; return; }
+      const d = Math.hypot(x - lastDragPt[0], y - lastDragPt[1]);
+      if (d < 0.0025) return;
+      if (d > 0.09) { lastDragPt = [x, y]; return; }
+      // 旧圆珠笔出墨断断续续：力越大、转折越急，划痕越深
+      if (Math.random() < 0.78) {
+        const al = Math.min(0.62, 0.10 + force * 0.36 * (0.5 + Math.random() * 0.7));
+        const lw = 0.65 + force * 1.15 * Math.random();
+        dragStrokes.push([lastDragPt[0], lastDragPt[1], x, y, al, lw]);
+        const p = paper.getContext('2d'); p.setTransform(dpr, 0, 0, dpr, 0, 0);
+        p.save(); p.strokeStyle = '#1d2570'; p.globalAlpha = al; p.lineWidth = lw; p.lineCap = 'round';
+        p.beginPath(); p.moveTo(lastDragPt[0] * BW, lastDragPt[1] * BH); p.lineTo(x * BW, y * BH); p.stroke(); p.restore();
+      }
+      lastDragPt = [x, y];
+    }
+    // 深夜窄台灯光圈 + 桌子对面悄然探头凑近的低头人影轮廓（压在纸面上半截，不跳脸，随呼吸极其缓慢起伏）
+    let presenceSmooth2D = 0;
+    function drawNocturnalShade(fdt, nx, auth) {
+      presenceSmooth2D += (presence - presenceSmooth2D) * Math.min(1, (fdt || 0.016) * 1.4);
+      c.save();
+      if (lampOut) {
+        // 松手瞬间台灯灭掉：只剩惨淡偏蓝的屏幕微光压住整张纸
+        c.fillStyle = 'rgba(6, 10, 20, 0.72)';
+        c.fillRect(0, 0, BW, BH);
+      } else {
+        const flick = (auth > 0.2 || wild.on) ? (0.04 * auth * Math.sin(tt * 31.0)) : 0;
+        const lx = BW * (0.48 + (nx - 0.5) * 0.06), ly = BH * 0.44;
+        const spot = c.createRadialGradient(lx, ly, Math.min(BW, BH) * 0.14, lx, ly, Math.max(BW, BH) * 0.72);
+        spot.addColorStop(0, `rgba(255, 224, 168, ${(0.06 + flick).toFixed(3)})`);
+        spot.addColorStop(0.46, 'rgba(18, 14, 10, 0.18)');
+        spot.addColorStop(0.78, `rgba(8, 7, 6, ${(0.56 + flick * 1.4).toFixed(3)})`);
+        spot.addColorStop(1, 'rgba(3, 3, 4, 0.84)');
+        c.fillStyle = spot;
+        c.fillRect(0, 0, BW, BH);
+
+        // 对面低头凑近看纸的极柔和有机淡影（从纸面上沿 y=0 慢慢渗入，像隔着台灯有个人正低头垂发看着笔尖）
+        if (presenceSmooth2D > 0.02) {
+          const pr = Math.min(1, presenceSmooth2D);
+          const breathY = Math.sin(tt * 1.85) * BH * 0.007;
+          const swayX = Math.sin(tt * 0.68) * BW * 0.011 + (nx - 0.5) * BW * 0.08;
+          const hx = BW * 0.50 + swayX;
+          const hy = -BH * 0.08 + pr * BH * 0.25 + auth * BH * 0.035 + breathY;
+          const a0 = Math.min(0.30, 0.07 + pr * 0.18 + auth * 0.05);
+          // 宽阔柔和的双肩模糊半影
+          c.save();
+          c.translate(hx, hy - BH * 0.10);
+          c.scale(1.85, 0.85);
+          const shG = c.createRadialGradient(0, 0, BW * 0.02, 0, 0, BW * 0.24);
+          shG.addColorStop(0, `rgba(6, 5, 5, ${(a0 * 0.85).toFixed(3)})`);
+          shG.addColorStop(0.55, `rgba(6, 5, 5, ${(a0 * 0.42).toFixed(3)})`);
+          shG.addColorStop(1, 'rgba(6, 5, 5, 0)');
+          c.fillStyle = shG;
+          c.fillRect(-BW * 0.3, -BH * 0.3, BW * 0.6, BH * 0.6);
+          c.restore();
+          // 低垂头颅与两侧垂发柔化半影
+          c.save();
+          c.translate(hx, hy);
+          c.scale(0.95, 1.22);
+          const hdG = c.createRadialGradient(0, 0, BW * 0.01, 0, 0, BW * 0.15);
+          hdG.addColorStop(0, `rgba(5, 4, 4, ${(a0 * 1.15).toFixed(3)})`);
+          hdG.addColorStop(0.50, `rgba(6, 5, 5, ${(a0 * 0.60).toFixed(3)})`);
+          hdG.addColorStop(1, 'rgba(6, 5, 5, 0)');
+          c.fillStyle = hdG;
+          c.fillRect(-BW * 0.2, -BH * 0.2, BW * 0.4, BH * 0.45);
+          c.restore();
+        }
+      }
+      c.restore();
     }
 
     // ---- 笔：便宜的透明圆珠笔
@@ -236,6 +330,9 @@
         }
       }
       if (inkOn && held) inkTo(pen.x, pen.y);
+      else if (held && spirit.auth > 0.32) spiritScratchTo(pen.x, pen.y, spirit.auth);
+      else if (wild.on && !pen.still) spiritScratchTo(pen.x, pen.y, 0.85);
+      else lastDragPt = null;
       // 手抖只在按住的时候有，而且很轻（约 1 像素）；失控时大
       const amp = wild.on ? 0.0035 : held ? 0.0011 : 0;
       const shake = (1 - pen.still) * tremor() * amp;
@@ -245,6 +342,7 @@
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.drawImage(paper, 0, 0, BW, BH);
       const nx = pen.x + jx, ny = pen.y + jy;
+      drawNocturnalShade(fdt, nx, spirit.auth);
       const px = nx * BW, py = ny * BH;
       let pullX = 0, pullY = 0;
       // 你的指针和你捏住的那一点之间，一根很淡的线：跟手的时候几乎没有，被它拉开的时候越拉越长
@@ -254,7 +352,7 @@
         pullX = (qx - mx) / Math.max(1, BW);
         pullY = (qy - my) / Math.max(1, BH);
         if (len > 4) {
-          c.save(); c.strokeStyle = `rgba(60,70,90,${Math.min(0.32, 0.12 + len / 600).toFixed(3)})`; c.lineWidth = 1.2; c.setLineDash([4, 5]);
+          c.save(); c.strokeStyle = `rgba(145,162,210,${Math.min(0.36, 0.10 + len / 560).toFixed(3)})`; c.lineWidth = 1.2; c.setLineDash([4, 5]);
           c.beginPath(); c.moveTo(qx, qy); c.lineTo(mx, my); c.stroke(); c.restore();
         }
       }
@@ -264,7 +362,8 @@
           nx, ny, ang: pen.ang,
           held: holdId != null, auth: spirit.auth,
           wildOn: wild.on, still: pen.still,
-          pullX, pullY, inkOn
+          pullX, pullY, inkOn,
+          presence, lampOut
         });
       } else {
         drawPen(px, py, pen.ang, holdId != null);
@@ -277,23 +376,43 @@
     g.onEnd(() => cancelAnimationFrame(raf));
     function toBoard(x, y) { const r = cv.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; }
 
-    // 笔在纸上划的声音（实时：噪声 → 带通 → 跟着笔速的音量）
-    let scr = null;
+    // 实录声效层：Freesound CC0 真实纸笔摩擦采样 (pen.mp3) + 台灯 50Hz 微弱电流声 (lamp_hum.mp3) + 抢笔顿挫笔锋声
+    let scr = null, scrLoading = false, realPenBuf = null, realHumBuf = null;
+    A.decode(G.asset('audio/sfx/pen.mp3')).then((b) => { realPenBuf = b; }).catch(() => null);
+    A.decode(G.asset('audio/sfx/lamp_hum.mp3')).then((b) => { realHumBuf = b; }).catch(() => null);
     function scratch(v) {
       const ctx = A.ctx();
       if (!ctx || ctx.state !== 'running') return;
-      if (!scr) {
+      if (!scr && !scrLoading && realPenBuf) {
+        scrLoading = true;
         try {
-          const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const dd = b.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = Math.random() * 2 - 1;
-          const s = ctx.createBufferSource(); s.buffer = b; s.loop = true;
-          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 1.1;
+          const s = ctx.createBufferSource(); s.buffer = realPenBuf; s.loop = true;
+          if (realPenBuf.duration > 2.0) { s.loopStart = 0.2; s.loopEnd = realPenBuf.duration - 0.2; }
           const gn = ctx.createGain(); gn.gain.value = 0;
-          s.connect(bp); bp.connect(gn); gn.connect(ctx.destination); s.start();
-          scr = { s, gn, ctx };
-          g.onEnd(() => { try { scr.gn.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => { try { scr.s.stop(); } catch (e) { /* ignore */ } }, 300); } catch (e) { /* ignore */ } });
+          s.connect(gn); gn.connect(ctx.destination); s.start();
+          let humS = null, humG = null;
+          if (realHumBuf) {
+            humS = ctx.createBufferSource(); humS.buffer = realHumBuf; humS.loop = true;
+            humG = ctx.createGain(); humG.gain.value = 0.025;
+            humS.connect(humG); humG.connect(ctx.destination); humS.start();
+          }
+          scr = { s, gn, humS, humG, ctx };
+          g.onEnd(() => {
+            try {
+              scr.gn.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+              if (scr.humG) scr.humG.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+              setTimeout(() => { try { scr.s.stop(); scr.humS?.stop(); } catch (e) { /* ignore */ } }, 240);
+            } catch (e) { /* ignore */ }
+          });
         } catch (e) { scr = { gn: null }; return; }
       }
-      if (scr.gn) scr.gn.gain.setTargetAtTime(Math.min(0.04, Math.max(0, v - 0.03) * 0.08), scr.ctx.currentTime, 0.035);
+      if (scr && scr.gn) {
+        const pressure = (1 + spirit.auth * 1.35);
+        const targetGain = Math.min(0.28, Math.max(0, v - 0.018) * 0.42 * pressure);
+        scr.gn.gain.setTargetAtTime(targetGain, scr.ctx.currentTime, 0.03);
+        scr.s.playbackRate.setTargetAtTime(0.86 + Math.min(0.36, v * 0.35), scr.ctx.currentTime, 0.05);
+        if (scr.humG) scr.humG.gain.setTargetAtTime(lampOut ? 0 : (0.022 + spirit.auth * 0.035), scr.ctx.currentTime, 0.06);
+      }
     }
 
     // ---- 笔的动作（「它」拉笔）
@@ -320,6 +439,10 @@
 
     async function answer(kind, q) {
       g.round(2, { q: kind });
+      const deepQ = /^(who|where|see|leave|xiaolin|send)$/.test(kind);
+      presence = Math.min(0.92, Math.max(presence, 0.24) + (deepQ ? 0.19 : 0.11));
+      A.play(G.asset(`audio/sfx/pencil_glide_${1 + (asked.length % 6)}.mp3`), { gain: -9, raw: true }).catch(() => null);
+      if (deepQ && !g.safe()) A.play(G.asset('audio/sfx/breath_out_1.mp3'), { gain: -17, pan: 0.05, raw: true }).catch(() => null);
       await answerMoves(kind, q);
       if (!over) { await g.sleep(500); await back(1000); }
     }
@@ -549,7 +672,9 @@
       if (over) return; over = true; busy = true; setChips(false);
       g.round(3, { letGo: true });
       big('');
-      // 笔乱窜一阵，停在纸的下边，笔尖朝着你。同一帧：直播的声音撕开，后面静掉，「你松手了」落在静里
+      // 松手瞬间：啪地一声台灯骤灭，只剩屏幕惨冷微光；笔独自竖起在纸上狂窜划墨，最后倒在纸边笔尖直指你
+      lampOut = true;
+      A.play(G.asset('audio/sfx/lamp_switch.mp3'), { gain: -3, raw: true }).catch(() => null);
       try { WW.audio?.corrupt?.('tear', { ms: 900 }); } catch (e) { /* ignore */ }
       wild.on = true; pen.still = 0; pen.vx = 0; pen.vy = 0;
       for (let i = 0; i < 6; i++) { wild.tx = 0.15 + rnd() * 0.7; wild.ty = 0.15 + rnd() * 0.6; pen.tang = ANG + (rnd() - 0.5) * 2; wild.speed = 3.5; await sleepRaw(150); }
@@ -590,7 +715,7 @@
       for (let i = 1; i <= line.length; i++) { if (over) break; say(line.slice(0, i)); await g.sleep(170); }
       if (!over) await g.sleep(900);
       // 开场里松手：笔的动作只在按住时走，永远走不完，所以跟 ended 赛跑（不去强行结束动作：正在答的那一题不该接着演下去）
-      if (!over) { await Promise.race([to('在', 2200), ended]); await g.sleep(800); }
+      if (!over) { presence = 0.20; A.play(G.asset('audio/sfx/pencil_glide_1.mp3'), { gain: -10, raw: true }).catch(() => null); await Promise.race([to('在', 2200), ended]); await g.sleep(800); }
       if (!over) await Promise.race([back(1000), ended]);
       if (!over) { mkChips(); setChips(true); }
       const tEnd = (o.seconds || 72) * 1000;
