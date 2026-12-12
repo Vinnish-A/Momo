@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Full-stack Momo <-> Mogents <-> Motions integration verification (`tools/test/mogents_integration_test.py`)."""
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SERVER_DIR = REPO_ROOT / "v5" / "server"
+sys.path.insert(0, str(SERVER_DIR))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+
+def verify_node_frontend_modules() -> None:
+    """Verifies `nickname.js` and `mogents_client.js` load and actuate all 16 effectors cleanly in Node."""
+    js_code = r"""
+    const fs = require('fs');
+    const path = require('path');
+    const root = process.cwd();
+
+    // 1. Existing nickname.js local check regression
+    const N = require(path.join(root, 'v5/site/js/nickname.js'));
+    const rules = JSON.parse(fs.readFileSync(path.join(root, 'v5/site/data/name-rules.json'), 'utf8'));
+    const C = N.compile(rules);
+    if (!N.check(C, '林晓雨').ok) throw new Error('林晓雨 should pass');
+    if (N.check(C, '小林').ok) throw new Error('小林 should fail');
+
+    // 2. mogents_client.js 16-effector actuation check
+    const stageCalls = [];
+    const motionLabCalls = [];
+    const sfxCalls = [];
+    global.window = global;
+    global.WW = {
+      bus: { emit: () => {} },
+      audio: { sfx: (id) => sfxCalls.push(id) },
+      qbox: { inscribe: (w) => stageCalls.push('qbox:' + w) },
+      stage: {
+        lights: (m) => stageCalls.push('lights:' + m),
+        coldLight: (on) => stageCalls.push('cold:' + on),
+        figures: (n) => stageCalls.push('fig:' + n),
+        edgeFingers: () => stageCalls.push('fingers'),
+        monitorScreen: () => stageCalls.push('monitor'),
+        steam: (on) => stageCalls.push('steam:' + on),
+        realEyes: (on) => stageCalls.push('realEyes:' + on),
+        penRest: (on) => stageCalls.push('penRest:' + on),
+        glitch: (k) => stageCalls.push('glitch:' + k),
+        writeText: (w) => stageCalls.push('writeText:' + w),
+      },
+    };
+    global.motionLab = {
+      triggerMogentsEffector: (id) => motionLabCalls.push(id),
+      applyMogentsTurn: () => motionLabCalls.push('applyTurn'),
+    };
+    const MC = require(path.join(root, 'v5/site/js/mogents_client.js'));
+    const all16 = [
+      'lamp_cold_out', 'lamp_tungsten_red', 'curtain_cloth_press', 'curtain_peek_hand',
+      'monitor_flash_text', 'mic_ghost_meter', 'cocoa_steam_stop', 'momo_smile_eye_desync',
+      'momo_pen_hard_freeze', 'momo_face_scan_tear', 'qbox_pencil_inscribe', 'ui_coin_josspaper',
+      'ui_board_memorial', 'audio_delayed_knock', 'chat_sync_parrot_retract', 'input_ghost_echo',
+    ];
+    for (const eid of all16) {
+      MC.triggerEffector(eid, { text: '测试词', sound_id: 'cd_tick' });
+    }
+    MC.clearScheduled();
+    if (MC.history().length !== 16) throw new Error('Expected 16 effector records');
+    if (motionLabCalls.length !== 16) throw new Error('Expected 16 motionLab forwards');
+    console.log('  [PASS] Node frontend modules: nickname.js & mogents_client.js (16/16 effectors)');
+    """
+    subprocess.run(["node", "-e", js_code], cwd=str(REPO_ROOT), check=True)
+
+
+def main() -> None:
+    verify_node_frontend_modules()
+
+    import app as momo_app  # noqa: E402
+
+    # Capture logs from both `ww5` and `mogents` to audit zero-player-text privacy rule
+    log_records: list[str] = []
+
+    class _ListHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            log_records.append(record.getMessage())
+
+    handler = _ListHandler()
+    logging.getLogger("ww5").addHandler(handler)
+    logging.getLogger("mogents").addHandler(handler)
+
+    client = TestClient(momo_app.app)
+
+    # 1. Static & Submodule Asset Routes
+    r_idx = client.get("/")
+    assert r_idx.status_code == 200 and "./js/mogents_client.js" in r_idx.text
+    r_mc = client.get("/js/mogents_client.js")
+    assert r_mc.status_code == 200 and "WW.mogents" in r_mc.text
+    r_mb = client.get("/motions-orchestration/mogents-bridge.js")
+    assert r_mb.status_code == 200 and "createMogentsBridge" in r_mb.text
+    r_vrm = client.head("/models/momo-aloof.vrm")
+    assert r_vrm.status_code == 200
+    print("  [PASS] Static & submodule mounts: index.html, mogents_client.js, mogents-bridge.js, momo-aloof.vrm")
+
+    # 2. Health checks
+    assert client.get("/api/health").json()["ok"] is True
+    mh = client.get("/api/mogents/health").json()
+    assert mh["ok"] is True and mh["copypasta_templates"] >= 90
+    print(f"  [PASS] Health endpoints: /api/health & /api/mogents/health (templates={mh['copypasta_templates']})")
+
+    # 3. Live /api/name + /api/mogents/* E2E if secrets are available via env or config
+    has_secrets = bool(os.environ.get("MOMO_SECRETS_PATH") or (REPO_ROOT / "config" / "secrets.toml").is_file())
+    if has_secrets:
+        sid = client.post("/api/session").json()["sid"]
+        client.post("/api/mogents/session", json={"sid": sid, "seed": 1030})
+
+        # Unified /api/name upgraded with Mogents pinyin DP + live Bilibili/Baidu radar!
+        n_pinyin = client.post("/api/name", json={"sid": sid, "name": "Dashabi_99"}).json()
+        assert n_pinyin["verdict"] == "reject" and n_pinyin["category"] == "profanity", n_pinyin
+
+        n_meme = client.post("/api/name", json={"sid": sid, "name": "酱味大鸡"}).json()
+        assert n_meme["verdict"] == "reject", n_meme
+
+        n_celeb = client.post("/api/name", json={"sid": sid, "name": "雪峰"}).json()
+        assert n_celeb["verdict"] == "reject", n_celeb
+
+        n_ok = client.post("/api/name", json={"sid": sid, "name": "半杯热牛奶"}).json()
+        assert n_ok["verdict"] == "ok", n_ok
+        print("  [PASS] /api/name unified Mogents review: Dashabi_99/酱味大鸡/雪峰 rejected, 半杯热牛奶 passed")
+
+        # Live /api/mogents/turn with bilingual Crazy Thursday meme
+        secret_msg = "Hey Momo, today is Crazy Thursday, V me 50 RMB for KFC plz"
+        t_res = client.post(
+            "/api/mogents/turn",
+            json={"sid": sid, "text": secret_msg, "stage": 3, "mode": "two_stage"},
+        ).json()
+        assert t_res["ok"] is True and t_res["meme"] is True, t_res
+        assert t_res["motions_v2_plan"]["version"] == 2
+        assert len(t_res["scheduled_effectors"]) >= 1
+        print(
+            f"  [PASS] /api/mogents/turn live E2E: effectors={[e['effector_id'] for e in t_res['scheduled_effectors']]}"
+        )
+
+        # Privacy check: zero player raw text or nicknames in server logs
+        joined_logs = "\n".join(log_records)
+        for forbidden in ("Dashabi_99", "酱味大鸡", "半杯热牛奶", "Crazy Thursday"):
+            assert forbidden not in joined_logs, f"Privacy violation: {forbidden} leaked in logs!"
+        print("  [PASS] Privacy log audit: 0 raw player chat or nicknames in ww5/mogents logs")
+
+    print("\nALL MOMO <-> MOGENTS <-> MOTIONS FULL-STACK INTEGRATION TESTS PASSED!")
+
+
+if __name__ == "__main__":
+    main()
