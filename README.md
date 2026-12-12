@@ -10,7 +10,7 @@
 |---|---|
 | `v5/site/` | 前端（静态，无构建）。`index.html` 入口；`js/director.js` 导演（章节 S1–S4、节拍、结局）；`js/stage/` 3D 舞台（three.js）；`js/games/` 小游戏（木头人、专注力、丢手绢、笔仙、找不同，`vr/` 是 3D 版）；`js/chat.js` 弹幕；`js/ending_c.js` 隐藏结局；`js/xiyan.js` 梗识别与复读；`js/yinqi.js` 赛博阴气装饰；`data/` 剧本与文案 |
 | `v5/server/` | 后端（Python，只监听 127.0.0.1）。`app.py` 主服务；`llm.py` DeepSeek 调用；`regs.py` 老观众 Agent（结局 C）；`memelearn.py` 梗积累；`websearch.py` 梗的搜索兜底；`board.py` 陪伴榜；`sessionlog.py` 会话记录；`admin.py` + `admin_ui/` 管理后台；`tts/` 本地 CosyVoice3 语音服务；`prompts/` 提示词 |
-| `docs/` | 设计文档。先读 `v5-lore.md`（世界观根基）、`immersion-rules.md`（出戏问题清单）、`v5-motives.md`（角色动机）、`v5-plan-final.md`（总计划）、`v5-ending-c.md`（隐藏结局） |
+| `docs/` | 设计文档。主线与设定唯一基线见 `v5-main-storyline-and-worldview.md`（v5 主线剧情、世界观、Agent 支线与四结局总稿）与 `v5-apartment-chase-and-horror-design.md`（阴间 6 层筒子楼追逐设计）；文案与工程规范见 `immersion-rules.md` 与 `v5-immersion-update-bugs-2026-12-10.md` |
 | `notes/claude-memory/` | 开发中积累的规则与反馈（恐怖标准、节奏、语音、梗、结局等），一条一个文件，索引见 `MEMORY.md` |
 | `tools/` | 生图、配音、处理、测试、发布脚本。`promote_live.py` 把 `v5/site` 发布成线上快照 `v5/site_live`；`sessions.py` 查看玩家会话 |
 | `material/` | 原始音乐 / 绘图素材 |
