@@ -350,7 +350,7 @@
     <div id="safe-room-whisper">0314 安全屋 · 门外阴气已退散</div>
     <div id="elapsed-clock">00:00</div>
 
-    <button type="button" id="btn-audio-toggle" title="声音开关 [M]" aria-label="声音开关">🔊</button>
+    <button type="button" id="btn-audio-toggle" title="声音开关 [M]" aria-label="声音开关"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
 
     <!-- Hidden Developer & Automated Verification Drawer ([Tab] only) -->
     <aside id="inspector-drawer" aria-label="调试检查台">
@@ -7041,7 +7041,7 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, rustMetalTex) {
     function toggleAudio() {
       audio.init();
       audio.setEnabled(!audio.enabled);
-      document.getElementById('btn-audio-toggle').textContent = audio.enabled ? '🔊' : '🔇';
+      document.getElementById('btn-audio-toggle').innerHTML = audio.enabled ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
     }
     document.getElementById('btn-audio-toggle').addEventListener('click', toggleAudio);
 
