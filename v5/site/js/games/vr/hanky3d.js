@@ -15,7 +15,8 @@
 //   丢给「在吗」或者那个空白的：所有人同一帧转过来对着你（一圈椅子吱一声），空白名牌变成你的名字，
 //   她的脸（real_wrong）从它头的位置一顿一顿长出来撑满（WW.fx.hit），八音盒塌一个半音，撑满那一帧声音一刀断。
 // 结束：蜡烛灭了，「游戏结束 · 本局6人」。黑里只剩名字，你旁边那个名牌。
-import { mount, createPlayer, THREE } from './engine.js';
+import { mount, createPlayer, loadVRM, THREE } from './engine.js';
+import { MOMO_WRAITH_MODEL_URL } from '../../character-model.js';
 
 const WW = window.WW, doc = document;
 const TAU = Math.PI * 2;
@@ -360,72 +361,243 @@ export async function play(g) {
 
   // ================================================================== 场景
   const S = { kid: null, flame: null, candle: null, cloth: null, moon: null, mode: 'seat' };
-  const LIGHT = [{ cand: 3.4, amb: 0.5, gain: 1.08 }, { cand: 3.0, amb: 0.44, gain: 1.02 }, { cand: 2.6, amb: 0.38, gain: 0.96 }, { cand: 2.1, amb: 0.32, gain: 0.9 }];
+  const LIGHT = [{ cand: 3.9, amb: 0.20, gain: 1.04 }, { cand: 3.2, amb: 0.15, gain: 0.98 }, { cand: 2.5, amb: 0.11, gain: 0.92 }, { cand: 1.85, amb: 0.08, gain: 0.86 }];
   let lightK = 0;
   const karaoke = { on: false, kind: 'loop' };
   async function build(W) {
     const { scene } = W;
-    const ROOM = 'img/games/hanky_room.jpg';
-    // 墙：上面灰绿的漆，下面深色的墙裙
-    const wallTex = W.canvasTex(64, 128, (c, w, h) => {
-      c.fillStyle = '#6f7c79'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#34434a'; c.fillRect(0, h * 0.71, w, h * 0.29);
-      c.fillStyle = '#26313a'; c.fillRect(0, h * 0.705, w, 2);
-      for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-      c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, h * 0.6, w, h * 0.11 * Math.random());
+    // 筒子楼极暗空置室内：剥落深绿油漆墙裙 + 泛黄渗水灰泥上墙 + 龟裂潮湿水磨石水泥砖地
+    const wallTex = W.canvasTex(512, 512, (c, w, h) => {
+      c.fillStyle = '#555952'; c.fillRect(0, 0, w, h);
+      // 上墙渗水霉斑与竖向雨渍
+      for (let i = 0; i < 90; i++) {
+        const sx = Math.random() * w, sy = Math.random() * h * 0.66, sh = 30 + Math.random() * 160;
+        const g = c.createLinearGradient(0, sy, 0, sy + sh);
+        g.addColorStop(0, 'rgba(22,26,22,0.22)'); g.addColorStop(1, 'rgba(22,26,22,0)');
+        c.fillStyle = g; c.fillRect(sx, sy, 2 + Math.random() * 9, sh);
+      }
+      // 筒子楼标志性深绿墙裙（下 36%）+ 墨绿腰线 + 墙皮起泡剥落露灰底
+      const dadoY = Math.round(h * 0.64);
+      c.fillStyle = '#1b2b22'; c.fillRect(0, dadoY, w, h - dadoY);
+      c.fillStyle = '#0f1914'; c.fillRect(0, dadoY - 5, w, 8);
+      for (let i = 0; i < 65; i++) {
+        const px = Math.random() * w, py = dadoY + Math.random() * (h - dadoY);
+        c.fillStyle = Math.random() < 0.4 ? 'rgba(68,70,64,0.55)' : 'rgba(10,14,12,0.45)';
+        c.beginPath(); c.ellipse(px, py, 3 + Math.random() * 12, 2 + Math.random() * 8, Math.random() * 3, 0, TAU); c.fill();
+      }
+      // 踢脚潮湿黑霉渐变
+      const botG = c.createLinearGradient(0, h * 0.84, 0, h);
+      botG.addColorStop(0, 'rgba(0,0,0,0)'); botG.addColorStop(1, 'rgba(6,8,7,0.72)');
+      c.fillStyle = botG; c.fillRect(0, h * 0.84, w, h * 0.16);
+      for (let i = 0; i < 2400; i++) {
+        c.fillStyle = `rgba(0,0,0,${Math.random() * 0.14})`;
+        c.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
     });
-    const floorTex = W.canvasTex(128, 128, (c, w, h) => {
-      for (let r = 0; r < 8; r++) {
-        let x = -Math.random() * 60;
-        while (x < w) { const L = 50 + Math.random() * 60; const v = 52 + Math.random() * 18; c.fillStyle = `rgb(${v},${v * 0.86},${v * 0.72})`; c.fillRect(x, r * 16, L, 16); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x, r * 16, 1, 16); x += L; }
-        c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, r * 16 + 15, w, 1);
+
+    const floorTex = W.canvasTex(512, 512, (c, w, h) => {
+      c.fillStyle = '#282a28'; c.fillRect(0, 0, w, h);
+      // 4x4 水磨石水泥方砖分缝
+      const step = w / 4;
+      c.strokeStyle = 'rgba(8,10,10,0.78)'; c.lineWidth = 2.5;
+      for (let i = 0; i <= 4; i++) {
+        c.beginPath(); c.moveTo(i * step, 0); c.lineTo(i * step, h); c.stroke();
+        c.beginPath(); c.moveTo(0, i * step); c.lineTo(w, i * step); c.stroke();
       }
-      for (let i = 0; i < 700; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; c.fillRect(Math.random() * w, Math.random() * h, 3, 1); }
-    }, { repeat: [4.2, 3.8] });
-    const ceilTex = W.canvasTex(32, 32, (c, w, h) => { c.fillStyle = '#2b3034'; c.fillRect(0, 0, w, h); c.fillStyle = '#20252a'; c.fillRect(0, h - 1, w, 1); c.fillRect(w - 1, 0, 1, h); }, { repeat: [8, 7] });
-    const wall = W.mat({ map: wallTex, affine: 0.4 });
-    W.room({ x0: -4.2, x1: 4.2, z0: -4.0, z1: 3.6, h: 3.1, wall, floor: W.mat({ map: floorTex, affine: 0.5 }), ceil: W.mat({ map: ceilTex, affine: 0.4 }) });
-    // 黑板（从 2D 那张教室图里裁），上面一幅粉笔画：六个小人手拉手围成一圈
-    const board = await W.tex(ROOM, { crop: [528, 72, 1206, 254], max: 256, process(c, w, h) {
-      c.strokeStyle = 'rgba(225,230,220,.42)'; c.fillStyle = 'rgba(225,230,220,.42)'; c.lineWidth = 1;
-      const cx = w * 0.78, cy = h * 0.5, R = h * 0.2;
-      c.beginPath(); c.ellipse(cx, cy + 2, R * 1.1, R * 0.5, 0, 0, TAU); c.stroke();
+      // 细碎骨料颗粒与潮湿暗斑
+      for (let i = 0; i < 3600; i++) {
+        const v = Math.random() < 0.5 ? 14 : 56;
+        c.fillStyle = `rgba(${v},${v + 2},${v},${0.12 + Math.random() * 0.2})`;
+        c.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      for (let i = 0; i < 18; i++) {
+        const wx = Math.random() * w, wy = Math.random() * h, wr = 18 + Math.random() * 52;
+        const wg = c.createRadialGradient(wx, wy, 2, wx, wy, wr);
+        wg.addColorStop(0, 'rgba(8,10,11,0.48)'); wg.addColorStop(1, 'rgba(8,10,11,0)');
+        c.fillStyle = wg; c.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
+      }
+    }, { repeat: [3.2, 3.0] });
+
+    const ceilTex = W.canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#1b1e1f'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(8,10,12,0.65)'; c.lineWidth = 2;
+      c.strokeRect(1, 1, w - 2, h - 2);
+      const g = c.createRadialGradient(w * 0.55, h * 0.45, 5, w * 0.55, h * 0.45, w * 0.42);
+      g.addColorStop(0, 'rgba(10,12,11,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+    }, { repeat: [4, 4] });
+
+    const wall = W.mat({ map: wallTex, roughness: 0.88 });
+    W.room({
+      x0: -3.7, x1: 3.7, z0: -3.6, z1: 3.4, h: 2.95,
+      wall,
+      floor: W.mat({ map: floorTex, roughness: 0.56 }),
+      ceil: W.mat({ map: ceilTex, roughness: 0.94 }),
+    });
+
+    // 天花板正中垂下的断电旧灯线与熄灭的 15W 脏灯泡
+    W.box({ x: 0, y: 2.42, z: 0, w: 0.014, h: 0.53, d: 0.014, color: 0x111315, cast: false });
+    W.box({ x: 0, y: 2.37, z: 0, w: 0.048, h: 0.055, d: 0.048, color: 0x2c2a26, cast: false });
+
+    // 北墙（z = -3.585）：潮湿剥落墙皮上的粉笔涂鸦（六个小人手拉手围成一圈，没人提）+ 锈蚀铁皮电表箱 + 裸露竖向锈水管
+    const chalkWallTex = W.canvasTex(512, 256, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(218,222,212,0.34)'; c.fillStyle = 'rgba(218,222,212,0.34)'; c.lineWidth = 2.2;
+      const cx = w * 0.64, cy = h * 0.52, R = h * 0.25;
+      c.beginPath(); c.ellipse(cx, cy + 4, R * 1.15, R * 0.52, 0, 0, TAU); c.stroke();
       for (let i = 0; i < 6; i++) {
-        const a = -Math.PI / 2 + i / 6 * TAU, x = cx + Math.cos(a) * R * 1.1, y = cy + Math.sin(a) * R * 0.5;
-        c.beginPath(); c.arc(x, y - 7, 1.6, 0, TAU); c.stroke();
-        c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x, y); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y - 3); c.moveTo(x, y); c.lineTo(x - 2, y + 3); c.moveTo(x, y); c.lineTo(x + 2, y + 3); c.stroke();
+        const a = -Math.PI / 2 + i / 6 * TAU, x = cx + Math.cos(a) * R * 1.15, y = cy + Math.sin(a) * R * 0.52;
+        c.beginPath(); c.arc(x, y - 14, 3.6, 0, TAU); c.stroke();
+        c.beginPath();
+        c.moveTo(x, y - 10); c.lineTo(x, y + 1);
+        c.moveTo(x - 6, y - 5); c.lineTo(x + 6, y - 5);
+        c.moveTo(x, y + 1); c.lineTo(x - 4, y + 8);
+        c.moveTo(x, y + 1); c.lineTo(x + 4, y + 8);
+        c.stroke();
       }
-      c.fillStyle = 'rgba(225,230,220,.25)'; c.fillRect(w * 0.06, h * 0.12, w * 0.18, 1); c.fillRect(w * 0.06, h * 0.2, w * 0.12, 1);
-    } });
-    W.plane({ w: 3.8, h: 1.02, x: 0.1, y: 1.58, z: -3.985, map: board, mat: W.mat({ map: board, affine: 0.3 }) });
-    W.box({ x: 0.1, y: 1.02, z: -3.93, w: 3.9, h: 0.05, d: 0.1, color: 0x2c3236, cast: false });
-    W.plane({ w: 0.34, h: 0.34, x: 1.55, y: 2.62, z: -3.985, mat: W.mat({ map: await W.tex(ROOM, { crop: [1130, 2, 1206, 78], max: 64 }), affine: 0.2 }) });
-    // 讲台、柜子、门、窗
-    W.box({ x: 0.1, y: 0, z: -3.45, w: 1.2, h: 0.95, d: 0.55, color: 0x3a3f44 });
-    W.plane({ w: 0.95, h: 2.0, x: -3.5, y: 1.0, z: -3.75, mat: W.mat({ map: await W.tex(ROOM, { crop: [382, 86, 512, 362], max: 128 }), affine: 0.3 }) });
-    W.box({ x: -3.5, y: 0, z: -3.95, w: 0.98, h: 2.02, d: 0.38, color: 0x2a3036, cast: false });
-    W.plane({ w: 1.0, h: 2.1, x: 4.185, y: 1.05, z: -2.6, rotY: -Math.PI / 2, mat: W.mat({ map: await W.tex(ROOM, { crop: [1322, 62, 1418, 362], max: 128 }), affine: 0.3 }) });
-    const winTex = await W.tex(ROOM, { crop: [30, 0, 332, 330], max: 160 });
-    const winMat = W.mat({ map: winTex, unlit: true, color: 0x9aa8c0, affine: 0.3 });
-    for (const z of [-1.4, 1.3]) W.plane({ w: 1.75, h: 1.9, x: -4.185, y: 1.75, z, rotY: Math.PI / 2, mat: winMat });
-    S.moon = W.light({ type: 'spot', color: 0x6b86c0, intensity: 5, distance: 10, angle: 0.75, penumbra: 0.6, x: -4.1, y: 2.6, z: 0, target: [-0.6, 0, 0.4] });
-    // 桌子推到两边墙根，椅子倒扣在桌上：合成两块几何体（省 draw call）
+      // 左侧粉笔「正」字划痕
+      c.lineWidth = 1.8; c.strokeStyle = 'rgba(210,214,205,0.22)';
+      for (let k = 0; k < 5; k++) {
+        const ox = w * 0.12 + k * 22, oy = h * 0.36;
+        c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + 14, oy); c.moveTo(ox + 7, oy); c.lineTo(ox + 7, oy + 14); c.moveTo(ox + 2, oy + 14); c.lineTo(ox + 15, oy + 14); c.stroke();
+      }
+    });
+    W.plane({ w: 2.6, h: 1.25, x: 0.25, y: 1.55, z: -3.582, mat: W.mat({ map: chalkWallTex, transparent: true, alphaTest: 0.08, roughness: 0.9 }) });
+    // 北墙老式灰铁电表箱与锈蚀立管
+    W.box({ x: -2.35, y: 1.32, z: -3.50, w: 0.46, h: 0.58, d: 0.16, color: 0x262c2a });
+    W.box({ x: -2.35, y: 1.46, z: -3.415, w: 0.28, h: 0.14, d: 0.01, color: 0x111518 });
+    W.box({ x: -3.42, y: 0, z: -3.42, w: 0.055, h: 2.95, d: 0.055, color: 0x33261e });
+    W.box({ x: 3.42, y: 0, z: -3.42, w: 0.045, h: 2.95, d: 0.045, color: 0x2f241d });
+
+    // 东墙（x = 3.685）：反锁的筒子楼旧木门 + 蓝白搪瓷门牌「0404」+ 黄铜猫眼 + 门口接水红塑料盆
+    const doorTex = W.canvasTex(256, 512, (c, w, h) => {
+      c.fillStyle = '#2d2620'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#1e2c24'; c.fillRect(10, h * 0.52, w - 20, h * 0.45);
+      c.strokeStyle = 'rgba(10,10,10,0.7)'; c.lineWidth = 5;
+      c.strokeRect(16, 18, w - 32, h * 0.42);
+      c.strokeRect(16, h * 0.54, w - 32, h * 0.40);
+      // 蓝白搪瓷门牌
+      c.fillStyle = '#142a4e'; c.fillRect(w * 0.36, h * 0.22, w * 0.28, 28);
+      c.strokeStyle = '#bfc6c4'; c.lineWidth = 1.5; c.strokeRect(w * 0.36, h * 0.22, w * 0.28, 28);
+      c.fillStyle = '#dce2e0'; c.font = 'bold 16px monospace'; c.textAlign = 'center'; c.fillText('0404', w * 0.5, h * 0.22 + 19);
+      // 猫眼
+      c.fillStyle = '#090b0d'; c.beginPath(); c.arc(w * 0.5, h * 0.31, 6, 0, TAU); c.fill();
+    });
+    W.plane({ w: 0.96, h: 2.08, x: 3.682, y: 1.04, z: -1.85, rotY: -Math.PI / 2, mat: W.mat({ map: doorTex, roughness: 0.82 }) });
+    W.box({ x: 3.65, y: 0.98, z: -1.48, w: 0.06, h: 0.04, d: 0.11, color: 0x4b463e }); // 旧铁门锁
+    // 墙角接漏水的红塑料盆
+    W.box({ x: 3.22, y: 0, z: -2.95, w: 0.34, h: 0.12, d: 0.34, color: 0x701a18 });
+    W.box({ x: 3.22, y: 0.02, z: -2.95, w: 0.29, h: 0.105, d: 0.29, color: 0x161a1e });
+
+    // 西墙（x = -3.685）：两扇带锈铁防盗栏杆的筒子楼雨夜暗窗（极微弱冷月雨光透入）
+    const winTex = W.canvasTex(256, 320, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#101824'); g.addColorStop(1, '#080c12');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      // 玻璃雨痕
+      c.strokeStyle = 'rgba(130,152,182,0.16)'; c.lineWidth = 1.2;
+      for (let i = 0; i < 75; i++) {
+        const rx = Math.random() * w, ry = Math.random() * h;
+        c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - 2, ry + 14 + Math.random() * 26); c.stroke();
+      }
+      // 窗框与竖向防盗铁栏杆
+      c.fillStyle = '#141312';
+      c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12); c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h);
+      c.fillRect(0, h * 0.48, w, 9);
+      for (let bx = 28; bx < w - 16; bx += 26) c.fillRect(bx, 0, 5, h);
+    });
+    const winMat = W.mat({ map: winTex, unlit: true, color: 0x7b8da8 });
+    for (const z of [-1.25, 1.25]) {
+      W.plane({ w: 1.35, h: 1.55, x: -3.682, y: 1.72, z, rotY: Math.PI / 2, mat: winMat });
+      W.box({ x: -3.63, y: 0.92, z, w: 0.12, h: 0.04, d: 1.42, color: 0x252826 }); // 水泥窗台
+    }
+    S.moon = W.light({ type: 'spot', color: 0x566e9c, intensity: 2.1, distance: 9, angle: 0.72, penumbra: 0.7, x: -3.6, y: 2.3, z: 0, target: [-0.4, 0, 0.2] });
+
+    // 推到四周墙根的筒子楼旧木桌、破方凳与杂物纸箱（合并几何体保持极低 draw call）
     const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
     const wood = [], metal = [], m4 = new THREE.Matrix4();
     const part = (list, w, h, d, x, y, z, ry = 0) => { const b = new THREE.BoxGeometry(w, h, d); m4.makeRotationY(ry); m4.setPosition(x, y + h / 2, z); b.applyMatrix4(m4); list.push(b); };
-    const desk = (x, z, ry) => {
+    const oldTable = (x, z, ry) => {
       const c = Math.cos(ry), s = Math.sin(ry), at = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
-      let p = at(0, 0); part(wood, 0.62, 0.035, 0.46, p[0], 0.7, p[1], ry);
-      for (const [dx, dz] of [[-0.27, -0.19], [0.27, -0.19], [-0.27, 0.19], [0.27, 0.19]]) { p = at(dx, dz); part(metal, 0.03, 0.7, 0.03, p[0], 0, p[1], ry); }
-      // 倒扣的椅子
-      p = at(0, 0.02); part(wood, 0.38, 0.025, 0.36, p[0], 0.735, p[1], ry);
-      for (const [dx, dz] of [[-0.16, -0.15], [0.16, -0.15], [-0.16, 0.15], [0.16, 0.15]]) { p = at(dx, dz + 0.02); part(metal, 0.022, 0.4, 0.022, p[0], 0.76, p[1], ry); }
-      p = at(0, 0.23); part(wood, 0.36, 0.28, 0.02, p[0], 0.42, p[1], ry);
+      let p = at(0, 0); part(wood, 0.78, 0.04, 0.52, p[0], 0.72, p[1], ry);
+      for (const [dx, dz] of [[-0.34, -0.21], [0.34, -0.21], [-0.34, 0.21], [0.34, 0.21]]) { p = at(dx, dz); part(wood, 0.045, 0.72, 0.045, p[0], 0, p[1], ry); }
+      // 倒扣在桌上的旧木方凳
+      p = at(0.05, 0.02); part(wood, 0.32, 0.03, 0.32, p[0], 0.76, p[1], ry + 0.2);
+      for (const [dx, dz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) { p = at(0.05 + dx, 0.02 + dz); part(metal, 0.028, 0.42, 0.028, p[0], 0.79, p[1], ry + 0.2); }
     };
-    for (const z of [-2.7, -1.5, -0.3, 0.9, 2.1]) { desk(-3.75, z, Math.PI / 2); desk(-3.1, z + 0.25, Math.PI / 2 + 0.05); desk(3.75, z, -Math.PI / 2); desk(3.1, z - 0.2, -Math.PI / 2 - 0.04); }
-    for (const x of [-1.8, -0.9, 1.2, 2.2]) desk(x, 3.2, Math.PI + (x > 0 ? 0.04 : -0.03));
-    const deskMesh = (list, color) => { const geo = mergeGeometries(list); list.forEach((b) => b.dispose()); const m = new THREE.Mesh(geo, W.mat({ color, affine: 0 })); m.receiveShadow = true; m.castShadow = false; scene.add(m); return m; };
-    deskMesh(wood, 0x5a4636); deskMesh(metal, 0x4a4f55);
+    for (const z of [-2.3, -0.4, 1.6]) { oldTable(-3.22, z, Math.PI / 2 + 0.04); oldTable(3.22, z + 0.4, -Math.PI / 2 - 0.05); }
+    for (const x of [-1.7, 1.5]) oldTable(x, 2.95, Math.PI + (x > 0 ? 0.06 : -0.04));
+    // 墙角堆叠的旧木柜与受潮纸箱
+    part(wood, 0.88, 1.78, 0.46, -2.95, 0, -3.22, 0.05);
+    part(metal, 0.52, 0.38, 0.42, 2.65, 0, -3.18, -0.12);
+    part(metal, 0.44, 0.32, 0.36, 2.68, 0.38, -3.16, 0.08);
+    const propMesh = (list, color) => { const geo = mergeGeometries(list); list.forEach((b) => b.dispose()); const m = new THREE.Mesh(geo, W.mat({ color, roughness: 0.86 })); m.receiveShadow = true; m.castShadow = true; scene.add(m); return m; };
+    propMesh(wood, 0x3b2d22); propMesh(metal, 0x2d302e);
+
+    // 预加载中式白衣女鬼 3D 实体（第 2 轮歌停回头时直接贴在你背后半米处俯视你；加载不到则自动退回立牌兜底）
+    S.wraith = null;
+    try {
+      const wVrm = await loadVRM(W, MOMO_WRAITH_MODEL_URL);
+      if (wVrm) {
+        const wRoot = new THREE.Group();
+        wRoot.add(wVrm.scene);
+        wRoot.visible = false;
+        scene.add(wRoot);
+        const H = wVrm.humanoid;
+        const setB = (n, x, y, z) => { const b = H?.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
+        setB('leftUpperArm', 0.05, 0.04, -1.36);
+        setB('rightUpperArm', 0.06, -0.04, 1.34);
+        setB('leftLowerArm', -0.08, -0.10, 0);
+        setB('rightLowerArm', -0.10, 0.12, 0);
+        const hipsNode = H?.getNormalizedBoneNode('hips');
+        if (hipsNode) hipsNode.position.y -= 0.16; // 微曲膝俯身压低重心，逼近坐在地上的玩家视线高度
+        setB('leftUpperLeg', -0.26, 0, 0.03);
+        setB('rightUpperLeg', -0.22, 0, -0.03);
+        setB('leftLowerLeg', 0.44, 0, 0);
+        setB('rightLowerLeg', 0.38, 0, 0);
+        setB('spine', 0.24, 0, -0.05);
+        setB('chest', 0.16, 0, 0.03);
+        setB('neck', 0.22, 0, 0.08);
+        setB('leftShoulder', 0, 0, -0.09); // 左肩微塌的不对称死寂姿态
+        setB('head', 0.26, 0, -0.13); // 俯身低头隔着湿黑长发死死盯住坐姿的你
+        try { wVrm.expressionManager?.setValue('wraithWhisper', 0.65); } catch (e) { /* ignore */ }
+        const settle = () => {
+          try {
+            wVrm.humanoid?.update();
+            wRoot.updateMatrixWorld(true);
+            wVrm.springBoneManager?.reset();
+          } catch (e) { /* ignore */ }
+        };
+        settle();
+        const placeFacing = (x, z, px, pz) => {
+          wRoot.position.set(x, 0, z);
+          wRoot.rotation.y = Math.atan2(px - x, pz - z);
+          settle();
+        };
+        let wt = 0;
+        W.onTick((dt) => {
+          if (!wRoot.visible) return;
+          wt += dt;
+          // 11Hz 抽帧骨骼顿挫 + 19Hz 昆池岩式高频呢喃微颤
+          const qT = Math.floor(wt * 11) / 11;
+          const headNode = H?.getNormalizedBoneNode('head');
+          if (headNode) {
+            headNode.rotation.set(
+              0.26 + Math.sin(qT * 2.3) * 0.025,
+              Math.sin(wt * 19.0) * 0.014,
+              -0.14 + Math.cos(wt * 17.3) * 0.012
+            );
+          }
+          try {
+            wVrm.expressionManager?.setValue('wraithWhisper', 0.45 + 0.45 * Math.abs(Math.sin(wt * 18.5)));
+          } catch (e) { /* ignore */ }
+          wVrm.update(dt);
+        });
+        S.wraith = { vrm: wVrm, root: wRoot, settle, placeFacing };
+      }
+    } catch (e) {
+      S.wraith = null;
+    }
     // 地上的粉笔圈
     const ringTex = W.canvasTex(256, 256, (c, w, h) => {
       c.clearRect(0, 0, w, h);
@@ -461,7 +633,7 @@ export async function play(g) {
       c.putImageData(im, 0, 0);
     });
     S.glow = await W.billboard({ frames: [glowTex], w: 0.4, h: 0.4, x: 0, y: -0.01, z: 0, unlit: true, cast: false, color: 0xb07040 });
-    S.candle = W.light({ type: 'point', color: 0xffa860, intensity: LIGHT[0].cand, distance: 9, decay: 1.2, x: CANDLE.x, y: CANDLE.y, z: CANDLE.z, shadow: 512, seeR: 6 });
+    S.candle = W.light({ type: 'point', color: 0xff9e4d, intensity: LIGHT[0].cand, distance: 8.5, decay: 1.35, x: CANDLE.x, y: CANDLE.y, z: CANDLE.z, shadow: 1024, seeR: 6 });
     S.candle.shadow.bias = -0.004;
 
     // 人：一张一直对着你的剪影（正面 / 背面 / 侧面三帧），再加一张对着蜡烛、只投影子的看不见的牌
@@ -509,7 +681,7 @@ export async function play(g) {
   }
   async function makeSeated(W, p, look) {
     const views = p.blank ? ['front', 'back', 'side', 'three'] : ['front', 'back', 'side'];
-    const [tw, th] = p.blank ? [240, 320] : [96, 128];
+    const [tw, th] = p.blank ? [360, 480] : [192, 256];
     const tx = views.map((view) => W.canvasTex(tw, th, (c, w, h) => drawSeated(c, w, h, Object.assign({ view }, look))));
     const h = look.h || 0.94;
     p.h = h;
@@ -628,7 +800,7 @@ export async function play(g) {
   const frameFns = new Set();
 
   // ================================================================== 开 3D（不行就 null → 2D）
-  const M = await mount(g, { title: TX.title || '丢手绢', build, minFps: 18, world: { fog: 0.16, fogColor: 0x030408, ambient: LIGHT[0].amb, ambientColor: 0x1d2638, hfov: 78 } });
+  const M = await mount(g, { title: TX.title || '丢手绢', build, minFps: 18, world: { hd: true, fog: 0.15, fogColor: 0x030406, ambient: LIGHT[0].amb, ambientColor: 0x131922, hfov: 78 } });
   if (!M) return null;
   const { world: W, P } = M;
   const B = P.body;
@@ -1092,12 +1264,18 @@ export async function play(g) {
   let turned = 0, caught = false;
   const pl = S.pl;
   if (turned2) {
-    // 回头：镜头真的转过去（往右肩那边），它就站在你身后，低头对着你。没有脸
+    // 回头：镜头真的转过去（往右肩那边）；中式白衣女鬼 3D 实体直接贴在你背后半米处低头俯视你（无 VRM 时由立牌兜底）
     turned++;
     S.phase = 'turned';
     K.face = true;
+    const wx = K.x, wz = K.z + (S.wraith ? 0.22 : 0);
+    if (S.wraith) {
+      K.vis = false;
+      S.wraith.placeFacing(wx, wz, pl.pos.x, pl.pos.z);
+      S.wraith.root.visible = true;
+    }
     S.clampOn = false; pl.lookLocked = true;
-    const t = aimAt(K.x, 1.02, K.z);
+    const t = aimAt(wx, S.wraith ? 1.24 : 1.02, wz);
     await camTo({ yaw: t.yaw, pitch: t.pitch }, 420);
     g.check();
     // 转过来的那一帧：呼吸一下没了；它脚下的地板响一声
@@ -1127,6 +1305,7 @@ export async function play(g) {
   g.check();
 
   // ---- 第 3 轮：你站起来，退到圈外；它坐进你的位子
+  if (S.wraith) { S.wraith.root.visible = false; K.vis = true; }
   S.phase = 'r3';
   g.round(3, { caught });
   P.setInfo('第3/3轮');
