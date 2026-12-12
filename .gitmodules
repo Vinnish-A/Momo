@@ -1,3 +1,6 @@
 [submodule "Motions"]
     path = Motions
     url = https://github.com/Vinnish-A/Motions.git
+[submodule "Mogents"]
+	path = Mogents
+	url = https://github.com/Vinnish-A/Mogents.git

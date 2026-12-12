@@ -32,6 +32,7 @@ import admin                                   # 管理面板(admin.py)：/admin
 import usage                                   # token 统计(usage.py)
 import regs                                    # 常驻观众 agent + 结局 C（regs.py，docs/v5-ending-c.md）
 import memelearn                               # 梗积累：她学会的梗（memelearn.py，docs/v5-lore.md §8）
+import mogents_router                          # Mogents 状态驱动叙事、实时热搜探针与一语成谶编排路由
 from schemas import SMILE_FACES, REGULARS, Beat, TurnReq, BoardProgress, BoardForget
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -544,8 +545,16 @@ async def name(request: Request):
     except Exception:
         return {'verdict': 'ok'}
     n = str(body.get('name', ''))[:16]
+    sid = str(body.get('sid', ''))[:48]
     if not n.strip():
         return {'verdict': 'ok'}
+    try:
+        v, enriched = await mogents_router.check_name_for_momo(n, sid=sid)
+        log.info('name verdict=%s cat=%s via=mogents', v.verdict, v.category)
+        board.note_verdict(n, v)                   # 陪伴榜(board.py): names the model rejects never show on the boards
+        return enriched
+    except Exception as mg_err:
+        log.info('name mogents fallback (%s)', type(mg_err).__name__)
     try:
         v = await llm.check_name(n)
         log.info('name verdict=%s cat=%s', v.verdict, v.category)
@@ -574,6 +583,7 @@ async def board_get(pid: str = ''):
 async def board_forget(req: BoardForget):
     sessionlog.forget(req.pid)                     # 会话记录(sessionlog.py)：清除本站观看记录 = 聊天记录也删掉（同步删完再回）
     regs.forget(req.pid)                           # 结局 C 的每局状态也删
+    mogents_router.forget(req.pid)                 # Mogents 会话与存档点同步清除
     return board.forget(req.pid)
 
 
@@ -594,6 +604,7 @@ async def session_log(request: Request):
 @app.post('/api/forget')
 async def forget(req: BoardForget):
     n = sessionlog.forget(req.pid)
+    mogents_router.forget(req.pid)
     try:
         board.forget(req.pid)
     except Exception:
@@ -659,6 +670,7 @@ async def index(request: Request):
 
 regs.HARASS = lambda sid: (SESS[sid].harass if sid in SESS else 0)   # 结局 C：骚扰计数扣信任（只读数字）
 app.include_router(regs.router)                    # 常驻观众 tick / 送走验证（regs.py）
+app.include_router(mogents_router.router)          # Mogents 编排、命名与一语成谶服务 (/api/mogents/*)
 app.include_router(admin.router)                   # 管理面板(admin.py)：要在静态站之前挂上
 
 if not MOMO_MODEL.is_file() or not all((MOTION_IMAGES / name).is_dir() for name in MOTION_IMAGE_DIRS):
@@ -674,6 +686,8 @@ for name in MOTION_IMAGE_DIRS:
     app.mount(f'/img/{name}', StaticFiles(directory=MOTION_IMAGES / name), name=f'motions-{name}')
 if (MOTION_VIDEOS / 'phone').is_dir():
     app.mount('/video/phone', StaticFiles(directory=MOTION_VIDEOS / 'phone'), name='motions-video-phone')
+if (MOTIONS / 'site/orchestration').is_dir():
+    app.mount('/motions-orchestration', StaticFiles(directory=MOTIONS / 'site/orchestration'), name='motions-orchestration')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':
