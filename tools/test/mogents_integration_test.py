@@ -76,6 +76,12 @@ def verify_node_frontend_modules() -> None:
 def main() -> None:
     verify_node_frontend_modules()
 
+    has_real_secrets = bool(os.environ.get("MOMO_SECRETS_PATH") or (REPO_ROOT / "config" / "secrets.toml").is_file())
+    if not has_real_secrets:
+        sys.path.insert(0, str(REPO_ROOT / "tools"))
+        import _keys  # noqa: E402
+        _keys.load_llm = lambda: ("http://127.0.0.1:9/v1", "offline-ci-stub", "deepseek-chat")
+        _keys.load_admin = lambda: {"user": "admin", "salt": "AAAA", "iters": 1000, "key": "AAAA"}
     import app as momo_app  # noqa: E402
 
     # Capture logs from both `ww5` and `mogents` to audit zero-player-text privacy rule
@@ -105,8 +111,47 @@ def main() -> None:
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
-    assert mh["ok"] is True and mh["copypasta_templates"] >= 90
-    print(f"  [PASS] Health endpoints: /api/health & /api/mogents/health (templates={mh['copypasta_templates']})")
+    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 64, mh
+    print(
+        f"  [PASS] Health endpoints: /api/health & /api/mogents/health "
+        f"(templates={mh['copypasta_templates']}, requested_actions={mh['requested_actions_catalog']})"
+    )
+
+    # 2b. Deterministic Full-Stack 64-Action Request E2E (/api/mogents/turn -> Motions v2 requested_action)
+    import mogents_router
+    from mogents.bridge import MogentsSessionManager
+
+    class _StubLLM:
+        def chat_structured(self, schema_cls, **kw):
+            from mogents.llm_client import CallMetrics
+            return schema_cls(), CallMetrics(latency_ms=1.0)
+        def chat(self, **kw):
+            from mogents.llm_client import CallMetrics, LLMResponse
+            return LLMResponse(content="{}", metrics=CallMetrics(latency_ms=1.0))
+
+    prev_mgr = mogents_router._manager
+    try:
+        mogents_router.set_manager(MogentsSessionManager(llm=_StubLLM(), enable_live_probe=False))
+        act_sid = client.post("/api/mogents/session", json={"seed": 1030}).json()["sid"]
+
+        r_dodge = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "寞寞来个闪身步看看", "stage": 1}).json()
+        assert r_dodge["ok"] is True
+        assert r_dodge["motions_v2_plan"]["requested_action"]["code"] == "M01"
+        assert r_dodge["motions_v2_plan"]["requested_action"]["learn_first"] is True
+        assert r_dodge["motions_v2_plan"]["fixture"] == "study_room"
+
+        r_kick_s3 = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "表演一个浪子踢球", "stage": 3}).json()
+        assert r_kick_s3["motions_v2_plan"]["requested_action"]["code"] == "M02"
+        assert r_kick_s3["motions_v2_plan"]["requested_action"]["variant"] == "anomaly"
+        assert r_kick_s3["motions_v2_plan"]["eye_state"] == "anomaly"
+
+        r_bye = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "我要睡了 拜拜挥个手", "stage": 1}).json()
+        assert r_bye["motions_v2_plan"]["requested_action"]["code"] == "M38"
+        assert r_bye["motions_v2_plan"]["requested_action"]["args"]["context"] == "goodbye"
+        assert "拜拜" not in r_bye["beat"]["reply"][0]
+        print("  [PASS] /api/mogents/turn 64-action E2E: M01 dodge_step (learn+leaveChair), M02 ronin_kick (S3 anomaly), M38 goodbye taboo")
+    finally:
+        mogents_router.set_manager(prev_mgr)
 
     # 3. Live /api/name + /api/mogents/* E2E if secrets are available via env or config
     has_secrets = bool(os.environ.get("MOMO_SECRETS_PATH") or (REPO_ROOT / "config" / "secrets.toml").is_file())
