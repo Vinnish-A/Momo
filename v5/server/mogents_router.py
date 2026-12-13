@@ -102,17 +102,18 @@ router = APIRouter(prefix="/api/mogents", tags=["mogents"])
 @router.get("/health")
 async def mogents_health() -> dict[str, Any]:
     from mogents.corpus_hook import CorpusPrechecker
-    from mogents.systems.action_requests import ACTION_CATALOG_70, DEFAULT_FALLBACK_ACTION_ID
+    from mogents.systems.action_requests import ACTION_CATALOG_84, DEFAULT_FALLBACK_ACTION_ID
 
     pre = CorpusPrechecker()
     active = _manager.active_session_count if _manager is not None else 0
     return {
         "ok": True,
         "engine": "mogents",
-        "version": "0.3.1",
+        "version": "0.4.0",
+        "parallel_channels": 5,
         "corpus_triggers": len(pre.exact_map),
         "copypasta_templates": len(pre.templates),
-        "requested_actions_catalog": len(ACTION_CATALOG_70),
+        "requested_actions_catalog": len(ACTION_CATALOG_84),
         "default_fallback_action": DEFAULT_FALLBACK_ACTION_ID,
         "active_sessions": active,
     }
