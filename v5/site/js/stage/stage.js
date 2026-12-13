@@ -192,10 +192,12 @@ export async function createStage(host, opts = {}) {
     key: new THREE.DirectionalLight(0xffffff, 1),
     phone: new THREE.PointLight(0xbfd6ff, 0, 0.9, 2),
     cold: new THREE.DirectionalLight(0xa8bce8, 0), // coldLight(): the screen in front of her, from a little below
+    ibGlass: new THREE.PointLight(0xc4d8ff, 0, 2.35, 1.45), // Ib fourth-wall screen-glass front rim light
   };
   L.lamp.position.set(...cfg.lamp); L.lamp.target.position.set(cfg.notebook.x, cfg.notebook.top, cfg.notebook.z - 0.05);
   L.bounce.position.set(0.05, 0.2, 1.1); L.bounce.target.position.set(0, 1.25, 0.1);
   L.cold.position.set(0.05, 1.12, 1.6); L.cold.target.position.set(0, 1.42, 0);
+  L.ibGlass.position.set(0.04, 1.26, 1.18);
   L.mon.position.set(...cfg.monitor.pos);
   L.rim.position.set(-1.6, 1.9, -1.3); L.rim.target.position.set(0, 1.3, 0);
   L.key.position.set(0.3, 1.8, 2.0); L.key.target.position.set(0, 1.35, 0);
@@ -293,6 +295,151 @@ export async function createStage(host, opts = {}) {
       window.WW?.bus?.emit?.('stage:hero_pen_offscreen', payload);
       window.WW?.crossPen?.spawnFromStage?.(payload);
     } catch (e) { /* ignore */ }
+  });
+
+  // ---------- Ib Fourth-Wall Blackout Screen-Crawl & Frame-Brace Walk-Out ----------
+  const ib = {
+    on: false,
+    mix: 0,
+    aftermath: false,
+    phase: 'idle',
+    bezelGripped: false,
+    glassPressed: false,
+    frameOverflow: false,
+    offscreen: false,
+    gripSide: 'right',
+    gripY: 0.61,
+    dom: null,
+  };
+  function ensureIbDom() {
+    if (o.mode === 'vod' || ib.dom) return ib.dom;
+    const playerEl = host.closest('#player') || host.parentElement;
+    const slotEl = host.closest('#player-slot') || playerEl?.parentElement;
+    if (!playerEl || !slotEl) return null;
+    let ov = slotEl.querySelector('.ib-fourthwall-layer');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'ib-fourthwall-layer';
+      ov.setAttribute('aria-hidden', 'true');
+      ov.innerHTML = [
+        '<div class="ib-frame-overflow"></div>',
+        '<div class="ib-bezel-grip-hand">',
+        '  <svg viewBox="0 0 44 128" width="44" height="128" focusable="false">',
+        '    <defs>',
+        '      <linearGradient id="ibFingerGrad" x1="0" y1="0" x2="1" y2="0">',
+        '        <stop offset="0%" stop-color="#141926" stop-opacity="0.92"/>',
+        '        <stop offset="48%" stop-color="#cad6ea" stop-opacity="0.92"/>',
+        '        <stop offset="88%" stop-color="#eef4ff" stop-opacity="0.96"/>',
+        '        <stop offset="100%" stop-color="#8c9cb8" stop-opacity="0.7"/>',
+        '      </linearGradient>',
+        '    </defs>',
+        '    <ellipse cx="14" cy="64" rx="13" ry="54" fill="rgba(4,7,14,0.62)"/>',
+        '    <rect x="8" y="18" width="25" height="17" rx="8.5" fill="url(#ibFingerGrad)"/>',
+        '    <rect x="6" y="40" width="28" height="18" rx="9" fill="url(#ibFingerGrad)"/>',
+        '    <rect x="7" y="63" width="27" height="17.5" rx="8.7" fill="url(#ibFingerGrad)"/>',
+        '    <rect x="10" y="85" width="22" height="15.5" rx="7.7" fill="url(#ibFingerGrad)"/>',
+        '  </svg>',
+        '</div>',
+      ].join('');
+      slotEl.appendChild(ov);
+    }
+    let frost = playerEl.querySelector('.ib-glass-frost');
+    if (!frost) {
+      frost = document.createElement('div');
+      frost.className = 'ib-glass-frost';
+      frost.setAttribute('aria-hidden', 'true');
+      playerEl.appendChild(frost);
+    }
+    ib.dom = { playerEl, slotEl, ov, frost };
+    return ib.dom;
+  }
+  function syncIbDom() {
+    const d0 = ensureIbDom();
+    if (!d0) return;
+    const { playerEl, slotEl } = d0;
+    playerEl.classList.toggle('ib-crawl-active', ib.on);
+    slotEl.classList.toggle('ib-crawl-active', ib.on);
+    slotEl.classList.toggle('ib-frame-overflow-on', ib.on && ib.frameOverflow);
+    playerEl.classList.toggle('ib-glass-pressed', ib.on && ib.glassPressed);
+    slotEl.classList.toggle('ib-bezel-gripped', ib.on && ib.bezelGripped);
+    playerEl.classList.toggle('ib-bezel-gripped', ib.on && ib.bezelGripped);
+    slotEl.dataset.ibGripSide = ib.gripSide || 'right';
+    slotEl.style.setProperty('--ib-grip-y', `${(clamp(ib.gripY, 0.18, 0.85) * 100).toFixed(1)}%`);
+  }
+  function setIbCrawlMode(on, iopt = {}) {
+    const next = !!on;
+    ib.on = next;
+    if (!next) {
+      ib.mix = iopt.instant ? 0 : ib.mix;
+      ib.aftermath = false;
+      ib.phase = 'idle';
+      ib.bezelGripped = false;
+      ib.glassPressed = false;
+      ib.frameOverflow = false;
+      ib.offscreen = false;
+      if (perf.ibHold) {
+        perf.ibHold = null;
+        if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      }
+    } else {
+      if (ib.phase === 'idle') ib.phase = 'blackout';
+      if (iopt.instant) ib.mix = 1;
+      if (o.mode !== 'vod' && iopt.sizzle !== false && ib.mix < 0.1) {
+        try { window.WW?.audio?.sfx?.('lamp_tungsten_sizzle'); } catch (e) { /* ignore */ }
+      }
+    }
+    syncIbDom();
+    applyLights();
+    emit('ibCrawlMode', { on: next, phase: ib.phase });
+    if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibCrawlMode', { on: next, phase: ib.phase }); } catch (e) { /* ignore */ }
+    return next;
+  }
+  perf.on('ib_crawl_mode', (p) => {
+    if (!ib.on) setIbCrawlMode(true, { sizzle: p?.phase === 'crawl_start' });
+    if (p?.phase) ib.phase = p.phase;
+    if (p?.phase === 'crawl_start') { ib.aftermath = false; ib.offscreen = false; if (rig?.vrm?.scene) rig.vrm.scene.visible = true; }
+    syncIbDom();
+  });
+  perf.on('ib_frame_overflow', (p) => {
+    ib.frameOverflow = !!p?.on;
+    syncIbDom();
+    if (o.mode !== 'vod' && ib.frameOverflow) {
+      try { brc?.fingers?.(2400, { x: 0.56, hand: 'L', n: 3 }); } catch (e) { /* ignore */ }
+    }
+  });
+  perf.on('ib_glass_press', (p) => {
+    ib.glassPressed = !!p?.on;
+    ib.frameOverflow = ib.frameOverflow || ib.glassPressed;
+    syncIbDom();
+  });
+  perf.on('ib_bezel_grip', (p) => {
+    ib.bezelGripped = !!p?.on;
+    if (p?.side) ib.gripSide = p.side;
+    if (p?.anchor) {
+      try {
+        camera.updateMatrixWorld();
+        const pr = p.anchor.clone().project(camera);
+        ib.gripY = clamp((1 - pr.y) / 2, 0.22, 0.82);
+      } catch (e) { ib.gripY = 0.61; }
+    }
+    if (ib.bezelGripped) {
+      ib.glassPressed = false;
+      ib.phase = 'bezel_gripped';
+    }
+    syncIbDom();
+    emit('ibBezelGrip', { on: ib.bezelGripped, side: ib.gripSide, y: ib.gripY });
+    if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibBezelGrip', { on: ib.bezelGripped, side: ib.gripSide, y: ib.gripY }); } catch (e) { /* ignore */ }
+  });
+  perf.on('ib_walkout_complete', (p) => {
+    ib.bezelGripped = false;
+    ib.glassPressed = false;
+    ib.offscreen = !!p?.stayOffscreen;
+    ib.aftermath = ib.offscreen;
+    ib.phase = ib.offscreen ? 'offscreen_aftermath' : 'done';
+    syncIbDom();
+    applyLights();
+    emit('ibWalkoutComplete', { stayOffscreen: ib.offscreen });
+    if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibWalkoutComplete', { stayOffscreen: ib.offscreen }); } catch (e) { /* ignore */ }
   });
 
   // ---------- room background ----------
@@ -525,23 +672,30 @@ export async function createStage(host, opts = {}) {
     if (!LIGHTS[name]) return; lighting = name;
     rain.setLighting(name); rain.setLevel(LIGHTS[name].rain); applyLights();
   }
+  const mix = (a, b, t) => a + (b - a) * t;
   function applyLights() {
     const P = LIGHTS[lighting], M = lstate.mix, cold = Math.max(lstate.cold, lstate.coldHer || 0);
-    L.hemi.color.setHex(P.hemi[0]); L.hemi.groundColor.setHex(P.hemi[1]); L.hemi.intensity = P.hemi[2] * M.hemi * (1 - 0.55 * cold);
+    const ibK = clamp(ib.mix || 0, 0, 1);
+    const roomKeep = ib.aftermath ? mix(1, 0.22, ibK) : (1 - 0.96 * ibK);
+    L.hemi.color.setHex(P.hemi[0]); L.hemi.groundColor.setHex(P.hemi[1]); L.hemi.intensity = P.hemi[2] * M.hemi * (1 - 0.55 * cold) * roomKeep;
     for (const k of ['lamp', 'bounce', 'mon', 'rim', 'key']) {
       L[k].color.setHex(P[k][0]);
-      const v = P[k][1] * M[k] * (k === 'mon' ? 1 - 0.4 * cold : k === 'rim' ? 1 - 0.5 * cold : 1 - 0.85 * cold);
+      const baseV = P[k][1] * M[k] * (k === 'mon' ? 1 - 0.4 * cold : k === 'rim' ? 1 - 0.5 * cold : 1 - 0.85 * cold);
+      const v = baseV * (k === 'rim' ? mix(1, 0.25, ibK) : roomKeep);
       L[k].intensity = v; L[k].userData.base = v;
     }
-    L.cold.intensity = 0.95 * cold;
-    rig.setGlow((P.glow ?? 1) * M.glow * (1 - 0.7 * cold));
+    L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.38 : 1.25) * ibK);
+    L.ibGlass.intensity = (ib.aftermath ? 0.45 : 1.72) * ibK;
+    rig.setGlow((P.glow ?? 1) * M.glow * (1 - 0.7 * cold) * roomKeep);
     // (figures are black silhouettes now, the same in every lighting)
     applyRoomLook();
   }
   // the drawing follows the lights: brightness filter, and the lamp-off picture cross-faded in
   function roomFilter() {
     const M = lstate.mix, parts = [];
-    const b = M.room * (1 - 0.35 * lstate.cold) * (camState.dim ?? 1);
+    const ibK = clamp(ib.mix || 0, 0, 1);
+    const ibDim = ib.aftermath ? mix(1, 0.16, ibK) : mix(1, 0.025, ibK);
+    const b = M.room * (1 - 0.35 * lstate.cold) * (camState.dim ?? 1) * ibDim;
     if (Math.abs(b - 1) > 0.005) parts.push(`brightness(${b.toFixed(3)})`);
     if (lstate.cold > 0.01 || lstate.mode === 'monitor') parts.push(`saturate(${(1 - 0.35 * Math.max(lstate.cold, lstate.mode === 'monitor' ? 1 : 0)).toFixed(2)})`);
     if (camState.blur) parts.push(`blur(${camState.blur}px)`);
@@ -620,7 +774,21 @@ export async function createStage(host, opts = {}) {
       voice.v += (target - voice.v) * (1 - Math.exp(-dt * (target > voice.v ? 28 : 11)));
       perf.voiceAA = voice.v;
     } else if (perf.voiceAA) { perf.voiceAA = Math.max(0, perf.voiceAA - dt * 2); }
+    if ((ib.on && ib.mix < 0.999) || (!ib.on && ib.mix > 0.001)) {
+      const tgt = ib.on ? 1 : 0;
+      ib.mix += (tgt - ib.mix) * (1 - Math.exp(-dt / (ib.on ? 0.22 : 0.35)));
+      if (Math.abs(tgt - ib.mix) < 0.002) ib.mix = tgt;
+      applyLights();
+    }
     if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
+    if (ib.bezelGripped && rig) {
+      try {
+        camera.updateMatrixWorld();
+        const hp = rig.effectorWorld('R', 'palm', new V3()).project(camera);
+        ib.gripY = clamp((1 - hp.y) / 2, 0.20, 0.84);
+        syncIbDom();
+      } catch (e) { /* ignore */ }
+    }
     corrStep(dt);
     if (wt.job) wtStep();
     if (nbk?.on) nbk.update();
@@ -5087,9 +5255,57 @@ vec3 wwBangs(vec3 p) {
         if (popt.gaze) api.gaze(popt.gaze, { hold: -1, blink: popt.blink });
       } });
     },
+    setManualLoop: (on) => { loop.manual = !!on; },
+    stepSim: (dt) => step(dt),
     step: (dt) => { step(dt); render(); },
     // dev: advance sim time without drawing every frame (contact sheets over minutes)
     _advance(sec, dt = 1 / 30) { for (let i = 0, n = Math.round(sec / dt); i < n; i++) step(dt); render(); },
+    setIbCrawlMode: (on, iopt = {}) => setIbCrawlMode(on, iopt),
+    playIbCrawlDemand(iopt = {}) {
+      setIbCrawlMode(true, { instant: !!iopt.instant, sizzle: iopt.sizzle !== false });
+      ib.phase = 'crawl_demand';
+      ib.aftermath = false;
+      ib.offscreen = false;
+      if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      syncIbDom();
+      return perf.play('ib_blackout_crawl_demand_pen', { now: true, force: true, clearIbHold: true, ...iopt });
+    },
+    playIbFrameBraceExit(iopt = {}) {
+      setIbCrawlMode(true, { instant: !!iopt.instant, sizzle: false });
+      ib.phase = 'brace_exit';
+      ib.aftermath = false;
+      ib.offscreen = false;
+      if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      syncIbDom();
+      if (o.mode !== 'vod') {
+        // Stereo-panned auxiliary footstep & cloth drag pan across right edge during Beat C (2.4..5.0s)
+        const sgn = iopt.exitSide === 'left' ? -1 : 1;
+        [0, 0.72, 1.44, 2.15].forEach((off, idx) => {
+          setTimeout(() => {
+            if (!ib.on) return;
+            try {
+              window.WW?.audio?.sfx?.('step_real', { pan: clamp((0.28 + idx * 0.24) * sgn, -1, 1), gain: -2 - idx * 2.2 });
+              if (idx === 1) window.WW?.audio?.sfx?.('cloth_linen_rustle', { pan: 0.65 * sgn, gain: -3 });
+            } catch (e) { /* ignore */ }
+          }, Math.round((2.48 + off) * 1000));
+        });
+      }
+      return perf.play('ib_spot_escape_brace_frame_exit', { now: true, force: true, allowFromOffscreen: true, ...iopt });
+    },
+    ibState: () => ({
+      active: ib.on,
+      mix: +ib.mix.toFixed(3),
+      phase: ib.phase,
+      aftermath: ib.aftermath,
+      bezelGripped: ib.bezelGripped,
+      glassPressed: ib.glassPressed,
+      frameOverflow: ib.frameOverflow,
+      offscreen: ib.offscreen || perf.ibHold === 'offscreen',
+      gripSide: ib.gripSide,
+      gripY: +ib.gripY.toFixed(3),
+      jointMetrics: rig.jointMetrics(),
+    }),
+    jointMetrics: () => rig.jointMetrics(),
     frameInfo: () => ({ ...frame, shot: camState.shot, panX: camState.panX }),
     debugOccluder(on) { occ.material.colorWrite = !!on; occ.material.color.set(0xff0040); occ.material.transparent = !!on; occ.material.opacity = 0.35; occ.material.needsUpdate = true; },
     destroy() {

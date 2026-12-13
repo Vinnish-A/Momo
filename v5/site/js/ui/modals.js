@@ -110,7 +110,18 @@
       const span = el('span', { class: c.deleted ? 'vc-del' : null, text: c.text });
       const body = el('div', null, atBtn, span);
       if (c.deleted) body.append(el('small', { class: 'vc-deltag', text: ' ' + t('cmtDeleted') }));
-      li.append(el('div', null, el('div', { class: 'who', text: c.user }), body));
+      const isDeadAcc = !!(WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(c.user));
+      const whoEl = el('div', { class: 'who' + (isDeadAcc ? ' is-dm-clickable' : ''), text: c.user });
+      if (isDeadAcc) {
+        const pill = el('button', { type: 'button', class: 'vod-dm-pill', text: '私信', 'data-dm-user': c.user });
+        pill.addEventListener('click', (ev) => { ev.stopPropagation(); WW.vod.openDeadAccountDm(c.user); });
+        whoEl.addEventListener('click', () => WW.vod.openDeadAccountDm(c.user));
+        whoEl.append(pill);
+      } else if (c.user && ui.memberCard) {
+        whoEl.style.cursor = 'pointer';
+        whoEl.addEventListener('click', () => ui.memberCard.open(c.user, whoEl));
+      }
+      li.append(el('div', null, whoEl, body));
       // 评论里贴的图：小图，点一下放大、再点收回（帖子里看图那样）；图坏了写「[图片]」
       if (c.img) {
         const im = el('img', { src: c.img, alt: '', loading: 'lazy', decoding: 'async' });
@@ -124,11 +135,23 @@
     if (!(vod.comments || []).length) cm.append(el('li', { style: { color: 'var(--ink-3)' }, text: t('vodNoComments') }));
     infoBox.append(el('section', null, el('h3', { text: t('vodComments') + ((vod.comments || []).length ? ' · ' + vod.comments.length : '') }), cm));
     const left = el('div', { class: 'vod-left' }, video, ctl, infoBox);
-    // 弹幕回放
+    // 弹幕回放 + E19 历史回放常驻观众私信入口（d0412 橘子汽水 / d0655 阿柚 / d0868 小林）
     const list = el('div', { class: 'chat-list', role: 'log' });
     const offNote = el('div', { class: 'off-note', hidden: true, text: t('vodChatOff') });
     const waitNote = el('div', { class: 'chat-empty', text: t('vodChatWait') });
-    const chatCol = el('div', { class: 'vod-chat' }, el('h3', { html: icon('chat') + esc(t('vodReplay')) }), el('div', { class: 'chat-body' }, list, waitNote, offNote));
+    const focalDead = WW.vod && WW.vod.focalDeadAccountForVod ? WW.vod.focalDeadAccountForVod(vod.id) : null;
+    let focalStrip = null;
+    if (focalDead) {
+      const dmBtn = el('button', { type: 'button', class: 'vod-dm-pill', 'data-vod-dead-dm': focalDead, text: '发私信' });
+      const nameSpan = el('span', { class: 'who is-dm-clickable', 'data-vod-dead-user': focalDead, text: focalDead, style: { fontWeight: '600', cursor: 'pointer' } });
+      const trigger = (ev) => { ev.stopPropagation(); WW.vod.openDeadAccountDm(focalDead); };
+      dmBtn.addEventListener('click', trigger);
+      nameSpan.addEventListener('click', trigger);
+      focalStrip = el('div', { class: 'vod-focal-viewer', style: { padding: '6px 12px', borderBottom: '1px solid var(--line, #e6e8ec)', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(60,110,145,0.04)' } },
+        el('span', null, el('small', { text: '本场常驻：', style: { color: 'var(--ink-3, #8a919c)' } }), nameSpan),
+        dmBtn);
+    }
+    const chatCol = el('div', { class: 'vod-chat' }, el('h3', { html: icon('chat') + esc(t('vodReplay')) }), focalStrip, el('div', { class: 'chat-body' }, list, waitNote, offNote));
     chatTgl.addEventListener('change', () => {
       st.chatOn = chatTgl.checked;
       chatCol.classList.toggle('is-off', !st.chatOn);
@@ -330,6 +353,13 @@
     const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
     const row = _.renderMsg(m);
     row.classList.add('is-new');
+    if (m && m.user && WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(m.user)) {
+      const uEl = row.querySelector('.u') || row;
+      uEl.classList.add('is-dm-clickable');
+      uEl.dataset.vodDeadUser = m.user;
+      row.style.cursor = 'pointer';
+      row.addEventListener('click', () => WW.vod.openDeadAccountDm(m.user));
+    }
     list.append(row);
     st.waitNote.hidden = true;
     if (++st.rows > 300) { list.firstElementChild.remove(); st.rows--; }

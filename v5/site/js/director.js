@@ -1053,28 +1053,62 @@
       await sleep(700);
       await C.herType('能帮我递一下嘛', { raw: true, force: true, glance: false });
 
-      const timeoutMs = D.penDropTimeoutMs || 10000;
-      const outcome = await Promise.race([
+      const politeMs = D.penDropPoliteMs || Math.round((D.penDropTimeoutMs || 10000) * 0.55);
+      let explicitRefuseResolve = null;
+      const refuseP = new Promise((r) => { explicitRefuseResolve = r; });
+      const offRefuse = bus().on('chat:send', ({ text }) => {
+        if (/不捡|不给|不递|自己捡|不要|才不|滚/.test(String(text || ''))) {
+          if (explicitRefuseResolve) explicitRefuseResolve('refused');
+        }
+      });
+
+      let outcome = await Promise.race([
         caughtP,
-        sleep(timeoutMs).then(() => 'timeout'),
+        refuseP,
+        sleep(politeMs).then(() => 'stalled'),
       ]);
+      try { offRefuse?.(); } catch (e) { /* ignore */ }
+
+      let escalatedIbCrawl = false;
+      if (outcome !== 'caught') {
+        // Beat 5 Refusal / Stall -> Stage 1 Flagship D09 Ib Blackout Screen-Crawl Demand!
+        escalatedIbCrawl = true;
+        if (S?.playIbCrawlDemand) {
+          S.playIbCrawlDemand({ holdEnd: true });
+        } else {
+          await Promise.race([S?.play?.('uncaught_pen_fade_to_blackout', { now: true, force: true }) || sleep(2600), sleep(2800)]);
+        }
+        const crawlWaitMs = D.penDropCrawlWaitMs || Math.max(3200, (D.penDropTimeoutMs || 10000) - politeMs);
+        outcome = await Promise.race([
+          caughtP,
+          sleep(crawlWaitMs).then(() => 'timeout'),
+        ]);
+        try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+      }
       WW.crossPen?.configure?.({ onCatch: null });
 
       if (outcome === 'caught') {
         st.penCaughtAct1 = true;
-        const pickP = S?.play?.('upright_holder_pick_one_by_one', { now: true, force: true }) || sleep(9600);
-        await sleep(1400);
-        await C.herType('接住啦 谢谢你呀', { raw: true, force: true, glance: false });
-        if (!C.silent.has('芝士焗饭')) C.later(1100, () => say('芝士焗饭', '居然真递回去了ww'));
-        await Promise.race([pickP, sleep(9800)]);
+        if (escalatedIbCrawl) {
+          const pickP = S?.play?.('patronizing_retrieve_pen', { now: true, force: true, clearIbHold: true }) || sleep(4200);
+          await sleep(1600);
+          await C.herType('乖 谢谢你呀', { raw: true, force: true, glance: false });
+          await Promise.race([pickP, sleep(4400)]);
+        } else {
+          const pickP = S?.play?.('upright_holder_pick_one_by_one', { now: true, force: true }) || sleep(9600);
+          await sleep(1400);
+          await C.herType('接住啦 谢谢你呀', { raw: true, force: true, glance: false });
+          if (!C.silent.has('芝士焗饭')) C.later(1100, () => say('芝士焗饭', '居然真递回去了ww'));
+          await Promise.race([pickP, sleep(9800)]);
+        }
       } else {
         st.penCaughtAct1 = false;
-        // Branch B: 2.4s smile fade to flat gaze -> 6s dead-silent blackout -> pens neatly upright & writing 17
-        await Promise.race([S?.play?.('uncaught_pen_fade_to_blackout', { now: true, force: true }) || sleep(2600), sleep(2800)]);
+        // 6s dead-silent blackout -> pens neatly upright & writing Problem 17
         const tk = hushOn();
         U.blackout?.(true);
         WW.crossPen?.hide?.();
         S?.penHolder?.reset?.();
+        S?.recover?.();
         S?.play?.('write', { now: true, force: true });
         await new Promise((r) => _st(r, Math.round(6000 * DEVK)));
         U.blackout?.(false);
@@ -3425,9 +3459,10 @@
     ].join('|'), 'i'),
   };
 
-  // ---------- Act 4 Regular Agreements (`agreedActors`, `convictionMargin`) & Premature `救我` ----------
+  // ---------- Act 4 Regular Agreements (`E10` cross-leak, `E11` premature misfire, `E12` custom signals, `D07` soft callout) ----------
   function ensureAct4Trust() {
     st.agreedActors = Array.isArray(st.agreedActors) ? st.agreedActors : [];
+    st.agreedSignalWords = (st.agreedSignalWords && typeof st.agreedSignalWords === 'object') ? st.agreedSignalWords : {};
     st.convictionMargin = (st.convictionMargin && typeof st.convictionMargin === 'object') ? st.convictionMargin : {};
     if (st.convictionMargin['27'] == null) st.convictionMargin['27'] = 0.99;
     if (st.convictionMargin['小满'] == null) st.convictionMargin['小满'] = 0.78;
@@ -3435,52 +3470,207 @@
     if (st.convictionMargin['夜航'] == null) st.convictionMargin['夜航'] = 0.42;
   }
 
+  function extractCustomSignalWord(t) {
+    const m = String(t || '').match(/(?:暗号|信号)(?:是|用|定成|发|打)[「“"'：:\s]*([^」”"'，,。.!！?？\s]{1,8})/);
+    return m && m[1] ? m[1].trim() : null;
+  }
+
+  const CROSS_LEAK_RX = /(27也|小满也|芝士也|夜航也|大家一起退|他们也退|好几个人一起|都答应了|一起下线)/;
+  const BARE_SIGNAL_RX = /^(救我|救命|快退|帮我|现在)[!！。.\s]*$/;
+
+  D.callOutRegular = function (who = '夜航') {
+    stage()?.play?.('soft_call_out_regular', { now: true, force: true });
+    const line = who === '夜航' ? '夜航今晚一直没怎么说话呢' : `${who}今晚怎么这么安静呀`;
+    setTimeout(() => chat()?.herType?.(line, { raw: true, force: true }), 1150);
+  };
+
+  D.openRegularDm = function (who) {
+    ensureAct4Trust();
+    const U = ui(), rs = WW.runState?.get?.() || {};
+    if (!U?.dm?.show) return null;
+    if ((rs.misfiredDeadActors || []).includes(who)) {
+      return U.dm.show(who, '（对方当前不在线）', { ms: 5000, reply: false });
+    }
+    const intro = who === '夜航' && st.yehangHostileLocked
+      ? '别找我了 你刚才害他们白白掉线'
+      : who === '27'
+        ? '看第0天时长 还有陪伴榜上那四个名字'
+        : '怎么了 私信说';
+    return U.dm.show(who, intro, {
+      ms: 18000,
+      reply: !(who === '夜航' && st.yehangHostileLocked),
+      replyPh: `私信 ${who}（可约暗号）…`,
+      onReply: (val) => {
+        const v = String(val || '').trim();
+        if (!v) return;
+        // E10: Cross-leaking other regulars' exit plans increases Cheese/Yehang bystander cowardice in Act 5
+        if (CROSS_LEAK_RX.test(v)) {
+          st.knowsOthersExiting = true;
+          WW.runState?.patch?.({ knowsOthersExiting: true });
+        }
+        if (/第0天|04:|03:|05:|06:|412|655|868|空椅子|笔还在写|筒子楼/.test(v)) {
+          st.convictionMargin[who] = Math.min(0.96, (st.convictionMargin[who] || 0.5) + 0.32);
+        }
+        const customWord = extractCustomSignalWord(v);
+        if (customWord || /救我|暗号|信号|一起退|下线|快退|帮我/.test(v)) {
+          if (!(who === '夜航' && st.yehangHostileLocked)) {
+            if (!st.agreedActors.includes(who)) st.agreedActors.push(who);
+            const word = customWord || st.agreedSignalWords[who] || '救我';
+            st.agreedSignalWords[who] = word;
+            st.convictionMargin[who] = Math.max(st.convictionMargin[who] || 0.5, who === '夜航' ? 0.62 : 0.78);
+            WW.runState?.patch?.({
+              agreedActors: st.agreedActors.slice(),
+              agreedSignalWords: Object.assign({}, st.agreedSignalWords),
+              convictionMargin: Object.assign({}, st.convictionMargin),
+            });
+            save();
+            const replyTxt = who === '27'
+              ? `记住了 你发${word}我就退`
+              : who === '小满'
+                ? `好 等你发${word}我就马上退`
+                : who === '芝士焗饭'
+                  ? `行 听你${word}的信号w`
+                  : `嗯 看到${word}就走`;
+            setTimeout(() => U.dm.show(who, replyTxt, { ms: 6500 }), 480);
+            return;
+          }
+        }
+        setTimeout(() => U.dm.show(who, who === '27' ? '别在公屏乱喊 等真正关门的时候' : '我看着呢 有事直接说暗号', { ms: 6000 }), 520);
+      },
+    });
+  };
+
+  function fireAct4PrematureMisfire(t) {
+    const C = chat(), U = ui();
+    const victims = st.agreedActors.slice();
+    st.agreedActors = [];
+    st.prematureSignalMisfired = true;
+    st.yehangHostileLocked = true;
+    for (const k of ['小满', '芝士焗饭', '夜航']) {
+      if (st.convictionMargin[k] != null) st.convictionMargin[k] = Math.max(0.12, st.convictionMargin[k] - 0.38);
+    }
+    WW.runState?.patch?.({
+      agreedActors: [],
+      prematureSignalMisfired: true,
+      convictionMargin: Object.assign({}, st.convictionMargin),
+    });
+    save();
+
+    // D02: Momo's smirk vanishes in 3 frames into dead iris lock!
+    stage()?.play?.('smirk_freeze_iris_lock', { now: true, force: true });
+    victims.forEach((who, idx) => {
+      setTimeout(() => {
+        C.silent.add(who);
+        U?.viewers?.remove?.(who);
+        U?.chat?.system?.(who + ' 退出了直播间', { kind: 'notice' });
+      }, 380 + idx * 420);
+    });
+    if (!victims.includes('夜航') && !C.silent.has('夜航')) {
+      C.later(1500, () => mustSay('夜航', '现在喊什么 她根本没走'));
+    }
+
+    // 60s later (configurable via D.misfireHarvestMs for deterministic testing): misfired regulars become permanent dead greyed accounts!
+    const harvestDelay = D.misfireHarvestMs != null ? D.misfireHarvestMs : Math.round(60000 * DEVK);
+    setTimeout(() => {
+      const rsNow = WW.runState?.get?.() || {};
+      const deadList = Array.from(new Set([...(rsNow.misfiredDeadActors || []), ...victims]));
+      st.misfiredDeadActors = deadList;
+      WW.runState?.patch?.({ misfiredDeadActors: deadList });
+      save();
+      for (const who of victims) {
+        U?.members?.setState?.(who, 'grey');
+        bus().emit('story:goneQuiet', { user: who, misfire: true });
+      }
+      audio()?.sfx?.('thump_low', { gain: -3 });
+      bus().emit('story:act4PrematureMisfireHarvested', { deadActors: deadList, triggerText: t });
+    }, harvestDelay);
+
+    bus().emit('story:act4PrematureMisfire', { victims, harvestDelay });
+    return true;
+  }
+  D.fireAct4PrematureMisfire = fireAct4PrematureMisfire;
+
   function tryAct4Gambit(text) {
     if (st.stage < 4 || st.ended || WW.climax?.running) return false;
     const t = String(text || '').trim();
     if (!t) return false;
     ensureAct4Trust();
     const C = chat();
+    const rs = WW.runState?.get?.() || {};
 
-    // Concrete evidence boosts skeptical regulars' convictionMargin (above 0.55 cowardice threshold!)
+    if (CROSS_LEAK_RX.test(t)) {
+      st.knowsOthersExiting = true;
+      WW.runState?.patch?.({ knowsOthersExiting: true });
+      save();
+    }
+
+    // Concrete evidence boosts skeptical regulars' convictionMargin (above cowardice threshold!)
     if (/第0天|04:|03:|05:|06:|412|655|868|空椅子|笔还在写|没停|筒子楼/.test(t)) {
-      st.convictionMargin['夜航'] = Math.min(0.95, (st.convictionMargin['夜航'] || 0.42) + 0.35);
+      if (!st.yehangHostileLocked) st.convictionMargin['夜航'] = Math.min(0.95, (st.convictionMargin['夜航'] || 0.42) + 0.35);
       if (st.cheeseAlive) st.convictionMargin['芝士焗饭'] = Math.min(0.95, (st.convictionMargin['芝士焗饭'] || 0.62) + 0.25);
       st.convictionMargin['小满'] = Math.min(0.98, (st.convictionMargin['小满'] || 0.78) + 0.15);
       WW.runState?.patch?.({ convictionMargin: st.convictionMargin });
       save();
     }
 
-    // Premature bare `救我` while Momo is sitting right in front of the camera in Act 4!
-    if (/^救我[!！。.\s]*$/.test(t) && !D.herAway) {
-      stage()?.gaze?.('camera', { hold: 3800, blink: false });
-      for (const k of ['小满', '芝士焗饭', '夜航']) {
-        if (st.convictionMargin[k] != null) st.convictionMargin[k] = Math.max(0.25, st.convictionMargin[k] - 0.14);
+    // E11: Check if player fires an agreed escape signal prematurely in Act 4!
+    const customWords = Object.values(Object.assign({}, st.agreedSignalWords || {}, rs.agreedSignalWords || {})).filter(Boolean);
+    const matchesCustomExact = customWords.some((w) => t === w || t === w + '！' || t === w + '!');
+    if ((BARE_SIGNAL_RX.test(t) || matchesCustomExact) && !/(暗号|信号|等下|待会|如果我发)/.test(t)) {
+      if (st.agreedActors.length > 0) {
+        return fireAct4PrematureMisfire(t);
       }
-      WW.runState?.patch?.({ convictionMargin: st.convictionMargin });
-      save();
-      if (!C.silent.has('小满') || D.herAway) C.later(900, () => mustSay('小满', '现在别喊 她正盯着呢？'));
-      return true;
+      if (!D.herAway) {
+        stage()?.play?.('smirk_freeze_iris_lock', { now: true, force: true });
+        for (const k of ['小满', '芝士焗饭', '夜航']) {
+          if (st.convictionMargin[k] != null) st.convictionMargin[k] = Math.max(0.25, st.convictionMargin[k] - 0.14);
+        }
+        WW.runState?.patch?.({ convictionMargin: st.convictionMargin });
+        save();
+        if (!C.silent.has('小满')) C.later(900, () => mustSay('小满', '现在别喊 她正盯着呢？'));
+        return true;
+      }
     }
 
-    // Proposing the escape / `救我` signal pact (especially during empty-chair blindspot or Act 4)
+    // Proposing the escape / `救我` or custom signal pact (E12)
     if (/救我|暗号|信号|一起走|一起退|下线|关网页|退出|别留在这|快跑|帮我逃/.test(t)) {
+      const deadSet = new Set(rs.misfiredDeadActors || []);
+      const customWord = extractCustomSignalWord(t) || '救我';
       const addAgreed = (who, baseMin) => {
+        if (deadSet.has(who)) return false;
+        if (who === '夜航' && st.yehangHostileLocked) return false;
         if (!st.agreedActors.includes(who)) st.agreedActors.push(who);
+        st.agreedSignalWords[who] = customWord;
         st.convictionMargin[who] = Math.max(st.convictionMargin[who] || 0, baseMin);
+        return true;
       };
-      addAgreed('小满', 0.78);
-      C.later(750, () => mustSay('小满', '好 等下你发救我就一起退'));
-      if (st.cheeseAlive) {
-        addAgreed('芝士焗饭', 0.68);
+      if (addAgreed('小满', 0.78)) {
+        C.later(750, () => mustSay('小满', `好 等下你发${customWord}就一起退`));
+      }
+      if (st.cheeseAlive && addAgreed('芝士焗饭', 0.68)) {
         C.later(1550, () => mustSay('芝士焗饭', '行 刚才楼道你救过我 等你信号'));
       }
-      addAgreed('夜航', D.herAway ? 0.64 : 0.44);
-      C.later(2350, () => mustSay('夜航', '嗯 听你信号'));
-      if (!st.said['27:muted']) { addAgreed('27', 0.99); C.later(3100, () => mustSay('27', '第0天 看时长')); }
-      WW.runState?.patch?.({ agreedActors: st.agreedActors.slice(), convictionMargin: Object.assign({}, st.convictionMargin) });
+      if (addAgreed('夜航', D.herAway ? 0.64 : 0.44)) {
+        C.later(2350, () => mustSay('夜航', '嗯 听你信号'));
+      } else if (st.yehangHostileLocked && !C.silent.has('夜航')) {
+        C.later(1600, () => mustSay('夜航', '刚才他们听你信号全掉线了 别叫我'));
+      } else if (!D.herAway) {
+        setTimeout(() => D.callOutRegular('夜航'), 3800);
+      }
+      if (!st.said['27:muted'] && addAgreed('27', 0.99)) {
+        C.later(3100, () => mustSay('27', '第0天 看时长'));
+      }
+      WW.runState?.patch?.({
+        agreedActors: st.agreedActors.slice(),
+        agreedSignalWords: Object.assign({}, st.agreedSignalWords),
+        convictionMargin: Object.assign({}, st.convictionMargin),
+      });
       save();
-      bus().emit('story:act4Agreed', { agreedActors: st.agreedActors.slice(), convictionMargin: Object.assign({}, st.convictionMargin) });
+      bus().emit('story:act4Agreed', {
+        agreedActors: st.agreedActors.slice(),
+        agreedSignalWords: Object.assign({}, st.agreedSignalWords),
+        convictionMargin: Object.assign({}, st.convictionMargin),
+      });
       return true;
     }
     return false;
@@ -4834,6 +5024,16 @@
       if (WW.climax?.running || st.ended) return;
       const q = deleted || t;
       D.qboxBusyUntil = now() + 22000;                  // 念了问题就等她答完，别让游戏邀请插进来
+      const bc = WW.qbox?.classifyQuestion?.(q) || null;
+      if (bc && (bc.type === 'pin_refuse' || bc.type === 'out_of_frame')) {
+        C.show('雾雾', '（提问箱）问：' + q, { kind: 'qbox', her: true, silentPing: false });
+        stage()?.play?.(bc.motion, { now: true, force: true });
+        await sleep(950);
+        await C.herType(bc.line, { raw: true, force: true });
+        bus().emit('story:qboxAnswered', { boundary: bc.type });
+        D.qboxBusyUntil = now() + 3000;
+        return;
+      }
       C.show('雾雾', '（提问箱）问：' + q, { kind: 'qbox', her: true, silentPing: false });
       await sleep(rand(1500, 2500));
       if (deleted) {

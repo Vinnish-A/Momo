@@ -203,26 +203,50 @@
       return 'refused';
     }
 
-    // Interactive 3-round evasion / explicit refusal / agreement loop
-    let evasions = 0;
+    // E14: Interactive 3-round progressive evasion (`tablemate_evasion_3tier` D08 -> Round 3 forced send Ending A)
+    let evasions = +(WW.runState?.get?.()?.tablemateEvasionCount || 0);
     return new Promise((resolve) => {
       let offSend = null;
       let idleTimer = null;
-      const resetIdle = () => {
-        clearTimeout(idleTimer);
-        idleTimer = setTimeout(() => {
-          evasions++;
-          if (evasions === 1) { herSay('怎么不说话呀 我在问你呢'); resetIdle(); }
-          else if (evasions === 2) { herSay('杯子都给你摆好啦 你看一眼嘛'); resetIdle(); }
-          else if (evasions === 3) { herSay('最后问你一次 留下来陪我好不好'); resetIdle(); }
-          else { cleanup(); resolve('agreed'); }
-        }, 16000);
-      };
+      let forcingRound3 = false;
       const cleanup = () => {
         clearTimeout(idleTimer);
         try { offSend?.(); } catch (e) { /* ignore */ }
       };
+      const handleEvasionRound = (fromIdle = false) => {
+        if (forcingRound3) return;
+        evasions = Math.min(3, evasions + 1);
+        D.st.tablemateEvasionCount = evasions;
+        WW.runState?.patch?.({ tablemateEvasionCount: evasions });
+        D.save?.();
+        bus()?.emit?.('story:tablemateEvasion', { round: evasions, fromIdle });
+        if (evasions === 1) {
+          S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 1 });
+          herSay(fromIdle ? '怎么不说话呀 我在问你好不好呢' : '别岔开话题呀 我在问你好不好呢');
+          resetIdle();
+        } else if (evasions === 2) {
+          S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 2 });
+          herSay('杯子都摆好了 看着我回答呀');
+          resetIdle();
+        } else {
+          // Round 3: Momo leans right up to the lens and taps Send for you -> Ending A!
+          forcingRound3 = true;
+          clearTimeout(idleTimer);
+          herSay('不说话就是答应了呀 我替你按吧');
+          U?.chat?.setInput?.({ enabled: false, value: '好' });
+          S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 3 });
+          _st(() => {
+            cleanup();
+            resolve('agreed');
+          }, Math.round(1650 * DEVK));
+        }
+      };
+      const resetIdle = () => {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => handleEvasionRound(true), opts.evasionIdleMs || 16000);
+      };
       offSend = bus()?.on?.('chat:send', ({ text }) => {
+        if (forcingRound3) return;
         const t = String(text || '').trim();
         if (!t) return;
         if (REFUSE_RX.test(t)) {
@@ -235,11 +259,7 @@
           resolve('agreed');
           return;
         }
-        evasions++;
-        if (evasions === 1) { herSay('别岔开话题呀 我在问你呢'); resetIdle(); }
-        else if (evasions === 2) { herSay('你看 杯子都给你摆好啦'); resetIdle(); }
-        else if (evasions === 3) { herSay('最后问一次 要不要一直当我的同桌'); resetIdle(); }
-        else { cleanup(); resolve('agreed'); }
+        handleEvasionRound(false);
       });
       resetIdle();
     });
@@ -340,13 +360,41 @@
     });
   }
 
-  // ---------- Stage 2: Reconnect Window (`tease_tip_pen_holder` + `救我` Staggered Exit + Day 0 Portal OR Pen Return) ----------
-  function triggerStaggeredRegularsExit(D) {
+  // ---------- Stage 2: Reconnect Window (`tease_tip_pen_holder` -> `D09` Ib Blackout Crawl -> `救我` `D10` Frame-Brace Exit OR `D03` Pen Return) ----------
+  const DEFAULT_PANIC_SIGNAL_RX = /(救我|救命|快退|帮我|现在|快跑|一起退|下线|撤)/;
+  function matchesEscapeSignalText(rawText, rs, dst) {
+    const t = String(rawText || '').trim();
+    if (!t) return false;
+    if (DEFAULT_PANIC_SIGNAL_RX.test(t)) return true;
+    const map = Object.assign({}, (dst && dst.agreedSignalWords) || {}, (rs && rs.agreedSignalWords) || {});
+    for (const w of Object.values(map)) {
+      const s = String(w || '').trim();
+      if (s && t.includes(s)) return true;
+    }
+    return false;
+  }
+  X.matchesEscapeSignalText = matchesEscapeSignalText;
+
+  function triggerStaggeredRegularsExit(D, signalText = '') {
     const rs = WW.runState ? WW.runState.get() : {};
-    const agreed = Array.from(new Set([...(rs.agreedActors || []), ...(D.st.agreedActors || [])]));
+    const deadMisfired = new Set(rs.misfiredDeadActors || []);
+    const rawAgreed = Array.from(new Set([...(rs.agreedActors || []), ...(D.st.agreedActors || [])]))
+      .filter((a) => !deadMisfired.has(a));
+    // E12: Filter by custom per-actor signal word if an actor specified a custom word and player didn't use a universal panic word
+    const sigWords = Object.assign({}, D.st.agreedSignalWords || {}, rs.agreedSignalWords || {});
+    const isDefaultPanic = !signalText || DEFAULT_PANIC_SIGNAL_RX.test(signalText);
+    const agreed = rawAgreed.filter((who) => {
+      const custom = sigWords[who] || sigWords['*'];
+      if (!custom || isDefaultPanic) return true;
+      return String(signalText).includes(custom);
+    });
     const margins = Object.assign({}, D.st.convictionMargin || {}, rs.convictionMargin || {});
     const cheeseAlive = !!(rs.cheeseAlive || D.st.cheeseAlive);
+    // E10: Cross-leaking that other regulars are also exiting increases Cheese/Yehang bystander cowardice threshold!
+    const cowardThreshold = rs.knowsOthersExiting ? 0.76 : 0.50;
     const exited = Array.isArray(rs.exitedActors) ? rs.exitedActors.slice() : [];
+    let frameBraceTriggered = false;
+
     const recordExit = (who) => {
       if (!exited.includes(who)) exited.push(who);
       D.st.exitedActors = exited.slice();
@@ -355,41 +403,57 @@
       ui()?.viewers?.remove?.(who);
       sysNotice(who + ' 退出了直播间');
       bus()?.emit?.('story:regularExited', { actor: who, exitedActors: exited.slice() });
+      // D10 FLAGSHIP: The instant the first green dot extinguishes on the right viewer list, Momo spots the escape,
+      // braces the physical right vertical border of the livestream frame, and walks out off-screen to hunt them!
+      if (!frameBraceTriggered && exited.length > 0) {
+        frameBraceTriggered = true;
+        try { stage()?.playIbFrameBraceExit?.({ stayOffscreen: true }); } catch (e) { /* ignore */ }
+      }
     };
 
     if (!agreed.length) {
+      // D01: 0 regulars agreed -> Ib blackout recedes to cold desk smirk + taunt_lonely_chuckle + '没人理你呀'
+      try { stage()?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+      try { stage()?.play?.('taunt_lonely_chuckle', { now: true, force: true, clearIbHold: true }); } catch (e) { /* ignore */ }
       _st(() => herSay('没人理你呀'), 650);
-      return exited;
+      return { scheduled: false, agreedCount: 0, exited };
     }
 
-    // Staggered 0.4s – 2.2s silent green-dot logoffs (zero farewell poems in public chat; low-margin cowardice check!)
+    // Staggered 0.4s – 2.2s silent green-dot logoffs (zero farewell poems in public chat; E10 cowardice check!)
+    let willExitCount = 0;
     if (agreed.includes('27')) {
-      _st(() => recordExit('27'), 480);
+      willExitCount++;
+      _st(() => recordExit('27'), 420);
     }
     if (agreed.includes('小满')) {
-      _st(() => recordExit('小满'), 920);
+      willExitCount++;
+      _st(() => recordExit('小满'), 900);
     }
     if (agreed.includes('芝士焗饭') && cheeseAlive) {
       const m = margins['芝士焗饭'] ?? 0.65;
+      const priorCount = willExitCount;
+      if (!(m < cowardThreshold && priorCount >= 1)) willExitCount++;
       _st(() => {
-        if (m < 0.50 && exited.length >= 1) {
-          bus()?.emit?.('story:regularCowardice', { actor: '芝士焗饭', margin: m });
+        if (m < cowardThreshold && exited.length >= 1) {
+          bus()?.emit?.('story:regularCowardice', { actor: '芝士焗饭', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting });
         } else {
           recordExit('芝士焗饭');
         }
-      }, 1620);
+      }, 1580);
     }
-    if (agreed.includes('夜航')) {
+    if (agreed.includes('夜航') && !D.st.yehangHostileLocked) {
       const m = margins['夜航'] ?? 0.55;
+      const priorCount = willExitCount;
+      if (!(m < cowardThreshold && priorCount >= 1)) willExitCount++;
       _st(() => {
-        if (m < 0.50 && exited.length >= 1) {
-          bus()?.emit?.('story:regularCowardice', { actor: '夜航', margin: m });
+        if (m < cowardThreshold && exited.length >= 1) {
+          bus()?.emit?.('story:regularCowardice', { actor: '夜航', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting });
         } else {
           recordExit('夜航');
         }
-      }, 2080);
+      }, 2050);
     }
-    return exited;
+    return { scheduled: willExitCount > 0, agreedCount: agreed.length, willExitCount, exited };
   }
 
   async function runReconnectWindow(D, opts = {}) {
@@ -408,14 +472,17 @@
       mode: 'act5',
       allowPortal: true,
       signalSent: false,
-      onCatch: () => { if (penReturnedResolve) penReturnedResolve('returned'); },
+      onCatch: () => {
+        try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+        if (penReturnedResolve) penReturnedResolve('returned');
+      },
     });
 
-    // Momo locks eyes with a cold smirk and deliberately tips the 3D pen holder with one finger!
+    // 1) Momo locks eyes with a cold smirk and deliberately tips the 3D pen holder with one finger!
     if (S?.play) {
       await Promise.race([
         S.play('tease_tip_pen_holder', { now: true, force: true, dropHeroOffscreen: true }),
-        rawSleep(22000),
+        rawSleep(6000),
       ]);
     }
     try { if (chat()) chat().chatterOn = false; } catch (e) { /* ignore */ }
@@ -424,29 +491,44 @@
       WW.crossPen.spawn({ mode: 'act5', allowPortal: true });
     }
 
+    // 2) D09 FLAGSHIP: Room plunges into Ib abyssal blackout; Momo crawls forward across the desk toward screen glass demanding the pen!
+    if (S?.playIbCrawlDemand && !opts.skipIbCrawl) {
+      S.playIbCrawlDemand({ holdEnd: true });
+      _st(() => { if (X.phase === 'reconnect') herSay('把笔捡起来给我'); }, 1400);
+    }
+
     let signalFired = false;
     const offSend = bus()?.on?.('chat:send', ({ text }) => {
       if (X.phase !== 'reconnect') return;
       const t = String(text || '').trim();
-      if (!signalFired && /救我|快跑|一起退|下线|撤/.test(t)) {
+      const rs = WW.runState ? WW.runState.get() : {};
+      if (!signalFired && matchesEscapeSignalText(t, rs, D.st)) {
         signalFired = true;
-        // Her smirk freezes dead!
-        S?.expression?.('neutral', 0, 50);
+        // D02: 3-frame smirk vanish & Kubrick iris lock before exit check
+        S?.expression?.('neutral', 0, 30);
         S?.gaze?.('camera', { hold: 60000, blink: false });
-        WW.crossPen?.setSignalSent?.(true);
-        triggerStaggeredRegularsExit(D);
-        // If player dragged pen onto Day 0 VOD card BEFORE typing `救我`, update badge prompt after staggered exits complete!
-        if (WW.crossPen?.portalArmed) {
+        const out = triggerStaggeredRegularsExit(D, t);
+        if (out && out.scheduled) {
+          WW.crossPen?.setSignalSent?.(true);
+          // Arm Day 0 VOD portal badge once Momo braces the frame & walks out off-screen!
           _st(() => {
-            doc.querySelectorAll('.ib-portal-badge').forEach((b) => { b.textContent = '立即进入 第0天'; });
-            bus()?.emit?.('story:portalReadyAfterSignal', { url: WW.crossPen.buildPortalUrl() });
-          }, 2300);
+            const allDay0 = doc.querySelectorAll('.vod-card[data-id="d0001"]');
+            allDay0.forEach((c) => c.classList.add('ib_portal_glow'));
+            if (WW.crossPen?.portalArmed) {
+              doc.querySelectorAll('.ib-portal-badge').forEach((b) => { b.textContent = '立即进入 第0天'; });
+              bus()?.emit?.('story:portalReadyAfterSignal', { url: WW.crossPen.buildPortalUrl() });
+            }
+          }, 2400);
         }
       }
     });
 
     if (opts.autoReturnPen) {
-      _st(() => { WW.crossPen?.hide?.(); if (penReturnedResolve) penReturnedResolve('returned'); }, Math.round(900 * DEVK));
+      _st(() => {
+        try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+        WW.crossPen?.hide?.();
+        if (penReturnedResolve) penReturnedResolve('returned');
+      }, Math.round(900 * DEVK));
     }
 
     await penReturnedP;
@@ -454,12 +536,16 @@
     return 'returned';
   }
 
-  // ---------- Stage 2b: Pen Returned -> `reconnect_cold_snatch_insert` ("乖") -> Hand-Cam Math-17 Diary ----------
+  // ---------- Stage 2b: Pen Returned -> `patronizing_retrieve_pen` (`D03`, "乖", >=5cm rim clear) -> Hand-Cam Math-17 Diary ----------
   async function runHandCamDiary(D) {
     X.phase = 'diary';
     const S = stage();
     const nm = D.st.name || '你';
-    await Promise.race([S?.play?.('reconnect_cold_snatch_insert', { now: true, force: true }) || sleep(3400), sleep(3600)]);
+    try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+    await Promise.race([
+      S?.play?.('patronizing_retrieve_pen', { now: true, force: true, clearIbHold: true }) || sleep(4200),
+      sleep(4500),
+    ]);
     herSay('乖');
     await sleep(900);
 

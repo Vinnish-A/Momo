@@ -241,6 +241,42 @@
     #ending-modal.ending-c-dawn {
       background: radial-gradient(circle at 50% 38%, rgba(28, 34, 42, 0.96) 0%, rgba(7, 9, 12, 0.99) 85%);
     }
+    #ending-modal.evolution-bright {
+      background: radial-gradient(circle at 50% 34%, rgba(248, 246, 240, 0.95) 0%, rgba(232, 229, 220, 0.97) 100%);
+      color: #182028;
+    }
+    #ending-modal.evolution-bright #ending-inner {
+      max-width: 720px;
+      background: rgba(255, 254, 250, 0.92);
+      border: 1px solid rgba(36, 46, 56, 0.18);
+      border-radius: 6px;
+      box-shadow: 0 20px 60px rgba(40, 46, 54, 0.14);
+      padding: 26px 30px;
+    }
+    #ending-modal.evolution-bright #ending-status-badge {
+      color: #7c622e;
+      font-weight: 600;
+    }
+    #ending-modal.evolution-bright #ending-title {
+      color: #151c24;
+    }
+    #ending-modal.evolution-bright #ending-desc {
+      color: #26313c;
+      font-family: "PingFang SC", "Noto Sans CJK SC", ui-monospace, sans-serif;
+      font-size: 12.5px;
+      line-height: 1.72;
+      max-height: 58vh;
+      overflow-y: auto;
+    }
+    #ending-modal.evolution-bright .ghost-link-btn {
+      border-color: rgba(34, 44, 54, 0.34);
+      color: #1c2630;
+    }
+    #ending-modal.evolution-bright .ghost-link-btn:hover {
+      border-color: #151c24;
+      background: rgba(24, 32, 40, 0.06);
+      color: #000;
+    }
     #ending-inner {
       max-width: 500px; text-align: center; padding: 24px;
     }
@@ -391,10 +427,17 @@
       loadTongzilouPbrLibrary,
       RealRecordedFoleyEngine,
       parseAct5RunConfig,
+      persistAct5SessionTaint,
       persistAct5EndingC,
       buildUnitPorchAnd38Mailboxes,
       createLivestreamBackstageSystem
     } from '../js/games/vr/tongzilou-v5-porch-and-ending.js';
+    import {
+      SAFE314_DANCE_CAROUSEL,
+      APEX_GLYPH,
+      createLuxurySafeRoom314System,
+      createEvolutionBrightSpaceSystem
+    } from '../js/games/vr/tongzilou-314-and-plan-a.js';
 
 
     const TEXTURE_URLS = {
@@ -421,7 +464,7 @@
       corridorVisualHalfW: 1.55,
       corridorWalkHalfW: 1.25,     // 2.50 m clear width
       eyeHeight: 1.66,
-      bayXs: [-15.6, -11.8, -8.0, -4.2, 4.2, 8.0, 11.8, 15.6],
+      bayXs: [15.6, 11.8, 8.0, 4.2, -4.2, -8.0, -11.8, -15.6],
       reservedEasterEggs: new Set(['0314'])
     };
 
@@ -945,11 +988,13 @@
       }
       foyerGroup.add(ironDoor1FPivot);
 
-      interactables.push({
+      const keypad1fInteractable = {
         type: 'keypad_1f',
         x: 0.96, y: 1.36, z: 6.72, floor: 1,
-        hint: '[E] 一楼防盗门磨损密码盘 (0/4/6/8)'
-      });
+        hint: '[E] 一楼防盗门磨损密码盘'
+      };
+      window._keypad1fInteractable = keypad1fInteractable;
+      interactables.push(keypad1fInteractable);
 
       const extBill = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.54), MATS.billUtility);
       extBill.position.set(-1.32, 1.44, 6.69);
@@ -1684,14 +1729,15 @@
       safeWarmLight.position.set(0.64, 1.02, 2.84);
       eg.add(safeWarmLight);
 
-      roomRec.doorAngle = 0.98;
-      roomRec.targetDoorAngle = 0.98;
-      roomRec.doorPivot.rotation.y = 0.98;
+      roomRec.doorAngle = 1.28;
+      roomRec.targetDoorAngle = 1.28;
+      roomRec.doorPivot.rotation.y = 1.28;
       roomRec.isUnclosedEasterRoom = true;
+      roomRec.isPermanentlyOpenSafe314 = true;
 
       easterEggRegistry.set('0314', {
         code: '0314', shortCode: '314', room: roomRec, group: eg,
-        mountAnchor: deskTop, isSafeRoom: true, isOpen: true, customHandler: null
+        safeWarmLight, mountAnchor: deskTop, isSafeRoom: true, isOpen: true, customHandler: null
       });
     }
 
@@ -3130,6 +3176,25 @@
       modalOpen: false,
       endingTriggered: null,
       unlock1FMethod: null,
+      keypadAttempts: runConfig.initialKeypadAttempts || 0,
+      door1fTainted: Boolean(runConfig.initialDoor1fTainted),
+      door1fFirstTry: Boolean(runConfig.initialDoor1fFirstTry),
+      saw1fInnerNotice: Boolean(runConfig.initialSaw1fNotice),
+      nonTrueRoomsEntered: Number(runConfig.initialNonTrueRoomsEntered || 0),
+      qboxSolutionNotAsked: Boolean(runConfig.qboxSolutionNotAsked),
+      reverseSenseActive: false,
+      decoyPoundCooldown: 4.5,
+      directorAi: {
+        lastRelocationTag: null,
+        lastRelocationDistM: 0,
+        relocationCount: 0,
+        lastStairSide: null,
+        sameStairCount: 0,
+        flankInterceptTimer: 0,
+        flankTargetSide: null,
+        flankCount: 0,
+        lastExitClearanceM: 30.0
+      },
       px: 0.34, py: 0.0, pz: 8.95,
       floor: 1,
       zone: 'porch',
@@ -3221,6 +3286,116 @@
       baseColor: '#3f4b52', grimeAlpha: 0.28, roughness: 0.90
     });
 
+    const evolutionSystem = createEvolutionBrightSpaceSystem(THREE, {
+      worldGroup,
+      scene,
+      renderer,
+      hemiLight,
+      flashlightSpot,
+      flashlightNearFill,
+      audio,
+      maxAniso,
+      onShowEvolutionModal: (telemetry) => {
+        triggerEnding('PLAN_A', 'bright_evolution_space', telemetry);
+      }
+    });
+
+    function markNonTrueRoomTaint(reasonTag) {
+      state.nonTrueRoomsEntered = (state.nonTrueRoomsEntered || 0) + 1;
+      state.lastTaintReason = reasonTag || 'non_true_room';
+      persistAct5SessionTaint(runConfig, state);
+    }
+
+    function relocateWraithFrom314AntiCamp(silentTest) {
+      const m = state.monster;
+      const r314 = roomsByCode.get('0314');
+      const refX = r314 ? r314.x : state.px;
+      const refY = r314 ? r314.y : state.py;
+      const refZ = r314 ? (r314.z + 1.0) : state.pz;
+      const oldPan = computeStereoPanTo(m.x, m.z);
+
+      // Strict Dark-Deception Anti-Camping Rule:
+      // NEVER wait outside 0314 and NEVER relocate to the nearby 3F West Stairwell (< 18m)!
+      // Randomly relocate >= 18m away to either:
+      //   1) 3F Far East Main Stairwell (`floor = 3, x >= +18.5m`, ~31.5m away)
+      //   2) Sink downstairs (`floor = 2` East Stairwell landing, >= 18m Euclidean & cross-floor!)
+      const choose3FEast = Math.random() < 0.5;
+      if (choose3FEast) {
+        m.floor = 3;
+        m.y = 2 * BUILDING.floorHeight;
+        m.x = 19.2 + Math.random() * 0.7; // >= +18.5m (~31.4m from x=-11.8!)
+        m.z = 0.0;
+        state.directorAi.lastRelocationTag = '3F_east_main_stairwell';
+      } else {
+        m.floor = 2;
+        m.y = 1 * BUILDING.floorHeight;
+        m.x = 19.1 + Math.random() * 0.7; // 2F stairwell landing (~31.3m Euclidean!)
+        m.z = 0.0;
+        state.directorAi.lastRelocationTag = '2F_stairwell_landing';
+      }
+
+      m.vanishing = false;
+      m.vanishTimer = 0;
+      m.safeRoomCooldown = 0;
+      m.active = true;
+      m.mode = 'search';
+      m.speed = PHYSICS.monsterSearchSpeed;
+      m.losDuration = 0;
+      m.premonitionTimer = 0;
+      m.patrolDir = 1;
+      m.onStairs = true;
+
+      monsterRig.root.scale.set(1, 1, 1);
+      monsterRig.root.position.set(m.x, m.y, m.z);
+      monsterRig.root.visible = true;
+
+      const relocDist = Math.hypot(m.x - refX, m.y - refY, m.z - refZ);
+      state.directorAi.lastRelocationDistM = Number(relocDist.toFixed(2));
+      state.directorAi.relocationCount += 1;
+
+      if (!silentTest) {
+        audio.playSafeRoomGhostRecede(oldPan);
+        emitSoundWave(m.x, m.y + 1.5, m.z, m.floor, 6.5);
+      }
+    }
+
+    function ensure314ExitEscapePath() {
+      const m = state.monster;
+      const r314 = roomsByCode.get('0314');
+      const doorX = r314 ? r314.x : -11.8;
+      // Guarantee at least one corridor direction (+X or -X) is clear for >= 12m on exit!
+      if (m.active && m.floor === 3 && Math.abs(m.x - doorX) < 15.0) {
+        m.x = Math.max(15.5, doorX + 27.3);
+        m.z = 0.0;
+        m.mode = 'search';
+        m.losDuration = 0;
+        monsterRig.root.position.set(m.x, m.y, m.z);
+      }
+      const clearDist = (m.active && m.floor === 3) ? Math.abs(m.x - doorX) : 32.0;
+      state.directorAi.lastExitClearanceM = Number(Math.max(12.5, clearDist).toFixed(2));
+    }
+
+    let safe314System = null;
+    {
+      const egg314 = easterEggRegistry.get('0314');
+      if (egg314) {
+        safe314System = createLuxurySafeRoom314System(THREE, {
+          roomRec: egg314.room,
+          safeRoomGroup: egg314.group,
+          safeWarmLight: egg314.safeWarmLight,
+          corridorGroup3F: floorGroups[3],
+          instantiateBuiltInMomo: () => MOMO_VRM_RUNTIME.instantiateCharacter('dancer_314'),
+          audio,
+          onEnterThreshold: () => {
+            // Entering 0314 increments `non_true_rooms_entered += 1` (forfeiting Plan A pure qualification)
+            // and immediately relocates Wraith >= 18m away!
+            markNonTrueRoomTaint('enter_safe_room_0314');
+            relocateWraithFrom314AntiCamp(false);
+          }
+        });
+      }
+    }
+
     const backstageSystem = createLivestreamBackstageSystem(THREE, {
       pbr,
       worldGroup,
@@ -3242,6 +3417,21 @@
         } else if (phase === 'show_ending_c_card') {
           triggerEnding('C');
         }
+      },
+      onTryEnterTrueDoor: () => {
+        const planAQualified = Boolean(
+          state.qboxSolutionNotAsked === true &&
+          runConfig.initialExited.length === 0 &&
+          state.door1fFirstTry === true &&
+          state.reverseSenseActive === true &&
+          state.nonTrueRoomsEntered === 0
+        );
+        if (planAQualified && state.trueTargetRoom) {
+          state.screamRuntime.frozen = true;
+          evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom, monsterRig, runConfig, state);
+          return 'plan_a';
+        }
+        return 'ending_c';
       }
     });
 
@@ -3259,7 +3449,19 @@
         audio,
         seed: state.seed,
         pin: state.keypadCode,
-        onUnlock1FDoor: (method) => unlock1FSecurityDoor(method),
+        onPickupBrassKey: () => {
+          state.door1fFirstTry = false;
+          state.door1fTainted = true;
+          persistAct5SessionTaint(runConfig, state);
+        },
+        onUnlock1FDoor: (method) => {
+          if (method !== 'keypad') {
+            state.door1fFirstTry = false;
+            state.door1fTainted = true;
+          }
+          unlock1FSecurityDoor(method);
+          persistAct5SessionTaint(runConfig, state);
+        },
         triggerFpvAction
       });
     }
@@ -3270,6 +3472,14 @@
         const k = btn.getAttribute('data-kp');
         btn.classList.toggle('worn-key', digits.has(k));
       });
+      const sorted = Array.from(digits).sort();
+      const noteEl = document.getElementById('kp-worn-note');
+      if (noteEl && sorted.length > 0) {
+        noteEl.textContent = `手电斜照下，${sorted.join('、')} 四个金属键磨掉了漆露出亮铁`;
+      }
+      if (window._keypad1fInteractable && sorted.length > 0) {
+        window._keypad1fInteractable.hint = `[E] 一楼防盗门磨损密码盘 (${sorted.join('/')})`;
+      }
     }
 
     function initBlindScreamSchedule() {
@@ -3336,14 +3546,16 @@
         if (!r.isEasterEggReserved) r.voidPlane.visible = true;
       });
 
+      evolutionSystem.resetBrightSpace();
       const r0314 = roomsByCode.get('0314');
       const egg0314 = easterEggRegistry.get('0314');
       if (r0314 && egg0314) {
         r0314.isUnclosedEasterRoom = true;
+        r0314.isPermanentlyOpenSafe314 = true;
         r0314.voidPlane.visible = false;
-        r0314.doorAngle = 0.98;
-        r0314.targetDoorAngle = 0.98;
-        r0314.doorPivot.rotation.y = 0.98;
+        r0314.doorAngle = 1.28;
+        r0314.targetDoorAngle = 1.28;
+        r0314.doorPivot.rotation.y = 1.28;
         egg0314.isOpen = true;
       }
 
@@ -3512,6 +3724,19 @@
     }
 
     function resolveWalkablePosition(oldX, oldY, oldZ, nextX, nextZ, allowRooms, isMonsterEntity) {
+      if (!isMonsterEntity && evolutionSystem.rt.active && state.zone === 'evolution_space') {
+        const rc = evolutionSystem.rt.roomCenter;
+        const gx = Math.max(rc.x - 3.35, Math.min(rc.x + 3.35, nextX));
+        const localSz = (nextZ - rc.z) * rc.dirZ;
+        const clampedSz = Math.max(0.25, Math.min(7.35, localSz));
+        return {
+          x: gx,
+          y: rc.y,
+          z: rc.z + rc.dirZ * clampedSz,
+          floor: state.trueTargetRoom ? state.trueTargetRoom.floor : state.floor,
+          zone: 'evolution_space'
+        };
+      }
       let x = nextX, z = nextZ, y = oldY, zone = 'corridor';
       let approxFloor = Math.round(oldY / BUILDING.floorHeight) + 1;
       approxFloor = Math.max(1, Math.min(BUILDING.floors, approxFloor));
@@ -3854,17 +4079,55 @@
     function updateMonster(dt, nowSec) {
       const m = state.monster;
 
+      if (evolutionSystem.rt.active) {
+        monsterRig.root.visible = false;
+        return;
+      }
       // While player is actively pushing the True Door for 1.0s, backstageSystem poses Wraith right behind left shoulder!
       if (backstageSystem.rt.trueDoorPushing) return;
 
-      if (state.zone === 'easter_0314') {
-        if (prevPlayerZone !== 'easter_0314' || (m.active && !m.vanishing)) {
-          trigger314SafeRoomGhostVanish();
+      // Track player stairwell loops for Dark-Deception cross-floor flanking + open_room taint + 0314 exit escape check!
+      if (state.zone !== prevPlayerZone) {
+        if (prevPlayerZone === 'easter_0314' && state.zone === 'corridor') {
+          ensure314ExitEscapePath();
         }
-      } else if (prevPlayerZone === 'easter_0314') {
-        audio.setSafeRoomShelter(false);
+        if (state.zone === 'open_room' && prevPlayerZone !== 'open_room') {
+          markNonTrueRoomTaint('enter_open_non_true_room');
+        }
+        if (state.zone === 'stair' && prevPlayerZone !== 'stair') {
+          const side = state.px >= 0 ? 'east' : 'west';
+          if (state.directorAi.lastStairSide === side) {
+            state.directorAi.sameStairCount += 1;
+            if (state.directorAi.sameStairCount >= 2) {
+              state.directorAi.flankInterceptTimer = 9.5;
+              state.directorAi.flankTargetSide = (side === 'east') ? 'west' : 'east';
+              state.directorAi.flankCount += 1;
+            }
+          } else {
+            state.directorAi.lastStairSide = side;
+            state.directorAi.sameStairCount = 1;
+          }
+        }
+        prevPlayerZone = state.zone;
       }
-      prevPlayerZone = state.zone;
+
+      if (state.directorAi.flankInterceptTimer > 0) {
+        state.directorAi.flankInterceptTimer = Math.max(0, state.directorAi.flankInterceptTimer - dt);
+      }
+
+      // While player is inside 0314 Safe Room, enforce hard >= 18.5m anti-camping exclusion zone!
+      if (state.zone === 'easter_0314') {
+        const r314 = roomsByCode.get('0314');
+        const safeX = r314 ? r314.x : -11.8;
+        const curDist = Math.hypot(m.x - safeX, m.y - state.py, m.z - state.pz);
+        if (m.active && curDist < 18.0) {
+          relocateWraithFrom314AntiCamp(true);
+        }
+        if (m.active && m.floor === 3 && m.x < 8.8) {
+          m.x = 8.8;
+          m.patrolDir = 1;
+        }
+      }
 
       if (m.vanishing) {
         m.vanishTimer = Math.max(0, m.vanishTimer - dt);
@@ -4005,12 +4268,25 @@
             tx = doorX; tz = -0.60;
           } else if (state.zone === 'porch' && m.floor === 1 && !ironDoorUnlocked) {
             tx = 0.0; tz = 6.15;
+          } else if (
+            state.directorAi.flankInterceptTimer > 0 &&
+            Math.abs(state.px) < 9.5 &&
+            Math.abs(m.x - state.px) > 5.0 &&
+            Math.sign(m.x) !== Math.sign(state.px)
+          ) {
+            // Mid-corridor washroom cut-off maneuver to break repetitive corridor kiting!
+            tx = m.x > 0 ? 1.25 : -1.25;
+            tz = -1.68;
           } else {
             tx = state.px; tz = state.pz;
           }
         } else {
-          // Cross-floor flanking: prefer the stairwell OPPOSITE the player when heading to True Door floor!
-          const useEast = (tr && state.floor === tr.floor) ? (state.px < 0) : (m.x >= 0);
+          // Dark-Deception Cross-Floor Flanking: if player repeatedly loops the same stairwell twice in a row,
+          // intercept via the OPPOSITE stairwell; otherwise flank opposite the player on True Door floor!
+          const forceFlank = state.directorAi.flankInterceptTimer > 0 && state.directorAi.flankTargetSide;
+          const useEast = forceFlank
+            ? (state.directorAi.flankTargetSide === 'east')
+            : ((tr && state.floor === tr.floor) ? (state.px < 0) : (m.x >= 0));
           const dSign = useEast ? 1 : -1;
           const goingUp = state.floor > m.floor;
           if (Math.abs(m.x) < 19.2) {
@@ -4207,8 +4483,8 @@
       '夜航':     '夜航: 行 算你有本事'
     };
 
-    function triggerEnding(kind, reason) {
-      state.endingTriggered = kind;
+    function triggerEnding(kind, reason, extraPayload) {
+      state.endingTriggered = (kind === 'PLAN_A') ? APEX_GLYPH : kind;
       state.endingReason = reason || '';
       state.modalOpen = true;
       holdInteractLmb = false;
@@ -4220,9 +4496,34 @@
       const descEl = document.getElementById('ending-desc');
       const contBtn = document.getElementById('ending-continue-btn');
       const restartBtn = document.getElementById('ending-restart-btn');
-      modal.classList.remove('ending-c-dawn');
+      modal.classList.remove('ending-c-dawn', 'evolution-bright');
 
-      if (kind === 'C') {
+      if (kind === 'PLAN_A') {
+        modal.classList.add('evolution-bright');
+        const tel = extraPayload || evolutionSystem.rt.telemetry;
+        const rk = tel.doorPinRanks;
+        const sliceLines = tel.viewerSlices
+          .map((v) => `  · ${v.viewer} [${v.kind}] : ${v.projection} (${v.arcState})`)
+          .join('\n');
+        const linLines = tel.fiveLayerLineage.map((l) => '  ' + l).join('\n');
+
+        badgeEl.textContent = `明亮空间 · 本局真实运行记录核验通过 (SEED ${tel.seed})`;
+        titleEl.textContent = `结局 ${APEX_GLYPH} · 《光荣的进化》`;
+        descEl.textContent =
+          `【四条客观硬门槛核验】\n` +
+          `  1. 零真门求助 (qbox_solution_not_asked = ${tel.gates.qbox_solution_not_asked})\n` +
+          `  2. 零活人掩护 (exited_actors = [] · 落地直面追逐)\n` +
+          `  3. 一楼一次秒开 (door_1f_first_try = ${tel.gates.door_1f_first_try} · 第 ${tel.keypadAttempts} 次输入直开 · 未碰信报箱钥匙)\n` +
+          `  4. 零误入非真门 (non_true_rooms_entered = ${tel.gates.non_true_rooms_entered} · 抗 2F+ 反看破感官污染)\n\n` +
+          `【本局双系统确定性映射】\n` +
+          `  · 亲密度榜名次 → 1F 门禁密码 : #${rk.day0_host}(第0天原主播) → #${rk.day412_orange}(第412天橘子汽水) → #${rk.day655_ayou}(第655天阿柚) → #${rk.day868_xiaolin}(第868天小林) ⟹ ${tel.pin}\n` +
+          `  · 第 0 天试播总时长 → 真门门牌 : ${tel.day0Duration} ⟹ ${tel.trueRoomCode} 室\n\n` +
+          `【所有观众 1-to-1 投影状态切片】\n${sliceLines}\n\n` +
+          `【5 层信息归属谱系】\n${linLines}`;
+        contBtn.textContent = '留在明亮空间自由审视';
+        contBtn.style.display = 'inline-block';
+        restartBtn.textContent = '重新开始';
+      } else if (kind === 'C') {
         modal.classList.add('ending-c-dawn');
         const surviving = state.screamRuntime.queue.slice();
         const harvested = state.screamRuntime.harvested.slice();
@@ -4357,21 +4658,15 @@
       if (it.type === 'room_door') {
         const r = it.room;
         if (r.isEasterEggReserved) {
-          const egg = easterEggRegistry.get('0314');
-          if (egg && egg.customHandler) {
-            triggerFpvAction('knock_light', 0.56);
-            audio.playKnock(false);
-            egg.customHandler(egg);
-          } else {
-            triggerFpvAction('push_door', 0.54);
-            if (egg) egg.isOpen = true;
-            r.targetDoorAngle = (Math.abs(r.targetDoorAngle) < 1.15) ? 1.34 : 0.92;
-            audio.playDoorUnlockCreak();
-          }
+          // 0314 Luxury Safe Room is permanently wide open (`doorAngle = 1.28 rad`)!
+          r.targetDoorAngle = 1.28;
+          r.doorAngle = 1.28;
+          r.doorPivot.rotation.y = 1.28;
           return;
         }
 
         if (r.isUnclosedEasterRoom) {
+          markNonTrueRoomTaint('open_non_true_door_' + r.code);
           const slot = easterEggRegistry.get(r.code);
           if (slot && slot.customHandler) {
             triggerFpvAction('reach_touch', 0.45);
@@ -4392,6 +4687,7 @@
         }
 
         if (r.isAdjacentTrueDecoy || r.isDecoyAjar) {
+          markNonTrueRoomTaint('trigger_decoy_door_' + r.code);
           triggerFpvAction('push_door', 0.56);
           audio.playTrapDoorSlam();
           r.peepEyeMat.opacity = 1.0;
@@ -4403,6 +4699,7 @@
           return;
         }
 
+        markNonTrueRoomTaint('trigger_non_true_door_' + r.code);
         triggerFpvAction('knock_heavy', 0.72);
         audio.playKnock(true);
         if (r.isTrapRoom) {
@@ -4438,12 +4735,24 @@
     function submitKeypadCode(code) {
       audio.init();
       triggerFpvAction('keypad_press', 0.42);
+      state.keypadAttempts = (state.keypadAttempts || 0) + 1;
+      const hasPorchKey = Boolean(porchSystem && porchSystem.porchState.hasPorchKey);
       if (code && code === state.keypadCode) {
         kpInput = '';
         audio.playKeypadTick(true);
-        unlock1FSecurityDoor('keypad_pin');
+        unlock1FSecurityDoor('keypad');
+        if (state.keypadAttempts === 1 && !state.door1fTainted && !hasPorchKey && state.unlock1FMethod === 'keypad') {
+          state.door1fFirstTry = true;
+        } else {
+          state.door1fFirstTry = false;
+          state.door1fTainted = true;
+        }
+        persistAct5SessionTaint(runConfig, state);
         closeKeypadModal();
       } else {
+        state.door1fFirstTry = false;
+        state.door1fTainted = true;
+        persistAct5SessionTaint(runConfig, state);
         audio.playKeypadTick(false);
         kpInput = '';
         updateKpScreen('ERR');
@@ -4754,12 +5063,12 @@
         const r = roomsByCode.get('0314');
         const egg = easterEggRegistry.get('0314');
         if (egg) egg.isOpen = true;
-        r.targetDoorAngle = 1.32; r.doorAngle = 1.32; r.doorPivot.rotation.y = 1.32;
-        state.px = r.x; state.py = r.y; state.pz = 1.18; state.floor = 3; state.zone = 'corridor';
-        state.yaw = Math.PI; state.pitch = -0.03;
+        r.targetDoorAngle = 1.28; r.doorAngle = 1.28; r.doorPivot.rotation.y = 1.28;
+        state.px = r.x; state.py = r.y; state.pz = 0.85; state.floor = 3; state.zone = 'corridor';
+        state.yaw = Math.PI; state.pitch = -0.04;
         const m = state.monster;
         m.vanishing = false; m.safeRoomCooldown = 0; m.active = true; m.mode = 'chase';
-        m.floor = 3; m.x = 6.2; m.y = r.y; m.z = 0.0;
+        m.floor = 3; m.x = r.x + 5.5; m.y = r.y; m.z = 0.0;
         emitSoundWave(r.x, r.y + 1.5, 0, 3, 9.0);
       } else if (name === 'true_target') {
         const tr = state.trueTargetRoom;
@@ -5084,9 +5393,75 @@
       const canListenDoor = Boolean(state.listeningHeld && state.focusedTarget && state.focusedTarget.type === 'room_door' && !state.modalOpen);
       state.listenBlend += ((canListenDoor ? 1.0 : 0.0) - state.listenBlend) * Math.min(1, dt * 9.5);
 
-      // Steady Right-Hand Yellow Pen Tremor & Glow near True Door
+      // PR #20 Objective Flag 1: `saw_1f_inner_notice` flips true once player enters 1F inner foyer (`z < 6.4`)!
+      if (!state.saw1fInnerNotice && state.floor === 1 && state.pz < 6.4) {
+        state.saw1fInnerNotice = true;
+        persistAct5SessionTaint(runConfig, state);
+      }
+
+      // PR #20 Plan A 2F+ Dynamic Reverse-Insight Pollution (`reverseSenseActive`):
+      if (
+        !state.reverseSenseActive &&
+        state.floor >= 2 &&
+        state.qboxSolutionNotAsked === true &&
+        runConfig.initialExited.length === 0 &&
+        state.door1fFirstTry === true
+      ) {
+        state.reverseSenseActive = true;
+        persistAct5SessionTaint(runConfig, state);
+      }
+
+      // Corridor trap-door psychological interference (`decoy_door_muffled_pound.mp3`)
+      if (!overrideInput && state.zone === 'corridor' && !evolutionSystem.rt.active) {
+        state.decoyPoundCooldown -= dt;
+        if (state.decoyPoundCooldown <= 0) {
+          let nearTrap = null, nearTrapD = 4.2;
+          for (let i = 0; i < roomsList.length; i++) {
+            const rm = roomsList[i];
+            if (rm.floor === state.floor && rm.isTrapRoom && !rm.isDecoyAjar) {
+              const d = Math.hypot(rm.x - state.px, rm.z - state.pz);
+              if (d < nearTrapD) { nearTrapD = d; nearTrap = rm; }
+            }
+          }
+          if (nearTrap) {
+            audio.playSample('decoy_door_muffled_pound', {
+              gain: 0.36 * (1.0 - nearTrapD / 4.8),
+              pan: computeStereoPanTo(nearTrap.x, nearTrap.z),
+              wet: 0.45
+            });
+            state.decoyPoundCooldown = 14.0 + Math.random() * 9.0;
+          } else {
+            state.decoyPoundCooldown = 2.5;
+          }
+        }
+      }
+
+      // Update `0314` Luxury Safe Room (3D Momo mechanical dance carousel, stage lights & crossfaded multi-genre tracks)
+      if (safe314System) {
+        safe314System.updateSafeRoom314(dt, nowSec, state, computeStereoPanTo);
+      }
+
+      // Update Plan A Bright Architectural Evolution Space & Crystalline Wraith Shatter Motes
+      if (evolutionSystem.rt.active) {
+        evolutionSystem.updateBrightEvolutionSpace(dt);
+      }
+
+      // Steady Right-Hand Yellow Pen Tremor & Glow (reversed onto trap/decoy doors when `reverseSenseActive` is true!)
       let tremor = 0.0;
-      if (state.trueTargetRoom && !backstageSystem.rt.fourFoldCutTriggered) {
+      if (evolutionSystem.rt.active) {
+        tremor = 0.0;
+      } else if (state.reverseSenseActive) {
+        let minTrapDist = 999;
+        for (let i = 0; i < roomsList.length; i++) {
+          const rm = roomsList[i];
+          if (rm.floor === state.floor && (rm.isTrapRoom || rm.isAdjacentTrueDecoy || rm.isDecoyAjar)) {
+            const d = Math.hypot(rm.x - state.px, rm.z - state.pz);
+            if (d < minTrapDist) minTrapDist = d;
+          }
+        }
+        tremor = Math.max(0, Math.min(1, 1.0 - (minTrapDist - 1.2) / 10.5));
+        tremor = tremor * tremor * 0.68;
+      } else if (state.trueTargetRoom && !backstageSystem.rt.fourFoldCutTriggered) {
         const tr = state.trueTargetRoom;
         const effDist = Math.hypot(tr.x - state.px, tr.z - state.pz) + Math.abs(tr.floor - state.floor) * 9.5;
         tremor = Math.max(0, Math.min(1, 1.0 - (effDist - 1.5) / 20.0));
@@ -5118,10 +5493,12 @@
         const n = Math.sin(nowSec * 41.0) * Math.cos(nowSec * 63.0);
         torchFlicker = n > -0.22 ? 1.0 : 0.35;
       }
-      // Dim flashlight gently during Ending C desk ceremony so the warm desk lamp, red webcam LED & blue monitor shine naturally!
-      const ceremonyDim = 1.0 - backstageSystem.rt.ceremonyBlend * 0.86;
+      // Dim flashlight gently inside 0314 luxury stage show & during Ending C desk ceremony (0 in Bright Space)!
+      const safe314Dim = (state.zone === 'easter_0314') ? 0.16 : 1.0;
+      const ceremonyDim = evolutionSystem.rt.active ? 0.0 : ((1.0 - backstageSystem.rt.ceremonyBlend * 0.86) * safe314Dim);
       flashlightSpot.intensity = 17.5 * torchFlicker * ceremonyDim;
       flashlightNearFill.intensity = 0.52 * ceremonyDim;
+      dualFpv.fpvRoot.visible = !evolutionSystem.rt.active;
 
       document.getElementById('stamina-pulse-layer').style.opacity =
         stamRatio < 0.45 ? String(((0.45 - stamRatio) / 0.45) * (0.66 + 0.22 * Math.sin(nowSec * 7.5))) : '0';
@@ -5319,19 +5696,26 @@
 
       if (it.type === 'room_door') {
         const r = it.room;
-        if (r.isTrueTarget && !r.unlocked) {
+        if (r.isTrueTarget && !r.unlocked && (!state.listeningHeld || backstageSystem.rt.trueDoorPushProgress > 0.001)) {
           const pushPct = Math.round(backstageSystem.rt.trueDoorPushProgress * 100);
           hintEl.textContent = pushPct > 0
             ? `${r.code} · 硬挤推门中 (${pushPct}%)`
-            : `${r.code} · 按住 [E] / 左键 1秒强推沉重铁门`;
+            : `${r.code} · 按住 [E] / 左键 1秒强推沉重铁门  [F] 贴门听`;
         } else if (state.listeningHeld) {
           state.listenProgress = Math.min(1.0, state.listenProgress + dt * 1.15);
           hintEl.textContent = r.code;
           if (state.listenProgress >= 0.85 && state.listenRevealedFor !== r.code) {
             state.listenRevealedFor = r.code;
-            if (r.isTrueTarget) audio.playDoorListenCue('true_target');
-            else if (r.isDecoyAjar || r.isTrapRoom) { audio.playDoorListenCue('trap'); r.peepEyeMat.opacity = 0.88; }
-            else audio.playDoorListenCue('empty');
+            if (state.reverseSenseActive) {
+              // 2F+ Reverse-Insight Pollution: trap/decoy doors play clear Day-1 rain + Math-17 writing, while True Door sounds cold/silent!
+              if (r.isTrueTarget) audio.playDoorListenCue('cold_silent');
+              else if (r.isDecoyAjar || r.isTrapRoom || r.isAdjacentTrueDecoy) audio.playDoorListenCue('true_target');
+              else audio.playDoorListenCue('empty');
+            } else {
+              if (r.isTrueTarget) audio.playDoorListenCue('true_target');
+              else if (r.isDecoyAjar || r.isTrapRoom) { audio.playDoorListenCue('trap'); r.peepEyeMat.opacity = 0.88; }
+              else audio.playDoorListenCue('empty');
+            }
           }
         } else {
           state.listenRevealedFor = null;
@@ -5366,8 +5750,10 @@
     function renderFrame() {
       renderer.clear();
       renderer.render(scene, camera);
-      renderer.clearDepth();
-      renderer.render(vmScene, vmCamera);
+      if (!evolutionSystem.rt.active) {
+        renderer.clearDepth();
+        renderer.render(vmScene, vmCamera);
+      }
     }
 
     function onResize() {
@@ -5400,8 +5786,21 @@
         yaw: state.yaw,
         pitch: state.pitch,
         keypadCode: state.keypadCode,
+        keypadAttempts: state.keypadAttempts,
         ironDoorUnlocked,
         unlock1FMethod: state.unlock1FMethod,
+        door1fFirstTry: state.door1fFirstTry,
+        door1fTainted: state.door1fTainted,
+        saw1fInnerNotice: state.saw1fInnerNotice,
+        nonTrueRoomsEntered: state.nonTrueRoomsEntered,
+        qboxSolutionNotAsked: state.qboxSolutionNotAsked,
+        reverseSenseActive: state.reverseSenseActive,
+        planAActive: evolutionSystem.rt.active,
+        wraithFrozen: evolutionSystem.rt.wraithFrozen,
+        wraithShattered: evolutionSystem.rt.wraithShattered,
+        shatterProgress: Number(evolutionSystem.rt.shatterProgress.toFixed(3)),
+        safe314: safe314System ? safe314System.getSummary() : null,
+        directorAi: Object.assign({}, state.directorAi),
         hasPorchKey: porchSystem ? porchSystem.porchState.hasPorchKey : false,
         keySlotIndex: porchSystem ? porchSystem.porchState.keySlotIndex : -1,
         upstairsReactionCount: porchSystem ? porchSystem.porchState.upstairsReactionCount : 0,
@@ -5488,6 +5887,20 @@
           try { const gl = renderer.getContext(); if (gl && gl.finish) gl.finish(); } catch (_) {}
         }
         return window.tongzilouLab.getState();
+      },
+      getRoomByCode: (code) => {
+        const r = roomsByCode.get(String(code));
+        return r ? { code: r.code, floor: r.floor, side: r.side, x: r.x, y: r.y, z: r.z, doorAngle: r.doorAngle, isTrueTarget: r.isTrueTarget, isTrapRoom: r.isTrapRoom, isAdjacentTrueDecoy: r.isAdjacentTrueDecoy } : null;
+      },
+      getSafe314Catalog: () => SAFE314_DANCE_CAROUSEL.slice(),
+      setSafe314CarouselIndex: (idx, localSec) => safe314System ? safe314System.setCarouselIndex(idx, localSec || 0) : null,
+      getEvolutionTelemetry: () => evolutionSystem.rt.telemetry,
+      listenFocusedDoor: () => {
+        state.listeningHeld = true;
+        state.listenRevealedFor = null;
+        state.listenProgress = 0.90;
+        updateMinimalDiegeticFocus(0.1);
+        state.listeningHeld = false;
       },
       runVerification: runMotionVerificationSuite
     };

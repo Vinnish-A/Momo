@@ -159,3 +159,28 @@
 ## v5 Five-Act Real PBR & Recorded Foley Upgrade (2026-12)
 
 See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textures (`green_metal_rust`, `rusty_painted_metal`, `rusty_metal_04`, `rusty_metal`) and Freesound real recorded metal mailbox, brass key, concrete footstep, ballpoint pen roll, finger desk-tapping, paper tearing, linen rustle, and fluorescent ballast audio attributions.
+
+### PR #20 真实拟音、314 多曲目长配乐与终局明亮空间实录母带（2026-12）
+
+本节记录 `audio/sfx/` 新增的 18 个真实录音拟音与 `0314` 豪华安全屋分舞种长循环配乐（全部由真实 CC0 / CC BY / Public Domain 现场录音与器乐母带经 `ffmpeg` 裁剪对齐起音、立体声声像自动化、无缝交叉淡化循环与响度校准制作，零 WebAudio `createOscillator` 合成音，零 TTS 语音）：
+
+| 文件 | 原始录音 / 器乐来源 | 作者 | 许可与署名 |
+|---|---|---|---|
+| `ib_glass_palm_press.mp3` | "hit - glass - window 01"（freesound 406261）、"palm_squeak"（freesound 396053）、"glass_creak"（freesound 174754）分层慢速摩擦与玻璃受力混音 | Anthousai、EricsSoundschmiede、sgarrison2127 | CC0 1.0 |
+| `ib_frame_grip_creak.mp3` | 手指扣紧木框实录（freesound 838083）+ "Plastic Window Creaks"（freesound 586142）+ "Creaking in Room 8"（freesound 590171） | Freesound CC0 录音者、Nox_Sound、Greg_Surr | CC0 1.0 |
+| `ib_walkout_pan_steps.mp3` | 室内实录脚步（freesound 369837、531013）+ 亚麻长裙摆摩擦（freesound 150445），做 `0.0 → +0.92` 向右走出画框立体声平移与远去房间残响 | SpliceSound、Noted451、Freesound 150445 作者 | CC0 1.0 |
+| `taunt_cold_chuckle_breath.mp3` | "Four sighs.ogg"（Wikimedia Commons: `File:Four_sighs.ogg` 短促鼻息轻嗤切片）+ "woman sigh"（freesound 384992）+ 厚麻衣袖微动（freesound 163164），零 TTS 语音 | ezwa、threadzz、Freesound 163164 作者 | Public Domain / CC0 1.0 |
+| `dm_tape_snap_erase.mp3` | "Mechanical sound (Gravity Sound).wav"（Wikimedia Commons: `File:Mechanical_sound_(Gravity_Sound).wav`）+ 机械开关与脆纸抽离实录（freesound 653976） | Gravity Sound（https://www.gravitysound.studio/ ）、Freesound 653976 作者 | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）/ CC0 1.0，已剪辑混合 |
+| `leak_near_mic_breath.mp3` | "Woman Breathing ASMR 02"（freesound 513408）+ "Woman Exasperated Sigh, Breathe Out"（freesound 663651）+ "Office chair creaking"（freesound 767051） | vero.marengere、monsterthing、ThabzMalik | CC0 1.0 |
+| `lamp_tungsten_sizzle.mp3` | 故障镇流器与灯丝滋啦实录（freesound 737060 `fluorescent_faulty_buzz`）高频灯丝跳火切片 | Freesound 737060 作者 | CC0 1.0 |
+| `paper_taut_snap_kick.mp3` | 紧绷纸面崩裂实录（freesound 170311、653976）+ 物理低频弹震实录 "Impact 1b"（freesound 636880） | Freesound 170311 / 653976 作者、MathewHenry | CC0 1.0 |
+| `tablemate_close_breath_loop.mp3` | 近场双耳呼吸实录（freesound 513408、384992、663651）+ 安静房间底噪 "Roomtone Bedroom Small Quiet"（freesound 427838），无缝交叉淡化循环 | vero.marengere、threadzz、monsterthing、leonelmail | CC0 1.0 |
+| `safe314_corridor_muffled_loop.mp3` | 取自下述 "Who Likes to Party"（ISRC USUAN1200075），经 380 Hz 二阶低通门板隔音滤波与 3 楼水泥走廊短延迟反射处理（26 秒无缝循环） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已滤波和循环剪辑 |
+| `safe314_spotlight_stinger.mp3` | 重型金属接触器合闸实录（freesound 469627）+ "Ceremonial Fanfare - Concert Band"（Wikimedia Commons，美国空军传统军乐团铜管重拍）+ "Funk Game Loop"（ISRC USUAN1100839）鼓铜管齐奏重音 | Freesound 469627 作者、United States Air Force Heritage of America Band、Kevin MacLeod（incompetech.com） | CC0 1.0 / Public Domain / CC BY 3.0 |
+| `safe314_track_disco.mp3` | "Who Likes to Party"（ISRC USUAN1200075，Wikimedia Commons: `File:Who_Likes_to_Party_(ISRC_USUAN1200075).mp3`），28 秒无缝循环（用于 `0314` 宿舍舞 `M85` → 猩猩挠头 → 新宝岛 `M86–M90`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
+| `safe314_track_hiphop.mp3` | "Funky Chunk"（ISRC USUAN1500054，Wikimedia Commons: `File:Funky_Chunk_(ISRC_USUAN1500054).mp3`），28 秒无缝循环（用于 `0314` 街舞系列 `M71–M76`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
+| `safe314_track_electro.mp3` | "Dance contest to the meowsic"（Wikimedia Commons: `File:Komiku_-_18_-_Dance_contest_to_the_meowsic.ogg`），28 秒无缝循环（用于 `0314` 社会摇 / 极乐净土 / Thriller `M82–M84`） | Komiku | CC0 1.0 |
+| `safe314_track_fortnite.mp3` | "Sunflower Dance Party"（ISRC USUAN1500003，Wikimedia Commons: `File:Sunflower_Dance_Party_(ISRC_USUAN1500003).mp3`），28 秒无缝循环（用于 `0314` 堡垒之夜舞蹈系列 `M91–M108`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
+| `decoy_door_muffled_pound.mp3` | 厚门板内侧急促闷砸实录（freesound 872506、163363）+ 门锁震颤 "DoorLocked"（freesound 218994），经 560 Hz 门板隔音低通与走廊残响处理 | IGS_EMBSEN、MikaF、Yap_Audio_Production | CC0 1.0 / CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ），已剪辑和滤波 |
+| `omega_wraith_shatter.mp3` | "Glass breaking" & "Glass breaking 3"（Wikimedia Commons: `File:Glass_breaking_(Gravity_Sound).wav`、`File:Glass_breaking_3_(Gravity_Sound).wav`）+ 冰晶玻璃裂纹扩散实录（freesound 379008、155620）+ 空气微尘消散尾韵（freesound 384992） | Gravity Sound（https://www.gravitysound.studio/ ）、13FPanska_Cerny_Jan、samueljustice00、threadzz | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）/ CC0 1.0，已分层混音与混响处理 |
+| `omega_bright_room_tone.mp3` | "Roomtone Bedroom Small Quiet"（freesound 427838）+ "Quiet library ambience"（freesound 620683）纯净明亮展厅空气环境声，18 秒无缝交叉淡化循环 | leonelmail、xkeril | CC0 1.0 |

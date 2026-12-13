@@ -1474,6 +1474,7 @@ export class Rig {
     const wT = new V3().copy(target).sub(eff);
     st.wrist.to(wT, h.hl || H.hand, dt);
     const k = 1 - Math.exp(-0.693 * dt / Math.max(0.01, (h.hl || H.hand) * 0.9));
+    if (st.q.dot(qT) < 0) qT.set(-qT.x, -qT.y, -qT.z, -qT.w);
     st.q.slerp(qT, k);
     st.pole.to(h.pole, H.pole, dt);
     this._solveArm(side, upper, lower, hand, st.wrist.x, st.pole.x, st.q);
@@ -1493,34 +1494,64 @@ export class Rig {
     return Ql.multiply(lim).multiply(tw);
   }
 
+  _dampQuat(prev, next, maxRad) {
+    next.normalize();
+    if (!prev || this._snapping) return { q: next, step: 0 };
+    if (prev.dot(next) < 0) next.set(-next.x, -next.y, -next.z, -next.w);
+    const d = clamp(Math.abs(prev.dot(next)), 0, 1);
+    const ang = 2 * Math.acos(d);
+    if (ang <= maxRad) return { q: next, step: ang };
+    const out = new Q().slerpQuaternions(prev, next, maxRad / ang);
+    if (prev.dot(out) < 0) out.set(-out.x, -out.y, -out.z, -out.w);
+    return { q: out.normalize(), step: maxRad };
+  }
+
   _solveArm(side, upper, lower, hand, W, pole, qHand) {
     const sgn = side === 'L' ? 1 : -1;
+    const st = this.s?.[side];
     const S = upper.getWorldPosition(new V3());
     const a = this.lenU, b = this.lenL;
     // Strict acute-angle elbow guard: elbowFlex <= 125 deg daily, <= 134 deg near-face
-    const nearFace = W.y > 1.20 && W.z < 0.34;
+    const nearFace = W.y > 1.20 && W.z < 0.36;
     const maxFlexRad = ((nearFace ? 134 : 125) - 0.4) * Math.PI / 180;
     const minD = Math.sqrt(Math.max(0.0025, a * a + b * b + 2 * a * b * Math.cos(maxFlexRad)));
     const D = new V3().copy(W).sub(S); let d = D.length();
     const dir = d > 1e-6 ? D.clone().divideScalar(d) : new V3(0, -1, 0);
     d = clamp(d, Math.max(Math.abs(a - b) + 0.01, minD), (a + b) * 0.9995);
     const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
-    // Seated abduction guard (14..42 deg): bias pole laterally so upper arm stays out of ribs (>=14 deg) and never wings (>42 deg)
+    // Seated abduction guard (14..42.2 deg) across BOTH below-shoulder and above-shoulder seated clips (no chicken-wing flare!)
     const poleAdj = pole.clone();
-    if (W.y < 1.36) {
-      poleAdj.x = sgn * clamp(Math.abs(poleAdj.x), 0.28, 0.72);
-      poleAdj.y = Math.min(poleAdj.y, -0.38);
+    if (!this.ibWalkout) {
+      if (W.y < 1.36) {
+        poleAdj.x = sgn * clamp(Math.abs(poleAdj.x), 0.24, 0.58);
+        poleAdj.y = Math.min(poleAdj.y, -0.42);
+      } else {
+        poleAdj.x = sgn * clamp(Math.abs(poleAdj.x), 0.16, 0.42);
+        poleAdj.y = Math.min(poleAdj.y, -0.48);
+      }
     }
     const n = poleAdj.sub(dir.clone().multiplyScalar(poleAdj.dot(dir)));
-    if (n.lengthSq() < 1e-8) n.set(0.35 * sgn, -0.93, -0.1); n.normalize();
+    if (n.lengthSq() < 1e-6) {
+      if (st?.prevN) n.copy(st.prevN);
+      else n.set(0.32 * sgn, -0.92, 0.12);
+    }
+    n.normalize();
+    if (st && !this._snapping && st.prevN && n.dot(st.prevN) < -0.2) {
+      n.copy(st.prevN).sub(dir.clone().multiplyScalar(st.prevN.dot(dir)));
+      if (n.lengthSq() < 1e-6) n.set(0.32 * sgn, -0.92, 0.12);
+      n.normalize();
+    }
+    if (st) st.prevN = n.clone();
+
     let uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
-    if (W.y < 1.36 && uDir.y < -0.15) {
-      const down = -uDir.y;
-      const minLat = down * Math.tan(14.2 * Math.PI / 180);
-      const maxLat = down * Math.tan(41.8 * Math.PI / 180);
+    if (!this.ibWalkout) {
+      const abdRef = uDir.y < -0.15 ? -uDir.y : Math.max(0.32, Math.hypot(Math.min(0, uDir.y), Math.max(0, uDir.z)));
+      const minLat = uDir.y < -0.15 ? (-uDir.y) * Math.tan(14.0 * Math.PI / 180) : 0;
+      const maxLat = abdRef * Math.tan(41.8 * Math.PI / 180);
       const curLat = uDir.x * sgn;
       if (curLat < minLat || curLat > maxLat) {
         uDir.x = sgn * clamp(curLat, minLat, maxLat);
+        if (uDir.y > -0.12 && W.y >= 1.32) uDir.y = Math.min(uDir.y, -0.12);
         uDir.normalize();
       }
     }
@@ -1540,7 +1571,14 @@ export class Rig {
       }
     }
     let bend = lDir.clone().sub(uDir.clone().multiplyScalar(lDir.dot(uDir)));
-    if (bend.lengthSq() < 1e-6) bend = n.clone().negate(); bend.normalize();
+    if (bend.lengthSq() < 1e-5) bend = (st?.prevBend ? st.prevBend.clone() : n.clone().negate());
+    bend.normalize();
+    if (st && !this._snapping && st.prevBend && bend.dot(st.prevBend) < -0.15 && uDir.dot(lDir) > 0.85) {
+      const bPrev = st.prevBend.clone().sub(uDir.clone().multiplyScalar(st.prevBend.dot(uDir)));
+      if (bPrev.lengthSq() > 1e-6) bend.copy(bPrev.normalize());
+    }
+    if (st) st.prevBend = bend.clone();
+
     // upper arm world basis: X -> sgn*uDir, Z -> bend
     const ex = uDir.clone().multiplyScalar(sgn), ez = bend, ey = new V3().crossVectors(ez, ex).normalize();
     const ez2 = new V3().crossVectors(ex, ey);
@@ -1548,34 +1586,111 @@ export class Rig {
     const lx = lDir.clone().multiplyScalar(sgn), lz = new V3().crossVectors(lx, ey).normalize();
     const ly = new V3().crossVectors(lz, lx);
     const Ql = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lx, ly, lz));
-    const parentQ = upper.parent.getWorldQuaternion(new Q());
-    upper.quaternion.copy(parentQ.invert().multiply(Qu));
-    lower.quaternion.copy(Qu.clone().invert().multiply(Ql));
-    // Strict post-IK wristSwing <= 38 deg guard against the current frame's solved forearm Ql
-    const WRIST_MAX = 37.8 * Math.PI / 180;
-    let qH = qHand;
+
+    const MAX_RAD_PER_FRAME = 0.235; // strict <= 0.24 rad/frame post-IK angular rate damping
+    const parentWorldQ = upper.parent.getWorldQuaternion(new Q());
+    const rawUpLocal = parentWorldQ.clone().invert().multiply(Qu);
+    const dUp = this._dampQuat(st?.prevQ?.upper, rawUpLocal, MAX_RAD_PER_FRAME);
+    let QuSolved = parentWorldQ.clone().multiply(dUp.q);
+    // Post-damping seated abduction guard on QuSolved so damped intermediate frames also stay <= 42.4 deg
+    if (!this.ibWalkout) {
+      const uX = new V3(sgn, 0, 0).applyQuaternion(QuSolved).normalize();
+      const tanMax = Math.tan(41.5 * Math.PI / 180);
+      const ref = Math.max(0.24, -uX.y, Math.hypot(Math.min(0, uX.y), Math.max(0, uX.z)));
+      const maxL = ref * tanMax;
+      if (uX.x * sgn > maxL || (uX.x * sgn > 0 && -uX.y * tanMax < uX.x * sgn)) {
+        const uClamped = uX.clone();
+        uClamped.x = sgn * Math.min(uX.x * sgn, maxL);
+        uClamped.y = Math.min(uClamped.y, -Math.abs(uClamped.x) / tanMax);
+        uClamped.normalize();
+        const fixQ = new Q().setFromUnitVectors(uX, uClamped);
+        QuSolved.premultiply(fixQ);
+        const fixedLocal = parentWorldQ.clone().invert().multiply(QuSolved);
+        const dUp2 = this._dampQuat(st?.prevQ?.upper, fixedLocal, MAX_RAD_PER_FRAME);
+        upper.quaternion.copy(dUp2.q);
+        QuSolved = parentWorldQ.clone().multiply(dUp2.q);
+      } else {
+        upper.quaternion.copy(dUp.q);
+      }
+    } else {
+      upper.quaternion.copy(dUp.q);
+    }
+
+    // Re-enforce post-damping acute elbow-flex bound against actual QuSolved before damping lower arm
+    const uActual = new V3(sgn, 0, 0).applyQuaternion(QuSolved).normalize();
+    let QlTarget = Ql;
     {
-      const rel0 = Ql.clone().invert().multiply(qH);
-      const tw0 = new Q(rel0.x, 0, 0, rel0.w); if (tw0.lengthSq() < 1e-9) tw0.set(0, 0, 0, 1); tw0.normalize();
-      const sw0 = rel0.clone().multiply(tw0.clone().invert());
-      if (sw0.w < 0) sw0.set(-sw0.x, -sw0.y, -sw0.z, -sw0.w);
-      const ang0 = 2 * Math.acos(clamp(sw0.w, 0, 1));
-      if (ang0 > WRIST_MAX) {
-        const lim0 = new Q().slerpQuaternions(new Q(), sw0, WRIST_MAX / ang0);
-        qH = Ql.clone().multiply(lim0).multiply(tw0);
+      const lTarget = new V3(sgn, 0, 0).applyQuaternion(QlTarget).normalize();
+      const cf = clamp(uActual.dot(lTarget), -1, 1);
+      if (cf < minCosFlex) {
+        let perp2 = lTarget.clone().sub(uActual.clone().multiplyScalar(cf));
+        if (perp2.lengthSq() < 1e-6) perp2.set(0, 0, 1).sub(uActual.clone().multiplyScalar(uActual.z));
+        perp2.normalize();
+        const lFixed = uActual.clone().multiplyScalar(minCosFlex).add(perp2.multiplyScalar(Math.sqrt(1 - minCosFlex * minCosFlex))).normalize();
+        QlTarget = QlTarget.clone().premultiply(new Q().setFromUnitVectors(lTarget, lFixed));
       }
     }
-    hand.quaternion.copy(Ql.clone().invert().multiply(qH));
+    const rawLoLocal = QuSolved.clone().invert().multiply(QlTarget);
+    const dLo = this._dampQuat(st?.prevQ?.lower, rawLoLocal, MAX_RAD_PER_FRAME);
+    lower.quaternion.copy(dLo.q);
+    let QlSolved = QuSolved.clone().multiply(dLo.q);
+    // Guarantee post-damping elbowFlex <= maxFlexRad
+    {
+      const lSol = new V3(sgn, 0, 0).applyQuaternion(QlSolved).normalize();
+      const cf2 = clamp(uActual.dot(lSol), -1, 1);
+      if (cf2 < minCosFlex) {
+        let perp3 = lSol.clone().sub(uActual.clone().multiplyScalar(cf2));
+        if (perp3.lengthSq() < 1e-6) perp3.set(0, 0, 1);
+        perp3.normalize();
+        const lFixed2 = uActual.clone().multiplyScalar(minCosFlex).add(perp3.multiplyScalar(Math.sqrt(1 - minCosFlex * minCosFlex))).normalize();
+        QlSolved.premultiply(new Q().setFromUnitVectors(lSol, lFixed2));
+        lower.quaternion.copy(QuSolved.clone().invert().multiply(QlSolved));
+      }
+    }
+
+    // Strict post-IK & post-damping wristSwing <= 37.6 deg guard on hand local quaternion
+    const WRIST_MAX = 37.6 * Math.PI / 180;
+    const clampLocalWrist = (relQ) => {
+      const tw0 = new Q(relQ.x, 0, 0, relQ.w); if (tw0.lengthSq() < 1e-9) tw0.set(0, 0, 0, 1); tw0.normalize();
+      const sw0 = relQ.clone().multiply(tw0.clone().invert());
+      if (sw0.w < 0) sw0.set(-sw0.x, -sw0.y, -sw0.z, -sw0.w);
+      const ang0 = 2 * Math.acos(clamp(sw0.w, 0, 1));
+      if (ang0 <= WRIST_MAX) return relQ;
+      const lim0 = new Q().slerpQuaternions(new Q(), sw0, WRIST_MAX / ang0);
+      return lim0.multiply(tw0).normalize();
+    };
+    const rawHaLocal = clampLocalWrist(QlSolved.clone().invert().multiply(qHand));
+    const dHa = this._dampQuat(st?.prevQ?.hand, rawHaLocal, MAX_RAD_PER_FRAME);
+    hand.quaternion.copy(clampLocalWrist(dHa.q));
+    if (st) {
+      st.prevQ = {
+        upper: upper.quaternion.clone(),
+        lower: lower.quaternion.clone(),
+        hand: hand.quaternion.clone(),
+      };
+    }
+
     upper.updateMatrixWorld(true);
     this._elbow = this._elbow || {}; this._elbow[side] = E;
-    const flexDeg = Math.acos(clamp(uDir.dot(lDir), -1, 1)) * 180 / Math.PI;
-    const abdDeg = uDir.y < -0.05 ? Math.atan2(uDir.x * sgn, -uDir.y) * 180 / Math.PI : 25;
-    const relW = Ql.clone().invert().multiply(qH);
+    const uSolvedX = new V3(sgn, 0, 0).applyQuaternion(QuSolved).normalize();
+    const lSolvedX = new V3(sgn, 0, 0).applyQuaternion(QlSolved).normalize();
+    const flexDeg = Math.acos(clamp(uSolvedX.dot(lSolvedX), -1, 1)) * 180 / Math.PI;
+    const abdRefM = Math.max(0.24, -uSolvedX.y, Math.hypot(Math.min(0, uSolvedX.y), Math.max(0, uSolvedX.z)));
+    const abdDeg = Math.atan2(Math.max(0, uSolvedX.x * sgn), abdRefM) * 180 / Math.PI;
+    const qHSolved = QlSolved.clone().multiply(hand.quaternion);
+    const relW = QlSolved.clone().invert().multiply(qHSolved);
     const twW = new Q(relW.x, 0, 0, relW.w); if (twW.lengthSq() < 1e-9) twW.set(0, 0, 0, 1); twW.normalize();
     const swW = relW.clone().multiply(twW.invert()); if (swW.w < 0) swW.set(-swW.x, -swW.y, -swW.z, -swW.w);
     const swingDeg = 2 * Math.acos(clamp(swW.w, 0, 1)) * 180 / Math.PI;
+    const maxStepRad = Math.max(dUp.step, dLo.step, dHa.step);
     this._metrics = this._metrics || {};
-    this._metrics[side] = { elbowFlexDeg: +flexDeg.toFixed(2), wristSwingDeg: +swingDeg.toFixed(2), abductionDeg: +abdDeg.toFixed(2), nearFace };
+    this._metrics[side] = {
+      elbowFlexDeg: +flexDeg.toFixed(2),
+      wristSwingDeg: +swingDeg.toFixed(2),
+      abductionDeg: +abdDeg.toFixed(2),
+      maxStepRad: +maxStepRad.toFixed(4),
+      nearFace,
+    };
   }
   jointMetrics() { return this._metrics || {}; }
 
@@ -1814,18 +1929,28 @@ export class Rig {
   // snap every spring to the current target (used after hard cuts and for posed renders)
   snapAll(pose) {
     const s = this.s;
+    this._snapping = true;
+    for (const k of ['R', 'L']) { s[k].prevQ = null; s[k].prevBend = null; s[k].prevN = null; }
     s.hip.snap(pose.hip); s.lean.snap(pose.lean); s.head.snap(pose.head);
     s.shL.snap(new V3(pose.shL.x, pose.shL.y, 0)); s.shR.snap(new V3(pose.shR.x, pose.shR.y, 0));
     for (const k in s.expr) s.expr[k].snap(Math.min(0.5, pose.expr[k] || 0));
     s.lid.snap(pose.lid); s.gazeHead.snap(pose.gaze); this.fix.p.copy(pose.gaze); this.fix.micro.set(0, 0, 0);
-    for (let i = 0; i < 3; i++) this.update(pose, 1 / 60, {});
     for (const k of ['R', 'L']) {
       const h = pose[k]; const st = s[k];
       const qT = this._handFrameQuat(k, h, new Q()); st.q.copy(qT);
       st.wrist.snap(new V3().copy(h.pos).sub(this._effLocal(k, h.eff, new V3()).applyQuaternion(qT)));
       st.pole.snap(h.pole);
     }
+    for (let i = 0; i < 3; i++) this.update(pose, 1 / 60, {});
+    for (const k of ['R', 'L']) {
+      s[k].prevQ = {
+        upper: this.nb((k === 'L' ? 'left' : 'right') + 'UpperArm').quaternion.clone(),
+        lower: this.nb((k === 'L' ? 'left' : 'right') + 'LowerArm').quaternion.clone(),
+        hand: this.nb((k === 'L' ? 'left' : 'right') + 'Hand').quaternion.clone(),
+      };
+    }
     s.hy.v = s.hp.v = s.hr.v = 0;
+    this._snapping = false;
   }
   resetPhysics() { this.vrm.springBoneManager?.reset(); }
 }

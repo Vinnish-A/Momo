@@ -199,7 +199,13 @@
           emit('ui:dm:reply', { id, to: from, text: val });
           try { if (typeof o.onReply === 'function') o.onReply(val); } catch (err) { /* ignore */ }
           clearTimeout(timer);
-          timer = setTimeout(() => close('replied'), 3600);
+          timer = setTimeout(() => close('replied'), Number(o.repliedMs) > 0 ? Number(o.repliedMs) : 3600);
+        });
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (form.requestSubmit) form.requestSubmit();
+          else form.dispatchEvent(new Event('submit', { cancelable: true }));
         });
         card.append(form);
       }

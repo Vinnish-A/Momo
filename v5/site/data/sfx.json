@@ -1388,6 +1388,114 @@
      "file": "cloth_linen_rustle_2.mp3"
     }
    ]
+  },
+  "ib_glass_palm_press": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -3.0,
+   "file": "ib_glass_palm_press.mp3"
+  },
+  "ib_frame_grip_creak": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -2.5,
+   "file": "ib_frame_grip_creak.mp3"
+  },
+  "ib_walkout_pan_steps": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -2.0,
+   "file": "ib_walkout_pan_steps.mp3"
+  },
+  "taunt_cold_chuckle_breath": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -4.0,
+   "file": "taunt_cold_chuckle_breath.mp3"
+  },
+  "dm_tape_snap_erase": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -3.0,
+   "file": "dm_tape_snap_erase.mp3"
+  },
+  "leak_near_mic_breath": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -5.0,
+   "file": "leak_near_mic_breath.mp3"
+  },
+  "lamp_tungsten_sizzle": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -6.0,
+   "file": "lamp_tungsten_sizzle.mp3"
+  },
+  "paper_taut_snap_kick": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -4.5,
+   "file": "paper_taut_snap_kick.mp3"
+  },
+  "tablemate_close_breath_loop": {
+   "kind": "loop",
+   "bus": "fx",
+   "gain_db": -7.0,
+   "file": "tablemate_close_breath_loop.mp3"
+  },
+  "safe314_corridor_muffled_loop": {
+   "kind": "loop",
+   "bus": "fx",
+   "gain_db": -8.0,
+   "file": "safe314_corridor_muffled_loop.mp3"
+  },
+  "safe314_spotlight_stinger": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -2.5,
+   "file": "safe314_spotlight_stinger.mp3"
+  },
+  "safe314_track_disco": {
+   "kind": "loop",
+   "bus": "music",
+   "gain_db": -5.0,
+   "file": "safe314_track_disco.mp3"
+  },
+  "safe314_track_hiphop": {
+   "kind": "loop",
+   "bus": "music",
+   "gain_db": -5.0,
+   "file": "safe314_track_hiphop.mp3"
+  },
+  "safe314_track_electro": {
+   "kind": "loop",
+   "bus": "music",
+   "gain_db": -5.0,
+   "file": "safe314_track_electro.mp3"
+  },
+  "safe314_track_fortnite": {
+   "kind": "loop",
+   "bus": "music",
+   "gain_db": -5.0,
+   "file": "safe314_track_fortnite.mp3"
+  },
+  "decoy_door_muffled_pound": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -3.0,
+   "file": "decoy_door_muffled_pound.mp3"
+  },
+  "omega_wraith_shatter": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -1.5,
+   "file": "omega_wraith_shatter.mp3"
+  },
+  "omega_bright_room_tone": {
+   "kind": "loop",
+   "bus": "room",
+   "gain_db": -9.0,
+   "file": "omega_bright_room_tone.mp3"
   }
  }
 }

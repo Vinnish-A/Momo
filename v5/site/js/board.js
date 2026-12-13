@@ -117,28 +117,47 @@
   function label(r) { return r.grad ? '已毕业' : '陪伴' + Math.max(1, r.min || 0) + '分钟'; }
   function row(r, me) {
     const u = _(), { el } = u;
-    const li = el('li', { class: 'lb-row' + (r.kicked ? ' is-out' : '') + (me ? ' is-me' : '') + (r.rank <= 3 ? ' top' + r.rank : '') });
+    const cls = 'lb-row'
+      + (r.kicked ? ' is-out' : '')
+      + (r.isOldHost ? ' is-deceased-host' : '')
+      + (r.deceased ? ' is-deceased' : '')
+      + (me ? ' is-me' : '')
+      + (r.rank <= 3 ? ' top' + r.rank : '');
+    const li = el('li', { class: cls, 'data-rank': String(r.rank), 'data-name': r.name });
     li.append(el('span', { class: 'lb-rk tnum', text: String(r.rank) }), el('img', { class: 'lb-av', src: avatarOf(r.av, r.name), alt: '' }));
-    const nm = el('span', { class: 'lb-nm' }, el('span', { class: 'lb-n', text: r.name }));
-    if (r.lv) nm.insertAdjacentHTML('beforeend', u.badgeHtml(r.lv));
+    const nm = el('span', { class: 'lb-nm' }, el('span', { class: 'lb-n bd-name', text: r.name }));
+    if (r.lv && !r.isOldHost) nm.insertAdjacentHTML('beforeend', u.badgeHtml(r.lv));
     if (r.title) nm.append(el('span', { class: 'lb-title', text: r.title }));
-    li.append(nm, el('span', { class: 'lb-v', text: r.kicked ? '已被移出' : r.days ? '陪伴' + r.days + '天' : label(r) }));
+    const valTxt = r.kicked ? '已被移出' : r.isOldHost ? '已停播' : r.days ? '陪伴' + r.days + '天' : label(r);
+    li.append(nm, el('span', { class: 'lb-v', text: valTxt }));
     return li;
   }
+  B.intimacyEntries = function () {
+    return (WW.runState && WW.runState.get && WW.runState.get().intimacyBoard) || [];
+  };
   function paint() {
     if (!panel || panel.hidden) return;
     const u = _(), { el } = u;
     const body = panel.querySelector('.lb-body'), foot = panel.querySelector('.lb-foot');
     body.innerHTML = ''; foot.innerHTML = '';
     for (const b of panel.querySelectorAll('.lb-tabs button')) b.setAttribute('aria-selected', b.dataset.t === tab ? 'true' : 'false');
-    if (!data) { body.append(el('div', { class: 'lb-empty', text: '加载中…' })); return; }
-    const me = data.me;
+    const me = data && data.me;
     if (tab === 'main') {
-      const ul = el('ol', { class: 'lb-list' });
-      ul.append(row({ rank: 1, name: '在吗', av: 'zaima', lv: 30, days: ZAIMA_DAYS }));
-      for (const r of data.main || []) ul.append(row(r, me && me.rank === r.rank && me.name === r.name));
+      const ul = el('ol', { class: 'lb-list bd-list' });
+      const ib = B.intimacyEntries();
+      const canonicalNames = new Set(ib.map((x) => x.name));
+      for (const entry of ib) {
+        ul.append(row(entry, false));
+      }
+      let extraRank = ib.length + 1;
+      for (const r of (data && data.main) || []) {
+        if (canonicalNames.has(r.name)) continue;
+        const rr = Object.assign({}, r, { rank: extraRank++ });
+        ul.append(row(rr, me && me.name === r.name));
+      }
       body.append(ul);
-      foot.append(el('span', { text: '你的排名' }), el('b', { class: 'tnum', text: me && me.name ? '第' + me.rank : '未上榜' }));
+      const shownRank = me && me.name ? Math.max(10, (+me.rank || 2) + 8) : null;
+      foot.append(el('span', { text: '你的排名' }), el('b', { class: 'tnum', text: shownRank ? '第' + shownRank : '未上榜' }));
       if (me && me.name) foot.append(el('span', { class: 'lb-mv', text: me.kicked ? '已被移出' : label(me) }));
       if (me && me.name && me.title) foot.append(el('span', { class: 'lb-title', text: me.title }));
     } else {
@@ -181,6 +200,7 @@
     });
     return true;
   }
+  B.paint = paint;
   B.open = (t) => { if (!btn) buildPanel(); if (t) tab = t; if (panel && panel.hidden) btn.click(); };
 
   // ---------------------------------------------------------------- 界面：自习室公示（页脚）

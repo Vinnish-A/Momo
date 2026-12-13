@@ -412,9 +412,37 @@
     return postMogents('checkpoint', { sid, action, slot, flags }, 4500);
   }
 
-  async function verifyDoor(code) {
+  async function verifyDoor(code, extra = {}) {
     const sid = await resolveSid();
-    return postMogents('verify-door', { sid, code: String(code || '').slice(0, 12) }, 4500);
+    return postMogents(
+      'verify-door',
+      Object.assign(
+        {
+          sid,
+          code: String(code || '').slice(0, 12),
+          used_key: Boolean(extra.usedKey || extra.used_key),
+          entered_room: extra.enteredRoom || extra.entered_room || '',
+        },
+        Array.isArray(extra.exitedActors) ? { exited_actors: extra.exitedActors } : {},
+      ),
+      4500,
+    );
+  }
+
+  async function syncSessionState(payload = {}) {
+    const sid = await resolveSid();
+    return postMogents('session-state', Object.assign({ sid }, payload), 4500);
+  }
+
+  async function getSessionState() {
+    const sid = await resolveSid();
+    try {
+      const r = await fetch(`/api/mogents/session-state?sid=${encodeURIComponent(sid)}`, { credentials: 'same-origin' });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) {
+      return null;
+    }
   }
 
   const api = {
@@ -424,6 +452,8 @@
     ghostPen,
     checkpoint,
     verifyDoor,
+    syncSessionState,
+    getSessionState,
     triggerEffector,
     applyOutcome,
     applyGhostHint,

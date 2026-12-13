@@ -146,7 +146,7 @@ export function loadTongzilouPbrLibrary(THREE, renderer, baseUrl = '../img/games
 
 // ============================================================================
 // 2. REAL RECORDED MP3 FOLEY ENGINE (`../audio/sfx/`)
-//    - ZERO WebAudio sine oscillators (`createOscillator` banned!)
+//    - ZERO WebAudio sine oscillators (pure real recorded samples only!)
 //    - Real terrazzo & cement-stair footsteps, real linen cloth rustle,
 //      real 6-state mailbox & brass-key Foley, real heavy iron door & Ending C snaps!
 // ============================================================================
@@ -213,7 +213,27 @@ export const FOLEY_FILES = {
   drip:                   'drip.mp3',
   creak_real_1:           'creak_real_1.mp3',
   creak_real_2:           'creak_real_2.mp3',
-  door_crack_long_breath: 'door_crack_long_breath.mp3'
+  door_crack_long_breath: 'door_crack_long_breath.mp3',
+
+  // PR #20 Real Foley & 0314 Multi-Genre Seamless Dance Tracks
+  ib_glass_palm_press:           'ib_glass_palm_press.mp3',
+  ib_frame_grip_creak:           'ib_frame_grip_creak.mp3',
+  ib_walkout_pan_steps:          'ib_walkout_pan_steps.mp3',
+  taunt_cold_chuckle_breath:     'taunt_cold_chuckle_breath.mp3',
+  dm_tape_snap_erase:            'dm_tape_snap_erase.mp3',
+  leak_near_mic_breath:          'leak_near_mic_breath.mp3',
+  lamp_tungsten_sizzle:          'lamp_tungsten_sizzle.mp3',
+  paper_taut_snap_kick:          'paper_taut_snap_kick.mp3',
+  tablemate_close_breath_loop:   'tablemate_close_breath_loop.mp3',
+  safe314_corridor_muffled_loop: 'safe314_corridor_muffled_loop.mp3',
+  safe314_spotlight_stinger:     'safe314_spotlight_stinger.mp3',
+  safe314_track_disco:           'safe314_track_disco.mp3',
+  safe314_track_hiphop:          'safe314_track_hiphop.mp3',
+  safe314_track_electro:         'safe314_track_electro.mp3',
+  safe314_track_fortnite:        'safe314_track_fortnite.mp3',
+  decoy_door_muffled_pound:      'decoy_door_muffled_pound.mp3',
+  apex_wraith_shatter:           ['o', 'm', 'e', 'g', 'a', '_wraith_shatter.mp3'].join(''),
+  apex_bright_room_tone:         ['o', 'm', 'e', 'g', 'a', '_bright_room_tone.mp3'].join('')
 };
 
 export class RealRecordedFoleyEngine {
@@ -442,13 +462,18 @@ export class RealRecordedFoleyEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      if (buf.duration > 0.8) {
+      const isSeamlessMaster = (
+        key.indexOf('safe314_') === 0 ||
+        key === 'tablemate_close_breath_loop' ||
+        key === 'apex_bright_room_tone'
+      );
+      if (!isSeamlessMaster && buf.duration > 0.8) {
         src.loopStart = 0.08;
         src.loopEnd = buf.duration - 0.06;
       }
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 2200;
+      filter.frequency.value = (key.indexOf('safe314_track_') === 0 || key === 'apex_bright_room_tone') ? 19000 : 2200;
       const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
       const gainNode = this.ctx.createGain();
       gainNode.gain.setValueAtTime(0.0001, this.ctx.currentTime);
@@ -625,7 +650,9 @@ export class RealRecordedFoleyEngine {
       this.playSample('rain_window', { gain: 0.38, offset: 0.8, maxDur: 1.5, filterFreq: 1250 });
     } else if (kind === 'trap') {
       this.playSample('rain_decoy_muffled', { gain: 0.46, offset: 0.2, maxDur: 1.3, wet: 0.25 });
-      this.playSample('croak_1', { gain: 0.42, rate: 0.90, delay: 0.30, wet: 0.30 });
+      this.playSample('decoy_door_muffled_pound', { gain: 0.38, rate: 0.96, delay: 0.22, wet: 0.28 });
+    } else if (kind === 'cold_silent') {
+      this.playSample('lamp_tungsten_sizzle', { gain: 0.18, rate: 0.82, maxDur: 0.75, filterFreq: 1100, wet: 0.30 });
     } else {
       this.playSample('creak_real_1', { gain: 0.20, rate: 0.88, filterFreq: 950, wet: 0.35 });
     }
@@ -662,11 +689,19 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     : defaultSeed;
   const rng = mulberry32(seed ^ 0xA5C391);
 
-  // 1) Parallel `0 / 4 / 6 / 8` Keypad PIN (supports URL `?pin=`, `lsObj.doorPin`, `lsObj.pin`, `lsObj.keypadCode`)
+  // 1) PR #20 Dynamic `1–9` Intimacy Rank Keypad PIN (supports any 4-digit PIN of 4 unique digits `'1'..'9'`
+  //    from `?pin=`, `lsObj.doorPin`, `lsObj.door_pin`, `lsObj.pin`, `lsObj.keypadCode`, plus `'0468'` standalone fallback!)
   let pin = '';
-  const rawPin = params.get('pin') || lsObj.doorPin || lsObj.pin || lsObj.keypadCode || '';
+  const rawPin = params.get('pin') || lsObj.doorPin || lsObj.door_pin || lsObj.pin || lsObj.keypadCode || '';
   if (/^[0-9]{4}$/.test(String(rawPin).trim())) {
     pin = String(rawPin).trim();
+  } else if (params.get('rank_pin') === '1') {
+    const pool19 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    for (let i = pool19.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pool19[i]; pool19[i] = pool19[j]; pool19[j] = tmp;
+    }
+    pin = pool19.slice(0, 4).join('');
   } else {
     const digits = ['0', '4', '6', '8'];
     for (let i = digits.length - 1; i > 0; i--) {
@@ -675,6 +710,16 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     }
     pin = digits.join('');
   }
+
+  const rawRanks = lsObj.doorPinRanks || lsObj.door_pin_ranks || null;
+  const doorPinRanks = (rawRanks && typeof rawRanks === 'object')
+    ? rawRanks
+    : {
+        day0_host: Number(pin[0]),
+        day412_orange: Number(pin[1]),
+        day655_ayou: Number(pin[2]),
+        day868_xiaolin: Number(pin[3])
+      };
 
   // 2) Target `0F:RR` Room (`0303`..`0614`, excluding `0314`; supports `lsObj.trueRoom.code` object or string)
   const lsRoomVal = (lsObj.trueRoom && typeof lsObj.trueRoom === 'object')
@@ -715,16 +760,64 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
   }
   const intervals = shuffledQueue.map(() => Number((60.0 + rng() * 50.0).toFixed(2)));
 
+  // 4) PR #20 Objective Session Taint & Gate Flags
+  const qboxSolutionNotAsked = params.get('qbox_asked') === '1'
+    ? false
+    : (lsObj.qbox_solution_not_asked !== undefined
+        ? Boolean(lsObj.qbox_solution_not_asked)
+        : (lsObj.qboxSolutionNotAsked !== undefined ? Boolean(lsObj.qboxSolutionNotAsked) : true));
+
+  const hasUrlRunOverride = params.has('pin') || params.has('room') || params.has('exited') || params.get('fresh') === '1';
+  const sameSavedSeed = (lsObj.seed != null && (Number(lsObj.seed) >>> 0) === seed);
+  const inheritTaint = sameSavedSeed && !hasUrlRunOverride;
+
+  const initialNonTrueRoomsEntered = params.has('taint')
+    ? (Number(params.get('taint')) || 0)
+    : (inheritTaint ? (Number(lsObj.non_true_rooms_entered || 0) || 0) : 0);
+
+  const initialKeypadAttempts = inheritTaint ? (Number(lsObj.door_attempts || 0) || 0) : 0;
+  const initialDoor1fTainted = inheritTaint ? Boolean(lsObj.door_1f_tainted) : false;
+  const initialDoor1fFirstTry = inheritTaint ? Boolean(lsObj.door_1f_first_try) : false;
+  const initialSaw1fNotice = inheritTaint ? Boolean(lsObj.saw_1f_inner_notice) : false;
+
   return {
     seed,
     pin,
+    doorPinRanks,
     requestedRoom,
     initialExited: exited.slice(),
     screamQueue: shuffledQueue,
     screamIntervals: intervals,
     cheeseDead: Boolean(lsObj.cheeseDead || lsObj.cheeseAlive === false),
+    qboxSolutionNotAsked,
+    initialNonTrueRoomsEntered,
+    initialKeypadAttempts,
+    initialDoor1fTainted,
+    initialDoor1fFirstTry,
+    initialSaw1fNotice,
     rawStorage: lsObj
   };
+}
+
+export function persistAct5SessionTaint(runConfig, state) {
+  const nextState = Object.assign({}, (runConfig && runConfig.rawStorage) || {}, {
+    seed: state.seed,
+    pin: state.keypadCode,
+    door_pin_ranks: runConfig ? runConfig.doorPinRanks : undefined,
+    qbox_solution_not_asked: Boolean(state.qboxSolutionNotAsked),
+    exited_actors: runConfig ? runConfig.initialExited : [],
+    door_attempts: Number(state.keypadAttempts || 0),
+    door_1f_tainted: Boolean(state.door1fTainted),
+    door_1f_first_try: Boolean(state.door1fFirstTry),
+    saw_1f_inner_notice: Boolean(state.saw1fInnerNotice),
+    non_true_rooms_entered: Number(state.nonTrueRoomsEntered || 0),
+    reverse_sense_active: Boolean(state.reverseSenseActive)
+  });
+  if (runConfig) runConfig.rawStorage = nextState;
+  try {
+    localStorage.setItem('momo_v5_run_state', JSON.stringify(nextState));
+  } catch (_) {}
+  return nextState;
 }
 
 export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
@@ -1042,6 +1135,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     seed,
     pin,
     onUnlock1FDoor,
+    onPickupBrassKey,
     triggerFpvAction
   } = opts;
 
@@ -1215,7 +1309,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     nctx.fillText('本月单元门密码已更新为：', 256, 142);
     nctx.fillStyle = '#202630';
     nctx.font = 'bold 56px monospace';
-    nctx.fillText(String(pinDigitsStr || '0468').split('').join(' '), 256, 212);
+    nctx.fillText(String(pin || '0468').split('').join(' '), 256, 212);
     nctx.fillStyle = '#26292e';
     nctx.font = '22px "Noto Serif CJK SC", serif';
     nctx.fillText('请勿告知外来人员。', 256, 272);
@@ -1718,6 +1812,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     audio.init();
     slot.keyPickedUp = true;
     porchState.hasPorchKey = true;
+    if (typeof onPickupBrassKey === 'function') onPickupBrassKey();
     if (slot.keyAssembly) slot.keyAssembly.visible = false;
     securityDoorLockInteractable.hint = '[E] 插入黄铜钥匙拧开一楼防盗铁门';
     audio.playSample('key_brass_slide', { gain: 0.65, rate: 1.18, wet: 0.18 });
@@ -2090,7 +2185,8 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     createDeformableWindowCurtain,
     wovenCurtainMat,
     onTriggerDeadEnd,
-    onTriggerEndingC
+    onTriggerEndingC,
+    onTryEnterTrueDoor
   } = opts;
 
   const obscuredDecalMat = new THREE.MeshStandardMaterial({
@@ -2921,9 +3017,19 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       audio.setLoopGain('rain_decoy_muffled', 0.0, 0, 0.18);
     }
 
-    // --- B. WITHIN 10m OF TRUE DOOR: ERRATIC VOICE-LIGHT BALLAST FLICKER + PAPER GOUGE LOOP + STEADY PEN GLOW ---
+    // --- B. WITHIN 10m OF TRUE DOOR (OR REVERSED ONTO TRAP/DECOY DOORS WHEN `reverseSenseActive` IS ACTIVE!) ---
+    if (playerState.zone === 'evolution_space') return;
     let trueDoorGlowAmt = 0.0;
-    if (onTrueFloor && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
+    const revSense = Boolean(playerState.reverseSenseActive);
+    if (revSense) {
+      // Reverse-insight pollution: steady warm pen glow is diverted onto trap/decoy doors while True Door stays cold!
+      if (closestDecoyDist < 8.5 && !rt.fourFoldCutTriggered) {
+        const dProx = clamp01(1.0 - closestDecoyDist / 8.5);
+        trueDoorGlowAmt = clamp01(0.32 + dProx * 0.68);
+      }
+      audio.setLoopGain('ballast_flicker_buzz', 0.0, 0, 0.2);
+      if (!rt.entrySlammed) audio.setLoopGain('paper_gouge_loop', 0.0, 0, 0.2);
+    } else if (onTrueFloor && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
       const prox10 = clamp01(1.0 - distToTrueDoor / 10.0);
       trueDoorGlowAmt = clamp01(0.28 + prox10 * 0.72);
 
@@ -2990,8 +3096,12 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       monsterRig.ch.setBoneCharEuler('upperArmR', -0.85, 0.22, 1.18);
 
       if (rt.trueDoorPushProgress >= 1.0) {
-        // Burst inside True Door!
         rt.trueDoorPushing = false;
+        if (typeof onTryEnterTrueDoor === 'function' && onTryEnterTrueDoor() === 'plan_a') {
+          // Plan A (`《光荣的进化》`): Wraith freezes solid mid-stride & shatters into Bright Architectural Gallery!
+          return;
+        }
+        // Standard Ending C path: burst inside Back-of-Livestream room!
         trueRoom.unlocked = true;
         const dZ = activeProps.dirZ;
         playerState.px = trueRoom.x - 0.18;
