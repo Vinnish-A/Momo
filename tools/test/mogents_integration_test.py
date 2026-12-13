@@ -111,7 +111,7 @@ def main() -> None:
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
-    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 84 and mh.get("parallel_channels") == 5 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
+    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 90 and mh.get("parallel_channels") == 5 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
     print(
         f"  [PASS] Health endpoints: /api/health & /api/mogents/health "
         f"(templates={mh['copypasta_templates']}, requested_actions={mh['requested_actions_catalog']})"
@@ -171,7 +171,19 @@ def main() -> None:
         assert r_sm["motions_v2_plan"]["decomposed_action"]["parallel_channel_count"] == 5
         assert r_sm["motions_v2_plan"]["decomposed_action"]["learn_first"] is True
 
-        print("  [PASS] /api/mogents/turn 84-action + 5-channel parallel E2E: M71 Thomas Flare / M80 Xinjiang / SmallModelDecomposer / M65 fallback")
+        r_dorm = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "来一段宿舍快乐舞盯屏跟跳", "stage": 1}).json()
+        assert r_dorm["motions_v2_plan"]["requested_action"]["code"] == "M85"
+        assert len(r_dorm["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 6
+        assert r_dorm["motions_v2_plan"]["requested_action"]["parallel_channels"] == 5
+
+        r_tk_baboon = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "给我们表演仙人指路和狒狒挠头", "stage": 1}).json()
+        assert r_tk_baboon["motions_v2_plan"]["requested_action"]["code"] == "M88"
+
+        r_tk_medley = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "寞寞跳一段新宝岛全套看看", "stage": 1}).json()
+        assert r_tk_medley["motions_v2_plan"]["requested_action"]["code"] == "M90"
+        assert len(r_tk_medley["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 4
+
+        print("  [PASS] /api/mogents/turn 90-action + 5-channel parallel E2E: M71 Thomas Flare / M85 Dorm Dance / M88+M90 Shin Takarajima / SmallModelDecomposer / M65 fallback")
     finally:
         mogents_router.set_manager(prev_mgr)
 
