@@ -111,7 +111,7 @@ def main() -> None:
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
-    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 70 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
+    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 84 and mh.get("parallel_channels") == 5 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
     print(
         f"  [PASS] Health endpoints: /api/health & /api/mogents/health "
         f"(templates={mh['copypasta_templates']}, requested_actions={mh['requested_actions_catalog']})"
@@ -157,7 +157,21 @@ def main() -> None:
         assert r_fb["motions_v2_plan"]["requested_action"]["id"] == "m65_nailoong_belly_laugh"
         assert r_fb["motions_v2_plan"]["requested_action"]["is_fallback"] is True
 
-        print("  [PASS] /api/mogents/turn 70-action E2E: M01/M02/M38 + M66 Nailoong high-freq pose + M65 Nailoong belly-laugh fallback")
+        r_flare = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "来个托马斯大回旋试试", "stage": 1}).json()
+        assert r_flare["motions_v2_plan"]["requested_action"]["code"] == "M71"
+        assert r_flare["motions_v2_plan"]["requested_action"]["learn_first"] is True
+        assert r_flare["motions_v2_plan"]["requested_action"]["parallel_channels"] == 2
+        assert len(r_flare["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 3
+
+        r_xj = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "跳一段新疆舞动脖子看看", "stage": 1}).json()
+        assert r_xj["motions_v2_plan"]["requested_action"]["code"] == "M80"
+        assert r_xj["motions_v2_plan"]["requested_action"]["parallel_channels"] == 5
+
+        r_sm = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "给我们表演先扭胯绕腕再左手叉腰右手指镜头同时动脖子", "stage": 1}).json()
+        assert r_sm["motions_v2_plan"]["decomposed_action"]["parallel_channel_count"] == 5
+        assert r_sm["motions_v2_plan"]["decomposed_action"]["learn_first"] is True
+
+        print("  [PASS] /api/mogents/turn 84-action + 5-channel parallel E2E: M71 Thomas Flare / M80 Xinjiang / SmallModelDecomposer / M65 fallback")
     finally:
         mogents_router.set_manager(prev_mgr)
 
