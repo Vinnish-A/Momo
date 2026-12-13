@@ -46,7 +46,7 @@
   let pre = false;
   function preload() {
     if (pre) return; const A = WW.audio; if (!A || !A.preload) return;
-    pre = true; try { A.preload(['yq_rustle', 'yq_burn', 'yq_hiss', 'ping_soft', 'cd_tick', 'flame']); } catch (e) { pre = false; }
+    pre = true; try { A.preload(['yq_rustle', 'yq_burn', 'yq_hiss', 'ping_soft', 'cd_tick']); } catch (e) { pre = false; }
   }
   // 闪一帧：on() 在这一帧画之前改、声音同一刻起；下一帧画之前改回去（frames 帧）
   function flashFrames(on, off, sound, frames = 4) {   // 4 帧（约 66 毫秒）：一帧 16 毫秒几乎没人看得见，4 帧是「好像看到了什么」
@@ -156,7 +156,7 @@
     }
     const img = g.createImageData(w, h), px = img.data;
     const T = 1500, t0 = performance.now(), calm = safe();
-    sfx('yq_burn', { gain: 0 }); sfx('flame', { gain: -3 });
+    sfx('yq_burn', { gain: 0 });
     const frame = (now) => {
       const u = Math.min(1, (now - t0) / T), e = u * u * (3 - 2 * u), front = -0.2 + e * 0.62;
       const fl = calm ? 0 : 0.012 * Math.sin(now / 37);

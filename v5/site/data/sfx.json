@@ -187,30 +187,12 @@
     "first_3s_vs_mean_db": 0.2
    },
    "source": {
-    "file": "art/v5/audio/sfx/synth/lamp_hum/lamp_hum_4.wav",
-    "author": "original (tools/sound/synth.py)",
-    "license": "original work",
-    "params": {
-     "name": "lamp_hum",
-     "variant": 4,
-     "label": "older ballast, exactly periodic 20 s loop",
-     "harmonics_100hz": [
-      1,
-      0.6,
-      0.4,
-      0.3,
-      0.2,
-      0.12,
-      0.08
-     ],
-     "buzz": 0.15,
-     "level_rms_db": -48,
-     "loop": true,
-     "loop_s": 20,
-     "seed": 204
-    }
+    "title": "Buzzing Faulty and Sparking Fluorescent Light",
+    "author": "iainmccurdy",
+    "url": "https://freesound.org/people/iainmccurdy/sounds/737060/",
+    "license": "Freesound CC"
    },
-   "proc": "exactly periodic 20 s synth (100 Hz + harmonics + rectifier buzz); no crossfade"
+   "proc": "real 192kHz Sennheiser MKH8020 field recording of faulty fluorescent ballast hum"
   },
   "realroom": {
    "file": "realroom.mp3",
@@ -1305,6 +1287,107 @@
     "license": "CC0 1.0",
     "license_url": "http://creativecommons.org/publicdomain/zero/1.0/"
    }
+  },
+  "pen_holder_tip": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -6.0,
+   "variants": [
+    {
+     "file": "pen_holder_tip.mp3"
+    }
+   ]
+  },
+  "pen_roll_desk": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -6.0,
+   "variants": [
+    {
+     "file": "pen_roll_desk_1.mp3"
+    },
+    {
+     "file": "pen_roll_desk_2.mp3"
+    }
+   ]
+  },
+  "pen_insert_cup": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -7.5,
+   "variants": [
+    {
+     "file": "pen_insert_cup_1.mp3"
+    },
+    {
+     "file": "pen_insert_cup_2.mp3"
+    },
+    {
+     "file": "pen_insert_cup_3.mp3"
+    }
+   ]
+  },
+  "finger_desk_tap": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -5.5,
+   "variants": [
+    {
+     "file": "finger_desk_tap_1.mp3"
+    },
+    {
+     "file": "finger_desk_tap_2.mp3"
+    }
+   ]
+  },
+  "corridor_iron_knock": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -7.0,
+   "variants": [
+    {
+     "file": "corridor_iron_knock_1.mp3"
+    },
+    {
+     "file": "corridor_iron_knock_2.mp3"
+    }
+   ]
+  },
+  "paper_tear_pen": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -5.0,
+   "variants": [
+    {
+     "file": "paper_tear_pen_1.mp3"
+    },
+    {
+     "file": "paper_tear_pen_2.mp3"
+    }
+   ]
+  },
+  "door_crack_long_breath": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -4.0,
+   "variants": [
+    {
+     "file": "door_crack_long_breath.mp3"
+    }
+   ]
+  },
+  "cloth_linen_rustle": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": -8.0,
+   "variants": [
+    {
+     "file": "cloth_linen_rustle_1.mp3"
+    },
+    {
+     "file": "cloth_linen_rustle_2.mp3"
+    }
+   ]
   }
  }
 }

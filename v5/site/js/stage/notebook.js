@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { makeRng } from './rig.js';
 
 const FILLER = [
-  '= ∫₀^π eˣ sin x dx', '令 u = sin x，dv = eˣ dx', '则 du = cos x dx，v = eˣ', 'I = eˣ sin x |₀^π − ∫₀^π eˣ cos x dx',
+  '17. 解：求 I = ∫₀¹ x ln(1+x²) / (1+x²)² dx', '令 u = 1+x²，则 du = 2x dx', '当 x=0 时 u=1；x=1 时 u=2', 'I = ½ ∫₁² (ln u) / u² du = ½ [−(ln u)/u |₁² + ∫₁² u⁻² du]',
   '= −[eˣ cos x |₀^π + I]', '= e^π + 1 − I', '∴ 2I = e^π + 1', 'I = (e^π + 1) / 2', '18. 求 lim (sin x − x) / x³',
   '= lim (cos x − 1) / 3x²', '= lim (−sin x) / 6x = −1/6', '19. f(x) = x ln x，求 f′(x)', 'f′(x) = ln x + 1',
   '20. 解 2ˣ = 3', 'x = log₂ 3 ≈ 1.585', '21. 已知 a + b = 5，ab = 6', 'a² + b² = 25 − 12 = 13', '22. 求 ∫ x eˣ dx',
@@ -120,9 +120,36 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     if (S.pageNo === 0 && i < n) return pg.lines[i];
     return FILLER[(row + S.pageNo * W.maxLines + 3) % FILLER.length];
   }
-  function strike(c, x0, x1, y, k, seed) { // a pen scratch through a line: two wavering strokes, left to right, k of the way
-    const R = makeRng(seed), xe = x0 + (x1 - x0) * k; c.save(); c.strokeStyle = 'rgba(28,26,34,0.9)'; c.lineWidth = W.pitch * K * 0.09; c.lineCap = 'round';
-    for (let p = 0; p < 2; p++) { c.beginPath(); c.moveTo(x0, y + (p ? 3 : -2)); for (let x = x0; x <= xe; x += 9) c.lineTo(x, y + Math.sin(x * 0.09 + p * 2) * 2.2 + (R() - 0.5) * 2.4 + (p ? 3 : -2)); c.stroke(); }
+  function strike(c, x0, x1, y, k, seed, violent = false) {
+    const R = makeRng(seed), xe = x0 + (x1 - x0) * k;
+    c.save();
+    c.lineCap = 'round';
+    if (violent) {
+      // Violent heavy ballpoint gouges tearing paper fibers
+      c.strokeStyle = 'rgba(218, 210, 198, 0.55)';
+      c.lineWidth = W.pitch * K * 0.22;
+      c.beginPath(); c.moveTo(x0 + 4, y + 1); c.lineTo(xe - 2, y - 1); c.stroke();
+      const passes = 6;
+      for (let p = 0; p < passes; p++) {
+        c.strokeStyle = p % 2 === 0 ? 'rgba(14,12,18,0.96)' : 'rgba(28,22,28,0.88)';
+        c.lineWidth = W.pitch * K * (0.11 + (p % 3) * 0.035);
+        c.beginPath();
+        const yOff = (p - 2.5) * 2.4;
+        c.moveTo(x0 - 4, y + yOff);
+        for (let x = x0; x <= xe; x += 7) {
+          c.lineTo(x, y + yOff + Math.sin(x * 0.14 + p * 1.7) * 4.2 + (R() - 0.5) * 5.2);
+        }
+        c.stroke();
+      }
+    } else {
+      c.strokeStyle = 'rgba(28,26,34,0.9)';
+      c.lineWidth = W.pitch * K * 0.09;
+      for (let p = 0; p < 2; p++) {
+        c.beginPath(); c.moveTo(x0, y + (p ? 3 : -2));
+        for (let x = x0; x <= xe; x += 9) c.lineTo(x, y + Math.sin(x * 0.09 + p * 2) * 2.2 + (R() - 0.5) * 2.4 + (p ? 3 : -2));
+        c.stroke();
+      }
+    }
     c.restore();
   }
   // static layer: paper, the left page's show-through, every line already on the page
@@ -138,8 +165,12 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     if (!(live && S.pageNo > 0)) pg.lines.forEach((tx, i) => { // (a later page of her homework: only what she writes)
       const row = rowOf(pg, i, live); pg._x[i] = row;
       if (live && row >= 0) return; // on the writer's rows: drawn as she writes
-      const m = hand(bx, tx, sx(0), ty(rowT(row)), { seed: 31 * i + 7 + S.page * 1000 }); pg._w[i] = m.w;
-      if (pg.crossed.has(i)) strike(bx, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(row)) + W.pitch * K * 0.55, 1, i + 3);
+      const dist = pg.distortFrom != null && i >= pg.distortFrom ? Math.min(1, (i - pg.distortFrom + 1) / 4) : 0;
+      const hOpt = dist > 0
+        ? { seed: 31 * i + 7 + S.page * 1000, size: W.pitch * K * (0.86 + 0.10 * dist), color: `rgba(16,14,20,${(0.92 + 0.08 * dist).toFixed(2)})` }
+        : { seed: 31 * i + 7 + S.page * 1000 };
+      const m = hand(bx, tx, sx(0) - dist * 8, ty(rowT(row)), hOpt); pg._w[i] = m.w;
+      if (pg.crossed.has(i)) strike(bx, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(row)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent);
     });
     S.dirty = true;
   }
@@ -158,7 +189,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
       }
     }
     const cr = S.cross;
-    if (cr && cr.page === S.page) for (const [i, k] of cr.k) { const row = pg._x?.[i] ?? row0(pg) + i, w = pg._w?.[i] ?? W.lineLen * K * 0.8; strike(cx, sx(0) - 6, sx(0) + w + 6, ty(rowT(row)) + W.pitch * K * 0.55, k, i + 3); }
+    if (cr && cr.page === S.page) for (const [i, k] of cr.k) { const row = pg._x?.[i] ?? row0(pg) + i, w = pg._w?.[i] ?? W.lineLen * K * 0.8; strike(cx, sx(0) - 6, sx(0) + w + 6, ty(rowT(row)) + W.pitch * K * 0.55, k, i + 3, !!(cr.violent || pg.violent)); }
     const mg = S.glimpse || pg.margin;
     if (mg) { // her name in the margin, up the side of the page, a little darker, written fast
       const fs = W.pitch * K * 0.8, x0 = sx(-0.012) + fs * 0.3, y0 = ty(rowT(Math.max(ROW0, (live ? W.line : row0(pg) + pg.lines.length) - 6))); // squeezed in between the margin rule and the lines, top to bottom
@@ -185,12 +216,12 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     // the book canvas' right page starts at its x = CW/2; its y matches the flap's after the same far->near flip
     x.translate(-CW / 2, -(BD - ph) / 2 * K);
     const r0 = row0(pg);
-    pg.lines.forEach((tx, i) => { const m = hand(x, tx, sx(0), ty(rowT(r0 + i)), { seed: 31 * i + 7 + pi * 1000 }); if (pg.crossed.has(i)) strike(x, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(r0 + i)) + W.pitch * K * 0.55, 1, i + 3); });
+    pg.lines.forEach((tx, i) => { const m = hand(x, tx, sx(0), ty(rowT(r0 + i)), { seed: 31 * i + 7 + pi * 1000 }); if (pg.crossed.has(i)) strike(x, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(r0 + i)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent); });
     x.restore(); if (rig.pageTex) rig.pageTex.needsUpdate = true;
   }
 
   // ---- public ----
-  const norm = (p) => ({ lines: [...(p?.lines || [])].map(String), crossed: new Set(Array.isArray(p?.crossed) ? p.crossed : p?.crossed === true ? (p.lines || []).map((_, i) => i) : []), margin: p?.margin || null, name: p?.name || null });
+  const norm = (p) => ({ lines: [...(p?.lines || [])].map(String), crossed: new Set(Array.isArray(p?.crossed) ? p.crossed : p?.crossed === true ? (p.lines || []).map((_, i) => i) : []), margin: p?.margin || null, name: p?.name || null, violent: !!p?.violent, distortFrom: p?.distortFrom ?? null });
   function set(spec = {}) {
     if (spec.pages) {
       const old = S.pages; S.pages = spec.pages.map(norm);
@@ -230,13 +261,14 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     lines = lines.filter((i) => !pg.crossed.has(i) && pg.lines[i]?.trim()); if (!lines.length) return Promise.resolve(true);
     if (pi !== S.page || !S.on) { for (const i of lines) pg.crossed.add(i); if (pi === S.page) drawBase(); emit('notebook', 'cross', { page: pi, lines, instant: true }); return Promise.resolve(true); }
     if (!pg._w) drawBase();
-    S.cross = { page: pi, k: new Map(lines.map((i) => [i, 0])) };
+    const isViolent = !!(o.violent || pg.violent);
+    S.cross = { page: pi, violent: isViolent, k: new Map(lines.map((i) => [i, 0])) };
     const path = lines.map((i) => { const row = pg._x?.[i] ?? row0(pg) + i, w = (pg._w?.[i] ?? W.lineLen * K * 0.8) / K, t = rowT(row) + W.pitch * 0.55; return [W.toWorld({ s: -0.0015, t, h: 0 }), W.toWorld({ s: w + 0.0015, t, h: 0 })]; });
     const fin = () => { const c = S.cross; if (!c) return; for (const i of c.k.keys()) pg.crossed.add(i); S.cross = null; drawBase(); };
     let told = false; // the event on the frame the pen first scratches
     return perf.play('nb_cross', { now: true, force: true, prio: 9, path, onK: (j, k) => {
       const c = S.cross; if (!c) return; c.k.set(lines[j], k); for (let q = 0; q < j; q++) c.k.set(lines[q], 1);
-      compose(); if (!told && k > 0) { told = true; emit('notebook', 'cross', { page: pi, lines }); }
+      compose(); if (!told && k > 0) { told = true; if (isViolent) { try { window.WW?.audio?.sfx?.('paper_tear_pen'); } catch (e) { /* ignore */ } } emit('notebook', 'cross', { page: pi, lines, violent: isViolent }); }
     } }).then((r) => { if (!told) emit('notebook', 'cross', { page: pi, lines, instant: true }); fin(); return !!r?.done; });
   }
   function glimpse(name, ms = 520) {

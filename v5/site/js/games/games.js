@@ -1273,65 +1273,14 @@ html.wwg-fs-stage #player{box-shadow:none}
     });
   })();
 
-  // ------------------------------------------------------------------ 肩上三把火
-  const FL_KEY = 'ww5_flames', FL_ON = 'ww5_flames_on';
-  const lsGet = (k, d) => { try { const v = root.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
-  const lsSet = (k, v) => { try { root.localStorage.setItem(k, String(v)); } catch (e) { /* ignore */ } };
-  const flames = {
-    get count() { const n = parseInt(lsGet(FL_KEY, '3'), 10); return Number.isFinite(n) ? clamp(n, 0, 3) : 3; },
-    get shown() { return lsGet(FL_ON, '0') === '1'; },
-    show() { lsSet(FL_ON, '1'); render(); if (node) node.hidden = false; return flames.count; },
-    hide() { lsSet(FL_ON, '0'); if (node) node.hidden = true; },
-    set(n) { n = clamp(Math.round(+n || 0), 0, 3); const was = flames.count; lsSet(FL_KEY, n); render(n < was); emit('games:flame', { count: n, reason: 'set' }); if (n === 0 && was > 0) emit('games:flamesOut', { reason: 'set' }); return n; },
-    out(reason = '') {
-      const was = flames.count;
-      if (was <= 0) return 0;
-      const n = was - 1;
-      lsSet(FL_KEY, n);
-      render(true, was);
-      A.synth.puff().then((b) => A.play(b, { close: true, pan: n === 2 ? 0.6 : n === 1 ? -0.6 : 0.0001, gain: -2 }));
-      emit('games:flame', { count: n, reason });
-      if (n === 0) emit('games:flamesOut', { reason });
-      return n;
-    },
-    el: () => node,
+  // Deprecated flames indicator purged for v5 canon; silent no-op stub preserved for API safety.
+  G.flames = {
+    count: 3,
+    shown: false,
+    show() { return 3; },
+    hide() {},
+    set() { return 3; },
+    out() { return 3; },
+    el: () => null,
   };
-  G.flames = flames;
-  let node = null;
-  function build() {
-    if (node && node.isConnected) return node;
-    const tools = doc.querySelector('#chat .ci-tools') || doc.querySelector('.chat-input .ci-tools');
-    if (!tools) return null;
-    node = el('span', { class: 'wwg-fl', 'aria-hidden': 'true' },
-      el('img', { class: 'wwg-fl-av', alt: '', src: G.myAvatar() }),
-      el('i', { class: 'wwg-f f1' }), el('i', { class: 'wwg-f f2' }), el('i', { class: 'wwg-f f3' }));
-    node.hidden = !flames.shown;
-    tools.append(node);
-    return node;
-  }
-  // 灭的顺序：右肩、左肩、最后头顶
-  function render(anim, was) {
-    if (!build()) return;
-    const n = flames.count;
-    const order = ['f3', 'f2', 'f1'];
-    node.title = '肩上三把火';
-    const av = node.querySelector('.wwg-fl-av'); const src = G.myAvatar(); if (av.getAttribute('src') !== src) av.src = src;
-    order.forEach((cls, i) => {
-      const f = node.querySelector('.' + cls);
-      const out = i < 3 - n;
-      const dying = anim && was != null && out && i === 3 - was;
-      f.classList.toggle('is-out', out && !dying);
-      if (dying) {
-        f.classList.add('is-dying');
-        setTimeout(() => { f.classList.remove('is-dying'); f.classList.add('is-out'); const s = el('i', { class: 'wwg-smoke' }); f.append(s); setTimeout(() => s.remove(), 1700); }, 700);
-      }
-    });
-  }
-  function wireFlames() {
-    if (!build()) { let tries = 0; const iv = setInterval(() => { if (build() || ++tries > 60) { clearInterval(iv); render(); } }, 500); return; }
-    render();
-    // 换头像以后跟着换
-    setInterval(() => { if (node && !node.hidden) { const av = node.querySelector('.wwg-fl-av'); const s = G.myAvatar(); if (av && av.getAttribute('src') !== s) av.src = s; } if (node && !node.isConnected) { node = null; build(); render(); } }, 4000);
-  }
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wireFlames); else wireFlames();
 })(window);

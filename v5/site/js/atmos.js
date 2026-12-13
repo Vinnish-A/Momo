@@ -26,7 +26,7 @@
   const SRC = (doc.currentScript && doc.currentScript.src) || new URL('js/atmos.js', root.location.href).href;
   const CREEP = new URL('../img/room/creep/', SRC).href, ROOM = new URL('../img/room/', SRC).href;
 
-  const CAP = { 1: 1, 2: 3, 3: 5, 4: 7 };                // 每段最多走到第几步
+  const CAP = { 1: 0, 2: 3, 3: 5, 4: 7 };                // Strict Act 1 Horror Gate: 0 room/curtain steps in Stage 1!
   const STATE = [0, 1, 2, 2, 2, 5, 5, 5, 5];              // 第几步用哪张房间图
   // 手机（播放器窄于 600 px）：所有变化都小得看不见，她挪得再多一点、窗户里那个头再重一点、背景里的人大一点往中间站
   const phone = () => { const p = doc.getElementById('player'); const w = p ? p.getBoundingClientRect().width : root.innerWidth; return w > 0 && w < 600; };
@@ -226,7 +226,7 @@
   // 导演那边正在演（拍子、梗和骂人的那一级、大拍子前后）：不动，等它演完
   const busy = () => { const d = D(); return !!(d && (d.beatOn || d.peakQuiet?.() || d.rungOn?.())) || performance.now() < seen.quietUntil; };
   function canAdvance() {
-    if (ended() || !J || busy()) return false;
+    if (!D()?.st?.beat5_completed || ended() || !J || busy()) return false;
     const cap = CAP[storyStage()] || 0;
     if (sv.step >= cap) return false;
     if (vclock() - sv.lastStep < T.gap) return false;
@@ -359,7 +359,7 @@
   }
   function figReady(now) {
     const d = D(), s = S();
-    if (!s || !J || !has(lightOf()) || ended() || WW.games?.running) return false;
+    if (!D()?.st?.beat5_completed || !s || !J || !has(lightOf()) || ended() || WW.games?.running) return false;
     if (!cleanSince || now - cleanSince < T.clean) return false;          // 你已经安安静静看了一会儿
     if (slotOut() > 0.1 || occCover(seen.occ) > 0.15) return false;
     if (busy() || (d && (d.herStaring || d.herAway || d.hold || d.calm))) return false;

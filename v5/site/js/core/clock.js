@@ -26,7 +26,7 @@
   function fmtDur(sec) {
     sec = Math.max(0, Math.floor(sec));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    return (h ? h + ':' + pad(m) : m) + ':' + pad(s);
+    return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
   }
   WW.clock = { DAY, today, dayNumber, dayDate, daysAgoDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
     // 这一场开播时间：进站时刻 − 1:47:12。存下来，刷新不变。

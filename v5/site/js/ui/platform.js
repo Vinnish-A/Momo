@@ -171,24 +171,51 @@
   ui.dm = {
     show(from, text, o = {}) {
       const id = 'dm' + (++dmSeq);
-      const card = el('div', { class: 'dm-card', role: 'status', 'data-id': id });
+      const card = el('div', { class: 'dm-card' + (o.img ? ' has-img' : '') + (o.reply ? ' has-reply' : ''), role: 'status', 'data-id': id, 'data-from': from });
       const x = el('button', { class: 'dm-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
+      const txBox = el('div', { class: 'dm-tx' }, el('b', { text: from }), el('p', { text: text || '' }));
+      if (o.img) {
+        const pic = el('img', { class: 'dm-snap', src: o.img, alt: '' });
+        txBox.append(pic);
+      }
       card.append(
         el('div', { class: 'dm-h' }, el('span', { class: 'dm-app', html: icon('mail') + esc(t('dmHead')) }), el('span', { class: 'dm-when', text: t('dmNow') }), x),
-        el('div', { class: 'dm-m' }, el('img', { src: _.avatarUrl(o.avatar || (from === t('host') ? 'her' : null), from), alt: '' }),
-          el('div', { class: 'dm-tx' }, el('b', { text: from }), el('p', { text }))));
+        el('div', { class: 'dm-m' }, el('img', { src: _.avatarUrl(o.avatar || (from === t('host') ? 'her' : null), from), alt: '' }), txBox));
+      let timer = 0;
+      if (o.reply !== false && (o.reply || typeof o.onReply === 'function')) {
+        const inp = el('input', { class: 'dm-inp', type: 'text', maxlength: '40', placeholder: o.replyPh || ('回复 ' + from + '…') });
+        const btn = el('button', { class: 'dm-send', type: 'button', text: '发送' });
+        const form = el('form', { class: 'dm-reply' }, inp, btn);
+        form.addEventListener('click', (e) => e.stopPropagation());
+        inp.addEventListener('focus', () => { if (timer) clearTimeout(timer); });
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const val = (inp.value || '').trim();
+          if (!val) return;
+          inp.value = '';
+          const echo = el('p', { class: 'dm-me', text: '我：' + val });
+          txBox.append(echo);
+          emit('ui:dm:reply', { id, to: from, text: val });
+          try { if (typeof o.onReply === 'function') o.onReply(val); } catch (err) { /* ignore */ }
+          clearTimeout(timer);
+          timer = setTimeout(() => close('replied'), 3600);
+        });
+        card.append(form);
+      }
       dmBox.prepend(card);
       while (dmBox.children.length > 4) dmBox.lastElementChild.remove();
       let gone = false;
       const close = (why) => {
         if (gone) return; gone = true;
+        clearTimeout(timer);
         card.classList.add('is-out');
         setTimeout(() => card.remove(), 320);
         emit('ui:dm', { id, from, text, action: why });
       };
       x.addEventListener('click', (e) => { e.stopPropagation(); close('close'); });
-      card.addEventListener('click', () => close('click'));
-      setTimeout(() => close('timeout'), o.ms || 6000);
+      card.addEventListener('click', () => { if (!o.reply) close('click'); });
+      timer = setTimeout(() => close('timeout'), o.ms || (o.img ? 11000 : o.reply ? 14000 : 6000));
       emit('ui:dm', { id, from, text, action: 'show' });
       return id;
     },

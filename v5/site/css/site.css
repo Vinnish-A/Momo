@@ -1874,3 +1874,178 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
   .lbn-body { padding: 12px 14px 16px; }
   .lbn-t th:nth-child(2), .lbn-t td:nth-child(2) { display: none; }
 }
+
+/* ==================== v5 Cross-Screen 1990s Old Ballpoint Pen, DM Snapshot & Day 0 Portal ==================== */
+.cross-pen {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 220px;
+  height: 32px;
+  z-index: 9650;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+  filter: drop-shadow(0 5px 7px rgba(12, 10, 8, 0.42)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  transition: filter 0.16s ease;
+}
+.cross-pen[hidden] { display: none !important; }
+.cross-pen:hover {
+  filter: drop-shadow(0 7px 11px rgba(18, 14, 8, 0.52)) drop-shadow(0 0 8px rgba(245, 206, 86, 0.35));
+}
+.cross-pen.is-dragging {
+  cursor: grabbing;
+  filter: drop-shadow(0 14px 18px rgba(10, 8, 6, 0.52)) drop-shadow(0 0 12px rgba(246, 206, 84, 0.42));
+}
+.cross-pen.is-over-catch .cp-svg {
+  transform: scale(1.04);
+}
+.cross-pen.is-over-portal {
+  filter: drop-shadow(0 10px 18px rgba(235, 174, 52, 0.78)) drop-shadow(0 0 18px rgba(255, 218, 118, 0.85));
+}
+.cross-pen .cp-body, .cross-pen .cp-svg {
+  display: block;
+  width: 220px;
+  height: 32px;
+  pointer-events: none;
+  transition: transform 0.14s ease;
+}
+
+.cp-catch-aura {
+  position: fixed;
+  z-index: 9580;
+  pointer-events: none;
+  border-radius: 999px;
+  border: 1.5px dashed rgba(245, 206, 98, 0.36);
+  background: radial-gradient(ellipse at center, rgba(248, 214, 118, 0.14) 0%, rgba(248, 214, 118, 0) 72%);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.cp-catch-aura[hidden] { display: none !important; }
+.cp-catch-aura.is-hit {
+  border-color: rgba(252, 218, 112, 0.82);
+  background: radial-gradient(ellipse at center, rgba(252, 218, 112, 0.28) 0%, rgba(252, 218, 112, 0) 74%);
+  transform: scale(1.03);
+}
+
+/* Ib-style Day 0 VOD Portal Glow (`ib_portal_glow`) */
+@keyframes ibPortalPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(236, 184, 68, 0.88), 0 0 22px rgba(232, 168, 48, 0.62), inset 0 0 18px rgba(246, 204, 96, 0.34);
+    transform: translateY(-2px);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 220, 122, 0.98), 0 0 34px rgba(245, 182, 56, 0.88), inset 0 0 26px rgba(255, 220, 120, 0.52);
+    transform: translateY(-3px);
+  }
+}
+.vod-card.ib_portal_glow {
+  position: relative;
+  z-index: 30;
+  border-radius: 10px;
+  animation: ibPortalPulse 1.6s ease-in-out infinite;
+  outline: none;
+}
+.vod-card.ib_portal_glow .vod-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 214, 102, 0.22), rgba(20, 14, 8, 0.45));
+  pointer-events: none;
+}
+.ib-portal-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(18, 14, 10, 0.88);
+  border: 1px solid rgba(245, 198, 86, 0.85);
+  color: #fbe39e;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+html.ib-portal-entering body {
+  transition: opacity 0.3s ease, filter 0.3s ease;
+  opacity: 0;
+  filter: brightness(0.2) sepia(0.4);
+}
+
+/* 27 DM Live Desync Snapshot & Inline DM Reply */
+.dm-card.has-img, .dm-card.has-reply {
+  max-width: 340px;
+}
+.dm-snap {
+  display: block;
+  width: 100%;
+  max-width: 268px;
+  margin-top: 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(60, 72, 88, 0.25);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+.dm-me {
+  margin-top: 5px !important;
+  font-size: 12px !important;
+  color: #4b6580 !important;
+}
+.dm-reply {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px 10px;
+  border-top: 1px solid rgba(140, 152, 168, 0.16);
+}
+.dm-inp {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(130, 144, 160, 0.35);
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f2329;
+  font-size: 12.5px;
+}
+.dm-send {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 0;
+  background: #3c6e91;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Ending B eternal typing bar & Ending A/B subtle states */
+.momo-eternal-typing {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(18, 21, 27, 0.86);
+  border: 1px solid rgba(180, 194, 212, 0.22);
+  color: rgba(232, 236, 242, 0.88);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  animation: momoTypingPulse 2.4s ease-in-out infinite;
+}
+@keyframes momoTypingPulse {
+  0%, 100% { opacity: 0.52; }
+  50% { opacity: 0.96; }
+}
+.chat-input input.is-tug-war {
+  border-color: #9e3b3b !important;
+  box-shadow: 0 0 0 2px rgba(158, 59, 59, 0.18) !important;
+}

@@ -154,3 +154,8 @@
 - 平台吉祥物小自习君（`img/mascot/<normal|watch|collage|back|offline>.png`）：原创，手写 SVG 再转 PNG（`mascot_draw.py`），五个状态轮廓完全对齐。`collage` 状态脸上那块剪下来的眼睛是图像模型生成的照片（`mascot_collage.py`）。`*_ghost.png` 是代码做的鬼影帧（`mascot_ghost.py`）。
 - 丢手绢的背景（`img/games/hanky_room.jpg`，竖屏用 `hanky_room_p.jpg`）：图像模型（gpt-image-2.6）生成的夜里空教室，课桌推到墙边、地上一个粉笔画的圈、只有走廊的一点光，没有人、没有字。网页里再压暗、加颗粒和一圈暗角，圈、头像、走圈的小孩剪影、蜡烛和手绢都是代码画的（`js/games/hanky.js`），原创。
 - 「自习室 1000 天」纪念图（`img/mascot/anniv.jpg`、`anniv_ghost.jpg`）：图像模型以小自习君为参考生成一排玩偶装（都是原创造型，没有参考任何现成作品的角色），再用代码做成褪色、颗粒、色边的老录像截图；鬼影版是同一张图的同一个布局，末尾那个长发剪影也是生成的（`mascot_anniv_api.py`、`mascot_anniv.py`）。
+
+
+## v5 Five-Act Real PBR & Recorded Foley Upgrade (2026-12)
+
+See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textures (`green_metal_rust`, `rusty_painted_metal`, `rusty_metal_04`, `rusty_metal`) and Freesound real recorded metal mailbox, brass key, concrete footstep, ballpoint pen roll, finger desk-tapping, paper tearing, linen rustle, and fluorescent ballast audio attributions.

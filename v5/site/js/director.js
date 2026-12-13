@@ -49,6 +49,7 @@
     voiceHeard: false, devtools: false, pauseStare: false, looks: 0, insults: 0,
     follow: false, unfollowed: false, gifts: 0, safety: false, lastLeave: 0, awayLines: [],
     lastSeenDay: 0, revisitShown: 0, watched: 0,
+    beat5_completed: false, penCaughtAct1: false, cheeseAlive: false, agreedActors: [], convictionMargin: {}, exitedActors: [],
   });
   let st = DEF();
   function load() {
@@ -271,6 +272,7 @@
     try { WW.board?.forget?.(); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)：清除记录 = 榜上也不留
     // 用户：清除必须是完全重来（被踢的次数也清）。先锁住存储，免得内存里的进度在页面走的时候又写回去；
     // 再带 ?fresh=1 打开，新页面在任何模块加载之前再抹一遍（store.js）
+    try { WW.crossPen?.resetAll?.(); WW.runState?.reset?.(); } catch (e) { /* ignore */ }
     try { WW.store.lock?.(); WW.store.clear(); WW.store.wipeAll?.(); } catch (e) { /* ignore */ }
     try { for (const k of Object.keys(localStorage)) if (/^(ww|WW)/.test(k)) localStorage.removeItem(k); } catch (e) { /* ignore */ }
     try { for (const k of Object.keys(sessionStorage)) if (/^(ww|WW)/.test(k)) sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
@@ -405,7 +407,9 @@
       chain(2, [
         { ms: 5000, key: 'game:muto', fn: () => playWhenWatching('muto', null, { popup: true }) },
         { breathe: [22000, 56000] },
+        { ms: 2200, key: 'neckSnap', fn: () => untilWatching(neckSnapBeat) },
         { ms: 3000, key: 'ad', fn: adNear },
+        { ms: 4500, key: 'dm27Desync', fn: () => untilWatching(dm27DesyncBeat) },
         { ms: 4000, key: 'prec:hi', fn: precedentHello },
         { ms: 7000, key: 'plant:小满', fn: () => plant('小满') },
         { ms: 9000, key: 'prec', fn: () => untilWatching(precedentBeat) },
@@ -459,7 +463,8 @@
           : playWhenWatching('diff', G.diff_pre, { look: true })) },
         // 笔仙收尾那一下：她看向你肩膀后面，静默 9 秒（不响的大点）
         { ms: 2500, key: 'lookPast', fn: () => untilWatching(() => peak(lookPastBeat, { pre: 3000, post: 8000, key: 'lookPast', music: 'cut' })) },
-        { breathe: [19000, 49000] },
+        { ms: 4500, key: '芝士焗饭:last', fn: () => untilWatching(cheeseLeave) },
+        { breathe: [12000, 32000] },
         { ms: 3000, fn: () => enter(4) },
       ]);
     },
@@ -967,8 +972,9 @@
     if (resume && st.said.chicken) { at(3000, () => enter(2)); return; }
     chain(1, [
       { ms: resume ? 2500 : 7000, key: 'pat', fn: patBeat },
-      { ms: 14000, key: 'askStudy', fn: askStudy },
-      { ms: 9000, key: 'handTip', fn: () => { if (!chat().silent.has('芝士焗饭')) say('芝士焗饭', D.data.beats?.hand_tip || '新来的可以切手部机位看她写题w'); } },
+      { ms: 9000, key: 'askStudy', fn: askStudy },
+      { ms: 7000, key: 'penDrop', fn: () => untilWatching(penDropBeat) },
+      { ms: 7000, key: 'handTip', fn: () => { if (!chat().silent.has('芝士焗饭')) say('芝士焗饭', D.data.beats?.hand_tip || '新来的可以切手部机位看她写题w'); } },
       { ms: 18000, key: 'askPlace', fn: askPlace },
       { breathe: [26000, 63000] },
       // 卡住：小异常（R6），只有芝士焗饭一句「卡了？」，不停弹幕、不停音乐
@@ -999,7 +1005,121 @@
     sysLine(fillX(D.data.beats?.pat || '雾雾 拍了拍 {name}'), 'pat');
     if (audio()?.pat) audio().pat({ close: false }); else audio()?.sfx?.('pat');
   }
-  // 第一个异常：身体卡住，眼睛还在跟着你的鼠标；半秒黑帧；火苗出现（没人解释）
+  // ---------- Act 1 Beat 5: Cross-Screen Pen Drop, Drag-to-Catch & 1-by-1 Pickup / 10s Blackout ----------
+  function matchHandActionRequest(text) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    if (/喝水|喝口|喝茶|喝可可|喝热可可|端杯子/.test(t)) return 'sip';
+    if (/继续写|写题|做题|写字|算题|学习|好好写/.test(t)) return 'write_fast';
+    if (/比心|小心心|爱心/.test(t)) return 'finger_heart';
+    if (/伸懒腰|懒腰|活动一下|放松/.test(t)) return 'stretch';
+    if (/挥手|招手|打个招呼/.test(t)) return 'wave_small';
+    if (/翻页|下一页/.test(t)) return 'page_turn';
+    if (/揉眼|揉揉眼/.test(t)) return 'rub_eyes';
+    return null;
+  }
+  const PROVOKE_DROP_RX = /(再掉|弄掉|推倒|碰翻|打翻|摔).*(笔|笔筒)|(笔|笔筒).*(再掉|掉一下|弄掉|推倒|碰翻)/;
+
+  async function penDropBeat(preClip = null) {
+    if (st.said.penDrop || D._penDropRunning) return;
+    D._penDropRunning = true;
+    st.said.penDrop = true; save();
+    const S = stage(), C = chat(), U = ui();
+    try {
+      if (preClip && S?.play) {
+        await Promise.race([S.play(preClip, { now: true, force: true }), sleep(4800)]);
+      }
+      // Settles back and accidentally bumps over the entire pen holder!
+      let resolveCatch = null;
+      const caughtP = new Promise((r) => { resolveCatch = r; });
+      WW.crossPen?.configure?.({
+        mode: 'act1',
+        allowPortal: false,
+        onCatch: () => { if (resolveCatch) resolveCatch('caught'); },
+      });
+      if (S?.play) {
+        await Promise.race([
+          S.play('act1_return_knock_holder_spill', { now: true, force: true }),
+          new Promise((r) => _st(r, 22000)),
+        ]);
+      }
+      if (WW.crossPen && !WW.crossPen.active) {
+        S?.penHolder?.setHeroOffscreen?.(true);
+        WW.crossPen.spawn({ mode: 'act1', allowPortal: false });
+      }
+      if (!C.silent.has('芝士焗饭')) say('芝士焗饭', '笔筒翻了 掉到最底下了w');
+      await C.herType('呀 圆珠笔滚下去了', { raw: true, force: true });
+      S?.play?.('hold_hands_out_wait_and_catch', { now: true, force: true, ms: 12500 });
+      await sleep(700);
+      await C.herType('能帮我递一下嘛', { raw: true, force: true, glance: false });
+
+      const timeoutMs = D.penDropTimeoutMs || 10000;
+      const outcome = await Promise.race([
+        caughtP,
+        sleep(timeoutMs).then(() => 'timeout'),
+      ]);
+      WW.crossPen?.configure?.({ onCatch: null });
+
+      if (outcome === 'caught') {
+        st.penCaughtAct1 = true;
+        const pickP = S?.play?.('upright_holder_pick_one_by_one', { now: true, force: true }) || sleep(9600);
+        await sleep(1400);
+        await C.herType('接住啦 谢谢你呀', { raw: true, force: true, glance: false });
+        if (!C.silent.has('芝士焗饭')) C.later(1100, () => say('芝士焗饭', '居然真递回去了ww'));
+        await Promise.race([pickP, sleep(9800)]);
+      } else {
+        st.penCaughtAct1 = false;
+        // Branch B: 2.4s smile fade to flat gaze -> 6s dead-silent blackout -> pens neatly upright & writing 17
+        await Promise.race([S?.play?.('uncaught_pen_fade_to_blackout', { now: true, force: true }) || sleep(2600), sleep(2800)]);
+        const tk = hushOn();
+        U.blackout?.(true);
+        WW.crossPen?.hide?.();
+        S?.penHolder?.reset?.();
+        S?.play?.('write', { now: true, force: true });
+        await new Promise((r) => _st(r, Math.round(6000 * DEVK)));
+        U.blackout?.(false);
+        hushOff(tk);
+        if (!C.silent.has('27')) C.later(1600, () => say('27', '。'));
+      }
+      st.beat5_completed = true;
+      WW.runState?.patch?.({ beat5_completed: true, penCaughtAct1: !!st.penCaughtAct1 });
+      save();
+      bus().emit('story:beat5_completed', { caught: !!st.penCaughtAct1 });
+    } finally {
+      D._penDropRunning = false;
+    }
+  }
+
+  // ---------- Act 2 Beat 1 & Beat 3: Neck Snap While Writing + 27 Live Desync Snapshot ----------
+  async function neckSnapBeat() {
+    if (st.said.neckSnap) return;
+    st.said.neckSnap = true; save();
+    const S = stage(), C = chat();
+    await Promise.race([S?.play?.('neck_snap_hand_keeps_writing', { now: true, force: true }) || sleep(2200), sleep(2500)]);
+    if (!C.silent.has('芝士焗饭')) C.later(1200, () => say('芝士焗饭', '刚才她脖子是不是歪了一下?'));
+    if (!C.silent.has('夜航')) C.later(2900, () => say('夜航', '嗯'));
+  }
+
+  async function dm27DesyncBeat() {
+    if (st.said.dm27Desync) return;
+    st.said.dm27Desync = true; save();
+    const S = stage(), U = ui();
+    // Ensure live stage is bowed writing while snapshot captures same-lighting mug-hold camera stare!
+    S?.play?.('write', { now: true, force: true });
+    await sleep(300);
+    let snap = null;
+    try { snap = S?.desyncSnapshot?.({ width: 480, height: 270 }); } catch (e) { snap = null; }
+    U.dm?.show?.('27', '你那边她也在低头写字吗', {
+      img: snap || undefined,
+      ms: 12500,
+      reply: true,
+      onReply: () => { setTimeout(() => U.dm?.show?.('27', '。', { ms: 5500 }), 900); },
+    });
+    await sleep(3800);
+    U.dm?.show?.('27', '。', { ms: 5500 });
+  }
+
+  // 第一个异常：身体卡住，眼睛还在跟着你的鼠标；半秒黑帧
   async function freezeBeat() {
     if (st.said.freeze) return; st.said.freeze = true; save();
     const S = stage(), L = ui().live;
@@ -1013,8 +1133,7 @@
     if (!WW.safeMode) { const tk = hushOn(); await blackFrame(700); hushOff(tk); } else { S?.glitch?.('hiccup', 700); audio()?.glitch?.('hiccup', 700); }
     // 黑屏是一面镜子（§4 伏笔①）：只有你真看见了那一下黑，才有人提
     const t = seen0 && playerSeen() ? sayLines(D.data.beats?.freeze_after || [], [2600, 3600]) : 1200;
-    // 火苗出来，没人解释；27 过一会儿打一个句号
-    at(t + 900, async () => { const G = await ensureGames(); G?.flames?.show?.(); audio()?.sfx?.('flame'); chat().later(rand(2400, 3400), () => say('27', '。')); });
+    at(t + 900, () => { chat().later(rand(2400, 3400), () => say('27', '。')); });
   }
   // 直播画面黑半秒（只盖播放器，不盖页面）
   // 黑帧 = 数字零（fx.hush 只恢复自己切的；没有 fx 就直接切 Audio，-1 表示要自己恢复）
@@ -1723,7 +1842,96 @@
   }
   // 等这一句说完（最多 cap 毫秒）；没有声音就按打字的节奏停一下
   const callEnd = (h, cap) => (h ? Promise.race([h.ended || sleep((h.dur || 3) * 1000), sleep(cap)]) : sleep(Math.min(cap, 2500)));
+  // Act 3 Beat 3: Zero-TTS Cheese Stairwell DM + 2-Tier Finger Desk Tapping + Corridor Iron-Door Knock Sync & Public-Chat Rescue
   async function cheeseLeave() {
+    const C = chat(), U = ui(), S = stage(), A = audio(), u = '芝士焗饭';
+    if (C.silent.has(u) || D._cheeseBeatDone) return;
+    D._cheeseBeatDone = true;
+    // Notice: drops 'w' immediately once uneasy in the dark corridor!
+    say(u, '外卖放楼下宿管那了 我下去拿一趟w');
+    await sleep(rand(2800, 3800));
+    say(u, '楼道声控灯怎么又坏了');
+    const chatWas = C.chatterOn; C.chatterOn = false;
+    await sleep(rand(2200, 3000));
+
+    let rescued = false, rescueClip = null, resolveWindow = null;
+    const windowP = new Promise((r) => { resolveWindow = r; });
+
+    const onDmReply = (val) => {
+      if (rescued) return;
+      // Typing 别开门 in DM alone does NOT stop Momo's tapping!
+      setTimeout(() => {
+        if (!rescued) U.dm?.show?.(u, /别开|不要开|快跑|回/.test(val) ? '我没碰门把手 可铁门自己在响...' : '声音是从走廊那头传过来的 跟她敲桌子一个节奏...', { ms: 7500, reply: true, onReply: onDmReply });
+      }, 650);
+    };
+
+    D.cheeseRescueWindow = {
+      active: true,
+      rescue(clipName = 'sip') {
+        if (!this.active || rescued) return false;
+        this.active = false;
+        rescued = true;
+        rescueClip = clipName;
+        // Immediate <= 0.12s motion interrupt + exact same-frame knock audio cut!
+        S?.interruptTap?.(clipName);
+        if (resolveWindow) resolveWindow('rescued');
+        return true;
+      },
+    };
+
+    // Start Tier 1 (1.1 Hz) desk finger tapping + corridor iron-door knock sync!
+    S?.setTapTier?.(1);
+    S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 26000, tier2At: 6.8 });
+
+    U.dm?.show?.(u, '不对 怎么走了两层还是四楼...', { ms: 9000, reply: true, onReply: onDmReply });
+    await sleep(3200);
+    if (!rescued) {
+      U.dm?.show?.(u, '走廊尽头有人在敲铁门 声音跟直播间里一模一样?', { ms: 10000, reply: true, onReply: onDmReply });
+      if (!C.silent.has('27')) C.later(1100, () => delSay('27', '别回私信 在公屏让她换个动作', 2200));
+    }
+
+    // Escalate to Tier 2 (2.8 Hz) if not yet rescued!
+    const early = await Promise.race([windowP, sleep(3600).then(() => 'tier2')]);
+    if (early === 'tier2' && !rescued) {
+      S?.setTapTier?.(2);
+      U.dm?.show?.(u, '就在门外 敲得好急 我要不要开门看一眼?', { ms: 11000, reply: true, onReply: onDmReply });
+      await Promise.race([windowP, sleep(11000).then(() => 'timeout')]);
+    }
+
+    if (D.cheeseRescueWindow) D.cheeseRescueWindow.active = false;
+    D.cheeseRescueWindow = null;
+    C.chatterOn = chatWas;
+
+    if (rescued) {
+      st.cheeseAlive = true;
+      delete st.said['芝士焗饭:last'];
+      WW.runState?.patch?.({ cheeseAlive: true });
+      save();
+      bus().emit('story:cheeseRescued', { clip: rescueClip });
+      await sleep(1100);
+      U.dm?.show?.(u, '停了...门外一下没声了 我冲回宿舍锁好门了', { ms: 7500 });
+      await sleep(1400);
+      C.silent.delete(u);
+      mustSay(u, '刚刚楼道里吓死我了 还好停了...');
+      if (rescueClip !== 'nailoong_belly_laugh') {
+        await C.herType(rescueClip === 'sip' ? '嗯 喝口水歇一下呀' : '好呀 听你的', { raw: true, force: true });
+      }
+      return;
+    }
+
+    // Failed rescue: heavy iron door pound, Cheese taken offline
+    st.cheeseAlive = false;
+    WW.runState?.patch?.({ cheeseAlive: false });
+    save();
+    S?.interruptTap?.('write');
+    A?.sfx?.('pound_heavy', { gain: 1 });
+    U.dm?.show?.(u, '门开了', { ms: 4200 });
+    await sleep(2200);
+    goneQuiet(u);
+    dolls(4);
+    A?.music?.distort?.('stutter', { len: 0.62, n: 5 });
+  }
+  async function _legacyCheeseLeaveUnused() {
     const C = chat(), A = audio(), u = '芝士焗饭'; if (C.silent.has(u)) return;
     const B = D.data.beats?.cheese_leave || {};
     const L = Array.isArray(B) ? { start: B[0], bye: B[2] } : B;
@@ -2181,12 +2389,16 @@
   async function waterGo() {
     const C = chat(), S = stage(), U = ui(), A = audio(), W = D.data.beats?.water || {};
     try { A?.mechPrepare?.(mechText()); } catch (e) { /* ignore */ }   // 待会儿念的那句先让声音服务准备好
-    await C.herType(W.go || '我去倒杯水可可早凉了', { raw: true });
+    await C.herType(W.go || '我去倒杯水 可可早凉了', { raw: true });
     await sleep(1000);
-    A?.pen?.(false);
     A?.steps?.({ from: 'room' });
     await (S?.hideHer?.(true, { ms: 1800 }) || sleep(1800));
     D.herAway = true;
+    // Empty chair anomaly: chair is visibly empty, yet pen scratching stays audible right near her desk mic & curtain subtly presses!
+    A?.pen?.(true);
+    try { S?.curtain?.(0.74); } catch (e) { /* ignore */ }
+    U.chat?.setInput?.({ placeholder: '趁她不在 跟还在的人约一句暗号（比如：等下我说救我 你们就下线）' });
+    if (!C.silent.has('小满')) C.later(1600, () => mustSay('小满', '椅子空了 怎么还有写字的声音？'));
     await sleep(1800);
     S?.lights?.('out', 90); A?.glitch?.('hiccup', 140);
     irMode(true);
@@ -2301,6 +2513,8 @@
         else { for (let k = 0; k < 600 && !watching(); k++) await sleep(250); }
       }
       D.herAway = false;
+      try { S?.curtain?.(0); } catch (e) { /* ignore */ }
+      U.chat?.setInput?.({ placeholder: '说点什么吧' });
       if (climbed) await sleep(5200);                          // 爬上来就已经看着你：再看五秒
       else if (S?.snapStare) await Promise.race([S.snapStare(9000), sleep(10000)]);
       else { await cutTo('camera', { hold: 9100 }); stare(2, 9000); await sleep(9000); }
@@ -2507,13 +2721,12 @@
   // 回放列表：第0001天从一开始就「仅主播可见」；第三段起顶上多出一张没有封面、一直在加载的「第1031天 · ……」
   function vodGuard() {
     const V = ui().vods; if (!V) return;
-    if (!st.said.day1Open && !st.ended && V.get?.('d0001')) V.update?.('d0001', { badge: D.data.beats?.day1?.lock || '仅主播可见' });
+    if (V.get?.('d0001')) V.update?.('d0001', { badge: undefined });
     if (V._wwGuard) return; V._wwGuard = true;
     const prev = V.onOpen;
     V.onOpen = (v) => {
       if (v && v.id === 'ch1031') { ui().toast?.(D.data.beats?.chapter?.click || '视频处理中，请稍后再看'); return; }
       if (v && v.id === 'today') { todayOpenFail(v); return; }
-      if (v && v.id === 'd0001' && !st.said.day1Open && !st.ended) { ui().toast?.(D.data.beats?.day1?.click || '该回放仅主播可见'); return; }
       if (typeof prev === 'function') prev(v); else ui().vodPlayer?.open?.(v);
     };
   }
@@ -2531,7 +2744,7 @@
   D.chapterName = () => { const V = ui().vods; if (!V?.get?.('ch1031')) chapterCard(); V?.update?.('ch1031', { title: fillX(D.data.beats?.chapter?.named || '【切片】第{day}天 · {name}') }); };
   // 第三段：一缕长发出现在你屏幕的最上层，跟着鼠标轻轻晃；你去拨它，它晃开又回来，拿不掉；过一会儿自己没了。同一帧她麦里漏出一点喉音
   function hairStrand() {
-    if (st.said.hairDone) return Promise.resolve(); st.said.hairDone = true; save();
+    if (!st.beat5_completed || st.said.hairDone) return Promise.resolve(); st.said.hairDone = true; save();
     const S = stage();
     if (S?.hairStrand) {
       try {
@@ -3212,6 +3425,67 @@
     ].join('|'), 'i'),
   };
 
+  // ---------- Act 4 Regular Agreements (`agreedActors`, `convictionMargin`) & Premature `救我` ----------
+  function ensureAct4Trust() {
+    st.agreedActors = Array.isArray(st.agreedActors) ? st.agreedActors : [];
+    st.convictionMargin = (st.convictionMargin && typeof st.convictionMargin === 'object') ? st.convictionMargin : {};
+    if (st.convictionMargin['27'] == null) st.convictionMargin['27'] = 0.99;
+    if (st.convictionMargin['小满'] == null) st.convictionMargin['小满'] = 0.78;
+    if (st.convictionMargin['芝士焗饭'] == null) st.convictionMargin['芝士焗饭'] = st.cheeseAlive ? 0.62 : 0;
+    if (st.convictionMargin['夜航'] == null) st.convictionMargin['夜航'] = 0.42;
+  }
+
+  function tryAct4Gambit(text) {
+    if (st.stage < 4 || st.ended || WW.climax?.running) return false;
+    const t = String(text || '').trim();
+    if (!t) return false;
+    ensureAct4Trust();
+    const C = chat();
+
+    // Concrete evidence boosts skeptical regulars' convictionMargin (above 0.55 cowardice threshold!)
+    if (/第0天|04:|03:|05:|06:|412|655|868|空椅子|笔还在写|没停|筒子楼/.test(t)) {
+      st.convictionMargin['夜航'] = Math.min(0.95, (st.convictionMargin['夜航'] || 0.42) + 0.35);
+      if (st.cheeseAlive) st.convictionMargin['芝士焗饭'] = Math.min(0.95, (st.convictionMargin['芝士焗饭'] || 0.62) + 0.25);
+      st.convictionMargin['小满'] = Math.min(0.98, (st.convictionMargin['小满'] || 0.78) + 0.15);
+      WW.runState?.patch?.({ convictionMargin: st.convictionMargin });
+      save();
+    }
+
+    // Premature bare `救我` while Momo is sitting right in front of the camera in Act 4!
+    if (/^救我[!！。.\s]*$/.test(t) && !D.herAway) {
+      stage()?.gaze?.('camera', { hold: 3800, blink: false });
+      for (const k of ['小满', '芝士焗饭', '夜航']) {
+        if (st.convictionMargin[k] != null) st.convictionMargin[k] = Math.max(0.25, st.convictionMargin[k] - 0.14);
+      }
+      WW.runState?.patch?.({ convictionMargin: st.convictionMargin });
+      save();
+      if (!C.silent.has('小满') || D.herAway) C.later(900, () => mustSay('小满', '现在别喊 她正盯着呢？'));
+      return true;
+    }
+
+    // Proposing the escape / `救我` signal pact (especially during empty-chair blindspot or Act 4)
+    if (/救我|暗号|信号|一起走|一起退|下线|关网页|退出|别留在这|快跑|帮我逃/.test(t)) {
+      const addAgreed = (who, baseMin) => {
+        if (!st.agreedActors.includes(who)) st.agreedActors.push(who);
+        st.convictionMargin[who] = Math.max(st.convictionMargin[who] || 0, baseMin);
+      };
+      addAgreed('小满', 0.78);
+      C.later(750, () => mustSay('小满', '好 等下你发救我就一起退'));
+      if (st.cheeseAlive) {
+        addAgreed('芝士焗饭', 0.68);
+        C.later(1550, () => mustSay('芝士焗饭', '行 刚才楼道你救过我 等你信号'));
+      }
+      addAgreed('夜航', D.herAway ? 0.64 : 0.44);
+      C.later(2350, () => mustSay('夜航', '嗯 听你信号'));
+      if (!st.said['27:muted']) { addAgreed('27', 0.99); C.later(3100, () => mustSay('27', '第0天 看时长')); }
+      WW.runState?.patch?.({ agreedActors: st.agreedActors.slice(), convictionMargin: Object.assign({}, st.convictionMargin) });
+      save();
+      bus().emit('story:act4Agreed', { agreedActors: st.agreedActors.slice(), convictionMargin: Object.assign({}, st.convictionMargin) });
+      return true;
+    }
+    return false;
+  }
+
   function onSaid(p = {}) {
     const { id, text, rec } = p;
     const first = !st.firstMsg;
@@ -3223,6 +3497,28 @@
     WW.style?.analyze?.(text);
     D.lastActivity = now();
     if (WW.climax?.running) return;
+    // Act 3 Beat 3 Public-Chat Rescue: ANY hand-occupying action request or meme belly-laugh in public chat interrupts tap_fingers_desk_2tier in <= 0.12s!
+    if (D.cheeseRescueWindow?.active) {
+      const handAct = matchHandActionRequest(text);
+      const memeHit = WW.memes?.match?.(text) || (RX.memeTalk.test(text) ? { id: 'meme' } : null);
+      if (handAct || memeHit) {
+        D.cheeseRescueWindow.rescue(handAct || 'nailoong_belly_laugh');
+        return;
+      }
+    }
+    // Act 1 Beat 4 -> Beat 5: Player's first requested action after zaima immediately triggers Beat 5 pen-holder spill on return!
+    if (st.stage === 1 && st.said.zaima && !st.said.penDrop && !D._penDropRunning) {
+      const act1Clip = matchHandActionRequest(text);
+      if (act1Clip) { penDropBeat(act1Clip); return; }
+    }
+    // Post-Beat-5 Provoke Refusal: player asks her to drop the pen / tip the pen holder again
+    if (st.beat5_completed && PROVOKE_DROP_RX.test(text) && st.stage < 5) {
+      stage()?.play?.('provoke_fake_drop_pen_refuse', { now: true, force: true });
+      setTimeout(() => chat().herType('才不掉呢 刚刚是不小心的呀', { raw: true, force: true }), 900);
+      return;
+    }
+    // Act 4 Empty-Chair / Regular `救我` Gambit & Agreement tracking
+    if (tryAct4Gambit(text)) return;
     // 戏言成谶（xiyan.js，v5-lore §8）：路人刚刷了梗，你@他提醒、或者跟着刷（+1 / 我也 / 同一句），那边自己接
     if (WW.xiyan?.onSaid?.(p)) return;
     // 游戏里说「不玩了」：游戏自己接（st.quitTries / games:quitTry），这里不再回一遍
@@ -3233,6 +3529,12 @@
     // （用户 2026-12-09：「一直刷原神…就让我退散」「一开始说烂梗，主播就立刻回复我了，这明显不对」「他是要把人吓倒并且把人踢出去的」）
     if (st.stage < 5 && !st.ended && !(rec && rec.to && rec.to !== '雾雾') && !rec?.option && !answerOf(text)) {
       const mh = WW.memes?.match?.(text) || null;
+      if ((mh || RX.memeTalk.test(text)) && !st.beat5_completed) {
+        stage()?.play?.('nailoong_belly_laugh', { now: true, force: true });
+        setTimeout(() => chat().herType('别发搞笑表情包啦 我题都要写歪了呀', { raw: true, force: true }), 1100);
+        if (st.stage === 1 && st.said.zaima && !st.said.penDrop && !D._penDropRunning) setTimeout(() => penDropBeat(), 3400);
+        return;
+      }
       if (mh || RX.memeTalk.test(text)) {   // 引战类（原神）也算：用户要的是一样往上走、吓人、踢出去
         D.lastMeme = mh;
         const fire = () => memeRound(id, text, mh);
@@ -3575,7 +3877,7 @@
   const creepFar = () => (+stage()?.creep || 0) > 0.45;
   function peekOk() {
     const S = stage();
-    return !!S && !D.returnedOn && !st.s5 && !st.ended && !D.herStaring && !D.herAway && !S.herHidden && !D.peakOn && !D.rungOn() && !creepFar() && !gameBusy();
+    return !!S && !!st.beat5_completed && !D.returnedOn && !st.s5 && !st.ended && !D.herStaring && !D.herAway && !S.herHidden && !D.peakOn && !D.rungOn() && !creepFar() && !gameBusy();
   }
   // ---------- atmos 的木头人（v5-rethink §3、§4.1）----------
   // 它只在你不看的时候动；你回来时房间已经变了，不响、没人说。导演这边只做三件事：
@@ -3736,7 +4038,7 @@
   }
   // 6 手指在框上：S4 一次，两秒
   async function fingersBeat() {
-    if (st.said.fingers) return; st.said.fingers = true; save();
+    if (!st.beat5_completed || st.said.fingers) return; st.said.fingers = true; save();
     const S = stage(), A = audio();
     A?.sfx?.('chair', { gain: -10 });
     if (S?.edgeFingers) { try { await Promise.race([S.edgeFingers({ ms: 2000 }), sleep(2600)]); return; } catch (e) { /* 退回去 */ } }
@@ -3844,6 +4146,7 @@
   //   一直看着你，弹窗关掉的那一帧硬切回去。重新打开重新数 3 秒；暂停、拖进度条都不管她。不掷骰子、没有冷却
   //   哪一次探：这个浏览器里第一次打开回放一定探（记在进度里，刷新不重来）；之后每次约 35%，不连着两次
   function replayPeek({ id } = {}) {
+    if (!st.beat5_completed) return;
     // 第868天小林那条切片（用户：必定触发）：每次打开都探，不掷骰子、不算进「不连着两次」，也不改别的回放的记录
     const always = String(id || '') === 'clip_xiaolin';
     if (!always && /^clip_/.test(String(id || ''))) return;
@@ -4564,7 +4867,7 @@
     modalLog.push({ kind, at: now() });
     while (modalLog.length && now() - modalLog[0].at > 10000) modalLog.shift();
     if (modalLog.filter((m) => m.kind === kind).length > 2) D.peekBanned = true;    // 你在试它
-    if (st.stage !== 4 || D.peekBanned || st.peeks.modal >= 2 || WW.climax?.running) return;
+    if (!st.beat5_completed || st.stage !== 4 || D.peekBanned || st.peeks.modal >= 2 || WW.climax?.running) return;
     if (kind === 'nick' || kind === 'safety') return;
     clearTimeout(D.peekT);
     D.peekT = setTimeout(() => {
@@ -4584,7 +4887,7 @@
   function onScroll({ playerRect }) {
     D.lastActivity = now();
     if (D.lookHold) { D.lookHold = false; stage()?.gaze?.('desk'); }
-    if (st.stage !== 4 || D.peekBanned || WW.climax?.running) return;
+    if (!st.beat5_completed || st.stage !== 4 || D.peekBanned || WW.climax?.running) return;
     const host = document.getElementById('player');
     if (!host || !playerRect) return;
     const full = host.getBoundingClientRect().height || 1;
@@ -4795,7 +5098,7 @@
   D.crowdIds = () => [...(D._seen || [])].slice(-40);
   // ?dev 才有：跳段、单跑一拍、直接进高潮、强制某个结局（配 &pace=0.2 缩短等待）
   if (DEV) {
-    const BEATS = { firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
+    const BEATS = { penDropBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
       climbBack, waterGo, cheeseLeave, crowdArrive, giftTip, day1Unlock, camTile, chapterCard, dolls, n27Leave, eyecareBeat, rustPayoff, stopMotionLoop,
       memeRound: (t) => memeRound(null, t || '鸡你太美'), memeHorror, memeWarn, snapStare, freezeBeat, chickenBeat, captionName,
       fingersBeat, hairOnPanel, peekAt, screamHit, onInsult, precedentHello, precedentBeat, returnedBeat, kickedEntry, afterKickVod,
@@ -4805,7 +5108,8 @@
       st: () => st,
       skipIntro(name) {
         if (!st.name) { st.name = name || '阿青'; save(); ui().chat?.setSelf?.({ name: st.name, avatar: st.avatar }); }
-        Object.assign(st.said, { youth: true, hello: true, zaima: true });
+        Object.assign(st.said, { youth: true, hello: true, zaima: true, penDrop: true });
+        st.beat5_completed = true; WW.runState?.patch?.({ beat5_completed: true });
         st.firstMsg = st.firstMsg || '你好'; save();
         zStop();
         document.querySelectorAll('.dlg-youth .yt-ok').forEach((b) => b.click());
@@ -4822,11 +5126,21 @@
       climax(o = {}) { D.dev.skipIntro(o.name); clearStageTimers(); st.stage = 4; save(); return WW.climax?.run?.(D, o); },
       // 'A-answered' | 'A-refused' | 'B'
       force(ending, o = {}) {
-        if (ending === 'B') { st.said.sendoff = true; st.sendoffYes = true; st.nameAns = 0; } else { st.said.sendoff = false; st.sendoffYes = false; }
-        if (ending === 'A-refused') st.nameAns = st.nameAns || 1;
         save();
-        if (WW.climax) WW.climax.testAnswer = ending === 'A-answered' ? 'answered' : 'refused';
-        return D.dev.climax(Object.assign({ from: ending === 'B' ? 'steps' : 'start', sendoff: ending === 'B' }, o));
+        if (ending === 'A-answered') {
+          if (WW.climax) WW.climax.testAnswer = 'answered';
+          return D.dev.climax(Object.assign({ skipModal: true, skipGUM: true, decision: 'agree' }, o));
+        }
+        if (WW.climax) WW.climax.testAnswer = 'refused';
+        return D.dev.climax(Object.assign({
+          skipModal: true,
+          skipGUM: true,
+          decision: 'refuse',
+          autoReconnect: true,
+          autoReturnPen: true,
+          autoWinTug: ending === 'B',
+          autoLoseRound: ending === 'A-refused' ? 5 : undefined,
+        }, o));
       },
     };
   }

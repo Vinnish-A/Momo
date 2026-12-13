@@ -668,11 +668,11 @@
     const src = _.avatarUrl(self.avatar, self.name);
     if (img.getAttribute('src') !== src) img.src = src;
   }
-  const GF = () => (WW.games && WW.games.flames) || null;
   ui.flames = {
-    set(n) { const g = GF(); if (!g) return n; if (!g.shown) g.show(); return g.set(n); },
-    get: () => { const g = GF(); return g ? g.count : 3; },
-    hide() { const g = GF(); if (g) g.hide(); },
+    set() { return 3; },
+    get: () => 3,
+    show() { return 3; },
+    hide() {},
   };
 
   // join(name, {watch:true})：「小林 进入直播间」。watch 时顺便挂进在线名单（观看中，不说话）
