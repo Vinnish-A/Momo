@@ -351,8 +351,58 @@
     return shape(pick(pool)) || { kind: 'word', text: '在' };
   }
   const SENDOFF_RX = () => Dr().SENDOFF || /(请回|你可以走了|送你走|送走你|你走吧|雾雾再见|笔仙请回|请你走|离开吧)/;
+  const PIN_QUERY_RX = /(一楼|1楼|1F|楼下|大门|铁门|防盗门|门禁|密码锁|四位).*(密码|几号|多少|怎么开|是什么)|(密码).*(多少|几|是什么|一楼|1楼|1F|楼下|铁门|大门|防盗门)/i;
+  const ROOM_SOLUTION_RX = /(真门|哪一间|哪个房间|哪间房|几零几|几楼几号|藏在哪间|第0天.*房间|三楼|四楼|五楼|六楼|3楼|4楼|5楼|6楼).*(哪间|几号|门牌|房间|能走|出口|真门)|(门牌号|房间号|生路|正确的门).*(多少|哪)/i;
+  const OUT_OF_FRAME_RX = /(报警|警察|110|医院|新闻|热搜|股票|国家|政府|现实世界|外面的世界|大模型|提示词|prompt|deepseek|chatgpt|claude|源代码|服务器)/i;
+
+  function classifyBoundaryOrClue(q) {
+    const t = String(q || '').trim();
+    if (!t) return null;
+    // #20: QBox STRICTLY NEVER leaks the 1F door PIN!
+    if (PIN_QUERY_RX.test(t)) {
+      const early = stage() <= 2;
+      return {
+        type: 'pin_refuse',
+        motion: early ? 'qbox_casual_brush_off' : 'qbox_boundary_lean_bite',
+        line: early ? '外面的事我哪知道 写题呢' : '纸上没有的写不出来',
+        boardAns: { kind: 'no', text: '否', why: 'pin_refuse' },
+      };
+    }
+    // #20: Asking QBox for 3-6F true-door room clues irreversibly taints qboxSolutionNotAsked = false for the session
+    if (ROOM_SOLUTION_RX.test(t)) {
+      const rs = WW.runState?.get?.();
+      WW.runState?.taint?.({ qboxSolutionNotAsked: false });
+      const roomDigits = rs?.trueRoom?.label || '411';
+      return {
+        type: 'room_solution_taint',
+        motion: 'stare_silent',
+        line: roomDigits,
+        boardAns: { kind: 'digits', text: String(roomDigits), why: 'room_clue' },
+      };
+    }
+    // E17: Out-of-frame real-world / meta boundary questions
+    if (OUT_OF_FRAME_RX.test(t)) {
+      const early = stage() <= 2;
+      return {
+        type: 'out_of_frame',
+        motion: early ? 'qbox_casual_brush_off' : 'qbox_boundary_lean_bite',
+        line: early ? '外面的事我哪知道 写题呢' : '外面的事不归我管',
+        boardAns: { kind: 'no', text: '否', why: 'out_of_frame' },
+      };
+    }
+    return null;
+  }
+
   function special(q) {
     const t = String(q || '').trim();
+    const bc = classifyBoundaryOrClue(t);
+    if (bc) {
+      try { WW.stage?.play?.(bc.motion, { now: true, force: true }); } catch (e) { /* ignore */ }
+      if (bc.type === 'pin_refuse' || bc.type === 'out_of_frame') {
+        setTimeout(() => { try { WW.chat?.herType?.(bc.line, { raw: true, force: true }); } catch (e) { /* ignore */ } }, 650);
+      }
+      return bc.boardAns;
+    }
     if (/小林/.test(t)) return { kind: 'word', text: '在', why: 'xiaolin' };
     if (/(你|雾雾|主播|笔仙)?(在哪|在哪儿|在哪里|在什么地方)|\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
     if (/几点|什么时间|现在时间|\bwhat time\b/i.test(t)) {
@@ -733,6 +783,6 @@
     busy: () => !!(sess && !sess.dead),
     cornerOn: () => CORNER.on,
     // 测试用
-    _shape: shape, _special: special, _firstWord: firstWord, _data: () => DATA,
+    classifyQuestion: classifyBoundaryOrClue, _shape: shape, _special: special, _firstWord: firstWord, _data: () => DATA,
   };
 })(window);

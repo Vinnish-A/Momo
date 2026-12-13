@@ -234,10 +234,14 @@
   function buildPortalUrl() {
     const rs = WW.runState ? WW.runState.get() : null;
     const room = (rs && rs.trueRoom && rs.trueRoom.code) || '0411';
-    const pin = (rs && rs.doorPin) || '4086';
+    const pin = (rs && rs.doorPin) || '1379';
+    const seed = (rs && rs.seed) || 20261213;
+    const slot = (rs && rs.activeSlot) || 1;
     const exited = (rs && Array.isArray(rs.exitedActors) ? rs.exitedActors : []).join(',');
     const player = (WW.director && WW.director.st && WW.director.st.name) || (WW.ui && WW.ui.chat && WW.ui.chat.self && WW.ui.chat.self().name) || '同桌';
     const params = new URLSearchParams();
+    params.set('seed', String(seed));
+    params.set('slot', String(slot));
     params.set('room', room);
     params.set('pin', pin);
     params.set('exited', exited);
@@ -246,15 +250,17 @@
   }
 
   function enterPortal() {
-    if (st.entering) return;
+    if (st.entering) return buildPortalUrl();
     st.entering = true;
     const targetUrl = buildPortalUrl();
     emit('crosspen:portal_enter', { url: targetUrl });
     try { WW.audio?.sfx?.('door_creak', { gain: -2 }); } catch (e) { /* ignore */ }
     doc.documentElement.classList.add('ib-portal-entering');
-    setTimeout(() => {
-      root.location.href = targetUrl;
-    }, 320);
+    if (!st.preventNavigate) {
+      setTimeout(() => {
+        root.location.href = targetUrl;
+      }, 320);
+    }
     return targetUrl;
   }
 
@@ -389,6 +395,7 @@
       if (opts.mode) st.mode = opts.mode;
       if (opts.allowPortal != null) st.allowPortal = !!opts.allowPortal;
       if (opts.signalSent != null) st.signalSent = !!opts.signalSent;
+      if (opts.preventNavigate != null) st.preventNavigate = !!opts.preventNavigate;
       if ('onCatch' in opts) st.onCatch = opts.onCatch;
       if ('onPortalArmed' in opts) st.onPortalArmed = opts.onPortalArmed;
       return api;

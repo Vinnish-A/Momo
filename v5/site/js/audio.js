@@ -142,6 +142,23 @@
     yq_rustle: { file: 'yq_rustle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -27 },
     yq_burn: { file: 'yq_burn.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
     yq_hiss: { file: 'yq_hiss.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
+    // Ib fourth-wall blackout crawl & frame-brace walkout + D01-D08 branch foley + Tongzilou 314 cues
+    ib_glass_palm_press: { file: 'ib_glass_palm_press.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -20 },
+    ib_frame_grip_creak: { file: 'ib_frame_grip_creak.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.5, mom: -18 },
+    ib_walkout_pan_steps: { file: 'ib_walkout_pan_steps.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.0, mom: -18 },
+    taunt_cold_chuckle_breath: { file: 'taunt_cold_chuckle_breath.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -22 },
+    dm_tape_snap_erase: { file: 'dm_tape_snap_erase.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -18 },
+    leak_near_mic_breath: { file: 'leak_near_mic_breath.mp3', kind: 'oneshot', bus: 'fx', gain_db: -5.0, mom: -24 },
+    lamp_tungsten_sizzle: { file: 'lamp_tungsten_sizzle.mp3', kind: 'oneshot', bus: 'actions', gain_db: -6.0, mom: -25 },
+    paper_taut_snap_kick: { file: 'paper_taut_snap_kick.mp3', kind: 'oneshot', bus: 'actions', gain_db: -4.5, mom: -21 },
+    tablemate_close_breath_loop: { file: 'tablemate_close_breath_loop.mp3', kind: 'loop', bus: 'fx', gain_db: -7.0, mom: -26 },
+    safe314_corridor_muffled_loop: { file: 'safe314_corridor_muffled_loop.mp3', kind: 'loop', bus: 'fx', gain_db: -8.0, mom: -26 },
+    safe314_spotlight_stinger: { file: 'safe314_spotlight_stinger.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.5, mom: -16 },
+    safe314_track_disco: { file: 'safe314_track_disco.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
+    safe314_track_hiphop: { file: 'safe314_track_hiphop.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
+    safe314_track_electro: { file: 'safe314_track_electro.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
+    safe314_track_fortnite: { file: 'safe314_track_fortnite.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
+    decoy_door_muffled_pound: { file: 'decoy_door_muffled_pound.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -18 },
   };
 
   // ------------------------------------------------------------ state
@@ -214,7 +231,7 @@
   const PRELOAD_HITS = ['scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
     'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
-    'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap'];
+    'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap', 'ib_glass_palm_press', 'ib_frame_grip_creak', 'ib_walkout_pan_steps', 'taunt_cold_chuckle_breath', 'dm_tape_snap_erase', 'leak_near_mic_breath', 'lamp_tungsten_sizzle', 'paper_taut_snap_kick'];
   function preload() {
     getManifest().then(async () => {
       for (const n of PRELOAD) {
@@ -469,6 +486,7 @@
       const buf = r.bufs[i] || r.bufs.find(Boolean);
       if (!buf) { endRes(false); return; }
       const src = ctx.createBufferSource(); src.buffer = buf;
+      if (opts.loop != null ? opts.loop : r.e.kind === 'loop') src.loop = true;
       if (opts.rate) src.playbackRate.value = opts.rate;
       const v = vs[i] || {};
       const g = gainNode(db((v.gain_db != null ? v.gain_db : r.e.gain_db) + (+opts.gain || 0)));

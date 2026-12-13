@@ -601,6 +601,18 @@
       // 关注了几个主播（常驻都是 1 个；你自己：关注了雾雾就是 1）
       const fol = isSelf ? (ist.following ? 1 : 0) : m.follows != null ? m.follows : days != null ? 1 : null;
       if (s !== 'deleted' && fol != null) mcard.append(el('div', { class: 'mc-follows', text: t('cardFollows', { n: fol }) }));
+      const isDeadVod = !!(WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(name));
+      const isLiveReg = ['27', '夜航', '芝士焗饭', '小满'].includes(name);
+      if (!isSelf && (isDeadVod || (isLiveReg && s !== 'deleted'))) {
+        const dmAct = el('button', { type: 'button', class: 'mc-dm-btn', text: '发私信', 'data-dm-target': name });
+        dmAct.addEventListener('click', () => {
+          closeCard();
+          if (isDeadVod) WW.vod.openDeadAccountDm(name);
+          else if (WW.director?.openRegularDm) WW.director.openRegularDm(name);
+          else emit('ui:dm:open', { to: name });
+        });
+        mcard.append(el('div', { class: 'mc-actions' }, dmAct));
+      }
       mcard.setAttribute('aria-label', name);
       // 位置：锚点右边放得下就放右边，不然放左边；不出屏幕
       mcard.hidden = false;

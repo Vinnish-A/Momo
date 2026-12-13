@@ -9,72 +9,441 @@
   const doc = root.document;
 
   const V = { list: [], clips: {}, cur: null, stage: null, D: null, wired: false, pendingSeek: null };
-  // ---------- v5 Run State (Day 0 0F:RR True-Door + 4-Digit Pin) ----------
+  // ---------- v5 Seeded Run State (#20 Intimacy Board 1-9 PIN + E10-E20 + 6 Save Slots) ----------
   const RUN_STATE_KEY = 'momo_v5_run_state';
-  function createFreshRunState() {
-    const floors = [3, 4, 5, 6];
-    const F = floors[Math.floor(Math.random() * floors.length)];
-    const RR = 3 + Math.floor(Math.random() * 12); // 3..14 middle corridor rooms
-    const rrStr = String(RR).padStart(2, '0');
-    const label = String(F) + rrStr;               // e.g. '411'
-    const code = '0' + F + rrStr;                  // e.g. '0411'
-    const vodDurSec = F * 60 + RR;                 // e.g. 251 -> 04:11 (0F:RR)
-    const digits = ['0', '4', '6', '8'];
-    for (let i = digits.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = digits[i]; digits[i] = digits[j]; digits[j] = tmp;
+  const SAVE_SLOTS_KEY = 'momo_v5_save_slots_v1';
+  const SESSION_TAINTS_KEY = 'momo_v5_session_taints';
+
+  function mulberry32(a) {
+    let t = (a >>> 0) || 20261213;
+    return function () {
+      t = (t + 0x6D2B79F5) >>> 0;
+      let r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function loadSessionTaints() {
+    const def = { qboxSolutionNotAsked: true, door1fFirstTry: true, nonTrueRoomsEntered: 0, saw1fInnerNotice: false };
+    try {
+      const raw = root.sessionStorage && root.sessionStorage.getItem(SESSION_TAINTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            qboxSolutionNotAsked: parsed.qboxSolutionNotAsked !== false,
+            door1fFirstTry: parsed.door1fFirstTry !== false,
+            nonTrueRoomsEntered: Math.max(0, +parsed.nonTrueRoomsEntered || 0),
+            saw1fInnerNotice: Boolean(parsed.saw1fInnerNotice),
+          };
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return def;
+  }
+
+  function saveSessionTaints(patch, allowReset = false) {
+    const cur = allowReset
+      ? { qboxSolutionNotAsked: true, door1fFirstTry: true, nonTrueRoomsEntered: 0, saw1fInnerNotice: false }
+      : loadSessionTaints();
+    if (patch && typeof patch === 'object') {
+      if (allowReset) {
+        if (patch.qboxSolutionNotAsked != null) cur.qboxSolutionNotAsked = Boolean(patch.qboxSolutionNotAsked);
+        if (patch.door1fFirstTry != null) cur.door1fFirstTry = Boolean(patch.door1fFirstTry);
+        if (patch.nonTrueRoomsEntered != null) cur.nonTrueRoomsEntered = Math.max(0, +patch.nonTrueRoomsEntered || 0);
+        if (patch.saw1fInnerNotice != null) cur.saw1fInnerNotice = Boolean(patch.saw1fInnerNotice);
+      } else {
+        // Monotonic taint rules: reloading a save slot within a session NEVER scrubs taints!
+        if (patch.qboxSolutionNotAsked === false) cur.qboxSolutionNotAsked = false;
+        if (patch.door1fFirstTry === false) cur.door1fFirstTry = false;
+        if (patch.nonTrueRoomsEntered != null) cur.nonTrueRoomsEntered = Math.max(cur.nonTrueRoomsEntered, Math.max(0, +patch.nonTrueRoomsEntered || 0));
+        if (patch.saw1fInnerNotice === true) cur.saw1fInnerNotice = true;
+      }
     }
+    try { root.sessionStorage && root.sessionStorage.setItem(SESSION_TAINTS_KEY, JSON.stringify(cur)); } catch (e) { /* ignore */ }
+    return cur;
+  }
+
+  // Build 9-entry Intimacy Board (ranks 1..9) mixing 5 live regulars + 4 deceased accounts at their exact seeded ranks
+  const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411, 286];
+  const LIVE_BOARD_ACTORS = [
+    { name: '在吗', av: 'zaima', lv: 30, deceased: false },
+    { name: '27', av: 'n27', lv: 26, deceased: false },
+    { name: '夜航', av: 'yehang', lv: 25, deceased: false },
+    { name: '芝士焗饭', av: 'cheese', lv: 22, deceased: false },
+    { name: '小满', av: 'xiaoman', lv: 19, deceased: false },
+  ];
+  function buildIntimacyBoardFromRanks(doorPinRanks, seed) {
+    const prng = mulberry32((seed >>> 0) ^ 0x51F2A9);
+    const byRank = new Array(10).fill(null);
+    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '原主播', av: 'default', lv: 28, deceased: true, isOldHost: true, incidentDay: 0 };
+    byRank[doorPinRanks.juzi412] = { rank: doorPinRanks.juzi412, name: '橘子汽水', av: 'default', lv: 24, deceased: true, incidentDay: 412 };
+    byRank[doorPinRanks.ayou655] = { rank: doorPinRanks.ayou655, name: '阿柚', av: 'default', lv: 23, deceased: true, incidentDay: 655 };
+    byRank[doorPinRanks.xiaolin868] = { rank: doorPinRanks.xiaolin868, name: '小林', av: 'default', lv: 21, deceased: true, incidentDay: 868 };
+
+    const livePool = LIVE_BOARD_ACTORS.slice();
+    for (let i = livePool.length - 1; i > 0; i--) {
+      const j = Math.floor(prng() * (i + 1));
+      const tmp = livePool[i]; livePool[i] = livePool[j]; livePool[j] = tmp;
+    }
+    let li = 0;
+    const out = [];
+    for (let rk = 1; rk <= 9; rk++) {
+      const entry = byRank[rk] || Object.assign({ rank: rk }, livePool[li++]);
+      entry.rank = rk;
+      entry.days = RANK_DAYS_TABLE[rk - 1];
+      out.push(entry);
+    }
+    return out;
+  }
+
+  function createFreshRunState(seedOpt, slotOpt = 1) {
+    const seed = ((seedOpt != null ? Number(seedOpt) : (now() ^ Math.floor(Math.random() * 0xFFFFFFFF))) >>> 0) || 20261213;
+    const prng = mulberry32(seed);
+    const floors = [3, 4, 5, 6];
+    let F = floors[Math.floor(prng() * floors.length)];
+    let RR = 3 + Math.floor(prng() * 12); // 3..14 middle corridor rooms
+    if (F === 3 && RR === 14) RR = 11;    // 0314 is the lit safe room, never the true room!
+    const rrStr = String(RR).padStart(2, '0');
+    const label = String(F) + rrStr;
+    const code = '0' + F + rrStr;
+    const vodDurSec = F * 60 + RR;
+
+    // Pick 4 distinct ranks in 1..9 for Day 0 (原主播), Day 412 (橘子汽水), Day 655 (阿柚), Day 868 (小林)
+    const pool1to9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let i = pool1to9.length - 1; i > 0; i--) {
+      const j = Math.floor(prng() * (i + 1));
+      const tmp = pool1to9[i]; pool1to9[i] = pool1to9[j]; pool1to9[j] = tmp;
+    }
+    const doorPinRanks = {
+      host0: pool1to9[0],
+      juzi412: pool1to9[1],
+      ayou655: pool1to9[2],
+      xiaolin868: pool1to9[3],
+    };
+    const doorPin = `${doorPinRanks.host0}${doorPinRanks.juzi412}${doorPinRanks.ayou655}${doorPinRanks.xiaolin868}`;
+    const intimacyBoard = buildIntimacyBoardFromRanks(doorPinRanks, seed);
+    const taints = loadSessionTaints();
+
     return {
-      version: 5,
+      version: 6,
+      seed,
+      activeSlot: Math.min(6, Math.max(1, +slotOpt || 1)),
       createdAt: now(),
       trueRoom: { floor: F, room: RR, label, code, vodDurSec, durText: '0' + F + ':' + rrStr },
-      doorPin: digits.join(''),
+      doorPinRanks,
+      doorPin,
+      intimacyBoard,
       beat5_completed: false,
       cheeseAlive: false,
       agreedActors: [],
+      agreedSignalWords: {},
+      knowsOthersExiting: false,
+      prematureSignalMisfired: false,
+      misfiredDeadActors: [],
+      tablemateEvasionCount: 0,
+      deadDmIntercepted: {},
       convictionMargin: {},
       exitedActors: [],
+      taints,
     };
   }
+
+  function isValidNewPin(pin, ranks) {
+    if (typeof pin !== 'string' || !/^[1-9]{4}$/.test(pin)) return false;
+    if (new Set(pin.split('')).size !== 4) return false;
+    if (!ranks || typeof ranks !== 'object') return false;
+    const expected = `${ranks.host0 || ''}${ranks.juzi412 || ''}${ranks.ayou655 || ''}${ranks.xiaolin868 || ''}`;
+    return expected === pin;
+  }
+
+  function normalizeRunState(s) {
+    if (!s || typeof s !== 'object') return null;
+    if (!s.trueRoom || ![3, 4, 5, 6].includes(+s.trueRoom.floor) || +s.trueRoom.room < 3 || +s.trueRoom.room > 14) return null;
+    if (!isValidNewPin(s.doorPin, s.doorPinRanks)) return null;
+    let F = +s.trueRoom.floor, RR = +s.trueRoom.room;
+    if (F === 3 && RR === 14) RR = 11;
+    const rrStr = String(RR).padStart(2, '0');
+    s.seed = (Number(s.seed) >>> 0) || 20261213;
+    s.activeSlot = Math.min(6, Math.max(1, +s.activeSlot || 1));
+    s.trueRoom = { floor: F, room: RR, label: String(F) + rrStr, code: '0' + F + rrStr, vodDurSec: F * 60 + RR, durText: '0' + F + ':' + rrStr };
+    if (!Array.isArray(s.intimacyBoard) || s.intimacyBoard.length !== 9) {
+      s.intimacyBoard = buildIntimacyBoardFromRanks(s.doorPinRanks, s.seed);
+    }
+    if (!Array.isArray(s.agreedActors)) s.agreedActors = [];
+    if (!s.agreedSignalWords || typeof s.agreedSignalWords !== 'object') s.agreedSignalWords = {};
+    s.knowsOthersExiting = Boolean(s.knowsOthersExiting);
+    s.prematureSignalMisfired = Boolean(s.prematureSignalMisfired);
+    if (!Array.isArray(s.misfiredDeadActors)) s.misfiredDeadActors = [];
+    s.tablemateEvasionCount = Math.max(0, Math.min(3, +s.tablemateEvasionCount || 0));
+    if (!s.deadDmIntercepted || typeof s.deadDmIntercepted !== 'object') s.deadDmIntercepted = {};
+    if (!Array.isArray(s.exitedActors)) s.exitedActors = [];
+    if (!s.convictionMargin || typeof s.convictionMargin !== 'object') s.convictionMargin = {};
+    // Always merge monotonic session-level taints on read
+    s.taints = saveSessionTaints(s.taints || {}, false);
+    return s;
+  }
+
+  function syncRunStateToBackend(s) {
+    if (!s || !WW.mogents?.syncSessionState) return;
+    const t = s.taints || loadSessionTaints();
+    WW.mogents.syncSessionState({
+      seed: s.seed,
+      active_slot: s.activeSlot || 1,
+      door_pin: s.doorPin,
+      door_pin_ranks: s.doorPinRanks,
+      true_room: s.trueRoom?.code || '0411',
+      exited_actors: s.exitedActors || [],
+      qbox_solution_not_asked: t.qboxSolutionNotAsked,
+      door_1f_first_try: t.door1fFirstTry,
+      non_true_rooms_entered: t.nonTrueRoomsEntered,
+      saw_1f_inner_notice: t.saw1fInnerNotice,
+    }).catch(() => {});
+  }
+
   function loadRunState() {
     try {
       const raw = root.localStorage.getItem(RUN_STATE_KEY);
       if (raw) {
-        const s = JSON.parse(raw);
-        if (s && s.trueRoom && [3, 4, 5, 6].includes(+s.trueRoom.floor) && +s.trueRoom.room >= 3 && +s.trueRoom.room <= 14 && typeof s.doorPin === 'string' && s.doorPin.length === 4) {
-          const F = +s.trueRoom.floor, RR = +s.trueRoom.room, rrStr = String(RR).padStart(2, '0');
-          s.trueRoom.label = String(F) + rrStr;
-          s.trueRoom.code = '0' + F + rrStr;
-          s.trueRoom.vodDurSec = F * 60 + RR;
-          s.trueRoom.durText = '0' + F + ':' + rrStr;
-          if (!Array.isArray(s.agreedActors)) s.agreedActors = [];
-          if (!Array.isArray(s.exitedActors)) s.exitedActors = [];
-          if (!s.convictionMargin || typeof s.convictionMargin !== 'object') s.convictionMargin = {};
-          return s;
-        }
+        const norm = normalizeRunState(JSON.parse(raw));
+        if (norm) return norm;
       }
     } catch (e) { /* ignore */ }
     const fresh = createFreshRunState();
     try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(fresh)); } catch (e) { /* ignore */ }
     return fresh;
   }
+
   const runStateApi = {
     KEY: RUN_STATE_KEY,
     get() { return loadRunState(); },
     patch(p) {
       const cur = loadRunState();
-      if (p && typeof p === 'object') Object.assign(cur, p);
+      if (p && typeof p === 'object') {
+        if (p.taints) {
+          cur.taints = saveSessionTaints(p.taints, false);
+          const copy = Object.assign({}, p);
+          delete copy.taints;
+          Object.assign(cur, copy);
+        } else {
+          Object.assign(cur, p);
+        }
+      }
+      cur.taints = loadSessionTaints();
       try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(cur)); } catch (e) { /* ignore */ }
+      syncRunStateToBackend(cur);
       return cur;
     },
-    reset() {
-      const fresh = createFreshRunState();
+    getTaints() { return loadSessionTaints(); },
+    taint(patch) {
+      const nextT = saveSessionTaints(patch, false);
+      const cur = loadRunState();
+      cur.taints = nextT;
+      try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(cur)); } catch (e) { /* ignore */ }
+      syncRunStateToBackend(cur);
+      return nextT;
+    },
+    reset(seedOpt, opts = {}) {
+      if (opts.resetTaints) saveSessionTaints({}, true);
+      const curSlot = opts.slot || loadRunState().activeSlot || 1;
+      const fresh = createFreshRunState(seedOpt, curSlot);
       try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(fresh)); } catch (e) { /* ignore */ }
+      syncRunStateToBackend(fresh);
+      if (V.D) { try { V.refreshDay0(); } catch (e) { /* ignore */ } }
+      try { WW.board?.paint?.(); } catch (e) { /* ignore */ }
       return fresh;
     },
+    syncBackend() { syncRunStateToBackend(loadRunState()); },
   };
   WW.runState = runStateApi;
-  loadRunState();
+  const _bootRunState = loadRunState();
+  setTimeout(() => syncRunStateToBackend(_bootRunState), 600);
+
+  // ---------- E20: 6 Independent Seeded Save Slots (Slot 1-6) ----------
+  function readSlotsStore() {
+    try {
+      const raw = root.localStorage.getItem(SAVE_SLOTS_KEY);
+      if (raw) {
+        const obj = JSON.parse(raw);
+        if (obj && typeof obj === 'object' && obj.slots) return obj;
+      }
+    } catch (e) { /* ignore */ }
+    return { activeSlot: _bootRunState.activeSlot || 1, slots: {} };
+  }
+  function writeSlotsStore(storeObj) {
+    try { root.localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(storeObj)); } catch (e) { /* ignore */ }
+  }
+  const savesApi = {
+    KEY: SAVE_SLOTS_KEY,
+    activeSlot() { return readSlotsStore().activeSlot || runStateApi.get().activeSlot || 1; },
+    list() {
+      const storeObj = readSlotsStore();
+      const out = [];
+      for (let i = 1; i <= 6; i++) {
+        const rec = storeObj.slots[String(i)];
+        if (!rec || !rec.runState) {
+          out.push({ slot: i, empty: true, active: storeObj.activeSlot === i });
+        } else {
+          const rs = rec.runState;
+          const dst = rec.directorState || {};
+          out.push({
+            slot: i,
+            empty: false,
+            active: storeObj.activeSlot === i,
+            savedAt: rec.savedAt || rs.createdAt,
+            label: rec.label || '',
+            seed: rs.seed,
+            stage: dst.stage || 1,
+            name: dst.name || '',
+            trueRoomLabel: rs.trueRoom?.label || '',
+            doorPinRanks: Object.assign({}, rs.doorPinRanks || {}),
+            agreedCount: Array.isArray(rs.agreedActors) ? rs.agreedActors.length : 0,
+          });
+        }
+      }
+      return out;
+    },
+    save(slotId, label = '') {
+      const id = Math.min(6, Math.max(1, +(slotId || this.activeSlot()) || 1));
+      const storeObj = readSlotsStore();
+      const curRun = runStateApi.patch({ activeSlot: id });
+      const curStory = WW.director?.st ? JSON.parse(JSON.stringify(WW.director.st)) : (WW.store?.get?.('story') || null);
+      // Strip taints out of slot payload so taints strictly remain session-authoritative!
+      const runCopy = JSON.parse(JSON.stringify(curRun));
+      delete runCopy.taints;
+      storeObj.activeSlot = id;
+      storeObj.slots[String(id)] = {
+        slot: id,
+        savedAt: now(),
+        label: String(label || '').slice(0, 32),
+        runState: runCopy,
+        directorState: curStory,
+      };
+      writeSlotsStore(storeObj);
+      WW.mogents?.checkpoint?.('save', 'slot_' + id, {
+        qbox_solution_not_asked: curRun.taints.qboxSolutionNotAsked,
+        door_1f_first_try: curRun.taints.door1fFirstTry,
+        non_true_rooms_entered: curRun.taints.nonTrueRoomsEntered,
+        saw_1f_inner_notice: curRun.taints.saw1fInnerNotice,
+      });
+      bus()?.emit?.('saves:saved', { slot: id, seed: curRun.seed });
+      return this.list().find((x) => x.slot === id);
+    },
+    load(slotId, opts = {}) {
+      const id = Math.min(6, Math.max(1, +slotId || 1));
+      const storeObj = readSlotsStore();
+      const sessionTaints = loadSessionTaints(); // Preserve monotonic session taints across reload!
+      let rec = storeObj.slots[String(id)];
+      let nextRun;
+      if (!rec || !rec.runState) {
+        // Empty slot initializes its own independent seeded run
+        const slotSeed = opts.seed != null ? (Number(opts.seed) >>> 0) : (((now() + id * 2654435761) ^ (id * 0x9E3779B9)) >>> 0);
+        nextRun = createFreshRunState(slotSeed, id);
+      } else {
+        nextRun = normalizeRunState(Object.assign({}, JSON.parse(JSON.stringify(rec.runState)), { activeSlot: id })) || createFreshRunState(opts.seed, id);
+      }
+      // Enforce session-level taint immunity!
+      nextRun.taints = saveSessionTaints(sessionTaints, false);
+      storeObj.activeSlot = id;
+      if (!rec) {
+        const runCopy = JSON.parse(JSON.stringify(nextRun));
+        delete runCopy.taints;
+        storeObj.slots[String(id)] = { slot: id, savedAt: now(), label: '', runState: runCopy, directorState: null };
+      }
+      writeSlotsStore(storeObj);
+      try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(nextRun)); } catch (e) { /* ignore */ }
+
+      if (rec && rec.directorState && WW.director?.st) {
+        const restoredSt = JSON.parse(JSON.stringify(rec.directorState));
+        Object.keys(WW.director.st).forEach((k) => { delete WW.director.st[k]; });
+        Object.assign(WW.director.st, restoredSt);
+        try { WW.director.save?.(); } catch (e) { /* ignore */ }
+      } else if (WW.store?.set && rec?.directorState) {
+        try { WW.store.set('story', rec.directorState); } catch (e) { /* ignore */ }
+      }
+
+      syncRunStateToBackend(nextRun);
+      WW.mogents?.checkpoint?.('restore', 'slot_' + id, {
+        qbox_solution_not_asked: nextRun.taints.qboxSolutionNotAsked,
+        door_1f_first_try: nextRun.taints.door1fFirstTry,
+        non_true_rooms_entered: nextRun.taints.nonTrueRoomsEntered,
+        saw_1f_inner_notice: nextRun.taints.saw1fInnerNotice,
+      });
+      try { V.refreshDay0?.(); } catch (e) { /* ignore */ }
+      try { WW.board?.paint?.(); } catch (e) { /* ignore */ }
+      bus()?.emit?.('saves:loaded', { slot: id, seed: nextRun.seed, taints: nextRun.taints });
+      return nextRun;
+    },
+    newRunInSlot(slotId, explicitSeed) {
+      const id = Math.min(6, Math.max(1, +slotId || 1));
+      const storeObj = readSlotsStore();
+      const seed = explicitSeed != null ? (Number(explicitSeed) >>> 0) : (((now() + id * 2246822519) ^ (Math.floor(Math.random() * 0xFFFFFFFF))) >>> 0);
+      const fresh = createFreshRunState(seed, id);
+      const runCopy = JSON.parse(JSON.stringify(fresh));
+      delete runCopy.taints;
+      storeObj.activeSlot = id;
+      storeObj.slots[String(id)] = { slot: id, savedAt: now(), label: '', runState: runCopy, directorState: null };
+      writeSlotsStore(storeObj);
+      try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(fresh)); } catch (e) { /* ignore */ }
+      syncRunStateToBackend(fresh);
+      try { V.refreshDay0?.(); } catch (e) { /* ignore */ }
+      try { WW.board?.paint?.(); } catch (e) { /* ignore */ }
+      bus()?.emit?.('saves:newRun', { slot: id, seed: fresh.seed });
+      return fresh;
+    },
+    openModal() {
+      const _ = ui()?._;
+      if (!_) return null;
+      const { el, icon } = _;
+      const dlg = el('div', { class: 'dlg-saves', 'aria-labelledby': 'sv-h' });
+      const x = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': '关闭', title: '关闭', html: icon('close') });
+      dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'sv-h', text: '自习室存档位（1–6）' }), x));
+      const grid = el('div', { class: 'sv-grid' });
+      dlg.append(grid);
+      let modalRef = null;
+      const renderSlots = () => {
+        grid.innerHTML = '';
+        for (const s of this.list()) {
+          const card = el('div', { class: 'sv-card' + (s.active ? ' is-active' : ''), 'data-slot': String(s.slot) });
+          card.append(el('div', { class: 'sv-head' },
+            el('span', { text: '存档位 ' + s.slot + (s.active ? ' · 当前' : '') }),
+            el('small', { text: s.empty ? '空档位' : ('第' + (s.stage || 1) + '幕') })));
+          const dtTxt = s.savedAt ? new Date(s.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+          card.append(el('div', { class: 'sv-meta', text: s.empty
+            ? '点击「新周目」或「存入」绑定独立随机种子'
+            : `${s.name ? s.name + ' · ' : ''}种子 #${String(s.seed).slice(-5)} · 保存于 ${dtTxt}` }));
+          const acts = el('div', { class: 'sv-acts' });
+          const bSave = el('button', { type: 'button', class: 'is-pri', text: '存入' });
+          const bLoad = el('button', { type: 'button', text: s.empty ? '切换' : '读取' });
+          const bNew = el('button', { type: 'button', text: '新周目' });
+          bSave.addEventListener('click', () => { this.save(s.slot); renderSlots(); });
+          bLoad.addEventListener('click', () => { this.load(s.slot); renderSlots(); });
+          bNew.addEventListener('click', () => { this.newRunInSlot(s.slot); renderSlots(); });
+          acts.append(bSave, bLoad, bNew);
+          card.append(acts);
+          grid.append(card);
+        }
+      };
+      renderSlots();
+      modalRef = _.modal.open('saves', dlg, { backdropClose: true, focus: x });
+      x.addEventListener('click', () => _.modal.close(modalRef, 'button'));
+      return modalRef;
+    },
+  };
+  WW.saves = savesApi;
+
+  function mountSavesEntry() {
+    const nav = doc.querySelector('#footer .foot-links');
+    if (nav && !nav.querySelector('#foot-saves')) {
+      const a = doc.createElement('a');
+      a.href = '#'; a.id = 'foot-saves'; a.textContent = '存档位 (1-6)';
+      a.addEventListener('click', (e) => { e.preventDefault(); savesApi.openModal(); });
+      nav.insertBefore(a, nav.firstChild);
+    }
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', mountSavesEntry);
+  else setTimeout(mountSavesEntry, 150);
 
   const REG_INFO = () => WW.director?.REG_INFO || {};
   const OLD_COLORS = { 橘子汽水: '#e08a3c', 阿柚: '#c9a227', 小林: '#6a8fbf', 南风: '#7d8f9e', 一颗柠檬: '#b8a92a', 北北: '#9a7b5f', Kiki: '#c06a9a', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#9a9a9a' };
@@ -1249,6 +1618,170 @@
     c.fillStyle = '#f2f2f0'; c.fillText(rec, W - 24 - rw + 34, 37);
     c.restore();
   }
+
+  V.refreshDay0 = function () {
+    const rs = runStateApi.get();
+    for (const v of V.list || []) {
+      if (v.id === 'd0001' || v.day === 0) {
+        v.durSec = rs.trueRoom.vodDurSec;
+        v.durText = rs.trueRoom.durText;
+        ui()?.vods?.update?.(v.id, { durSec: v.durSec, durText: v.durText });
+      }
+    }
+  };
+
+  // ---------- E19: Historical VOD (412 / 655 / 868) Dead-Account DM Underground Intel Channel ----------
+  const DEAD_VOD_ACCOUNTS = {
+    '橘子汽水': {
+      vodId: 'd0412',
+      day: 412,
+      cover: '看错了吧',
+      buildIntel: () => '一楼有扇防盗铁门锁着捏 钥匙在门外生锈铁皮箱里',
+    },
+    '阿柚': {
+      vodId: 'd0655',
+      day: 655,
+      cover: '看错了吧',
+      buildIntel: (rs) => `楼下密码前两位是 ${String(rs.doorPin || '1234').slice(0, 2)}  快记`,
+    },
+    '小林': {
+      vodId: 'd0868',
+      day: 868,
+      cover: '看错了吧',
+      buildIntel: () => '三楼314门一直开着亮灯能躲 （小声）里面也有脏东西',
+    },
+  };
+  V.DEAD_VOD_ACCOUNTS = DEAD_VOD_ACCOUNTS;
+  V.isDeadVodAccount = (name) => Boolean(name && Object.prototype.hasOwnProperty.call(DEAD_VOD_ACCOUNTS, name));
+  V.focalDeadAccountForVod = (vodId) => {
+    for (const [nm, cfg] of Object.entries(DEAD_VOD_ACCOUNTS)) if (cfg.vodId === vodId) return nm;
+    return null;
+  };
+
+  V.sendDeadAccountDm = function (account, playerText = '在吗', opts = {}) {
+    const spec = DEAD_VOD_ACCOUNTS[account];
+    if (!spec) return null;
+    const rs = runStateApi.get();
+    const locked = Boolean((rs.deadDmIntercepted || {})[account]);
+    const U = ui();
+    if (locked) {
+      if (U?.dm?.show) U.dm.show(account, '[该消息已被删除]', { ms: 5500, reply: false });
+      return { account, locked: true, intercepted: true, text: '[该消息已被删除]' };
+    }
+
+    const intelText = spec.buildIntel(rs);
+    const holdMs = Math.max(500, Number(opts.interceptMs) || 4500);
+    let cardEl = opts.cardEl || null;
+    let dmId = opts.dmId || null;
+    if (!cardEl && U?.dm?.show) {
+      dmId = U.dm.show(account, intelText, {
+        ms: holdMs + 7500,
+        reply: false,
+      });
+      cardEl = doc.querySelector(`.dm-card[data-id="${dmId}"]`);
+    }
+
+    let msgNode = null;
+    if (cardEl) {
+      const txBox = cardEl.querySelector('.dm-tx');
+      if (opts.appendBubble && txBox) {
+        if (playerText) {
+          const meP = doc.createElement('p');
+          meP.className = 'dm-me';
+          meP.textContent = '我：' + playerText;
+          txBox.appendChild(meP);
+        }
+        msgNode = doc.createElement('p');
+        msgNode.className = 'dm-intel-msg';
+        msgNode.textContent = intelText;
+        txBox.appendChild(msgNode);
+      } else if (txBox) {
+        msgNode = txBox.querySelector('p');
+        if (msgNode) msgNode.classList.add('dm-intel-msg');
+      }
+    }
+
+    const stateRec = { account, dmId, intelText, erased: false, holdMs };
+    bus()?.emit?.('vod:deadDmIntel', { account, text: intelText, holdMs });
+
+    setTimeout(() => {
+      stateRec.erased = true;
+      const curRs = runStateApi.get();
+      const map = Object.assign({}, curRs.deadDmIntercepted || {});
+      map[account] = true;
+      runStateApi.patch({ deadDmIntercepted: map });
+
+      // D06: Main stage sudden pen stop + sharp neck snap + desk swipe erase + dm_tape_snap_erase SFX!
+      try { WW.stage?.play?.('vod_dm_intercept_erase', { now: true, force: true }); } catch (e) { /* ignore */ }
+      try { WW.audio?.sfx?.('dm_tape_snap_erase'); } catch (e) { /* ignore */ }
+
+      if (msgNode) {
+        msgNode.textContent = '[该消息已被删除]';
+        msgNode.classList.add('dm-erased');
+      } else if (cardEl) {
+        const p0 = cardEl.querySelector('.dm-tx p');
+        if (p0) { p0.textContent = '[该消息已被删除]'; p0.classList.add('dm-erased'); }
+      }
+      if (cardEl) {
+        cardEl.classList.add('is-dead-locked');
+        const inp = cardEl.querySelector('.dm-inp');
+        if (inp) { inp.value = ''; inp.disabled = true; inp.placeholder = '该账号已停止接收私信'; }
+        const btn = cardEl.querySelector('.dm-send');
+        if (btn) btn.disabled = true;
+        setTimeout(() => {
+          const txBox = cardEl.querySelector('.dm-tx');
+          if (txBox && !txBox.querySelector('.dm-cover-line')) {
+            const cov = doc.createElement('p');
+            cov.className = 'dm-cover-line';
+            cov.textContent = spec.cover;
+            txBox.appendChild(cov);
+          }
+        }, 260);
+      }
+      bus()?.emit?.('vod:deadDmIntercepted', { account, replacement: '[该消息已被删除]', cover: spec.cover });
+    }, holdMs);
+
+    return stateRec;
+  };
+
+  V.openDeadAccountDm = function (account, opts = {}) {
+    const spec = DEAD_VOD_ACCOUNTS[account];
+    if (!spec) return null;
+    const rs = runStateApi.get();
+    const locked = Boolean((rs.deadDmIntercepted || {})[account]);
+    const U = ui();
+    if (!U?.dm?.show) return null;
+    if (locked) {
+      const id = U.dm.show(account, '[该消息已被删除]', { ms: 5500, reply: false });
+      const card = doc.querySelector(`.dm-card[data-id="${id}"]`);
+      if (card) card.classList.add('is-dead-locked');
+      return { id, locked: true };
+    }
+    let fired = false;
+    let cardRef = null;
+    const holdForReply = Math.max(500, Number(opts.interceptMs) || 4500);
+    const id = U.dm.show(account, `（第${spec.day}天回放历史观众 · 发送私信）`, {
+      ms: 28000,
+      repliedMs: holdForReply + 5500,
+      reply: true,
+      replyPh: `发私信给 ${account}…`,
+      onReply: (val) => {
+        if (fired) return;
+        fired = true;
+        // Clear the default echo added by platform.js so sendDeadAccountDm formats cleanly
+        const echoes = cardRef ? cardRef.querySelectorAll('.dm-me') : [];
+        if (echoes.length) echoes[echoes.length - 1].remove();
+        V.sendDeadAccountDm(account, val, { cardEl: cardRef, dmId: id, appendBubble: true, interceptMs: opts.interceptMs });
+      },
+    });
+    cardRef = doc.querySelector(`.dm-card[data-id="${id}"]`);
+    if (cardRef) {
+      const inp = cardRef.querySelector('.dm-inp');
+
+      setTimeout(() => inp?.focus?.(), 40);
+    }
+    return { id, locked: false, card: cardRef };
+  };
 
   WW.vod = V;
 })(window);
