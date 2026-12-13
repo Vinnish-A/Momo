@@ -5,7 +5,8 @@ PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 
 
 
 def _cfg():
-    with open(PATH, 'rb') as f:
+    eff_path = os.environ.get('MOMO_SECRETS_PATH') or PATH
+    with open(eff_path, 'rb') as f:
         return tomllib.load(f)
 
 
