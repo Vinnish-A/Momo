@@ -111,7 +111,7 @@ def main() -> None:
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
-    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 90 and mh.get("parallel_channels") == 5 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
+    assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") == 108 and mh.get("parallel_channels") == 5 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
     print(
         f"  [PASS] Health endpoints: /api/health & /api/mogents/health "
         f"(templates={mh['copypasta_templates']}, requested_actions={mh['requested_actions_catalog']})"
@@ -183,7 +183,20 @@ def main() -> None:
         assert r_tk_medley["motions_v2_plan"]["requested_action"]["code"] == "M90"
         assert len(r_tk_medley["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 4
 
-        print("  [PASS] /api/mogents/turn 90-action + 5-channel parallel E2E: M71 Thomas Flare / M85 Dorm Dance / M88+M90 Shin Takarajima / SmallModelDecomposer / M65 fallback")
+        r_floss = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "来一段牙线舞floss看看", "stage": 1}).json()
+        assert r_floss["motions_v2_plan"]["requested_action"]["code"] == "M92"
+        assert r_floss["motions_v2_plan"]["requested_action"]["parallel_channels"] == 5
+
+        r_takel = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "来个额头比L嘲讽L舞", "stage": 1}).json()
+        assert r_takel["motions_v2_plan"]["requested_action"]["code"] == "M94"
+
+        r_griddy = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "跳一段getgriddy眼镜步", "stage": 1}).json()
+        assert r_griddy["motions_v2_plan"]["requested_action"]["code"] == "M95"
+
+        r_tpose = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "站起来摆个t-pose统治t字定格", "stage": 1}).json()
+        assert r_tpose["motions_v2_plan"]["requested_action"]["code"] == "M104"
+
+        print("  [PASS] /api/mogents/turn 108-action + 5-channel parallel E2E: Thomas Flare / Dorm Dance / Shin Takarajima / Fortnite Suite (M92/M94/M95/M104) / M65 fallback")
     finally:
         mogents_router.set_manager(prev_mgr)
 
