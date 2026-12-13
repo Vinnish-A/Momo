@@ -4,3 +4,6 @@
 [submodule "Mogents"]
 	path = Mogents
 	url = https://github.com/Vinnish-A/Mogents.git
+[submodule "Monet"]
+	path = Monet
+	url = https://github.com/Vinnish-A/Monet.git

@@ -112,6 +112,7 @@ def main() -> None:
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
     assert mh["ok"] is True and mh["copypasta_templates"] >= 90 and mh.get("requested_actions_catalog") >= 109 and mh.get("parallel_channels") == 5 and mh.get("default_fallback_action") == "m65_nailoong_belly_laugh", mh
+    assert mh.get("monet_supernodes") == 40 and mh.get("monet_choices") == 126 and mh.get("monet_motions") >= 155, mh
     print(
         f"  [PASS] Health endpoints: /api/health & /api/mogents/health "
         f"(templates={mh['copypasta_templates']}, requested_actions={mh['requested_actions_catalog']})"
@@ -199,6 +200,36 @@ def main() -> None:
         r_ape = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "来一段猩猩挠头舞看看", "stage": 1}).json()
         assert r_ape["motions_v2_plan"]["requested_action"]["code"] == "M109"
 
+        # 2c. Monet AgentProtocol v1 endpoints (/classify-choice, /execute-node) & 4-Gate Bright-Space Constellation
+        r_bad_node = client.post("/api/mogents/execute-node", json={"choice_id": "unregistered.fake.choice"})
+        assert r_bad_node.status_code == 400
+
+        # Before opening 1F & true room, /bright-space/view MUST return HTTP 403
+        assert client.get(f"/api/mogents/bright-space/view?sid={act_sid}").status_code == 403
+
+        # Tainted run (executed Q-box cipher ask via /execute-node) stays locked (403) even if 1F PIN & true room match
+        taint_sid = client.post("/api/mogents/session", json={"seed": 2026}).json()["sid"]
+        client.post("/api/mogents/session-state", json={"sid": taint_sid, "door_pin": "7391", "true_room": "0511", "reset_taints": True})
+        r_ex_taint = client.post("/api/mogents/execute-node", json={"sid": taint_sid, "choice_id": "act2.secret.ask_1f_cipher_casual", "text": "楼下密码多少"}).json()
+        assert r_ex_taint["ok"] is True
+        st_tainted = client.get(f"/api/mogents/session-state?sid={taint_sid}").json()
+        assert st_tainted["taints"]["qboxSolutionNotAsked"] is False
+        vd_tainted = client.post("/api/mogents/verify-door", json={"sid": taint_sid, "code": "7391", "entered_room": "0511"}).json()
+        assert vd_tainted["matched"] is True and vd_tainted["pure_route_qualified"] is False
+        assert client.get(f"/api/mogents/bright-space/view?sid={taint_sid}").status_code == 403
+
+        # Pure 4-gate run (0 Q-box asks, 0 exited actors, 1st-try 1F PIN, 0 non-true rooms, pushed true room 0511) -> 200 Bright-Space HTML!
+        pure_sid = client.post("/api/mogents/session", json={"seed": 4096}).json()["sid"]
+        client.post("/api/mogents/session-state", json={"sid": pure_sid, "door_pin": "8264", "true_room": "0511", "reset_taints": True})
+        client.post("/api/mogents/execute-node", json={"sid": pure_sid, "choice_id": "act0.seed.fresh_slot", "text": "新建存档"})
+        vd_pure = client.post("/api/mogents/verify-door", json={"sid": pure_sid, "code": "8264", "entered_room": "05:11"}).json()
+        assert vd_pure["pure_route_qualified"] is True and vd_pure["bright_space_ready"] is True, vd_pure
+        bs_json = client.get(f"/api/mogents/bright-space?sid={pure_sid}").json()
+        assert bs_json["ok"] is True and bs_json["projection"]["run_truth"]["day0_duration_room"] == "05:11"
+        bs_html = client.get(f"/api/mogents/bright-space/view?sid={pure_sid}")
+        assert bs_html.status_code == 200 and 'data-surface="omega-bright"' in bs_html.text and "trace_live_session" in bs_html.text
+        print("  [PASS] Monet AgentProtocol v1 (/execute-node fail-fast) & 4-Gate Bright-Space Constellation (403 tainted -> 200 pure HTML)")
+
         print("  [PASS] /api/mogents/turn 108-action + 5-channel parallel E2E: Thomas Flare / Dorm Dance / Shin Takarajima / Fortnite Suite (M92/M94/M95/M104) / M65 fallback")
     finally:
         mogents_router.set_manager(prev_mgr)
@@ -236,9 +267,23 @@ def main() -> None:
             f"  [PASS] /api/mogents/turn live E2E: effectors={[e['effector_id'] for e in t_res['scheduled_effectors']]}"
         )
 
+        # Live Monet -> Mogents /classify-choice & /execute-node E2E with zero-player-text log audit
+        monet_secret_probe = "LIVE_MONET_PROBE_7788_你家是几楼几号房"
+        live_cls = client.post(
+            "/api/mogents/classify-choice",
+            json={"node_id": "act2_qbox_secret_defense", "text": monet_secret_probe, "channel": "qbox"},
+        ).json()
+        assert live_cls["ok"] is True and live_cls["choice_id"] == "act2.secret.ask_her_room_number_directly", live_cls
+        live_exec = client.post(
+            "/api/mogents/execute-node",
+            json={"sid": sid, "choice_id": live_cls["choice_id"], "text": monet_secret_probe},
+        ).json()
+        assert live_exec["ok"] is True and len(live_exec["lines"]) >= 1, live_exec
+        print(f"  [PASS] Live Monet <-> Mogents E2E: classified={live_cls['choice_id']} lines={[l['speaker'] for l in live_exec['lines']]}")
+
         # Privacy check: zero player raw text or nicknames in server logs
         joined_logs = "\n".join(log_records)
-        for forbidden in ("Dashabi_99", "酱味大鸡", "半杯热牛奶", "Crazy Thursday"):
+        for forbidden in ("Dashabi_99", "酱味大鸡", "半杯热牛奶", "Crazy Thursday", "LIVE_MONET_PROBE_7788"):
             assert forbidden not in joined_logs, f"Privacy violation: {forbidden} leaked in logs!"
         print("  [PASS] Privacy log audit: 0 raw player chat or nicknames in ww5/mogents logs")
 
