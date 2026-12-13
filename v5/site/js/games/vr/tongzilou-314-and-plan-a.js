@@ -68,29 +68,248 @@ const ALL_314_TRACKS = [
 ];
 
 // ============================================================================
-// 2. ANATOMICALLY CALIBRATED 3D MOMO DANCE POSE SOLVER (`interiorElbow >= 55°`)
-//    Works identically on both built-in `MOMO_VRM_RUNTIME` skinned rig AND
-//    external `three-vrm` (`momo-aloof.vrm`) normalized humanoid rig!
-//    Uses natural scapular/sagittal elevation (`Rz` lowers from T-pose first,
-//    `Rx` pitches forward & overhead) so drop-shoulder sleeves drape cleanly
-//    with ZERO bat-wing distortion, plus full 30-bone Finger Cascade & grips!
+// 2. TRUE 2-BONE ANALYTICAL ARM + LEG IK 34-DANCE SOLVER (`solveLimbIK`)
+//    Works identically on BOTH `external_three_vrm` (`momo-aloof.vrm`) AND
+//    `builtin_momo_aloof_vrm_bundle`!
+//    - Enforces `interiorElbow >= 60°` (strictly >= 58°), pure 1-DOF elbow &
+//      knee hinges (`0` axial twist on `lowerArm` / `lowerLeg`), humerus twist
+//      coupling, and clamped wrist twist `<= 44°` (ZERO candy-wrapper sleeves!).
+//    - Drives `footL`, `footR`, `hips`, `spine/chest`, `head`, `handL`, `handR`
+//      and 30-bone finger grips in real 3D stage meters across all 34 dances!
 // ============================================================================
-const MAX_SAFE_ELBOW_FLEX = 1.72; // <= 98.5° flex => interior elbow >= 81.5° (strictly >= 55°!)
+
+function s5(x) {
+  const u = clamp01(x);
+  return u * u * u * (u * (u * 6 - 15) + 10);
+}
 
 // Finger curl presets: { th: [p, i, d], op, f: [[p,i,d] x 4 (index, mid, ring, little)] }
 const DANCE_GRIPS = {
   cascade: { th: [0.28, 0.22, 0.14], op: 0.34, f: [[0.20, 0.28, 0.16], [0.30, 0.40, 0.22], [0.40, 0.50, 0.28], [0.50, 0.58, 0.34]] },
   fist:    { th: [0.52, 0.52, 0.44], op: 0.72, f: [[1.32, 1.42, 0.88], [1.38, 1.48, 0.90], [1.40, 1.48, 0.90], [1.36, 1.42, 0.86]] },
-  point:   { th: [0.48, 0.44, 0.35], op: 0.68, f: [[0.06, 0.08, 0.04], [1.32, 1.42, 0.86], [1.38, 1.46, 0.88], [1.40, 1.46, 0.88]] },
-  peace:   { th: [0.50, 0.46, 0.36], op: 0.70, f: [[0.06, 0.08, 0.04], [0.08, 0.10, 0.05], [1.34, 1.44, 0.88], [1.38, 1.46, 0.88]] },
-  take_l:  { th: [0.05, 0.06, 0.04], op: 0.08, f: [[0.05, 0.06, 0.04], [1.36, 1.44, 0.88], [1.40, 1.46, 0.88], [1.42, 1.46, 0.88]] },
+  point:   { th: [0.48, 0.44, 0.35], op: 0.68, f: [[0.04, 0.05, 0.03], [1.32, 1.42, 0.86], [1.38, 1.46, 0.88], [1.40, 1.46, 0.88]] },
+  peace:   { th: [0.50, 0.46, 0.36], op: 0.70, f: [[0.05, 0.06, 0.03], [0.06, 0.08, 0.04], [1.34, 1.44, 0.88], [1.38, 1.46, 0.88]] },
+  take_l:  { th: [0.02, 0.03, 0.02], op: 0.04, f: [[0.03, 0.04, 0.02], [1.38, 1.46, 0.90], [1.42, 1.48, 0.90], [1.44, 1.48, 0.90]] },
+  ok_eye:  { th: [0.46, 0.42, 0.30], op: 0.68, f: [[0.82, 0.96, 0.66], [0.08, 0.10, 0.06], [0.08, 0.10, 0.06], [0.10, 0.12, 0.08]] },
   heart:   { th: [0.36, 0.32, 0.22], op: 0.52, f: [[0.62, 0.78, 0.52], [1.26, 1.36, 0.84], [1.32, 1.40, 0.86], [1.36, 1.42, 0.86]] },
-  claw:    { th: [0.42, 0.48, 0.38], op: 0.46, f: [[0.56, 0.86, 0.62], [0.62, 0.92, 0.66], [0.66, 0.94, 0.68], [0.70, 0.96, 0.70]] },
-  fan:     { th: [0.22, 0.18, 0.10], op: 0.24, f: [[0.12, 0.16, 0.09], [0.20, 0.26, 0.14], [0.30, 0.38, 0.20], [0.42, 0.50, 0.26]] },
-  salute:  { th: [0.38, 0.32, 0.20], op: 0.54, f: [[0.08, 0.10, 0.06], [0.10, 0.12, 0.07], [0.13, 0.16, 0.09], [0.16, 0.20, 0.11]] }
+  claw:    { th: [0.44, 0.50, 0.40], op: 0.48, f: [[0.62, 0.94, 0.68], [0.68, 0.98, 0.72], [0.72, 1.02, 0.74], [0.76, 1.04, 0.76]] },
+  fan:     { th: [0.20, 0.16, 0.08], op: 0.22, f: [[0.10, 0.14, 0.08], [0.18, 0.24, 0.12], [0.28, 0.34, 0.18], [0.38, 0.46, 0.24]] },
+  flat:    { th: [0.10, 0.08, 0.04], op: 0.16, f: [[0.05, 0.06, 0.03], [0.05, 0.06, 0.03], [0.06, 0.07, 0.04], [0.07, 0.08, 0.04]] },
+  salute:  { th: [0.38, 0.32, 0.20], op: 0.54, f: [[0.06, 0.08, 0.04], [0.07, 0.09, 0.05], [0.08, 0.10, 0.06], [0.10, 0.12, 0.07]] }
 };
 
+export function solveLimbIK(THREE, cfg) {
+  const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
+  const {
+    kind,               // 'arm' | 'leg'
+    side,               // 'L' | 'R'
+    rootPos,            // shoulder or hip socket in Dance Space (V3)
+    targetPos,          // wrist or ankle target in Dance Space (V3)
+    poleVec,            // elbow or knee pole vector in Dance Space (V3)
+    parentQuat,         // accumulated Dance-Space rotation of parent bone (Q)
+    lenU,               // upper limb segment length (m)
+    lenL,               // lower limb segment length (m)
+    palmDir,            // arm: desired palm normal in Dance Space (V3)
+    fingerDir,          // arm: optional desired finger direction in Dance Space (V3 | null)
+    allowStraight,      // arm: true only for intentional rigid 180 deg T-Pose
+    toeDir,             // leg: desired toe forward direction in Dance Space (V3)
+    footUp              // leg: desired foot up direction in Dance Space (V3)
+  } = cfg;
+
+  const sgn = side === 'L' ? 1 : -1;
+  const a = Math.max(0.05, lenU), b = Math.max(0.05, lenL);
+
+  if (kind === 'arm') {
+    // Enforce interiorElbow >= 62 deg (strictly >= 58 deg!) so forearms never fold acutely
+    const minInterior = 62.0 * Math.PI / 180;
+    const minD = Math.sqrt(Math.max(0.004, a * a + b * b - 2 * a * b * Math.cos(minInterior)));
+    const maxD = (a + b) * (allowStraight ? 0.9998 : 0.994);
+
+    const D = new V3().subVectors(targetPos, rootPos);
+    const rawDist = D.length();
+    const dir = rawDist > 1e-6 ? D.clone().divideScalar(rawDist) : new V3(0, -1, 0);
+    const d = clamp(rawDist, Math.max(Math.abs(a - b) + 0.012, minD), maxD);
+
+    const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+    const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+
+    const pole = poleVec ? poleVec.clone() : new V3(0.36 * sgn, -0.82, -0.35);
+    const n = pole.sub(dir.clone().multiplyScalar(pole.dot(dir)));
+    if (n.lengthSq() < 1e-6) {
+      n.set(0.36 * sgn, -0.82, -0.35);
+      n.sub(dir.clone().multiplyScalar(n.dot(dir)));
+      if (n.lengthSq() < 1e-6) n.set(0, 0, -1);
+    }
+    n.normalize();
+
+    const buildHandTargetQ = (fDefault) => {
+      const fVec = (fingerDir ? fingerDir.clone() : fDefault.clone()).normalize();
+      const exH = fVec.clone().multiplyScalar(sgn);
+      const pDesired = palmDir ? palmDir.clone() : new V3(-sgn * 0.85, -0.35, 0.35);
+      const pProj = pDesired.sub(exH.clone().multiplyScalar(pDesired.dot(exH)));
+      if (pProj.lengthSq() < 1e-6) {
+        pProj.set(0, -1, 0).sub(exH.clone().multiplyScalar(-exH.y));
+        if (pProj.lengthSq() < 1e-6) pProj.set(0, 0, 1);
+      }
+      // VRM T-pose palm faces -Y, so local +Y is opposite to palmDir
+      const eyH = pProj.normalize().negate();
+      const ezH = new V3().crossVectors(exH, eyH).normalize();
+      const eyH2 = new V3().crossVectors(ezH, exH);
+      return new Q().setFromRotationMatrix(new M4().makeBasis(exH, eyH2, ezH));
+    };
+
+    // Smoothly couple up to ±0.36 rad (~21 deg) of wrist twist into humerus roll around `dir`
+    {
+      const u0 = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
+      const E0 = rootPos.clone().addScaledVector(u0, a);
+      const W0 = rootPos.clone().addScaledVector(dir, d);
+      const l0 = W0.sub(E0);
+      if (l0.lengthSq() > 1e-8) {
+        l0.normalize();
+        let b0 = l0.clone().sub(u0.clone().multiplyScalar(l0.dot(u0)));
+        if (b0.lengthSq() < 1e-6) b0 = n.clone().negate();
+        b0.normalize();
+        const ex0 = u0.clone().multiplyScalar(sgn);
+        const ey0 = new V3().crossVectors(b0, ex0).normalize();
+        const lx0 = l0.clone().multiplyScalar(sgn);
+        const lz0 = new V3().crossVectors(lx0, ey0).normalize();
+        const ly0 = new V3().crossVectors(lz0, lx0);
+        const Ql0 = new Q().setFromRotationMatrix(new M4().makeBasis(lx0, ly0, lz0));
+        const Qh0 = buildHandTargetQ(l0);
+        const rel0 = Ql0.invert().multiply(Qh0).normalize();
+        const tw0 = new Q(rel0.x, 0, 0, rel0.w);
+        if (tw0.lengthSq() > 1e-9) {
+          tw0.normalize();
+          if (tw0.w < 0) tw0.set(-tw0.x, 0, 0, -tw0.w);
+          const rawTw = 2 * Math.atan2(clamp(tw0.x * sgn, -1, 1), tw0.w);
+          const couple = clamp(0.36 * Math.tanh(rawTw * 0.65), -0.36, 0.36);
+          n.applyAxisAngle(dir, couple).normalize();
+        }
+      }
+    }
+
+    const uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
+    const E = rootPos.clone().addScaledVector(uDir, a);
+    const Wc = rootPos.clone().addScaledVector(dir, d);
+    const lDir = Wc.sub(E);
+    if (lDir.lengthSq() < 1e-8) lDir.copy(uDir); else lDir.normalize();
+
+    let bend = lDir.clone().sub(uDir.clone().multiplyScalar(lDir.dot(uDir)));
+    if (bend.lengthSq() < 1e-6) bend = n.clone().negate();
+    bend.normalize();
+
+    const ex = uDir.clone().multiplyScalar(sgn);
+    const ey = new V3().crossVectors(bend, ex).normalize();
+    const ez = new V3().crossVectors(ex, ey);
+    const Qu = new Q().setFromRotationMatrix(new M4().makeBasis(ex, ey, ez));
+
+    // Pure 1-DOF elbow hinge: ly === ey -> 0.000 axial X-twist on lowerArm!
+    const lx = lDir.clone().multiplyScalar(sgn);
+    const lz = new V3().crossVectors(lx, ey).normalize();
+    const ly = new V3().crossVectors(lz, lx);
+    const Ql = new Q().setFromRotationMatrix(new M4().makeBasis(lx, ly, lz));
+
+    const dqUpper = parentQuat.clone().invert().multiply(Qu).normalize();
+    const dqLowerRaw = Qu.clone().invert().multiply(Ql).normalize();
+    // Explicitly strip any floating-point X-twist residue so lowerArm twist === 0
+    const twLo = new Q(dqLowerRaw.x, 0, 0, dqLowerRaw.w);
+    if (twLo.lengthSq() > 1e-9) twLo.normalize(); else twLo.set(0, 0, 0, 1);
+    const dqLower = dqLowerRaw.multiply(twLo.invert()).normalize();
+    const QlPure = Qu.clone().multiply(dqLower);
+
+    // Clamp wrist swing <= 38 deg & axial X-twist <= 44 deg (<= 0.768 rad)
+    const QhRaw = buildHandTargetQ(lDir);
+    const relH = QlPure.clone().invert().multiply(QhRaw).normalize();
+    const twH = new Q(relH.x, 0, 0, relH.w);
+    if (twH.lengthSq() < 1e-9) twH.set(0, 0, 0, 1); else twH.normalize();
+    if (twH.w < 0) twH.set(-twH.x, 0, 0, -twH.w);
+    const swH = relH.clone().multiply(twH.clone().invert());
+    if (swH.w < 0) swH.set(-swH.x, -swH.y, -swH.z, -swH.w);
+    swH.normalize();
+
+    const MAX_SWING = 38.0 * Math.PI / 180;
+    const MAX_TWIST = 44.0 * Math.PI / 180;
+    const angSw = 2 * Math.acos(clamp(swH.w, 0, 1));
+    const swLim = angSw <= MAX_SWING ? swH : new Q().slerpQuaternions(new Q(), swH, MAX_SWING / angSw);
+    const twistRad = 2 * Math.atan2(clamp(twH.x * sgn, -1, 1), twH.w);
+    const clampedTwist = clamp(twistRad, -MAX_TWIST, MAX_TWIST);
+    const twLim = new Q().setFromAxisAngle(new V3(sgn, 0, 0), clampedTwist);
+    const dqEnd = swLim.multiply(twLim).normalize();
+
+    return {
+      dqUpper,
+      dqLower,
+      dqEnd,
+      wristTwistDeg: clampedTwist * 180 / Math.PI
+    };
+  }
+
+  // Leg 2-bone analytical IK (pure 1-DOF knee hinge around local +X)
+  const minKneeInterior = 52.0 * Math.PI / 180;
+  const minLegD = Math.sqrt(Math.max(0.01, a * a + b * b - 2 * a * b * Math.cos(minKneeInterior)));
+  const maxLegD = (a + b) * 0.996;
+
+  const D = new V3().subVectors(targetPos, rootPos);
+  const rawDist = D.length();
+  const dir = rawDist > 1e-6 ? D.clone().divideScalar(rawDist) : new V3(0, -1, 0);
+  const d = clamp(rawDist, Math.max(Math.abs(a - b) + 0.015, minLegD), maxLegD);
+
+  const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+
+  const pole = poleVec ? poleVec.clone() : new V3(0.14 * sgn, 0.15, 0.98);
+  const n = pole.sub(dir.clone().multiplyScalar(pole.dot(dir)));
+  if (n.lengthSq() < 1e-6) {
+    n.set(0.12 * sgn, 0.1, 1.0);
+    n.sub(dir.clone().multiplyScalar(n.dot(dir)));
+    if (n.lengthSq() < 1e-6) n.set(0, 0, 1);
+  }
+  n.normalize();
+
+  const uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
+  const K = rootPos.clone().addScaledVector(uDir, a);
+  const Fc = rootPos.clone().addScaledVector(dir, d);
+  const lDir = Fc.sub(K);
+  if (lDir.lengthSq() < 1e-8) lDir.copy(uDir); else lDir.normalize();
+
+  // Thigh local -Y aligns with uDir -> eyU = -uDir; knee front +Z points toward +n
+  const eyU = uDir.clone().negate();
+  const ezU0 = n.clone().sub(uDir.clone().multiplyScalar(n.dot(uDir)));
+  if (ezU0.lengthSq() < 1e-6) ezU0.set(0, 0, 1);
+  ezU0.normalize();
+  const exU = new V3().crossVectors(eyU, ezU0).normalize();
+  const ezU = new V3().crossVectors(exU, eyU);
+  const QuLeg = new Q().setFromRotationMatrix(new M4().makeBasis(exU, eyU, ezU));
+
+  // Pure 1-DOF knee hinge: exL === exU -> 0 axial Y-twist on lowerLeg!
+  const eyL = lDir.clone().negate();
+  const ezL = new V3().crossVectors(exU, eyL).normalize();
+  const eyL2 = new V3().crossVectors(ezL, exU);
+  const QlLeg = new Q().setFromRotationMatrix(new M4().makeBasis(exU, eyL2, ezL));
+
+  const dqUpper = parentQuat.clone().invert().multiply(QuLeg).normalize();
+  const dqLowerRaw = QuLeg.clone().invert().multiply(QlLeg).normalize();
+  // Strip any numerical Y-twist residue on shin
+  const twShin = new Q(0, dqLowerRaw.y, 0, dqLowerRaw.w);
+  if (twShin.lengthSq() > 1e-9) twShin.normalize(); else twShin.set(0, 0, 0, 1);
+  const dqLower = dqLowerRaw.multiply(twShin.invert()).normalize();
+  const QlLegPure = QuLeg.clone().multiply(dqLower);
+
+  const tVec = (toeDir ? toeDir.clone() : new V3(0.10 * sgn, 0, 0.99)).normalize();
+  const uVec = (footUp ? footUp.clone() : new V3(0, 1, 0));
+  const upProj = uVec.sub(tVec.clone().multiplyScalar(uVec.dot(tVec)));
+  if (upProj.lengthSq() < 1e-6) upProj.set(0, 1, 0);
+  const eyF = upProj.normalize();
+  const exF = new V3().crossVectors(eyF, tVec).normalize();
+  const eyF2 = new V3().crossVectors(tVec, exF);
+  const Qf = new Q().setFromRotationMatrix(new M4().makeBasis(exF, eyF2, tVec));
+  const dqEnd = QlLegPure.clone().invert().multiply(Qf).normalize();
+
+  return { dqUpper, dqLower, dqEnd, wristTwistDeg: 0 };
+}
+
 function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = false) {
+  const V3 = THREE.Vector3, Q = THREE.Quaternion, Euler = THREE.Euler;
   const u = clamp01(localT / Math.max(0.1, item.dur));
   const bpmHz = (item.bpm || 120) / 60.0;
   const beatPh = localT * bpmHz * Math.PI * 2;
@@ -99,654 +318,1628 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
   const halfPh = beatPh * 0.5;
   const sHalf = Math.sin(halfPh);
   const cHalf = Math.cos(halfPh);
+  const bounce = Math.abs(sBeat);
 
-  // Neutral baseline pose values
+  // Stage-space body channels (origin = floor between feet; +X = Momo's Left, -X = Momo's Right, +Y = Up, +Z = Forward)
   let hipDx = 0, hipDy = 0, hipDz = 0, spinYaw = 0;
   let hipsRx = 0, hipsRy = 0, hipsRz = 0;
   let spineRx = 0, spineRy = 0, spineRz = 0;
   let chestRx = 0, chestRy = 0, chestRz = 0;
   let neckRx = 0, neckRy = 0, neckRz = 0;
   let headRx = 0, headRy = 0, headRz = 0;
-  let shLRz = 0, shRRz = 0;
+  let shLRy = 0, shLRz = 0, shRRy = 0, shRRz = 0;
 
-  // Natural scapular/sagittal convention ('XYZ' => R = Rx * Ry * Rz):
-  //   1) `Rz` lowers T-pose arm (`uAL[2] ~ -1.15..-0.70`, `uAR[2] ~ +0.70..+1.15`) so drop-shoulder sleeves never bat-wing!
-  //   2) `Ry` rotates arm inward/outward (`uAL[1] < 0` inward, `uAR[1] > 0` inward).
-  //   3) `Rx` elevates lowered arm forward & overhead (`rx = -0.6` waist/chest, `-1.35` shoulder height, `-2.20` high overhead cheer!).
-  let uAL = [-0.18, -0.06, -1.22], lAL = [-0.08, -0.42, 0], hL = [0, 0, -0.06];
-  let uAR = [-0.18, +0.06, +1.22], lAR = [-0.08, +0.42, 0], hR = [0, 0, +0.06];
-  // VRM 1.0 leg abduction: uLL[2] > 0 spreads left leg outward (+X); uLR[2] < 0 spreads right leg outward (-X)!
-  let uLL = [-0.10, 0.04, +0.06], lLL = [0.18, 0, 0], fL = [-0.08, 0, 0];
-  let uLR = [-0.10, -0.04, -0.06], lLR = [0.18, 0, 0], fR = [-0.08, 0, 0];
+  // Foot IK targets: [x, liftY (0 = sole flat on floor!), z], toeYaw, footPitch, kneeOut
+  let footL = [0.13, 0.0, 0.0], footR = [-0.13, 0.0, 0.0];
+  let toeYawL = 0.12, toeYawR = -0.12, footPitchL = 0, footPitchR = 0;
+  let kneePoleL = [0.18, 0.15, 0.96], kneePoleR = [-0.18, 0.15, 0.96];
+
+  // Hand IK targets: either Dance-Space [x, y, z] OR head-relative callback (headPos) => [x, y, z]
+  let handL = [0.26, 1.04, 0.18], handR = [-0.26, 1.04, 0.18];
+  let headRelL = null, headRelR = null;
+  let poleL = [0.45, -0.75, -0.38], poleR = [-0.45, -0.75, -0.38];
+  let palmL = [-0.85, -0.25, 0.35], palmR = [0.85, -0.25, 0.35];
+  let fingerL = null, fingerR = null;
+  let allowStraightArms = false;
   let gripL = 'cascade', gripR = 'cascade';
   let smileMorph = 0.30;
 
-  const bounce = Math.abs(sBeat);
-
   switch (item.id) {
+    // =========================================================================
+    // SUITE 1: RETRO DISCO / SHIN TAKARAJIMA / VIRAL FUNK (7 Dances)
+    // =========================================================================
     case 'dorm_hoodie_happy_dance': {
-      // M85 宿舍开心舞: Lively knee-bounce groove -> cute chest-high alternating happy fists -> overhead cheer wave -> cheek-side peace V!
-      smileMorph = 0.68;
-      hipDy = -0.055 - 0.038 * bounce;
-      hipDx = sHalf * 0.075;
-      hipsRz = -sHalf * 0.07;
-      spineRx = 0.06;
-      chestRy = sHalf * 0.14;
-      headRz = sHalf * 0.11;
-      headRx = -0.04 + 0.05 * sBeat;
-      uLL = [-0.26 - 0.12 * bounce, 0.06, +0.09];
-      lLL = [0.46 + 0.18 * bounce, 0, 0];
-      fL = [-0.16 - 0.05 * bounce, 0, 0];
-      uLR = [-0.26 - 0.12 * bounce, -0.06, -0.09];
-      lLR = [0.46 + 0.18 * bounce, 0, 0];
-      fR = [-0.16 - 0.05 * bounce, 0, 0];
-      if (u < 0.36) {
-        // Cute energetic chest-high alternating fist pump
+      // M85 宿舍开心舞: Deep bouncy squat & side-steps -> chest-to-overhead alternating cheer pumps -> wide double-arm sky wave -> jump & cheek Peace-V!
+      smileMorph = 0.76;
+      const stepSide = Math.sin(halfPh);
+      if (u < 0.34) {
+        // Phase 1: Bouncy side-to-side step-tap + big chest-to-overhead alternating cheer fist pumps!
         gripL = 'fist'; gripR = 'fist';
-        shLRz = 0.08; shRRz = -0.08;
-        uAL = [-0.96 - 0.28 * sBeat, -0.22, -0.94];
-        lAL = [-0.18, -1.06, -0.14];
-        uAR = [-0.96 + 0.28 * sBeat, +0.22, +0.94];
-        lAR = [-0.18, +1.06, +0.14];
+        hipDx = stepSide * 0.15;
+        hipDy = -0.11 - 0.06 * bounce;
+        hipsRz = -stepSide * 0.10;
+        chestRy = sBeat * 0.18;
+        headRz = stepSide * 0.12;
+        footL = [0.16 + Math.max(0, stepSide) * 0.14, Math.max(0, -stepSide) * 0.10, 0.05 * sBeat];
+        footR = [-0.16 + Math.min(0, stepSide) * 0.14, Math.max(0, stepSide) * 0.10, -0.05 * sBeat];
+        const pump = sBeat;
+        handL = [0.22, 1.32 + 0.34 * pump, 0.24 - 0.06 * pump];
+        handR = [-0.22, 1.32 - 0.34 * pump, 0.24 + 0.06 * pump];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        poleL = [0.55, -0.65, -0.25]; poleR = [-0.55, -0.65, -0.25];
       } else if (u < 0.72) {
-        // Cheerful high-diagonal double-arm sky wave (clean forward-upward arc, zero face clipping!)
+        // Phase 2: Wide double-arm overhead sky wave + lively heel-kick travel!
         gripL = 'fan'; gripR = 'fan';
-        const wave = Math.sin(beatPh * 1.25);
-        shLRz = 0.12; shRRz = -0.12;
-        uAL = [-0.58, -0.34, +0.46 + 0.14 * wave];
-        lAL = [0.08, -0.44, -0.22 + 0.14 * wave];
-        uAR = [-0.58, +0.34, -0.46 + 0.14 * wave];
-        lAR = [0.08, +0.44, +0.22 + 0.14 * wave];
+        const wave = Math.sin(beatPh * 1.0);
+        hipDx = wave * 0.16;
+        hipDy = -0.08 - 0.05 * bounce;
+        spineRz = wave * 0.14;
+        headRz = wave * 0.12;
+        footL = [0.18 + wave * 0.10, wave < 0 ? 0.14 * (-wave) : 0, 0.08 * Math.max(0, -wave)];
+        footR = [-0.18 + wave * 0.10, wave > 0 ? 0.14 * wave : 0, 0.08 * Math.max(0, wave)];
+        shLRz = 0.14; shRRz = -0.14;
+        handL = [0.26 + 0.26 * wave, 1.72 - 0.06 * Math.abs(wave), 0.12];
+        handR = [-0.26 + 0.26 * wave, 1.72 - 0.06 * Math.abs(wave), 0.12];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        poleL = [0.70, -0.45, -0.35]; poleR = [-0.70, -0.45, -0.35];
       } else {
-        // Adorable cheek-side peace V ( cleanly outward & forward of cheek!) + joyful hip-hand bounce!
+        // Phase 3: Energetic airborne pop-jump & cute cheek-side Peace-V!
         gripL = 'fist'; gripR = 'peace';
-        shRRz = -0.10;
-        uAL = [0.14, 0.22, -0.82];
-        lAL = [-0.14, -0.98, -0.18];
-        uAR = [-1.04 - 0.10 * bounce, -0.14, +0.62];
-        lAR = [-0.18, +1.06, +0.36];
-        hR = [0.10, -0.22, +0.12];
+        const ju = (u - 0.72) / 0.28;
+        const air = Math.sin(clamp01(ju / 0.55) * Math.PI);
+        hipDy = 0.13 * air - 0.05 * (1 - air);
+        hipDx = 0.06;
+        headRz = 0.14;
+        footL = [0.15, 0.15 * air, -0.04 * air];
+        footR = [-0.19, 0.21 * air, 0.10 * air];
+        footPitchR = -0.25 * air;
+        handL = [0.22, 0.96 + 0.10 * air, 0.06];
+        headRelR = (hp) => [hp.x - 0.17, hp.y + 0.04, hp.z + 0.16];
+        palmR = [0, 0, 1];
+        fingerR = [0.08, 0.98, 0.16];
+        poleR = [-0.62, -0.58, -0.15];
       }
       break;
     }
 
     case 'ape_scratch_head_groove': {
-      // 猩猩挠头 (M109): Wide balanced horse-stance + rounded monkey-crown scratch above head + side rib-scratch!
-      smileMorph = 0.08;
-      hipDy = -0.082 - 0.032 * bounce;
-      hipDx = sHalf * 0.10;
-      hipsRz = -sHalf * 0.09;
-      spineRz = sHalf * 0.13;
-      chestRz = sHalf * 0.09;
-      headRz = -sHalf * 0.12;
-      uLL = [-0.34, 0.14, +0.17]; lLL = [0.58, 0, 0]; fL = [-0.20, 0, 0];
-      uLR = [-0.34, -0.14, -0.17]; lLR = [0.58, 0, 0]; fR = [-0.20, 0, 0];
-      const scr = Math.sin(beatPh * 2.0) * 0.14;
+      // APE / M109 猩猩挠头: Wide 46cm toes-out deep horse-stance squat, ±16cm pelvis pump, deadpan stare,
+      // rounded monkey O-arc vigorously scratching crown (3.5 Hz) + opposite claw raking lower ribs, then swaps sides!
+      smileMorph = 0.02;
       gripL = 'claw'; gripR = 'claw';
-      shLRz = 0.08; shRRz = -0.12;
-      // Right arm arched cleanly ABOVE crown (`uAR[2] = -0.38` raises elbow, `lAR[2] = +0.96` curves hand over top of head!)
-      uAR = [-0.42, +0.28, -0.42 - scr * 0.4];
-      lAR = [0.10, +0.52, +0.94 + scr * 0.45];
-      hR = [0.18, 0, +0.24 + scr];
-      // Left hand scratching side ribs!
-      uAL = [-0.44 - scr * 0.4, -0.18, -0.78];
-      lAL = [-0.16, -1.08 - scr * 0.3, -0.18];
-      hL = [0.18 - scr, 0, -0.14];
-      break;
-    }
+      const pump = Math.sin(beatPh);
+      const scr = Math.sin(localT * 3.5 * Math.PI * 2);
+      const scrCos = Math.cos(localT * 3.5 * Math.PI * 2);
+      const swap = s5((u - 0.46) / 0.10);
 
-    case 'diamond_step': {
-      // M86 新宝岛 · 复古菱形步: Crisp diamond step + diagonal cheerleader slashes!
-      smileMorph = 0.18;
-      gripL = 'fist'; gripR = 'fist';
-      const side = Math.sin(halfPh);
-      hipDx = side * 0.13;
-      hipDz = Math.cos(halfPh) * 0.06;
-      hipDy = -0.04 - 0.035 * bounce;
-      chestRy = -side * 0.16;
-      headRz = side * 0.08;
-      uLL = [-0.26 + side * 0.14, 0.06, +0.11]; lLL = [0.44 + 0.14 * bounce, 0, 0]; fL = [-0.14, 0, 0];
-      uLR = [-0.26 - side * 0.14, -0.06, -0.11]; lLR = [0.44 + 0.14 * bounce, 0, 0]; fR = [-0.14, 0, 0];
-      if (side >= 0) {
-        shLRz = 0.12;
-        uAL = [-0.56, -0.32, +0.44 + 0.08 * sBeat]; lAL = [0, -0.38, -0.16];
-        uAR = [-0.54 + 0.08 * sBeat, +0.26, +0.94]; lAR = [-0.14, +0.68, 0];
+      hipDx = pump * 0.16;
+      hipDy = -0.15 - 0.05 * bounce;
+      hipsRz = -pump * 0.14;
+      spineRz = pump * 0.16;
+      chestRz = pump * 0.10;
+      toeYawL = 0.36; toeYawR = -0.36;
+      kneePoleL = [0.58, 0.12, 0.80];
+      kneePoleR = [-0.58, 0.12, 0.80];
+
+      // Heavy gorilla horse-stance alternating foot-stomps (wide 46cm base + 14cm stomp lifts!)
+      const stompL = Math.max(0, -pump);
+      const stompR = Math.max(0, pump);
+      footL = [0.23 + 0.04 * stompL, 0.14 * Math.pow(stompL, 1.4), 0.06 * stompL];
+      footR = [-0.23 - 0.04 * stompR, 0.14 * Math.pow(stompR, 1.4), 0.06 * stompR];
+
+      if (swap < 0.5) {
+        // Right claw vigorously raking crown 4.5cm above skull + Left claw raking left lower ribs!
+        headRz = 0.14 + 0.04 * scr;
+        headRx = 0.05;
+        shRRz = -0.18; shLRz = 0.06;
+        headRelR = (hp) => [hp.x - 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrCos), hp.z + 0.02 + 0.045 * scrCos];
+        palmR = [0.15, -0.96, 0.18];
+        fingerR = [0.92, -0.35, 0.12];
+        poleR = [-0.92, 0.36, 0.18]; // Flared high monkey O-arc!
+
+        handL = [0.22 + hipDx * 0.75 + 0.02 * scr, 1.05 + hipDy + 0.065 * scr, 0.13 + 0.03 * scrCos];
+        palmL = [-0.92, 0.15, -0.25];
+        poleL = [0.78, -0.45, -0.32];
       } else {
-        shRRz = -0.12;
-        uAL = [-0.54 - 0.08 * sBeat, -0.26, -0.94]; lAL = [-0.14, -0.68, 0];
-        uAR = [-0.56, +0.32, -0.44 - 0.08 * sBeat]; lAR = [0, +0.38, +0.16];
+        // Swaps sides! Left claw vigorously raking crown + Right claw raking right lower ribs!
+        headRz = -0.14 + 0.04 * scr;
+        headRx = 0.05;
+        shLRz = 0.18; shRRz = -0.06;
+        headRelL = (hp) => [hp.x + 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrCos), hp.z + 0.02 + 0.045 * scrCos];
+        palmL = [-0.15, -0.96, 0.18];
+        fingerL = [-0.92, -0.35, 0.12];
+        poleL = [0.92, 0.36, 0.18];
+
+        handR = [-0.22 + hipDx * 0.75 - 0.02 * scr, 1.05 + hipDy - 0.065 * scr, 0.13 + 0.03 * scrCos];
+        palmR = [0.92, 0.15, -0.25];
+        poleR = [-0.78, -0.45, -0.32];
       }
       break;
     }
 
-    case 'mengnan_c_debut': {
-      // M87 猛男新宝岛 · C位甩肚 + 双桨划船寸劲拳
-      smileMorph = 0.06;
+    case 'diamond_step': {
+      // M86 新宝岛 · 复古菱形步: True 4-corner diamond footwork (front-cross -> wide side -> back -> together)
+      // + huge diagonal cheerleader double-arm slashes!
+      smileMorph = 0.18;
       gripL = 'fist'; gripR = 'fist';
-      hipDy = -0.075 - 0.03 * bounce;
-      hipDx = sHalf * 0.08;
-      hipsRx = -0.12 * sBeat;
-      spineRx = 0.15 * sBeat;
-      chestRx = -0.10 * sBeat;
-      uLL = [-0.34, 0.12, +0.15]; lLL = [0.56, 0, 0]; fL = [-0.18, 0, 0];
-      uLR = [-0.34, -0.12, -0.15]; lLR = [0.56, 0, 0]; fR = [-0.18, 0, 0];
-      if (u < 0.52) {
-        uAL = [-0.62 + 0.18 * sBeat, -0.24, -0.86]; lAL = [-0.18, -1.04, 0];
-        uAR = [-0.62 + 0.18 * sBeat, +0.24, +0.86]; lAR = [-0.18, +1.04, 0];
+      const cyc = (u * 2.0) % 1.0; // 2 full 4-corner diamond cycles
+      const stg = cyc * 4.0;
+      const idx = Math.min(3, Math.floor(stg));
+      const f = s5(stg - idx);
+      const lift = Math.sin((stg - idx) * Math.PI) * 0.13;
+
+      // 4 corners for active stepping foot & support shift: 0=front-cross, 1=wide-out, 2=back-step, 3=together
+      const ptsR = [[-0.14, 0], [0.08, 0.20], [-0.28, 0.02], [-0.12, -0.16], [-0.13, 0.0]];
+      const ptsL = [[0.14, 0], [0.15, -0.04], [0.26, 0.02], [-0.06, 0.18], [0.13, 0.0]];
+      const rXZ = [lerp(ptsR[idx][0], ptsR[idx + 1][0], f), lerp(ptsR[idx][1], ptsR[idx + 1][1], f)];
+      const lXZ = [lerp(ptsL[idx][0], ptsL[idx + 1][0], f), lerp(ptsL[idx][1], ptsL[idx + 1][1], f)];
+      footR = [rXZ[0], idx < 2 ? lift : lift * 0.4, rXZ[1]];
+      footL = [lXZ[0], idx >= 2 ? lift : lift * 0.4, lXZ[1]];
+
+      const slash = Math.sin(cyc * Math.PI * 2);
+      hipDx = (rXZ[0] + lXZ[0]) * 0.55 + slash * 0.07;
+      hipDz = (rXZ[1] + lXZ[1]) * 0.45;
+      hipDy = -0.07 - 0.04 * bounce;
+      chestRy = -slash * 0.24;
+      spineRz = slash * 0.10;
+      headRz = slash * 0.09;
+      shLRz = Math.max(0, slash) * 0.14;
+      shRRz = -Math.max(0, -slash) * 0.14;
+
+      // Huge diagonal double-arm slash: high-left (+0.38, 1.72) <-> low-right (-0.30, 0.88), then high-right <-> low-left!
+      handL = [lerp(-0.22, 0.40, (slash + 1) * 0.5), lerp(0.88, 1.74, (slash + 1) * 0.5), 0.22];
+      handR = [lerp(-0.40, 0.22, (-slash + 1) * 0.5), lerp(1.74, 0.88, (slash + 1) * 0.5), 0.22];
+      if (u >= 0.5) {
+        // Second diamond cycle reverses diagonal slash axis (both parallel arms slashing together!)
+        handL = [0.14 + 0.34 * slash, 1.30 + 0.42 * slash, 0.22];
+        handR = [-0.10 + 0.34 * slash, 1.24 + 0.42 * slash, 0.24];
+      }
+      palmL = [0, 0, 1]; palmR = [0, 0, 1];
+      poleL = [0.60, -0.60, -0.35]; poleR = [-0.60, -0.60, -0.35];
+      break;
+    }
+
+    case 'mengnan_c_debut': {
+      // M87 猛男C位甩肚: Wide horse-stance exaggerated belly-thrust pop (elbows snapping back) -> big cross-body double-oar kayak rowing!
+      smileMorph = 0.08;
+      gripL = 'fist'; gripR = 'fist';
+      toeYawL = 0.30; toeYawR = -0.30;
+      kneePoleL = [0.48, 0.15, 0.86]; kneePoleR = [-0.48, 0.15, 0.86];
+
+      if (u < 0.48) {
+        // Exaggerated belly-thrust pop + sumo stomp!
+        const pop = Math.sin(beatPh * 1.5);
+        const thrust = Math.max(0, pop);
+        hipDy = -0.14 - 0.04 * thrust;
+        hipDz = 0.14 * pop;
+        hipDx = sHalf * 0.08;
+        hipsRx = -0.22 * pop;
+        spineRx = -0.18 * pop;
+        chestRx = 0.14 * pop;
+        headRx = 0.12 * pop;
+        footL = [0.23, pop < 0 ? 0.13 * (-pop) : 0, 0.04 * pop];
+        footR = [-0.23, pop > 0 ? 0.06 * pop : 0, -0.04 * pop];
+        handL = [0.30, 1.04 + 0.06 * thrust, 0.08 - 0.22 * thrust];
+        handR = [-0.30, 1.04 + 0.06 * thrust, 0.08 - 0.22 * thrust];
+        poleL = [0.48, -0.35, -0.82]; poleR = [-0.48, -0.35, -0.82];
       } else {
-        const row = sBeat * 0.34;
-        uAL = [-0.94, -0.20 + row, -0.88]; lAL = [-0.16, -0.90, 0];
-        uAR = [-0.94, +0.20 + row, +0.88]; lAR = [-0.16, +0.90, 0];
+        // Big cross-body double-oar kayak rowing left & right with lateral lunge!
+        const rowPh = ((u - 0.48) / 0.52) * Math.PI * 4;
+        const row = Math.sin(rowPh);
+        const dip = Math.cos(rowPh);
+        hipDx = row * 0.18;
+        hipDy = -0.13 - 0.05 * Math.abs(dip);
+        spineRy = -row * 0.32;
+        chestRy = -row * 0.24;
+        footL = [0.24 + Math.max(0, row) * 0.08, row < 0 ? 0.14 * (-row) : 0, 0.08 * row];
+        footR = [-0.24 + Math.min(0, row) * 0.08, row > 0 ? 0.14 * row : 0, -0.08 * row];
+        handL = [0.10 + 0.38 * row, 1.16 + 0.18 * dip, 0.28 + 0.10 * Math.abs(row)];
+        handR = [-0.10 + 0.38 * row, 1.04 + 0.18 * dip, 0.26 + 0.10 * Math.abs(row)];
+        poleL = [0.60, -0.55, -0.35]; poleR = [-0.60, -0.55, -0.35];
       }
       break;
     }
 
     case 'xianren_baboon': {
-      // M88 仙人指路 -> 狒狒挠头
-      smileMorph = 0.08;
-      hipDy = -0.07 - 0.03 * bounce;
-      hipDx = sHalf * 0.10;
-      spineRz = sHalf * 0.12;
-      uLL = [-0.32, 0.13, +0.15]; lLL = [0.54, 0, 0]; fL = [-0.16, 0, 0];
-      uLR = [-0.32, -0.13, -0.15]; lLR = [0.54, 0, 0]; fR = [-0.16, 0, 0];
-      if (u < 0.5) {
+      // M88 新宝岛 · 仙人指路与狒狒挠头:
+      // First half: Deep wide horse-stance pelvis pump + left fist on hip + right arm straight vertically skyward (+0.56m above shoulder)!
+      // Second half: Vigorous baboon crown-scratching + rib-raking!
+      smileMorph = 0.04;
+      const pump = Math.sin(beatPh);
+      hipDx = pump * 0.16;
+      hipDy = -0.15 - 0.045 * bounce;
+      hipsRz = -pump * 0.14;
+      spineRz = pump * 0.15;
+      toeYawL = 0.34; toeYawR = -0.34;
+      kneePoleL = [0.55, 0.12, 0.82]; kneePoleR = [-0.55, 0.12, 0.82];
+
+      const liftL = Math.max(0, -pump);
+      const liftR = Math.max(0, pump);
+      footL = [0.23, 0.14 * liftL, 0.05 * liftL];
+      footR = [-0.23, 0.14 * liftR, 0.05 * liftR];
+
+      if (u < 0.48) {
+        // 仙人指路: Left fist locked on hip, right arm shooting straight vertically skyward (+0.56m above shoulder)!
         gripL = 'fist'; gripR = 'point';
-        shRRz = -0.13;
-        uAL = [0.14, 0.24, -0.82]; lAL = [-0.14, -1.02, -0.18];
-        uAR = [-0.56, +0.30, -0.56 + 0.08 * sHalf]; lAR = [0, +0.28, +0.18];
+        shRRz = -0.22;
+        headRz = -0.08 * pump;
+        handL = [0.21 + hipDx * 0.8, 0.96 + hipDy, 0.06];
+        poleL = [0.78, -0.40, -0.35];
+        handR = [-0.13 + hipDx * 0.45, 1.86 + hipDy * 0.4, 0.06];
+        palmR = [0, 0, 1];
+        fingerR = [0, 1, 0.06];
+        poleR = [-0.65, -0.25, -0.45];
       } else {
+        // 狒狒挠头: Rounded monkey O-arc vigorously scratching crown + opposite claw raking lower ribs!
         gripL = 'claw'; gripR = 'claw';
-        const scr = Math.sin(beatPh * 2.0) * 0.13;
-        shLRz = 0.12; shRRz = -0.12;
-        uAL = [-0.42, -0.28, +0.40 + scr * 0.35]; lAL = [0.10, -0.50, -0.92 - scr * 0.4];
-        uAR = [-0.42, +0.28, -0.40 + scr * 0.35]; lAR = [0.10, +0.50, +0.92 - scr * 0.4];
+        const scr = Math.sin(localT * 3.6 * Math.PI * 2);
+        const scrC = Math.cos(localT * 3.6 * Math.PI * 2);
+        const subSwap = u > 0.75;
+        if (!subSwap) {
+          headRz = 0.14 + 0.04 * scr;
+          shRRz = -0.18;
+          headRelR = (hp) => [hp.x - 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrC), hp.z + 0.02 + 0.045 * scrC];
+          palmR = [0.15, -0.96, 0.18]; fingerR = [0.92, -0.35, 0.12]; poleR = [-0.92, 0.36, 0.18];
+          handL = [0.22 + hipDx * 0.75, 1.05 + hipDy + 0.065 * scr, 0.13 + 0.03 * scrC];
+          palmL = [-0.92, 0.15, -0.25]; poleL = [0.78, -0.45, -0.32];
+        } else {
+          headRz = -0.14 + 0.04 * scr;
+          shLRz = 0.18;
+          headRelL = (hp) => [hp.x + 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrC), hp.z + 0.02 + 0.045 * scrC];
+          palmL = [-0.15, -0.96, 0.18]; fingerL = [-0.92, -0.35, 0.12]; poleL = [0.92, 0.36, 0.18];
+          handR = [-0.22 + hipDx * 0.75, 1.05 + hipDy - 0.065 * scr, 0.13 + 0.03 * scrC];
+          palmR = [0.92, 0.15, -0.25]; poleR = [-0.78, -0.45, -0.32];
+        }
       }
       break;
     }
 
     case 'qinwang_tornado': {
-      // M89 秦王扫六合 -> 龙卷风360°优雅旋身
-      smileMorph = 0.22;
+      // M89 秦王扫六合 & 龙卷风: Wide lunge 180° horizontal double-arm sweep -> full 360° airborne/pivot tornado spin!
+      smileMorph = 0.24;
       if (u < 0.48) {
-        gripL = 'fan'; gripR = 'fan';
-        const sw = Math.sin((u / 0.48) * Math.PI * 2);
-        hipDy = -0.065;
-        spineRy = sw * 0.32;
-        chestRy = sw * 0.24;
-        uLL = [-0.30, 0.12, +0.14]; lLL = [0.50, 0, 0]; fL = [-0.16, 0, 0];
-        uLR = [-0.30, -0.12, -0.14]; lLR = [0.50, 0, 0]; fR = [-0.16, 0, 0];
-        uAL = [-1.08, -0.22 + sw * 0.36, -0.82]; lAL = [-0.14, -0.68, 0];
-        uAR = [-1.08, +0.22 + sw * 0.36, +0.82]; lAR = [-0.14, +0.68, 0];
+        gripL = 'flat'; gripR = 'flat';
+        const sw = Math.cos((u / 0.48) * Math.PI); // +1 -> -1 full 180 deg sweep
+        hipDx = -sw * 0.18;
+        hipDy = -0.14;
+        spineRy = -sw * 0.38;
+        chestRy = -sw * 0.28;
+        footL = [0.30, sw < 0 ? 0.08 * (-sw) : 0, 0.08];
+        footR = [-0.28, sw > 0 ? 0.08 * sw : 0, -0.06];
+        toeYawL = 0.26; toeYawR = -0.26;
+        handL = [-sw * 0.44 + 0.10, 1.32, 0.30 + 0.10 * (1 - Math.abs(sw))];
+        handR = [-sw * 0.44 - 0.10, 1.24, 0.28 + 0.10 * (1 - Math.abs(sw))];
+        palmL = [0, -1, 0.2]; palmR = [0, -1, 0.2];
+        poleL = [0.55, -0.55, -0.45]; poleR = [-0.55, -0.55, -0.45];
       } else {
-        gripL = 'cascade'; gripR = 'point';
+        gripL = 'fan'; gripR = 'point';
         const su = (u - 0.48) / 0.52;
-        spinYaw = su * Math.PI * 2;
-        hipDy = -0.035 + 0.025 * Math.sin(su * Math.PI);
-        shRRz = -0.12;
-        uAL = [-0.88, -0.34, -0.92]; lAL = [-0.18, -1.08, 0];
-        uAR = [-0.56, +0.32, -0.50]; lAR = [0, +0.36, +0.18];
-        uLL = [-0.20, 0.04, +0.07]; lLL = [0.36, 0, 0]; fL = [-0.12, 0, 0];
-        uLR = [-0.28, -0.04, -0.08]; lLR = [0.46, 0, 0]; fR = [-0.15, 0, 0];
+        spinYaw = s5(su) * Math.PI * 2;
+        const air = Math.sin(su * Math.PI);
+        hipDy = 0.08 * air - 0.04;
+        shRRz = -0.18;
+        footL = [0.10, 0.06 * air, 0.0];
+        footR = [-0.14, 0.24 * air, 0.14 * air];
+        kneePoleR = [-0.35, 0.25, 0.90];
+        handL = [0.32, 1.22 + 0.12 * air, 0.22];
+        handR = [-0.16, 1.80, 0.08];
+        palmR = [0, 0, 1]; fingerR = [0, 1, 0.1];
+        poleL = [0.65, -0.55, -0.35]; poleR = [-0.65, -0.30, -0.40];
       }
       break;
     }
 
     case 'grand_medley': {
-      // M90 新宝岛串烧 + 360旋身胸前双比心致谢
-      smileMorph = 0.60;
-      if (u < 0.52) {
+      // M90 王牌大串烧比心: (1) Sky point -> (2) Monkey crown scratch -> (3) 360° spin -> (4) Deep bow & double heart hands forward!
+      smileMorph = 0.65;
+      if (u < 0.25) {
         gripL = 'fist'; gripR = 'point';
-        hipDx = sHalf * 0.10;
-        hipDy = -0.055 - 0.028 * bounce;
-        shRRz = -0.12;
-        uAL = [-0.86, -0.28, -0.92]; lAL = [-0.18, -1.02, 0];
-        uAR = [-0.56, +0.30, -0.52]; lAR = [0, +0.34, +0.18];
-        uLL = [-0.26, 0.09, +0.12]; lLL = [0.46, 0, 0]; fL = [-0.14, 0, 0];
-        uLR = [-0.26, -0.09, -0.12]; lLR = [0.46, 0, 0]; fR = [-0.14, 0, 0];
+        hipDy = -0.12; hipDx = 0.12;
+        footL = [0.24, 0, 0.04]; footR = [-0.20, 0.12, 0.06];
+        shRRz = -0.20;
+        handL = [0.22, 0.94, 0.06];
+        handR = [-0.14, 1.82, 0.08];
+        palmR = [0, 0, 1]; fingerR = [0, 1, 0.08];
+      } else if (u < 0.50) {
+        gripL = 'claw'; gripR = 'claw';
+        const scr = Math.sin(beatPh * 2.5);
+        hipDy = -0.15; hipDx = -0.14;
+        footL = [0.22, 0.13, 0.05]; footR = [-0.24, 0, 0.02];
+        headRz = 0.14; shRRz = -0.18;
+        headRelR = (hp) => [hp.x + 0.05 * scr, hp.y + 0.21, hp.z + 0.03];
+        palmR = [0, -1, 0.2]; poleR = [-0.90, 0.35, 0.18];
+        handL = [0.20, 0.96 + 0.06 * scr, 0.14];
+        poleL = [0.75, -0.45, -0.30];
+      } else if (u < 0.76) {
+        gripL = 'fan'; gripR = 'fan';
+        const su = (u - 0.50) / 0.26;
+        spinYaw = s5(su) * Math.PI * 2;
+        hipDy = -0.04 + 0.06 * Math.sin(su * Math.PI);
+        footL = [0.11, 0, 0]; footR = [-0.16, 0.18 * Math.sin(su * Math.PI), 0.10];
+        handL = [0.36, 1.44, 0.18]; handR = [-0.36, 1.44, 0.18];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
       } else {
         gripL = 'heart'; gripR = 'heart';
-        const su = (u - 0.52) / 0.48;
-        spinYaw = Math.min(1, su * 1.45) * Math.PI * 2;
-        hipDy = -0.03 - 0.022 * bounce;
-        headRz = 0.10;
-        uAL = [-0.98, -0.32, -0.90]; lAL = [-0.20, -1.12, -0.16];
-        uAR = [-0.98, +0.32, +0.90]; lAR = [-0.20, +1.12, +0.16];
-        uLL = [-0.22, 0.05, +0.08]; lLL = [0.38, 0, 0]; fL = [-0.12, 0, 0];
-        uLR = [-0.22, -0.05, -0.08]; lLR = [0.38, 0, 0]; fR = [-0.12, 0, 0];
+        const bu = s5((u - 0.76) / 0.20);
+        hipDy = -0.08 * bu;
+        spineRx = 0.22 * bu; chestRx = 0.16 * bu; headRx = -0.14 * bu; headRz = 0.09 * bu;
+        footL = [0.11, 0, 0.02]; footR = [-0.11, 0, -0.08 * bu];
+        handL = [0.065, 1.24 - 0.04 * bu, 0.36 + 0.06 * bu];
+        handR = [-0.065, 1.24 - 0.04 * bu, 0.36 + 0.06 * bu];
+        palmL = [-0.3, 0, 0.95]; palmR = [0.3, 0, 0.95];
+        poleL = [0.55, -0.65, -0.25]; poleR = [-0.55, -0.65, -0.25];
       }
       break;
     }
 
-    case 'street_thomas_groove':
-    case 'street_windmill_freeze':
-    case 'street_toprock_sixstep': {
-      // M71–M73 Street B-Girl Toprock, Cross-Step & Peace-V Freeze
-      smileMorph = 0.36;
-      const cross = Math.sin(halfPh);
-      hipDx = cross * 0.12;
-      hipDy = -0.06 - 0.04 * bounce;
-      hipsRy = cross * 0.20;
-      chestRy = -cross * 0.22;
-      chestRx = 0.09;
-      headRy = cross * 0.12;
-      uLL = [-0.30 + cross * 0.20, 0.07, +0.11]; lLL = [0.50 + 0.15 * bounce, 0, 0]; fL = [-0.16, 0, 0];
-      uLR = [-0.30 - cross * 0.20, -0.07, -0.11]; lLR = [0.50 + 0.15 * bounce, 0, 0]; fR = [-0.16, 0, 0];
-      if (item.id === 'street_windmill_freeze' && u > 0.60) {
-        gripL = 'peace'; gripR = 'fist';
-        hipsRz = 0.11; spineRz = 0.09;
-        shLRz = 0.12;
-        uAL = [-0.56, -0.30, +0.46]; lAL = [0, -0.38, -0.18];
-        uAR = [0.12, -0.22, +0.82]; lAR = [-0.15, +1.00, 0];
-        uLR = [-0.46, -0.12, -0.16]; lLR = [0.46, 0, 0];
+    // =========================================================================
+    // SUITE 2: STREET / HIP-HOP BREAKBEAT (6 Dances: M71 - M76)
+    // =========================================================================
+    case 'street_thomas_groove': {
+      // M71 街舞托马斯回旋步: Toprock entry -> deep crouch floor hand-plant (hipDy = -0.38m, palms near floor!)
+      // with wide sweeping 360° V-straddle flare leg-kick -> clean pop-up cross-arm finish!
+      smileMorph = 0.34;
+      if (u < 0.24) {
+        // Phase 1: B-Girl Toprock cross-step entry
+        const eu = u / 0.24;
+        gripL = 'fist'; gripR = 'fist';
+        hipDx = 0.14 * Math.sin(eu * Math.PI);
+        hipDy = -0.08 - 0.10 * eu;
+        footL = [0.20, 0, 0.02];
+        footR = [0.08 * Math.sin(eu * Math.PI) - 0.12, 0.10 * Math.sin(eu * Math.PI), 0.18 * Math.sin(eu * Math.PI)];
+        handL = [0.38, 1.28, 0.22]; handR = [-0.38, 1.28, 0.22];
+      } else if (u < 0.78) {
+        // Phase 2: Deep floor hand-plant + 360° V-straddle Thomas flare leg-kick!
+        const fu = (u - 0.24) / 0.54;
+        const plant = Math.sin(clamp01(fu * 1.1) * Math.PI * 0.92 + 0.12);
+        gripL = 'flat'; gripR = 'flat';
+        spinYaw = s5(fu) * Math.PI * 2;
+        hipDy = -0.38;
+        hipDz = -0.06;
+        hipsRx = -0.28;
+        spineRx = 0.32;
+        chestRx = 0.22;
+        headRx = -0.25;
+        // Both palms planted low toward floor supporting the V-flare!
+        handL = [0.22, 0.54, 0.18];
+        handR = [-0.22, 0.54, 0.18];
+        palmL = [0, -1, 0.1]; palmR = [0, -1, 0.1];
+        poleL = [0.55, 0.15, -0.75]; poleR = [-0.55, 0.15, -0.75];
+        // Wide V-straddle legs flaring high off the floor!
+        const flareW = 0.38;
+        const liftA = 0.24 + 0.10 * Math.sin(fu * Math.PI * 2);
+        const liftB = 0.24 - 0.08 * Math.sin(fu * Math.PI * 2);
+        footL = [flareW, liftA, 0.28 * Math.cos(fu * Math.PI)];
+        footR = [-flareW, liftB, 0.28 * Math.sin(fu * Math.PI)];
+        toeYawL = 0.35; toeYawR = -0.35;
+        footPitchL = -0.30; footPitchR = -0.30;
+        kneePoleL = [0.55, 0.45, 0.70]; kneePoleR = [-0.55, 0.45, 0.70];
+        void plant;
       } else {
-        gripL = 'fist'; gripR = 'cascade';
-        const open = Math.max(0, sBeat);
-        uAL = [-0.94 + open * 0.34, -0.30 + open * 0.36, -0.90];
-        lAL = [-0.18, -1.02 + open * 0.40, 0];
-        uAR = [-0.94 + open * 0.34, +0.30 - open * 0.36, +0.90];
-        lAR = [-0.18, +1.02 - open * 0.40, 0];
+        // Phase 3: Crisp pop-up B-Girl cross-arm stance finish!
+        const pu = s5((u - 0.78) / 0.22);
+        gripL = 'fist'; gripR = 'fist';
+        hipDy = lerp(-0.28, -0.06, pu);
+        chestRx = -0.06 * pu;
+        footL = [0.20, 0, 0.04]; footR = [-0.20, 0, -0.04];
+        handL = [-0.10 * pu + 0.18 * (1 - pu), lerp(0.82, 1.24, pu), 0.24];
+        handR = [0.10 * pu - 0.18 * (1 - pu), lerp(0.82, 1.20, pu), 0.27];
+        palmL = [0, 0, -1]; palmR = [0, 0, -1];
+        poleL = [0.58, -0.60, -0.20]; poleR = [-0.58, -0.60, -0.20];
       }
+      break;
+    }
+
+    case 'street_windmill_freeze': {
+      // M72 街舞旋身接斜踢定格: Fast 360° B-Girl cross-step spin -> low angled side-lean Nike Peace-V Freeze
+      // (right leg kicked high-diagonal 0.30m+ off floor, held rock-still for 0.85s!)
+      smileMorph = 0.42;
+      if (u < 0.46) {
+        const su = u / 0.46;
+        gripL = 'fist'; gripR = 'fist';
+        spinYaw = s5(su) * Math.PI * 2;
+        hipDy = -0.08 - 0.06 * Math.sin(su * Math.PI);
+        footL = [0.12, 0.04 * Math.sin(su * Math.PI * 2), 0.04];
+        footR = [-0.08 + 0.22 * Math.sin(su * Math.PI), 0.14 * Math.sin(su * Math.PI), 0.18 * Math.sin(su * Math.PI)];
+        handL = [0.36 - 0.20 * su, 1.18 + 0.26 * Math.sin(su * Math.PI), 0.24];
+        handR = [-0.36 + 0.20 * su, 1.18 + 0.22 * Math.sin(su * Math.PI), 0.24];
+      } else {
+        // Drop & lock rock-still for >= 0.85s into low side-lean Nike Peace-V Freeze!
+        const fk = s5((u - 0.46) / 0.14); // locked solid for u in [0.60..1.00] = 1.36s (> 0.85s!)
+        gripL = 'peace'; gripR = 'flat';
+        hipDy = lerp(-0.10, -0.26, fk);
+        hipDx = 0.14 * fk;
+        hipsRz = -0.24 * fk;
+        spineRz = -0.18 * fk;
+        chestRz = -0.12 * fk;
+        headRz = 0.26 * fk;
+        shLRz = 0.18 * fk;
+        // Left leg bent supporting, Right leg kicked high-diagonal 0.32m off floor!
+        footL = [0.18, 0, 0.02];
+        footR = [lerp(-0.16, -0.40, fk), 0.32 * fk, 0.12 * fk];
+        toeYawR = -0.35; footPitchR = -0.28 * fk;
+        kneePoleR = [-0.35, 0.45, 0.82];
+        // Right hand braces low toward right knee/floor; Left hand shoots high Peace-V overhead!
+        handL = [lerp(0.24, 0.32, fk), lerp(1.30, 1.72, fk), 0.16];
+        palmL = [0, 0, 1]; fingerL = [0.15, 0.98, 0.1];
+        poleL = [0.65, -0.35, -0.40];
+        handR = [lerp(-0.22, 0.08, fk), lerp(1.10, 0.72, fk), 0.24];
+        palmR = [0, -1, 0.2];
+        poleR = [-0.55, -0.40, -0.60];
+      }
+      break;
+    }
+
+    case 'street_toprock_sixstep': {
+      // M73 街舞交叉摇滚步 Toprock (Authentic B-Boy Indian Step):
+      // Center hop -> deep cross-step right foot far in front of left while arms fling wide open ->
+      // hop back & kick right foot sideways while arms cross chest -> mirror left!
+      smileMorph = 0.36;
+      const halfU = (u * 2.0) % 1.0;
+      const isLeft = u >= 0.5;
+      const sg = isLeft ? -1 : 1; // +1: right foot crosses in front-left; -1: left foot crosses in front-right
+
+      if (halfU < 0.52) {
+        // Cross-step far in front while arms fling 0.96m wide open!
+        const k = Math.sin((halfU / 0.52) * Math.PI);
+        gripL = 'fan'; gripR = 'fan';
+        hipDy = -0.09 - 0.06 * k;
+        hipDx = 0.12 * sg * k;
+        hipsRy = 0.28 * sg * k;
+        chestRy = -0.26 * sg * k;
+        chestRx = -0.06 * k;
+        if (!isLeft) {
+          footL = [0.14, 0, -0.04];
+          footR = [lerp(-0.14, 0.18, k), 0.10 * Math.sin(k * Math.PI), lerp(0, 0.26, k)];
+        } else {
+          footR = [-0.14, 0, -0.04];
+          footL = [lerp(0.14, -0.18, k), 0.10 * Math.sin(k * Math.PI), lerp(0, 0.26, k)];
+        }
+        handL = [lerp(0.10, 0.48, k), lerp(1.14, 1.38, k), lerp(0.24, 0.08, k)];
+        handR = [lerp(-0.10, -0.48, k), lerp(1.14, 1.38, k), lerp(0.24, 0.08, k)];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+      } else {
+        // Hop back & kick active foot out sideways while arms cross chest!
+        const k = Math.sin(((halfU - 0.52) / 0.48) * Math.PI);
+        gripL = 'fist'; gripR = 'fist';
+        hipDy = 0.05 * k - 0.05;
+        hipDx = -0.08 * sg * k;
+        chestRx = 0.08 * k;
+        if (!isLeft) {
+          footL = [0.12, 0.05 * k, 0];
+          footR = [lerp(-0.14, -0.36, k), 0.20 * k, 0.08 * k];
+        } else {
+          footR = [-0.12, 0.05 * k, 0];
+          footL = [lerp(0.14, 0.36, k), 0.20 * k, 0.08 * k];
+        }
+        handL = [lerp(0.26, -0.12, k), 1.18, 0.24];
+        handR = [lerp(-0.26, 0.12, k), 1.14, 0.27];
+        palmL = [0, 0, -1]; palmR = [0, 0, -1];
+      }
+      poleL = [0.58, -0.60, -0.32]; poleR = [-0.58, -0.60, -0.32];
       break;
     }
 
     case 'street_locking_point': {
-      // M74 Locking: Wrist twirl -> chest lock -> Uncle Sam camera point!
-      smileMorph = 0.40;
-      hipDy = -0.05 - 0.03 * bounce;
-      hipDx = sHalf * 0.08;
-      uLL = [-0.26, 0.08, +0.11]; lLL = [0.44, 0, 0]; fL = [-0.14, 0, 0];
-      uLR = [-0.26, -0.08, -0.11]; lLR = [0.44, 0, 0]; fR = [-0.14, 0, 0];
-      if (u < 0.42) {
+      // M74 Locking: High double wrist-twirl -> sharp double 90° goalpost Up-Lock freeze ->
+      // high-knee Scooby step -> deep forward-lean Uncle Sam point locked freeze (0.7s+ hold)!
+      smileMorph = 0.46;
+      if (u < 0.30) {
+        // High double wrist-twirl
         gripL = 'fan'; gripR = 'fan';
         const tw = Math.sin(beatPh * 2.0);
-        uAL = [-1.18, -0.18, -0.86]; lAL = [0.26 * tw, -0.94, -0.18]; hL = [0.32 * tw, 0, 0];
-        uAR = [-1.18, +0.18, +0.86]; lAR = [0.26 * tw, +0.94, +0.18]; hR = [-0.32 * tw, 0, 0];
-      } else if (u < 0.68) {
+        const twC = Math.cos(beatPh * 2.0);
+        hipDy = -0.06 - 0.04 * bounce;
+        hipDx = 0.10 * sHalf;
+        footL = [0.16, Math.max(0, sBeat) * 0.10, 0.04 * sBeat];
+        footR = [-0.16, Math.max(0, -sBeat) * 0.10, -0.04 * sBeat];
+        shLRz = 0.12; shRRz = -0.12;
+        handL = [0.28 + 0.06 * tw, 1.56 + 0.06 * twC, 0.20];
+        handR = [-0.28 - 0.06 * tw, 1.56 + 0.06 * twC, 0.20];
+        palmL = [tw, 0, twC]; palmR = [-tw, 0, twC];
+        poleL = [0.68, -0.45, -0.25]; poleR = [-0.68, -0.45, -0.25];
+      } else if (u < 0.50) {
+        // Sharp double 90° goalpost Up-Lock freeze!
         gripL = 'fist'; gripR = 'fist';
-        shLRz = 0.10; shRRz = -0.10;
-        uAL = [-0.76, -0.22, -0.78]; lAL = [-0.20, -1.12, 0];
-        uAR = [-0.76, +0.22, +0.78]; lAR = [-0.20, +1.12, 0];
+        hipDy = -0.12;
+        footL = [0.20, 0, 0.02]; footR = [-0.20, 0, 0.02];
+        shLRz = 0.14; shRRz = -0.14;
+        handL = [0.36, 1.58, 0.08];
+        handR = [-0.36, 1.58, 0.08];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        poleL = [0.85, -0.35, 0.05]; poleR = [-0.85, -0.35, 0.05];
+      } else if (u < 0.68) {
+        // High-knee Scooby step!
+        const su = (u - 0.50) / 0.18;
+        const lift = Math.sin(su * Math.PI);
+        gripL = 'fist'; gripR = 'fist';
+        hipDy = -0.05 + 0.05 * lift;
+        footL = [0.14, 0, -0.04];
+        footR = [-0.15, 0.28 * lift, lerp(0, 0.24, s5(su))];
+        handL = [0.24, 1.04, 0.16]; handR = [-0.24, 1.18 + 0.16 * lift, 0.22];
       } else {
+        // Deep forward-lean Uncle Sam camera point locked freeze (0.32 * 3.5s = 1.12s > 0.7s hold!)
+        const lk = s5((u - 0.68) / 0.10);
         gripL = 'fist'; gripR = 'point';
-        hipsRy = 0.16; chestRy = -0.16;
-        uAL = [0.14, 0.24, -0.82]; lAL = [-0.14, -1.00, 0];
-        uAR = [-1.32, +0.08, +1.06]; lAR = [-0.08, +0.30, 0];
+        hipDy = -0.15 * lk - 0.04;
+        hipDz = 0.12 * lk;
+        hipsRy = 0.24 * lk;
+        spineRx = 0.18 * lk;
+        chestRy = -0.26 * lk;
+        headRx = -0.10 * lk;
+        footL = [0.16, 0, -0.10];
+        footR = [-0.16, 0, 0.24];
+        handL = [0.22, 0.94, 0.04];
+        handR = [-0.12, 1.38, 0.50];
+        palmR = [0.25, -0.95, 0.1];
+        fingerR = [0.04, 0.02, 1.0];
+        poleL = [0.72, -0.40, -0.35]; poleR = [-0.48, -0.75, -0.20];
       }
       break;
     }
 
     case 'street_waacking_vogue': {
-      // M75 Waacking overhead whip circles -> Vogue L-frame around face!
-      smileMorph = 0.28;
-      gripL = 'fan'; gripR = 'fan';
-      hipDx = sHalf * 0.09;
-      hipsRz = sHalf * 0.09;
-      chestRy = -sHalf * 0.14;
-      uLL = [-0.22, 0.06, +0.09]; lLL = [0.38, 0, 0]; fL = [-0.12, 0, 0];
-      uLR = [-0.28, -0.08, -0.11]; lLR = [0.46, 0, 0]; fR = [-0.14, 0, 0];
-      if (u < 0.52) {
-        shLRz = 0.10; shRRz = -0.10;
-        uAL = [-0.62 + 0.22 * cBeat, -0.26, +0.36 + 0.18 * sBeat]; lAL = [0.14, -0.54, -0.24];
-        uAR = [-0.62 - 0.22 * cBeat, +0.26, -0.36 - 0.18 * sBeat]; lAR = [0.14, +0.54, +0.24];
+      // M75 Waacking & Vogue: Big overhead circular Waacking arm-wheel whips ->
+      // sharp 90° geometric Vogue hand-frame boxing her face (snap Left box -> snap Right box -> model dip)!
+      smileMorph = 0.26;
+      gripL = 'flat'; gripR = 'flat';
+      if (u < 0.46) {
+        // Big 0.72m circular Waacking arm-wheel whips + runway cross-walk!
+        const wh = (u / 0.46) * Math.PI * 4;
+        const sW = Math.sin(wh), cW = Math.cos(wh);
+        hipDx = 0.14 * Math.sin(wh * 0.5);
+        hipDy = -0.06 - 0.03 * bounce;
+        hipsRz = 0.12 * Math.sin(wh * 0.5);
+        chestRy = -0.18 * Math.sin(wh * 0.5);
+        footL = [0.14 + 0.08 * Math.sin(wh * 0.5), Math.max(0, sW) * 0.12, 0.12 * Math.sin(wh * 0.5)];
+        footR = [-0.14 + 0.08 * Math.sin(wh * 0.5), Math.max(0, -sW) * 0.12, -0.12 * Math.sin(wh * 0.5)];
+        shLRz = 0.14; shRRz = -0.14;
+        handL = [0.30 + 0.14 * sW, 1.38 + 0.36 * cW, 0.14 + 0.24 * sW];
+        handR = [-0.30 + 0.14 * sW, 1.38 - 0.36 * cW, 0.14 - 0.24 * sW];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        poleL = [0.68, -0.45, -0.35]; poleR = [-0.68, -0.45, -0.35];
+      } else if (u < 0.76) {
+        // Sharp 90° geometric Vogue hand-frame boxing her face (snap Left -> snap Right)!
+        const rightBox = u >= 0.61;
+        const sg = rightBox ? -1 : 1;
+        hipDx = 0.10 * sg;
+        hipDy = -0.08;
+        hipsRz = 0.12 * sg;
+        headRz = -0.12 * sg;
+        footL = [0.18, rightBox ? 0.08 : 0, rightBox ? 0.10 : -0.04];
+        footR = [-0.18, !rightBox ? 0.08 : 0, !rightBox ? 0.10 : -0.04];
+        // Upper hand horizontal above brow, lower hand horizontal below chin!
+        headRelL = (hp) => [hp.x + (rightBox ? 0.04 : -0.04), hp.y + (rightBox ? -0.11 : 0.16), hp.z + 0.16];
+        headRelR = (hp) => [hp.x + (rightBox ? 0.04 : -0.04), hp.y + (rightBox ? 0.16 : -0.11), hp.z + 0.16];
+        fingerL = [-1, 0, 0]; palmL = [0, rightBox ? 1 : -1, 0.15];
+        fingerR = [1, 0, 0];  palmR = [0, rightBox ? -1 : 1, 0.15];
+        poleL = [0.82, 0.05, -0.15]; poleR = [-0.82, 0.05, -0.15];
       } else {
-        headRz = -0.10;
-        uAL = [-1.18, +0.12, -0.64]; lAL = [-0.16, -1.08, -0.34];
-        uAR = [-0.94, +0.28, +0.90]; lAR = [-0.16, +1.12, +0.18];
+        // Dramatic Vogue model dip lunge!
+        const dk = s5((u - 0.76) / 0.16);
+        hipDy = -0.24 * dk - 0.08;
+        hipDx = -0.12 * dk;
+        spineRx = -0.14 * dk;
+        spineRz = -0.18 * dk;
+        headRz = -0.16 * dk;
+        footL = [lerp(0.18, 0.34, dk), 0, 0.10 * dk];
+        footR = [-0.20, 0, -0.10 * dk];
+        handL = [0.44, 1.66 - 0.08 * dk, 0.12];
+        headRelR = (hp) => [hp.x - 0.12, hp.y - 0.04, hp.z + 0.16];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        poleL = [0.65, -0.45, -0.30]; poleR = [-0.68, -0.45, -0.25];
       }
       break;
     }
 
     case 'street_dab_groove': {
-      // M76 Toprock bounce -> crisp classic Dab (head bowed toward right crook, left arm extended high-diagonal!)
+      // M76 街舞经典 Dab: Energetic wide two-step bounce -> explosive wide-lunge textbook Dab
+      // (head bowed deeply into right elbow crook, right forearm across brow, left arm shooting 35° skyward, held rock-still >= 0.9s!)
       smileMorph = 0.24;
-      if (u < 0.38) {
+      if (u < 0.42) {
+        const ph = (u / 0.42) * Math.PI * 2;
+        const sw = Math.sin(ph);
         gripL = 'cascade'; gripR = 'cascade';
-        hipDy = -0.05 - 0.03 * bounce;
-        hipDx = sBeat * 0.08;
-        uAL = [-0.62, -0.18, -0.96]; lAL = [-0.15, -0.84, 0];
-        uAR = [-0.62, +0.18, +0.96]; lAR = [-0.15, +0.84, 0];
-        uLL = [-0.24, 0.08, +0.10]; lLL = [0.42, 0, 0]; fL = [-0.13, 0, 0];
-        uLR = [-0.24, -0.08, -0.10]; lLR = [0.42, 0, 0]; fR = [-0.13, 0, 0];
+        hipDx = sw * 0.18;
+        hipDy = -0.08 - 0.05 * Math.abs(Math.cos(ph));
+        chestRy = -sw * 0.18;
+        footL = [0.16 + Math.max(0, sw) * 0.14, sw < 0 ? 0.12 * (-sw) : 0, 0.06 * sw];
+        footR = [-0.16 + Math.min(0, sw) * 0.14, sw > 0 ? 0.12 * sw : 0, -0.06 * sw];
+        handL = [0.24 + 0.16 * sw, 1.02 + 0.22 * Math.abs(sw), 0.24];
+        handR = [-0.24 + 0.16 * sw, 1.02 + 0.22 * Math.abs(sw), 0.24];
       } else {
+        // Explosive wide-lunge textbook Dab, locked rock-still across u in [0.54..1.00] = 1.56s (> 0.9s!)
+        const k = s5((u - 0.42) / 0.12);
         gripL = 'salute'; gripR = 'salute';
-        const k = clamp01((u - 0.38) / 0.18);
-        hipDy = -0.10 * k;
-        hipDx = -0.08 * k;
-        spineRx = 0.14 * k;
+        hipDy = -0.17 * k - 0.04;
+        hipDx = 0.15 * k;
+        spineRx = 0.18 * k;
+        spineRz = -0.14 * k;
         chestRz = -0.12 * k;
-        headRx = 0.28 * k; headRy = 0.24 * k;
-        shLRz = 0.12 * k;
-        // Left arm shoots cleanly high-diagonal (`rz = +0.44` with forward pitch `-0.48`); Right forearm sweeps cleanly in front of brow!
-        uAL = [lerp(-0.62, -0.46, k), lerp(-0.18, -0.28, k), lerp(-0.96, +0.44, k)];
-        lAL = [0, lerp(-0.84, -0.24, k), 0];
-        uAR = [lerp(-0.62, -1.16, k), lerp(0.18, 0.44, k), lerp(0.96, 0.84, k)];
-        lAR = [-0.18 * k, lerp(0.84, 1.18, k), 0.24 * k];
-        uLL = [-0.36 * k - 0.08, 0.12 * k, +0.17 * k + 0.04]; lLL = [0.60 * k + 0.14, 0, 0]; fL = [-0.18 * k, 0, 0];
-        uLR = [-0.22 * k - 0.08, -0.10 * k, -0.15 * k - 0.04]; lLR = [0.36 * k + 0.14, 0, 0]; fR = [-0.12 * k, 0, 0];
+        headRx = 0.36 * k;
+        headRy = -0.28 * k;
+        shLRz = 0.20 * k;
+        footL = [lerp(0.18, 0.32, k), 0, 0.06 * k];
+        footR = [lerp(-0.18, -0.32, k), 0, -0.06 * k];
+        toeYawL = 0.28; toeYawR = -0.22;
+        // Left arm shoots straight 35° skyward parallel to extended right leg!
+        handL = [lerp(0.26, 0.62, k), lerp(1.18, 1.66, k), lerp(0.22, 0.08, k)];
+        palmL = [0, -0.8, 0.5]; fingerL = [0.82, 0.57, 0.05];
+        poleL = [0.55, -0.65, -0.35];
+        // Right forearm sweeps cleanly across brow with elbow flared right!
+        headRelR = (hp) => [hp.x + 0.13 * k, hp.y + 0.04, hp.z + 0.16];
+        palmR = [0, -0.3, -0.95]; fingerR = [0.94, 0.22, -0.22];
+        poleR = [-0.88, 0.15, 0.28];
       }
       break;
     }
 
+    // =========================================================================
+    // SUITE 3: ELECTRO-POP / VIRAL (3 Dances: M82 - M84)
+    // =========================================================================
     case 'social_shake_laser_rain': {
-      // M82 社会摇 / 激光雨: High-BPM hip sway + crisp alternating chest/hip sword-finger pendulum!
-      smileMorph = 0.34;
+      // M82 社会摇激光雨: Fast figure-8 hip snap + heel-toe shuttle step + big diagonal overhead-to-hip double sword-finger pendulums!
+      smileMorph = 0.38;
       gripL = 'point'; gripR = 'point';
-      const snap = Math.tanh(sBeat * 2.2);
-      hipDx = snap * 0.095;
-      hipDy = -0.04 - 0.028 * Math.abs(cBeat);
-      hipsRz = -snap * 0.14;
-      spineRz = snap * 0.10;
-      headRz = -snap * 0.08;
-      uLL = [-0.22 + snap * 0.10, 0.06, +0.10]; lLL = [0.38, 0, 0]; fL = [-0.12, 0, 0];
-      uLR = [-0.22 - snap * 0.10, -0.06, -0.10]; lLR = [0.38, 0, 0]; fR = [-0.12, 0, 0];
-      uAL = [-0.88 - snap * 0.32, -0.22 + snap * 0.22, -0.92];
-      lAL = [-0.18, -0.94, 0.16 * snap];
-      uAR = [-0.88 + snap * 0.32, +0.22 + snap * 0.22, +0.92];
-      lAR = [-0.18, +0.94, 0.16 * snap];
+      const snap = Math.tanh(sBeat * 2.3);
+      const fig8 = Math.sin(beatPh * 2.0);
+      hipDx = snap * 0.16;
+      hipDy = -0.07 - 0.04 * Math.abs(fig8);
+      hipsRz = -snap * 0.18;
+      hipsRy = fig8 * 0.12;
+      spineRz = snap * 0.14;
+      headRz = -snap * 0.10;
+      // Heel-toe shuttle kicks!
+      footL = [0.16 + Math.max(0, snap) * 0.10, snap < 0 ? 0.14 * (-snap) : 0, 0.14 * Math.max(0, -snap)];
+      footR = [-0.16 + Math.min(0, snap) * 0.10, snap > 0 ? 0.14 * snap : 0, 0.14 * Math.max(0, snap)];
+      footPitchL = snap < 0 ? -0.30 * (-snap) : 0;
+      footPitchR = snap > 0 ? -0.30 * snap : 0;
+      // Big diagonal overhead-to-hip double sword-finger pendulum (0.74m vertical-diagonal sweep!)
+      shLRz = Math.max(0, snap) * 0.14;
+      shRRz = -Math.max(0, -snap) * 0.14;
+      handL = [0.16 + 0.24 * snap, 1.30 + 0.38 * snap, 0.24];
+      handR = [-0.16 + 0.24 * snap, 1.30 - 0.38 * snap, 0.24];
+      palmL = [0, 0, 1]; palmR = [0, 0, 1];
+      fingerL = [0.35 * snap, 0.90, 0.2]; fingerR = [0.35 * snap, 0.90, 0.2];
+      poleL = [0.60, -0.58, -0.32]; poleR = [-0.60, -0.58, -0.32];
       break;
     }
 
     case 'jile_jingtu_butterfly': {
-      // M83 极乐净土蝴蝶步: Lifted butterfly knee tap + oiran wrist-fan flutter in front of shoulders!
-      smileMorph = 0.50;
+      // M83 极乐净土蝴蝶步: High single-leg butterfly knee-in/knee-out lift (foot 0.24m off floor!)
+      // + wide figure-8 oiran fan-wrist flips!
+      smileMorph = 0.54;
       gripL = 'fan'; gripR = 'fan';
       const side = Math.sin(halfPh);
-      hipDx = side * 0.08;
-      hipDy = -0.045 - 0.03 * bounce;
-      hipsRy = side * 0.14;
-      chestRy = -side * 0.12;
-      headRz = side * 0.09;
+      const liftMag = Math.abs(side);
+      const kneeSwivel = Math.sin(beatPh * 1.5);
+
+      hipDx = -Math.sign(side || 1) * 0.08 * liftMag;
+      hipDy = -0.06 - 0.03 * bounce;
+      hipsRy = side * 0.16;
+      chestRy = -side * 0.16;
+      headRz = side * 0.11;
+
       if (side >= 0) {
-        uLL = [-0.52 * side - 0.12, -0.14 * side, +0.09]; lLL = [0.80 * side + 0.22, 0, 0];
-        uLR = [-0.24, -0.05, -0.09]; lLR = [0.42, 0, 0];
+        // Left leg lifts 0.24m off floor with butterfly knee-in / knee-out swivel!
+        footR = [-0.12, 0, 0];
+        footL = [0.16 + 0.10 * kneeSwivel * liftMag, 0.24 * liftMag, 0.10 * liftMag];
+        kneePoleL = [0.45 * kneeSwivel + 0.15, 0.30, 0.85];
+        footPitchL = 0.28 * liftMag;
       } else {
-        const rs = -side;
-        uLL = [-0.24, 0.05, +0.09]; lLL = [0.42, 0, 0];
-        uLR = [-0.52 * rs - 0.12, +0.14 * rs, -0.09]; lLR = [0.80 * rs + 0.22, 0, 0];
+        footL = [0.12, 0, 0];
+        footR = [-0.16 + 0.10 * kneeSwivel * liftMag, 0.24 * liftMag, 0.10 * liftMag];
+        kneePoleR = [0.45 * kneeSwivel - 0.15, 0.30, 0.85];
+        footPitchR = 0.28 * liftMag;
       }
-      const flip = Math.sin(beatPh * 1.5);
-      uAL = [-1.14, -0.18, -0.84];
-      lAL = [0.24 * flip, -0.92, -0.16];
-      hL = [0.36 * flip, 0.24 * flip, 0];
-      uAR = [-1.14, +0.18, +0.84];
-      lAR = [-0.24 * flip, +0.92, +0.16];
-      hR = [-0.36 * flip, -0.24 * flip, 0];
+
+      // Wide figure-8 oiran fan-wrist sweeps from waist/chest out to high wide temple level!
+      const f8x = Math.sin(beatPh);
+      const f8y = Math.sin(beatPh * 2.0);
+      shLRz = 0.10 * Math.max(0, f8x); shRRz = -0.10 * Math.max(0, f8x);
+      handL = [0.22 + 0.24 * ((f8x + 1) * 0.5), 1.32 + 0.24 * f8y, 0.22 + 0.08 * Math.cos(beatPh)];
+      handR = [-0.22 - 0.24 * ((f8x + 1) * 0.5), 1.32 - 0.24 * f8y, 0.22 + 0.08 * Math.cos(beatPh)];
+      palmL = [0.3 * f8y, 0.2, 0.9 * Math.sign(Math.cos(beatPh * 1.5) || 1)];
+      palmR = [-0.3 * f8y, 0.2, 0.9 * Math.sign(Math.cos(beatPh * 1.5) || 1)];
+      poleL = [0.68, -0.52, -0.25]; poleR = [-0.68, -0.52, -0.25];
       break;
     }
 
     case 'zombie_thriller_dance': {
-      // M84 Thriller: Hunched shoulders + forward zombie claws lurching L <-> R + head twitch!
-      smileMorph = 0.04;
+      // M84 Thriller 僵尸舞: Hunched asymmetric zombie lurch walking ±0.24m side-to-side
+      // with high raised parallel zombie claws + sharp 90° head snaps!
+      smileMorph = 0.0;
       gripL = 'claw'; gripR = 'claw';
-      const lurch = Math.tanh(sHalf * 2.4);
-      hipDx = lurch * 0.13;
-      hipDy = -0.08 - 0.03 * bounce;
-      spineRx = 0.18;
-      spineRz = 0.12 * lurch;
-      chestRx = 0.12;
-      shLRz = 0.14; shRRz = -0.05;
-      headRz = Math.tanh(sBeat * 3.0) * 0.20;
-      headRx = 0.10;
-      uLL = [-0.32 + lurch * 0.14, 0.06, +0.13]; lLL = [0.54, 0, 0]; fL = [-0.16, 0, 0];
-      uLR = [-0.32 - lurch * 0.14, -0.06, -0.13]; lLR = [0.54, 0, 0]; fR = [-0.16, 0, 0];
-      uAL = [-1.26 + 0.12 * sBeat, -0.10 + 0.22 * lurch, -0.94];
-      lAL = [0.18, -0.66, 0]; hL = [0.38, 0, 0];
-      uAR = [-1.16 + 0.12 * sBeat, +0.10 + 0.22 * lurch, +0.98];
-      lAR = [0.18, +0.70, 0]; hR = [0.38, 0, 0];
+      const dirSgn = u < 0.5 ? 1 : -1;
+      const locU = (u * 2.0) % 1.0;
+      const step1 = s5(locU / 0.45);
+      const step2 = s5((locU - 0.45) / 0.45);
+      const travel = dirSgn * (-0.22 + 0.22 * step1 + 0.22 * step2);
+      const stomp = Math.sin(locU * Math.PI * 2);
+
+      hipDx = travel;
+      hipDy = -0.13 - 0.05 * Math.abs(stomp);
+      spineRx = 0.24;
+      spineRz = 0.16 * dirSgn;
+      chestRx = 0.14;
+      shLRz = 0.18; shRRz = -0.04; // asymmetric zombie hunch!
+      // Sharp 90-deg style head twitch snaps on the beat!
+      headRy = Math.tanh(sBeat * 4.0) * 0.48;
+      headRz = -0.24 * dirSgn;
+      headRx = 0.12;
+
+      footL = [travel + 0.16 + (dirSgn > 0 ? 0.08 * Math.max(0, stomp) : 0), Math.max(0, stomp) * 0.14, 0.05 * stomp];
+      footR = [travel - 0.16 + (dirSgn < 0 ? -0.08 * Math.max(0, -stomp) : 0), Math.max(0, -stomp) * 0.14, -0.05 * stomp];
+
+      // Parallel zombie claws sweeping high overhead-left to forward-right!
+      const clawWhip = Math.tanh(Math.sin(locU * Math.PI * 2) * 2.2);
+      handL = [travel + 0.12 + 0.28 * dirSgn * clawWhip, 1.38 + 0.18 * Math.max(0, clawWhip), 0.34];
+      handR = [travel - 0.12 + 0.28 * dirSgn * clawWhip, 1.30 + 0.18 * Math.max(0, clawWhip), 0.36];
+      palmL = [0, -0.95, 0.2]; palmR = [0, -0.95, 0.2];
+      fingerL = [0.15 * dirSgn, -0.35, 0.92]; fingerR = [0.15 * dirSgn, -0.35, 0.92];
+      poleL = [0.58, -0.45, -0.45]; poleR = [-0.58, -0.45, -0.45];
+      break;
+    }
+
+    // =========================================================================
+    // SUITE 4: FORTNITE COMPLETE 18-DANCE SUITE (M91 - M108, ZERO FALLBACKS!)
+    // =========================================================================
+    case 'fn_default_dance': {
+      // M91 Fortnite Default Dance (Dance Moves):
+      // Phrase 1: Step & loud clap -> big 22cm chest forearm barrel-roll!
+      // Phrase 2: Wide sink & sharp X-crossed arms chest lock -> slice arms wide open with side leg slide!
+      // Phrase 3: Quarter-turn step + left akimbo & right sky/camera point + final clap!
+      smileMorph = 0.44;
+      if (u < 0.36) {
+        const pu = u / 0.36;
+        hipDy = -0.07 - 0.04 * bounce;
+        footL = [0.16, pu < 0.3 ? 0.12 * Math.sin((pu / 0.3) * Math.PI) : 0, 0.08 * Math.sin(pu * Math.PI)];
+        footR = [-0.16, 0, 0];
+        if (pu < 0.26) {
+          // Loud entry clap!
+          const ck = Math.sin((pu / 0.26) * Math.PI);
+          gripL = 'flat'; gripR = 'flat';
+          handL = [lerp(0.28, 0.03, ck), 1.32, 0.32];
+          handR = [lerp(-0.28, -0.03, ck), 1.32, 0.32];
+          palmL = [-1, 0, 0.1]; palmR = [1, 0, 0.1];
+        } else {
+          // Big 22cm chest forearm barrel-roll!
+          const rl = ((pu - 0.26) / 0.74) * Math.PI * 4;
+          gripL = 'fist'; gripR = 'fist';
+          handL = [0.10, 1.26 + 0.11 * Math.sin(rl), 0.30 + 0.11 * Math.cos(rl)];
+          handR = [-0.10, 1.26 - 0.11 * Math.sin(rl), 0.30 - 0.11 * Math.cos(rl)];
+          palmL = [0, -1, 0]; palmR = [0, -1, 0];
+        }
+      } else if (u < 0.70) {
+        const pu = (u - 0.36) / 0.34;
+        if (pu < 0.45) {
+          // Wide sink & sharp X-crossed arms chest lock!
+          const xk = s5(pu / 0.45);
+          gripL = 'flat'; gripR = 'flat';
+          hipDy = -0.16 * xk - 0.06;
+          footL = [0.24, 0, 0.02]; footR = [-0.24, 0, 0.02];
+          handL = [-0.14 * xk, 1.26, 0.24];
+          handR = [0.14 * xk, 1.22, 0.27];
+          palmL = [0, 0, -1]; palmR = [0, 0, -1];
+        } else {
+          // Slice arms wide open + 0.28m lateral leg slide!
+          const sk = s5((pu - 0.45) / 0.55);
+          gripL = 'flat'; gripR = 'flat';
+          hipDx = 0.16 * sk;
+          hipDy = lerp(-0.22, -0.08, sk);
+          footL = [0.24 + 0.10 * sk, 0, 0.02];
+          footR = [lerp(-0.24, -0.02, sk), 0.10 * Math.sin(sk * Math.PI), 0.06 * sk];
+          handL = [lerp(-0.14, 0.48, sk), lerp(1.26, 1.08, sk), 0.22];
+          handR = [lerp(0.14, -0.48, sk), lerp(1.22, 1.08, sk), 0.22];
+          palmL = [0, -1, 0.2]; palmR = [0, -1, 0.2];
+        }
+      } else {
+        // Phrase 3: Quarter-turn step + left akimbo & right sky/camera point + final clap!
+        const pu = (u - 0.70) / 0.30;
+        spinYaw = 0.42 * Math.sin(pu * Math.PI);
+        hipDx = 0.08 * (1 - pu);
+        hipDy = -0.07 - 0.03 * bounce;
+        footL = [0.16, 0, 0.08 * Math.sin(pu * Math.PI)];
+        footR = [-0.16, 0.12 * Math.sin(clamp01(pu * 2) * Math.PI), -0.06];
+        if (pu < 0.72) {
+          gripL = 'fist'; gripR = 'point';
+          handL = [0.22, 0.96, 0.06];
+          handR = [-0.14, lerp(1.68, 1.38, s5(pu / 0.72)), lerp(0.20, 0.48, s5(pu / 0.72))];
+          palmR = [0, -0.5, 0.85]; fingerR = [0, 0.35, 0.94];
+        } else {
+          const ck = s5((pu - 0.72) / 0.28);
+          gripL = 'flat'; gripR = 'flat';
+          handL = [lerp(0.26, 0.03, ck), 1.34, 0.30];
+          handR = [lerp(-0.26, -0.03, ck), 1.34, 0.30];
+          palmL = [-1, 0, 0.1]; palmR = [1, 0, 0.1];
+        }
+      }
+      poleL = [0.60, -0.60, -0.32]; poleR = [-0.60, -0.60, -0.32];
       break;
     }
 
     case 'fn_floss': {
-      // M92 Fortnite Floss: Fast pelvis swing 180° anti-phase against low parallel arms sweeping front/back of hips!
-      smileMorph = 0.05;
+      // M92 Floss: Big ±0.18m lateral hip thrusts strictly 180° anti-phase with parallel arms
+      // whipping ±0.38m across FRONT of pelvis, then BEHIND hips (z < -0.10m), accelerating into 2x turbo Floss!
+      smileMorph = 0.06;
       gripL = 'fist'; gripR = 'fist';
-      const fl = Math.sin(beatPh * 1.5);
-      const fb = Math.cos(beatPh * 0.75) >= 0 ? 1 : -1;
-      hipDx = fl * 0.11;
-      hipsRz = -fl * 0.16;
-      spineRz = fl * 0.14;
-      uLL = [-0.18, 0.06, +0.10 - fl * 0.05]; lLL = [0.32, 0, 0]; fL = [-0.10, 0, 0];
-      uLR = [-0.18, -0.06, -0.10 - fl * 0.05]; lLR = [0.32, 0, 0]; fR = [-0.10, 0, 0];
-      const armSw = -fl * 0.44;
-      const pitchFB = fb > 0 ? -0.32 : 0.22;
-      uAL = [pitchFB, armSw * 0.35, -1.16 + armSw * 0.55]; lAL = [0, -0.28, 0];
-      uAR = [pitchFB, armSw * 0.35, +1.16 + armSw * 0.55]; lAR = [0, +0.28, 0];
+      // 3 cycles in first half -> accelerates smoothly into turbo speed in second half!
+      const accelPh = (u < 0.5 ? u * 2.0 : 1.0 + (u - 0.5) * 4.0) * Math.PI * 2;
+      const fl = Math.sin(accelPh);
+      // Every half-cycle swaps front (+0.20m) vs behind hips (-0.16m)!
+      const behind = Math.sin(accelPh * 0.5) < 0;
+      const zPlane = behind ? -0.16 : 0.22;
+
+      hipDx = fl * 0.18;
+      hipDy = -0.08 - 0.03 * Math.abs(fl);
+      hipsRz = -fl * 0.22;
+      spineRz = fl * 0.18;
+      chestRz = fl * 0.08;
+
+      // Dynamic wide athletic foot pivot & edge-step groove so feet actively work the floor (>= 0.16m excursion)
+      footL = [0.20 + Math.max(0, fl) * 0.08, fl < -0.2 ? 0.10 * (-fl) : 0, 0.06 * fl];
+      footR = [-0.20 + Math.min(0, fl) * 0.08, fl > 0.2 ? 0.10 * fl : 0, -0.06 * fl];
+      toeYawL = 0.18 + 0.14 * fl;
+      toeYawR = -0.18 + 0.14 * fl;
+
+      // Arms strictly 180° anti-phase (-fl) whipping ±0.38m across body!
+      const armX = -fl * 0.38;
+      handL = [armX + 0.11, 0.94 + 0.08 * Math.abs(fl), zPlane];
+      handR = [armX - 0.11, 0.94 + 0.08 * Math.abs(fl), zPlane];
+      palmL = [-1, 0, 0]; palmR = [1, 0, 0];
+      poleL = [0.45, -0.45, behind ? -0.75 : -0.45];
+      poleR = [-0.45, -0.45, behind ? -0.75 : -0.45];
       break;
     }
 
     case 'fn_orange_justice': {
-      // M93 Orange Justice: Deep knee-twist bounce + alternating chest-to-hip forward arm whip!
-      smileMorph = 0.36;
+      // M93 Orange Justice: Deep 18cm rubber-leg pigeon-toe inward/outward knee twists + pumping torso
+      // + full vertical sky-to-knee alternating arm whips!
+      smileMorph = 0.38;
       gripL = 'fan'; gripR = 'fan';
-      hipDy = -0.075 - 0.045 * bounce;
-      hipDx = sBeat * 0.07;
-      spineRx = 0.10 * sBeat;
-      chestRy = sBeat * 0.18;
-      uLL = [-0.34, -0.16 * sBeat, +0.13]; lLL = [0.58 + 0.14 * bounce, 0, 0]; fL = [-0.18, 0, 0];
-      uLR = [-0.34, -0.16 * sBeat, -0.13]; lLR = [0.58 + 0.14 * bounce, 0, 0]; fR = [-0.18, 0, 0];
-      uAL = [-0.95 - 0.45 * sBeat, -0.22, -0.90]; lAL = [-0.16, -0.82, 0];
-      uAR = [-0.95 + 0.45 * sBeat, +0.22, +0.90]; lAR = [-0.16, +0.82, 0];
+      const sw = sBeat;
+      hipDy = -0.10 - 0.10 * bounce;
+      hipDx = sHalf * 0.12;
+      spineRx = 0.16 * sw;
+      chestRx = 0.10 * sw;
+      chestRy = sw * 0.22;
+      headRx = 0.12 * sw;
+
+      // Rubber-leg pigeon-toe inward/outward knee & foot swivel!
+      footL = [0.20 + 0.07 * sw, Math.max(0, -sw) * 0.08, 0.08 * sw];
+      footR = [-0.20 - 0.07 * sw, Math.max(0, sw) * 0.08, -0.08 * sw];
+      toeYawL = -0.28 * sw + 0.10;
+      toeYawR = 0.28 * sw - 0.10;
+      kneePoleL = [-0.46 * sw + 0.12, 0.20, 0.88];
+      kneePoleR = [0.46 * sw - 0.12, 0.20, 0.88];
+
+      // Full vertical sky-to-knee alternating arm whips (y = 0.76m <-> 1.76m = 1.00m span!)
+      shLRz = Math.max(0, sw) * 0.16;
+      shRRz = -Math.max(0, -sw) * 0.16;
+      handL = [0.22 - 0.10 * sw, 1.26 + 0.50 * sw, 0.26 + 0.10 * (1 - Math.abs(sw))];
+      handR = [-0.22 - 0.10 * sw, 1.26 - 0.50 * sw, 0.26 + 0.10 * (1 - Math.abs(sw))];
+      palmL = [0, -sw, 0.7]; palmR = [0, sw, 0.7];
+      poleL = [0.58, -0.58, -0.35]; poleR = [-0.58, -0.58, -0.35];
       break;
     }
 
     case 'fn_take_the_l': {
-      // M94 Take the L: Right hand crisp thumb-index L positioned cleanly IN FRONT OF forehead + left hip akimbo + alternating kick hop!
-      smileMorph = 0.58;
+      // M94 Take the L: Right hand (take_l grip) held clearly ABOVE/AT upper forehead (y = head + 0.12m, elbow out right so L never blocks eyes!),
+      // left fist on hip, + high 0.26m alternating lateral side-kick hops!
+      smileMorph = 0.68;
       gripL = 'fist'; gripR = 'take_l';
-      hipDy = -0.04 + 0.038 * bounce;
-      hipDx = sHalf * 0.08;
-      spineRz = -sHalf * 0.09;
-      headRz = 0.07 * sBeat;
-      shRRz = -0.10;
-      uAL = [0.14, 0.24, -0.82]; lAL = [-0.14, -1.00, -0.18];
-      // Right elbow out-and-forward (`rx = -1.16`), forearm angled cleanly in front of brow (`z > +0.15m` forward of face, zero hair/face clip!)
-      uAR = [-1.16, +0.20, +0.66];
-      lAR = [-0.24, +1.14, +0.42];
-      hR = [0.08, -0.26, +0.16];
-      if (sHalf >= 0) {
-        uLL = [-0.36, 0.10, +0.18 * sHalf + 0.07]; lLL = [0.52, 0, 0];
-        uLR = [-0.22, 0, -0.08]; lLR = [0.38, 0, 0];
+      const raiseK = s5(u / 0.12); // Crisp whip up to forehead on beat 1, then held proudly at forehead!
+      const side = sHalf;
+      const hop = Math.abs(sBeat);
+
+      hipDx = side * 0.18;
+      hipDy = 0.08 * hop - 0.06;
+      hipsRz = -side * 0.14;
+      spineRz = side * 0.12;
+      headRz = -side * 0.10;
+      shRRz = -0.14 * raiseK;
+
+      // High 0.26m alternating lateral side-kick hops!
+      if (side >= 0) {
+        // Hopping on left foot while kicking right leg 0.26m high out to the right!
+        footL = [0.12 + hipDx * 0.65, 0.06 * hop, 0];
+        footR = [-0.42 + hipDx * 0.35, 0.26 * Math.abs(side), 0.08];
+        footPitchR = -0.24;
       } else {
-        const rs = -sHalf;
-        uLL = [-0.22, 0, +0.08]; lLL = [0.38, 0, 0];
-        uLR = [-0.36, -0.10, -0.18 * rs - 0.07]; lLR = [0.52, 0, 0];
+        // Hopping on right foot while kicking left leg 0.26m high out to the left!
+        footR = [-0.12 + hipDx * 0.65, 0.06 * hop, 0];
+        footL = [0.42 + hipDx * 0.35, 0.26 * Math.abs(side), 0.08];
+        footPitchL = -0.24;
       }
+
+      handL = [0.21 + hipDx, 0.96 + hipDy, 0.06];
+      poleL = [0.78, -0.40, -0.35];
+
+      // Right hand forms upright L right at/above upper forehead (y = head + 0.12m, z = head + 0.17m), elbow flared right!
+      headRelR = (hp) => [
+        lerp(hp.x - 0.30, hp.x - 0.02, raiseK),
+        lerp(hp.y - 0.48, hp.y + 0.12, raiseK),
+        lerp(hp.z + 0.10, hp.z + 0.17, raiseK)
+      ];
+      palmR = [0, 0, 1];
+      fingerR = [0.06, 0.99, 0.05]; // Index points UP, thumb sticks out +X => unmistakable 'L'!
+      poleR = [-0.90, -0.15, 0.15];
       break;
     }
 
     case 'fn_get_griddy': {
-      // M95 Get Griddy: Forward lean heel taps + arms swing back -> eye OK-goggles bounce!
-      smileMorph = 0.46;
-      hipDy = -0.055 - 0.03 * bounce;
-      hipDz = 0.06 * sHalf;
-      spineRx = 0.16;
-      uLL = [-0.36 + 0.20 * sBeat, 0, +0.08]; lLL = [0.46 - 0.16 * sBeat, 0, 0];
-      uLR = [-0.36 - 0.20 * sBeat, 0, -0.08]; lLR = [0.46 + 0.16 * sBeat, 0, 0];
-      if (u < 0.48) {
+      // M95 Get Griddy: Forward-leaning heel-dig trot (0.24m forward heel taps) while both arms swing
+      // far back behind hips -> snap up to form OK-goggles right over both eyes -> throw wide!
+      smileMorph = 0.52;
+      hipDy = -0.07 + 0.05 * bounce;
+      hipDz = 0.08 * Math.sin(u * Math.PI);
+      spineRx = 0.20;
+      chestRx = 0.08;
+      headRx = -0.16;
+
+      // Alternating 0.24m forward heel-dig trot!
+      const trot = sBeat;
+      footL = [0.13, trot > 0 ? 0.08 * trot : 0.03 * (-trot), trot > 0 ? 0.24 * trot : -0.10 * (-trot)];
+      footR = [-0.13, trot < 0 ? 0.08 * (-trot) : 0.03 * trot, trot < 0 ? 0.24 * (-trot) : -0.10 * trot];
+      footPitchL = trot > 0 ? -0.38 * trot : 0;
+      footPitchR = trot < 0 ? -0.38 * (-trot) : 0;
+
+      if (u < 0.42) {
+        // Both arms swing far back behind hips (z = -0.22m) <-> forward!
         gripL = 'cascade'; gripR = 'cascade';
-        const sw = sBeat;
-        uAL = [0.32 - 0.72 * Math.max(0, sw), -0.10, -1.16]; lAL = [0, -0.38, 0];
-        uAR = [0.32 - 0.72 * Math.max(0, sw), +0.10, +1.16]; lAR = [0, +0.38, 0];
+        const sw = Math.sin((u / 0.42) * Math.PI * 2);
+        handL = [0.24, 0.92 + 0.16 * Math.max(0, sw), -0.22 * Math.max(0, -sw) + 0.24 * Math.max(0, sw)];
+        handR = [-0.24, 0.92 + 0.16 * Math.max(0, sw), -0.22 * Math.max(0, -sw) + 0.24 * Math.max(0, sw)];
+        poleL = [0.45, -0.55, -0.70]; poleR = [-0.45, -0.55, -0.70];
+      } else if (u < 0.78) {
+        // Snap up to form OK-goggles right over both eyes!
+        const gk = s5((u - 0.42) / 0.12);
+        gripL = 'ok_eye'; gripR = 'ok_eye';
+        spineRx = lerp(0.20, 0.10, gk);
+        headRx = -0.06 + 0.05 * sBeat;
+        headRelL = (hp) => [hp.x + 0.065, hp.y + 0.025, hp.z + 0.175];
+        headRelR = (hp) => [hp.x - 0.065, hp.y + 0.025, hp.z + 0.175];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        fingerL = [-0.25, 0.95, 0.1]; fingerR = [0.25, 0.95, 0.1];
+        poleL = [0.85, -0.25, 0.15]; poleR = [-0.85, -0.25, 0.15];
       } else {
-        gripL = 'heart'; gripR = 'heart';
-        spineRx = 0.08;
-        uAL = [-1.14, -0.16, -0.76]; lAL = [-0.18, -1.12, -0.28];
-        uAR = [-1.14, +0.16, +0.76]; lAR = [-0.18, +1.12, +0.28];
+        // Throw goggles wide out to the sides!
+        const wk = s5((u - 0.78) / 0.20);
+        gripL = 'fan'; gripR = 'fan';
+        handL = [lerp(0.10, 0.48, wk), lerp(1.46, 1.24, wk), 0.22];
+        handR = [lerp(-0.10, -0.48, wk), lerp(1.46, 1.24, wk), 0.22];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        poleL = [0.65, -0.55, -0.30]; poleR = [-0.65, -0.55, -0.30];
       }
+      break;
+    }
+
+    case 'fn_hype_shoot': {
+      // M96 Hype / Shoot: Continuous single-leg hop on left foot while right knee lifts & kicks 0.28m+ forward
+      // in exact sync with right fist slamming down 0.64m from high overhead to knee height!
+      smileMorph = 0.48;
+      gripL = 'fist'; gripR = 'fist';
+      const slam = 0.5 - 0.5 * cBeat; // 0 = high overhead chamber, 1 = slam down & forward kick apex!
+      const hop = Math.max(0, cBeat);
+
+      hipDy = 0.08 * hop - 0.08 * slam;
+      hipDz = 0.06 * Math.sin(halfPh);
+      hipDx = 0.06;
+      spineRx = 0.18 * slam - 0.06;
+      chestRy = 0.14 * slam;
+      shRRz = -0.16 * (1 - slam);
+
+      // Left standing leg hops; Right leg lifts knee & kicks 0.30m forward at slam apex!
+      footL = [0.12, 0.08 * hop, -0.04 + 0.06 * Math.sin(halfPh)];
+      footR = [-0.15, 0.10 + 0.18 * slam, lerp(-0.08, 0.30, slam)];
+      footPitchR = -0.32 * slam;
+      kneePoleR = [-0.18, 0.35, 0.92];
+
+      // Left fist curled behind hip/waist; Right fist slams 0.66m from y=1.74m down to y=1.08m!
+      handL = [0.24, 0.96 + hipDy, -0.04];
+      poleL = [0.72, -0.45, -0.40];
+      handR = [-0.18, lerp(1.74, 1.08, slam), lerp(0.16, 0.36, slam)];
+      palmR = [1, 0, 0];
+      poleR = [-0.62, -0.48, -0.35];
+      break;
+    }
+
+    case 'fn_best_mates': {
+      // M97 Best Mates: Energetic side-kick march (0.22m alternating side kicks) while both parallel arms
+      // sweep in huge 160° overhead rainbow arcs from left hip -> high over head -> right hip!
+      smileMorph = 0.62;
+      gripL = 'fan'; gripR = 'fan';
+      const arcAng = Math.sin(halfPh) * 1.40; // ±80 deg = 160 deg total rainbow sweep!
+      const kick = Math.sin(beatPh + 0.85);
+
+      hipDx = -Math.sin(halfPh) * 0.14;
+      hipDy = 0.06 * bounce - 0.05;
+      spineRz = Math.sin(halfPh) * 0.14;
+      headRz = Math.sin(halfPh) * 0.10;
+
+      // Energetic alternating 0.22m side-kick march!
+      if (kick >= 0) {
+        footR = [-0.12 + hipDx * 0.5, 0.04 * kick, 0];
+        footL = [0.16 + 0.24 * kick, 0.22 * kick, 0.10 * kick];
+        footPitchL = -0.25 * kick;
+      } else {
+        const rk = -kick;
+        footL = [0.12 + hipDx * 0.5, 0.04 * rk, 0];
+        footR = [-0.16 - 0.24 * rk, 0.22 * rk, 0.10 * rk];
+        footPitchR = -0.25 * rk;
+      }
+
+      // Huge 160° overhead rainbow arc for both parallel arms!
+      const R_ARC = 0.44;
+      const cx = Math.sin(arcAng) * R_ARC;
+      const cy = 1.32 + Math.cos(arcAng) * R_ARC;
+      shLRz = Math.max(0, Math.cos(arcAng)) * 0.14;
+      shRRz = -Math.max(0, Math.cos(arcAng)) * 0.14;
+      handL = [cx + 0.13, cy, 0.22];
+      handR = [cx - 0.13, cy, 0.22];
+      palmL = [0, 0, 1]; palmR = [0, 0, 1];
+      poleL = [0.65, -0.55, -0.35]; poleR = [-0.65, -0.55, -0.35];
+      break;
+    }
+
+    case 'fn_fresh_carlton': {
+      // M98 Fresh (Carlton): Wide ±0.26m 2-step travel right (step-together-tap + big hip pop)
+      // with both bent arms swinging shoulder-high right & head tilted back -> travel left!
+      smileMorph = 0.66;
+      gripL = 'fan'; gripR = 'fan';
+      // Travel to Momo's Right (-X) for u < 0.5, then to Momo's Left (+X) for u >= 0.5!
+      const travelSgn = u < 0.5 ? -1 : 1;
+      const ph = (u * 2.0) % 1.0;
+      const glide = s5(ph / 0.72);
+      const pop = Math.sin(ph * Math.PI * 2);
+      const baseX = travelSgn * lerp(-0.24, 0.26, glide);
+
+      hipDx = baseX + travelSgn * 0.06 * Math.max(0, -pop);
+      hipDy = -0.07 - 0.05 * Math.abs(pop);
+      hipsRz = -travelSgn * 0.18 * Math.sin(ph * Math.PI);
+      spineRx = -0.10;
+      headRx = -0.18; // Classic Carlton joyful head-back tilt!
+      headRz = travelSgn * 0.14;
+
+      // 2-step travel footwork (lead foot steps wide -> trail foot taps in!)
+      const stepLift = Math.sin(ph * Math.PI * 2);
+      if (travelSgn < 0) {
+        footR = [baseX - 0.16, Math.max(0, stepLift) * 0.11, 0.04];
+        footL = [baseX + 0.12, Math.max(0, -stepLift) * 0.11, -0.02];
+      } else {
+        footL = [baseX + 0.16, Math.max(0, stepLift) * 0.11, 0.04];
+        footR = [baseX - 0.12, Math.max(0, -stepLift) * 0.11, -0.02];
+      }
+
+      // Both bent arms swing shoulder-high across to the travel direction with rhythmic double-snap!
+      const snapSwing = travelSgn * (0.28 + 0.14 * Math.sin(ph * Math.PI));
+      handL = [baseX + snapSwing + 0.12, 1.38 + 0.08 * Math.abs(pop), 0.26];
+      handR = [baseX + snapSwing - 0.12, 1.36 + 0.08 * Math.abs(pop), 0.26];
+      palmL = [0, -0.4, 0.9]; palmR = [0, -0.4, 0.9];
+      poleL = [0.62, -0.60, -0.25]; poleR = [-0.62, -0.60, -0.25];
+      break;
+    }
+
+    case 'fn_billy_bounce': {
+      // M99 Billy Bounce: Loose high-knee swivel walk (0.24m knee lift + ankle flick + bouncy lateral-forward groove)
+      // while elbows pump and forearms swing loosely front-to-wide-side!
+      smileMorph = 0.52;
+      gripL = 'cascade'; gripR = 'cascade';
+      const ph = u * Math.PI * 5.0 + 0.55; // 2.5 full swagger-walk cycles across clip, zero half-beat aliasing!
+      const stp = Math.sin(ph);
+      const swiv = Math.cos(ph);
+      const glideX = Math.sin(u * Math.PI * 2) * 0.18;
+
+      hipDx = glideX;
+      hipDy = -0.06 + 0.06 * Math.abs(stp);
+      hipDz = 0.08 * Math.cos(u * Math.PI * 2);
+      hipsRy = -stp * 0.22;
+      chestRy = stp * 0.24;
+      spineRx = -0.06;
+      headRz = 0.10 * stp;
+
+      // High-knee swivel walk (0.24m foot lift + outward ankle flick!)
+      if (stp >= 0) {
+        footR = [glideX - 0.14, 0, -0.08 * stp];
+        footL = [glideX + 0.16 + 0.14 * stp, 0.24 * stp, 0.18 * stp];
+        toeYawL = 0.38 * stp;
+        footPitchL = -0.22 * stp;
+        kneePoleL = [-0.24 * stp + 0.14, 0.32, 0.90];
+      } else {
+        const rk = -stp;
+        footL = [glideX + 0.14, 0, -0.08 * rk];
+        footR = [glideX - 0.16 - 0.14 * rk, 0.24 * rk, 0.18 * rk];
+        toeYawR = -0.38 * rk;
+        footPitchR = -0.22 * rk;
+        kneePoleR = [0.24 * rk - 0.14, 0.32, 0.90];
+      }
+
+      // Loose front-to-wide-side forearm pump (0.62m+ hand excursion)!
+      handL = [glideX + 0.14 + 0.32 * Math.max(0, -stp), 0.92 + 0.48 * ((swiv + 1) * 0.5), 0.34 - 0.18 * Math.max(0, -stp)];
+      handR = [glideX - 0.14 - 0.32 * Math.max(0, stp), 0.92 + 0.48 * ((-swiv + 1) * 0.5), 0.34 - 0.18 * Math.max(0, stp)];
+      palmL = [-0.5, -0.7, 0.4]; palmR = [0.5, -0.7, 0.4];
+      poleL = [0.64, -0.56, -0.32]; poleR = [-0.64, -0.56, -0.32];
+      break;
+    }
+
+    case 'fn_boogie_down': {
+      // M100 Boogie Down: Disco high right sky-point -> deep diagonal slash down across torso to left hip with knee dip ->
+      // mirror left sky-point -> full 360° disco spin -> camera point!
+      smileMorph = 0.56;
+      gripL = 'fist'; gripR = 'point';
+      if (u < 0.34) {
+        const k = s5(u / 0.34);
+        const slash = Math.cos(k * Math.PI); // +1 = high right sky-point, -1 = low left hip slash!
+        hipDy = -0.08 - 0.10 * (1 - Math.abs(slash));
+        hipDx = -slash * 0.14;
+        chestRy = -slash * 0.26;
+        shRRz = -Math.max(0, slash) * 0.20;
+        footL = [0.22, slash < 0 ? 0 : 0.10 * slash, 0.04];
+        footR = [-0.22, slash < 0 ? 0.10 * (-slash) : 0, -0.04];
+        handL = [0.22 + hipDx * 0.6, 0.96 + hipDy, 0.06];
+        handR = [lerp(0.22, -0.30, (slash + 1) * 0.5), lerp(0.88, 1.80, (slash + 1) * 0.5), 0.24];
+        palmR = [0, 0, 1]; fingerR = [-0.3 * slash, slash, 0.25];
+      } else if (u < 0.66) {
+        gripL = 'point'; gripR = 'fist';
+        const k = s5((u - 0.34) / 0.32);
+        const slash = Math.cos(k * Math.PI); // +1 = high left sky-point, -1 = low right hip slash!
+        hipDy = -0.08 - 0.10 * (1 - Math.abs(slash));
+        hipDx = slash * 0.14;
+        chestRy = slash * 0.26;
+        shLRz = Math.max(0, slash) * 0.20;
+        footL = [0.22, slash < 0 ? 0.10 * (-slash) : 0, -0.04];
+        footR = [-0.22, slash < 0 ? 0 : 0.10 * slash, 0.04];
+        handR = [-0.22 + hipDx * 0.6, 0.96 + hipDy, 0.06];
+        handL = [lerp(-0.22, 0.30, (slash + 1) * 0.5), lerp(0.88, 1.80, (slash + 1) * 0.5), 0.24];
+        palmL = [0, 0, 1]; fingerL = [0.3 * slash, slash, 0.25];
+      } else {
+        // Full 360° disco spin -> sharp camera point!
+        gripL = 'fist'; gripR = 'point';
+        const su = (u - 0.66) / 0.34;
+        spinYaw = s5(Math.min(1, su / 0.76)) * Math.PI * 2;
+        const ptK = s5((su - 0.72) / 0.24);
+        hipDy = -0.06 - 0.06 * ptK;
+        footL = [0.14, 0, -0.04];
+        footR = [-0.16, 0.16 * Math.sin(Math.min(1, su / 0.76) * Math.PI), 0.18 * ptK];
+        handL = [0.22, 0.96, 0.06];
+        handR = [-0.14, lerp(1.66, 1.38, ptK), lerp(0.18, 0.48, ptK)];
+        palmR = [0, -0.6, 0.8]; fingerR = [0, 0.15 * (1 - ptK), 0.98];
+      }
+      poleL = [0.65, -0.55, -0.35]; poleR = [-0.65, -0.55, -0.35];
+      break;
+    }
+
+    case 'fn_ride_the_pony': {
+      // M101 Ride the Pony: Wide double-bounce saddle hop + left hand holding reins + right hand whirling
+      // big 28cm+ lasso circle overhead -> deep Cossack squat with crossed arms & alternating forward heel kicks!
+      smileMorph = 0.58;
+      if (u < 0.54) {
+        gripL = 'fist'; gripR = 'fist';
+        const gal = Math.abs(Math.sin(beatPh * 1.5));
+        const side = Math.sin(halfPh);
+        hipDx = side * 0.15;
+        hipDy = -0.10 + 0.09 * gal;
+        toeYawL = 0.28; toeYawR = -0.28;
+        footL = [0.24 + side * 0.08, side < 0 ? 0.15 * gal : 0.04 * gal, 0.04];
+        footR = [-0.24 + side * 0.08, side >= 0 ? 0.15 * gal : 0.04 * gal, 0.04];
+        // Left hand holds reins in front; Right hand whirls big 30cm lasso circle high overhead!
+        const las = beatPh * 1.5;
+        shRRz = -0.18;
+        handL = [0.06 + hipDx * 0.6, 1.18 + hipDy * 0.5, 0.34];
+        handR = [-0.18 + 0.16 * Math.cos(las), 1.72 + 0.06 * Math.sin(las), 0.14 + 0.16 * Math.sin(las)];
+        palmL = [0, -1, 0]; palmR = [0, 0, 1];
+        poleL = [0.58, -0.60, -0.30]; poleR = [-0.72, -0.25, -0.30];
+      } else {
+        // Deep Cossack squat with folded/crossed arms & alternating 0.26m forward heel kicks!
+        gripL = 'fist'; gripR = 'fist';
+        const cu = (u - 0.54) / 0.46;
+        const kick = Math.sin(cu * Math.PI * 2);
+        hipDy = -0.22 - 0.03 * Math.abs(kick);
+        spineRx = 0.08;
+        if (kick >= 0) {
+          footL = [0.14, 0, 0];
+          footR = [-0.15, 0.14 * kick, 0.28 * kick];
+          footPitchR = -0.42 * kick;
+        } else {
+          const lk = -kick;
+          footR = [-0.14, 0, 0];
+          footL = [0.15, 0.14 * lk, 0.28 * lk];
+          footPitchL = -0.42 * lk;
+        }
+        handL = [-0.10, 1.14, 0.26];
+        handR = [0.10, 1.12, 0.28];
+        palmL = [0, -1, -0.3]; palmR = [0, -1, -0.3];
+        poleL = [0.68, -0.45, -0.20]; poleR = [-0.68, -0.45, -0.20];
+      }
+      break;
+    }
+
+    case 'fn_crowning_achievement': {
+      // M102 Crowning Achievement: Deep ceremonial bow -> two palms lift crown from chest
+      // all the way above head and lower onto crown -> proud chin-up #1 finger boast!
+      smileMorph = 0.54;
+      if (u < 0.30) {
+        // Step back into deep ceremonial bow presenting crown cushion
+        const bk = s5(u / 0.26);
+        gripL = 'flat'; gripR = 'flat';
+        hipDy = -0.10 * bk;
+        spineRx = 0.28 * bk;
+        chestRx = 0.18 * bk;
+        headRx = 0.16 * bk;
+        footL = [0.14, 0, 0.06];
+        footR = [-0.14, 0.08 * Math.sin(bk * Math.PI), -0.20 * bk];
+        handL = [0.11, 0.94, 0.34];
+        handR = [-0.11, 0.94, 0.34];
+        palmL = [0, 1, 0.2]; palmR = [0, 1, 0.2];
+      } else if (u < 0.72) {
+        // Step forward & two palms lift crown high above head (y=1.76m) and lower onto crown (y=1.62m)!
+        const lu = (u - 0.30) / 0.42;
+        const rise = lu < 0.68 ? s5(lu / 0.68) : 1.0;
+        const place = lu >= 0.68 ? s5((lu - 0.68) / 0.32) : 0.0;
+        gripL = 'fan'; gripR = 'fan';
+        spineRx = 0.28 * (1 - rise);
+        chestRx = 0.18 * (1 - rise) - 0.06 * rise;
+        headRx = -0.08 * rise;
+        shLRz = 0.16 * rise; shRRz = -0.16 * rise;
+        footL = [0.16, 0, 0.04];
+        footR = [-0.16, lu < 0.45 ? 0.12 * Math.sin((lu / 0.45) * Math.PI) : 0, lerp(-0.20, 0.04, s5(lu / 0.45))];
+        const yCrown = lerp(0.96, 1.76, rise) - 0.13 * place;
+        const zCrown = lerp(0.34, 0.06, place > 0 ? 0.65 + 0.35 * place : rise * 0.65);
+        handL = [0.14, yCrown, zCrown];
+        handR = [-0.14, yCrown, zCrown];
+        palmL = [-1, 0.2, 0.2]; palmR = [1, 0.2, 0.2];
+      } else {
+        // Proud wide stance chin-up #1 skyward finger boast!
+        const pk = s5((u - 0.72) / 0.18);
+        gripL = 'fist'; gripR = 'point';
+        hipDx = 0.08 * pk;
+        hipDy = -0.05;
+        chestRx = -0.10 * pk;
+        headRx = -0.14 * pk;
+        headRz = 0.08 * pk;
+        shRRz = -0.18 * pk;
+        footL = [0.22, 0, 0.04];
+        footR = [-0.22, 0.08 * Math.sin(pk * Math.PI), 0.10 * pk];
+        handL = [0.22, 0.96, 0.06];
+        handR = [-0.18, 1.78, 0.14];
+        palmR = [0, 0, 1]; fingerR = [0, 1, 0.1];
+      }
+      poleL = [0.65, -0.50, -0.35]; poleR = [-0.65, -0.50, -0.35];
+      break;
+    }
+
+    case 'fn_laugh_it_up': {
+      // M103 Laugh It Up: Torso throws way back (-0.25 rad) clutching belly with left hand while
+      // right arm points straight at viewer shaking up and down -> doubles forward slapping knee!
+      smileMorph = 0.86;
+      const shake = Math.sin(beatPh * 2.5);
+      if (u < 0.58) {
+        const bk = s5(u / 0.18);
+        gripL = 'flat'; gripR = 'point';
+        hipDy = -0.08;
+        hipDz = -0.08 * bk;
+        spineRx = -0.25 * bk + 0.04 * shake;
+        chestRx = -0.14 * bk + 0.03 * shake;
+        headRx = -0.22 * bk + 0.05 * shake;
+        footL = [0.16, 0, 0.08];
+        footR = [-0.18, u < 0.24 ? 0.11 * Math.sin((u / 0.24) * Math.PI) : 0, -0.16 * bk];
+        // Left hand clutches belly; Right arm points straight at viewer shaking up and down!
+        handL = [0.06, 1.06, 0.20];
+        palmL = [0, 0, -1];
+        handR = [-0.14, 1.38 + 0.10 * shake, 0.46];
+        palmR = [0, -1, 0.1]; fingerR = [0.04, 0.08 * shake, 0.99];
+      } else {
+        // Stumbles forward doubling over & slapping right knee twice!
+        const fk = s5((u - 0.58) / 0.16);
+        const slap = Math.abs(Math.sin(((u - 0.58) / 0.42) * Math.PI * 2));
+        gripL = 'flat'; gripR = 'flat';
+        hipDy = -0.16 * fk - 0.06;
+        hipDz = 0.10 * fk;
+        spineRx = lerp(-0.25, 0.34, fk);
+        chestRx = lerp(-0.14, 0.20, fk);
+        headRx = lerp(-0.22, 0.18, fk);
+        footL = [0.16, 0, 0.02];
+        footR = [-0.18, (u < 0.74) ? 0.12 * Math.sin(((u - 0.58) / 0.16) * Math.PI) : 0, lerp(-0.16, 0.16, fk)];
+        handL = [0.08, 1.00, 0.22];
+        palmL = [0, 0, -1];
+        handR = [-0.16, lerp(1.06, 0.72, slap), 0.28];
+        palmR = [0, -1, 0.2];
+      }
+      poleL = [0.62, -0.55, -0.35]; poleR = [-0.58, -0.60, -0.30];
       break;
     }
 
     case 'fn_t_pose': {
-      // M104 Dominance T-Pose: Intentional comedic 180° horizontal straight arms + natural Finger Cascade!
+      // M104 Dominance T-Pose: Crisp snap heels together, rigid statue spine, 180° horizontal straight arms, deadpan stare!
       smileMorph = 0.0;
+      allowStraightArms = true;
       gripL = 'salute'; gripR = 'salute';
       hipDx = 0; hipDy = 0; hipDz = 0;
-      uAL = [0, 0, -0.04]; lAL = [0, -0.08, 0];
-      uAR = [0, 0, +0.04]; lAR = [0, +0.08, 0];
-      uLL = [-0.04, 0, +0.04]; lLL = [0.08, 0, 0];
-      uLR = [-0.04, 0, -0.04]; lLR = [0.08, 0, 0];
+      toeYawL = 0.04; toeYawR = -0.04;
+      footL = [0.075, 0, 0];
+      footR = [-0.075, 0, 0];
+      handL = [0.56, 1.43, 0.004];
+      handR = [-0.56, 1.43, 0.004];
+      palmL = [0, -1, 0]; palmR = [0, -1, 0];
+      fingerL = [1, 0, 0]; fingerR = [-1, 0, 0];
+      poleL = [0, -0.35, -0.94]; poleR = [0, -0.35, -0.94];
       break;
     }
 
     case 'fn_infinite_dab': {
-      // M105 Infinite Dab: Alternating Left Dab <-> Right Dab on every beat!
+      // M105 Infinite Dab: Wide lunging stance snapping rapidly Deep Left Dab <-> Deep Right Dab on every beat with crisp apex holds!
       smileMorph = 0.22;
       gripL = 'salute'; gripR = 'salute';
-      const side = Math.tanh(sHalf * 2.6);
-      hipDy = -0.085 - 0.025 * bounce;
-      hipDx = side * 0.10;
-      spineRx = 0.12;
-      chestRz = side * 0.14;
-      headRx = 0.24; headRy = -side * 0.24;
-      uLL = [-0.32, 0.12, +0.15]; lLL = [0.54, 0, 0]; fL = [-0.16, 0, 0];
-      uLR = [-0.32, -0.12, -0.15]; lLR = [0.54, 0, 0]; fR = [-0.16, 0, 0];
-      if (side >= 0) {
-        shRRz = -0.12;
-        uAL = [-1.14, -0.44, -0.84]; lAL = [-0.18, -1.16, -0.22];
-        uAR = [-0.48, +0.28, -0.44]; lAR = [0, +0.26, 0];
+      const side = Math.tanh(sHalf * 3.4); // +1 = Deep Right-crook Dab (left arm skyward), -1 = Deep Left-crook Dab (right arm skyward)!
+      hipDy = -0.16 - 0.04 * bounce;
+      hipDx = side * 0.18;
+      spineRx = 0.18;
+      spineRz = -side * 0.16;
+      chestRz = -side * 0.12;
+      headRx = 0.34;
+      headRy = -side * 0.30;
+      shLRz = Math.max(0, side) * 0.20;
+      shRRz = -Math.max(0, -side) * 0.20;
+
+      // Dynamic wide lateral lunge steps shifting feet & lifting opposite heel on each Dab!
+      footL = [0.24 + Math.max(0, side) * 0.12, side < -0.3 ? 0.12 * (-side) : 0, 0.06 * side];
+      footR = [-0.24 + Math.min(0, side) * 0.12, side > 0.3 ? 0.12 * side : 0, -0.06 * side];
+      toeYawL = 0.26; toeYawR = -0.26;
+
+      const tBlend = (side + 1) * 0.5; // 1 = Right-crook Dab (L arm wide 35° skyward, R forearm across brow); 0 = Left-crook Dab (R arm wide 35° skyward, L forearm across brow)
+      handL = [lerp(hipDx - 0.18, hipDx + 0.56, tBlend), lerp(1.36, 1.64, tBlend), lerp(0.23, 0.07, tBlend)];
+      handR = [lerp(hipDx - 0.56, hipDx + 0.18, tBlend), lerp(1.64, 1.36, tBlend), lerp(0.07, 0.23, tBlend)];
+      palmL = [0, -0.65, tBlend > 0.5 ? 0.55 : -0.85];
+      palmR = [0, -0.65, tBlend < 0.5 ? 0.55 : -0.85];
+      fingerL = tBlend > 0.5 ? [0.84, 0.54, 0.04] : [-0.94, 0.20, -0.22];
+      fingerR = tBlend < 0.5 ? [-0.84, 0.54, 0.04] : [0.94, 0.20, -0.22];
+      poleL = [tBlend > 0.5 ? 0.55 : 0.88, tBlend > 0.5 ? -0.65 : 0.15, tBlend > 0.5 ? -0.35 : 0.28];
+      poleR = [tBlend < 0.5 ? -0.55 : -0.88, tBlend < 0.5 ? -0.65 : 0.15, tBlend < 0.5 ? -0.35 : 0.28];
+      break;
+    }
+
+    case 'fn_make_it_rain': {
+      // M106 Make It Rain: Cool 3/4 swagger stance, left flat palm holding cash stack at chest while
+      // right hand swipes across left palm and flicks high into the air 4 times!
+      smileMorph = 0.44;
+      gripL = 'flat';
+      const flickIdx = Math.min(3, Math.floor(u * 4));
+      const fu = (u * 4) - flickIdx; // 0..1 per bill flick (4 crisp flicks!)
+      const swipe = fu < 0.45 ? s5(fu / 0.45) : 1 - s5((fu - 0.45) / 0.55);
+      const swagger = Math.sin(u * Math.PI * 2);
+
+      hipDx = 0.12 * swagger;
+      hipDy = -0.07 - 0.03 * Math.abs(Math.sin(fu * Math.PI));
+      hipsRy = 0.26;
+      chestRy = -0.14 + 0.12 * swipe;
+      headRz = -0.08 * swipe;
+      headRx = -0.08 * swipe;
+      shRRz = -0.14 * swipe;
+
+      // Swagger step-tap groove
+      footL = [0.16 + 0.06 * swagger, fu < 0.5 && flickIdx % 2 === 0 ? 0.11 * Math.sin(fu * 2 * Math.PI) : 0, -0.06];
+      footR = [-0.16 + 0.06 * swagger, fu < 0.5 && flickIdx % 2 === 1 ? 0.11 * Math.sin(fu * 2 * Math.PI) : 0, 0.14];
+
+      // Left flat palm holds cash stack at chest; Right hand swipes across it & flicks high skyward!
+      handL = [0.10 + hipDx * 0.5, 1.18, 0.28];
+      palmL = [0, 1, 0.15];
+      gripR = fu > 0.30 && fu < 0.75 ? 'fan' : 'flat';
+      handR = [lerp(0.08, -0.36, swipe), lerp(1.20, 1.72, swipe), lerp(0.28, 0.34, swipe)];
+      palmR = [0, swipe > 0.5 ? 0.4 : -1, 0.8];
+      poleL = [0.60, -0.60, -0.30]; poleR = [-0.62, -0.50, -0.30];
+      break;
+    }
+
+    case 'fn_slow_clap_salute': {
+      // M107 Slow Clap & Salute: Wide 44cm apart sarcastic 3-beat slow claps with half-lidded head tilt ->
+      // snaps heels together into razor-sharp forehead tactical salute freeze!
+      if (u < 0.58) {
+        smileMorph = 0.14;
+        gripL = 'flat'; gripR = 'flat';
+        // 3 deliberate sarcastic slow claps opening hands 48cm apart!
+        const clapPh = (u / 0.58) * 3.0;
+        const cf = clapPh - Math.floor(clapPh);
+        const closeK = Math.pow(Math.sin(cf * Math.PI), 2.2);
+        hipDy = -0.06;
+        hipDx = 0.06 * Math.sin((u / 0.58) * Math.PI * 2);
+        hipsRz = 0.08;
+        headRz = 0.16;
+        headRx = 0.06;
+        footL = [0.22, 0, 0.02];
+        footR = [-0.22, 0, -0.02];
+        const spread = lerp(0.24, 0.024, closeK);
+        handL = [spread, 1.26, 0.32];
+        handR = [-spread, 1.26, 0.32];
+        palmL = [-1, 0, 0.15]; palmR = [1, 0, 0.15];
+        poleL = [0.60, -0.60, -0.28]; poleR = [-0.60, -0.60, -0.28];
       } else {
-        shLRz = 0.12;
-        uAL = [-0.48, -0.28, +0.44]; lAL = [0, -0.26, 0];
-        uAR = [-1.14, +0.44, +0.84]; lAR = [-0.18, +1.16, +0.22];
+        // Snaps heels together (lifting right foot & stomping to attention!) into razor-sharp forehead salute freeze!
+        smileMorph = 0.04;
+        const sk = s5((u - 0.58) / 0.14);
+        const stompLift = u < 0.72 ? Math.sin(((u - 0.58) / 0.14) * Math.PI) * 0.13 : 0;
+        gripL = 'salute'; gripR = 'salute';
+        hipDy = -0.06 * (1 - sk);
+        chestRx = -0.06 * sk;
+        toeYawL = lerp(0.16, 0.05, sk); toeYawR = lerp(-0.16, -0.05, sk);
+        footL = [lerp(0.22, 0.065, sk), 0, 0];
+        footR = [lerp(-0.22, -0.065, sk), stompLift, 0];
+
+        // Left arm locked crisp at left thigh; Right hand crisp tactical salute at right temple/brow!
+        handL = [0.21, 0.84, 0.03];
+        palmL = [-1, 0, 0];
+        poleL = [0.40, -0.60, -0.65];
+
+        shRRz = -0.12 * sk;
+        headRelR = (hp) => [
+          lerp(-0.22, hp.x - 0.09, sk),
+          lerp(1.24, hp.y + 0.065, sk),
+          lerp(0.30, hp.z + 0.145, sk)
+        ];
+        palmR = [0, -0.55, 0.82];
+        fingerR = [0.86, 0.45, 0.20];
+        poleR = [-0.90, -0.10, 0.15];
       }
       break;
     }
 
-    default: {
-      // Expressive Distinct Profiles for M91, M96..M103, M106..M108!
-      smileMorph = 0.48;
-      hipDy = -0.05 - 0.032 * bounce;
-      hipDx = sHalf * 0.09;
-      hipsRz = -sHalf * 0.10;
-      chestRy = sHalf * 0.14;
-      headRz = sHalf * 0.08;
-      uLL = [-0.26 + 0.10 * sBeat, 0.07, +0.10]; lLL = [0.46 + 0.14 * bounce, 0, 0]; fL = [-0.14, 0, 0];
-      uLR = [-0.26 - 0.10 * sBeat, -0.07, -0.10]; lLR = [0.46 + 0.14 * bounce, 0, 0]; fR = [-0.14, 0, 0];
+    case 'fn_waterworks_jubilation': {
+      // M108 Waterworks -> Jubilation:
+      // Phase 1: Bowed head, hunched sobbing shoulders, pigeon-toed knees, hands alternately rubbing eyes!
+      // Phase 2: Instantaneous snap! Big grin, both fists shoot straight up to the sky while feet do rapid tippy-tap jumps!
+      if (u < 0.46) {
+        smileMorph = 0.0;
+        gripL = 'fist'; gripR = 'fist';
+        const sob = Math.sin(localT * 5.0 * Math.PI * 2);
+        hipDy = -0.11 - 0.02 * Math.abs(sob);
+        spineRx = 0.24 + 0.04 * Math.abs(sob);
+        chestRx = 0.16;
+        headRx = 0.26;
+        headRz = 0.06 * sob;
+        shLRz = 0.12 + 0.05 * sob;
+        shRRz = -0.12 + 0.05 * sob;
+        toeYawL = -0.18; toeYawR = 0.18;
+        footL = [0.15, 0, 0.02]; footR = [-0.15, 0, 0.02];
+        kneePoleL = [-0.25, 0.20, 0.92]; kneePoleR = [0.25, 0.20, 0.92];
 
-      if (item.id === 'fn_default_dance') {
-        if (u < 0.45) {
-          gripL = 'fist'; gripR = 'fist';
-          uAL = [-0.88, -0.24, -0.92]; lAL = [0.26 * sBeat, -1.04, 0.18 * cBeat];
-          uAR = [-0.88, +0.24, +0.92]; lAR = [-0.26 * sBeat, +1.04, 0.18 * cBeat];
-        } else if (u < 0.74) {
-          gripL = 'salute'; gripR = 'salute';
-          uAL = [-0.94, -0.44, -0.90]; lAL = [-0.18, -1.12, 0];
-          uAR = [-0.90, +0.44, +0.92]; lAR = [-0.18, +1.12, 0];
-        } else {
-          gripL = 'fist'; gripR = 'point';
-          uAL = [0.12, 0.24, -0.84]; lAL = [-0.12, -1.00, 0];
-          uAR = [-1.32, +0.10, +1.04]; lAR = [0, +0.32, 0];
-        }
-      } else if (item.id === 'fn_best_mates' || item.id === 'fn_fresh_carlton') {
-        gripL = 'fan'; gripR = 'fan';
-        const elev = item.id === 'fn_best_mates' ? -1.16 : -0.84;
-        const sw = sBeat * 0.36;
-        uAL = [elev, -0.18 + sw, -0.88]; lAL = [-0.14, -0.86, 0];
-        uAR = [elev, +0.18 + sw, +0.88]; lAR = [-0.14, +0.86, 0];
-      } else if (item.id === 'fn_hype_shoot') {
-        gripL = 'fist'; gripR = 'fist';
-        const slam = 0.5 - 0.5 * cBeat;
-        uLL = [-0.22, 0, +0.08]; lLL = [0.38 + 0.18 * bounce, 0, 0];
-        uLR = [-0.58 * slam - 0.12, 0, -0.08]; lLR = [0.46, 0, 0];
-        uAL = [0.14, 0.22, -0.84]; lAL = [-0.12, -1.00, 0];
-        uAR = [-1.34 + 0.65 * slam, +0.16, +0.92]; lAR = [-0.16, +0.76, 0];
-      } else if (item.id === 'fn_boogie_down') {
-        gripL = 'point'; gripR = 'point';
-        if (u > 0.66) spinYaw = ((u - 0.66) / 0.34) * Math.PI * 2;
-        const rightUp = u < 0.33;
-        uAL = rightUp ? [0.14, 0.24, -0.84] : [-0.56, -0.30, +0.46];
-        lAL = rightUp ? [-0.12, -1.00, 0] : [0, -0.36, -0.16];
-        uAR = rightUp ? [-0.56, +0.30, -0.46] : [0.14, -0.24, +0.84];
-        lAR = rightUp ? [0, +0.36, +0.16] : [-0.12, +1.00, 0];
-      } else if (item.id === 'fn_ride_the_pony') {
-        gripL = 'fist'; gripR = 'fist';
-        uAL = [-0.88, -0.24, -0.94]; lAL = [-0.14, -0.92, 0];
-        uAR = [-0.62 + 0.18 * cBeat, +0.26 + 0.20 * sBeat, -0.36]; lAR = [0.18 * sBeat, +0.62, +0.22];
-      } else if (item.id === 'fn_crowning_achievement') {
-        gripL = 'fan'; gripR = 'fan';
-        if (u < 0.55) {
-          uAL = [-0.96, -0.22, -0.94]; lAL = [-0.20, -0.96, 0];
-          uAR = [-0.96, +0.22, +0.94]; lAR = [-0.20, +0.96, 0];
-        } else {
-          uAL = [0.12, 0.22, -0.84]; lAL = [-0.12, -0.98, 0];
-          uAR = [-0.56, +0.28, -0.44]; lAR = [0, +0.36, +0.16];
-        }
-      } else if (item.id === 'fn_laugh_it_up') {
-        gripL = 'cascade'; gripR = 'point';
-        smileMorph = 0.72;
-        spineRx = -0.14 + 0.10 * sBeat;
-        headRx = -0.14;
-        uAL = [-0.56, -0.34, -0.94]; lAL = [-0.18, -1.10, 0];
-        uAR = [-1.28, +0.08, +1.06]; lAR = [0, +0.30, 0];
-      } else if (item.id === 'fn_make_it_rain') {
-        gripL = 'fan'; gripR = 'fan';
-        uAL = [-0.86, -0.26, -0.96]; lAL = [-0.18, -0.98, 0];
-        uAR = [-1.04 - 0.28 * Math.max(0, sBeat), +0.20, +0.94]; lAR = [-0.15, +0.86 - 0.35 * Math.max(0, sBeat), 0];
-      } else if (item.id === 'fn_slow_clap_salute') {
-        if (u < 0.58) {
-          gripL = 'fan'; gripR = 'fan';
-          const clap = Math.abs(sHalf) * 0.22;
-          uAL = [-0.88, -0.22 - clap, -0.94]; lAL = [-0.16, -0.96, 0];
-          uAR = [-0.88, +0.22 + clap, +0.94]; lAR = [-0.16, +0.96, 0];
-        } else {
-          gripL = 'cascade'; gripR = 'salute';
-          uAL = [-0.08, 0.04, -1.24]; lAL = [0, -0.24, 0];
-          uAR = [-1.14, +0.18, +0.66]; lAR = [-0.22, +1.14, +0.38];
-        }
+        headRelL = (hp) => [hp.x + 0.055, hp.y + 0.015 + 0.025 * sob, hp.z + 0.155];
+        headRelR = (hp) => [hp.x - 0.055, hp.y + 0.015 - 0.025 * sob, hp.z + 0.155];
+        palmL = [0, 0, -1]; palmR = [0, 0, -1];
+        poleL = [0.58, -0.65, 0.10]; poleR = [-0.58, -0.65, 0.10];
       } else {
-        const jub = (item.id === 'fn_waterworks_jubilation' && u > 0.45);
-        if (jub) {
-          gripL = 'fist'; gripR = 'fist';
-          shLRz = 0.12; shRRz = -0.12;
-          hipDy = -0.02 + 0.045 * bounce;
-          uAL = [-0.58, -0.30, +0.48 + 0.10 * sBeat]; lAL = [0, -0.36, -0.18];
-          uAR = [-0.58, +0.30, -0.48 - 0.10 * sBeat]; lAR = [0, +0.36, +0.18];
-        } else {
-          gripL = 'fist'; gripR = 'fist';
-          uAL = [-0.86 + 0.24 * sBeat, -0.20, -0.96]; lAL = [-0.16, -0.94, 0];
-          uAR = [-0.86 - 0.24 * sBeat, +0.20, +0.96]; lAR = [-0.16, +0.94, 0];
-        }
+        // Instantaneous snap into pure Jubilation!
+        smileMorph = 0.90;
+        gripL = 'fist'; gripR = 'fist';
+        const ju = (u - 0.46) / 0.54;
+        const snapK = s5(ju / 0.08);
+        const tippy = Math.sin(ju * Math.PI * 10);
+        const air = Math.abs(Math.sin(ju * Math.PI * 5));
+
+        hipDy = 0.11 * air - 0.03;
+        hipDx = 0.08 * Math.sin(ju * Math.PI * 4);
+        chestRx = -0.12 * snapK;
+        headRx = -0.14 * snapK;
+        shLRz = 0.22 * snapK; shRRz = -0.22 * snapK;
+
+        // Rapid high-frequency tippy-tap jumps!
+        footL = [0.16 + 0.05 * Math.max(0, tippy), 0.10 * air + 0.12 * Math.max(0, tippy), 0.06 * tippy];
+        footR = [-0.16 + 0.05 * Math.min(0, tippy), 0.10 * air + 0.12 * Math.max(0, -tippy), -0.06 * tippy];
+
+        // Both fists shoot straight up to the sky & pump jubilantly!
+        handL = [0.24 + 0.04 * tippy, lerp(1.40, 1.82, snapK) + 0.05 * tippy, 0.10];
+        handR = [-0.24 + 0.04 * tippy, lerp(1.40, 1.82, snapK) - 0.05 * tippy, 0.10];
+        palmL = [0, 0, 1]; palmR = [0, 0, 1];
+        fingerL = [0.1, 1, 0]; fingerR = [-0.1, 1, 0];
+        poleL = [0.68, -0.30, -0.35]; poleR = [-0.68, -0.30, -0.35];
       }
       break;
     }
   }
 
-  // Clamp forearm flex magnitude so interior elbow is mathematically guaranteed >= 55°!
-  const clampForearm = (arr) => {
-    const mag = Math.hypot(arr[0], arr[1], arr[2]);
-    if (mag > MAX_SAFE_ELBOW_FLEX) {
-      const s = MAX_SAFE_ELBOW_FLEX / mag;
-      return [arr[0] * s, arr[1] * s, arr[2] * s];
-    }
-    return arr;
-  };
-  lAL = clampForearm(lAL);
-  lAR = clampForearm(lAR);
+  // 1) Pose torso & head chain first so live shoulder, hip-socket, and head 3D positions are exact!
+  const _e = new Euler(0, 0, 0, 'XYZ');
+  const qFromE = (rx, ry, rz) => new Q().setFromEuler(_e.set(rx, ry, rz, 'XYZ'));
+
+  const qHipsLocal = qFromE(hipsRx, hipsRy, hipsRz);
+  const qSpineLocal = qFromE(spineRx, spineRy, spineRz);
+  const qChestLocal = qFromE(chestRx, chestRy, chestRz);
+  const qNeckLocal = qFromE(neckRx, neckRy, neckRz);
+  const qHeadLocal = qFromE(headRx, headRy, headRz);
+  const qShLLocal = qFromE(0, shLRy, shLRz);
+  const qShRLocal = qFromE(0, shRRy, shRRz);
+
+  const Q_hips = qHipsLocal.clone();
+  const Q_spine = Q_hips.clone().multiply(qSpineLocal);
+  const Q_chest = Q_spine.clone().multiply(qChestLocal);
+  const Q_shL = Q_chest.clone().multiply(qShLLocal);
+  const Q_shR = Q_chest.clone().multiply(qShRLocal);
 
   charAdapter.setHipsOffset(hipDx, hipDy, hipDz, spinYaw);
-  charAdapter.setBone('hips', hipsRx, hipsRy, hipsRz);
-  charAdapter.setBone('spine', spineRx, spineRy, spineRz);
-  charAdapter.setBone('chest', chestRx, chestRy, chestRz);
-  charAdapter.setBone('neck', neckRx, neckRy, neckRz);
-  charAdapter.setBone('head', headRx, headRy, headRz);
-  charAdapter.setBone('shoulderL', 0, 0, shLRz);
-  charAdapter.setBone('shoulderR', 0, 0, shRRz);
-  charAdapter.setBone('upperArmL', uAL[0], uAL[1], uAL[2]);
-  charAdapter.setBone('lowerArmL', lAL[0], lAL[1], lAL[2]);
-  charAdapter.setBone('handL', hL[0], hL[1], hL[2]);
-  charAdapter.setBone('upperArmR', uAR[0], uAR[1], uAR[2]);
-  charAdapter.setBone('lowerArmR', lAR[0], lAR[1], lAR[2]);
-  charAdapter.setBone('handR', hR[0], hR[1], hR[2]);
-  charAdapter.setBone('upperLegL', uLL[0], uLL[1], uLL[2]);
-  charAdapter.setBone('lowerLegL', lLL[0], lLL[1], lLL[2]);
-  charAdapter.setBone('footL', fL[0], fL[1], fL[2]);
-  charAdapter.setBone('upperLegR', uLR[0], uLR[1], uLR[2]);
-  charAdapter.setBone('lowerLegR', lLR[0], lLR[1], lLR[2]);
-  charAdapter.setBone('footR', fR[0], fR[1], fR[2]);
+  charAdapter.setBoneQuat('hips', qHipsLocal);
+  charAdapter.setBoneQuat('spine', qSpineLocal);
+  charAdapter.setBoneQuat('chest', qChestLocal);
+  charAdapter.setBoneQuat('upperChest', new Q());
+  charAdapter.setBoneQuat('neck', qNeckLocal);
+  charAdapter.setBoneQuat('head', qHeadLocal);
+  charAdapter.setBoneQuat('shoulderL', qShLLocal);
+  charAdapter.setBoneQuat('shoulderR', qShRLocal);
+  charAdapter.syncKinematics();
+
+  // 2) Read live Dance-Space joint sockets & posed head center
+  const dims = charAdapter.limbDims;
+  const sL = charAdapter.getCharPos('upperArmL', new V3());
+  const sR = charAdapter.getCharPos('upperArmR', new V3());
+  const hLPos = charAdapter.getCharPos('upperLegL', new V3());
+  const hRPos = charAdapter.getCharPos('upperLegR', new V3());
+  const headPos = charAdapter.getCharPos('head', new V3());
+
+  const targetHandL = headRelL ? new V3(...headRelL(headPos)) : new V3(handL[0], handL[1], handL[2]);
+  const targetHandR = headRelR ? new V3(...headRelR(headPos)) : new V3(handR[0], handR[1], handR[2]);
+  const targetAnkleL = new V3(footL[0], dims.baseAnkleY + footL[1], footL[2]);
+  const targetAnkleR = new V3(footR[0], dims.baseAnkleY + footR[1], footR[2]);
+
+  // 3) Solve 2-Bone Analytical Arm + Leg IK
+  const armSolL = solveLimbIK(THREE, {
+    kind: 'arm', side: 'L',
+    rootPos: sL, targetPos: targetHandL,
+    poleVec: new V3(poleL[0], poleL[1], poleL[2]),
+    parentQuat: Q_shL,
+    lenU: dims.armU, lenL: dims.armL,
+    palmDir: new V3(palmL[0], palmL[1], palmL[2]),
+    fingerDir: fingerL ? new V3(fingerL[0], fingerL[1], fingerL[2]) : null,
+    allowStraight: allowStraightArms
+  });
+
+  const armSolR = solveLimbIK(THREE, {
+    kind: 'arm', side: 'R',
+    rootPos: sR, targetPos: targetHandR,
+    poleVec: new V3(poleR[0], poleR[1], poleR[2]),
+    parentQuat: Q_shR,
+    lenU: dims.armU, lenL: dims.armL,
+    palmDir: new V3(palmR[0], palmR[1], palmR[2]),
+    fingerDir: fingerR ? new V3(fingerR[0], fingerR[1], fingerR[2]) : null,
+    allowStraight: allowStraightArms
+  });
+
+  const toeVecL = new V3(Math.sin(toeYawL), Math.sin(footPitchL), Math.cos(toeYawL) * Math.cos(footPitchL)).normalize();
+  const toeVecR = new V3(Math.sin(toeYawR), Math.sin(footPitchR), Math.cos(toeYawR) * Math.cos(footPitchR)).normalize();
+
+  const legSolL = solveLimbIK(THREE, {
+    kind: 'leg', side: 'L',
+    rootPos: hLPos, targetPos: targetAnkleL,
+    poleVec: new V3(kneePoleL[0], kneePoleL[1], kneePoleL[2]),
+    parentQuat: Q_hips,
+    lenU: dims.legU, lenL: dims.legL,
+    toeDir: toeVecL, footUp: new V3(0, 1, 0)
+  });
+
+  const legSolR = solveLimbIK(THREE, {
+    kind: 'leg', side: 'R',
+    rootPos: hRPos, targetPos: targetAnkleR,
+    poleVec: new V3(kneePoleR[0], kneePoleR[1], kneePoleR[2]),
+    parentQuat: Q_hips,
+    lenU: dims.legU, lenL: dims.legL,
+    toeDir: toeVecR, footUp: new V3(0, 1, 0)
+  });
+
+  charAdapter.setBoneQuat('upperArmL', armSolL.dqUpper);
+  charAdapter.setBoneQuat('lowerArmL', armSolL.dqLower);
+  charAdapter.setBoneQuat('handL', armSolL.dqEnd);
+
+  charAdapter.setBoneQuat('upperArmR', armSolR.dqUpper);
+  charAdapter.setBoneQuat('lowerArmR', armSolR.dqLower);
+  charAdapter.setBoneQuat('handR', armSolR.dqEnd);
+
+  charAdapter.setBoneQuat('upperLegL', legSolL.dqUpper);
+  charAdapter.setBoneQuat('lowerLegL', legSolL.dqLower);
+  charAdapter.setBoneQuat('footL', legSolL.dqEnd);
+
+  charAdapter.setBoneQuat('upperLegR', legSolR.dqUpper);
+  charAdapter.setBoneQuat('lowerLegR', legSolR.dqLower);
+  charAdapter.setBoneQuat('footR', legSolR.dqEnd);
+
   charAdapter.setGrip('L', gripL);
   charAdapter.setGrip('R', gripR);
 
-  // Subtle lively hair bounce synced with dance beat
   const hairBounce = 0.04 + 0.05 * bounce;
   ['hairBackL', 'hairBackC', 'hairBackR'].forEach((hn, idx) => {
     charAdapter.setBone(hn, hairBounce + 0.02 * Math.sin(beatPh + idx), 0, 0.025 * sHalf);
@@ -754,39 +1947,78 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
   charAdapter.setSmile(smileMorph);
   charAdapter.updateMatrices(resetSprings);
 
-  return charAdapter.measureInteriorElbowsDeg(THREE);
+  const metrics = charAdapter.measurePoseMetrics();
+  metrics.leftWristTwistDeg = Number(armSolL.wristTwistDeg.toFixed(2));
+  metrics.rightWristTwistDeg = Number(armSolR.wristTwistDeg.toFixed(2));
+  return metrics;
 }
 
 function wrapBuiltInMomoRig(THREE, inst, baseFaceYaw) {
   const hi = inst.boneIndexByName.hips;
   const baseHipPos = inst.restPos[hi].clone();
-  const _pS = new THREE.Vector3(), _pE = new THREE.Vector3(), _pW = new THREE.Vector3();
+  const _e = new THREE.Euler(0, 0, 0, 'XYZ');
+  const _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _pC = new THREE.Vector3();
   const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
-  function elbowDeg(uName, lName, hName) {
-    const bu = inst.bones[inst.boneIndexByName[uName]];
-    const bl = inst.bones[inst.boneIndexByName[lName]];
-    const bh = inst.bones[inst.boneIndexByName[hName]];
-    if (!bu || !bl || !bh) return 135.0;
-    bu.getWorldPosition(_pS);
-    bl.getWorldPosition(_pE);
-    bh.getWorldPosition(_pW);
-    _v1.subVectors(_pS, _pE).normalize();
-    _v2.subVectors(_pW, _pE).normalize();
-    const d = clamp(_v1.dot(_v2), -1, 1);
-    return (Math.acos(d) * 180) / Math.PI;
+  function getBone(name) {
+    const idx = inst.boneIndexByName[name];
+    return idx != null ? inst.bones[idx] : null;
   }
+
+  function getCharPos(name, out = new THREE.Vector3()) {
+    const b = getBone(name);
+    if (!b) return out.set(0, 0, 0);
+    b.getWorldPosition(out);
+    return inst.modelPivot.worldToLocal(out);
+  }
+
+  function getStagePos(name, out = new THREE.Vector3()) {
+    const b = getBone(name);
+    if (!b) return out.set(0, 0, 0);
+    b.getWorldPosition(out);
+    return inst.root.worldToLocal(out);
+  }
+
+  function interiorDeg(uName, lName, eName) {
+    const bu = getBone(uName), bl = getBone(lName), be = getBone(eName);
+    if (!bu || !bl || !be) return 135.0;
+    bu.getWorldPosition(_pA);
+    bl.getWorldPosition(_pB);
+    be.getWorldPosition(_pC);
+    _v1.subVectors(_pA, _pB).normalize();
+    _v2.subVectors(_pC, _pB).normalize();
+    return (Math.acos(clamp(_v1.dot(_v2), -1, 1)) * 180) / Math.PI;
+  }
+
+  inst.root.updateMatrixWorld(true);
+  const limbDims = {
+    armU: getCharPos('upperArmL', new THREE.Vector3()).distanceTo(getCharPos('lowerArmL', new THREE.Vector3())) || 0.220,
+    armL: getCharPos('lowerArmL', new THREE.Vector3()).distanceTo(getCharPos('handL', new THREE.Vector3())) || 0.215,
+    legU: getCharPos('upperLegL', new THREE.Vector3()).distanceTo(getCharPos('lowerLegL', new THREE.Vector3())) || 0.353,
+    legL: getCharPos('lowerLegL', new THREE.Vector3()).distanceTo(getCharPos('footL', new THREE.Vector3())) || 0.415,
+    baseAnkleY: Math.max(0.06, getCharPos('footL', new THREE.Vector3()).y || 0.100)
+  };
 
   return {
     sourceKind: 'builtin_momo_aloof_vrm_bundle',
     root: inst.root,
+    limbDims,
     setHipsOffset(dx, dy, dz, spinYaw) {
-      inst.bones[hi].position.set(baseHipPos.x + dx, Math.max(0.45, baseHipPos.y + dy), baseHipPos.z + dz);
+      inst.bones[hi].position.set(baseHipPos.x + dx, Math.max(0.32, baseHipPos.y + dy), baseHipPos.z + dz);
       inst.modelPivot.rotation.y = baseFaceYaw + (spinYaw || 0);
     },
     setBone(name, rx, ry, rz) {
       inst.setBoneCharEuler(name, rx, ry, rz);
     },
+    setBoneQuat(name, q) {
+      _e.setFromQuaternion(q, 'XYZ');
+      inst.setBoneCharEuler(name, _e.x, _e.y, _e.z);
+    },
+    syncKinematics() {
+      inst.root.updateMatrixWorld(true);
+    },
+    getCharPos,
+    getStagePos,
     setGrip(side, presetName) {
       const g = DANCE_GRIPS[presetName] || DANCE_GRIPS.cascade;
       const sgn = side === 'L' ? -1 : 1;
@@ -806,10 +2038,27 @@ function wrapBuiltInMomoRig(THREE, inst, baseFaceYaw) {
     updateMatrices() {
       inst.root.updateMatrixWorld(true);
     },
-    measureInteriorElbowsDeg() {
-      const left = elbowDeg('upperArmL', 'lowerArmL', 'handL');
-      const right = elbowDeg('upperArmR', 'lowerArmR', 'handR');
-      return { left, right, min: Math.min(left, right) };
+    measurePoseMetrics() {
+      const left = interiorDeg('upperArmL', 'lowerArmL', 'handL');
+      const right = interiorDeg('upperArmR', 'lowerArmR', 'handR');
+      const leftKnee = interiorDeg('upperLegL', 'lowerLegL', 'footL');
+      const rightKnee = interiorDeg('upperLegR', 'lowerLegR', 'footR');
+      const fmt = (v) => [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)];
+      return {
+        left,
+        right,
+        min: Math.min(left, right),
+        leftKnee,
+        rightKnee,
+        joints: {
+          handL: fmt(getStagePos('handL', _pA)),
+          handR: fmt(getStagePos('handR', _pA)),
+          footL: fmt(getStagePos('footL', _pA)),
+          footR: fmt(getStagePos('footR', _pA)),
+          hips:  fmt(getStagePos('hips', _pA)),
+          head:  fmt(getStagePos('head', _pA))
+        }
+      };
     }
   };
 }
@@ -817,7 +2066,7 @@ function wrapBuiltInMomoRig(THREE, inst, baseFaceYaw) {
 function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
   const hum = vrm.humanoid;
   const mapName = {
-    hips: 'hips', spine: 'spine', chest: 'chest', neck: 'neck', head: 'head',
+    hips: 'hips', spine: 'spine', chest: 'chest', upperChest: 'upperChest', neck: 'neck', head: 'head',
     shoulderL: 'leftShoulder', upperArmL: 'leftUpperArm', lowerArmL: 'leftLowerArm', handL: 'leftHand',
     shoulderR: 'rightShoulder', upperArmR: 'rightUpperArm', lowerArmR: 'rightLowerArm', handR: 'rightHand',
     upperLegL: 'leftUpperLeg', lowerLegL: 'leftLowerLeg', footL: 'leftFoot',
@@ -844,49 +2093,92 @@ function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
     }
   };
   const hipsNode = hum ? hum.getNormalizedBoneNode('hips') : null;
-  const baseHipY = hipsNode ? hipsNode.position.y : 0.88;
+  const baseHipPos = hipsNode ? hipsNode.position.clone() : new THREE.Vector3(0, 0.908, 0.004);
   const _e = new THREE.Euler(0, 0, 0, 'XYZ');
-  const _pS = new THREE.Vector3(), _pE = new THREE.Vector3(), _pW = new THREE.Vector3();
+  const _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _pC = new THREE.Vector3();
   const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
   const vrmYawBase = baseFaceYaw;
 
-  function elbowDeg(uKey, lKey, hKey) {
-    if (!hum) return 135.0;
-    const bu = hum.getNormalizedBoneNode(uKey);
-    const bl = hum.getNormalizedBoneNode(lKey);
-    const bh = hum.getNormalizedBoneNode(hKey);
-    if (!bu || !bl || !bh) return 135.0;
-    bu.getWorldPosition(_pS);
-    bl.getWorldPosition(_pE);
-    bh.getWorldPosition(_pW);
-    _v1.subVectors(_pS, _pE).normalize();
-    _v2.subVectors(_pW, _pE).normalize();
+  function getNode(name) {
+    if (!hum) return null;
+    const vName = mapName[name] || name;
+    return hum.getNormalizedBoneNode(vName);
+  }
+
+  function syncNormTree() {
+    vrm.scene.updateMatrixWorld(true);
+    if (hum && hum.normalizedHumanBonesRoot) {
+      hum.normalizedHumanBonesRoot.updateMatrixWorld(true);
+    }
+  }
+
+  function getCharPos(name, out = new THREE.Vector3()) {
+    const n = getNode(name);
+    if (!n) return out.set(0, 0, 0);
+    n.getWorldPosition(out);
+    return vrm.scene.worldToLocal(out);
+  }
+
+  // Stage-centered coordinates (includes spinYaw rotation around vertical axis, zeroed at dancer floor spot!)
+  function getStagePos(name, out = new THREE.Vector3()) {
+    const n = getNode(name);
+    if (!n) return out.set(0, 0, 0);
+    n.getWorldPosition(out);
+    if (vrm.scene.parent) vrm.scene.parent.worldToLocal(out);
+    out.x -= vrm.scene.position.x;
+    out.y -= vrm.scene.position.y;
+    out.z -= vrm.scene.position.z;
+    return out;
+  }
+
+  function interiorDeg(uKey, lKey, eKey) {
+    const bu = getNode(uKey), bl = getNode(lKey), be = getNode(eKey);
+    if (!bu || !bl || !be) return 135.0;
+    bu.getWorldPosition(_pA);
+    bl.getWorldPosition(_pB);
+    be.getWorldPosition(_pC);
+    _v1.subVectors(_pA, _pB).normalize();
+    _v2.subVectors(_pC, _pB).normalize();
     return (Math.acos(clamp(_v1.dot(_v2), -1, 1)) * 180) / Math.PI;
   }
+
+  syncNormTree();
+  const limbDims = {
+    armU: getCharPos('upperArmL', new THREE.Vector3()).distanceTo(getCharPos('lowerArmL', new THREE.Vector3())) || 0.220,
+    armL: getCharPos('lowerArmL', new THREE.Vector3()).distanceTo(getCharPos('handL', new THREE.Vector3())) || 0.215,
+    legU: getCharPos('upperLegL', new THREE.Vector3()).distanceTo(getCharPos('lowerLegL', new THREE.Vector3())) || 0.353,
+    legL: getCharPos('lowerLegL', new THREE.Vector3()).distanceTo(getCharPos('footL', new THREE.Vector3())) || 0.415,
+    baseAnkleY: Math.max(0.06, getCharPos('footL', new THREE.Vector3()).y || 0.100)
+  };
 
   return {
     sourceKind: 'external_three_vrm',
     root: vrm.scene,
     vrm,
+    limbDims,
     setHipsOffset(dx, dy, dz, spinYaw) {
-      if (hipsNode) hipsNode.position.set(dx, Math.max(0.45, baseHipY + dy), dz);
+      if (hipsNode) hipsNode.position.set(baseHipPos.x + dx, Math.max(0.32, baseHipPos.y + dy), baseHipPos.z + dz);
       vrm.scene.rotation.y = vrmYawBase + (spinYaw || 0);
     },
     setBone(name, rx, ry, rz) {
-      if (!hum) return;
-      const vName = mapName[name];
-      if (!vName) return;
-      const node = hum.getNormalizedBoneNode(vName);
+      const node = getNode(name);
       if (!node) return;
-      _e.set(rx, ry, rz);
+      _e.set(rx, ry, rz, 'XYZ');
       node.quaternion.setFromEuler(_e);
     },
+    setBoneQuat(name, q) {
+      const node = getNode(name);
+      if (!node) return;
+      node.quaternion.copy(q);
+    },
+    syncKinematics: syncNormTree,
+    getCharPos,
+    getStagePos,
     setGrip(side, presetName) {
       if (!hum) return;
       const g = DANCE_GRIPS[presetName] || DANCE_GRIPS.cascade;
       const chains = FINGER_CHAINS[side];
       if (!chains) return;
-      // VRM normalized finger curl convention: L curls around -Z, R curls around +Z
       const sgn = side === 'L' ? -1 : 1;
       for (let j = 0; j < 3; j++) {
         const tn = hum.getNormalizedBoneNode(chains.th[j]);
@@ -909,10 +2201,11 @@ function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
     },
     setSmile(w) {
       if (vrm.expressionManager) {
-        vrm.expressionManager.setValue('happy', clamp01(w) * 0.58);
+        vrm.expressionManager.setValue('happy', clamp01(w) * 0.62);
       }
     },
     updateMatrices(resetSprings) {
+      syncNormTree();
       if (resetSprings) {
         if (vrm.humanoid && vrm.humanoid.update) vrm.humanoid.update();
         if (vrm.nodeConstraintManager && vrm.nodeConstraintManager.update) vrm.nodeConstraintManager.update();
@@ -920,12 +2213,29 @@ function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
         if (vrm.springBoneManager && vrm.springBoneManager.reset) vrm.springBoneManager.reset();
       }
       if (vrm.update) vrm.update(resetSprings ? 0 : 1 / 60);
-      vrm.scene.updateMatrixWorld(true);
+      syncNormTree();
     },
-    measureInteriorElbowsDeg() {
-      const left = elbowDeg('leftUpperArm', 'leftLowerArm', 'leftHand');
-      const right = elbowDeg('rightUpperArm', 'rightLowerArm', 'rightHand');
-      return { left, right, min: Math.min(left, right) };
+    measurePoseMetrics() {
+      const left = interiorDeg('upperArmL', 'lowerArmL', 'handL');
+      const right = interiorDeg('upperArmR', 'lowerArmR', 'handR');
+      const leftKnee = interiorDeg('upperLegL', 'lowerLegL', 'footL');
+      const rightKnee = interiorDeg('upperLegR', 'lowerLegR', 'footR');
+      const fmt = (v) => [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)];
+      return {
+        left,
+        right,
+        min: Math.min(left, right),
+        leftKnee,
+        rightKnee,
+        joints: {
+          handL: fmt(getStagePos('handL', _pA)),
+          handR: fmt(getStagePos('handR', _pA)),
+          footL: fmt(getStagePos('footL', _pA)),
+          footR: fmt(getStagePos('footR', _pA)),
+          hips:  fmt(getStagePos('hips', _pA)),
+          head:  fmt(getStagePos('head', _pA))
+        }
+      };
     }
   };
 }
@@ -1356,7 +2666,13 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       activeTrack: rt.activeTrack,
       leftElbowDeg: Number(rt.lastElbowsDeg.left.toFixed(1)),
       rightElbowDeg: Number(rt.lastElbowsDeg.right.toFixed(1)),
-      minInteriorElbowDeg: Number(rt.minObservedElbowDeg.toFixed(1))
+      currentMinElbowDeg: Number(rt.lastElbowsDeg.min.toFixed(1)),
+      minInteriorElbowDeg: Number(rt.minObservedElbowDeg.toFixed(1)),
+      leftKneeDeg: Number((rt.lastElbowsDeg.leftKnee || 160).toFixed(1)),
+      rightKneeDeg: Number((rt.lastElbowsDeg.rightKnee || 160).toFixed(1)),
+      leftWristTwistDeg: Number((rt.lastElbowsDeg.leftWristTwistDeg || 0).toFixed(1)),
+      rightWristTwistDeg: Number((rt.lastElbowsDeg.rightWristTwistDeg || 0).toFixed(1)),
+      joints: rt.lastElbowsDeg.joints || null
     };
   }
 

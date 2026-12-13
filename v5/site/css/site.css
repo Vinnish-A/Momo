@@ -1880,35 +1880,42 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
   position: fixed;
   left: 0;
   top: 0;
-  width: 220px;
-  height: 32px;
+  width: 340px;
+  height: 52px;
   z-index: 9650;
   cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   will-change: transform;
-  filter: drop-shadow(0 5px 7px rgba(12, 10, 8, 0.42)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 8px 12px rgba(10, 8, 6, 0.48)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.38));
   transition: filter 0.16s ease;
+}
+/* Generous 360 x 72 px easy-grab foreground hit area around the 340 x 52 px pen */
+.cross-pen::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  cursor: inherit;
 }
 .cross-pen[hidden] { display: none !important; }
 .cross-pen:hover {
-  filter: drop-shadow(0 7px 11px rgba(18, 14, 8, 0.52)) drop-shadow(0 0 8px rgba(245, 206, 86, 0.35));
+  filter: drop-shadow(0 10px 15px rgba(18, 14, 8, 0.56)) drop-shadow(0 0 10px rgba(245, 206, 86, 0.40));
 }
 .cross-pen.is-dragging {
   cursor: grabbing;
-  filter: drop-shadow(0 14px 18px rgba(10, 8, 6, 0.52)) drop-shadow(0 0 12px rgba(246, 206, 84, 0.42));
+  filter: drop-shadow(0 18px 24px rgba(10, 8, 6, 0.56)) drop-shadow(0 0 14px rgba(246, 206, 84, 0.48));
 }
 .cross-pen.is-over-catch .cp-svg {
   transform: scale(1.04);
 }
 .cross-pen.is-over-portal {
-  filter: drop-shadow(0 10px 18px rgba(235, 174, 52, 0.78)) drop-shadow(0 0 18px rgba(255, 218, 118, 0.85));
+  filter: drop-shadow(0 12px 20px rgba(235, 174, 52, 0.82)) drop-shadow(0 0 20px rgba(255, 218, 118, 0.88));
 }
 .cross-pen .cp-body, .cross-pen .cp-svg {
   display: block;
-  width: 220px;
-  height: 32px;
+  width: 340px;
+  height: 52px;
   pointer-events: none;
   transition: transform 0.14s ease;
 }
