@@ -297,8 +297,14 @@
     const reqAct = res.motions_v2_plan && res.motions_v2_plan.requested_action
       ? res.motions_v2_plan.requested_action
       : null;
+    const decompAct = res.motions_v2_plan && res.motions_v2_plan.decomposed_action
+      ? res.motions_v2_plan.decomposed_action
+      : null;
     if (reqAct) {
       WW.bus?.emit?.('mogents:requested_action', reqAct);
+    }
+    if (decompAct) {
+      WW.bus?.emit?.('mogents:decomposed_action', decompAct);
     }
 
     if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
@@ -309,8 +315,10 @@
         );
       } catch (_) { /* fallback to WW.stage */ }
     } else if (WW.stage && res.beat) {
-      if (reqAct && reqAct.learn_first && WW.stage.monitorScreen) {
-        const cv = buildOmenMonitorCanvas('动作参考 · ' + (reqAct.code || ''));
+      const learnSpec = decompAct || reqAct;
+      if (learnSpec && learnSpec.learn_first && WW.stage.monitorScreen) {
+        const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
+        const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
         if (cv) {
           WW.stage.monitorScreen(cv);
           schedule(2400, () => WW.stage.monitorScreen(null));
