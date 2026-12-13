@@ -1193,6 +1193,48 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   keypad3DBox.userData.interactType = 'keypad_1f';
   porchGroup.add(keypad3DBox);
 
+  // Inner 1F Foyer Property Management PIN Notice (`【门禁换码通知】` — strictly inside foyer at z=6.54 facing -Z, invisible from exterior porch!)
+  {
+    const nc = document.createElement('canvas');
+    nc.width = 512; nc.height = 360;
+    const nctx = nc.getContext('2d');
+    nctx.fillStyle = '#dfd9c8';
+    nctx.fillRect(0, 0, 512, 360);
+    for (let i = 0; i < 600; i++) {
+      nctx.fillStyle = i % 2 === 0 ? 'rgba(65,55,40,0.06)' : 'rgba(255,252,242,0.08)';
+      nctx.fillRect(Math.random() * 512, Math.random() * 360, 3, 2);
+    }
+    nctx.strokeStyle = 'rgba(40,36,30,0.45)';
+    nctx.lineWidth = 4;
+    nctx.strokeRect(16, 16, 480, 328);
+    nctx.fillStyle = '#1b1e22';
+    nctx.font = 'bold 34px "Noto Serif CJK SC", serif';
+    nctx.textAlign = 'center';
+    nctx.fillText('【门禁换码通知】', 256, 78);
+    nctx.font = '24px "Noto Serif CJK SC", serif';
+    nctx.fillText('本月单元门密码已更新为：', 256, 142);
+    nctx.fillStyle = '#202630';
+    nctx.font = 'bold 56px monospace';
+    nctx.fillText(String(pinDigitsStr || '0468').split('').join(' '), 256, 212);
+    nctx.fillStyle = '#26292e';
+    nctx.font = '22px "Noto Serif CJK SC", serif';
+    nctx.fillText('请勿告知外来人员。', 256, 272);
+    nctx.fillStyle = 'rgba(168, 34, 28, 0.62)';
+    nctx.beginPath(); nctx.arc(410, 278, 38, 0, Math.PI * 2); nctx.stroke();
+    nctx.font = 'bold 16px "Noto Serif CJK SC", serif';
+    nctx.fillText('物业管理处', 410, 283);
+
+    const noticeTex = new THREE.CanvasTexture(nc);
+    if ('colorSpace' in noticeTex && THREE.SRGBColorSpace) noticeTex.colorSpace = THREE.SRGBColorSpace;
+    noticeTex.anisotropy = pbr.maxAniso;
+    const noticeMat = new THREE.MeshStandardMaterial({ map: noticeTex, roughness: 0.88, metalness: 0.01 });
+    const innerFoyerNotice = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.30), noticeMat);
+    innerFoyerNotice.position.set(-1.34, 1.54, 6.535);
+    innerFoyerNotice.rotation.y = Math.PI; // Faces -Z (strictly inward toward foyer, invisible from porch!)
+    innerFoyerNotice.name = 'foyer_1f_pin_notice';
+    porchGroup.add(innerFoyerNotice);
+  }
+
   // Also replace `#kp-ref-img` in the close-up modal with our authentic paint-chipped `0/4/6/8` keypad artwork!
   try {
     const kpImg = document.getElementById('kp-ref-img');
