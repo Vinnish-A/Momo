@@ -84,7 +84,8 @@
     numbers: { file: 'numbers.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -26 },         // shortwave 「二 六 〇……一 〇 三 一」
     glitch_burst: { file: 'glitch_burst.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -10 }, // digital tear + static (stereo)
     phone_drop: { file: 'phone_drop.mp3', kind: 'oneshot', bus: 'actions', gain_db: 0, mom: -25 }, // her phone onto the desk, via her mic
-    flame: { file: 'flame.mp3', kind: 'oneshot', bus: 'ui', gain_db: 0, mom: -30 },             // a tiny soft whoosh: a flame catching
+    pound_heavy: { file: 'pound_heavy.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -12 },
+    iron_door_frantic_pound: { file: 'iron_door_frantic_pound.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -12 },
     // 15 single laptop key presses (down + up), close, for the key pressed right beside you. Slot starts; onset 0.02 s in.
     key_near: { file: 'key_near.mp3', kind: 'hits', bus: 'fx', gain_db: 0, lead: 0.27, enter: 0,
       mom: -28, hits: [0.25, 0.65, 1.05, 1.45, 1.85, 2.25, 2.65, 3.05, 3.45, 3.85, 4.25, 4.65, 5.05, 5.45, 5.85].map((t) => [t, 0.32]) },
@@ -213,7 +214,7 @@
   const PRELOAD_HITS = ['scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
     'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
-    'pat', 'flame', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap'];
+    'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap'];
   function preload() {
     getManifest().then(async () => {
       for (const n of PRELOAD) {
@@ -1939,48 +1940,11 @@
     Object.assign(CALL, { inp, clean, drive, post });
     return inp;
   }
-  function callBuf(id, who) {
-    const f = CALL_FILES[id]; if (!f) return Promise.resolve(null);
-    const key = (who || 'cheese') + '/' + f;
-    if (!CALL.bufs[key]) CALL.bufs[key] = decodeFile('../voice/' + (who || 'cheese') + '/' + f + '.mp3').catch(() => null);
-    return CALL.bufs[key];
+  function callBuf() { return Promise.resolve(null); }
+  function callVoice(id) {
+    return Promise.resolve({ ok: false, id, why: 'disabled', ended: Promise.resolve(false), stop() {} });
   }
-  function callVoice(id, o = {}) {
-    if (!started) return Promise.resolve({ ok: false, why: 'not started' });
-    const who = o.who || 'cheese', loop = id === 'breath' || !!o.loop;
-    return callBuf(id, who).then((buf) => {
-      if (!buf) return { ok: false, id, why: 'missing' };
-      const bus = callBus(), src = ctx.createBufferSource(), g = gainNode(db(+o.gain || 0), bus);
-      src.buffer = buf; src.loop = loop; src.connect(g);
-      let endRes; const ended = new Promise((r) => { endRes = r; });
-      const h = { ok: true, id, dur: +buf.duration.toFixed(2), ended, then: undefined,
-        stop(ms) { if (!CALL.live.has(h)) return; const t = ctx.currentTime, f = Math.max(0.005, (+ms || 0) / 1000); try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + f); src.stop(t + f + 0.01); } catch (e) { /* ignore */ } } };
-      src.onended = () => { CALL.live.delete(h); try { g.disconnect(); } catch (e) { /* ignore */ } emit('audio:call', { id, phase: 'end' }); endRes(true); };
-      src.start(ctx.currentTime + 0.01);
-      CALL.live.add(h);
-      emit('audio:call', { id, phase: 'start', dur: h.dur });
-      return h;
-    });
-  }
-  function callBed(on) {
-    if (!started) return false;
-    if (!on) {
-      const s0 = CALL.bedSrc, g0 = CALL.bedG; CALL.bedSrc = null; CALL.bedG = null;
-      if (s0) { const t = ctx.currentTime; try { g0.gain.cancelScheduledValues(t); g0.gain.setValueAtTime(g0.gain.value, t); g0.gain.linearRampToValueAtTime(0, t + 0.04); s0.stop(t + 0.06); } catch (e) { /* ignore */ } setTimeout(() => { try { g0.disconnect(); } catch (e) { /* ignore */ } }, 200); }
-      return true;
-    }
-    if (CALL.bedSrc) return true;
-    ['start', 'light', 'loop1', 'loop2', 'back', 'safe', 'home', 'breath'].forEach((k) => callBuf(k));   // warm the clips the director uses
-    callBuf('bed').then((buf) => {
-      if (!buf || CALL.bedSrc) return;
-      const g = gainNode(0, callBus()), src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(g);
-      src.start(ctx.currentTime + 0.01, Math.random() * buf.duration * 0.8);
-      g.gain.setValueAtTime(0, ctx.currentTime + 0.01); g.gain.linearRampToValueAtTime(CALL.quiet ? 0 : 1, ctx.currentTime + 0.25);
-      CALL.bedSrc = src; CALL.bedG = g;
-      emit('audio:call', { id: 'bed', phase: 'start' });
-    });
-    return true;
-  }
+  function callBed() { return false; }
   function callQuiet(on) {
     CALL.quiet = !!on;
     if (started && CALL.bedG) setP(CALL.bedG.gain, on ? 0 : 1, on ? 1.5 : 0.6);
@@ -3241,8 +3205,9 @@
     let age = +opts.age || 0;
     if (age > 10) age = age / 365;                    // given in days
     age = clamp(age, 0, 3);
-    const era = { guitar: 'guitar', synth: 'synth', piano: 'now', now: 'now' }[opts.music] || 'now';
-    const s = { nodes: [], el: new Audio(), age, era, paused: false };
+    const noMusic = opts.music === null || opts.music === false || opts.music === 'none';
+    const era = noMusic ? null : ({ guitar: 'guitar', synth: 'synth', piano: 'now', now: 'now' }[opts.music] || 'now');
+    const s = { nodes: [], el: new Audio(), age, era, noMusic, paused: false };
     vodState = s;
     const el = s.el; el.preload = 'auto';
     // chain: in -> (mono) -> hp -> lp -> soft clip -> out ; hiss -> out
@@ -3281,7 +3246,7 @@
       const node = ctx.createMediaElementSource(el);
       const tg = gainNode(1, inp); node.connect(tg); s.nodes.push(node, tg); s.trackGain = tg;
     } catch (e) { warn('vod routing failed', e.message); }
-    getLists().then((lists) => {
+    if (!noMusic) getLists().then((lists) => {
       if (vodState !== s) return;
       const L = lists[era] || [];
       if (!L.length) { warn('no tracks for era', era); return; }
@@ -3302,7 +3267,7 @@
       el,
       stop: vodStop,
       pause() { s.paused = true; try { el.pause(); } catch (e) { /* ignore */ } setP(out.gain, 0, 0.01); },
-      resume() { s.paused = false; el.play().catch(() => null); setP(out.gain, db(opts.gain || 0), 0.01); },
+      resume() { s.paused = false; if (!s.noMusic) el.play().catch(() => null); setP(out.gain, db(opts.gain || 0), 0.01); },
       setRate(r) { s.rate = r; try { el.playbackRate = r; } catch (e) { /* ignore */ } },
       seek(t) { try { if (el.duration) el.currentTime = t % el.duration; } catch (e) { /* ignore */ } },
     };

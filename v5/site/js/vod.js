@@ -9,6 +9,73 @@
   const doc = root.document;
 
   const V = { list: [], clips: {}, cur: null, stage: null, D: null, wired: false, pendingSeek: null };
+  // ---------- v5 Run State (Day 0 0F:RR True-Door + 4-Digit Pin) ----------
+  const RUN_STATE_KEY = 'momo_v5_run_state';
+  function createFreshRunState() {
+    const floors = [3, 4, 5, 6];
+    const F = floors[Math.floor(Math.random() * floors.length)];
+    const RR = 3 + Math.floor(Math.random() * 12); // 3..14 middle corridor rooms
+    const rrStr = String(RR).padStart(2, '0');
+    const label = String(F) + rrStr;               // e.g. '411'
+    const code = '0' + F + rrStr;                  // e.g. '0411'
+    const vodDurSec = F * 60 + RR;                 // e.g. 251 -> 04:11 (0F:RR)
+    const digits = ['0', '4', '6', '8'];
+    for (let i = digits.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = digits[i]; digits[i] = digits[j]; digits[j] = tmp;
+    }
+    return {
+      version: 5,
+      createdAt: now(),
+      trueRoom: { floor: F, room: RR, label, code, vodDurSec, durText: '0' + F + ':' + rrStr },
+      doorPin: digits.join(''),
+      beat5_completed: false,
+      cheeseAlive: false,
+      agreedActors: [],
+      convictionMargin: {},
+      exitedActors: [],
+    };
+  }
+  function loadRunState() {
+    try {
+      const raw = root.localStorage.getItem(RUN_STATE_KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && s.trueRoom && [3, 4, 5, 6].includes(+s.trueRoom.floor) && +s.trueRoom.room >= 3 && +s.trueRoom.room <= 14 && typeof s.doorPin === 'string' && s.doorPin.length === 4) {
+          const F = +s.trueRoom.floor, RR = +s.trueRoom.room, rrStr = String(RR).padStart(2, '0');
+          s.trueRoom.label = String(F) + rrStr;
+          s.trueRoom.code = '0' + F + rrStr;
+          s.trueRoom.vodDurSec = F * 60 + RR;
+          s.trueRoom.durText = '0' + F + ':' + rrStr;
+          if (!Array.isArray(s.agreedActors)) s.agreedActors = [];
+          if (!Array.isArray(s.exitedActors)) s.exitedActors = [];
+          if (!s.convictionMargin || typeof s.convictionMargin !== 'object') s.convictionMargin = {};
+          return s;
+        }
+      }
+    } catch (e) { /* ignore */ }
+    const fresh = createFreshRunState();
+    try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(fresh)); } catch (e) { /* ignore */ }
+    return fresh;
+  }
+  const runStateApi = {
+    KEY: RUN_STATE_KEY,
+    get() { return loadRunState(); },
+    patch(p) {
+      const cur = loadRunState();
+      if (p && typeof p === 'object') Object.assign(cur, p);
+      try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(cur)); } catch (e) { /* ignore */ }
+      return cur;
+    },
+    reset() {
+      const fresh = createFreshRunState();
+      try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(fresh)); } catch (e) { /* ignore */ }
+      return fresh;
+    },
+  };
+  WW.runState = runStateApi;
+  loadRunState();
+
   const REG_INFO = () => WW.director?.REG_INFO || {};
   const OLD_COLORS = { 橘子汽水: '#e08a3c', 阿柚: '#c9a227', 小林: '#6a8fbf', 南风: '#7d8f9e', 一颗柠檬: '#b8a92a', 北北: '#9a7b5f', Kiki: '#c06a9a', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#9a9a9a' };
   // 和直播一样：07:00–17:00 是白天，其他是夜里
@@ -38,7 +105,7 @@
   }
   function baseTime(vod) {
     if (vod.startAt) return vod.startAt;
-    const d = WW.clock.dayDate(vod.day || WW.clock.dayNumber());
+    const d = WW.clock.dayDate(typeof vod.day === 'number' ? vod.day : WW.clock.dayNumber());
     const [hh, mm] = String(vod.start || '21:00').split(':').map(Number);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 21, mm || 0).getTime();
   }
@@ -50,7 +117,20 @@
     V.D = D;
     const S = D.st;
     S.vodPlays = S.vodPlays || {};
-    const fixed = ((D.data.vods && D.data.vods.vods) || []).slice().sort((a, b) => b.day - a.day);
+    const rs = runStateApi.get();
+    const fixed = ((D.data.vods && D.data.vods.vods) || []).map((v) => {
+      if (v.id === 'd0001' || v.day === 0) {
+        return Object.assign({}, v, {
+          day: 0,
+          title: '陪你自习 · 第0天',
+          desc: '试播。',
+          music: null,
+          durSec: rs.trueRoom.vodDurSec,
+          durText: rs.trueRoom.durText,
+        });
+      }
+      return v;
+    }).sort((a, b) => b.day - a.day);
     const list = fixed.map((v) => Object.assign({}, v, { plays: plays(v.id, v.plays) }));
     if (S.extra) list.unshift(buildExtra(S.extra));
     if (opts.left || S.left) list.unshift(buildAfterLeft(S));
@@ -222,7 +302,8 @@
     if (vod.clip && vod.audio) await trackReady(cur, 8000);
     if (V.cur !== cur) return;
     ui().vodPlayer?.buffer?.(false);
-    WW.audio?.vod?.({ music: vod.music || eraMusic(vod), age: Math.max(0, (WW.clock.dayNumber() - (vod.day || 1031)) / 365) });
+    const vDay = typeof vod.day === 'number' ? vod.day : 1031;
+    WW.audio?.vod?.({ music: vod.music === null ? null : (vod.music || eraMusic(vod)), age: Math.max(0, (WW.clock.dayNumber() - vDay) / 365) });
     if (V.pendingSeek && V.pendingSeek.id === id) { const t = V.pendingSeek.t; V.pendingSeek = null; ui().vodPlayer?.seek?.(t, true); }
     if (cur.lastT < 0) tick(id, 0, 1);
   }
@@ -236,7 +317,7 @@
     }
     return false;
   }
-  function eraMusic(v) { const d = v.day || 1031; return d <= 412 ? 'guitar' : d <= 868 ? 'synth' : 'piano'; }
+  function eraMusic(v) { const d = typeof v.day === 'number' ? v.day : 1031; return d === 0 ? null : d <= 412 ? 'guitar' : d <= 868 ? 'synth' : 'piano'; }
 
   function close() {
     const cur = V.cur;

@@ -158,16 +158,7 @@
 
   // ---------------------------------------------------------------- 三把火：灭一朵
   // 先用小游戏那套（WW.games.flames.out），没有就用界面的 ui.flames。发 meta:flame {reason, count}
-  M.flameOut = function (reason = '') {
-    if (held() || climax()) return null;
-    let was = null, n = null;
-    const G = WW.games && WW.games.flames;
-    if (G && G.out) { was = G.count; if (was > 0) n = G.out(reason); }
-    else if (WW.ui && WW.ui.flames && WW.ui.flames.set) { was = WW.ui.flames.get(); if (was > 0) n = WW.ui.flames.set(was - 1); }
-    if (n == null) return null;
-    emit('meta:flame', { reason, count: n, was });
-    return n;
-  };
+  M.flameOut = function () { return null; };
 
   // ---------------------------------------------------------------- 震动（只给触屏；「减少闪烁」开着就不震）
   M.buzz = function (pattern = 30) {

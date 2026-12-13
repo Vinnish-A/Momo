@@ -26,7 +26,7 @@ const norm = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 const adiff = (a, b) => { let d = norm(a - b); if (d > Math.PI) d -= TAU; return d; };
 
 // ---- 曲子和走字（跟 2D 版同一套）
-const CHANT = '手绢手绢落在谁，不许回头不许说';
+const CHANT = '手绢手绢落在谁，轻轻放在你身后';
 const SYL = (() => {
   const out = [], R = [0, 0.5, 1, 1.5, 2, 2.5, 3];
   for (const [bar, half] of [[0, 0], [1, 1], [2, 0], [3, 1], [6, 0], [7, 1]]) for (let j = 0; j < 7; j++) { if (bar === 3 && j === 6) continue; out.push({ beat: bar * 4 + R[j], i: half * 7 + j }); }
@@ -1789,7 +1789,6 @@ export async function play(g) {
     await figureCut();
     g.check();
     // 硬切回来：肩上灭一把火，蜡烛一抖暗一档（你的影子在它身上一晃）。它还站着，一直很静
-    G.flames.out('hanky');
     candleDip();
     pl.lookLocked = false;
     S.seatYaw = t.yaw; S.clampOn = true;

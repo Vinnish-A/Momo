@@ -107,19 +107,21 @@ export function copyPose(d, s) {
 
 // finger curl presets: [thumb, index, middle, ring, little] x [proximal, intermediate, distal]; thumb also gets opposition.
 export const GRIPS = {
-  relaxed: { th: [0.30, 0.25, 0.15], op: 0.25, f: [[0.22, 0.32, 0.18], [0.30, 0.42, 0.24], [0.38, 0.48, 0.28], [0.46, 0.52, 0.30]] },
+  relaxed: { th: [0.30, 0.25, 0.15], op: 0.28, f: [[0.20, 0.30, 0.16], [0.30, 0.42, 0.23], [0.40, 0.50, 0.29], [0.50, 0.58, 0.34]] },
   pen:     { th: [0.45, 0.40, 0.35], op: 0.65, f: [[0.72, 0.85, 0.45], [1.15, 1.15, 0.60], [1.45, 1.35, 0.80], [1.50, 1.40, 0.80]] },
   penrest: { th: [0.35, 0.30, 0.25], op: 0.45, f: [[0.50, 0.65, 0.35], [0.80, 0.85, 0.40], [1.00, 0.95, 0.50], [1.10, 1.00, 0.50]] },
   mug:     { th: [0.25, 0.15, 0.10], op: 0.70, f: [[0.85, 0.75, 0.45], [0.95, 0.85, 0.50], [1.00, 0.85, 0.50], [1.05, 0.85, 0.50]] },
   hook:    { th: [0.55, 0.45, 0.30], op: 0.35, f: [[0.25, 1.45, 1.05], [0.22, 1.50, 1.05], [0.28, 1.45, 1.00], [0.34, 1.35, 0.95]] }, // fingers hooked over an edge (breakout)
-  flat:    { th: [0.10, 0.05, 0.05], op: 0.05, f: [[0.06, 0.06, 0.04], [0.06, 0.06, 0.04], [0.08, 0.06, 0.04], [0.10, 0.08, 0.05]] },
-  rest:    { th: [0.38, 0.35, 0.25], op: 0.55, f: [[0.22, 0.32, 0.18], [0.28, 0.36, 0.20], [0.34, 0.40, 0.22], [0.40, 0.44, 0.24]] },
+  flat:    { th: [0.18, 0.14, 0.08], op: 0.18, f: [[0.10, 0.13, 0.07], [0.16, 0.21, 0.11], [0.23, 0.29, 0.16], [0.31, 0.37, 0.21]] }, // natural Finger Cascade (no stiff paddle)
+  rest:    { th: [0.28, 0.24, 0.16], op: 0.42, f: [[0.14, 0.18, 0.10], [0.17, 0.21, 0.12], [0.20, 0.25, 0.14], [0.23, 0.29, 0.16]] },
+  cup:     { th: [0.32, 0.26, 0.18], op: 0.46, f: [[0.32, 0.40, 0.22], [0.40, 0.49, 0.27], [0.49, 0.57, 0.32], [0.58, 0.65, 0.36]] }, // soft upward cupped hands with Finger Cascade
+  tap:     { th: [0.34, 0.28, 0.20], op: 0.42, f: [[0.22, 0.30, 0.16], [0.26, 0.34, 0.18], [0.52, 0.62, 0.36], [0.62, 0.70, 0.40]] },
   type:    { th: [0.30, 0.20, 0.15], op: 0.20, f: [[0.45, 0.55, 0.30], [0.50, 0.60, 0.32], [0.52, 0.60, 0.32], [0.55, 0.60, 0.32]] },
   fist:    { th: [0.55, 0.55, 0.50], op: 0.75, f: [[1.45, 1.55, 0.95], [1.50, 1.60, 0.95], [1.50, 1.60, 0.95], [1.45, 1.55, 0.90]] },
   loose:   { th: [0.30, 0.30, 0.20], op: 0.20, f: [[0.35, 0.45, 0.25], [0.42, 0.52, 0.30], [0.50, 0.58, 0.32], [0.56, 0.60, 0.34]] },
   point:   { th: [0.50, 0.50, 0.40], op: 0.70, f: [[0.05, 0.05, 0.02], [1.40, 1.50, 0.90], [1.45, 1.55, 0.90], [1.40, 1.50, 0.85]] },
   heart:   { th: [0.15, 0.35, 0.40], op: 0.95, f: [[0.95, 0.80, 0.45], [1.45, 1.55, 0.90], [1.45, 1.55, 0.90], [1.40, 1.50, 0.85]] },
-  wave:    { th: [0.15, 0.10, 0.05], op: 0.10, f: [[0.05, 0.06, 0.03], [0.04, 0.05, 0.03], [0.08, 0.08, 0.04], [0.12, 0.10, 0.05]] },
+  wave:    { th: [0.18, 0.12, 0.06], op: 0.14, f: [[0.07, 0.09, 0.05], [0.11, 0.14, 0.07], [0.17, 0.21, 0.11], [0.24, 0.28, 0.15]] },
   thumb:   { th: [-0.10, -0.05, 0.0], op: 0.05, f: [[1.45, 1.55, 0.95], [1.50, 1.60, 0.95], [1.50, 1.60, 0.95], [1.45, 1.55, 0.90]] },
   pinch:   { th: [0.35, 0.40, 0.35], op: 0.80, f: [[0.70, 0.80, 0.45], [0.75, 0.80, 0.40], [0.90, 0.85, 0.45], [1.00, 0.90, 0.45]] },
   phone:   { th: [0.12, 0.10, 0.06], op: 0.62, f: [[0.42, 1.20, 0.62], [0.48, 1.26, 0.64], [0.56, 1.26, 0.62], [0.66, 1.20, 0.58]] }, // phone in the palm, fingers round the far edge, thumb over the screen
@@ -999,6 +1001,169 @@ export class Rig {
     const page = new THREE.Mesh(g, toon(0xffffff, { map: ptex, side: THREE.DoubleSide }));
     page.position.set(nbc.x, nbc.top + 0.0015, nbc.z); page.rotation.y = nbc.rotY; page.visible = false;
     this.scene.add(page); this.page = page; this.pageW = pw;
+
+    // penHolder: persistent 3D pen cup at { x: 0.30, y: desk.top, z: 0.49 } with 4 colored pens + 1 hero_old_pen
+    const phCfg = Object.assign({ x: 0.30, z: 0.49, r: 0.036, h: 0.105 }, c.penHolder || {});
+    const phCup = new THREE.Group(); phCup.name = 'penHolderCup';
+    const hr = phCfg.r, hh = phCfg.h;
+    const phMat = toon(0xd8cbb8);
+    const phWall = new THREE.Mesh(new THREE.CylinderGeometry(hr, hr * 0.93, hh, 24, 1, true), phMat);
+    phWall.position.y = hh / 2; phCup.add(phWall);
+    const phBand = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.985, hr * 0.965, hh * 0.22, 24, 1, true), toon(0xb59e84));
+    phBand.position.y = hh * 0.22; phCup.add(phBand);
+    const phInner = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.88, hr * 0.85, hh * 0.95, 24, 1, true), toon(0x7c6f60, { side: THREE.BackSide }));
+    phInner.position.y = hh * 0.50; phCup.add(phInner);
+    const phBot = new THREE.Mesh(new THREE.CircleGeometry(hr * 0.92, 22), toon(0x9a8c7a));
+    phBot.rotation.x = Math.PI / 2; phBot.position.y = 0.0015; phCup.add(phBot);
+    const phRim = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.95, hr * 0.055, 6, 24), phMat);
+    phRim.rotation.x = Math.PI / 2; phRim.position.y = hh; phCup.add(phRim);
+    phCup.add(outlineOf(phWall, 0.0011));
+    {
+      const sc2 = document.createElement('canvas'); sc2.width = sc2.height = 64;
+      const sg2 = sc2.getContext('2d'), gr2 = sg2.createRadialGradient(32, 32, 3, 32, 32, 30);
+      gr2.addColorStop(0, 'rgba(0,0,0,0.48)'); gr2.addColorStop(0.55, 'rgba(0,0,0,0.24)'); gr2.addColorStop(1, 'rgba(0,0,0,0)');
+      sg2.fillStyle = gr2; sg2.fillRect(0, 0, 64, 64);
+      const phSh = new THREE.Mesh(new THREE.PlaneGeometry(hr * 3.1, hr * 2.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, depthWrite: false }));
+      phSh.rotation.x = -Math.PI / 2; phSh.position.set(phCfg.x + 0.006, c.desk.top + 0.0008, phCfg.z + 0.005); phSh.renderOrder = -1;
+      this.scene.add(phSh); this.penHolderShadow = phSh;
+    }
+    phCup.position.set(phCfg.x, c.desk.top, phCfg.z);
+    this.scene.add(phCup);
+
+    const PEN_L = 0.138, PEN_R = 0.0046;
+    const makeHolderPen = (spec, idx) => {
+      const gp = new THREE.Group(); gp.name = spec.id;
+      if (spec.isHero) {
+        // 1990s translucent-yellow ballpoint pen: amber translucent barrel + dark ink refill tube + brass cone + worn metal clip
+        const inkTube = new THREE.Mesh(new THREE.CylinderGeometry(PEN_R * 0.36, PEN_R * 0.36, PEN_L * 0.74, 8), new THREE.MeshBasicMaterial({ color: 0x261d15 }));
+        inkTube.position.y = -PEN_L * 0.03; gp.add(inkTube);
+        const barrelMat = new THREE.MeshToonMaterial({ color: 0xe6be42, gradientMap: gradientMap(), transparent: true, opacity: 0.82 });
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(PEN_R, PEN_R * 0.98, PEN_L * 0.80, 6), barrelMat);
+        barrel.position.y = PEN_L * 0.04; gp.add(barrel);
+        const cone2 = new THREE.Mesh(new THREE.ConeGeometry(PEN_R * 0.94, PEN_L * 0.09, 10), toon(0xb89644));
+        cone2.rotation.x = Math.PI; cone2.position.y = -PEN_L * 0.445; gp.add(cone2);
+        const plug = new THREE.Mesh(new THREE.CylinderGeometry(PEN_R * 0.88, PEN_R * 0.96, PEN_L * 0.07, 8), toon(0xdac586));
+        plug.position.y = PEN_L * 0.465; gp.add(plug);
+        const clip2 = new THREE.Mesh(new THREE.BoxGeometry(0.0016, PEN_L * 0.28, 0.0022), toon(0xc2b282));
+        clip2.position.set(0, PEN_L * 0.28, PEN_R + 0.0009); gp.add(clip2);
+        gp.add(outlineOf(barrel, 0.0008));
+      } else {
+        const b2 = new THREE.Mesh(new THREE.CylinderGeometry(PEN_R, PEN_R, PEN_L * 0.78, 10), toon(spec.color));
+        b2.position.y = PEN_L * 0.05; gp.add(b2);
+        const g2 = new THREE.Mesh(new THREE.CylinderGeometry(PEN_R * 1.04, PEN_R * 0.95, PEN_L * 0.15, 10), toon(spec.gripColor));
+        g2.position.y = -PEN_L * 0.36; gp.add(g2);
+        const cn = new THREE.Mesh(new THREE.ConeGeometry(PEN_R * 0.92, PEN_L * 0.07, 10), toon(0xd0cfd6));
+        cn.rotation.x = Math.PI; cn.position.y = -PEN_L * 0.465; gp.add(cn);
+        const cp = new THREE.Mesh(new THREE.CylinderGeometry(PEN_R * 0.92, PEN_R, PEN_L * 0.07, 10), toon(spec.capColor || spec.color));
+        cp.position.y = PEN_L * 0.465; gp.add(cp);
+        const cl = new THREE.Mesh(new THREE.BoxGeometry(0.0015, PEN_L * 0.27, 0.0020), toon(spec.capColor || 0xd8d6dc));
+        cl.position.set(0, PEN_L * 0.28, PEN_R + 0.0008); gp.add(cl);
+        gp.add(outlineOf(b2, 0.0008));
+      }
+      this.scene.add(gp);
+      return {
+        idx,
+        id: spec.id,
+        isHero: !!spec.isHero,
+        mesh: gp,
+        slot: spec.slot,          // local offset & lean inside upright cup
+        scatter: spec.scatter,    // { x, z, yaw } when spilled on desk
+        mode: 'in_cup',           // 'in_cup' | 'world' | 'offscreen'
+        pos: new V3(),
+        quat: new Q(),
+      };
+    };
+
+    const penSpecs = [
+      { id: 'pen_coral',  color: 0xc8635a, gripColor: 0x8f413a, slot: { dx: -0.013, dz: -0.010, rx: -0.13, rz:  0.14 }, scatter: { x: 0.175, z: 0.525, yaw:  0.36 } },
+      { id: 'pen_sage',   color: 0x628f73, gripColor: 0x41634e, slot: { dx:  0.014, dz: -0.009, rx: -0.12, rz: -0.15 }, scatter: { x: 0.222, z: 0.575, yaw: -0.28 } },
+      { id: 'pen_slate',  color: 0x4f759e, gripColor: 0x334e6b, slot: { dx: -0.012, dz:  0.012, rx:  0.14, rz:  0.13 }, scatter: { x: 0.274, z: 0.606, yaw:  0.58 } },
+      { id: 'pen_cocoa',  color: 0x7d5c49, gripColor: 0x523b2e, slot: { dx:  0.013, dz:  0.011, rx:  0.12, rz: -0.14 }, scatter: { x: 0.346, z: 0.566, yaw: -0.49 } },
+      { id: 'hero_old_pen', isHero: true,                       slot: { dx:  0.001, dz:  0.015, rx:  0.17, rz:  0.04 }, scatter: { x: 0.145, z: 0.775, yaw:  0.18 } },
+    ];
+    const holderPens = penSpecs.map(makeHolderPen);
+    const cupRestPos = new V3(phCfg.x, c.desk.top, phCfg.z);
+    const phState = {
+      cfg: phCfg,
+      PEN_L,
+      PEN_R,
+      cup: phCup,
+      pens: holderPens,
+      hero: holderPens[4],
+      restPos: cupRestPos,
+      cupPos: cupRestPos.clone(),
+      cupTilt: 0,               // 0 = upright, ~1.43 = lying on side on desk
+      cupTiltDir: -0.35,        // fall direction in XZ plane (towards front-left)
+      heroOffscreen: false,
+      offscreenFired: false,
+      slotWorld(pen, outPos = new V3(), outQuat = new Q()) {
+        // local coordinates inside the cup before cup transform: center of pen at y = PEN_L/2 + 0.005
+        const lp = new V3(pen.slot.dx, PEN_L * 0.5 + 0.006, pen.slot.dz);
+        const lq = new Q().setFromEuler(new THREE.Euler(pen.slot.rx, 0, pen.slot.rz, 'XYZ'));
+        phCup.updateMatrixWorld(true);
+        outPos.copy(lp).applyMatrix4(phCup.matrixWorld);
+        outQuat.copy(phCup.getWorldQuaternion(new Q())).multiply(lq);
+        return { pos: outPos, quat: outQuat };
+      },
+      deskQuat(yaw, rollSpin = 0, out = new Q()) {
+        // lying horizontally on desk: local +Y axis lies in XZ plane at angle yaw, rolled around barrel by rollSpin
+        const eul = new THREE.Euler(Math.PI / 2, yaw, rollSpin, 'YXZ');
+        return out.setFromEuler(eul);
+      },
+      setCupPose(x, z, tiltRad = 0, dirRad = -0.35) {
+        this.cupPos.set(x, c.desk.top, z);
+        this.cupTilt = tiltRad;
+        this.cupTiltDir = dirRad;
+        // pivot around bottom rim edge so tipping rests flush on desk.top without sinking below 1.0m
+        const lift = Math.sin(Math.min(Math.PI / 2, Math.abs(tiltRad))) * hr;
+        const slide = (1 - Math.cos(Math.min(Math.PI / 2, Math.abs(tiltRad)))) * hr;
+        const ax = new V3(Math.sin(dirRad), 0, -Math.cos(dirRad)).normalize();
+        const q = new Q().setFromAxisAngle(ax, tiltRad);
+        phCup.position.set(x + Math.cos(dirRad) * slide, c.desk.top + lift, z + Math.sin(dirRad) * slide);
+        phCup.quaternion.copy(q);
+        phCup.updateMatrixWorld(true);
+      },
+      resetAllUpright() {
+        this.setCupPose(phCfg.x, phCfg.z, 0, -0.35);
+        this.heroOffscreen = false;
+        this.offscreenFired = false;
+        for (const p of this.pens) {
+          p.mode = 'in_cup';
+          p.mesh.visible = true;
+          this.slotWorld(p, p.pos, p.quat);
+          p.mesh.position.copy(p.pos);
+          p.mesh.quaternion.copy(p.quat);
+        }
+      },
+      setHeroOffscreen(off) {
+        this.heroOffscreen = !!off;
+        if (off) {
+          this.hero.mode = 'offscreen';
+          this.hero.mesh.visible = false;
+        } else {
+          this.hero.mesh.visible = true;
+        }
+      },
+      sync() {
+        for (const p of this.pens) {
+          if (p.mode === 'offscreen') { p.mesh.visible = false; continue; }
+          p.mesh.visible = true;
+          if (p.mode === 'in_cup') this.slotWorld(p, p.pos, p.quat);
+          p.mesh.position.copy(p.pos);
+          p.mesh.quaternion.copy(p.quat);
+        }
+        if (this.cup) {
+          const sh = this.cupPos;
+          if (sh && this._rig?.penHolderShadow) {
+            this._rig.penHolderShadow.position.set(phCup.position.x + 0.006, c.desk.top + 0.0008, phCup.position.z + 0.005);
+          }
+        }
+      },
+    };
+    phState._rig = this;
+    phState.resetAllUpright();
+    this.penHolder = phState;
+
   }
 
   // the flap's paper: ruled, blank (ink is stamped on by stage/ink.js when a written page turns)
@@ -1292,8 +1457,9 @@ export class Rig {
     let qT = this._handFrameQuat(side, h, new Q());
     // writing / resting on the page: the wrist can't hook. Limit how far the hand bends away from the forearm
     // (twist stays free); the arm then moves so the pen tip / palm still lands where it should.
-    const wmax = (h.grip === 'pen' && h.eff === 'pen') ? 0.42 : (h.eff === 'palm' && (h.grip === 'flat' || h.grip === 'rest')) ? 0.55 : 0;
-    if (wmax) qT = this._limitWrist(lower, qT, wmax);
+    const WRIST_MAX = 38 * Math.PI / 180; // strict 38 deg wristSwing guard
+    const wmax = (h.grip === 'pen' && h.eff === 'pen') ? 0.42 : (h.eff === 'palm' && (h.grip === 'flat' || h.grip === 'rest')) ? 0.55 : WRIST_MAX;
+    qT = this._limitWrist(lower, qT, Math.min(wmax, WRIST_MAX));
     const eff = this._effLocal(side, h.eff, new V3()).applyQuaternion(qT);
     // writing: the fingers make the strokes, the hand glides. The hand follows a smoothed tip (at most 7 mm behind);
     // _updateProps slides the pen in the grip so the tip still lands exactly on the stroke.
@@ -1331,16 +1497,48 @@ export class Rig {
     const sgn = side === 'L' ? 1 : -1;
     const S = upper.getWorldPosition(new V3());
     const a = this.lenU, b = this.lenL;
+    // Strict acute-angle elbow guard: elbowFlex <= 125 deg daily, <= 134 deg near-face
+    const nearFace = W.y > 1.20 && W.z < 0.34;
+    const maxFlexRad = ((nearFace ? 134 : 125) - 0.4) * Math.PI / 180;
+    const minD = Math.sqrt(Math.max(0.0025, a * a + b * b + 2 * a * b * Math.cos(maxFlexRad)));
     const D = new V3().copy(W).sub(S); let d = D.length();
-    const dir = D.clone().normalize();
-    d = clamp(d, Math.abs(a - b) + 0.01, (a + b) * 0.9995);
+    const dir = d > 1e-6 ? D.clone().divideScalar(d) : new V3(0, -1, 0);
+    d = clamp(d, Math.max(Math.abs(a - b) + 0.01, minD), (a + b) * 0.9995);
     const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
-    const n = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir)));
-    if (n.lengthSq() < 1e-8) n.set(0, -1, 0); n.normalize();
-    const uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
+    // Seated abduction guard (14..42 deg): bias pole laterally so upper arm stays out of ribs (>=14 deg) and never wings (>42 deg)
+    const poleAdj = pole.clone();
+    if (W.y < 1.36) {
+      poleAdj.x = sgn * clamp(Math.abs(poleAdj.x), 0.28, 0.72);
+      poleAdj.y = Math.min(poleAdj.y, -0.38);
+    }
+    const n = poleAdj.sub(dir.clone().multiplyScalar(poleAdj.dot(dir)));
+    if (n.lengthSq() < 1e-8) n.set(0.35 * sgn, -0.93, -0.1); n.normalize();
+    let uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
+    if (W.y < 1.36 && uDir.y < -0.15) {
+      const down = -uDir.y;
+      const minLat = down * Math.tan(14.2 * Math.PI / 180);
+      const maxLat = down * Math.tan(41.8 * Math.PI / 180);
+      const curLat = uDir.x * sgn;
+      if (curLat < minLat || curLat > maxLat) {
+        uDir.x = sgn * clamp(curLat, minLat, maxLat);
+        uDir.normalize();
+      }
+    }
     const E = S.clone().add(uDir.clone().multiplyScalar(a));
     const Wc = S.clone().add(dir.clone().multiplyScalar(d));
-    const lDir = Wc.clone().sub(E).normalize();
+    let lDir = Wc.clone().sub(E);
+    if (lDir.lengthSq() < 1e-8) lDir.set(0, 0, 1);
+    lDir.normalize();
+    // Final post-abduction acute-angle guard check on (uDir, lDir)
+    const cosFlex = clamp(uDir.dot(lDir), -1, 1);
+    const minCosFlex = Math.cos(maxFlexRad);
+    if (cosFlex < minCosFlex) {
+      const perp = lDir.clone().sub(uDir.clone().multiplyScalar(cosFlex));
+      if (perp.lengthSq() > 1e-8) {
+        perp.normalize();
+        lDir = uDir.clone().multiplyScalar(minCosFlex).add(perp.multiplyScalar(Math.sqrt(1 - minCosFlex * minCosFlex))).normalize();
+      }
+    }
     let bend = lDir.clone().sub(uDir.clone().multiplyScalar(lDir.dot(uDir)));
     if (bend.lengthSq() < 1e-6) bend = n.clone().negate(); bend.normalize();
     // upper arm world basis: X -> sgn*uDir, Z -> bend
@@ -1353,10 +1551,33 @@ export class Rig {
     const parentQ = upper.parent.getWorldQuaternion(new Q());
     upper.quaternion.copy(parentQ.invert().multiply(Qu));
     lower.quaternion.copy(Qu.clone().invert().multiply(Ql));
-    hand.quaternion.copy(Ql.clone().invert().multiply(qHand));
+    // Strict post-IK wristSwing <= 38 deg guard against the current frame's solved forearm Ql
+    const WRIST_MAX = 37.8 * Math.PI / 180;
+    let qH = qHand;
+    {
+      const rel0 = Ql.clone().invert().multiply(qH);
+      const tw0 = new Q(rel0.x, 0, 0, rel0.w); if (tw0.lengthSq() < 1e-9) tw0.set(0, 0, 0, 1); tw0.normalize();
+      const sw0 = rel0.clone().multiply(tw0.clone().invert());
+      if (sw0.w < 0) sw0.set(-sw0.x, -sw0.y, -sw0.z, -sw0.w);
+      const ang0 = 2 * Math.acos(clamp(sw0.w, 0, 1));
+      if (ang0 > WRIST_MAX) {
+        const lim0 = new Q().slerpQuaternions(new Q(), sw0, WRIST_MAX / ang0);
+        qH = Ql.clone().multiply(lim0).multiply(tw0);
+      }
+    }
+    hand.quaternion.copy(Ql.clone().invert().multiply(qH));
     upper.updateMatrixWorld(true);
     this._elbow = this._elbow || {}; this._elbow[side] = E;
+    const flexDeg = Math.acos(clamp(uDir.dot(lDir), -1, 1)) * 180 / Math.PI;
+    const abdDeg = uDir.y < -0.05 ? Math.atan2(uDir.x * sgn, -uDir.y) * 180 / Math.PI : 25;
+    const relW = Ql.clone().invert().multiply(qH);
+    const twW = new Q(relW.x, 0, 0, relW.w); if (twW.lengthSq() < 1e-9) twW.set(0, 0, 0, 1); twW.normalize();
+    const swW = relW.clone().multiply(twW.invert()); if (swW.w < 0) swW.set(-swW.x, -swW.y, -swW.z, -swW.w);
+    const swingDeg = 2 * Math.acos(clamp(swW.w, 0, 1)) * 180 / Math.PI;
+    this._metrics = this._metrics || {};
+    this._metrics[side] = { elbowFlexDeg: +flexDeg.toFixed(2), wristSwingDeg: +swingDeg.toFixed(2), abductionDeg: +abdDeg.toFixed(2), nearFace };
   }
+  jointMetrics() { return this._metrics || {}; }
 
   _fingers(side, h, dt, hl) {
     const st = this.s[side]; const pre = side === 'L' ? 'left' : 'right'; const s = side === 'L' ? 1 : -1;
@@ -1483,6 +1704,7 @@ export class Rig {
     const onDesk = mw < 0.02;
     if (onDesk !== this.mugOnDesk) { this.mugOnDesk = onDesk; this.emit(onDesk ? 'cupdown' : 'cupup', {}); }
     this._updatePhone(pose, dt);
+    if (this.penHolder) this.penHolder.sync();
     // page flap
     this._updatePage(pose.page, pose.pageDir);
     void T;

@@ -765,7 +765,7 @@
     const live = !WW.climax?.running && !D.hold && !st.ended;
     const haunt = live && !calm() && st.stage >= 3;
     const game = !!((WW.games && WW.games.running) || D.gameOn);   // 小游戏自己管你走开这件事（比如笔仙松手），这里不再多灭一朵
-    const flame = haunt && away > 20000 && !pip && !game;
+    const flame = false;
     // 第一帧画出来之前就定好她在不在椅子上、在看哪儿
     const beat = live ? returnBeat(away, st, pip) : { empty: 0, stare: false, after: 0, beat: false };
     // 你不在时她叫过你的名字：叫完 8 秒内回来＝应声

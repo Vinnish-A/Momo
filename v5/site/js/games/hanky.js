@@ -159,7 +159,7 @@ html.safe-mode .wwg-hk-grain{display:none}
   const CLOTH = '<svg viewBox="0 0 34 22" width="34" height="22"><path d="M2 8c5-4 9 1 13-2s9-4 15 0l-2 10c-4 3-8-1-12 2S5 21 3 17z" fill="#ece6da" stroke="#9e3229" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 11c4-1 7 1 11-1" stroke="#c99a90" fill="none"/></svg>';
   const SHOULDERS = '<svg class="bd" viewBox="0 0 80 32" preserveAspectRatio="none"><path d="M6 32 C6 14 18 4 40 4 C62 4 74 14 74 32 Z" fill="#0b0e15" stroke="rgba(160,176,200,.18)" stroke-width="1"/></svg>';
   const CANDLE = '<svg viewBox="0 0 22 48" width="22" height="48"><ellipse cx="11" cy="45" rx="10" ry="3" fill="#2a2420"/><rect x="6" y="22" width="10" height="23" rx="1.5" fill="#e9dfcc"/><ellipse cx="11" cy="22" rx="5" ry="1.6" fill="#f5eedf"/><path d="M11 21v-3" stroke="#3a2c22" stroke-width="1"/><g class="fl"><path d="M11 6 C14.5 11 14.5 15 11 18.5 C7.5 15 7.5 11 11 6 Z" fill="#ffd38a"/><path d="M11 11 C12.6 13.4 12.6 15.4 11 17 C9.4 15.4 9.4 13.4 11 11 Z" fill="#fff6dc"/></g></svg>';
-  const CHANT = '手绢手绢落在谁，不许回头不许说';
+  const CHANT = '手绢手绢落在谁，轻轻放在你身后';
   // 每个字在曲子里的位置（拍，4/4，8 小节 = 32 拍）：第 1、3、7 小节唱前半句，第 2、4、8 小节唱后半句；第 4 小节的「说」没有音
   const SYL = (() => {
     const out = [], R = [0, 0.5, 1, 1.5, 2, 2.5, 3];
@@ -848,7 +848,6 @@ html.safe-mode .wwg-hk-grain{display:none}
       await figureCut();
       g.check();
       // 硬切回来的同一帧：肩上灭一把火，圈里的蜡烛一抖暗一档。它还站在你身后，一直很静
-      G.flames.out('hanky');
       candleDip();
       await g.sleep(3200);
       wk.node.classList.remove('lit');

@@ -131,6 +131,18 @@ const T = [
   ['sip_never', 'director', 5.8, 0, 'dir', '端杯子喝水，杯子却一直没碰到嘴，她照样咽了一口', { interruptible: false, hands: 'R' }],
   ['window_linger', 'director', 5.4, 0, 'dir', '看完窗外头转回来了，眼睛却还留在窗户那边', {}],
   ['tuck_hidden', 'director', 6.5, 0, 'dir', '把头发别到背对镜头那边的耳后，手在脑后停了太久', { hands: 'L' }],
+  // ---- v5 5-act storyline clips (pen holder, cross-screen pen, Act 2 snap, Act 3 2-tier desk tap, Act 5 reconnect & Day 1031)
+  ['act1_return_knock_holder_spill', 'director', 3.4, 0, 'dir', '收回左手时不小心碰翻笔筒，黄圆珠笔滚出画面底边', { interruptible: false, hands: 'both' }],
+  ['hold_hands_out_wait_and_catch', 'director', 13, 0, 'dir', '身体微微前倾，双手在画面下沿捧出弧度等你把笔递回来', { interruptible: true, hands: 'both' }],
+  ['upright_holder_pick_one_by_one', 'director', 9.6, 0, 'dir', '接住旧圆珠笔扶正笔筒，再把散在桌上的四支笔一支一支捡回笔筒', { interruptible: false, aka: ['catch_and_upright_pick_one_by_one'], hands: 'both' }],
+  ['uncaught_pen_fade_to_blackout', 'director', 2.6, 0, 'dir', '没人帮她捡笔，脸上的笑一点点淡到零，收回手', { interruptible: false, hands: 'both' }],
+  ['provoke_fake_drop_pen_refuse', 'director', 3.0, 0, 'dir', '看一眼笔筒，轻轻往里推了一点，对着镜头摇摇头不肯再掉', { interruptible: false, hands: 'L' }],
+  ['nailoong_belly_laugh', 'chat', 3.2, 45, 'both', '看到搞笑表情包忍不住捧腹憋笑，肩膀一抖一抖', { interruptible: false, aka: ['meme_belly_laugh'], hands: 'both', family: 'laugh' }],
+  ['neck_snap_hand_keeps_writing', 'director', 2.2, 0, 'dir', '右手一秒没停地继续写题，脖子却猛地歪过三十二度停住', { layer: 'head', interruptible: false }],
+  ['tap_fingers_desk_2tier', 'director', 30, 0, 'dir', '左手指尖在桌面上有节奏地敲击，越来越急', { interruptible: true, hands: 'L' }],
+  ['tease_tip_pen_holder', 'director', 3.6, 0, 'dir', '直直盯着镜头，慢慢伸出一根手指把笔筒推倒', { interruptible: false, hands: 'L' }],
+  ['reconnect_cold_snatch_insert', 'director', 3.4, 0, 'dir', '一把抓回递上来的黄圆珠笔，扶起笔筒插进去，冷冷看着你', { interruptible: false, hands: 'both' }],
+  ['day1031_hard_freeze_12s_stare', 'director', 12.0, 0, 'dir', '一动不动、不呼吸也不眨眼地盯满十二秒', { interruptible: false, hands: 'both' }],
 ];
 export const ACTIONS = T.map(([name, group, dur, cooldown, who, zh, x = {}]) => ({
   name, group, dur, cooldown, who, llm: who === 'llm' || who === 'both', zh, desc: zh,
@@ -138,7 +150,7 @@ export const ACTIONS = T.map(([name, group, dur, cooldown, who, zh, x = {}]) => 
   gesture: !!x.gesture, activity: x.activity || null, aka: x.aka || [], family: x.family || null,
 }));
 const META = Object.fromEntries(ACTIONS.map((a) => [a.name, a]));
-export const ALIASES = { hands_to_keyboard: 'pen_put', hands_to_pen: 'pen_take' };
+export const ALIASES = { hands_to_keyboard: 'pen_put', hands_to_pen: 'pen_take', push_cup2: 'cup2_give' };
 for (const a of ACTIONS) for (const k of a.aka) ALIASES[k] = a.name;
 export const ACTIVITIES = { writing: 'write', problem: 'write_think', reading: 'read_book', memorise: 'read_finger', typing: 'type_notes', break: null };
 
@@ -1415,6 +1427,519 @@ const FACE_TOUCH = new Set(['chin_rest', 'chin_rest_read', 'rub_eyes', 'yawn_cov
 // horror variants: what an ordinary clip can turn into, and which clips may glitch (freeze mid-motion / play twice)
 const HORROR_SUB = { stretch: 'stretch_far', sip: 'sip_never', sip_read: 'sip_never', look_window: 'window_linger', hair_tuck: 'tuck_hidden' };
 const GLITCHABLE = /^(think_pen_chin|pen_lip_tap|tap_pen|hair_tuck|bangs_push|sip|sip_read|blow_cocoa|look_window|neck_stretch|neck_roll_full|shoulder_roll|sigh_drop|scratch_head|rub_neck|rub_temple|chin_rest|erase|erase_pen_end|underline|click_pen|pen_twirl|look_phone|settle_in|sit_back|yawn_cover|rub_eyes|page_smooth)$/;
+
+// ---------------------------------------------------------------------------
+// v5 5-Act Storyline Clips: Pen Holder Spill / Catch / 1-by-1 Pickup, Act 2 Neck Snap,
+// Act 3 2-Tier Desk Finger Tapping (with instant <=0.12s interrupt), Act 5 Tease Tip & Freeze
+// ---------------------------------------------------------------------------
+function handCup(h, pos, side) {
+  const s = side === 'L' ? 1 : -1;
+  h.pos.copy(pos);
+  h.eff = 'palm';
+  h.a1 = 'f'; h.d1.set(-0.34 * s, 0.14, 0.93).normalize();
+  h.a2 = 'p'; h.d2.set(-0.22 * s, 0.94, 0.25).normalize();
+  h.pole.set(0.46 * s, -0.78, -0.22);
+  h.grip = 'cup'; h.grip2 = null; h.gmix = 0; h.fingers = null;
+}
+
+function handPinchVertical(h, pos, side = 'R') {
+  const s = side === 'L' ? 1 : -1;
+  h.pos.copy(pos);
+  h.eff = 'tip';
+  h.a1 = 'f'; h.d1.set(-0.25 * s, -0.22, 0.94).normalize();
+  h.a2 = 'p'; h.d2.set(-0.82 * s, -0.45, -0.35).normalize();
+  h.pole.set(0.45 * s, -0.75, -0.25);
+  h.grip = 'pinch'; h.grip2 = null; h.gmix = 0; h.fingers = null;
+}
+
+function animateSpill(ph, u, dropHeroOffscreen = true) {
+  if (!ph) return;
+  const top = ph._rig.cfg.desk.top, pr = ph.PEN_R;
+  const kt = ease.out2(clamp(u / 0.42, 0, 1));
+  const bounce = u > 0.42 && u < 0.62 ? Math.sin(((u - 0.42) / 0.20) * Math.PI) * 0.06 : 0;
+  ph.setCupPose(mix(ph.cfg.x, ph.cfg.x + 0.026, kt), mix(ph.cfg.z, ph.cfg.z + 0.014, kt), 1.43 * kt - bounce, -0.42);
+  for (let i = 0; i < 4; i++) {
+    const p = ph.pens[i];
+    const delay = i * 0.045;
+    const kp = ease.out(clamp((u - 0.12 - delay) / (0.62 - delay), 0, 1));
+    p.mode = 'world';
+    const startX = ph.cfg.x + p.slot.dx * 1.4, startZ = ph.cfg.z + 0.04 + p.slot.dz;
+    const startY = top + 0.055 * (1 - Math.min(1, kp * 2.1));
+    p.pos.set(mix(startX, p.scatter.x, kp), Math.max(top + pr, startY), mix(startZ, p.scatter.z, kp));
+    ph.deskQuat(mix(-0.2, p.scatter.yaw, kp), kp * (4.2 + i * 1.3), p.quat);
+  }
+  const hero = ph.hero;
+  const kh = ease.in2(clamp((u - 0.10) / 0.78, 0, 1));
+  const hz = mix(ph.cfg.z + 0.045, dropHeroOffscreen ? 0.785 : 0.70, kh);
+  const hx = mix(ph.cfg.x, hero.scatter.x, ease.out(kh));
+  if (dropHeroOffscreen && hz >= 0.748) {
+    if (!ph.offscreenFired) {
+      ph.offscreenFired = true;
+      ph.setHeroOffscreen(true);
+      ph._rig.emit('hero_pen_offscreen', { worldX: hx, worldZ: 0.75 });
+    }
+  } else {
+    hero.mode = 'world';
+    hero.mesh.visible = true;
+    const dropY = hz > 0.73 ? (hz - 0.73) * 1.6 : 0;
+    hero.pos.set(hx, top + pr - dropY, hz);
+    ph.deskQuat(mix(-0.15, hero.scatter.yaw, kh), kh * 11.5, hero.quat);
+  }
+}
+
+def('act1_return_knock_holder_spill', { pen: 'any', dur: () => 3.4, run(c) {
+  const P = c.P, L = P.L, R = P.R, t = c.t, top = c.cfg.desk.top, ph = c.rig.penHolder;
+  c.perf.smileScriptedUntil = c.perf.time + 1.0;
+  if (t < 0.04 && ph) { ph.heroOffscreen = false; ph.offscreenFired = false; }
+  const rRest = c.nbPt(-0.08, -0.02, 0.015);
+  handPen(R, rRest); P.penHeld = c.perf.penInHand ? 1 : 0;
+
+  const bumpPt = new V3(0.265, top + 0.062, 0.485);
+  const prePt = new V3(0.19, top + 0.145, 0.37);
+  const reachLate = new V3(0.155, top + 0.028, 0.675);
+  const recoilPt = new V3(0.135, top + 0.038, 0.585);
+
+  if (t < 0.52) {
+    const k = c.w(0, 0.52, ease.io);
+    handFlat(L, prePt.clone().lerp(bumpPt, k), 'L');
+    L.grip = 'relaxed';
+    P.gaze.copy(c.nbPt(-0.03, -0.03, 0));
+  } else if (t < 0.86) {
+    const k = c.w(0.52, 0.86, ease.out2);
+    handFlat(L, bumpPt.clone().lerp(new V3(0.22, top + 0.085, 0.52), k), 'L');
+    L.grip = 'loose';
+    P.expr.surprised = 0.26 * k;
+    P.shL.x += 0.06 * k;
+    P.gaze.set(0.27, top + 0.04, 0.53);
+  } else if (t < 1.55) {
+    const k = c.w(0.86, 1.42, ease.reach);
+    handFlat(L, new V3(0.22, top + 0.085, 0.52).lerp(reachLate, k), 'L');
+    L.grip = 'cup';
+    P.lean.x += 0.11 * k; P.lean.y += 0.06 * k;
+    P.expr.surprised = 0.24;
+    P.gaze.set(mix(0.25, 0.15, k), top, mix(0.55, 0.75, k));
+    P.headFollow = 0.82;
+  } else {
+    const k = c.w(1.55, 3.4, ease.io);
+    handCup(L, reachLate.clone().lerp(recoilPt, Math.min(1, k * 1.4)), 'L');
+    P.lean.x += 0.11 + 0.06 * k;
+    P.expr.surprised = 0.22 * (1 - Math.min(1, k * 1.6));
+    P.expr.happy = 0.22 * k;
+    P.gaze.set(0.10, top - 0.09, 0.84);
+    P.headFollow = 0.85;
+  }
+  L.hl = 0.045;
+
+  if (t >= 0.52 && ph) {
+    c.emit(0.52, 'foley', { sfx: 'pen_holder_tip' });
+    c.emit(0.68, 'foley', { sfx: 'pen_roll_desk' });
+    const u = clamp((t - 0.52) / 1.05, 0, 1);
+    animateSpill(ph, u, true);
+  }
+} });
+
+def('hold_hands_out_wait_and_catch', { pen: 'free', dur: (r, o) => (o?.ms ? o.ms / 1000 : 14), run(c) {
+  const P = c.P, L = P.L, R = P.R, t = c.t;
+  c.perf.smileScriptedUntil = c.perf.time + 1.0;
+  const enter = c.w(0, 0.65, ease.io);
+  const breathe = Math.sin(t * 2.1) * 0.0025;
+  const pL = new V3(0.046, 1.058 + breathe, 0.640);
+  const pR = new V3(-0.043, 1.054 + breathe * 0.8, 0.636);
+  const fromL = c.saved('fromL', () => L.pos.clone());
+  const fromR = c.saved('fromR', () => R.pos.clone());
+  handCup(L, fromL.clone().lerp(pL, enter), 'L');
+  handCup(R, fromR.clone().lerp(pR, enter), 'R');
+  L.hl = 0.06; R.hl = 0.06;
+  P.penHeld = 0;
+
+  P.lean.x += 0.13 * enter;
+  P.hip.z += 0.032 * enter;
+  P.head.z += 0.035 * enter;
+  P.expr.happy = 0.31 * enter;
+  P.expr.relaxed = 0.14 * enter;
+  P.lid = Math.max(P.lid, 0.16 * enter);
+
+  const trk = c.rig.penTrackTarget;
+  if (trk) P.gaze.copy(trk);
+  else P.gaze.set(0.02, 0.94, 0.88);
+  P.headFollow = 0.78;
+} });
+
+def('upright_holder_pick_one_by_one', { pen: 'free', dur: () => 9.6, run(c) {
+  const P = c.P, L = P.L, R = P.R, t = c.t, top = c.cfg.desk.top, ph = c.rig.penHolder;
+  c.perf.smileScriptedUntil = c.perf.time + 1.0;
+  P.penHeld = 0;
+  if (!ph) return;
+  const hero = ph.hero;
+  const cupX = ph.cfg.x, cupZ = ph.cfg.z;
+  const rimAbove = new V3(cupX, 1.178, cupZ);
+
+  if (t < 0.08) ph.setHeroOffscreen(false);
+
+  if (t < 1.05) {
+    const dropK = clamp(t / 0.16, 0, 1);
+    const cush = t < 0.16 ? 0 : t < 0.34 ? ease.out2((t - 0.16) / 0.18) : 1 - ease.io(clamp((t - 0.34) / 0.38, 0, 1));
+    const dy = -0.018 * cush;
+    const pL = new V3(0.045, 1.058 + dy, 0.640);
+    const pR = new V3(-0.042, 1.054 + dy, 0.636);
+    handCup(L, pL, 'L');
+    handCup(R, pR, 'R');
+    L.hl = 0.035; R.hl = 0.035;
+
+    hero.mode = 'world';
+    hero.pos.set(0.002, mix(1.125, 1.064 + dy, ease.in2(dropK)), 0.638);
+    ph.deskQuat(0.12, 0.3, hero.quat);
+
+    const nod = t > 0.18 ? Math.sin(clamp((t - 0.18) / 0.58, 0, 1) * Math.PI) : 0;
+    P.lean.x += 0.12;
+    P.hip.z += 0.028 * (1 - c.w(0.65, 1.05));
+    P.head.x += 0.11 * nod;
+    P.expr.happy = 0.33; P.expr.relaxed = 0.15; P.lid = 0.18;
+    P.gaze.set(0.0, 1.06, 0.64);
+    c.emit(0.16, 'foley', { sfx: 'cloth_linen_rustle', opts: { gain: -6 } });
+  } else if (t < 2.25) {
+    const uCup = c.w(1.18, 1.78, ease.io);
+    ph.setCupPose(mix(cupX + 0.026, cupX, uCup), mix(cupZ + 0.014, cupZ, uCup), 1.43 * (1 - uCup), -0.42);
+
+    const lHold = new V3(cupX + 0.032, top + 0.052, cupZ + 0.018);
+    handFlat(L, new V3(0.045, 1.058, 0.640).lerp(lHold, c.w(1.05, 1.42, ease.reach)), 'L');
+    L.grip = 'pinch'; L.hl = 0.05;
+
+    if (t < 1.82) {
+      const k = c.w(1.05, 1.82, ease.io);
+      const p0 = new V3(-0.02, 1.064, 0.636);
+      const p = p0.clone().lerp(rimAbove, k);
+      p.y += Math.sin(Math.PI * k) * 0.035;
+      handPinchVertical(R, p, 'R');
+      hero.mode = 'world';
+      hero.pos.set(p.x, Math.max(p.y - 0.035, 1.064 + (1.165 - 1.064) * k), p.z);
+      const qVert = new Q().setFromEuler(new THREE.Euler(hero.slot.rx, 0, hero.slot.rz, 'XYZ'));
+      hero.quat.slerpQuaternions(ph.deskQuat(0.12, 0.3, new Q()), qVert, k);
+    } else {
+      const k = c.w(1.82, 2.20, ease.io);
+      const slot = ph.slotWorld(hero, new V3(), new Q());
+      const aboveSlot = new V3(slot.pos.x, 1.178, slot.pos.z);
+      hero.mode = k >= 0.98 ? 'in_cup' : 'world';
+      hero.pos.lerpVectors(aboveSlot, slot.pos, k);
+      hero.quat.copy(slot.quat);
+      handPinchVertical(R, hero.pos.clone().add(new V3(-0.008, 0.048, 0.006)), 'R');
+      c.emit(2.08, 'foley', { sfx: 'pen_insert_cup' });
+    }
+    R.hl = 0.045;
+    P.lean.x += 0.09; P.lean.y -= 0.06;
+    P.expr.happy = 0.22;
+    P.gaze.set(cupX, 1.10, cupZ);
+  } else if (t < 7.85) {
+    ph.setCupPose(cupX, cupZ, 0, -0.42);
+    hero.mode = 'in_cup';
+    handFlat(L, new V3(cupX + 0.044, top + 0.038, cupZ + 0.025), 'L');
+    L.grip = 'rest'; L.hl = 0.06;
+
+    const segDur = 1.40;
+    const relT = t - 2.25;
+    const idx = clamp(Math.floor(relT / segDur), 0, 3);
+    const localT = relT - idx * segDur;
+    for (let j = 0; j < idx; j++) ph.pens[j].mode = 'in_cup';
+
+    const pen = ph.pens[idx];
+    const deskPos = new V3(pen.scatter.x, top + ph.PEN_R, pen.scatter.z);
+    const deskQ = ph.deskQuat(pen.scatter.yaw, 0, new Q());
+    const slot = ph.slotWorld(pen, new V3(), new Q());
+    const highSlot = new V3(slot.pos.x, 1.182, slot.pos.z);
+    const prevHand = idx === 0 ? new V3(cupX - 0.01, 1.16, cupZ) : highSlot.clone().add(new V3(-0.01, 0.03, 0.01));
+
+    if (localT < 0.46) {
+      const k = ease.reach(clamp(localT / 0.46, 0, 1));
+      const hp2 = prevHand.clone().lerp(deskPos.clone().add(new V3(0, 0.014, 0)), k);
+      hp2.y += Math.sin(Math.PI * k) * 0.03;
+      handPinchVertical(R, hp2, 'R');
+      R.grip = k > 0.7 ? 'pinch' : 'relaxed';
+      pen.mode = 'world'; pen.pos.copy(deskPos); pen.quat.copy(deskQ);
+      P.gaze.copy(deskPos);
+    } else if (localT < 0.98) {
+      const k = ease.io(clamp((localT - 0.46) / 0.52, 0, 1));
+      pen.mode = 'world';
+      pen.pos.lerpVectors(deskPos, highSlot, k);
+      pen.pos.y = Math.max(pen.pos.y, mix(deskPos.y, 1.182, ease.out2(k)));
+      pen.quat.slerpQuaternions(deskQ, slot.quat, k);
+      handPinchVertical(R, pen.pos.clone().add(new V3(-0.008, 0.045 * k + 0.012, 0.006)), 'R');
+      P.gaze.copy(pen.pos);
+    } else {
+      const k = ease.io(clamp((localT - 0.98) / 0.34, 0, 1));
+      pen.mode = k >= 0.96 ? 'in_cup' : 'world';
+      pen.pos.lerpVectors(highSlot, slot.pos, k);
+      pen.quat.copy(slot.quat);
+      const releaseLift = localT > 1.30 ? (localT - 1.30) * 0.25 : 0;
+      handPinchVertical(R, pen.pos.clone().add(new V3(-0.008, 0.046 + releaseLift, 0.006)), 'R');
+      R.grip = k > 0.8 ? 'relaxed' : 'pinch';
+      c.emit(2.25 + idx * segDur + 1.18, 'foley', { sfx: 'pen_insert_cup' });
+      P.gaze.set(cupX, 1.11, cupZ);
+    }
+    R.hl = 0.038;
+    P.lean.x += 0.08; P.lean.y -= 0.05;
+    P.expr.happy = 0.16;
+    P.headFollow = 0.72;
+  } else {
+    ph.resetAllUpright();
+    if (t < 8.55) {
+      const pat1 = Math.max(0, 1 - Math.abs(t - 8.06) / 0.11);
+      const pat2 = Math.max(0, 1 - Math.abs(t - 8.34) / 0.11);
+      const patY = 1.168 - 0.015 * (pat1 + pat2);
+      handFlat(R, new V3(cupX - 0.005, patY, cupZ), 'R');
+      R.grip = 'relaxed'; R.hl = 0.04;
+      handFlat(L, c.nbPt(0.09, -0.06, 0.018), 'L');
+      P.gaze.set(cupX, 1.13, cupZ);
+      P.expr.happy = 0.20;
+    } else {
+      const k = c.w(8.55, 9.55, ease.io);
+      const sweep = Math.sin(k * Math.PI);
+      handFlat(L, c.nbPt(0.09 - 0.06 * sweep, -0.06 + 0.05 * sweep, 0.012), 'L');
+      L.grip = 'flat'; L.hl = 0.05;
+      const penTarget = c.W.toWorld({ ...c.W.cur, h: 0.012 });
+      handPen(R, new V3(cupX - 0.01, 1.15, cupZ).lerp(penTarget, k));
+      P.penHeld = k;
+      c.emit(8.62, 'foley', { sfx: 'cloth_linen_rustle', opts: { gain: -7 } });
+      P.gaze.copy(c.nbPt(-0.02, -0.04, 0));
+    }
+  }
+}, end(c) {
+  c.rig.penHolder?.resetAllUpright();
+  c.perf.penInHand = true;
+} });
+
+def('uncaught_pen_fade_to_blackout', { pen: 'free', dur: () => 2.6, run(c) {
+  const P = c.P, L = P.L, R = P.R, t = c.t;
+  c.perf.smileScriptedUntil = c.perf.time + 0.5;
+  P.penHeld = 0;
+  const fade = clamp(1 - t / 2.4, 0, 1);
+  const wdr = ease.io(clamp((t - 0.4) / 2.1, 0, 1));
+  const pL = new V3(0.046, 1.058, 0.640).lerp(c.nbPt(0.10, -0.07, 0.02), wdr);
+  const pR = new V3(-0.043, 1.054, 0.636).lerp(c.nbPt(-0.08, -0.05, 0.02), wdr);
+  handCup(L, pL, 'L'); handCup(R, pR, 'R');
+  if (wdr > 0.55) { L.grip = 'rest'; R.grip = 'relaxed'; }
+  L.hl = 0.08; R.hl = 0.08;
+
+  P.lean.x += 0.13 * (1 - wdr * 0.7);
+  P.hip.z += 0.032 * (1 - wdr);
+  P.expr.happy = 0.30 * fade;
+  P.expr.relaxed = 0.14 * fade;
+  P.lid = 0.16 * fade;
+  P.blink = false;
+  P.fixate = 'lock';
+  P.still = 1 - fade;
+  P.breath = 0.3 + 0.7 * fade;
+  P.gaze.copy(c.env.camPos());
+  P.headFollow = 0.86;
+} });
+
+def('provoke_fake_drop_pen_refuse', { pen: 'need', dur: () => 3.0, run(c) {
+  const P = c.P, L = P.L, t = c.t, top = c.cfg.desk.top, ph = c.rig.penHolder;
+  c.perf.smileScriptedUntil = c.perf.time + 0.8;
+  handPen(P.R, c.W.toWorld({ ...c.W.cur, h: 0.012 })); P.penHeld = 1;
+  if (!ph) return;
+  const cupPos = new V3(ph.cfg.x, top + 0.055, ph.cfg.z);
+  const fromL = c.saved('fromL', () => L.pos.clone());
+  if (t < 1.35) {
+    const k = c.env4(0.15, 0.65, 1.0, 1.35);
+    handFlat(L, fromL.clone().lerp(cupPos.clone().add(new V3(-0.01, 0, 0.025)), k), 'L');
+    L.grip = 'relaxed'; L.hl = 0.05;
+    P.gaze.set(ph.cfg.x, top + 0.07, ph.cfg.z);
+    P.headFollow = 0.68;
+  } else {
+    handFlat(L, fromL, 'L'); L.grip = 'rest';
+    const u = clamp((t - 1.45) / 1.1, 0, 1);
+    P.head.y += Math.sin(u * TAU * 1.5) * 0.11 * Math.sin(u * Math.PI);
+    P.expr.happy = 0.18 * Math.sin(u * Math.PI);
+    P.gaze.copy(c.env.camPos());
+    P.headFollow = 0.78;
+  }
+} });
+
+def('nailoong_belly_laugh', { pen: 'free', dur: () => 3.2, run(c) {
+  const P = c.P, L = P.L, R = P.R, t = c.t, d = c.dur;
+  c.perf.smileScriptedUntil = c.perf.time + 0.8;
+  P.penHeld = 0;
+  const env = c.env4(0, 0.45, d - 0.65, d);
+  const shake = Math.max(0, Math.sin(t * TAU * 4.8)) * env;
+  const mouth = hp(c, 'mouth').add(new V3(0.02, -0.025, 0.075));
+  const belly = new V3(-0.06, c.cfg.desk.top + 0.045, 0.36);
+  const fromL = c.saved('fromL', () => L.pos.clone());
+  const fromR = c.saved('fromR', () => R.pos.clone());
+  handFlat(L, fromL.clone().lerp(mouth, env), 'L');
+  L.a1 = 'f'; L.d1.set(-0.2, 0.88, -0.42).normalize();
+  L.a2 = 'p'; L.d2.set(-0.25, -0.42, -0.87).normalize();
+  L.grip = 'cup'; L.hl = 0.05;
+  handFlat(R, fromR.clone().lerp(belly, env), 'R');
+  R.grip = 'relaxed'; R.hl = 0.06;
+
+  P.lean.x -= 0.06 * env - 0.015 * shake;
+  P.shL.x += 0.04 * shake; P.shR.x += 0.04 * shake;
+  P.head.x += 0.07 * env + 0.02 * shake;
+  P.expr.happy = 0.35 * env;
+  P.lid = Math.max(P.lid, 0.32 * env);
+  P.gaze.copy(c.env.points.monitor);
+} });
+
+def('neck_snap_hand_keeps_writing', { dur: () => 2.2, run(c) {
+  const P = c.P, t = c.t;
+  c.perf.forceWrite = true;
+  let k = 0;
+  if (t < 0.07) k = ease.out2(t / 0.07);
+  else if (t < 1.27) k = 1;
+  else k = 1 - ease.io(clamp((t - 1.27) / 0.88, 0, 1));
+  P.head.z += 0.5585 * k;
+  P.hl.head = t < 1.28 ? 0.016 : 0.16;
+  if (t < 1.28) { P.blink = false; P.expr.happy = 0; P.expr.relaxed = 0; }
+} });
+
+def('tap_fingers_desk_2tier', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 32), run(c) {
+  const P = c.P, L = P.L, t = c.t, top = c.cfg.desk.top;
+  c.perf.writePause = true;
+  handPen(P.R, c.W.toWorld({ ...c.W.cur, h: 0.004 })); P.penHeld = c.perf.penInHand ? 1 : 0;
+
+  const st = c.saved('tapSt', () => ({ ph: 0.85, lastT: 0, count: 0 }));
+  const dt = Math.max(0, t - st.lastT); st.lastT = t;
+  const tier2At = c.opts.tier2At ?? 8.5;
+  const tier = (c.perf.tapTier === 2 || t >= tier2At) ? 2 : 1;
+  const hz = tier === 2 ? 2.8 : 1.1;
+  const prevFloor = Math.floor(st.ph);
+  st.ph += dt * hz;
+  const curFloor = Math.floor(st.ph);
+  const frac = st.ph - curFloor;
+
+  if (curFloor > prevFloor && t > 0.12) {
+    st.count++;
+    c.perf.emit('tap_knock_hit', { tier, count: st.count, hz });
+  }
+
+  const lift = frac < 0.14 ? (frac / 0.14) * 0.25 : frac < 0.72 ? Math.sin(((frac - 0.14) / 0.58) * Math.PI) : (1 - (frac - 0.72) / 0.28) * 0.25;
+  const tapSpot = new V3(0.215, top + 0.011 + 0.018 * lift, 0.485);
+  handFlat(L, tapSpot, 'L');
+  L.eff = 'tip';
+  L.grip = 'tap';
+  const strikeCurl = (1 - lift) * 0.36;
+  L.fingers = [0, strikeCurl, strikeCurl * 0.92, 0, 0];
+  L.hl = 0.018;
+
+  P.still = 0.75;
+  P.blink = tier === 1;
+  P.gaze.copy(tier === 2 ? c.env.camPos() : c.env.points.monitor);
+  P.headFollow = 0.55;
+}, end(c) {
+  c.P.L.fingers = null;
+  c.perf.tapTier = 1;
+  c.perf.emit('tap_knock_stop', {});
+} });
+
+def('tease_tip_pen_holder', { pen: 'any', dur: () => 3.6, run(c) {
+  const P = c.P, L = P.L, t = c.t, top = c.cfg.desk.top, ph = c.rig.penHolder;
+  c.perf.smileScriptedUntil = c.perf.time + 1.0;
+  c.perf.writePause = true;
+  handPen(P.R, c.W.toWorld({ ...c.W.cur, h: 0.008 })); P.penHeld = c.perf.penInHand ? 1 : 0;
+  if (t < 0.05 && ph) { ph.resetAllUpright(); }
+
+  P.gaze.copy(c.env.camPos());
+  P.headFollow = 0.92;
+  P.blink = false;
+  P.fixate = 'lock';
+  P.still = 0.85;
+  P.expr.happy = 0.14;
+
+  const fromL = c.saved('fromL', () => L.pos.clone());
+  const touchSide = new V3(0.325, top + 0.088, 0.485);
+  const pushThrough = new V3(0.275, top + 0.076, 0.515);
+
+  if (t < 1.05) {
+    const k = c.w(0, 1.05, ease.io);
+    handFlat(L, fromL.clone().lerp(touchSide, k), 'L');
+    L.eff = 'tip'; L.grip = k > 0.45 ? 'point' : 'relaxed';
+  } else if (t < 1.55) {
+    const k = c.w(1.05, 1.55, ease.in2);
+    handFlat(L, touchSide.clone().lerp(pushThrough, k), 'L');
+    L.eff = 'tip'; L.grip = 'point';
+  } else {
+    const k = c.w(1.85, 3.3, ease.io);
+    handFlat(L, pushThrough.clone().lerp(fromL, k), 'L');
+    L.eff = k > 0.5 ? 'palm' : 'tip'; L.grip = k > 0.5 ? 'rest' : 'point';
+  }
+  L.hl = 0.04;
+
+  if (t >= 1.15 && ph) {
+    c.emit(1.15, 'foley', { sfx: 'pen_holder_tip' });
+    c.emit(1.30, 'foley', { sfx: 'pen_roll_desk' });
+    const u = clamp((t - 1.15) / 1.05, 0, 1);
+    animateSpill(ph, u, c.opts.dropHeroOffscreen !== false);
+  }
+} });
+
+def('reconnect_cold_snatch_insert', { pen: 'free', dur: () => 3.4, run(c) {
+  const P = c.P, L = P.L, R = P.R, t = c.t, top = c.cfg.desk.top, ph = c.rig.penHolder;
+  P.penHeld = 0;
+  if (!ph) return;
+  if (t < 0.06) ph.setHeroOffscreen(false);
+  const hero = ph.hero, cupX = ph.cfg.x, cupZ = ph.cfg.z;
+  const snatchPt = new V3(-0.01, 1.085, 0.62);
+  const highRim = new V3(cupX, 1.178, cupZ);
+
+  P.gaze.copy(c.env.camPos()); P.headFollow = 0.94; P.blink = false; P.fixate = 'lock'; P.still = 0.9;
+
+  const uCup = c.w(0.35, 0.95, ease.io);
+  ph.setCupPose(mix(cupX + 0.026, cupX, uCup), mix(cupZ + 0.014, cupZ, uCup), 1.43 * (1 - uCup), -0.42);
+  handFlat(L, new V3(cupX + 0.036, top + 0.048, cupZ + 0.02), 'L'); L.grip = 'pinch'; L.hl = 0.035;
+
+  if (t < 0.36) {
+    const k = ease.out2(t / 0.36);
+    handPinchVertical(R, new V3(-0.08, 1.04, 0.45).lerp(snatchPt, k), 'R');
+    hero.mode = 'world'; hero.pos.copy(snatchPt); ph.deskQuat(0.1, 0, hero.quat);
+  } else if (t < 1.25) {
+    const k = c.w(0.36, 1.25, ease.io);
+    const slot = ph.slotWorld(hero, new V3(), new Q());
+    hero.mode = 'world';
+    hero.pos.lerpVectors(snatchPt, highRim, k);
+    hero.quat.slerpQuaternions(ph.deskQuat(0.1, 0, new Q()), slot.quat, k);
+    handPinchVertical(R, hero.pos.clone().add(new V3(-0.008, 0.045, 0.006)), 'R');
+  } else if (t < 1.85) {
+    const k = c.w(1.25, 1.72, ease.in2);
+    const slot = ph.slotWorld(hero, new V3(), new Q());
+    hero.mode = k >= 0.96 ? 'in_cup' : 'world';
+    hero.pos.lerpVectors(highRim, slot.pos, k);
+    hero.quat.copy(slot.quat);
+    handPinchVertical(R, hero.pos.clone().add(new V3(-0.008, 0.045, 0.006)), 'R');
+    c.emit(1.62, 'foley', { sfx: 'pen_insert_cup' });
+  } else {
+    const k = c.w(1.85, 3.2, ease.io);
+    for (const p of ph.pens) p.mode = 'in_cup';
+    handPen(R, highRim.clone().lerp(c.W.toWorld({ ...c.W.cur, h: 0.01 }), k));
+    P.penHeld = k;
+  }
+  R.hl = 0.03;
+}, end(c) {
+  c.rig.penHolder?.resetAllUpright();
+  c.perf.penInHand = true;
+} });
+
+def('day1031_hard_freeze_12s_stare', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 12.0), run(c) {
+  const P = c.P;
+  c.perf.writePause = true;
+  P.lean.set(0.08, 0, 0);
+  P.head.set(0, 0, 0);
+  P.hip.set(0, 0, 0);
+  P.gaze.copy(c.env.camPos());
+  P.headFollow = 1;
+  P.fixate = 'lock';
+  P.blink = false;
+  P.still = 1;
+  P.breath = 0;
+  P.noise = 0;
+  for (const k in P.expr) P.expr[k] = 0;
+  P.lid = 0;
+  handPen(P.R, c.W.toWorld({ ...c.W.cur, h: 0.006 }));
+  P.penHeld = 1;
+  Object.assign(P.hl, { body: 0.04, head: 0.03, gazeHead: 0.03, hand: 0.04 });
+}, end(c) {
+  c.perf.penInHand = true;
+} });
+
 class Brain {
   constructor(perf, rng) { this.perf = perf; this.rng = rng; this.last = {}; this.fam = {}; this.recent = []; this.prev = null; this.nextGlance = rng.range(6, 18); this.lastHorror = -1e9; this.horrorLog = []; this.hist = []; this.penFaceAt = -1e9; this.touchAt = -1e9; }
   pick() {
@@ -1611,7 +2136,7 @@ export class Performer {
     const inst = this.layers[layer]; if (!inst) return;
     this.layers[layer] = null;
     try { inst.def.end?.(inst.ctx); } catch (e) { console.error(e); }
-    if (!completed) { this.softUntil = this.time + 0.7; if (inst.then) inst.then.resolve?.({ name: inst.then.name, done: false }); }
+    if (!completed) { const fast = inst.name === 'tap_fingers_desk_2tier' || this._fastStop; this._fastStop = false; this.softUntil = this.time + (fast ? 0.09 : 0.7); if (inst.then) inst.then.resolve?.({ name: inst.then.name, done: false }); }
     if (inst.resolve) inst.resolve({ name: inst.name, done: completed });
     this.env.onClip?.(inst.name, false);
   }
@@ -1811,7 +2336,7 @@ export class Performer {
     const tw = this.writer.toWorld({ s: tip.s + 0.006, t: tip.t, h: 0 });
     if (this.penFixT <= 0 || tw.distanceTo(this.penFix) > 0.03) { this.penFix.copy(tw); this.penFixT = this.rng.range(0.25, 0.8); }
     if (this.penMuted !== wasMuted) this.rig.setPenMute(this.penMuted);
-    if (this.time < this.softUntil) { P.R.hl = Math.max(P.R.hl || 0, 0.2); if (!this.ph) P.L.hl = Math.max(P.L.hl || 0, 0.2); }
+    if (this.time < this.softUntil) { const hFast = (this.softUntil - this.time) <= 0.12 ? 0.045 : 0.2; P.R.hl = Math.max(P.R.hl || 0, hFast); if (!this.ph) P.L.hl = Math.max(P.L.hl || 0, hFast); }
     this._typeTick(dt); this.joltS = 0;
     this.rig.mouthShapes = { ou: this.mouthShape === 'ou' ? this.mouthW : 0, aa: this.mouthShape === 'aa' ? this.mouthW : 0 };
     for (const layer of ['head', 'body']) {

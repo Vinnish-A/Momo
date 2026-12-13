@@ -25,6 +25,7 @@ export const STAGE_CONFIG = {
   desk: { top: 1.0, front: 0.75, depth: 0.72, width: 2.4, x: 0 },
   notebook: { x: 0.04, z: 0.42, rotY: 0.1, top: 1.012, w: 0.42, d: 0.3 },
   mug: { x: -0.36, z: 0.36, r: 0.042, h: 0.095, color: 0xe9e2d4, handleYaw: 2.4 },
+  penHolder: { x: 0.30, z: 0.49, r: 0.036, h: 0.105 },
   // the second cup (prop('cup2')): where it ends up on the empty side of the desk, and how far she pushes it there [dx, dz]
   cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04] },
   // The drawn mug in the room picture. While the 3D mug rests, the 3D one is hidden and the drawing shows;
@@ -249,6 +250,50 @@ export async function createStage(host, opts = {}) {
     if (p?.music) try { window.WW?.audio?.music?.distort?.(p.music.kind, p.music); } catch (e) { /* audio */ }
   });
   perf.on('cough', (p) => emit('cough', p));
+  const activeKnockHandles = new Set();
+  function stopKnockAudioNow() {
+    for (const h of activeKnockHandles) { try { h?.stop?.(15); } catch (e) { /* ignore */ } }
+    activeKnockHandles.clear();
+  }
+  perf.on('foley', ({ sfx, opts }) => {
+    emit('foley', { sfx, opts });
+    if (o.mode === 'vod') return;
+    try { window.WW?.audio?.sfx?.(sfx, opts || {}); } catch (e) { /* ignore */ }
+  });
+  perf.on('tap_knock_hit', (p) => {
+    emit('tap_knock_hit', p);
+    if (o.mode === 'vod') return;
+    try {
+      const A = window.WW?.audio;
+      if (A?.sfx) {
+        const h1 = A.sfx('finger_desk_tap', { gain: p.tier === 2 ? 1 : 0 });
+        const h2 = A.sfx('corridor_iron_knock', { gain: p.tier === 2 ? 2.0 : -0.5 });
+        if (h1) { activeKnockHandles.add(h1); h1.ended?.then?.(() => activeKnockHandles.delete(h1)); }
+        if (h2) { activeKnockHandles.add(h2); h2.ended?.then?.(() => activeKnockHandles.delete(h2)); }
+      }
+      window.WW?.bus?.emit?.('stage:tap_knock_hit', p);
+    } catch (e) { /* ignore */ }
+  });
+  perf.on('tap_knock_stop', () => {
+    stopKnockAudioNow();
+    emit('tap_knock_stop', {});
+    if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:tap_knock_stop', {}); } catch (e) { /* ignore */ }
+  });
+  rig.on('hero_pen_offscreen', (p) => {
+    emit('hero_pen_offscreen', p);
+    if (o.mode === 'vod') return;
+    try {
+      camera.updateMatrixWorld();
+      const wp = new V3(p.worldX ?? 0.15, cfg.desk.top, p.worldZ ?? 0.75).project(camera);
+      const hr = host.getBoundingClientRect();
+      const normX = clamp((wp.x + 1) / 2, 0.15, 0.85);
+      const clientX = hr.left + normX * hr.width;
+      const clientY = hr.bottom;
+      const payload = { normX, clientX, clientY, worldX: p.worldX };
+      window.WW?.bus?.emit?.('stage:hero_pen_offscreen', payload);
+      window.WW?.crossPen?.spawnFromStage?.(payload);
+    } catch (e) { /* ignore */ }
+  });
 
   // ---------- room background ----------
   let lighting = LIGHTS[o.lighting] ? o.lighting : 'night';
@@ -4319,6 +4364,7 @@ vec3 wwBangs(vec3 p) {
         if (!rig.cup2?.visible) return Promise.resolve({ name, done: false, error: 'no cup2' });
         return perf.play('cup2_sip', { force: true, ...popt });
       }
+      if (name === 'cup2_give') return api.prop('cup2', true, { animate: true, ...popt });
       switch (name) {
         case 'peek': return popt.rect ? api.peek(popt.rect, popt) : Promise.resolve({ name, done: false });
         case 'freeze': api.freeze(); return Promise.resolve({ name, done: true });
@@ -4932,6 +4978,75 @@ vec3 wwBangs(vec3 p) {
     },
     hiccup(ms = 120) { loop.frozenUntil = performance.now() + ms; },
     eyeScreenPos: eyeClient,
+    penHolder: {
+      reset: () => { rig.penHolder?.resetAllUpright(); render(); },
+      setHeroOffscreen: (off) => { rig.penHolder?.setHeroOffscreen(off); render(); },
+      state: () => rig.penHolder ? ({
+        cupTilt: +rig.penHolder.cupTilt.toFixed(3),
+        heroOffscreen: !!rig.penHolder.heroOffscreen,
+        pens: rig.penHolder.pens.map((p) => ({ id: p.id, mode: p.mode, y: +p.pos.y.toFixed(3), z: +p.pos.z.toFixed(3) })),
+      }) : null,
+    },
+    jointMetrics: () => rig.jointMetrics(),
+    setPenTrackClient(clientX, clientY) {
+      if (clientX == null || clientY == null) { rig.penTrackTarget = null; return; }
+      const ray = clientRay(clientX, clientY);
+      const depth = 0.72;
+      rig.penTrackTarget = ray.o.clone().add(ray.d.multiplyScalar(depth / Math.max(0.2, -ray.d.z)));
+    },
+    cupCatchClientRect() {
+      const hr = host.getBoundingClientRect();
+      if (!hr.width || !hr.height) return null;
+      camera.updateMatrixWorld();
+      const cPt = new V3(0.0, 1.06, 0.64).project(camera);
+      const cx = hr.left + ((cPt.x + 1) / 2) * hr.width;
+      const cy = hr.top + ((1 - cPt.y) / 2) * hr.height;
+      const w = Math.max(180, hr.width * 0.36), h = Math.max(130, hr.height * 0.34);
+      return { left: cx - w / 2, right: cx + w / 2, top: cy - h * 0.55, bottom: Math.max(hr.bottom + 24, cy + h * 0.45), cx, cy };
+    },
+    setTapTier(tier = 1) { perf.tapTier = tier === 2 ? 2 : 1; return perf.tapTier; },
+    interruptTap(nextClip = 'sip', popt = {}) {
+      stopKnockAudioNow();
+      perf._fastStop = true;
+      return api.play(nextClip, { now: true, force: true, prio: 10, ...popt });
+    },
+    desyncSnapshot(sopt = {}) {
+      step(0);
+      const W = sopt.width || 480, Hh = sopt.height || 270;
+      const savedPose = makePose(); copyPose(savedPose, perf.P);
+      const savedSteam = fxState.steamOn;
+      const savedPenVis = rig.pen.visible;
+      const tmp = makePose(); copyPose(tmp, perf.P);
+      tmp.lean.set(0.06, 0, 0);
+      tmp.head.set(0.02, 0, 0);
+      tmp.gaze.copy(camera.position);
+      tmp.headFollow = 1;
+      tmp.blink = false;
+      tmp.lid = 0;
+      for (const k in tmp.expr) tmp.expr[k] = 0;
+      tmp.penHeld = 0;
+      tmp.mugHeld = 1;
+      const holdPos = new V3(-0.04, 1.24, 0.24);
+      tmp.R.pos.copy(holdPos); tmp.R.eff = 'mug'; tmp.R.grip = 'mug';
+      tmp.R.a1 = 't'; tmp.R.d1.set(0, 1, 0); tmp.R.a2 = 'p'; tmp.R.d2.set(0.55, 0, 0.83).normalize(); tmp.R.pole.set(-0.6, -0.7, -0.2);
+      tmp.L.pos.set(0.055, 1.225, 0.25); tmp.L.eff = 'palm'; tmp.L.grip = 'cup';
+      tmp.L.a1 = 'f'; tmp.L.d1.set(-0.3, 0.2, 0.93).normalize(); tmp.L.a2 = 'p'; tmp.L.d2.set(-0.85, 0.35, 0.38).normalize(); tmp.L.pole.set(0.55, -0.72, -0.2);
+      fxState.steamOn = false;
+      rig.pen.visible = false;
+      rig.snapAll(tmp);
+      const unStare = poseStare({ blank: false, lower: 0.03 }, W, Hh);
+      render();
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+      const c2 = cv.getContext('2d');
+      composeInto(c2, W, Hh, { fx: true, her: true });
+      unStare?.paint?.(c2);
+      unStare?.();
+      fxState.steamOn = savedSteam;
+      rig.pen.visible = savedPenVis;
+      rig.snapAll(savedPose);
+      render();
+      return cv.toDataURL(sopt.type || 'image/jpeg', sopt.quality ?? 0.88);
+    },
     snapshot(sopt = {}) {
       step(0);
       if (sopt.near && !sopt.crop && !(pka.on || bo.on || apr.on || absent.on || perf.special)) { // (only while she sits in her chair: a peek has moved her face) // closer to the lens: a crop round her face, rendered at the size that leaves

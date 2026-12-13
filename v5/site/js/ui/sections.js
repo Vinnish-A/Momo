@@ -315,7 +315,11 @@
   vods.open = openVod;
   vods.renderInto = function (box, max) {
     box.innerHTML = '';
-    const list = max ? vList.slice(0, max) : vList;
+    let list = max ? vList.slice(0, max) : vList;
+    if (max && !list.some((x) => x.id === 'd0001')) {
+      const d0 = vList.find((x) => x.id === 'd0001');
+      if (d0) list = list.slice(0, Math.max(1, max - 1)).concat([d0]);
+    }
     if (!list.length) { box.append(el('div', { class: 'empty', text: t('emptyVods') })); return; }
     for (const v of list) box.append(card(v));
   };

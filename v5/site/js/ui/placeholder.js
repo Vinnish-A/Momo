@@ -44,7 +44,7 @@
     V('d0655', '陪你自习 · 第655天', 655, 'night', '3:44:51', 611, '写数学捏'),
     V('d0413', '陪你自习 · 第413天', 413, 'day', '3:15:33', 433, '今天橘子汽水没来捏'),
     V('d0412', '陪你自习 · 第412天', 412, 'night', '3:39:12', 468, '在写数学。'),
-    V('d0001', '第一次直播', 1, 'night', '0:47:03', 89, '第一次。'),
+    V('d0001', '陪你自习 · 第0天', 0, 'night', '0:04:11', 89, '试播。'),
   ];
   demo.fanart = [
     { id: 'fa1', by: '小满', caption: '蜡笔画的雾雾' }, { id: 'fa2', by: '芝士焗饭', caption: '贴纸版' }, { id: 'fa3', by: '阿柚', caption: '水彩' },
@@ -242,7 +242,7 @@
       const era = v ? v.day : 1031;
       if (v && v.replay && v.replay.length) {
         const rep = v.replay.slice().sort((a, b) => a.t - b.t);
-        const base = WW.clock.dayDate(v.day || 1031).getTime() + 21 * 3600000;
+        const base = WW.clock.dayDate(typeof v.day === 'number' ? v.day : 1031).getTime() + 21 * 3600000;
         let k = 0;
         demo._vodOff && demo._vodOff();
         const offT = bus.on('vod:time', ({ t }) => {

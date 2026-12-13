@@ -732,7 +732,6 @@
       pen.still = 1;
       // 身后一声「你怎么松手了呀」
       g.voice('letgo', { behind: true, gain: 3 });
-      G.flames.out('bixian');
       say('……');
       await sleepRaw(2600);
       resolveEnd({ result: 'lose', detail: Object.assign(g.detail, { letGo: true }) });
