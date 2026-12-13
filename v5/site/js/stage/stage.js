@@ -290,17 +290,26 @@ export async function createStage(host, opts = {}) {
       const hr = host.getBoundingClientRect();
       const normX = clamp((wp.x + 1) / 2, 0.15, 0.85);
       const clientX = hr.left + normX * hr.width;
-      const clientY = hr.bottom;
+      const clientY = hr.bottom - 14;
       const payload = { normX, clientX, clientY, worldX: p.worldX };
       window.WW?.bus?.emit?.('stage:hero_pen_offscreen', payload);
-      window.WW?.crossPen?.spawnFromStage?.(payload);
+      if (window.WW?.crossPen?.drop) window.WW.crossPen.drop({ clientX, clientY });
+      else window.WW?.crossPen?.spawnFromStage?.(payload);
     } catch (e) { /* ignore */ }
   });
 
   // ---------- Ib Fourth-Wall Blackout Screen-Crawl & Frame-Brace Walk-Out ----------
+  const deskJolt = { t: -1, amp: 0 };
+  perf.on('desk_bump_jolt', (p) => {
+    deskJolt.t = 0;
+    deskJolt.amp = p?.amp ?? 1;
+    emit('desk_bump_jolt', { amp: deskJolt.amp });
+  });
+
   const ib = {
     on: false,
     mix: 0,
+    dollyK: 0,
     aftermath: false,
     phase: 'idle',
     bezelGripped: false,
@@ -308,7 +317,7 @@ export async function createStage(host, opts = {}) {
     frameOverflow: false,
     offscreen: false,
     gripSide: 'right',
-    gripY: 0.61,
+    gripY: 0.58,
     dom: null,
   };
   function ensureIbDom() {
@@ -371,6 +380,7 @@ export async function createStage(host, opts = {}) {
     ib.on = next;
     if (!next) {
       ib.mix = iopt.instant ? 0 : ib.mix;
+      if (iopt.instant) ib.dollyK = 0;
       ib.aftermath = false;
       ib.phase = 'idle';
       ib.bezelGripped = false;
@@ -511,7 +521,32 @@ export async function createStage(host, opts = {}) {
   }
   function applyCamera() {
     camera.fov = camState.fov; camera.aspect = 16 / 9;
-    camera.position.copy(camState.pos); camera.lookAt(camState.look);
+    const isStreamBase = camState.shot === 'stream' && !dolly.anim;
+    const ibZoom = isStreamBase ? (ib.dollyK || 0) : 0;
+    let joltX = 0, joltY = 0;
+    if (deskJolt.t >= 0 && deskJolt.t < 0.52) {
+      const envJ = Math.exp(-deskJolt.t * 7.8) * deskJolt.amp;
+      joltY = Math.sin(deskJolt.t * 62) * 0.0155 * envJ;
+      joltX = Math.cos(deskJolt.t * 46) * 0.0075 * envJ;
+      if (host) {
+        const pxY = (Math.sin(deskJolt.t * 62) * 4.2 * envJ).toFixed(2);
+        const pxX = (Math.cos(deskJolt.t * 46) * 2.1 * envJ).toFixed(2);
+        host.style.transform = Math.abs(envJ) > 0.02 ? `translate3d(${pxX}px, ${pxY}px, 0)` : '';
+      }
+    } else if (host && host.style.transform) {
+      host.style.transform = '';
+    }
+    const effPos = camState.pos.clone();
+    const effLook = camState.look.clone();
+    if (ibZoom > 1e-4 || Math.abs(joltY) > 1e-6 || Math.abs(joltX) > 1e-6) {
+      effPos.x += joltX;
+      effPos.y += -0.036 * ibZoom + joltY;
+      effPos.z += -0.20 * ibZoom;
+      effLook.x += joltX * 0.7;
+      effLook.y += -0.018 * ibZoom - joltY * 0.65;
+      effLook.z += 0.08 * ibZoom;
+    }
+    camera.position.copy(effPos); camera.lookAt(effLook);
     // keepFaceSize(): a crop-zoom around her head (exact for the drawing too: it is the same projection, cropped)
     const Z = camState.zoom || 1;
     let offX = frame.ox - camState.panX * frame.vw, offY = frame.oy;
@@ -523,7 +558,7 @@ export async function createStage(host, opts = {}) {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     // room layer follows the camera: for any camera other than the stream one, the drawing is re-projected as the
     // plane it mostly is (the back wall; the desk for the paper shot) with a CSS homography
-    const moved = camState.pos.distanceToSquared(streamCam.position) > 1e-8 || camState.look.distanceToSquared(new V3(...cfg.camera.look)) > 1e-8 || Math.abs(camState.fov - cfg.camera.fov) > 1e-6;
+    const moved = camera.position.distanceToSquared(streamCam.position) > 1e-8 || effLook.distanceToSquared(new V3(...cfg.camera.look)) > 1e-8 || Math.abs(camState.fov - cfg.camera.fov) > 1e-6;
     camState.H = null;
     if (!moved) room.style.transform = Z > 1.001 ? `translate(${-offX}px, ${-offY}px) scale(${Z})` : `translate(${-frame.ox}px, ${-frame.oy}px)`;
     else { const H = coverH(planeHomography(camState.plane)); camState.H = H; room.style.transform = H ? cssMatrix(H) : `translate(${-frame.ox}px, ${-frame.oy}px)`; }
@@ -780,11 +815,31 @@ export async function createStage(host, opts = {}) {
       if (Math.abs(tgt - ib.mix) < 0.002) ib.mix = tgt;
       applyLights();
     }
+    const wantIbDolly = (ib.on && (ib.phase === 'crawl_start' || ib.phase === 'crawl_demand' || ib.phase === 'blackout')) ? ib.mix : 0;
+    let camDirty = false;
+    if (Math.abs(wantIbDolly - ib.dollyK) > 0.0008) {
+      ib.dollyK += (wantIbDolly - ib.dollyK) * (1 - Math.exp(-dt / (wantIbDolly > ib.dollyK ? 0.52 : 0.38)));
+      if (Math.abs(wantIbDolly - ib.dollyK) <= 0.0008) ib.dollyK = wantIbDolly;
+      camDirty = true;
+    }
+    if (deskJolt.t >= 0) {
+      deskJolt.t += dt;
+      camDirty = true;
+      if (deskJolt.t >= 0.54) { deskJolt.t = -1; deskJolt.amp = 0; }
+    }
+    if (camDirty && camState.shot === 'stream' && !dolly.anim) applyCamera();
     if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
+    if (deskJolt.t >= 0 && deskJolt.t < 0.45 && rig) {
+      const pEnv = Math.exp(-deskJolt.t * 9.0) * deskJolt.amp;
+      const pShake = Math.sin(deskJolt.t * 64) * 0.0028 * pEnv;
+      if (rig.mug && rig.mugOnDesk) rig.mug.position.x = rig.mugRest.pos.x + pShake;
+      if (rig.phone && rig.phoneState === 'rest') rig.phone.position.z = rig.phoneRest.pos.z - pShake * 0.8;
+    }
     if (ib.bezelGripped && rig) {
       try {
         camera.updateMatrixWorld();
-        const hp = rig.effectorWorld('R', 'palm', new V3()).project(camera);
+        const gripHand = ib.gripSide === 'left' ? 'R' : 'L';
+        const hp = rig.effectorWorld(gripHand, 'palm', new V3()).project(camera);
         ib.gripY = clamp((1 - hp.y) / 2, 0.20, 0.84);
         syncIbDom();
       } catch (e) { /* ignore */ }
@@ -5278,16 +5333,16 @@ vec3 wwBangs(vec3 p) {
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
       syncIbDom();
       if (o.mode !== 'vod') {
-        // Stereo-panned auxiliary footstep & cloth drag pan across right edge during Beat C (2.4..5.0s)
+        // Stereo-panned footsteps behind desk during Beat B (1.2..2.0s) & Beat D walk-out (3.6..5.1s)
         const sgn = iopt.exitSide === 'left' ? -1 : 1;
-        [0, 0.72, 1.44, 2.15].forEach((off, idx) => {
+        [[1.22, 0.16, -3.0], [1.84, 0.34, -2.5], [3.68, 0.52, -2.2], [4.28, 0.74, -4.2], [4.88, 0.94, -6.5]].forEach(([sec, panAbs, g], idx) => {
           setTimeout(() => {
             if (!ib.on) return;
             try {
-              window.WW?.audio?.sfx?.('step_real', { pan: clamp((0.28 + idx * 0.24) * sgn, -1, 1), gain: -2 - idx * 2.2 });
-              if (idx === 1) window.WW?.audio?.sfx?.('cloth_linen_rustle', { pan: 0.65 * sgn, gain: -3 });
+              window.WW?.audio?.sfx?.('step_real', { pan: clamp(panAbs * sgn, -1, 1), gain: g });
+              if (idx === 2) window.WW?.audio?.sfx?.('cloth_linen_rustle', { pan: 0.65 * sgn, gain: -3 });
             } catch (e) { /* ignore */ }
-          }, Math.round((2.48 + off) * 1000));
+          }, Math.round(sec * 1000));
         });
       }
       return perf.play('ib_spot_escape_brace_frame_exit', { now: true, force: true, allowFromOffscreen: true, ...iopt });

@@ -1459,7 +1459,7 @@ export class Rig {
     // (twist stays free); the arm then moves so the pen tip / palm still lands where it should.
     const WRIST_MAX = 38 * Math.PI / 180; // strict 38 deg wristSwing guard
     const wmax = (h.grip === 'pen' && h.eff === 'pen') ? 0.42 : (h.eff === 'palm' && (h.grip === 'flat' || h.grip === 'rest')) ? 0.55 : WRIST_MAX;
-    qT = this._limitWrist(lower, qT, Math.min(wmax, WRIST_MAX));
+    qT = this._limitWrist(lower, qT, Math.min(wmax, WRIST_MAX), side);
     const eff = this._effLocal(side, h.eff, new V3()).applyQuaternion(qT);
     // writing: the fingers make the strokes, the hand glides. The hand follows a smoothed tip (at most 7 mm behind);
     // _updateProps slides the pen in the grip so the tip still lands exactly on the stroke.
@@ -1482,16 +1482,22 @@ export class Rig {
     this._fingers(side, h, dt, H.finger);
   }
 
-  _limitWrist(lower, qT, max) {
+  _limitWrist(lower, qT, max, side = 'R') {
+    const sgn = side === 'L' ? 1 : -1;
     const Ql = lower.getWorldQuaternion(new Q());
-    const rel = Ql.clone().invert().multiply(qT);
-    const tw = new Q(rel.x, 0, 0, rel.w); if (tw.lengthSq() < 1e-9) tw.set(0, 0, 0, 1); tw.normalize();
+    const rel = Ql.clone().invert().multiply(qT).normalize();
+    const tw = new Q(rel.x, 0, 0, rel.w);
+    if (tw.lengthSq() < 1e-9) tw.set(0, 0, 0, 1); else tw.normalize();
+    if (tw.w < 0) tw.set(-tw.x, 0, 0, -tw.w);
     const sw = rel.clone().multiply(tw.clone().invert());
     if (sw.w < 0) sw.set(-sw.x, -sw.y, -sw.z, -sw.w);
+    sw.normalize();
     const ang = 2 * Math.acos(clamp(sw.w, 0, 1));
-    if (ang <= max) return qT;
-    const lim = new Q().slerpQuaternions(new Q(), sw, max / ang);
-    return Ql.multiply(lim).multiply(tw);
+    const swLim = ang <= max ? sw : new Q().slerpQuaternions(new Q(), sw, max / ang);
+    const twistRad = 2 * Math.atan2(clamp(tw.x * sgn, -1, 1), tw.w);
+    const clampedTwist = clamp(twistRad, -0.82, 0.82);
+    const twLim = new Q().setFromAxisAngle(new V3(sgn, 0, 0), clampedTwist);
+    return Ql.multiply(swLim).multiply(twLim).normalize();
   }
 
   _dampQuat(prev, next, maxRad) {
@@ -1542,6 +1548,36 @@ export class Rig {
       n.normalize();
     }
     if (st) st.prevN = n.clone();
+
+    // Couple up to ±0.38 rad (~22 deg) of target palm twist smoothly into humerus internal/external rotation
+    // before solving Qu/Ql so forearm/wrist roll never candy-wrappers the T-shirt sleeve
+    {
+      const u0 = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
+      const E0 = S.clone().add(u0.clone().multiplyScalar(a));
+      const W0 = S.clone().add(dir.clone().multiplyScalar(d));
+      const l0 = W0.sub(E0);
+      if (l0.lengthSq() > 1e-8) {
+        l0.normalize();
+        let b0 = l0.clone().sub(u0.clone().multiplyScalar(l0.dot(u0)));
+        if (b0.lengthSq() < 1e-6) b0 = n.clone().negate();
+        b0.normalize();
+        const ex0 = u0.clone().multiplyScalar(sgn);
+        const ey0 = new V3().crossVectors(b0, ex0).normalize();
+        const lx0 = l0.clone().multiplyScalar(sgn);
+        const lz0 = new V3().crossVectors(lx0, ey0).normalize();
+        const ly0 = new V3().crossVectors(lz0, lx0);
+        const Ql0 = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lx0, ly0, lz0));
+        const rel0 = Ql0.invert().multiply(qHand).normalize();
+        const twInit = new Q(rel0.x, 0, 0, rel0.w);
+        if (twInit.lengthSq() > 1e-9) {
+          twInit.normalize();
+          if (twInit.w < 0) twInit.set(-twInit.x, 0, 0, -twInit.w);
+          const rawTwist = 2 * Math.atan2(clamp(twInit.x * sgn, -1, 1), twInit.w);
+          const coupleRad = clamp(0.38 * Math.tanh(rawTwist * 0.65), -0.38, 0.38);
+          n.applyAxisAngle(dir, coupleRad).normalize();
+        }
+      }
+    }
 
     let uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
     if (!this.ibWalkout) {
@@ -1630,11 +1666,19 @@ export class Rig {
         QlTarget = QlTarget.clone().premultiply(new Q().setFromUnitVectors(lTarget, lFixed));
       }
     }
-    const rawLoLocal = QuSolved.clone().invert().multiply(QlTarget);
+    // Pure 1-DOF elbow hinge: strip any axial X-twist on lowerArm so J_Roll_LowerArm takes zero forearm twist
+    const stripElbowXTwist = (qLo) => {
+      const qn = qLo.clone().normalize();
+      const twLo = new Q(qn.x, 0, 0, qn.w);
+      if (twLo.lengthSq() < 1e-9) return qn;
+      twLo.normalize();
+      return qn.multiply(twLo.invert()).normalize();
+    };
+    const rawLoLocal = stripElbowXTwist(QuSolved.clone().invert().multiply(QlTarget));
     const dLo = this._dampQuat(st?.prevQ?.lower, rawLoLocal, MAX_RAD_PER_FRAME);
-    lower.quaternion.copy(dLo.q);
-    let QlSolved = QuSolved.clone().multiply(dLo.q);
-    // Guarantee post-damping elbowFlex <= maxFlexRad
+    lower.quaternion.copy(stripElbowXTwist(dLo.q));
+    let QlSolved = QuSolved.clone().multiply(lower.quaternion);
+    // Guarantee post-damping elbowFlex <= maxFlexRad while keeping 0 axial X-twist on lowerArm
     {
       const lSol = new V3(sgn, 0, 0).applyQuaternion(QlSolved).normalize();
       const cf2 = clamp(uActual.dot(lSol), -1, 1);
@@ -1644,20 +1688,28 @@ export class Rig {
         perp3.normalize();
         const lFixed2 = uActual.clone().multiplyScalar(minCosFlex).add(perp3.multiplyScalar(Math.sqrt(1 - minCosFlex * minCosFlex))).normalize();
         QlSolved.premultiply(new Q().setFromUnitVectors(lSol, lFixed2));
-        lower.quaternion.copy(QuSolved.clone().invert().multiply(QlSolved));
+        lower.quaternion.copy(stripElbowXTwist(QuSolved.clone().invert().multiply(QlSolved)));
+        QlSolved = QuSolved.clone().multiply(lower.quaternion);
       }
     }
 
-    // Strict post-IK & post-damping wristSwing <= 37.6 deg guard on hand local quaternion
+    // Strict post-IK & post-damping wristSwing <= 37.6 deg AND axial X-twist <= 0.82 rad (±47 deg) guard
     const WRIST_MAX = 37.6 * Math.PI / 180;
+    const WRIST_TWIST_MAX = 0.82;
     const clampLocalWrist = (relQ) => {
-      const tw0 = new Q(relQ.x, 0, 0, relQ.w); if (tw0.lengthSq() < 1e-9) tw0.set(0, 0, 0, 1); tw0.normalize();
-      const sw0 = relQ.clone().multiply(tw0.clone().invert());
+      const qn = relQ.clone().normalize();
+      const tw0 = new Q(qn.x, 0, 0, qn.w);
+      if (tw0.lengthSq() < 1e-9) tw0.set(0, 0, 0, 1); else tw0.normalize();
+      if (tw0.w < 0) tw0.set(-tw0.x, 0, 0, -tw0.w);
+      const sw0 = qn.clone().multiply(tw0.clone().invert());
       if (sw0.w < 0) sw0.set(-sw0.x, -sw0.y, -sw0.z, -sw0.w);
+      sw0.normalize();
       const ang0 = 2 * Math.acos(clamp(sw0.w, 0, 1));
-      if (ang0 <= WRIST_MAX) return relQ;
-      const lim0 = new Q().slerpQuaternions(new Q(), sw0, WRIST_MAX / ang0);
-      return lim0.multiply(tw0).normalize();
+      const swClamped = ang0 <= WRIST_MAX ? sw0 : new Q().slerpQuaternions(new Q(), sw0, WRIST_MAX / ang0);
+      const twistRad = 2 * Math.atan2(clamp(tw0.x * sgn, -1, 1), tw0.w);
+      const clampedTwist = clamp(twistRad, -WRIST_TWIST_MAX, WRIST_TWIST_MAX);
+      const twClamped = new Q().setFromAxisAngle(new V3(sgn, 0, 0), clampedTwist);
+      return swClamped.multiply(twClamped).normalize();
     };
     const rawHaLocal = clampLocalWrist(QlSolved.clone().invert().multiply(qHand));
     const dHa = this._dampQuat(st?.prevQ?.hand, rawHaLocal, MAX_RAD_PER_FRAME);
@@ -1678,15 +1730,20 @@ export class Rig {
     const abdRefM = Math.max(0.24, -uSolvedX.y, Math.hypot(Math.min(0, uSolvedX.y), Math.max(0, uSolvedX.z)));
     const abdDeg = Math.atan2(Math.max(0, uSolvedX.x * sgn), abdRefM) * 180 / Math.PI;
     const qHSolved = QlSolved.clone().multiply(hand.quaternion);
-    const relW = QlSolved.clone().invert().multiply(qHSolved);
-    const twW = new Q(relW.x, 0, 0, relW.w); if (twW.lengthSq() < 1e-9) twW.set(0, 0, 0, 1); twW.normalize();
-    const swW = relW.clone().multiply(twW.invert()); if (swW.w < 0) swW.set(-swW.x, -swW.y, -swW.z, -swW.w);
+    const relW = QlSolved.clone().invert().multiply(qHSolved).normalize();
+    const twW = new Q(relW.x, 0, 0, relW.w);
+    if (twW.lengthSq() < 1e-9) twW.set(0, 0, 0, 1); else twW.normalize();
+    if (twW.w < 0) twW.set(-twW.x, 0, 0, -twW.w);
+    const twistDeg = (2 * Math.atan2(clamp(twW.x * sgn, -1, 1), twW.w)) * 180 / Math.PI;
+    const swW = relW.clone().multiply(twW.clone().invert());
+    if (swW.w < 0) swW.set(-swW.x, -swW.y, -swW.z, -swW.w);
     const swingDeg = 2 * Math.acos(clamp(swW.w, 0, 1)) * 180 / Math.PI;
     const maxStepRad = Math.max(dUp.step, dLo.step, dHa.step);
     this._metrics = this._metrics || {};
     this._metrics[side] = {
       elbowFlexDeg: +flexDeg.toFixed(2),
       wristSwingDeg: +swingDeg.toFixed(2),
+      wristTwistDeg: +twistDeg.toFixed(2),
       abductionDeg: +abdDeg.toFixed(2),
       maxStepRad: +maxStepRad.toFixed(4),
       nearFace,

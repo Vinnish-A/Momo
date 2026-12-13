@@ -9,44 +9,46 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   const PEN_SVG = [
-    '<svg class="cp-svg" viewBox="0 0 220 32" width="220" height="32" aria-hidden="true">',
+    '<svg class="cp-svg" viewBox="0 0 340 52" width="340" height="52" aria-hidden="true">',
     '  <defs>',
     '    <linearGradient id="cpBarrel" x1="0" y1="0" x2="0" y2="1">',
-    '      <stop offset="0%" stop-color="#f7dc6f" stop-opacity="0.88"/>',
-    '      <stop offset="32%" stop-color="#e5b935" stop-opacity="0.78"/>',
-    '      <stop offset="72%" stop-color="#c4931d" stop-opacity="0.84"/>',
-    '      <stop offset="100%" stop-color="#8f6710" stop-opacity="0.92"/>',
+    '      <stop offset="0%" stop-color="#fae17a" stop-opacity="0.90"/>',
+    '      <stop offset="28%" stop-color="#eab938" stop-opacity="0.80"/>',
+    '      <stop offset="68%" stop-color="#c69118" stop-opacity="0.86"/>',
+    '      <stop offset="100%" stop-color="#8b620c" stop-opacity="0.95"/>',
     '    </linearGradient>',
     '    <linearGradient id="cpBrass" x1="0" y1="0" x2="1" y2="1">',
-    '      <stop offset="0%" stop-color="#e3c978"/>',
-    '      <stop offset="55%" stop-color="#b5913b"/>',
-    '      <stop offset="100%" stop-color="#785d1e"/>',
+    '      <stop offset="0%" stop-color="#ecd282"/>',
+    '      <stop offset="52%" stop-color="#b89238"/>',
+    '      <stop offset="100%" stop-color="#745818"/>',
     '    </linearGradient>',
     '    <linearGradient id="cpClip" x1="0" y1="0" x2="0" y2="1">',
-    '      <stop offset="0%" stop-color="#e6dec6"/>',
-    '      <stop offset="50%" stop-color="#afa382"/>',
-    '      <stop offset="100%" stop-color="#6e654e"/>',
+    '      <stop offset="0%" stop-color="#eee6cf"/>',
+    '      <stop offset="50%" stop-color="#b4a785"/>',
+    '      <stop offset="100%" stop-color="#6b6149"/>',
     '    </linearGradient>',
     '  </defs>',
     '  <!-- Aged ivory tail plug -->',
-    '  <rect x="8" y="10.5" width="16" height="11" rx="2.5" fill="#d9c487" stroke="#6c5622" stroke-width="0.9"/>',
-    '  <!-- Internal dark-ink refill tube (half-spent 1990s ink column) -->',
-    '  <rect x="24" y="14.2" width="154" height="3.6" rx="1.2" fill="#efe4be" opacity="0.65"/>',
-    '  <rect x="66" y="14.4" width="112" height="3.2" rx="1" fill="#241a12" opacity="0.92"/>',
-    '  <!-- Translucent amber-yellow hexagonal outer barrel -->',
-    '  <polygon points="22,9.2 178,9.6 183,11.2 183,20.8 178,22.4 22,22.8" fill="url(#cpBarrel)" stroke="#6a4e11" stroke-width="1"/>',
-    '  <!-- Hexagonal facet edge lines & specular highlight -->',
-    '  <line x1="24" y1="13" x2="177" y2="13" stroke="rgba(255,250,220,0.68)" stroke-width="1.3"/>',
-    '  <line x1="24" y1="19.2" x2="177" y2="19.2" stroke="rgba(92,62,10,0.38)" stroke-width="0.9"/>',
-    '  <!-- Subtle 1990s worn gold foil print remnants -->',
-    '  <text x="86" y="17.5" fill="rgba(110,74,14,0.46)" font-size="5.2" font-family="monospace" letter-spacing="1.4">0.7 · 94</text>',
-    '  <!-- Worn metal pocket clip -->',
-    '  <path d="M30,9.2 L30,5.6 Q31,4.2 34,4.2 L86,4.8 Q90,5.0 91,7.4 L87,8.4 L34,7.3 L34,9.2 Z" fill="url(#cpClip)" stroke="#574e39" stroke-width="0.75"/>',
-    '  <!-- Worn brass nose cone & ballpoint tip -->',
-    '  <polygon points="183,11.2 204,14.6 204,17.4 183,20.8" fill="url(#cpBrass)" stroke="#5f4716" stroke-width="0.9"/>',
-    '  <line x1="186" y1="12.2" x2="186" y2="19.8" stroke="#6f551d" stroke-width="0.8"/>',
-    '  <path d="M204,14.9 L211,15.6 Q212.5,16 211,16.4 L204,17.1 Z" fill="#4f483b"/>',
-    '  <circle cx="211.6" cy="16" r="0.95" fill="#1e1b18"/>',
+    '  <rect x="10" y="17" width="24" height="18" rx="4" fill="#dcc789" stroke="#69531f" stroke-width="1.2"/>',
+    '  <line x1="17" y1="18.2" x2="17" y2="33.8" stroke="rgba(105,83,31,0.38)" stroke-width="1"/>',
+    '  <!-- Internal clear refill tube & half-spent dark ink column -->',
+    '  <rect x="34" y="22.8" width="244" height="6.4" rx="2" fill="#f3e8c4" opacity="0.68"/>',
+    '  <rect x="102" y="23.4" width="176" height="5.2" rx="1.6" fill="#211710" opacity="0.94"/>',
+    '  <rect x="98" y="23.6" width="5" height="4.8" rx="1" fill="#4b351e" opacity="0.78"/>',
+    '  <!-- Large foreground 22px-thick translucent-amber hexagonal barrel -->',
+    '  <polygon points="31,15.0 275,15.4 283,18.0 283,34.0 275,36.6 31,37.0" fill="url(#cpBarrel)" stroke="#664a0f" stroke-width="1.35"/>',
+    '  <!-- Hexagonal facet ridges & crisp foreground specular highlight -->',
+    '  <line x1="34" y1="20.6" x2="274" y2="20.6" stroke="rgba(255,251,226,0.74)" stroke-width="1.9"/>',
+    '  <line x1="34" y1="31.4" x2="274" y2="31.4" stroke="rgba(88,58,8,0.44)" stroke-width="1.3"/>',
+    '  <!-- Worn 1990s gold-foil barrel stamp -->',
+    '  <text x="132" y="28.4" fill="rgba(104,68,10,0.52)" font-size="8.2" font-family="monospace" font-weight="600" letter-spacing="2.2">0.7 · 1994</text>',
+    '  <!-- Vintage stamped metal pocket clip -->',
+    '  <path d="M44,15.0 L44,8.6 Q45.5,6.2 50,6.2 L134,7.2 Q140,7.5 142,11.2 L136,12.8 L50,11.0 L50,15.0 Z" fill="url(#cpClip)" stroke="#554c36" stroke-width="1.05"/>',
+    '  <!-- Machined brass nose cone & tungsten ballpoint tip -->',
+    '  <polygon points="283,18.0 316,23.5 316,28.5 283,34.0" fill="url(#cpBrass)" stroke="#5c4414" stroke-width="1.2"/>',
+    '  <line x1="288" y1="19.4" x2="288" y2="32.6" stroke="#6c511a" stroke-width="1.1"/>',
+    '  <path d="M316,24.0 L327,25.2 Q329.4,26.0 327,26.8 L316,28.0 Z" fill="#4c4538"/>',
+    '  <circle cx="328.4" cy="26.0" r="1.5" fill="#1b1815"/>',
     '</svg>',
   ].join('\n');
 
@@ -103,19 +105,30 @@
     return node;
   }
 
-  function restY() {
-    const chatInp = doc.querySelector('.chat-input');
-    const cr = chatInp ? chatInp.getBoundingClientRect() : null;
-    const h = root.innerHeight || 720;
-    if (cr && cr.top > h * 0.65 && cr.width > 0) {
-      return Math.min(h - 36, Math.max(h - 92, cr.top - 22));
+  function playerColumnBounds() {
+    const w = root.innerWidth || 1280;
+    const pl = doc.getElementById('player') || doc.getElementById('stage-host');
+    const pr = pl ? pl.getBoundingClientRect() : null;
+    if (pr && pr.width > 120) {
+      const minX = 180;
+      const maxX = Math.max(minX + 36, Math.min(w - 175, pr.right - 140));
+      return { pr, minX, maxX };
     }
-    return h - 44;
+    return {
+      pr: { left: 160, right: Math.round(w * 0.72), width: Math.round(w * 0.56), bottom: Math.round((root.innerHeight || 720) * 0.68) },
+      minX: 180,
+      maxX: Math.max(220, Math.round(w * 0.72) - 140),
+    };
+  }
+
+  function restY() {
+    const h = root.innerHeight || 720;
+    return h - 26;
   }
 
   function applyTransform() {
     if (!st.el) return;
-    st.el.style.transform = `translate3d(${(st.x - 110).toFixed(1)}px, ${(st.y - 16).toFixed(1)}px, 0) rotate(${st.rot.toFixed(2)}deg)`;
+    st.el.style.transform = `translate3d(${(st.x - 170).toFixed(1)}px, ${(st.y - 26).toFixed(1)}px, 0) rotate(${st.rot.toFixed(2)}deg)`;
   }
 
   function stopPhysics() {
@@ -130,22 +143,22 @@
       let rem = Math.min(0.45, Math.max(0.001, (now - last) / 1000));
       last = now;
       const floorY = restY();
-      const w = root.innerWidth || 1280;
+      const col = playerColumnBounds();
       while (rem > 0) {
         const dt = Math.min(0.016, rem);
         rem -= dt;
-        st.vy += 1850 * dt;
+        st.vy += 1960 * dt;
         st.x += st.vx * dt;
         st.y += st.vy * dt;
         st.rot += st.vrot * dt;
-        st.x = clamp(st.x, 120, Math.max(140, w - 120));
+        st.x = clamp(st.x, col.minX, col.maxX);
         if (st.y >= floorY) {
           st.y = floorY;
-          if (Math.abs(st.vy) > 95 && bounces < 2) {
+          if (Math.abs(st.vy) > 85 && bounces < 2) {
             bounces++;
-            st.vy = -st.vy * (bounces === 1 ? 0.34 : 0.18);
+            st.vy = -Math.max(Math.abs(st.vy), 290) * (bounces === 1 ? 0.36 : 0.19);
             st.vx *= 0.68;
-            st.vrot = (Math.random() - 0.5) * 42;
+            st.vrot = (Math.random() - 0.5) * 38;
           } else {
             st.vy = 0;
             st.vx *= Math.pow(0.04, dt);
@@ -337,8 +350,8 @@
       if (!st.dragging) return;
       e.preventDefault();
       const w = root.innerWidth || 1280, h = root.innerHeight || 720;
-      const nx = clamp(e.clientX - st.dragOffX, 40, w - 40);
-      const ny = clamp(e.clientY - st.dragOffY, 24, h - 16);
+      const nx = clamp(e.clientX - st.dragOffX, 60, w - 60);
+      const ny = clamp(e.clientY - st.dragOffY, 26, h - 18);
       const dx = nx - st.x;
       st.x = nx;
       st.y = ny;
@@ -404,22 +417,24 @@
       st.signalSent = !!sent;
       return st.signalSent;
     },
-    spawn(opts = {}) {
+    drop(opts = {}) {
       ensureDom();
       if (opts.mode) st.mode = opts.mode;
       if (opts.allowPortal != null) st.allowPortal = !!opts.allowPortal;
       if ('onCatch' in opts) st.onCatch = opts.onCatch;
       if ('onPortalArmed' in opts) st.onPortalArmed = opts.onPortalArmed;
 
-      const pl = doc.getElementById('stage-host') || doc.getElementById('player');
-      const pr = pl ? pl.getBoundingClientRect() : { left: 240, width: 720, bottom: Math.round((root.innerHeight || 720) * 0.68) };
-      const w = root.innerWidth || 1280;
-      st.x = clamp(opts.clientX != null ? opts.clientX : (pr.left + pr.width * 0.56), 130, Math.max(150, w - 130));
-      st.y = clamp(opts.clientY != null ? opts.clientY : pr.bottom, 60, restY());
-      st.vx = (Math.random() - 0.35) * 85;
-      st.vy = 110;
-      st.rot = -11;
-      st.vrot = 26;
+      const col = playerColumnBounds();
+      const pr = col.pr;
+      const floorY = restY();
+      const lipY = Math.round((pr.bottom || floorY * 0.68) - 14);
+      st.x = clamp(opts.clientX != null ? opts.clientX : (pr.left + pr.width * 0.54), col.minX, col.maxX);
+      const startY = opts.clientY != null ? Math.min(opts.clientY, lipY) : lipY;
+      st.y = clamp(startY, 48, Math.max(56, floorY - 32));
+      st.vx = (Math.random() - 0.35) * 82;
+      st.vy = 165;
+      st.rot = -10;
+      st.vrot = 28;
       st.active = true;
       st.dragging = false;
       st.el.hidden = false;
@@ -429,8 +444,11 @@
       emit('crosspen:spawned', { mode: st.mode, x: st.x, y: st.y });
       return api;
     },
+    spawn(opts = {}) {
+      return api.drop(opts);
+    },
     spawnFromStage(payload = {}) {
-      return api.spawn({ clientX: payload.clientX, clientY: payload.clientY });
+      return api.drop({ clientX: payload.clientX, clientY: payload.clientY });
     },
     hide() {
       hidePenOnly();

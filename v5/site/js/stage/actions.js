@@ -132,7 +132,7 @@ const T = [
   ['window_linger', 'director', 5.4, 0, 'dir', '看完窗外头转回来了，眼睛却还留在窗户那边', {}],
   ['tuck_hidden', 'director', 6.5, 0, 'dir', '把头发别到背对镜头那边的耳后，手在脑后停了太久', { hands: 'L' }],
   // ---- v5 5-act storyline clips (pen holder, cross-screen pen, Act 2 snap, Act 3 2-tier desk tap, Act 5 reconnect & Day 1031)
-  ['act1_return_knock_holder_spill', 'director', 3.4, 0, 'dir', '收回左手时不小心碰翻笔筒，黄圆珠笔滚出画面底边', { interruptible: false, hands: 'both' }],
+  ['act1_return_knock_holder_spill', 'director', 3.4, 0, 'dir', '大笑后拉椅坐回桌前，膝盖不小心磕震书桌震倒笔筒，黄圆珠笔滚落屏幕下缘', { interruptible: false, hands: 'both' }],
   ['hold_hands_out_wait_and_catch', 'director', 13, 0, 'dir', '身体微微前倾，双手在画面下沿捧出弧度等你把笔递回来', { interruptible: true, hands: 'both' }],
   ['upright_holder_pick_one_by_one', 'director', 9.6, 0, 'dir', '接住旧圆珠笔扶正笔筒，再把散在桌上的四支笔一支一支捡回笔筒', { interruptible: false, aka: ['catch_and_upright_pick_one_by_one'], hands: 'both' }],
   ['uncaught_pen_fade_to_blackout', 'director', 2.6, 0, 'dir', '没人帮她捡笔，脸上的笑一点点淡到零，收回手', { interruptible: false, hands: 'both' }],
@@ -1518,51 +1518,82 @@ function animateSpill(ph, u, dropHeroOffscreen = true) {
 def('act1_return_knock_holder_spill', { pen: 'any', dur: () => 3.4, run(c) {
   const P = c.P, L = P.L, R = P.R, t = c.t, top = c.cfg.desk.top, ph = c.rig.penHolder;
   c.perf.smileScriptedUntil = c.perf.time + 1.0;
+  P.penHeld = 0;
+  c.perf.penInHand = false;
   if (t < 0.04 && ph) { ph.heroOffscreen = false; ph.offscreenFired = false; }
-  const rRest = c.nbPt(-0.08, -0.02, 0.015);
-  handPen(R, rRest); P.penHeld = c.perf.penInHand ? 1 : 0;
 
-  const bumpPt = new V3(0.265, top + 0.062, 0.485);
-  const prePt = new V3(0.19, top + 0.145, 0.37);
-  const reachLate = new V3(0.155, top + 0.028, 0.675);
-  const recoilPt = new V3(0.135, top + 0.038, 0.585);
+  // 0.0..0.95s: Finishing lighthearted belly-laugh chuckle, pulling chair back in & dropping into seat
+  const sitK = c.w(0.0, 0.92, ease.io);
+  const bumpImpulse = t >= 0.72 && t < 1.12 ? Math.exp(-(t - 0.72) * 9.5) * Math.sin((t - 0.72) * 34) : 0;
+  const chuckle = t < 0.78 ? Math.max(0, Math.sin(t * TAU * 4.4)) * (1 - t / 0.78) : 0;
 
-  if (t < 0.52) {
-    const k = c.w(0, 0.52, ease.io);
-    handFlat(L, prePt.clone().lerp(bumpPt, k), 'L');
+  P.hip.set(
+    mix(-0.13, 0, sitK),
+    mix(0.15, 0, ease.out2(sitK)) - 0.016 * Math.max(0, bumpImpulse),
+    mix(-0.12, 0, sitK) + 0.010 * Math.max(0, bumpImpulse)
+  );
+  c.emit(0.06, 'chair', { kind: 'lean_in' });
+
+  // Hands stay completely away from the pen holder (x=0.30, z=0.49): resting near lap / chair / inner notebook margin
+  const lapR = new V3(-0.11, top - 0.015, 0.20);
+  const restR = new V3(-0.095, top + 0.016, 0.33);
+  const lapL = new V3(0.085, top - 0.018, 0.19);
+  const pageLeftL = new V3(0.095, top + 0.016, 0.34);
+  const watchEdgeL = new V3(0.092, top + 0.032, 0.48);
+
+  handFlat(R, lapR.clone().lerp(restR, sitK), 'R');
+  R.grip = 'relaxed'; R.hl = 0.065;
+
+  if (t < 0.76) {
+    handFlat(L, lapL.clone().lerp(pageLeftL, sitK), 'L');
     L.grip = 'relaxed';
-    P.gaze.copy(c.nbPt(-0.03, -0.03, 0));
-  } else if (t < 0.86) {
-    const k = c.w(0.52, 0.86, ease.out2);
-    handFlat(L, bumpPt.clone().lerp(new V3(0.22, top + 0.085, 0.52), k), 'L');
+    P.lean.set(-0.08 * (1 - sitK) + 0.04 * sitK, -0.05 * (1 - sitK), 0.02 * chuckle);
+    P.shL.x += 0.032 * chuckle; P.shR.x += 0.032 * chuckle;
+    P.head.x += -0.04 * (1 - sitK) + 0.025 * chuckle;
+    P.expr.happy = mix(0.42, 0.28, sitK);
+    P.gaze.copy(c.nbPt(-0.02, -0.02, 0.02));
+    P.headFollow = 0.68;
+  } else if (t < 1.38) {
+    // At t=0.76s her thigh/knee bumps the desk from underneath -> desk shudders -> pen holder wobbles & tips!
+    const k = c.w(0.76, 1.32, ease.out2);
+    const startle = c.env4(0.76, 0.85, 1.10, 1.38);
+    handFlat(L, pageLeftL.clone().lerp(new V3(0.098, top + 0.036, 0.38), k), 'L');
     L.grip = 'loose';
-    P.expr.surprised = 0.26 * k;
-    P.shL.x += 0.06 * k;
-    P.gaze.set(0.27, top + 0.04, 0.53);
-  } else if (t < 1.55) {
-    const k = c.w(0.86, 1.42, ease.reach);
-    handFlat(L, new V3(0.22, top + 0.085, 0.52).lerp(reachLate, k), 'L');
-    L.grip = 'cup';
-    P.lean.x += 0.11 * k; P.lean.y += 0.06 * k;
-    P.expr.surprised = 0.24;
-    P.gaze.set(mix(0.25, 0.15, k), top, mix(0.55, 0.75, k));
-    P.headFollow = 0.82;
+    P.lean.set(0.04 + 0.04 * k, -0.04 * k, -0.018 * startle);
+    P.shL.x += 0.048 * startle; P.shR.x += 0.042 * startle;
+    P.expr.happy = 0.24 * (1 - startle);
+    P.expr.surprised = 0.28 * startle;
+    P.gaze.set(mix(0.06, 0.28, c.w(0.78, 0.96, ease.out2)), top + 0.05, 0.49);
+    P.headFollow = 0.84;
   } else {
-    const k = c.w(1.55, 3.4, ease.io);
-    handCup(L, reachLate.clone().lerp(recoilPt, Math.min(1, k * 1.4)), 'L');
-    P.lean.x += 0.11 + 0.06 * k;
-    P.expr.surprised = 0.22 * (1 - Math.min(1, k * 1.6));
-    P.expr.happy = 0.22 * k;
-    P.gaze.set(0.10, top - 0.09, 0.84);
-    P.headFollow = 0.85;
+    // Watches the yellow pen roll off the front edge & peers over the desk toward the screen bottom edge
+    const k = c.w(1.38, 2.55, ease.io);
+    handCup(L, new V3(0.098, top + 0.036, 0.38).lerp(watchEdgeL, k), 'L');
+    L.grip = k > 0.5 ? 'relaxed' : 'loose';
+    P.lean.set(0.08 + 0.07 * k, -0.04 * (1 - k), 0);
+    P.expr.surprised = 0.22 * (1 - Math.min(1, k * 1.4));
+    P.expr.happy = 0.20 * k;
+    P.gaze.set(mix(0.24, 0.08, k), mix(top + 0.02, top - 0.11, k), mix(0.54, 0.86, k));
+    P.headFollow = 0.86;
   }
-  L.hl = 0.045;
+  L.hl = 0.055;
 
-  if (t >= 0.52 && ph) {
-    c.emit(0.52, 'foley', { sfx: 'pen_holder_tip' });
-    c.emit(0.68, 'foley', { sfx: 'pen_roll_desk' });
-    const u = clamp((t - 0.52) / 1.05, 0, 1);
-    animateSpill(ph, u, true);
+  // Trigger accidental knee-under-desk thud & damped desk/prop vibration shudder at t = 0.76s
+  c.at(0.76, () => c.perf.emit('desk_bump_jolt', { amp: 1.45 }));
+  c.emit(0.765, 'foley', { sfx: 'finger_desk_tap', opts: { gain: 2 } });
+
+  if (t >= 0.76 && ph) {
+    if (t < 0.90) {
+      // Desk vibration makes the pen holder wobble twice before tipping over!
+      const wPh = (t - 0.76) / 0.14;
+      const wobbleTilt = Math.sin(wPh * Math.PI * 2.5) * 0.22 * (0.45 + 0.55 * wPh);
+      ph.setCupPose(ph.cfg.x, ph.cfg.z, wobbleTilt, -0.35);
+    } else {
+      c.emit(0.90, 'foley', { sfx: 'pen_holder_tip' });
+      c.emit(1.04, 'foley', { sfx: 'pen_roll_desk' });
+      const u = clamp((t - 0.90) / 1.02, 0, 1);
+      animateSpill(ph, u, true);
+    }
   }
 } });
 
@@ -1600,134 +1631,202 @@ def('upright_holder_pick_one_by_one', { pen: 'free', dur: () => 9.6, run(c) {
   if (!ph) return;
   const hero = ph.hero;
   const cupX = ph.cfg.x, cupZ = ph.cfg.z;
-  const rimAbove = new V3(cupX, 1.178, cupZ);
+  // C^2 quintic smootherstep (zero velocity & zero acceleration at endpoints -> zero robotic jerks!)
+  const s5 = (x) => { const u = clamp(x, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
+  const qBez = (a, ctrl, b, u, out = new V3()) => {
+    const m = 1 - u;
+    return out.set(
+      m * m * a.x + 2 * m * u * ctrl.x + u * u * b.x,
+      m * m * a.y + 2 * m * u * ctrl.y + u * u * b.y,
+      m * m * a.z + 2 * m * u * ctrl.z + u * u * b.z
+    );
+  };
 
   if (t < 0.08) ph.setHeroOffscreen(false);
 
+  // Continuous gaze target function so gaze organically leads her hand by ~0.16s!
+  const gazeAtTime = (gt) => {
+    if (gt < 1.02) return new V3(0.0, 1.06, 0.64);
+    if (gt < 2.26) return new V3(cupX, 1.11, cupZ);
+    if (gt < 7.86) {
+      const segDur = 1.40;
+      const rel = gt - 2.26;
+      const i = clamp(Math.floor(rel / segDur), 0, 3);
+      const lt = rel - i * segDur;
+      const p = ph.pens[i];
+      const dp = new V3(p.scatter.x, top + 0.015, p.scatter.z);
+      const cp = new V3(cupX, 1.13, cupZ);
+      if (lt < 0.56) return cp.lerp(dp, s5(lt / 0.44));
+      return dp.lerp(cp, s5((lt - 0.56) / 0.52));
+    }
+    if (gt < 8.55) return new V3(cupX, 1.13, cupZ);
+    return c.nbPt(-0.02, -0.04, 0);
+  };
+  P.gaze.copy(gazeAtTime(t + 0.16));
+  P.hl.gazeHead = 0.11;
+  P.headFollow = 0.68;
+
+  const breathe = Math.sin(t * 2.15);
+
   if (t < 1.05) {
-    const dropK = clamp(t / 0.16, 0, 1);
-    const cush = t < 0.16 ? 0 : t < 0.34 ? ease.out2((t - 0.16) / 0.18) : 1 - ease.io(clamp((t - 0.34) / 0.38, 0, 1));
-    const dy = -0.018 * cush;
-    const pL = new V3(0.045, 1.058 + dy, 0.640);
-    const pR = new V3(-0.042, 1.054 + dy, 0.636);
-    handCup(L, pL, 'L');
-    handCup(R, pR, 'R');
-    L.hl = 0.035; R.hl = 0.035;
+    // Soft catch cushion & warm appreciative nod
+    const dropK = clamp(t / 0.18, 0, 1);
+    const cush = Math.sin(clamp((t - 0.14) / 0.68, 0, 1) * Math.PI);
+    const dy = -0.016 * cush;
+    handCup(L, new V3(0.045, 1.058 + dy, 0.640), 'L');
+    handCup(R, new V3(-0.042, 1.054 + dy, 0.636), 'R');
+    L.hl = 0.048; R.hl = 0.048;
 
     hero.mode = 'world';
     hero.pos.set(0.002, mix(1.125, 1.064 + dy, ease.in2(dropK)), 0.638);
     ph.deskQuat(0.12, 0.3, hero.quat);
 
-    const nod = t > 0.18 ? Math.sin(clamp((t - 0.18) / 0.58, 0, 1) * Math.PI) : 0;
-    P.lean.x += 0.12;
-    P.hip.z += 0.028 * (1 - c.w(0.65, 1.05));
-    P.head.x += 0.11 * nod;
-    P.expr.happy = 0.33; P.expr.relaxed = 0.15; P.lid = 0.18;
-    P.gaze.set(0.0, 1.06, 0.64);
+    const nod = t > 0.16 ? Math.sin(clamp((t - 0.16) / 0.64, 0, 1) * Math.PI) : 0;
+    P.lean.set(0.11 - 0.015 * cush, 0, 0.015 * nod);
+    P.hip.z += 0.022 * (1 - s5((t - 0.58) / 0.47));
+    P.head.x += 0.095 * nod;
+    P.expr.happy = 0.32; P.expr.relaxed = 0.16; P.lid = 0.16;
     c.emit(0.16, 'foley', { sfx: 'cloth_linen_rustle', opts: { gain: -6 } });
-  } else if (t < 2.25) {
-    const uCup = c.w(1.18, 1.78, ease.io);
-    ph.setCupPose(mix(cupX + 0.026, cupX, uCup), mix(cupZ + 0.014, cupZ, uCup), 1.43 * (1 - uCup), -0.42);
+  } else if (t < 2.26) {
+    // Left hand glides softly to roll pen holder upright while right hand arcs hero pen over the rim
+    const uCup = s5((t - 1.14) / 0.72);
+    const settleBounce = Math.sin(uCup * Math.PI) * 0.03 * (1 - uCup);
+    ph.setCupPose(mix(cupX + 0.024, cupX, uCup), mix(cupZ + 0.012, cupZ, uCup), 1.43 * (1 - uCup) + settleBounce, -0.42);
 
-    const lHold = new V3(cupX + 0.032, top + 0.052, cupZ + 0.018);
-    handFlat(L, new V3(0.045, 1.058, 0.640).lerp(lHold, c.w(1.05, 1.42, ease.reach)), 'L');
-    L.grip = 'pinch'; L.hl = 0.05;
+    const lStart = new V3(0.045, 1.058, 0.640);
+    const lSteady = new V3(cupX + 0.042, top + 0.044 + 0.002 * breathe, cupZ + 0.022);
+    const uL = s5((t - 1.05) / 0.54);
+    const lPos = qBez(lStart, new V3(0.20, top + 0.095, 0.58), lSteady, uL);
+    handFlat(L, lPos, 'L');
+    L.grip = uL > 0.65 ? 'rest' : 'relaxed'; L.hl = 0.062;
 
-    if (t < 1.82) {
-      const k = c.w(1.05, 1.82, ease.io);
-      const p0 = new V3(-0.02, 1.064, 0.636);
-      const p = p0.clone().lerp(rimAbove, k);
-      p.y += Math.sin(Math.PI * k) * 0.035;
-      handPinchVertical(R, p, 'R');
+    const slot = ph.slotWorld(hero, new V3(), new Q());
+    const pStart = new V3(-0.02, 1.064, 0.636);
+    const rimArc = new V3(slot.pos.x - 0.01, 1.205, (0.636 + slot.pos.z) * 0.5);
+    const aboveSlot = new V3(slot.pos.x, 1.174, slot.pos.z);
+
+    if (t < 1.84) {
+      const k = s5((t - 1.05) / 0.79);
+      const p = qBez(pStart, rimArc, aboveSlot, k);
+      handPinchVertical(R, p.clone().add(new V3(-0.006, 0.036, 0.005)), 'R');
       hero.mode = 'world';
-      hero.pos.set(p.x, Math.max(p.y - 0.035, 1.064 + (1.165 - 1.064) * k), p.z);
+      hero.pos.copy(p);
       const qVert = new Q().setFromEuler(new THREE.Euler(hero.slot.rx, 0, hero.slot.rz, 'XYZ'));
       hero.quat.slerpQuaternions(ph.deskQuat(0.12, 0.3, new Q()), qVert, k);
     } else {
-      const k = c.w(1.82, 2.20, ease.io);
-      const slot = ph.slotWorld(hero, new V3(), new Q());
-      const aboveSlot = new V3(slot.pos.x, 1.178, slot.pos.z);
+      const k = s5((t - 1.84) / 0.40);
       hero.mode = k >= 0.98 ? 'in_cup' : 'world';
       hero.pos.lerpVectors(aboveSlot, slot.pos, k);
       hero.quat.copy(slot.quat);
-      handPinchVertical(R, hero.pos.clone().add(new V3(-0.008, 0.048, 0.006)), 'R');
-      c.emit(2.08, 'foley', { sfx: 'pen_insert_cup' });
+      handPinchVertical(R, hero.pos.clone().add(new V3(-0.008, 0.046, 0.006)), 'R');
+      R.grip = k > 0.75 ? 'relaxed' : 'pinch';
+      c.emit(2.06, 'foley', { sfx: 'pen_insert_cup' });
     }
-    R.hl = 0.045;
-    P.lean.x += 0.09; P.lean.y -= 0.06;
+    R.hl = 0.058;
+    const swayK = s5((t - 1.05) / 0.85);
+    P.lean.set(mix(0.11, 0.085, swayK), -0.065 * swayK, -0.038 * swayK);
+    P.shL.y += 0.04 * swayK; P.shR.y += 0.03 * swayK;
     P.expr.happy = 0.22;
-    P.gaze.set(cupX, 1.10, cupZ);
-  } else if (t < 7.85) {
+  } else if (t < 7.86) {
+    // 4 scattered pens picked up one-by-one along continuous C^2 Bezier arcs with organic ±3-5 deg torso/shoulder sway!
     ph.setCupPose(cupX, cupZ, 0, -0.42);
     hero.mode = 'in_cup';
-    handFlat(L, new V3(cupX + 0.044, top + 0.038, cupZ + 0.025), 'L');
-    L.grip = 'rest'; L.hl = 0.06;
 
     const segDur = 1.40;
-    const relT = t - 2.25;
+    const relT = t - 2.26;
     const idx = clamp(Math.floor(relT / segDur), 0, 3);
     const localT = relT - idx * segDur;
     for (let j = 0; j < idx; j++) ph.pens[j].mode = 'in_cup';
+
+    // Left hand gently steadies the upright cup with living breath & subtle sympathetic cushion on each drop
+    const dropPulse = Math.exp(-Math.pow((localT - 1.16) / 0.14, 2));
+    const lSteadyPos = new V3(
+      cupX + 0.044 + 0.002 * Math.cos(t * 1.7),
+      top + 0.040 + 0.0025 * breathe - 0.002 * dropPulse,
+      cupZ + 0.024 + 0.002 * Math.sin(t * 1.5)
+    );
+    handFlat(L, lSteadyPos, 'L');
+    L.grip = 'rest'; L.hl = 0.075;
 
     const pen = ph.pens[idx];
     const deskPos = new V3(pen.scatter.x, top + ph.PEN_R, pen.scatter.z);
     const deskQ = ph.deskQuat(pen.scatter.yaw, 0, new Q());
     const slot = ph.slotWorld(pen, new V3(), new Q());
-    const highSlot = new V3(slot.pos.x, 1.182, slot.pos.z);
-    const prevHand = idx === 0 ? new V3(cupX - 0.01, 1.16, cupZ) : highSlot.clone().add(new V3(-0.01, 0.03, 0.01));
+    const highSlot = new V3(slot.pos.x, 1.184, slot.pos.z);
 
-    if (localT < 0.46) {
-      const k = ease.reach(clamp(localT / 0.46, 0, 1));
-      const hp2 = prevHand.clone().lerp(deskPos.clone().add(new V3(0, 0.014, 0)), k);
-      hp2.y += Math.sin(Math.PI * k) * 0.03;
-      handPinchVertical(R, hp2, 'R');
-      R.grip = k > 0.7 ? 'pinch' : 'relaxed';
-      pen.mode = 'world'; pen.pos.copy(deskPos); pen.quat.copy(deskQ);
-      P.gaze.copy(deskPos);
-    } else if (localT < 0.98) {
-      const k = ease.io(clamp((localT - 0.46) / 0.52, 0, 1));
-      pen.mode = 'world';
-      pen.pos.lerpVectors(deskPos, highSlot, k);
-      pen.pos.y = Math.max(pen.pos.y, mix(deskPos.y, 1.182, ease.out2(k)));
-      pen.quat.slerpQuaternions(deskQ, slot.quat, k);
-      handPinchVertical(R, pen.pos.clone().add(new V3(-0.008, 0.045 * k + 0.012, 0.006)), 'R');
-      P.gaze.copy(pen.pos);
+    let startHand;
+    if (idx === 0) {
+      startHand = new V3(hero.slot.dx + cupX - 0.008, 1.162, hero.slot.dz + cupZ + 0.006);
     } else {
-      const k = ease.io(clamp((localT - 0.98) / 0.34, 0, 1));
-      pen.mode = k >= 0.96 ? 'in_cup' : 'world';
-      pen.pos.lerpVectors(highSlot, slot.pos, k);
-      pen.quat.copy(slot.quat);
-      const releaseLift = localT > 1.30 ? (localT - 1.30) * 0.25 : 0;
-      handPinchVertical(R, pen.pos.clone().add(new V3(-0.008, 0.046 + releaseLift, 0.006)), 'R');
-      R.grip = k > 0.8 ? 'relaxed' : 'pinch';
-      c.emit(2.25 + idx * segDur + 1.18, 'foley', { sfx: 'pen_insert_cup' });
-      P.gaze.set(cupX, 1.11, cupZ);
+      const prevSlot = ph.slotWorld(ph.pens[idx - 1], new V3(), new Q());
+      startHand = prevSlot.pos.clone().add(new V3(-0.008, 0.056, 0.006));
     }
-    R.hl = 0.038;
-    P.lean.x += 0.08; P.lean.y -= 0.05;
-    P.expr.happy = 0.16;
-    P.headFollow = 0.72;
+
+    // Smooth torso & shoulder weight sway toward each scattered pen and back to the cup (±3..5 deg = ±0.055..0.085 rad)
+    const reachWave = Math.sin(clamp(localT / 1.12, 0, 1) * Math.PI);
+    const penYawBias = (0.24 - pen.scatter.x) * 0.28;
+    const penPitchBias = (pen.scatter.z - 0.50) * 0.24;
+    P.lean.set(
+      0.082 + (0.036 + penPitchBias) * reachWave + 0.006 * breathe,
+      -0.062 + penYawBias * reachWave,
+      -0.032 + (0.25 - pen.scatter.x) * 0.34 * reachWave
+    );
+    P.shR.y += 0.055 * reachWave;
+    P.shR.x += 0.024 * reachWave;
+    P.shL.x += 0.014 * breathe;
+    P.head.z += 0.032 * reachWave;
+
+    if (localT < 0.52) {
+      const k = s5(localT / 0.52);
+      const midCtrl = startHand.clone().lerp(deskPos, 0.5).add(new V3(0, 0.052, 0.012));
+      const hp2 = qBez(startHand, midCtrl, deskPos.clone().add(new V3(-0.004, 0.015, 0.004)), k);
+      handPinchVertical(R, hp2, 'R');
+      R.grip = k > 0.68 ? 'pinch' : 'relaxed';
+      pen.mode = 'world'; pen.pos.copy(deskPos); pen.quat.copy(deskQ);
+    } else if (localT < 1.04) {
+      const k = s5((localT - 0.52) / 0.52);
+      const liftCtrl = deskPos.clone().lerp(highSlot, 0.48).add(new V3(-0.012, 0.075, 0.010));
+      pen.mode = 'world';
+      qBez(deskPos, liftCtrl, highSlot, k, pen.pos);
+      pen.quat.slerpQuaternions(deskQ, slot.quat, k);
+      handPinchVertical(R, pen.pos.clone().add(new V3(-0.008, mix(0.015, 0.046, k), 0.006)), 'R');
+      R.grip = 'pinch';
+    } else {
+      const k = s5((localT - 1.04) / 0.36);
+      pen.mode = k >= 0.96 ? 'in_cup' : 'world';
+      pen.pos.lerpVectors(highSlot, slot.pos, Math.min(1, k * 1.12));
+      pen.quat.copy(slot.quat);
+      const releaseFloat = Math.sin(k * Math.PI * 0.5) * 0.012;
+      handPinchVertical(R, slot.pos.clone().lerp(highSlot, 1 - Math.min(1, k * 1.12)).add(new V3(-0.008, 0.046 + releaseFloat, 0.006)), 'R');
+      R.grip = k > 0.72 ? 'relaxed' : 'pinch';
+      c.emit(2.26 + idx * segDur + 1.18, 'foley', { sfx: 'pen_insert_cup' });
+    }
+    R.hl = 0.056;
+    P.expr.happy = 0.17;
   } else {
     ph.resetAllUpright();
-    if (t < 8.55) {
-      const pat1 = Math.max(0, 1 - Math.abs(t - 8.06) / 0.11);
-      const pat2 = Math.max(0, 1 - Math.abs(t - 8.34) / 0.11);
-      const patY = 1.168 - 0.015 * (pat1 + pat2);
-      handFlat(R, new V3(cupX - 0.005, patY, cupZ), 'R');
-      R.grip = 'relaxed'; R.hl = 0.04;
-      handFlat(L, c.nbPt(0.09, -0.06, 0.018), 'L');
-      P.gaze.set(cupX, 1.13, cupZ);
-      P.expr.happy = 0.20;
+    if (t < 8.52) {
+      const uSettle = s5((t - 7.86) / 0.66);
+      const softTap = Math.sin(uSettle * Math.PI) * 0.014;
+      handFlat(R, new V3(cupX - 0.006, 1.168 - softTap, cupZ + 0.004), 'R');
+      R.grip = 'relaxed'; R.hl = 0.062;
+      const lSteady = new V3(cupX + 0.044, top + 0.040, cupZ + 0.024);
+      handFlat(L, lSteady.lerp(c.nbPt(0.09, -0.06, 0.018), uSettle), 'L');
+      L.grip = 'relaxed'; L.hl = 0.068;
+      P.lean.set(mix(0.082, 0.065, uSettle), mix(-0.062, -0.02, uSettle), mix(-0.032, 0, uSettle));
+      P.expr.happy = 0.21;
     } else {
-      const k = c.w(8.55, 9.55, ease.io);
+      const k = s5((t - 8.52) / 1.04);
       const sweep = Math.sin(k * Math.PI);
-      handFlat(L, c.nbPt(0.09 - 0.06 * sweep, -0.06 + 0.05 * sweep, 0.012), 'L');
-      L.grip = 'flat'; L.hl = 0.05;
+      handFlat(L, c.nbPt(0.09 - 0.045 * sweep, -0.06 + 0.038 * sweep, 0.012), 'L');
+      L.grip = 'flat'; L.hl = 0.065;
       const penTarget = c.W.toWorld({ ...c.W.cur, h: 0.012 });
-      handPen(R, new V3(cupX - 0.01, 1.15, cupZ).lerp(penTarget, k));
+      const arcMid = new V3((cupX + penTarget.x) * 0.5, 1.16, (cupZ + penTarget.z) * 0.5 + 0.03);
+      handPen(R, qBez(new V3(cupX - 0.006, 1.165, cupZ), arcMid, penTarget, k));
+      R.hl = 0.062;
       P.penHeld = k;
+      P.lean.set(mix(0.065, 0.05, k), mix(-0.02, 0, k), 0);
       c.emit(8.62, 'foley', { sfx: 'cloth_linen_rustle', opts: { gain: -7 } });
-      P.gaze.copy(c.nbPt(-0.02, -0.04, 0));
     }
   }
 }, end(c) {
@@ -2267,9 +2366,12 @@ def('tablemate_evasion_3tier', { pen: 'any', dur: () => 3.2, run(c) {
 function applyIbCrawlEndPose(P, env) {
   const top = env.cfg.desk.top;
   P.penHeld = 0;
-  P.hip.set(0, 0.05, 0.34);
-  P.lean.set(0.44, 0, 0);
-  P.head.set(-0.08, 0, 0);
+  // Strictly behind the desk inner edge (z = 0.018 <= 0.03m!) while torso pitches forward cleanly OVER the desk
+  P.hip.set(0, 0.11, 0.018);
+  P.lean.set(0.56, 0.01, 0.02);
+  P.shL.set(0.02, 0.16);
+  P.shR.set(0.02, 0.18);
+  P.head.set(-0.14, 0, 0);
   P.gaze.copy(env.camPos());
   P.headFollow = 0.96;
   P.fixate = 'lock';
@@ -2277,19 +2379,19 @@ function applyIbCrawlEndPose(P, env) {
   P.eyesWide = true;
   P.still = 0.92;
   P.breath = 0.12;
-  P.noise = 0.08;
+  P.noise = 0.06;
   for (const e in P.expr) P.expr[e] = 0;
   P.lid = 0;
-  // Left hand hooked onto front desk lip / lower livestream frame bezel
-  P.L.pos.set(0.16, top + 0.012, 0.745);
-  P.L.eff = 'palm'; P.L.a1 = 'f'; P.L.d1.set(-0.08, -0.24, 0.97).normalize();
-  P.L.a2 = 'p'; P.L.d2.set(0, -0.97, -0.24).normalize();
-  P.L.grip = 'hook'; P.L.pole.set(0.36, -0.84, 0.12); P.L.hl = 0.04;
-  // Right hand open palm-up right at lower bezel demanding the dropped yellow pen
-  P.R.pos.set(-0.055, top + 0.168, 0.695);
-  P.R.eff = 'palm'; P.R.a1 = 'f'; P.R.d1.set(0.08, 0.08, 0.99).normalize();
-  P.R.a2 = 'p'; P.R.d2.set(0, 0.99, -0.08).normalize();
-  P.R.grip = 'cup'; P.R.pole.set(-0.34, -0.84, 0.14); P.R.hl = 0.04;
+  // Left hand hooked onto front desk edge (z = 0.68, y = top + 0.024)
+  P.L.pos.set(0.155, top + 0.024, 0.68);
+  P.L.eff = 'palm'; P.L.a1 = 'f'; P.L.d1.set(-0.08, -0.22, 0.97).normalize();
+  P.L.a2 = 'p'; P.L.d2.set(0, -0.97, -0.22).normalize();
+  P.L.grip = 'hook'; P.L.pole.set(0.36, -0.84, 0.12); P.L.hl = 0.045;
+  // Right hand open palm-up over front desk demanding the dropped yellow pen (y = top + 0.14, z = 0.68)
+  P.R.pos.set(-0.058, top + 0.14, 0.68);
+  P.R.eff = 'palm'; P.R.a1 = 'f'; P.R.d1.set(0.10, 0.06, 0.99).normalize();
+  P.R.a2 = 'p'; P.R.d2.set(0.18, 0.98, -0.08).normalize();
+  P.R.grip = 'cup'; P.R.pole.set(-0.26, -0.88, 0.18); P.R.hl = 0.045;
 }
 
 def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 5.6), run(c) {
@@ -2299,76 +2401,104 @@ def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms /
   P.penHeld = 0;
   c.at(0.01, () => c.perf.emit('ib_crawl_mode', { on: true, phase: 'crawl_start' }));
 
-  const kCrawl = c.w(0.15, 2.95, ease.io);
-  // Translate pelvis & torso forward across desk so arms extend naturally (zero <55 deg acute elbow cramping!)
-  P.hip.set(0, 0.05 * kCrawl, 0.34 * kCrawl);
-  P.lean.set(mix(0.15, 0.44, kCrawl), 0.02 * Math.sin(kCrawl * Math.PI), 0);
-  P.head.set(-0.08 * kCrawl, 0, 0);
+  const s5 = (x) => { const u = clamp(x, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
+  const kRise = s5((t - 0.10) / 2.45);
+  const kPitch = s5((t - 0.25) / 2.65);
+
+  // Pelvis coils up off chair strictly BEHIND the desk inner edge: P.hip.z in [-0.05, +0.018] (NEVER > +0.03m!)
+  const coilBack = Math.sin(clamp(t / 1.15, 0, 1) * Math.PI) * 0.045;
+  const weightShiftX = -0.024 * c.env4(0.30, 0.95, 1.55, 2.35) + 0.016 * c.env4(1.60, 2.25, 3.10, 3.85);
+  P.hip.set(weightShiftX, 0.11 * kRise, clamp(-coilBack + 0.018 * kPitch, -0.08, 0.02));
+
+  // Hand-over-hand weight transfer across spine/shoulders: shifts onto planted left palm, then right glass press
+  const leanRoll = -0.052 * c.env4(0.30, 0.90, 1.50, 2.30) + 0.036 * c.env4(1.55, 2.20, 3.05, 3.85) + 0.02 * s5((t - 3.6) / 1.0);
+  const leanYaw = -0.035 * c.env4(0.30, 0.90, 1.45, 2.15) + 0.03 * c.env4(1.50, 2.15, 3.15, 3.95) + 0.01 * kPitch;
+  P.lean.set(mix(0.14, 0.56, kPitch), leanYaw, leanRoll);
+  P.shL.set(0.02 * kPitch, 0.16 * s5((t - 0.20) / 1.8));
+  P.shR.set(0.02 * kPitch, 0.18 * s5((t - 0.85) / 1.8));
+  P.head.set(mix(-0.02, -0.14, kPitch), 0, 0);
   P.gaze.copy(c.env.camPos());
-  P.headFollow = mix(0.75, 0.96, kCrawl);
+  P.headFollow = mix(0.76, 0.96, kPitch);
   P.fixate = 'lock';
   P.blink = false;
-  P.eyesWide = t > 0.35;
-  P.still = mix(0.4, 0.92, kCrawl);
-  P.breath = mix(0.6, 0.12, kCrawl);
-  P.noise = 0.08;
+  P.eyesWide = t > 0.32;
+  P.still = mix(0.4, 0.92, kPitch);
+  P.breath = mix(0.55, 0.12, kPitch);
+  P.noise = 0.06;
   for (const e in P.expr) P.expr[e] = 0;
   P.lid = 0;
 
-  // Left hand: braces mid-desk (0..1.3s) -> advances & hooks onto front bezel lip (1.3..2.8s)
+  // 1) Left hand: plants on mid-desk (z = 0.42, y = top + 0.022) taking torso weight -> creeps forward to hook front edge (z = 0.68, y = top + 0.024)
   const fromL = c.saved('fromL', () => L.pos.clone());
-  const midBraceL = new V3(0.17, top + 0.016, 0.53);
-  const bezelHookL = new V3(0.16, top + 0.012, 0.745);
-  if (t < 1.25) {
-    const u = c.w(0, 1.25, ease.io);
-    handFlat(L, fromL.clone().lerp(midBraceL, u), 'L');
+  const midBraceL = new V3(0.165, top + 0.022, 0.42);
+  const bezelHookL = new V3(0.155, top + 0.024, 0.68);
+  if (t < 1.35) {
+    const u = s5(t / 1.22);
+    const pL = fromL.clone().lerp(midBraceL, u);
+    pL.y += Math.sin(u * Math.PI) * 0.028;
+    handFlat(L, pL, 'L');
     L.grip = 'flat';
   } else {
-    const u = c.w(1.25, 2.75, ease.io);
+    const u = s5((t - 1.35) / 1.45);
     L.pos.lerpVectors(midBraceL, bezelHookL, u);
-    L.eff = 'palm'; L.a1 = 'f'; L.d1.set(-0.08, -0.24 * u, 0.97).normalize();
-    L.a2 = 'p'; L.d2.set(0, -0.97, -0.24 * u).normalize();
-    L.grip = u > 0.55 ? 'hook' : 'flat'; L.pole.set(0.36, -0.84, 0.12);
+    L.pos.y += Math.sin(u * Math.PI) * 0.018; // subtle creeping lift before hooking front lip
+    L.eff = 'palm'; L.a1 = 'f'; L.d1.set(-0.08, -0.22 * u, 0.97).normalize();
+    L.a2 = 'p'; L.d2.set(0, -0.97, -0.22 * u).normalize();
+    L.grip = u > 0.58 ? 'hook' : 'flat'; L.pole.set(0.36, -0.84, 0.12);
     c.at(2.15, () => c.perf.emit('ib_frame_overflow', { on: true }));
   }
-  L.hl = 0.045;
-  c.emit(0.95, 'foley', { sfx: 'cloth_linen_rustle' });
+  L.hl = 0.048;
+  c.emit(0.92, 'foley', { sfx: 'cloth_linen_rustle' });
 
-  // Right hand: rises to press palm flat on inside of screen glass (1.1..2.0s), slides slowly down glass (2.0..3.2s),
-  // then turns palm-up open at lower bezel demanding the pen (3.2..5.6s)!
+  // 2) Right hand: rises to press palm flat on screen glass (z = 0.72, y = 1.24), slides slowly down with breath-frost weight,
+  //    then turns palm-up (y = top + 0.14, z = 0.68) with soft beckoning Finger Cascade toward the dropped pen!
   const fromR = c.saved('fromR', () => R.pos.clone());
-  const glassTop = new V3(-0.105, 1.29, 0.755);
-  const glassSlideLow = new V3(-0.085, 1.135, 0.762);
-  const demandPalm = new V3(-0.055, top + 0.168, 0.695);
-  if (t < 1.75) {
-    const u = c.w(0.45, 1.75, ease.io);
+  const glassTop = new V3(-0.088, 1.24, 0.72);
+  const glassSlideLow = new V3(-0.074, 1.118, 0.72);
+  const demandPalm = new V3(-0.058, top + 0.14, 0.68);
+  if (t < 1.78) {
+    const u = s5((t - 0.52) / 1.26);
     R.pos.lerpVectors(fromR, glassTop, u);
+    R.pos.y += Math.sin(u * Math.PI) * 0.032;
     R.eff = 'palm';
-    R.a1 = 'f'; R.d1.set(0.25, -0.1, 0.96).lerp(new V3(0.06, 0.96, 0.26), u).normalize();
-    R.a2 = 'p'; R.d2.set(0, -1, 0).lerp(new V3(0, -0.26, 0.96), u).normalize();
-    R.grip = u > 0.4 ? 'flat' : 'relaxed';
-  } else if (t < 3.15) {
-    const u = c.w(1.85, 3.15, ease.io);
+    R.a1 = 'f'; R.d1.set(0.24, -0.08, 0.96).lerp(new V3(0.08, 0.94, 0.33), u).normalize();
+    R.a2 = 'p'; R.d2.set(0, -1, 0).lerp(new V3(0.14, -0.32, 0.94), u).normalize();
+    R.grip = u > 0.42 ? 'flat' : 'relaxed';
+    R.pole.set(-0.32, -0.85, 0.14);
+  } else if (t < 3.16) {
+    const u = s5((t - 1.84) / 1.32);
     R.pos.lerpVectors(glassTop, glassSlideLow, u);
     R.eff = 'palm';
-    R.a1 = 'f'; R.d1.set(0.06, 0.96, 0.26).normalize();
-    R.a2 = 'p'; R.d2.set(0, -0.26, 0.96).normalize();
+    R.a1 = 'f'; R.d1.set(0.08, 0.94, 0.33).normalize();
+    R.a2 = 'p'; R.d2.set(0.14, -0.32, 0.94).normalize();
     R.grip = 'flat';
-    c.emit(1.76, 'foley', { sfx: 'ib_glass_palm_press' });
-    c.at(1.78, () => c.perf.emit('ib_glass_press', { on: true, slide: true }));
+    R.pole.set(-0.32, -0.85, 0.14);
+    c.emit(1.78, 'foley', { sfx: 'ib_glass_palm_press' });
+    c.at(1.80, () => c.perf.emit('ib_glass_press', { on: true, slide: true }));
   } else {
-    const u = c.w(3.15, 4.15, ease.io);
+    const u = s5((t - 3.16) / 0.96);
     R.pos.lerpVectors(glassSlideLow, demandPalm, u);
     R.eff = 'palm';
-    R.a1 = 'f'; R.d1.set(0.06, 0.96, 0.26).lerp(new V3(0.08, 0.08, 0.99), u).normalize();
-    R.a2 = 'p'; R.d2.set(0, -0.26, 0.96).lerp(new V3(0, 0.99, -0.08), u).normalize();
+    R.a1 = 'f'; R.d1.set(0.08, 0.94, 0.33).lerp(new V3(0.10, 0.06, 0.99), u).normalize();
+    R.a2 = 'p'; R.d2.set(0.14, -0.32, 0.94).lerp(new V3(0.18, 0.98, -0.08), u).normalize();
     R.grip = u > 0.45 ? 'cup' : 'flat';
-    // Subtle insistent beckoning finger curl at t = 4.25..4.75s
-    const beckon = c.env4(4.25, 4.45, 4.55, 4.82);
-    R.fingers = beckon > 0.01 ? [0.12 * beckon, 0.26 * beckon, 0.24 * beckon, 0.2 * beckon, 0.16 * beckon] : null;
+    R.pole.set(mix(-0.32, -0.26, u), -0.88, mix(0.14, 0.18, u));
+    // Soft staggered Finger Cascade beckoning (little -> ring -> middle -> index)
+    if (t >= 4.12 && t <= 5.20) {
+      const ph = (t - 4.12) * 5.2;
+      const wv = (off) => Math.max(0, Math.sin(clamp(ph - off, 0, Math.PI)));
+      R.fingers = [
+        0.10 * wv(0.55),
+        0.28 * wv(0.45),
+        0.26 * wv(0.30),
+        0.24 * wv(0.15),
+        0.22 * wv(0.0),
+      ];
+    } else {
+      R.fingers = null;
+    }
   }
-  R.pole.set(-0.34, -0.84, 0.14);
-  R.hl = 0.045;
+  R.hl = 0.048;
   Object.assign(P.hl, { body: 0.10, head: 0.08, gazeHead: 0.06, hand: 0.05 });
 }, end(c) {
   c.P.R.fingers = null;
@@ -2380,6 +2510,10 @@ def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms /
 def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 5.4), run(c) {
   const P = c.P, L = P.L, R = P.R, t = c.t, top = c.cfg.desk.top;
   const sgn = c.opts.exitSide === 'left' ? -1 : 1; // +1 = physical RIGHT vertical border of #player toward #chat!
+  const outer = sgn > 0 ? L : R; // Outer hand naturally on the +X screen-right side is LEFT hand (L)!
+  const inner = sgn > 0 ? R : L;
+  const s5 = (x) => { const u = clamp(x, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
+
   c.perf.writePause = true;
   c.perf.penInHand = false;
   c.perf.ibHold = null;
@@ -2388,9 +2522,11 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
 
   c.at(0.01, () => c.perf.emit('ib_crawl_mode', { on: true, phase: 'escape_spotted' }));
 
-  const viewerListGaze = new V3(1.18 * sgn, 1.36, 0.76);
-  // Right vertical frame border world anchor: projects to screen u ≈ 0.97, v ≈ 0.61!
-  const bezelAnchor = new V3(0.388 * sgn, 1.33, 0.705);
+  const viewerListGaze = new V3(1.24 * sgn, 1.36, 0.58);
+  // Outer-hand right vertical frame border world anchor:
+  // Projects to screen u ≈ 0.965, v ≈ 0.58 while her waist stays strictly BEHIND the desk (P.hip.z = -0.04),
+  // giving outer arm a relaxed, natural bent elbow (elbowFlexDeg ~ 55-68 deg, |wristTwistDeg| <= 30 deg)!
+  const bezelAnchor = new V3(0.573 * sgn, 1.258, 0.28);
 
   P.blink = false;
   P.eyesWide = true;
@@ -2401,103 +2537,190 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
   for (const e in P.expr) P.expr[e] = 0;
   P.lid = 0;
 
-  if (t < 1.0) {
-    // Beat A (0.0 - 1.0s): Escape Detected! Crawling pen-demand freezes; head & pupils snap sharply toward right viewer list!
+  if (t < 0.95) {
+    // Beat A (0.0 - 0.95s): Freezes mid-demand; eyes snap first (0.04s), head snaps 70ms later (0.11s) toward +X viewer list!
     applyIbCrawlEndPose(P, c.env);
-    const snapK = c.w(0.06, 0.34, ease.out2);
-    P.gaze.lerpVectors(c.env.camPos(), viewerListGaze, snapK);
+    const eyeSnapK = c.w(0.04, 0.16, ease.out2);
+    const headSnapK = c.w(0.11, 0.40, ease.out2);
+    if (t >= 0.04 && t < 0.36) {
+      c.rig.eyeOv = c.env.camPos().lerp(viewerListGaze, eyeSnapK);
+    } else if (c.rig.eyeOv) {
+      c.rig.eyeOv = null;
+    }
+    P.gaze.lerpVectors(c.env.camPos(), viewerListGaze, headSnapK);
     P.headFollow = 0.98;
-    P.lean.y = 0.16 * sgn * snapK;
-    P.R.grip = t > 0.32 ? 'loose' : 'cup';
-    P.R.pos.y += 0.018 * snapK;
-    Object.assign(P.hl, { body: 0.08, head: 0.028, gazeHead: 0.022, hand: 0.04 });
-  } else if (t < 2.4) {
-    // Beat B (1.0 - 2.4s): Rises behind glass & plants right hand gripping physical right vertical border of livestream frame!
-    const u = c.w(1.0, 1.58, ease.io);
-    const settle = c.w(1.58, 2.35, ease.io);
-    P.hip.set((0.16 * u + 0.08 * settle) * sgn, mix(0.05, 0.165, u), mix(0.34, 0.28, u));
-    P.lean.set(mix(0.44, 0.18, u), (0.16 + 0.26 * u) * sgn, -0.03 * sgn * u);
-    P.head.set(-0.03, 0, 0);
+    P.lean.y = 0.14 * sgn * headSnapK;
+    P.R.grip = t > 0.28 ? 'loose' : 'cup';
+    P.R.pos.y += 0.016 * headSnapK;
+    Object.assign(P.hl, { body: 0.08, head: 0.028, gazeHead: 0.022, hand: 0.045 });
+  } else if (t < 2.30) {
+    // Beat B (0.95 - 2.30s): Push off desk (anticipation + smooth spine uncoil 0.56 -> 0.10) & 2 lateral-turn footsteps BEHIND the desk!
+    if (c.rig.eyeOv) c.rig.eyeOv = null;
+    const u = clamp((t - 0.95) / 1.35, 0, 1);
+    const ant = c.env4(0.95, 1.04, 1.08, 1.22); // push-off anticipation compression
+    const uncoil = s5((t - 1.05) / 1.18);
+
+    // 2 fluid lateral-turn footsteps strictly BEHIND the desk (P.hip.z: +0.018 -> -0.05, NEVER > +0.018!)
+    const stepPh = clamp((t - 1.04) / 1.24, 0, 1) * 2.0; // 2 footsteps
+    const stepIdx = Math.min(1, Math.floor(stepPh));
+    const stepFrac = stepPh - stepIdx;
+    const strideU = (stepIdx + s5(stepFrac)) / 2.0;
+    const stepBob = Math.sin(stepFrac * Math.PI) * 0.022;
+    const stepSway = Math.sin(stepPh * Math.PI) * 0.028 * sgn;
+
+    P.hip.set(
+      0.46 * strideU * sgn,
+      mix(0.11, 0.175, uncoil) - 0.012 * ant + stepBob,
+      mix(0.018, -0.045, s5((t - 0.98) / 0.62))
+    );
+    P.lean.set(
+      mix(0.56, 0.10, uncoil) + 0.028 * ant,
+      mix(0.14, 0.32, uncoil) * sgn,
+      stepSway - 0.025 * sgn * uncoil
+    );
+    P.shL.set(0.02 * (1 - uncoil), mix(0.16, 0.05, uncoil));
+    P.shR.set(0.02 * (1 - uncoil), mix(0.18, 0.02, uncoil));
+    P.head.set(mix(-0.14, -0.02, uncoil), 0, 0);
     P.gaze.copy(viewerListGaze);
     P.headFollow = 0.95;
 
-    const startR = new V3(-0.045, top + 0.08, 0.765);
-    R.pos.lerpVectors(startR, bezelAnchor, ease.out2(u));
-    R.eff = 'palm';
-    R.a1 = 'f'; R.d1.set(0.84 * sgn, 0.20, 0.50).normalize();
-    R.a2 = 'p'; R.d2.set(-0.50 * sgn, -0.05, 0.86).normalize();
-    R.grip = u > 0.62 ? 'hook' : 'flat';
-    R.pole.set(-0.28 * sgn, -0.86, -0.18);
-    R.hl = 0.032;
+    c.emit(1.06, 'foley', { sfx: 'cloth_linen_rustle' });
 
-    const startL = new V3(0.16, top + 0.012, 0.745);
-    const sideL = new V3(0.28 * sgn, top + 0.08, 0.46);
-    L.pos.lerpVectors(startL, sideL, u);
-    L.eff = 'palm'; L.a1 = 'f'; L.d1.set(0.15 * sgn, -0.85, 0.50).normalize();
-    L.a2 = 'p'; L.d2.set(-0.92 * sgn, -0.12, 0.36).normalize();
-    L.grip = 'relaxed'; L.pole.set(0.34 * sgn, -0.86, -0.15); L.hl = 0.05;
+    // Outer hand (L when sgn > 0) pushes off front desk edge & arcs cleanly up toward right vertical frame border
+    const startOuter = sgn > 0 ? new V3(0.155, top + 0.024, 0.68) : new V3(-0.058, top + 0.14, 0.68);
+    const pushPress = new V3(startOuter.x, startOuter.y - 0.004 * ant, startOuter.z);
+    const reachU = s5((t - 1.12) / 1.16);
+    const midOuter = new V3(0.38 * sgn, 1.19, 0.42);
+    const m1 = 1 - reachU;
+    outer.pos.set(
+      m1 * m1 * pushPress.x + 2 * m1 * reachU * midOuter.x + reachU * reachU * bezelAnchor.x,
+      m1 * m1 * pushPress.y + 2 * m1 * reachU * midOuter.y + reachU * reachU * bezelAnchor.y,
+      m1 * m1 * pushPress.z + 2 * m1 * reachU * midOuter.z + reachU * reachU * bezelAnchor.z
+    );
+    outer.eff = 'palm';
+    outer.a1 = 'f';
+    outer.d1.set(-0.08 * sgn, -0.22, 0.97).lerp(new V3(0.36 * sgn, 0.16, 0.92), reachU).normalize();
+    outer.a2 = 'p';
+    outer.d2.set(0, -0.97, -0.22).lerp(new V3(-0.92 * sgn, 0.05, 0.38), reachU).normalize();
+    outer.grip = reachU < 0.25 ? 'flat' : reachU > 0.84 ? 'hook' : 'relaxed';
+    outer.pole.set(0.34 * sgn, -0.88, mix(0.12, -0.16, reachU));
+    outer.hl = 0.042;
 
-    c.emit(1.28, 'foley', { sfx: 'ib_frame_grip_creak' });
-    c.at(1.29, () => c.perf.emit('ib_bezel_grip', { on: true, side: sgn > 0 ? 'right' : 'left', anchor: bezelAnchor.clone() }));
-    Object.assign(P.hl, { body: 0.075, head: 0.05, gazeHead: 0.04, hand: 0.035 });
+    // Inner hand (R when sgn > 0) withdraws smoothly behind the desk to her walking side
+    const startInner = sgn > 0 ? new V3(-0.058, top + 0.156, 0.68) : new V3(0.155, top + 0.024, 0.68);
+    const innerRetK = s5((t - 1.00) / 1.15);
+    const sideInner = new V3(P.hip.x - 0.17 * sgn, 1.09 - 0.015 * Math.sin(stepPh * Math.PI), 0.14);
+    const midInner = new V3(0.06 * sgn, 1.16, 0.36);
+    const m2 = 1 - innerRetK;
+    inner.pos.set(
+      m2 * m2 * startInner.x + 2 * m2 * innerRetK * midInner.x + innerRetK * innerRetK * sideInner.x,
+      m2 * m2 * startInner.y + 2 * m2 * innerRetK * midInner.y + innerRetK * innerRetK * sideInner.y,
+      m2 * m2 * startInner.z + 2 * m2 * innerRetK * midInner.z + innerRetK * innerRetK * sideInner.z
+    );
+    inner.eff = 'palm';
+    inner.a1 = 'f'; inner.d1.set(0.10 * sgn, 0.06, 0.99).lerp(new V3(0.14 * sgn, -0.88, 0.45), innerRetK).normalize();
+    inner.a2 = 'p'; inner.d2.set(0.18 * sgn, 0.98, -0.08).lerp(new V3(0.94 * sgn, 0.16, -0.28), innerRetK).normalize();
+    inner.grip = 'relaxed';
+    inner.pole.set(-0.30 * sgn, -0.88, -0.16);
+    inner.hl = 0.05;
+
+    Object.assign(P.hl, { body: 0.065, head: 0.05, gazeHead: 0.045, hand: 0.042 });
+  } else if (t < 3.55) {
+    // Beat C (2.30 - 3.55s): Outer hand (L) grips right livestream frame border with relaxed bent elbow (~58-68 deg)!
+    if (c.rig.eyeOv) c.rig.eyeOv = null;
+    const braceK = s5((t - 2.30) / 0.85);
+    P.hip.set(mix(0.46, 0.51, braceK) * sgn, 0.176, mix(-0.045, -0.035, braceK));
+    P.lean.set(0.10, mix(0.32, 0.36, braceK) * sgn, -0.035 * sgn);
+    P.shL.set(0.01, 0.06); P.shR.set(0, 0.01);
+    P.head.set(-0.02, 0, 0);
+    P.gaze.copy(viewerListGaze);
+    P.headFollow = 0.95;
+
+    outer.pos.copy(bezelAnchor);
+    outer.eff = 'palm';
+    outer.a1 = 'f'; outer.d1.set(0.36 * sgn, 0.16, 0.92).normalize();
+    outer.a2 = 'p'; outer.d2.set(-0.92 * sgn, 0.05, 0.38).normalize();
+    outer.grip = 'hook';
+    outer.pole.set(0.34 * sgn, -0.88, -0.16);
+    outer.hl = 0.032;
+
+    inner.pos.set(P.hip.x - 0.17 * sgn, 1.08, 0.13);
+    inner.eff = 'palm';
+    inner.a1 = 'f'; inner.d1.set(0.14 * sgn, -0.90, 0.42).normalize();
+    inner.a2 = 'p'; inner.d2.set(0.94 * sgn, 0.16, -0.28).normalize();
+    inner.grip = 'relaxed';
+    inner.pole.set(-0.30 * sgn, -0.88, -0.18);
+    inner.hl = 0.055;
+
+    c.emit(2.31, 'foley', { sfx: 'ib_frame_grip_creak' });
+    c.at(2.32, () => c.perf.emit('ib_bezel_grip', { on: true, side: sgn > 0 ? 'right' : 'left', anchor: bezelAnchor.clone() }));
+    Object.assign(P.hl, { body: 0.06, head: 0.048, gazeHead: 0.042, hand: 0.034 });
   } else {
-    // Beat C (2.4 - 5.4s): Pivots on frame border, glances coldly once more, releases bezel at ~3.4s, walks step-by-step off-screen!
-    const wU = clamp((t - 2.4) / 2.8, 0, 1);
-    // Natural step-by-step lateral walk progression: 0.24 -> 0.60 -> 1.00 -> 1.48m (+X = off right edge of #player!)
-    const stepCycles = wU * 3.5; // 3.5 distinct footsteps across 2.8s
-    const stepIdx = Math.floor(stepCycles);
+    // Beat D (3.55 - 5.40s): Cold backward glance at camera (~3.65s), smooth bezel release (~4.05s) & multi-step walk-out BEHIND desk!
+    if (c.rig.eyeOv) c.rig.eyeOv = null;
+    const wU = clamp((t - 3.55) / 1.85, 0, 1);
+    const stepCycles = wU * 3.0; // 3 rhythmic footsteps out past the right border
+    const stepIdx = Math.min(2, Math.floor(stepCycles));
     const stepFrac = stepCycles - stepIdx;
-    const strideSmooth = (stepIdx + ease.io(stepFrac)) / 3.5;
-    const hipX = mix(0.24, 1.54, strideSmooth) * sgn;
-    const gaitBob = Math.sin(stepFrac * Math.PI) * 0.022;
+    const strideSmooth = (stepIdx + s5(stepFrac)) / 3.0;
+    const hipX = mix(0.51, 1.56, strideSmooth) * sgn;
+    const gaitBob = Math.sin(stepFrac * Math.PI) * 0.024;
     const gaitSway = Math.sin(stepCycles * Math.PI) * 0.028 * sgn;
 
-    P.hip.set(hipX, 0.175 + gaitBob, mix(0.28, 0.42, Math.min(1, wU * 1.25)));
-    P.lean.set(0.14, (0.44 + 0.24 * Math.min(1, wU * 1.4)) * sgn, gaitSway);
+    // P.hip.z stays at -0.04 strictly behind desk!
+    P.hip.set(hipX, 0.176 + gaitBob, -0.04);
+    P.lean.set(0.10, mix(0.36, 0.62, Math.min(1, wU * 1.35)) * sgn, gaitSway);
     P.head.set(-0.02, 0, 0);
 
-    // Cold over-shoulder glance back at viewer (2.50..3.18s) before crossing out of view!
-    if (t >= 2.50 && t < 3.18) {
-      const gk = c.env4(2.50, 2.68, 2.98, 3.18, ease.io, ease.io);
+    // Chilling backward glance at camera around 3.65s (3.55..4.02s)
+    if (t < 4.04) {
+      const gk = c.env4(3.55, 3.65, 3.88, 4.04, ease.out2, ease.io);
       P.gaze.lerpVectors(viewerListGaze, c.env.camPos(), gk);
       P.headFollow = 0.98;
     } else {
-      P.gaze.copy(new V3((hipX + 0.95 * sgn), 1.35, 0.55));
+      P.gaze.set(hipX + 0.98 * sgn, 1.35, 0.25);
       P.headFollow = 0.92;
     }
 
-    c.emit(2.42, 'foley', { sfx: 'ib_walkout_pan_steps' });
+    c.emit(3.56, 'foley', { sfx: 'ib_walkout_pan_steps' });
 
-    // Right hand stays gripping frame border until ~3.4s, then releases & swings naturally with walk!
-    if (t < 3.40) {
-      R.pos.copy(bezelAnchor);
-      R.eff = 'palm';
-      R.a1 = 'f'; R.d1.set(0.84 * sgn, 0.16, 0.52).normalize();
-      R.a2 = 'p'; R.d2.set(-0.52 * sgn, -0.05, 0.85).normalize();
-      R.grip = t < 3.25 ? 'hook' : 'wave';
-      R.pole.set(-0.28 * sgn, -0.86, -0.22);
-      R.hl = 0.03;
+    // Outer hand holds bezel until 4.05s, then releases smoothly with trailing wrist/finger follow-through
+    if (t < 4.05) {
+      outer.pos.copy(bezelAnchor);
+      outer.eff = 'palm';
+      outer.a1 = 'f'; outer.d1.set(0.36 * sgn, 0.14, 0.92).normalize();
+      outer.a2 = 'p'; outer.d2.set(-0.92 * sgn, 0.05, 0.38).normalize();
+      outer.grip = t < 3.92 ? 'hook' : 'wave';
+      outer.pole.set(0.34 * sgn, -0.88, -0.18);
+      outer.hl = 0.032;
     } else {
-      c.at(3.40, () => c.perf.emit('ib_bezel_grip', { on: false, side: sgn > 0 ? 'right' : 'left' }));
-      const relK = c.w(3.40, 4.15, ease.io);
-      const swingZ = Math.sin(stepCycles * Math.PI) * 0.05;
-      const walkHandR = new V3(hipX - 0.16 * sgn, 1.09, 0.44 + swingZ);
-      R.pos.lerpVectors(bezelAnchor, walkHandR, relK);
-      R.eff = 'palm';
-      R.a1 = 'f'; R.d1.set(0.25 * sgn, -0.90, 0.35).normalize();
-      R.a2 = 'p'; R.d2.set(0.92 * sgn, 0.22, 0.30).normalize();
-      R.grip = 'relaxed'; R.pole.set(-0.32 * sgn, -0.86, -0.18); R.hl = 0.06;
+      c.at(4.05, () => c.perf.emit('ib_bezel_grip', { on: false, side: sgn > 0 ? 'right' : 'left' }));
+      const relK = s5((t - 4.05) / 0.62);
+      const swingZ = -Math.sin(stepCycles * Math.PI) * 0.06;
+      const trailAnchor = bezelAnchor.clone().add(new V3(0.04 * sgn, -0.06, -0.05));
+      const walkOuter = new V3(hipX + 0.16 * sgn, 1.07, 0.10 + swingZ);
+      outer.pos.copy(relK < 0.35 ? bezelAnchor.clone().lerp(trailAnchor, relK / 0.35) : trailAnchor.lerp(walkOuter, (relK - 0.35) / 0.65));
+      outer.eff = 'palm';
+      outer.a1 = 'f'; outer.d1.set(0.36 * sgn, 0.14, 0.92).lerp(new V3(0.22 * sgn, -0.92, 0.32), relK).normalize();
+      outer.a2 = 'p'; outer.d2.set(-0.92 * sgn, 0.05, 0.38).lerp(new V3(-0.94 * sgn, -0.20, 0.24), relK).normalize();
+      outer.grip = relK < 0.42 ? 'wave' : 'relaxed';
+      outer.pole.set(0.32 * sgn, -0.88, -0.18);
+      outer.hl = 0.055;
     }
 
-    const swingL = -Math.sin(stepCycles * Math.PI) * 0.05;
-    L.pos.set(hipX + 0.16 * sgn, 1.08, 0.42 + swingL);
-    L.eff = 'palm'; L.a1 = 'f'; L.d1.set(0.25 * sgn, -0.92, 0.30).normalize();
-    L.a2 = 'p'; L.d2.set(-0.92 * sgn, -0.22, 0.30).normalize();
-    L.grip = 'relaxed'; L.pole.set(0.32 * sgn, -0.86, -0.18); L.hl = 0.06;
+    const swingInner = Math.sin(stepCycles * Math.PI) * 0.06;
+    inner.pos.set(hipX - 0.17 * sgn, 1.08, 0.12 + swingInner);
+    inner.eff = 'palm';
+    inner.a1 = 'f'; inner.d1.set(0.22 * sgn, -0.92, 0.32).normalize();
+    inner.a2 = 'p'; inner.d2.set(0.94 * sgn, 0.20, 0.24).normalize();
+    inner.grip = 'relaxed';
+    inner.pole.set(-0.32 * sgn, -0.88, -0.18);
+    inner.hl = 0.055;
 
-    Object.assign(P.hl, { body: 0.055, head: 0.05, gazeHead: 0.045, hand: 0.045 });
+    Object.assign(P.hl, { body: 0.055, head: 0.048, gazeHead: 0.042, hand: 0.045 });
   }
 }, end(c) {
+  if (c.rig.eyeOv) c.rig.eyeOv = null;
   c.rig.ibWalkout = false;
   c.perf.emit('ib_bezel_grip', { on: false });
   if (c.opts.stayOffscreen !== false) {
@@ -2811,7 +3034,7 @@ export class Performer {
 
     if (this.ibHold === 'offscreen') {
       this.writePause = true; P.penHeld = 0;
-      P.hip.set(1.65, 0.17, 0.42); P.still = 1; P.noise = 0; P.breath = 0;
+      P.hip.set(1.62, 0.176, -0.04); P.still = 1; P.noise = 0; P.breath = 0;
       if (this.rig?.vrm?.scene) this.rig.vrm.scene.visible = false;
     } else if (this.ibHold === 'crawl_demand' && !this.layers.body) {
       this.writePause = true;
