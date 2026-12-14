@@ -1485,17 +1485,17 @@
    "gain_db": -3.0,
    "file": "decoy_door_muffled_pound.mp3"
   },
-  "omega_wraith_shatter": {
+  "apex_wraith_shatter": {
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -1.5,
-   "file": "omega_wraith_shatter.mp3"
+   "file": "apex_wraith_shatter.mp3"
   },
-  "omega_bright_room_tone": {
+  "apex_bright_room_tone": {
    "kind": "loop",
    "bus": "room",
    "gain_db": -9.0,
-   "file": "omega_bright_room_tone.mp3"
+   "file": "apex_bright_room_tone.mp3"
   }
  }
 }

@@ -10,7 +10,7 @@
 //            整局只来一次（三个允许的跳脸之一）。之后走廊硬切回来，像什么都没发生，只是更静。
 //   第三关：灯从你身后一根一根灭掉，前面最后一段本来就是黑的，只剩手电。身后有脚步声，跟着你的步子走（W.sfx，HRTF），
 //            一点点跟近；你停下它也停（第一次会多走一步）；你回头看，它不走，什么也没有。
-//            终点：第二关她冲过来以后，终点只剩地上一个圈和「雾雾」两个字（和 2D 一样空了）。走进圈里：叮的一声，
+//            终点：第二关她冲过来以后，终点只剩地上一个圈和「寞寞」两个字（和 2D 一样空了）。走进圈里：叮的一声，
 //            身后最后一步，耳边一口气，同一帧黑掉。然后和 2D 一样收：面板关掉，直播里她凑到玻璃前看着你。
 // 结果、原因、detail（fails / jumped / peeked / level）和 2D 一样，导演那边不用改。
 import { mount, createPlayer, loadVRM, THREE } from './engine.js';
@@ -74,7 +74,7 @@ export async function play(g) {
         c.fillStyle = '#fff'; c.font = `700 ${k}px ${fontFam}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, w / 2, h / 2 + 2);
       });
       const discMat = (t) => { const m = W.mat({ unlit: true, map: t, transparent: false, alphaTest: 0.4, color: 0xffffff }); m.color.setRGB(1.5, 1.6, 1.3); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }); return m; };
-      const startMat = discMat(disc('起点', 38)), endMat = discMat(disc('雾雾', 42));
+      const startMat = discMat(disc('起点', 38)), endMat = discMat(disc('寞寞', 42));
 
       for (let li = 0; li < 3; li++) L.push(buildLevel(W, LEVELS[li], li, { mats, lineMat, startMat, endMat }));
       // 灯：一共 3 盏点光源（数目不变，不重编译着色器），每帧挪到离你最近的几根亮着的灯管下面
@@ -160,7 +160,7 @@ export async function play(g) {
     [...lvEl.children].forEach((d, j) => d.classList.toggle('on', j <= i));
     // 手机上左下角是摇杆，字只剩一小半宽：换短一点的说法，不折行
     const short = window.matchMedia && window.matchMedia('(max-width:620px)').matches;
-    tip.textContent = (short ? ['沿着线走到雾雾那儿，别碰墙', '跟着线拐弯，别碰墙', '走到线的尽头，别碰墙'] : ['沿着地上的线走到雾雾那儿，别碰到墙', '跟着线拐弯，别碰到墙', '走到线的尽头，别碰到墙'])[i];
+    tip.textContent = (short ? ['沿着线走到寞寞那儿，别碰墙', '跟着线拐弯，别碰墙', '走到线的尽头，别碰墙'] : ['沿着地上的线走到寞寞那儿，别碰到墙', '跟着线拐弯，别碰到墙', '走到线的尽头，别碰到墙'])[i];
     W.prompt(['第一关', '第二关', '第三关'][i], ['沿着线走到她那儿', '跟着线拐弯', '走到线的尽头'][i], { ms: 2500 });
     g.round(i + 1);
     follow.reset();
@@ -443,7 +443,7 @@ export async function play(g) {
   startHum();
   await g.intro({
     title: '专注力训练',
-    rules: `沿着地上的线走到雾雾那儿<br>碰到墙就从头再走<br>三关要在${SECS}秒内走完`,
+    rules: `沿着地上的线走到寞寞那儿<br>碰到墙就从头再走<br>三关要在${SECS}秒内走完`,
     go: '开始',
     sub: coarse() ? '用左下角的摇杆走路' : '用方向键走路和转身',
   });
@@ -609,7 +609,7 @@ function buildLevel(W, def, li, R) {
     const far = nb.find(([, d]) => set.has(key(cl.i - d[0], cl.j + d[1])));
     if (far) { const d = far[1]; W.plane({ w: 0.92, h: 2.05, x: X(cl.i) + d[0] * (c / 2 - 0.012), y: 1.025, z: Z(cl.j) + d[1] * (c / 2 - 0.012), rotY: Math.atan2(-d[0], -d[1]), mat: R.mats.door, parent: group }); }
   }
-  // 地上的线（中间那条），起点圈、终点圈（「雾雾」）
+  // 地上的线（中间那条），起点圈、终点圈（「寞寞」）
   for (let k = 0; k < pts.length - 1; k++) {
     const a = pts[k], b = pts[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z);
     const horiz = Math.abs(b.x - a.x) > Math.abs(b.z - a.z);

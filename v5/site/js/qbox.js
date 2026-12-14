@@ -1,13 +1,8 @@
-// 提问箱 · 第二段起的笔仙板（docs/v5-lore.md §0：网页是纸，你的鼠标就是那支笔）
-// 第一段：普通匿名提问箱（director.js 照旧，她在弹幕里念、在弹幕里答）。
-// 第二段起：打开提问箱，输入框底下透出一张铅笔画的笔仙纸。提交以后她不在弹幕里答：你的光标变成一支笔（画出来的笔，
-// 不是真的系统光标；真光标在箱子上方只是藏起来），一格一格划出答案，划完把光标还给你。
-//   · 划的时候箱子上的真实点击都不算；不锁指针、不拦离开，Esc 立刻关掉箱子。
-//   · 每一下滑动同一帧有一声铅笔擦纸（audio sfx 'pencil_glide'，fx 总线，不被弹窗闷掉）。
-//   · 没说「请回」就关掉：一支小笔留在页面角落轻轻晃，pointer-events:none；在箱子或弹幕里说「请回」它才走。
-//     和导演的送走一套逻辑：导演的 sendoff() 在跑（「你确定吗」），这支笔跟着 story:sendoff 的结果走（yes 走，no 留）。
-// 打了又删的草稿只在页面里（导演算好 deleted 传进来），从不上传；只有提交的问题发给后端（kind 'qbox'，key 'qbox_bixian'）。
-// 站内谁都不解释。
+// 提问箱 · 第二段起的笔仙板（网页是纸，你的光标就是那支笔）
+// 第一段：普通匿名提问箱（director.js 照旧，寞寞在弹幕里念、在弹幕里答）。
+// 第二段起：打开提问箱，输入框底下透出一张铅笔画的笔仙纸，桌面悬浮球 #qbox-orb 同步呈现泛黄褶皱笔仙纸与多重铅笔圈「在」；
+// 未说「请回」就关掉时，角落留一支轻轻摇晃的铅笔，且 #qbox-orb 边角同步悬停小铅笔，直至说「请回」送走。
+// 反复试探核心创伤词时触发躯壳排斥钨丝红震颤冷却（WW.ui.qbox.triggerRejection）。
 (function (root) {
   const WW = (root.WW = root.WW || {});
   const doc = root.document;
@@ -20,6 +15,7 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const chars = (s) => [...String(s || '')].length;
+  const norm = (s) => (typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
   const noHover = () => { try { return root.matchMedia('(hover: none)').matches; } catch (e) { return false; } };
   const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -30,7 +26,6 @@
     const get = (p) => fetch('./' + p, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     DATA.loading = Promise.all([get('data/qbox_board.json'), get('data/pinyin_map.json')]).then(([b, m]) => {
       DATA.board = b || { history: [], fallback: {} };
-      // 字 → 无声调拼音：多音字取它在哪个音节里排得最靠前（了 → le，不是 liao）
       const inv = new Map(), pos = new Map();
       for (const [sy, cs] of Object.entries((m && m.py) || {})) {
         let i = 0;
@@ -40,6 +35,23 @@
       return DATA;
     });
     return DATA.loading;
+  }
+
+  let syncingOrb = false;
+  function syncOrbBixian() {
+    if (syncingOrb) return;
+    const q = WW.ui && WW.ui.qbox;
+    if (!q || !q.setBixianState) return;
+    const want = (stage() >= 2 || Boolean(q.isBixian && q.isBixian())) && !st().ended;
+    syncingOrb = true;
+    try {
+      q.setBixianState({
+        active: want,
+        penLingering: CORNER.on || invited(),
+      });
+    } finally {
+      syncingOrb = false;
+    }
   }
 
   // ---------------------------------------------------------------- 板子
@@ -60,7 +72,6 @@
     ink.append(nums, zai, r1, r2);
     const strip = el('div', 'qbp-strip');
     const marks = doc.createElementNS(SVGNS, 'svg'); marks.setAttribute('class', 'qbp-marks');
-    // 「在」外面那个圈：铅笔描了好多遍的
     sheet.append(ink, marks, strip);
     p.append(sheet);
     return { root: p, sheet, ink, strip, marks };
@@ -69,7 +80,6 @@
     if (doc.getElementById('qbp-defs')) return;
     const s = doc.createElementNS(SVGNS, 'svg'); s.id = 'qbp-defs'; s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.setAttribute('aria-hidden', 'true');
     s.style.position = 'absolute';
-    // 铅笔的颗粒：笔画里有纸纹，边上发毛
     s.innerHTML = '<filter id="qbp-graphite" x="-5%" y="-5%" width="110%" height="110%">'
       + '<feTurbulence type="fractalNoise" baseFrequency="1.35" numOctaves="2" seed="11" result="n"/>'
       + '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.9 1.55" result="m"/>'
@@ -77,7 +87,6 @@
       + '<feDisplacementMap in="g" in2="n" scale="1.3" xChannelSelector="R" yChannelSelector="G"/></filter>';
     doc.body.append(s);
   }
-  // 圈一个格子（手画的椭圆，描一圈半）；字母只在底下点一小笔
   function mark(B, c, kind) {
     if (!B || !c) return;
     const sr = B.sheet.getBoundingClientRect(), r = c.getBoundingClientRect();
@@ -153,13 +162,11 @@
   function penShow(x, y) { layer(); P.el.classList.remove('lift', 'corner'); place(x, y, 1, 0); P.el.classList.add('on'); P.on = true; }
   function penHide() { if (!P.el) return; P.el.classList.remove('on', 'lift'); P.on = false; }
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-  // 手的抖：几个慢正弦叠起来，不到一像素
   const jx = (t) => 0.55 * Math.sin(t / 97) + 0.35 * Math.sin(t / 41 + 1.3);
   const jy = (t) => 0.5 * Math.sin(t / 83 + 0.7) + 0.3 * Math.sin(t / 37);
   function scratch(o = {}) {
     try { au()?.sfx?.('pencil_glide', { rate: o.rate || rand(0.93, 1.07), gain: o.gain != null ? o.gain : rand(-3, 0), delay: o.delay || 0 }); } catch (e) { /* ignore */ }
   }
-  // glide(x, y, {ms, bend, s, sound}): 笔从这里滑到那里。声音和起步同一帧
   function glide(S, x, y, o = {}) {
     return new Promise((res) => {
       if (!alive(S)) return res(false);
@@ -180,7 +187,6 @@
       requestAnimationFrame(step);
     });
   }
-  // 停在一个地方：只有手抖
   function hold(S, ms) {
     return new Promise((res) => {
       const x = P.x, y = P.y, t0 = performance.now();
@@ -192,7 +198,6 @@
       requestAnimationFrame(step);
     });
   }
-  // 画圈：笔仙来了的那种慢圈
   function circle(S, cx, cy, r, loops = 1, msPer = 1500) {
     return new Promise((res) => {
       if (!alive(S)) return res(false);
@@ -212,7 +217,7 @@
     });
   }
 
-  // ---------------------------------------------------------------- 真光标：藏起来、把输入挡掉、再还回去
+  // ---------------------------------------------------------------- 真光标控制
   const ptr = { x: root.innerWidth / 2, y: root.innerHeight / 2, type: 'mouse', at: 0 };
   const onPtr = (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.type = e.pointerType || 'mouse'; ptr.at = now(); };
   doc.addEventListener('pointermove', onPtr, { capture: true, passive: true });
@@ -228,7 +233,6 @@
     B.dlg.append(g);
     B.dlg.classList.add('qbp-penon');
     S.glass = g;
-    // 打字也先停下（Esc 照样能关：焦点放在弹窗上）
     if (B.area) { B.area.readOnly = true; try { B.area.blur(); B.dlg.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     root.addEventListener('keydown', S.onKey = (e) => { if (e.key === 'Escape' && WW.ui?.qbox?.isOpen?.()) WW.ui.qbox.close(); }, true);
     return true;
@@ -238,7 +242,6 @@
     if (S.box) { S.box.dlg.classList.remove('qbp-penon'); if (S.box.area) S.box.area.readOnly = false; }
     if (S.onKey) { root.removeEventListener('keydown', S.onKey, true); S.onKey = null; }
   }
-  // 笔从哪里出现：鼠标在箱子上就是鼠标那里（真光标同一帧藏起来）；不在（Ctrl+Enter、手机）就从纸的下半截起笔
   function startPoint(B) {
     const r = B.dlg.getBoundingClientRect(), pr = B.paper.sheet.getBoundingClientRect();
     if (usesMouse() && ptr.x >= r.left && ptr.x <= r.right && ptr.y >= r.top && ptr.y <= r.bottom) return { x: ptr.x, y: ptr.y };
@@ -246,19 +249,22 @@
   }
 
   // ---------------------------------------------------------------- 一次打开
-  let cur = null;        // { dlg, area, paper, board:true }
-  let sess = null;       // 正在划的那一次
+  let cur = null;
+  let sess = null;
   let TOK = 0;
+  let coreWoundProbes = 0;
+  const CORE_WOUND_RX = /(尸体|凶手|杀了|死在|868.*真相|原主播.*是谁|筒子楼.*死|门后面是什么)/;
   const alive = (S) => !!S && S === sess && !S.dead;
   const invited = () => !!st().qbox?.penInvited;
-  function setInvited(v) { const q = st().qbox; if (!q) return; q.penInvited = !!v; Dr().save?.(); }
-  function stage() { return st().stage || 1; }
+  function setInvited(v) { const q = st().qbox; if (q) { q.penInvited = !!v; Dr().save?.(); } syncOrbBixian(); }
+  function stage() { return st().stage || (+doc.documentElement.dataset.stage) || 1; }
 
   function onOpen() {
     const dlg = doc.querySelector('.mw-qbox .dlg-qbox');
     cur = null;
+    syncOrbBixian();
     if (!dlg) return;
-    if (stage() < 2 || st().ended) { restoreHistory(); return; }
+    if ((stage() < 2 && !WW.ui?.qbox?.isBixian?.()) || st().ended) { restoreHistory(); return; }
     loadData();
     const area = dlg.querySelector('.qb-area');
     const ta = dlg.querySelector('.qb-area textarea');
@@ -267,14 +273,12 @@
     const paper = buildPaper();
     area.prepend(paper.root);
     dlg.classList.add('qbp-board');
-    // 箱子上的平台说明「雾雾会在直播里回答」：这张纸上答案是你的笔划出来的，那半句被铅笔划掉了（打开的时候就已经划掉了，没有声音；不解释）
     const entry = dlg.querySelector('.qb-entry'), et = entry ? entry.textContent : '', cut = et.search(/[，,]/);
     if (entry && cut > 0 && !entry.querySelector('.qbp-strike')) {
       entry.textContent = et.slice(0, cut + 1);
       entry.append(el('s', 'qbp-strike', et.slice(cut + 1)));
     }
     cur = { dlg, area: ta, wrapEl: area, paper, board: true, at: now() };
-    // 一点一点透上来：先是很淡的一层，像垫在纸底下
     requestAnimationFrame(() => requestAnimationFrame(() => paper.root.classList.add('in')));
     DATA.loading.then(() => { if (cur && cur.dlg === dlg) boardHistory(); });
   }
@@ -283,22 +287,22 @@
     const S = sess && !sess.dead ? sess : null;
     if (S) { S.dead = true; giveCursor(S); sess = null; relax(); }
     const stay = invited() && !pendingSend();
-    // Esc / 关掉的时候笔还在纸上：它不走，滑到角落里待着
-    if (S && P.on && !S.leaving) { if (stay) toCorner(() => cornerOn(false)); else penHide(); return; }
+    if (S && P.on && !S.leaving) { if (stay) toCorner(() => { cornerOn(false); syncOrbBixian(); }); else { penHide(); syncOrbBixian(); } return; }
     if (was && stay) cornerOn(true);
+    syncOrbBixian();
   }
   const relax = () => { try { const d = Dr(); if (d) d.qboxBusyUntil = now() + 3000; } catch (e) { /* ignore */ } };
 
   // ---------------------------------------------------------------- 历史
   function fmtA(a, n) {
-    let s = String(a || '');
+    let s = norm(String(a || ''));
     if (/^\d+$/.test(s)) s = [...s].map(numeral).join('');
     return n ? `${s} ×${n}` : s;
   }
   function boardHistory() {
     const q = WW.ui?.qbox; if (!q) return;
-    const mine = (st().qbox?.board || []).slice(-12).reverse().map((x) => ({ q: x.q, a: fmtA(x.a), at: x.at }));
-    const old = (DATA.board?.history || []).map((x) => ({ q: x.q, a: fmtA(x.a, x.n), daysAgo: x.daysAgo }));
+    const mine = (st().qbox?.board || []).slice(-12).reverse().map((x) => ({ q: norm(x.q), a: fmtA(x.a), at: x.at }));
+    const old = (DATA.board?.history || []).map((x) => ({ q: norm(x.q), a: fmtA(x.a, x.n), daysAgo: x.daysAgo }));
     q.setHistory(mine.concat(old));
   }
   function restoreHistory() {
@@ -328,9 +332,8 @@
     const n = (m[1] ? CN[m[1]] * 100 : 0) + (s.includes('十') ? (m[2] ? CN[m[2]] : 1) * 10 : 0) + (m[3] ? CN[m[3]] : 0);
     return String(n);
   }
-  // 后端那一句 → 能在板上划出来的答案；划不出来返回 null（调用方用写好的）
   function shape(raw) {
-    let t = String(raw || '').trim();
+    let t = norm(String(raw || '').trim());
     t = t.replace(/[\s　"“”'‘’「」『』《》（）()【】\[\]…~～.。,，!！?？:：;；、·\-—]/g, '');
     t = t.replace(/^(嗯+|啊|哦|唔)(?=.)/, '').replace(/(呀|啊|吧|哦|呢|嘛|啦|哈|嗯|的呀|喔)+$/, '');
     if (!t) return null;
@@ -350,7 +353,7 @@
     const pool = (F[ty] && F[ty][sk]) || (F.other && F.other[sk]) || ['在'];
     return shape(pick(pool)) || { kind: 'word', text: '在' };
   }
-  const SENDOFF_RX = () => Dr().SENDOFF || /(请回|你可以走了|送你走|送走你|你走吧|雾雾再见|笔仙请回|请你走|离开吧)/;
+  const SENDOFF_RX = () => Dr().SENDOFF || /(请回|你可以走了|送你走|送走你|你走吧|寞寞再见|雾雾再见|笔仙请回|请你走|离开吧)/;
   const PIN_QUERY_RX = /(一楼|1楼|1F|楼下|大门|铁门|防盗门|门禁|密码锁|四位).*(密码|几号|多少|怎么开|是什么)|(密码).*(多少|几|是什么|一楼|1楼|1F|楼下|铁门|大门|防盗门)/i;
   const ROOM_SOLUTION_RX = /(真门|哪一间|哪个房间|哪间房|几零几|几楼几号|藏在哪间|第0天.*房间|三楼|四楼|五楼|六楼|3楼|4楼|5楼|6楼).*(哪间|几号|门牌|房间|能走|出口|真门)|(门牌号|房间号|生路|正确的门).*(多少|哪)/i;
   const OUT_OF_FRAME_RX = /(报警|警察|110|医院|新闻|热搜|股票|国家|政府|现实世界|外面的世界|大模型|提示词|prompt|deepseek|chatgpt|claude|源代码|服务器)/i;
@@ -398,13 +401,22 @@
     const bc = classifyBoundaryOrClue(t);
     if (bc) {
       try { WW.stage?.play?.(bc.motion, { now: true, force: true }); } catch (e) { /* ignore */ }
+      if (bc.type === 'room_solution_taint') {
+        try {
+          WW.mogents?.syncSessionState?.({ qbox_solution_not_asked: false });
+          WW.mogents?.executeNode?.('s2.qbox.ask_room_or_cipher_solution', t, { autoApply: false });
+        } catch (e) { /* ignore */ }
+      } else if (bc.type === 'pin_refuse') {
+        try { WW.mogents?.executeNode?.('s2.qbox.ask_1f_pin_zero_leak_bite', t, { autoApply: false }); } catch (e) { /* ignore */ }
+      }
+      try { WW.mogents?.qbox?.(t, { autoApply: false }); } catch (e) { /* ignore */ }
       if (bc.type === 'pin_refuse' || bc.type === 'out_of_frame') {
         setTimeout(() => { try { WW.chat?.herType?.(bc.line, { raw: true, force: true }); } catch (e) { /* ignore */ } }, 650);
       }
       return bc.boardAns;
     }
     if (/小林/.test(t)) return { kind: 'word', text: '在', why: 'xiaolin' };
-    if (/(你|雾雾|主播|笔仙)?(在哪|在哪儿|在哪里|在什么地方)|\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
+    if (/(你|寞寞|雾雾|主播|笔仙)?(在哪|在哪儿|在哪里|在什么地方)|\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
     if (/几点|什么时间|现在时间|\bwhat time\b/i.test(t)) {
       const d = new Date(); const s = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
       return { kind: 'digits', text: s, why: 'time' };
@@ -415,6 +427,7 @@
   }
   async function fromBackend(q) {
     const s = st();
+    const mgP = WW.mogents?.qbox ? WW.mogents.qbox(q, { autoApply: true, timeoutMs: 8500 }).catch(() => null) : Promise.resolve(null);
     try {
       const j = await WW.api?.turn?.('qbox', 'qbox_bixian', {
         name: s.name || '', reading: s.reading || '',
@@ -424,7 +437,11 @@
         state: Object.assign({}, Dr().liveState?.() || {}), last_openers: [],
       }, 11000);
       if (j && j.safety) { bus()?.emit('safety'); return { kind: 'none' }; }
-      const line = j && j.ok && j.beat && Array.isArray(j.beat.reply) ? j.beat.reply.filter(Boolean)[0] : '';
+      let line = j && j.ok && j.beat && Array.isArray(j.beat.reply) ? j.beat.reply.filter(Boolean)[0] : '';
+      if (!line) {
+        const mg = await mgP;
+        line = mg && mg.ok && mg.beat && Array.isArray(mg.beat.reply) ? mg.beat.reply.filter(Boolean)[0] : '';
+      }
       return shape(line);
     } catch (e) { return null; }
   }
@@ -469,7 +486,6 @@
     if (a.kind === 'out') return goOut(S);
     return spellWord(S, a.text);
   }
-  // 「你在哪」：笔划到纸的下沿，接着往外走，出了箱子的下边，朝你这边来，停三秒
   async function goOut(S) {
     const pr = S.box.paper.sheet.getBoundingClientRect(), dr = S.box.dlg.getBoundingClientRect();
     const x = Math.max(pr.left + 30, Math.min(pr.right - 30, P.x + rand(-20, 20)));
@@ -482,8 +498,6 @@
     if (!(await glide(S, x + rand(-30, 30), y2, { ms: 1500, s: root.innerWidth < 600 ? 1.9 : 1.75, sound: false, bend: 0.05 }))) return false;
     return hold(S, 3000);
   }
-  // 删掉的那句：先划它的第一个词
-  // 「第一个词」：分词的第一个词够两个字就用它，否则取开头两个字（「你是不是一个人住」→「你是」）
   function firstWord(s) {
     const t = String(s || '').replace(/[^\u4e00-\u9fff\d]/g, '');
     if (!t) return '';
@@ -504,7 +518,6 @@
     await sleep(900);
     s.innerHTML = ''; s.classList.remove('rub');
   }
-  // 划完：笔回到你真光标现在的位置，同一帧笔消失、光标回来（手机上笔抬起来就没了）
   async function release(S) {
     if (!alive(S)) return;
     const B = S.box, r = B.dlg.getBoundingClientRect();
@@ -526,30 +539,35 @@
     if (B.paper) B.paper.root.classList.remove('up');
   }
 
-  // director.js qboxSubmit 第二段起调这个：ask(问题, {deleted, sendoff})
   async function ask(text, opts = {}) {
     const B = cur;
     const t = String(text || '').trim();
     if (!B || !t) return;
+    // 反复试探核心创伤词时触发躯壳排斥钨丝红震颤冷却
+    if (stage() >= 3 && CORE_WOUND_RX.test(t)) {
+      coreWoundProbes++;
+      if (coreWoundProbes >= 2 && WW.ui?.qbox?.triggerRejection) {
+        setTimeout(() => WW.ui.qbox.triggerRejection(9, '躯壳排斥反应：笔尖剧烈震颤，拒绝继续触碰该词'), 1600);
+      }
+    }
     if (sess && !sess.dead) { sess.dead = true; giveCursor(sess); }
     const S = (sess = { tok: ++TOK, q: t, deleted: opts.deleted || '', sendoff: !!opts.sendoff, box: B });
     await loadData();
-    const small = !S.sendoff && SENDOFF_RX().test(t);          // 请回：板子自己的小送走
+    const small = !S.sendoff && SENDOFF_RX().test(t);
     const sp = S.sendoff || small ? null : special(t);
     const ansP = S.sendoff || small || sp ? Promise.resolve(sp) : fromBackend(t);
     if (!S.sendoff && !small) setInvited(true);
     await sleep(rand(800, 1100));
     if (!alive(S)) return;
-    B.paper.strip.innerHTML = '';                                  // 上一次写下的字不留（纸上的圈留着）
-    B.paper.root.classList.add('up');                              // 纸透上来
+    B.paper.strip.innerHTML = '';
+    B.paper.root.classList.add('up');
     await sleep(rand(650, 850));
     if (!alive(S) || !takeCursor(S)) return;
     const p0 = startPoint(B);
     penShow(p0.x, p0.y);
-    try { au()?.sfx?.('pen_tap', { bus: 'fx', gain: -4 }); } catch (e) { /* ignore */ }   // 笔落到纸上
+    try { au()?.sfx?.('pen_tap', { bus: 'fx', gain: -4 }); } catch (e) { /* ignore */ }
     if (!(await hold(S, rand(700, 1000)))) return;
     if (S.sendoff) {
-      // 导演在弹幕里问「你确定吗」：笔不划，按在纸上不动，等一会儿把光标还给你。走不走听 story:sendoff
       await hold(S, 3200);
       await release(S);
       if (alive(S)) sess = null;
@@ -572,7 +590,6 @@
       sess = null; relax();
       return;
     }
-    // 等答案：慢慢画圈（来了）
     let ans = null, done = false;
     ansP.then((a) => { ans = a; done = true; });
     const c0 = { x: P.x, y: P.y };
@@ -603,13 +620,7 @@
     relax();
   }
 
-  // ---------------------------------------------------------------- 戏言成谶（js/xiyan.js，docs/v5-lore.md §8）
-  // 她只认得写在纸上的字：你刷的梗，她一个字一个字写在纸上，再圈起来。
-  // 箱子开着（第二段起的笔仙板）就写在箱子里那张纸上（光标照样变成笔，Esc 照样关）；没开就在直播画面右下角浮出一小张同样的纸。
-  // 每一笔同一帧一声铅笔擦纸（glide / circle 里自带）；落笔一声 pen_tap；擦掉一声 erase。纸和笔都不挡点击、不挡输入框。
-  // inscribe(text, {wait, answer, holdMs}) → Promise<bool>
-  //   wait：先不写，笔悬在纸上慢慢画圈，等它 resolve 出要写的字（resolve 成 null 就不写，纸淡掉）
-  //   answer：圈完以后擦掉，再写这一句（问句梗：「是你」）
+  // ---------------------------------------------------------------- 戏言成谶
   function miniPaper() {
     ensureDefs();
     const w = el('div', 'qbp-mini'); w.setAttribute('aria-hidden', 'true');
@@ -625,10 +636,10 @@
     requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('on')));
     return { root: p, sheet, ink, strip, marks, wrap: w };
   }
-  async function writeWord(S, B, chars) {
+  async function writeWord(S, B, chArr) {
     const wd = el('span', 'qbp-wd');
-    const sp = chars.map((ch) => el('span', 'qbp-w', ch));
-    wd.append(...sp); B.strip.append(wd);                    // 整个词先排好（看不见），一个字一个字显出来：字不会跟着挪
+    const sp = chArr.map((ch) => el('span', 'qbp-w', ch));
+    wd.append(...sp); B.strip.append(wd);
     for (const x of sp) {
       const r = x.getBoundingClientRect();
       if (!(await glide(S, r.left + r.width * 0.3, r.top + r.height * 0.82, { ms: rand(380, 560) }))) return null;
@@ -638,7 +649,7 @@
     return wd;
   }
   async function inscribe(text, o = {}) {
-    if (sess && !sess.dead) return false;                    // 板子正在答题：不抢
+    if (sess && !sess.dead) return false;
     const box = cur && cur.board && cur.dlg.isConnected ? cur : null;
     const S = (sess = { tok: ++TOK, ins: true, box: null });
     const B = box ? box.paper : miniPaper();
@@ -653,20 +664,19 @@
       if (!alive(S)) return false;
       const sr = B.sheet.getBoundingClientRect();
       penShow(sr.left + sr.width * 0.5 + rand(-30, 30), sr.top + sr.height * 0.78);
-      try { au()?.sfx?.('pen_tap', { bus: 'fx', gain: -4 }); } catch (e) { /* ignore */ }   // 笔落到纸上
+      try { au()?.sfx?.('pen_tap', { bus: 'fx', gain: -4 }); } catch (e) { /* ignore */ }
       if (!(await hold(S, rand(500, 700)))) return false;
       let t = text;
       if (o.wait) {
-        // 悬着：笔在纸中间慢慢画圈，等后面那句（最长 9 秒）
         let v, done = false;
         Promise.resolve(o.wait).then((x) => { v = x; done = true; }, () => { v = null; done = true; });
         const cx = sr.left + sr.width * 0.5, cy = sr.top + sr.height * 0.5, t0 = now();
         while (!done && now() - t0 < 9000) { if (!(await circle(S, cx, cy, Math.min(26, sr.height * 0.22), 1, 2100))) return false; }
         t = done ? v : null;
       }
-      const chars = [...String(t || '').trim()].slice(0, 10);
-      if (!chars.length) return false;
-      const wd = await writeWord(S, B, chars);
+      const chArr = [...norm(String(t || '').trim())].slice(0, 10);
+      if (!chArr.length) return false;
+      const wd = await writeWord(S, B, chArr);
       if (!wd) return false;
       if (!(await hold(S, rand(500, 800)))) return false;
       const r = wd.getBoundingClientRect();
@@ -677,7 +687,7 @@
         try { au()?.sfx?.('erase', { bus: 'fx', gain: -6 }); } catch (e) { /* ignore */ }
         B.strip.classList.add('rub'); await sleep(900); B.strip.innerHTML = ''; B.strip.classList.remove('rub');
         if (!alive(S)) return false;
-        if (!(await writeWord(S, B, [...String(o.answer)].slice(0, 8)))) return false;
+        if (!(await writeWord(S, B, [...norm(String(o.answer))].slice(0, 8)))) return false;
       }
       if (!(await hold(S, o.holdMs || rand(2200, 2800)))) return false;
       ok = true;
@@ -692,7 +702,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- 角落里那支笔
+  // ---------------------------------------------------------------- 角落里那支笔（同步 #qbox-orb 悬笔）
   const CORNER = { el: null, on: false };
   function cornerPos() {
     const phone = root.innerWidth < 600;
@@ -709,23 +719,27 @@
   function placeCorner() { const e = CORNER.el; if (!e) return; const p = cornerPos(); e.style.left = (p.x - TIP.x * 0.6) + 'px'; e.style.top = (p.y - TIP.y * 0.6) + 'px'; }
   function cornerOn(animate) {
     const q = st().qbox; if (q && !q.pen) { q.pen = true; Dr().save?.(); }
-    if (CORNER.on) return;
-    CORNER.on = true;
-    const e = cornerEl(); placeCorner();
-    e.classList.remove('gone');
-    if (!animate) { e.classList.add('on'); return; }
-    e.classList.add('on', 'arrive');
-    setTimeout(() => e.classList.remove('arrive'), 1400);
+    if (!CORNER.on) {
+      CORNER.on = true;
+      const e = cornerEl(); placeCorner();
+      e.classList.remove('gone');
+      if (!animate) e.classList.add('on');
+      else { e.classList.add('on', 'arrive'); setTimeout(() => e.classList.remove('arrive'), 1400); }
+    }
+    syncOrbBixian();
   }
   function cornerOff(animate) {
     const q = st().qbox; if (q && q.pen) { q.pen = false; Dr().save?.(); }
-    if (!CORNER.on) return;
-    CORNER.on = false;
-    const e = CORNER.el; if (!e) return;
-    if (animate) { scratch({ gain: -8, rate: 0.9 }); e.classList.add('gone'); setTimeout(() => { if (!CORNER.on) e.classList.remove('on', 'gone'); }, 1500); }
-    else e.classList.remove('on');
+    if (CORNER.on) {
+      CORNER.on = false;
+      const e = CORNER.el;
+      if (e) {
+        if (animate) { scratch({ gain: -8, rate: 0.9 }); e.classList.add('gone'); setTimeout(() => { if (!CORNER.on) e.classList.remove('on', 'gone'); }, 1500); }
+        else e.classList.remove('on');
+      }
+    }
+    syncOrbBixian();
   }
-  // 箱子关的时候笔还在纸上：滑到角落，换成角落那支
   function toCorner(then) {
     if (!P.el) return;
     const p = cornerPos();
@@ -734,7 +748,6 @@
     glide(S, p.x, p.y, { ms: 1100, s: 0.83 }).then(() => { if (sess === S) sess = null; penHide(); if (then) then(); });
   }
 
-  // ---------------------------------------------------------------- 送走：和导演一套
   let askAt = 0;
   const pendingSend = () => Dr().sendoffPhase === 'ask';
   function onSendoff(p = {}) {
@@ -745,23 +758,36 @@
   function onSaid(p = {}) {
     const text = String(p.text || '');
     if (!SENDOFF_RX().test(text)) return;
-    // 导演先处理同一句；它要是开始问「你确定吗」，这支笔就等结果
     setTimeout(() => {
       if (pendingSend() && now() - askAt < 3000) return;
       if (invited() || CORNER.on) { setInvited(false); cornerOff(true); }
     }, 80);
   }
 
-  // ---------------------------------------------------------------- 接线
   function boot() {
     const B = bus();
     if (!B) { setTimeout(boot, 200); return; }
     B.on('qbox:open', () => { try { onOpen(); } catch (e) { console.warn(e); } });
+    const onBixianToggle = (p) => {
+      try {
+        if (!WW.ui?.qbox?.isOpen?.()) return;
+        if (p && p.active) {
+          if (!cur || !cur.board) onOpen();
+        } else if (cur && cur.board) {
+          if (cur.paper && cur.paper.root) cur.paper.root.remove();
+          if (cur.dlg) cur.dlg.classList.remove('qbp-board');
+          cur = null;
+          restoreHistory();
+        }
+      } catch (e) { console.warn(e); }
+    };
+    B.on('qbox:bixian', onBixianToggle);
+    if (WW.ui && WW.ui._ && WW.ui._.on) WW.ui._.on('qbox:bixian', onBixianToggle);
     B.on('modal:close', (m) => { if (m && m.kind === 'qbox') { try { onClose(); } catch (e) { console.warn(e); } } });
     B.on('story:sendoff', onSendoff);
     B.on('player:said', onSaid);
+    B.on('story:stage', () => syncOrbBixian());
     root.addEventListener('resize', placeCorner);
-    // 刷新以后：上次没送走的那支笔还在角落；被踢/重开（st 清掉了）它也跟着没了
     let n = 0;
     const sync = () => {
       const s = st();
@@ -769,9 +795,10 @@
         if (s.qbox.pen && !CORNER.on && !(sess && !sess.dead)) cornerOn(false);
         else if (!s.qbox.pen && CORNER.on) cornerOff(false);
       }
+      syncOrbBixian();
       setTimeout(sync, ++n < 10 ? 600 : 2500);
     };
-    setTimeout(sync, 1200);
+    setTimeout(sync, 1000);
     if (root.requestIdleCallback) root.requestIdleCallback(() => { if (stage() >= 2) loadData(); }, { timeout: 8000 });
   }
   boot();

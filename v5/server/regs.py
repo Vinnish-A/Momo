@@ -41,7 +41,7 @@ HARASS = lambda sid: 0                       # app.py 换成真的（Session.har
 WORDS = ['雨停了 回去吧', '十七题写完了 回去吧', '门开着 你回去吧', '天亮了 该回去了', '别等了 回去吧', '笔放下 回去吧', '我们不留你了 回去吧', '没人陪你写了 回去吧']
 MOMENTS = ('dark', 'away', 'deleting')
 HELPER_W = {'夜航': 0.3, '小满': 0.25, '芝士焗饭': 0.25, '27': 0.2}
-SENDOFF = re.compile(r'(请回|你可以走了|送你走|送走你|你走吧|雾雾再见|笔仙请回|请你走|离开吧)')   # 一个人送的那套（director.js）
+SENDOFF = re.compile(r'(请回|你可以走了|送你走|送走你|你走吧|(?:寞寞|雾雾)再见|笔仙请回|请你走|离开吧)')   # 一个人送的那套（director.js）
 assert not any(SENDOFF.search(w) for w in WORDS)
 
 FIRE_GIST = {
@@ -340,7 +340,7 @@ def band(r):
 def _fmt_lines(lines, name):
     out = []
     for l in lines:
-        who = f'他（{name or "新来的"}）' if l.self_ else ('雾雾（主播）' if l.her else l.user)
+        who = f'他（{name or "新来的"}）' if l.self_ else ('寞寞（主播）' if (l.her or l.user in ('寞寞', '雾雾')) else l.user)
         mark = '【新】' if l.new and l.self_ else ''
         out.append(f'{mark}{who}：{l.text}' + (f'（{l.ago}秒前）' if l.ago >= 60 else ''))
     return '\n'.join(out) or '（没人说话）'

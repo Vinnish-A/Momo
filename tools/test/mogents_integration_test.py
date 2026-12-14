@@ -49,11 +49,13 @@ def verify_node_frontend_modules() -> None:
         penRest: (on) => stageCalls.push('penRest:' + on),
         glitch: (k) => stageCalls.push('glitch:' + k),
         writeText: (w) => stageCalls.push('writeText:' + w),
+        exclude: (g, on) => stageCalls.push('exclude:' + g + ':' + on),
       },
     };
     global.motionLab = {
       triggerMogentsEffector: (id) => motionLabCalls.push(id),
       applyMogentsTurn: () => motionLabCalls.push('applyTurn'),
+      mogentsProprioception: () => ({ posture: 'seated', active_clip: 'write', interrupted_clip: 'page_turn', interrupted_at_u: 0.42 }),
     };
     const MC = require(path.join(root, 'v5/site/js/mogents_client.js'));
     const all16 = [
@@ -68,7 +70,13 @@ def verify_node_frontend_modules() -> None:
     MC.clearScheduled();
     if (MC.history().length !== 16) throw new Error('Expected 16 effector records');
     if (motionLabCalls.length !== 16) throw new Error('Expected 16 motionLab forwards');
-    console.log('  [PASS] Node frontend modules: nickname.js & mogents_client.js (16/16 effectors)');
+    const frame = MC.collectProprioceptiveFrame();
+    if (frame.interrupted_clip !== 'page_turn') throw new Error('Expected interrupted_clip from motionLab');
+    MC.applyOutcome({ ok: true, motions_v2_plan: { version: 2, exclude_idle_groups: ['drink'] }, scheduled_effectors: [] });
+    if (!stageCalls.includes('exclude:drink:true')) throw new Error('Expected WW.stage.exclude(drink, true)');
+    const frame2 = MC.collectProprioceptiveFrame();
+    if (!frame2.cocoa_cold || !frame2.suppressed_idle_groups.includes('drink')) throw new Error('Expected persistent drink suppression');
+    console.log('  [PASS] Node frontend modules: nickname.js & mogents_client.js (16/16 effectors + 60Hz proprioception + drink suppression)');
     """
     subprocess.run(["node", "-e", js_code], cwd=str(REPO_ROOT), check=True)
 
@@ -228,7 +236,29 @@ def main() -> None:
         assert bs_json["ok"] is True and bs_json["projection"]["run_truth"]["day0_duration_room"] == "05:11"
         bs_html = client.get(f"/api/mogents/bright-space/view?sid={pure_sid}")
         assert bs_html.status_code == 200 and 'data-surface="omega-bright"' in bs_html.text and "trace_live_session" in bs_html.text
-        print("  [PASS] Monet AgentProtocol v1 (/execute-node fail-fast) & 4-Gate Bright-Space Constellation (403 tainted -> 200 pure HTML)")
+        # 2d. Proprioception, Habituation & Cross-Reload Déjà-Vu Memory over /api/mogents/execute-node
+        mem_sid = client.post("/api/mogents/session", json={"seed": 3072}).json()["sid"]
+        client.post("/api/mogents/checkpoint", json={"sid": mem_sid, "action": "save", "slot": "pre_learn"})
+        ex1 = client.post("/api/mogents/execute-node", json={"sid": mem_sid, "choice_id": "act1.action.complex_dance_monitor_learn", "text": "摇个花手"}).json()
+        assert ex1["motion_code"] == "M04" and not ex1["motions_v2_plan"].get("skip_monitor_learn")
+        ex2 = client.post("/api/mogents/execute-node", json={"sid": mem_sid, "choice_id": "act1.action.complex_dance_monitor_learn", "text": "再摇一次花手"}).json()
+        assert ex2["adaptation_tag"] == "habituation_skip_learn" and ex2["motions_v2_plan"]["skip_monitor_learn"] is True
+        ex_cocoa = client.post(
+            "/api/mogents/execute-node",
+            json={
+                "sid": mem_sid,
+                "choice_id": "act0.trust.manual_study_chat",
+                "text": "那杯可可早凉了你怎么还在端起来喝",
+                "proprioception": {"cocoa_cold": True, "recent_idle_clips": ["sip_cocoa_cup_both_hands"]},
+            },
+        ).json()
+        assert ex_cocoa["adaptation_tag"] == "masking_drink_loop" and "drink" in ex_cocoa["motions_v2_plan"]["exclude_idle_groups"]
+        rest_res = client.post("/api/mogents/checkpoint", json={"sid": mem_sid, "action": "restore", "slot": "pre_learn"}).json()
+        assert rest_res["reload_count"] == 1 and "M04" in rest_res["deja_vu_actions"]
+        ex_deja = client.post("/api/mogents/execute-node", json={"sid": mem_sid, "choice_id": "act1.action.complex_dance_monitor_learn", "text": "摇个花手"}).json()
+        assert ex_deja["adaptation_tag"] == "deja_vu_motor_residue" and ex_deja["motions_v2_plan"]["skip_monitor_learn"] is True
+
+        print("  [PASS] Monet AgentProtocol v1 (/execute-node proprioception + habituation + cross-reload deja-vu) & 4-Gate Bright-Space Constellation")
 
         print("  [PASS] /api/mogents/turn 108-action + 5-channel parallel E2E: Thomas Flare / Dorm Dance / Shin Takarajima / Fortnite Suite (M92/M94/M95/M104) / M65 fallback")
     finally:
