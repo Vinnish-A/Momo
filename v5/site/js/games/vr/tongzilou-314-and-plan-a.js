@@ -811,28 +811,27 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
         handL = [0.36 - 0.20 * su, 1.18 + 0.26 * Math.sin(su * Math.PI), 0.24];
         handR = [-0.36 + 0.20 * su, 1.18 + 0.22 * Math.sin(su * Math.PI), 0.24];
       } else {
-        // Drop & lock rock-still for >= 0.85s into low side-lean Nike Peace-V Freeze!
-        const fk = s5((u - 0.46) / 0.14); // locked solid for u in [0.60..1.00] = 1.36s (> 0.85s!)
-        gripL = 'peace'; gripR = 'flat';
-        hipDy = lerp(-0.10, -0.26, fk);
-        hipDx = 0.14 * fk;
-        hipsRz = -0.24 * fk;
-        spineRz = -0.18 * fk;
-        chestRz = -0.12 * fk;
-        headRz = 0.26 * fk;
-        shLRz = 0.18 * fk;
-        // Left leg bent supporting, Right leg kicked high-diagonal 0.32m off floor!
-        footL = [0.18, 0, 0.02];
-        footR = [lerp(-0.16, -0.40, fk), 0.32 * fk, 0.12 * fk];
-        toeYawR = -0.35; footPitchR = -0.28 * fk;
-        kneePoleR = [-0.35, 0.45, 0.82];
-        // Right hand braces low toward right knee/floor; Left hand shoots high Peace-V overhead!
-        handL = [lerp(0.24, 0.32, fk), lerp(1.30, 1.72, fk), 0.16];
-        palmL = [0, 0, 1]; fingerL = [0.15, 0.98, 0.1];
-        poleL = [0.65, -0.35, -0.40];
-        handR = [lerp(-0.22, 0.08, fk), lerp(1.10, 0.72, fk), 0.24];
-        palmR = [0, -1, 0.2];
-        poleR = [-0.55, -0.40, -0.60];
+        // True ~156° Inverted One-Handed Handstand B-Boy Nike Checkmark Freeze (`✓`)!
+        const fk = s5((u - 0.46) / 0.14);
+        gripL = 'fist'; gripR = 'flat';
+        hipDy = lerp(-0.10, -0.13, fk); // Hips HIGH at y ≈ 0.77m over floor-planted Right Palm!
+        hipDx = 0.02 * fk;
+        hipsRz = 2.46 * fk;
+        spineRz = 0.14 * fk;
+        chestRz = 0.08 * fk;
+        headRx = -0.16 * fk;
+        // Hooked Left Swoosh Check (`✓`) + 1.34m Razor-Straight Skyward Right Swoosh Tail!
+        footL = [lerp(0.16, -0.08, fk), lerp(0.0, 1.18, fk), lerp(0.02, 0.14, fk)];
+        footR = [lerp(-0.16, 0.55, fk), lerp(0.0, 1.34, fk), lerp(0.02, -0.04, fk)];
+        kneePoleL = [-0.92, 0.16, 0.34];
+        kneePoleR = [0.48, -0.25, 0.84];
+        // Right palm planted flat on floor directly under Right Shoulder & CoM; Left balance wing out!
+        handR = [lerp(-0.22, 0.02, fk), lerp(1.05, 0.03, fk), 0.05];
+        palmR = [0, -1, 0.05]; fingerR = [-0.38, -0.02, 0.92];
+        poleR = [-0.35, -0.25, -0.90];
+        handL = [lerp(0.24, -0.46, fk), lerp(1.15, 0.52, fk), lerp(0.16, -0.08, fk)];
+        palmL = [0.20, -0.88, 0.42];
+        poleL = [-0.65, -0.55, -0.52];
       }
       break;
     }
