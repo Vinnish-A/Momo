@@ -34,7 +34,7 @@
   const myName = () => (D() && D().st && D().st.name) || (ui().chat && ui().chat.self && ui().chat.self().name) || '你';
   const climax = () => !!(WW.climax && WW.climax.running) || !!(D() && D().st && (D().st.s5 || D().st.ended));
   // 她打出来的话：不要「，」「～」，数字和汉字之间不空格
-  const tidy = (s) => String(s || '').replace(/\s*[，,]\s*/g, ' ').replace(/[～~]/g, '').replace(/(\d)\s+(?=[一-鿿])/g, '$1').replace(/([一-鿿])\s+(?=\d)/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  const tidy = (s) => String(s || '').replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1，').replace(/([\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})/g, '$1，').replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff]{3})/g, '$1，').replace(/[～~]/g, '').replace(/。+$/g, '').replace(/(\d)\s+(?=[一-鿿])/g, '$1').replace(/([一-鿿])\s+(?=\d)/g, '$1').replace(/\s{2,}/g, ' ').trim();
   const fillName = (s) => tidy(String(s).replace(/\{name\}/g, myName()));
   const her = () => (C() && C().data && C().data.her) || {};
   async function say(text, o = {}) {
@@ -83,18 +83,29 @@
   P.canRedeem = () => !climax();
   P.canGift = () => !climax();
   P.queue = () => st.queue.filter((q) => !q.internal).map((q) => ({ key: q.key, label: q.label }));
+  const inCheeseRescue = () => {
+    const d = D();
+    return Boolean(d && d.cheeseRescueWindow && d.cheeseRescueWindow.active);
+  };
   const busy = () => {
     const d = D();
-    return !!(climax() || (WW.games && WW.games.running) || (d && d.peakQuiet && d.peakQuiet()) || doc.hidden || st.running);
+    const peakBlocked = !inCheeseRescue() && Boolean(d && d.peakQuiet && d.peakQuiet());
+    return !!(climax() || (WW.games && WW.games.running) || peakBlocked || doc.hidden || st.running);
   };
   P.busy = busy;
 
   P.redeem = function (key, extra = {}) {
     const it = ITEMS.find((x) => x.key === key);
     if (!it || !P.canRedeem()) return { ok: false };
-    const job = { key, label: it.label, cost: it.cost, extra, at: Date.now() };
-    const queued = busy() || st.queue.length > 0;
-    st.queue.push(job);
+    const d = D();
+    const urgentRescue = inCheeseRescue() && (key === 'sip' || key === 'stretch');
+    if (urgentRescue) {
+      d.cheeseRescueWindow.rescue(key);
+    }
+    const job = { key, label: it.label, cost: it.cost, extra: Object.assign({ wasCrisis: urgentRescue }, extra || {}), at: Date.now() };
+    const queued = !urgentRescue && (busy() || st.queue.length > 0);
+    if (urgentRescue) st.queue.unshift(job);
+    else st.queue.push(job);
     emit('perks:queue', { queue: P.queue() });
     pump();
     return { ok: true, queued, ahead: queued ? P.queue().length - 1 : 0 };
@@ -117,22 +128,43 @@
   }
   setInterval(pump, 1000);
 
-  // ---------------------------------------------------------------- 兑换的回应（前期正常；第三段起变坏）
+  async function fetchV6PerkLine(perkKey, wasCrisis = false) {
+    if (!WW.mogents || typeof WW.mogents.v6Step !== 'function') return '';
+    const v6 = await WW.mogents.v6Step(
+      {
+        act: stageN(),
+        channel: 'perk',
+        text: perkKey,
+        window_tag: wasCrisis ? 'tapping_crisis' : '',
+        player_name: myName(),
+      },
+      { autoApply: true, timeoutMs: 5500 },
+    ).catch(() => null);
+    return (v6 && v6.ok && Array.isArray(v6.reply) && v6.reply[0]) ? String(v6.reply[0]) : '';
+  }
+
+  // ---------------------------------------------------------------- 兑换的回应（前期日常；中后期经 V6 实时扭曲，第三幕喝水可救下芝士）
   const REACT = {
     async sip() {
       const n = stageN();
-      if (n >= 3) {
-        // 喝的时候眼睛一直看着镜头
+      const d = D();
+      const wasCrisis = Boolean((arguments[0] && arguments[0].extra && arguments[0].extra.wasCrisis) || (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active));
+      if (wasCrisis) d.cheeseRescueWindow.rescue('sip');
+      const lineP = fetchV6PerkLine('sip', wasCrisis);
+      if (n >= 3 || wasCrisis) {
         gaze('camera', { hold: 7500, blink: false, snap: false });
-        await sleep(500);
-        await Promise.race([play('sip'), sleep(7000)]);
-        await sleep(1200);
+        await sleep(400);
+        await Promise.race([play('sip'), sleep(5500)]);
+        const liveLine = await lineP;
+        await say(liveLine || (wasCrisis ? '这杯凉水你替谁点的？' : '杯子早凉了'));
+        await sleep(900);
         gaze('desk');
         return;
       }
-      await Promise.race([play('sip'), sleep(7000)]);
-      await sleep(rand(900, 1600));
-      await say(pick(['还热着', '好喝', '喝完继续写']));
+      await Promise.race([play('sip'), sleep(6200)]);
+      const liveLine = await lineP;
+      await sleep(rand(600, 1100));
+      await say(liveLine || pick(['可可有点温', '喝完继续写']));
     },
     async song(job) {
       const m = A() && A().music; if (!m) return;
@@ -156,8 +188,11 @@
     },
     async stretch() {
       const n = stageN();
+      const d = D();
+      const wasCrisis = Boolean((arguments[0] && arguments[0].extra && arguments[0].extra.wasCrisis) || (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active));
+      if (wasCrisis) d.cheeseRescueWindow.rescue('stretch');
+      const lineP = fetchV6PerkLine('stretch', wasCrisis);
       if (n >= 3) {
-        // 手举上去停住太久（停帧），咯吱一声才放下
         const p = play('stretch');
         await sleep(2000);
         const s = S();
@@ -166,65 +201,70 @@
           try { A() && A().sfx && A().sfx('creak_real', { gain: -4 }); } catch (e) { /* ignore */ }
         }
         await Promise.race([p, sleep(5000)]);
+        const liveLine = await lineP;
+        if (liveLine) await say(liveLine);
         return;
       }
-      await Promise.race([play('stretch'), sleep(6500)]);
-      await sleep(rand(900, 1500));
-      await say(pick(['舒服多了', '腰好酸', '继续继续']));
+      await Promise.race([play('stretch'), sleep(6200)]);
+      const liveLine = await lineP;
+      await sleep(rand(600, 1100));
+      await say(liveLine || pick(['坐久了肩膀有点酸', '继续继续']));
     },
     async name() {
       const n = stageN();
       const d = D(), nm = d && d.st && d.st.name;
+      const lineP = fetchV6PerkLine('name', false);
       let ok = false;
       if (nm && WW.voice && WW.voice.name) {
         if (WW.climax && WW.climax.prepareVoice) await Promise.race([WW.climax.prepareVoice(nm, d.st.reading), sleep(6000)]);
-        // 前期：她用自然的声音念（麦克风亮一下）；第三段起：声音从你身后传来
         ok = await Promise.race([WW.voice.name(n >= 3 ? { noCall: true, behind: true, close: true } : { noCall: true, mic: true }), sleep(7000).then(() => false)]);
       }
-      if (!ok) await say(nm || myName());     // 声音没合成出来：只打你的名字
+      const liveLine = await lineP;
+      if (!ok || n >= 2) await say(liveLine || (nm || myName()));
     },
     async turn(job) {
       const n = stageN();
       const s = S();
       if (n >= 4) {
-        // 她慢慢转过来看镜头，像在看你身后
-        if (s && s.lookPast) await Promise.race([s.lookPast(Math.random() < 0.5 ? 'l' : 'r', 7000, { slow: 0.22, follow: 0.9 }), sleep(8000)]);
+        // 第四段起：她慢慢斜着越过镜头往你身后看，一言不发
+        if (s && s.lookPast) await Promise.race([s.lookPast(Math.random() < 0.5 ? 'l' : 'r', 7000, { slow: 0.22, follow: 0.9 }), sleep(7600)]);
         else { gaze('camera', { hold: 7000, blink: false, slow: true }); await sleep(7200); }
         gaze('desk');
         return;
       }
       if (n === 3) {
-        // 她不肯；平台把积分退回来
-        await sleep(rand(1500, 2600));
+        // 第三段：她直接拒绝兑换，平台把积分退回来
+        await sleep(rand(1500, 2400));
         await say('不要');
         await sleep(900);
-        if (ui().points) ui().points.add(job.cost, { silent: true });
+        if (job && job.cost && ui().points) ui().points.add(job.cost, { silent: true });
         if (ui().chat && ui().chat.system) ui().chat.system('寞寞 拒绝了这次兑换 积分已退回', { kind: 'redeem' });
         return;
       }
-      // 回头看身后的房间，空的，耸耸肩
+      // 第一二段：真转头看身后的窗帘，空的，耸耸肩
+      const lineP = fetchV6PerkLine('turn', false);
       if (s && s.turnAway) {
         s.turnAway(true, { ms: 1200 });
-        await sleep(2600);
+        await sleep(2400);
         s.turnAway(false, { ms: 1000 });
-        await sleep(1200);
-      } else { gaze('window', { hold: 2400 }); await sleep(2800); }
-      await Promise.race([play('shrug'), sleep(2200)]);
-      await sleep(600);
-      await say(pick(['什么都没有', '没人呀', '后面就是墙']));
+        await sleep(1000);
+      } else { gaze('window', { hold: 2400 }); await sleep(2600); }
+      await Promise.race([play('shrug'), sleep(2100)]);
+      const liveLine = await lineP;
+      await say(liveLine || pick(['什么都没有', '没人呀', '后面就是墙']));
     },
     async look() {
       const n = stageN(), s = S();
       if (n >= 3) {
-        // 3 秒到了还在看，8 秒才移开
+        // 第三段起：3秒到了她还不移开眼，一句话不说直勾勾盯满8秒
         gaze('camera', { hold: 8000, blink: false });
         await sleep(8200);
         gaze('desk');
         return;
       }
       gaze('camera', { hold: 3000 });
-      setTimeout(() => { try { s && s.expression && s.expression('soft_smile', 0.3, 1600); } catch (e) { /* ignore */ } }, 1500);
-      await sleep(3200);
+      setTimeout(() => { try { s && s.expression && s.expression('soft_smile', 0.3, 1600); } catch (e) { /* ignore */ } }, 1400);
+      await sleep(3100);
       gaze('desk');
     },
   };
@@ -255,6 +295,10 @@
     return true;
   };
   REACT.cocoa = async function (job) {
+    const d = D();
+    if (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active) {
+      d.cheeseRescueWindow.rescue('sip');
+    }
     const n = Math.min(4, (job.extra && job.extra.stage) || stageN());
     const name = myName();
     if (n <= 1) {

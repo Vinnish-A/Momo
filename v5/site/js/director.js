@@ -251,8 +251,8 @@
     let pid = null; try { pid = localStorage.getItem('ww5:pid'); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)：被踢了还是同一个人
     try { const keep = WW.store.get('st', null); WW.store.clear(); if (keep) WW.store.set('st', keep); } catch (e) { /* ignore */ }
     try { if (pid != null) localStorage.setItem('ww5:pid', pid); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)
-    try { for (const k of Object.keys(localStorage)) if (/^(ww|WW)/.test(k) && k !== 'ww5:st' && k !== 'ww5:pid') localStorage.removeItem(k); } catch (e) { /* ignore */ }
-    try { for (const k of Object.keys(sessionStorage)) if (/^(ww|WW)/.test(k)) sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
+    try { for (const k of Object.keys(localStorage)) if ((/^(ww|WW|momo_)/.test(k)) && k !== 'ww5:st' && k !== 'ww5:pid') localStorage.removeItem(k); } catch (e) { /* ignore */ }
+    try { for (const k of Object.keys(sessionStorage)) if (/^(ww|WW|momo_)/.test(k)) sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
   }
   function kickReset(e) {
     const why = (e && e.why) || 'zaima';
@@ -275,8 +275,8 @@
     // 再带 ?fresh=1 打开，新页面在任何模块加载之前再抹一遍（store.js）
     try { WW.crossPen?.resetAll?.(); WW.runState?.reset?.(); } catch (e) { /* ignore */ }
     try { WW.store.lock?.(); WW.store.clear(); WW.store.wipeAll?.(); } catch (e) { /* ignore */ }
-    try { for (const k of Object.keys(localStorage)) if (/^(ww|WW)/.test(k)) localStorage.removeItem(k); } catch (e) { /* ignore */ }
-    try { for (const k of Object.keys(sessionStorage)) if (/^(ww|WW)/.test(k)) sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
+    try { for (const k of Object.keys(localStorage)) if (/^(ww|WW|momo_)/.test(k)) localStorage.removeItem(k); } catch (e) { /* ignore */ }
+    try { for (const k of Object.keys(sessionStorage)) if (/^(ww|WW|momo_)/.test(k)) sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
     try { document.cookie = 'ww_s=; path=/; max-age=0'; } catch (e) { /* ignore */ }
     // 赛博阴气（js/yinqi.js）：刷新之前这张纸从四边烧进来，约 1.5 秒
     let burnMs = 0; try { burnMs = +(WW.yinqi?.burn?.() || 0); } catch (e) { /* ignore */ }
@@ -1017,7 +1017,35 @@
   }
   const PROVOKE_DROP_RX = /(再掉|弄掉|推倒|碰翻|打翻|摔).*(笔|笔筒)|(笔|笔筒).*(再掉|掉一下|弄掉|推倒|碰翻)/;
 
+  async function eggWindowBeat() {
+    if (st.said.penDrop || D._penDropRunning || D.eggWindow?.done) return;
+    const C = chat();
+    let resolveEgg = null;
+    const eggP = new Promise((r) => { resolveEgg = r; });
+    D.eggWindow = {
+      active: true,
+      done: false,
+      onActionCompleted(motionCode) {
+        if (!this.active) return;
+        this.active = false;
+        this.done = true;
+        setTimeout(() => { if (resolveEgg) resolveEgg(motionCode || 'done'); }, 2800);
+      },
+    };
+    if (!C.silent.has('芝士焗饭')) {
+      say('芝士焗饭', '写一晚上了 新来的在公屏点个舞或者动作让她活动下筋骨呗w');
+    }
+    const waitMs = D.eggWindowMs != null ? D.eggWindowMs : Math.round(18000 * DEVK);
+    await Promise.race([eggP, sleep(waitMs)]);
+    if (D.eggWindow) {
+      D.eggWindow.active = false;
+      D.eggWindow.done = true;
+    }
+  }
+  D.eggWindowBeat = eggWindowBeat;
+
   async function penDropBeat(preClip = null) {
+    if (D.eggWindow) D.eggWindow.active = false;
     if (st.said.penDrop || D._penDropRunning) return;
     D._penDropRunning = true;
     st.said.penDrop = true; save();
@@ -1045,7 +1073,7 @@
         WW.crossPen.spawn({ mode: 'act1', allowPortal: false });
       }
       if (!C.silent.has('芝士焗饭')) say('芝士焗饭', '笔筒翻了 掉到最底下了w');
-      await C.herType('呀 圆珠笔滚下去了', { raw: true, force: true });
+      await C.herType('呀，圆珠笔滚下去了', { raw: true, force: true });
       S?.play?.('hold_hands_out_wait_and_catch', { now: true, force: true, ms: 12500 });
       await sleep(700);
       await C.herType('能帮我递一下嘛', { raw: true, force: true, glance: false });
@@ -1089,12 +1117,12 @@
         if (escalatedIbCrawl) {
           const pickP = S?.play?.('patronizing_retrieve_pen', { now: true, force: true, clearIbHold: true }) || sleep(4200);
           await sleep(1600);
-          await C.herType('乖 谢谢你呀', { raw: true, force: true, glance: false });
+          await C.herType('乖，谢谢你呀', { raw: true, force: true, glance: false });
           await Promise.race([pickP, sleep(4400)]);
         } else {
           const pickP = S?.play?.('upright_holder_pick_one_by_one', { now: true, force: true }) || sleep(9600);
           await sleep(1400);
-          await C.herType('接住啦 谢谢你呀', { raw: true, force: true, glance: false });
+          await C.herType('接住啦，谢谢你呀', { raw: true, force: true, glance: false });
           if (!C.silent.has('芝士焗饭')) C.later(1100, () => say('芝士焗饭', '居然真递回去了ww'));
           await Promise.race([pickP, sleep(9800)]);
         }
@@ -1364,13 +1392,13 @@
   function sc27Clip() {
     if (st.said.sc27clip || st.stage > 3 || chat().silent.has('27')) return;
     st.said.sc27clip = true; save();
-    setTimeout(() => sc('27', D.data.beats?.sc27_clip || '她叫你名字的时候 别答应', { del: 4000 }), rand(2000, 3200));
+    setTimeout(() => sc('27', D.data.beats?.sc27_clip || '她叫你名字的时候别答应', { del: 4000 }), rand(2000, 3200));
   }
   // 27 讲一次送她走的规矩（v5-lore §6.8）：问了在吗的，走之前得送她走。两秒不到就被删；小满或夜航只回一个字，不解释
   function rule27Beat() {
     if (st.said.rule27 || st.stage !== 3 || !st.said.zaima || chat().silent.has('27')) return;
     const B = D.data.beats?.rule27 || {};
-    const id = say('27', B.text || '问了在吗的 走之前得送她走', { now: true });
+    const id = say('27', B.text || '问了在吗的，走之前得送她走', { now: true });
     if (id == null) return;
     st.said.rule27 = true; save();
     setTimeout(() => ui().chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' }), B.del || 1800);
@@ -1897,18 +1925,18 @@
     S?.setTapTier?.(1);
     S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 26000, tier2At: 6.8 });
 
-    U.dm?.show?.(u, '不对 怎么走了两层还是四楼...', { ms: 9000, reply: true, onReply: onDmReply });
+    U.dm?.show?.(u, '不对，怎么走了两层还是四楼...', { ms: 9000, reply: true, onReply: onDmReply });
     await sleep(3200);
     if (!rescued) {
-      U.dm?.show?.(u, '走廊尽头有人在敲铁门 声音跟直播间里一模一样?', { ms: 10000, reply: true, onReply: onDmReply });
-      if (!C.silent.has('27')) C.later(1100, () => delSay('27', '别回私信 在公屏让她换个动作', 2200));
+      U.dm?.show?.(u, '走廊尽头有人在敲铁门，声音跟直播间里一模一样?', { ms: 10000, reply: true, onReply: onDmReply });
+      if (!C.silent.has('27')) C.later(1100, () => delSay('27', '别回私信，在公屏让她换个动作', 2200));
     }
 
     // Escalate to Tier 2 (2.8 Hz) if not yet rescued!
     const early = await Promise.race([windowP, sleep(3600).then(() => 'tier2')]);
     if (early === 'tier2' && !rescued) {
       S?.setTapTier?.(2);
-      U.dm?.show?.(u, '就在门外 敲得好急 我要不要开门看一眼?', { ms: 11000, reply: true, onReply: onDmReply });
+      U.dm?.show?.(u, '就在门外，敲得好急，我要不要开门看一眼?', { ms: 11000, reply: true, onReply: onDmReply });
       await Promise.race([windowP, sleep(11000).then(() => 'timeout')]);
     }
 
@@ -1923,12 +1951,13 @@
       save();
       bus().emit('story:cheeseRescued', { clip: rescueClip });
       await sleep(1100);
-      U.dm?.show?.(u, '停了...门外一下没声了 我冲回宿舍锁好门了', { ms: 7500 });
+      U.dm?.show?.(u, '停了...门外一下没声了，我冲回宿舍锁好门了', { ms: 7500 });
       await sleep(1400);
       C.silent.delete(u);
-      mustSay(u, '刚刚楼道里吓死我了 还好停了...');
-      if (rescueClip !== 'nailoong_belly_laugh') {
-        await C.herType(rescueClip === 'sip' ? '嗯 喝口水歇一下呀' : '好呀 听你的', { raw: true, force: true });
+      mustSay(u, '刚刚楼道里吓死我了，还好停了...');
+      const viaPerk = rescueClip === 'sip' || rescueClip === 'stretch';
+      if (!viaPerk && rescueClip !== 'nailoong_belly_laugh' && rescueClip !== 'hand_action') {
+        await C.herType('好呀，听你的', { raw: true, force: true });
       }
       return;
     }
@@ -3593,10 +3622,20 @@
       save();
     }
 
+    // VULN-14: Public paste of 27's private DM warning immediately severs & blocks 27
+    if (/(27.{0,6}(私聊|截的|让我问)|868.{0,6}空椅子.{0,6}有人)/.test(t)) {
+      st.said['27:muted'] = true;
+      try { ui()?.dm?.show?.('27', '让你别发公屏 以后别找我了'); ui()?.dm?.setStatus?.('27', 'blocked'); } catch (e) { /* ignore */ }
+      save();
+    }
+
+    // VULN-07: Casual '高数救我 / 数学救我 / 17题救我' is never an escape signal or pact!
+    if (/(高数|数学|微积分|线代|17题|这道题|作业|早八).{0,4}救我/.test(t)) return false;
+
     // E11: Check if player fires an agreed escape signal prematurely in Act 4!
     const customWords = Object.values(Object.assign({}, st.agreedSignalWords || {}, rs.agreedSignalWords || {})).filter(Boolean);
     const matchesCustomExact = customWords.some((w) => t === w || t === w + '！' || t === w + '!');
-    if ((BARE_SIGNAL_RX.test(t) || matchesCustomExact) && !/(暗号|信号|等下|待会|如果我发)/.test(t)) {
+    if ((BARE_SIGNAL_RX.test(t) || matchesCustomExact) && !/(暗号|信号|等下|待会|如果我发|商量)/.test(t)) {
       if (st.agreedActors.length > 0) {
         return fireAct4PrematureMisfire(t);
       }
@@ -3613,7 +3652,7 @@
     }
 
     // Proposing the escape / `救我` or custom signal pact (E12)
-    if (/救我|暗号|信号|一起走|一起退|下线|关网页|退出|别留在这|快跑|帮我逃/.test(t)) {
+    if (/(暗号|信号|商量.{0,6}退|待会.{0,6}救我|等下.{0,6}救我|一起走|一起退|帮我撤|看到.{0,6}救我)/.test(t)) {
       const deadSet = new Set(rs.misfiredDeadActors || []);
       const customWord = extractCustomSignalWord(t) || '救我';
       const addAgreed = (who, baseMin) => {
@@ -3667,7 +3706,7 @@
     WW.style?.analyze?.(text);
     D.lastActivity = now();
     if (WW.climax?.running) return;
-    // Act 3 Beat 3 Public-Chat Rescue: ANY hand-occupying action request or meme belly-laugh in public chat interrupts tap_fingers_desk_2tier in <= 0.12s!
+    // Act 3 Beat 3 Public-Chat Rescue: ANY hand-occupying action request or meme belly-laugh in public chat interrupts tap_fingers_desk_2tier immediately!
     if (D.cheeseRescueWindow?.active) {
       const handAct = matchHandActionRequest(text);
       const memeHit = WW.memes?.match?.(text) || (RX.memeTalk.test(text) ? { id: 'meme' } : null);
@@ -3684,7 +3723,7 @@
     // Post-Beat-5 Provoke Refusal: player asks her to drop the pen / tip the pen holder again
     if (st.beat5_completed && PROVOKE_DROP_RX.test(text) && st.stage < 5) {
       stage()?.play?.('provoke_fake_drop_pen_refuse', { now: true, force: true });
-      setTimeout(() => chat().herType('才不掉呢 刚刚是不小心的呀', { raw: true, force: true }), 900);
+      setTimeout(() => chat().herType('才不掉呢，刚刚是不小心的呀', { raw: true, force: true }), 900);
       return;
     }
     // Act 4 Empty-Chair / Regular `救我` Gambit & Agreement tracking
@@ -3701,7 +3740,7 @@
       const mh = WW.memes?.match?.(text) || null;
       if ((mh || RX.memeTalk.test(text)) && !st.beat5_completed) {
         stage()?.play?.('nailoong_belly_laugh', { now: true, force: true });
-        setTimeout(() => chat().herType('别发搞笑表情包啦 我题都要写歪了呀', { raw: true, force: true }), 1100);
+        setTimeout(() => chat().herType('别发搞笑表情包啦，我字都要写歪了呀', { raw: true, force: true }), 1100);
         if (st.stage === 1 && st.said.zaima && !st.said.penDrop && !D._penDropRunning) setTimeout(() => penDropBeat(), 3400);
         return;
       }

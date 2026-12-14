@@ -16,6 +16,7 @@ from functools import lru_cache
 import logging
 from pathlib import Path
 import random
+import re
 import sys
 import threading
 from typing import Any
@@ -29,8 +30,8 @@ from schemas import NameVerdict
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
-MONET_ROOT = REPO_ROOT / "Monet"
-MOGENTS_ROOT = REPO_ROOT / "Mogents"
+MONET_ROOT = (REPO_ROOT / "Monet") if (REPO_ROOT / "Monet" / "monet").is_dir() else (REPO_ROOT.parent / "Monet")
+MOGENTS_ROOT = (REPO_ROOT / "Mogents") if (REPO_ROOT / "Mogents" / "mogents").is_dir() else (REPO_ROOT.parent / "Mogents")
 TOOLS_ROOT = REPO_ROOT / "tools"
 
 for p in (MONET_ROOT, MOGENTS_ROOT, TOOLS_ROOT):
@@ -45,6 +46,7 @@ from monet import (  # noqa: E402
     render_omega_bright_space_html,
 )
 from monet.catalog.momo_v5 import build_momo_v5_registry  # noqa: E402
+from monet.runtime import generate_world_truth  # noqa: E402
 from mogents.bridge import MogentsSessionManager  # noqa: E402
 from mogents.config import LLMConfig, load_llm_config  # noqa: E402
 from mogents.llm_client import MinimalLLMClient  # noqa: E402
@@ -103,18 +105,37 @@ class SessionExecuteNodeReq(ExecuteNodeReq):
     sid: str = ""
 
 
-def _derive_seeded_pin(seed: int) -> tuple[str, dict[str, int]]:
-    """Deterministic fallback generator for 4 distinct ranks in 1..9 ordered Day 0 -> 412 -> 655 -> 868."""
-    rng = random.Random(int(seed) & 0xFFFFFFFF)
-    ranks = rng.sample(list(range(1, 10)), 4)
+class V6StepReq(BaseModel):
+    sid: str = ""
+    act: int = 1
+    channel: str = "public"
+    text: str = ""
+    node_id: str = ""
+    window_tag: str = ""
+    player_name: str | None = None
+    day0_seen: bool | None = None
+    visited_underworld: bool | None = None
+    qbox_history: list[dict[str, str]] | None = None
+    forwarded_qbox: dict[str, str] | None = None
+    proprioception: dict[str, Any] | None = None
+
+
+_ZW_RE = re.compile(r"[\u200b-\u200f\u2028-\u202f\ufeff]")
+
+
+def _derive_seeded_world(seed: int) -> tuple[str, dict[str, int], str]:
+    """Unified Monet world-truth generator (4 distinct ranks in 1..9 + 3F-6F target room avoiding 314)."""
+    wt = generate_world_truth(int(seed) & 0xFFFFFFFF)
+    vr = wt.victim_ranks
     pin_ranks = {
-        "host0": ranks[0],
-        "juzi412": ranks[1],
-        "ayou655": ranks[2],
-        "xiaolin868": ranks[3],
+        "host0": int(vr["host0"]),
+        "juzi412": int(vr["juzi412"]),
+        "ayou655": int(vr["ayou655"]),
+        "xiaolin868": int(vr["xiaolin868"]),
     }
-    pin = f"{ranks[0]}{ranks[1]}{ranks[2]}{ranks[3]}"
-    return pin, pin_ranks
+    rm = str(wt.target_room).strip()
+    true_room = f"0{rm}" if len(rm) == 3 else rm
+    return str(wt.door_1f_password), pin_ranks, true_room
 
 
 def _get_or_init_auth(sid: str, seed: int | None = None) -> dict[str, Any]:
@@ -123,14 +144,14 @@ def _get_or_init_auth(sid: str, seed: int | None = None) -> dict[str, Any]:
         rec = _session_authority.get(eff_sid)
         if rec is None:
             eff_seed = int(seed) if seed is not None else 20261213
-            pin, ranks = _derive_seeded_pin(eff_seed)
+            pin, ranks, true_room = _derive_seeded_world(eff_seed)
             rec = {
                 "sid": eff_sid,
                 "seed": eff_seed,
                 "active_slot": 1,
                 "door_pin": pin,
                 "door_pin_ranks": ranks,
-                "true_room": "0411",
+                "true_room": true_room,
                 "exited_actors": [],
                 "door_attempts": [],
                 "monet_trace": [],
@@ -157,17 +178,16 @@ def _is_pure_bright_space_unlocked(rec: dict[str, Any]) -> bool:
     )
 
 
-def _public_auth_view(rec: dict[str, Any]) -> dict[str, Any]:
+def _public_auth_view(rec: dict[str, Any], *, include_secret_room: bool = False) -> dict[str, Any]:
     pin = str(rec.get("door_pin") or "")
     worn = sorted({ch for ch in pin if ch.isdigit()})
-    return {
+    out: dict[str, Any] = {
         "ok": True,
         "sid": rec["sid"],
         "seed": rec["seed"],
         "activeSlot": rec["active_slot"],
         "doorPinRanks": dict(rec.get("door_pin_ranks") or {}),
         "wornDigits": worn,
-        "trueRoom": rec.get("true_room") or "0411",
         "exitedActors": list(rec.get("exited_actors") or []),
         "doorAttemptsCount": len(rec.get("door_attempts") or []),
         "monetTraceCount": len(rec.get("monet_trace") or []),
@@ -178,6 +198,9 @@ def _public_auth_view(rec: dict[str, Any]) -> dict[str, Any]:
             "saw1fInnerNotice": bool(rec["saw_1f_inner_notice"]),
         },
     }
+    if include_secret_room:
+        out["trueRoom"] = rec.get("true_room") or "0411"
+    return out
 
 
 def set_manager(mgr: MogentsSessionManager | None) -> None:
@@ -334,9 +357,12 @@ async def mogents_session(req: SessionInitReq | None = None) -> dict[str, Any]:
 
 
 @router.get("/session-state")
-async def mogents_get_session_state(sid: str = Query("default_session")) -> dict[str, Any]:
+async def mogents_get_session_state(
+    sid: str = Query("default_session"),
+    debug: int = Query(0),
+) -> dict[str, Any]:
     rec = _get_or_init_auth(sid)
-    return _public_auth_view(rec)
+    return _public_auth_view(rec, include_secret_room=bool(debug))
 
 
 @router.post("/session-state")
@@ -426,6 +452,100 @@ def _record_sessionlog(sid: str, kind: str, stage: int | None, out: dict[str, An
         sessionlog.srv(sid, f"srv:mogents:{kind}", stage, **d)
     except Exception as exc:
         log.info("sessionlog mogents error %s", type(exc).__name__)
+
+
+_FULL_BODY_DANCE_CODES = {
+    *(f"M{i:02d}" for i in range(1, 21)),
+    "M71", "M72", "M73", "M74", "M75", "M80", "M85", "M88", "M90", "M92", "M94", "M95", "M104", "M109",
+}
+
+
+@router.post("/v6-step")
+async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
+    clean_txt = _ZW_RE.sub("", req.text or "").strip()
+    if not clean_txt:
+        return {"ok": False, "why": "empty"}
+    mgr = get_manager()
+    eff_sid = req.sid or "default_session"
+    with _mgr_lock:
+        auth_rec = _get_or_init_auth(eff_sid)
+        auth_pin = str(auth_rec.get("door_pin") or "4279")
+        auth_room = str(auth_rec.get("true_room") or "0411").lstrip("0") or "411"
+        auth_visited = bool(auth_rec.get("saw_1f_inner_notice") or req.visited_underworld)
+    out = await asyncio.to_thread(
+        mgr.run_v6_step,
+        sid=eff_sid,
+        act=max(0, min(5, int(req.act))),
+        channel=(req.channel or "public").strip()[:32],
+        player_text=clean_txt[:160],
+        node_id=(req.node_id or "").strip()[:64],
+        window_tag=(req.window_tag or "").strip()[:48],
+        player_name=(req.player_name or "").strip()[:16] or None,
+        day0_seen=req.day0_seen,
+        visited_underworld=auth_visited,
+        door_pin=auth_pin,
+        true_room_code=auth_room,
+        qbox_history=req.qbox_history,
+        forwarded_qbox=req.forwarded_qbox,
+        proprioception=req.proprioception,
+    )
+    if not out.get("ok"):
+        return out
+
+    # Enrich motions_v2_plan + scheduled_effectors + ghost_suggestions for unified frontend actuation
+    dec = str(out.get("decision") or "")
+    m_code = str(out.get("motion_code") or "")
+    v2_plan = dict(out.get("motions_v2_plan") or {})
+    r_tier_str = str(out.get("route_tier") or "")
+    if dec.startswith(("perform_action:", "fallback_M65:")) or r_tier_str.startswith("tier2_proprio:anaphoric_repeat:"):
+        from mogents.systems.action_requests import ACTION_BY_CODE, match_player_action_request
+
+        skip_learn = "habituated_skip_learn" in dec or r_tier_str.startswith("tier2_proprio:anaphoric_repeat:")
+        matched = match_player_action_request(clean_txt, allow_generic_fallback=False) or ACTION_BY_CODE.get(m_code)
+        if matched is not None and not dec.startswith("fallback_M65:"):
+            req_act = matched.to_motions_dict() if hasattr(matched, "to_motions_dict") else {
+                "id": getattr(matched, "action_id", m_code),
+                "code": getattr(matched, "code", m_code) or m_code,
+                "title": getattr(matched, "title", ""),
+                "clip_name": getattr(matched, "clip_name", ""),
+                "learn_first": False if skip_learn else bool(getattr(matched, "learn_first", False) or "unlisted_monitor" in dec),
+                "leave_chair": bool(getattr(matched, "leave_chair", m_code in _FULL_BODY_DANCE_CODES)),
+                "breakdown_steps": list(getattr(matched, "breakdown_steps", ()) or ()),
+            }
+            if skip_learn:
+                req_act["learn_first"] = False
+                v2_plan["skip_monitor_learn"] = True
+        else:
+            req_act = {
+                "id": "m65_nailoong_belly_laugh" if m_code == "M65" else m_code.lower(),
+                "code": m_code,
+                "clip_name": "nailoong_belly_laugh" if m_code == "M65" else "",
+                "learn_first": False if skip_learn else ("unlisted_monitor" in dec),
+                "leave_chair": m_code in _FULL_BODY_DANCE_CODES,
+                "is_fallback": m_code == "M65",
+            }
+        v2_plan["requested_action"] = req_act
+    if int(req.act) >= 2:
+        v2_plan["exclude_idle_groups"] = ["drink"]
+    out["motions_v2_plan"] = v2_plan
+    out["monet_visage_id"] = out.get("visage_id") or ""
+    effs = list(out.get("effectors") or [])
+    out["scheduled_effectors"] = [{"effector_id": str(e), "delay_sec": 0.0} for e in effs if e]
+    if out.get("composer_gray"):
+        out["ghost_suggestions"] = [str(out["composer_gray"])]
+
+    muts = out.get("mutations") or {}
+    if req.sid:
+        with _mgr_lock:
+            rec = _get_or_init_auth(req.sid)
+            if muts.get("qbox_solution_clean") == "TAINTED_ASKED":
+                rec["qbox_solution_not_asked"] = False
+            tag_step = f"v6:{out.get('stage_card_key')}:{dec}"[:72]
+            v6_list = rec.setdefault("v6_trace", [])
+            if tag_step not in v6_list:
+                v6_list.append(tag_step)
+    _record_sessionlog(req.sid, f"v6:{req.channel}", req.act, out)
+    return out
 
 
 @router.post("/turn")
@@ -615,7 +735,7 @@ def _build_bright_space_projection_for_session(sid: str) -> dict[str, Any]:
         if not _is_pure_bright_space_unlocked(rec):
             raise HTTPException(status_code=403, detail="bright_space_locked")
         reg = get_monet_registry()
-        chosen = list(rec.get("monet_trace") or [])
+        chosen = [c for c in (rec.get("monet_trace") or []) if c in reg.choices_by_id]
         if not chosen:
             chosen = list(reg.preset_traces["trace_omega"].chosen_branch_ids)
         elif "end.omega.push_true_door_enter_bright_space" not in chosen:
@@ -658,7 +778,7 @@ async def mogents_bright_space_html(sid: str = Query(...)) -> HTMLResponse:
 @router.get("/state")
 async def mogents_ledger_alias(sid: str = Query("default_session")) -> dict[str, Any]:
     rec = _get_or_init_auth(sid)
-    view = _public_auth_view(rec)
+    view = _public_auth_view(rec, include_secret_room=True)
     t = view.get("taints") or {}
     exited = list(view.get("exitedActors") or [])
     omega_ok = bool(
@@ -678,6 +798,7 @@ async def mogents_ledger_alias(sid: str = Query("default_session")) -> dict[str,
         "door_pin_ranks": view.get("doorPinRanks", {}),
         "true_room": view.get("trueRoom", "0411"),
         "omega_eligible": omega_ok,
+        "apex_eligible": omega_ok,
     }
 
 
