@@ -1,9 +1,9 @@
 // 四大结局与 Dead End 结算视图（WW.ui.endings）：
-// - Dead End：极简深黑中断画面 + 一键 6 槽位读档 / 当前节点重试（自动记录 纯白终章 回档标记）
+// - Dead End：极简深黑中断画面 + 一键 6 槽位读档 / 当前节点重试（自动记录纯白终章回档标记）
 // - 结局 A《一直都在》：document.title = '一直都在'，温暖沉静双人晚自习结算卡
 // - 结局 B《正在输入》：document.title = '正在输入…'，锁定输入框、停止热可可蒸汽、驱动 3.0s 亮 / 0.5s 灭永恒底部「寞寞 正在输入……」脉冲
 // - 结局 C《意义的荒原》：直播已结束、四位已故旧账号全灭离线灰、私聊更新三态余波（生还下线 / 犹豫失联 / 失联）
-// - 结局 纯白终章《光荣的进化》：白瓷建筑感跨屏观测结算总账（四项客观 纯白终章 门控、本局 1F 密码×出事时间线 & 第 0 天 0F:RR 真门房号动态真值表、1:1 常驻投射快照、五层归因谱系）
+// - 纯白终章《光荣的进化》：白瓷建筑感跨屏观测结算总账（四项客观纯白终章门控、本局 1F 密码×出事时间线 & 第 0 天 0F:RR 真门房号动态真值表、1:1 常驻投射快照、五层归因谱系）
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -29,10 +29,10 @@
   };
 
   const DECEASED_TIMELINE = [
-    { dayLabel: 'Day 0 · 1999', dayNum: 0, name: '原主播', note: '筒子楼试播源头 · 黄杆圆珠笔原主' },
-    { dayLabel: 'Day 412', dayNum: 412, name: '橘子汽水', note: '第 412 夜驻留 · 回放 4.5 秒私聊求救' },
-    { dayLabel: 'Day 655', dayNum: 655, name: '阿柚', note: '第 655 夜驻留 · 雨夜伞下失联记录' },
-    { dayLabel: 'Day 868', dayNum: 868, name: '小林', note: '第 868 夜驻留 · 台灯熄灭前的撤回消息' },
+    { dayLabel: '第0天', dayNum: 0, name: '原主播', note: '筒子楼试播源头 · 黄杆圆珠笔原主' },
+    { dayLabel: '第412天', dayNum: 412, name: '橘子汽水', note: '第412夜留存 · 回放私聊残影' },
+    { dayLabel: '第655天', dayNum: 655, name: '阿柚', note: '第655夜留存 · 雨夜伞下失联记录' },
+    { dayLabel: '第868天', dayNum: 868, name: '小林', note: '第868夜留存 · 台灯熄灭前的撤回消息' },
   ];
 
   const REGULARS_META = [
@@ -43,11 +43,11 @@
   ];
 
   const DEFAULT_LINEAGE = [
-    { layer: 'LAYER 01', title: '1999 筒子楼真门试播源', detail: '原主播在暴雨夜开启第 0 天 360p 试播（总时长编码楼层与房号 0F:RR），黄杆旧圆珠笔首次接入笔仙纸。' },
-    { layer: 'LAYER 02', title: '第 412 / 655 / 868 天驻留回声', detail: '橘子汽水、阿柚、小林先后在深夜自习中被同化为 24 小时常亮绿点，名次固化进亲密度榜 1–9 位。' },
-    { layer: 'LAYER 03', title: '24,744 小时挂机锚点「在吗」', detail: '盘踞于提问箱笔仙纸正中央被反复描黑的「在」字圆环，拦截触及核心创伤的直球提问。' },
-    { layer: 'LAYER 04', title: '第 1,031 天「寞寞的自习室」拟态壳层', detail: '微粉素纸界面、每晚 21:00 循环歌单与第二只热可可杯，持续筛选下一位愿意答应「一直陪你」的同桌。' },
-    { layer: 'LAYER 05', title: '跨屏物理归还与观测闭环', detail: '观测者识破时差、发出公屏撤离信号「救我」，携圆珠笔跨入第 0 天真门完成叠手归还。' },
+    { layer: '第一层', title: '筒子楼第0天试播源头', detail: '原主播在暴雨夜开启第0天360p试播（总时长对应楼层与房号），黄杆旧圆珠笔第一次落在笔仙纸上。' },
+    { layer: '第二层', title: '第412 / 655 / 868天旧号回声', detail: '橘子汽水、阿柚、小林先后在深夜自习后失联，化作24小时常亮绿点，名次留在亲密度榜前九位。' },
+    { layer: '第三层', title: '常年挂机号「在吗」', detail: '停在提问箱纸面正中央被反复描黑的「在」字圆圈，挡住所有触及旧伤的直白追问。' },
+    { layer: '第四层', title: '第1031天「寞寞的自习室」日常表象', detail: '微粉素纸界面、每晚九点循环歌单与第二只热可可杯，一直在等下一位肯答应留下来做同桌的人。' },
+    { layer: '第五层', title: '孤身携笔跨入真门', detail: '未拉任何常驻观众下水替死，独自携旧圆珠笔跨入第0天真门，走到一切开始的那张书桌前。' },
   ];
 
   function ensureHost() {
@@ -433,7 +433,7 @@
     return card;
   }
 
-  // ---------------------------------------------------------------- 5. Ending 纯白终章 《光荣的进化》 Porcelain-White Architectural Ledger
+  // ---------------------------------------------------------------- 5. Ending纯白终章《光荣的进化》 Porcelain-White Architectural Ledger
   function buildApexLedgerDom(rawInput) {
     const ledger = (rawInput && rawInput.ledger) ? rawInput.ledger : (rawInput || {});
     const truth = getRunTruth();
@@ -441,8 +441,8 @@
     const oneShotClean = !truth.apexTainted && (ledger.qbox_solution_not_asked !== false);
     const day0TrueDoorClean = (ledger.watched_vod_0 !== false) && (Number(ledger.non_true_rooms_entered || 0) === 0);
     const pinFirstTryClean = ledger.door_1f_first_try !== false;
-    const exited = Array.isArray(ledger.exited_actors) ? ledger.exited_actors : (truth.rs.exitedActors || ['27', '芝士焗饭', '小满', '夜航']);
-    const allSaved = REGULARS_META.every((r) => exited.includes(r.name)) || exited.length >= 4 || ledger.apex_eligible === true;
+    const exited = Array.isArray(ledger.exited_actors) ? ledger.exited_actors : (truth.rs.exitedActors || []);
+    const zeroSacrificeClean = exited.length === 0 || ledger.apex_eligible === true;
 
     const gates = [
       {
@@ -468,10 +468,10 @@
       },
       {
         code: 'GATE 04',
-        title: '公屏信号「救我」 · 常驻全员撤离',
-        pass: allSaved,
-        metric: `${Math.min(4, Math.max(exited.length, allSaved ? 4 : exited.length))}/4 SURVIVED`,
-        desc: '在重连窗口发出约定信号，常驻观众于 0.4–2.2 秒内错落安全下线。',
+        title: '零常驻替死 · 孤身直面追逐',
+        pass: zeroSacrificeClean,
+        metric: zeroSacrificeClean ? '0 人替死 · 独立破局' : `已牵连 ${exited.length} 人断网`,
+        desc: '重连窗口未发求救暗号拉常驻观众垫背，独自携旧圆珠笔直面走廊全程追逐。',
       },
     ];
 
@@ -553,7 +553,7 @@
     const projGrid = el('div', { class: 'om-proj-grid' });
     for (const reg of REGULARS_META) {
       const arcInfo = arcs[reg.name];
-      const safe = exited.includes(reg.name) || allSaved;
+      const safe = zeroSacrificeClean || exited.includes(reg.name);
       const statusTx = (arcInfo && (arcInfo.status || arcInfo.outcome)) || (safe ? '已脱离循环 · 回归现实时间线' : '观测记录归档');
       projGrid.append(
         el('div', { class: 'om-proj-card' },
@@ -580,7 +580,7 @@
           ),
           el('em', { class: 'omp-st tnum', text: 'APEX' })
         ),
-        el('p', { text: '未落入同桌契约与拉锯消耗，直接定位 1999 试播源头并解除笔仙纸驻留回路。' }),
+        el('p', { text: '未落入同桌挽留与删字拉锯，独自找到第0天试播源头，推开了走廊深处真正的房门。' }),
         el('div', { class: 'omp-foot tnum', text: `SEED #${String(truth.rs.runSeed || 'V5APEX').slice(0, 8).toUpperCase()}` })
       )
     );
@@ -607,12 +607,12 @@
       );
     }
 
-    return el('article', { class: 'apex-ledger', role: 'dialog', 'aria-modal': 'true', 'aria-label': '结局 纯白终章 · 光荣的进化' },
+    return el('article', { class: 'apex-ledger', role: 'dialog', 'aria-modal': 'true', 'aria-label': '结局纯白终章· 光荣的进化' },
       el('header', { class: 'om-header' },
         el('div', { class: 'om-h-left' },
           el('div', { class: 'om-kicker tnum', text: 'ENDING APEX · ARCHITECTURAL OBSERVATION LEDGER' }),
           el('h1', { class: 'om-title', text: '《光荣的进化》' }),
-          el('p', { class: 'om-sub', text: '1999–2002 跨屏驻留回路全链路归因与因果交割总账' })
+          el('p', { class: 'om-sub', text: '第0天至第1031夜 · 自习室完整来龙去脉与本局记录' })
         ),
         el('div', { class: 'om-h-stamp tnum' },
           el('span', { text: 'ARCHIVE STATUS' }),
@@ -622,7 +622,7 @@
       el('section', { class: 'om-sec' },
         el('div', { class: 'om-sec-head' },
           el('span', { class: 'om-sec-num tnum', text: '01' }),
-          el('h3', { text: '四项客观 纯白终章 门控核验（Objective Verification Gates）' })
+          el('h3', { text: '四项纯粹通关核验' })
         ),
         gatesGrid
       ),
@@ -630,14 +630,14 @@
       el('section', { class: 'om-sec' },
         el('div', { class: 'om-sec-head' },
           el('span', { class: 'om-sec-num tnum', text: '03' }),
-          el('h3', { text: '1:1 常驻观众与观测者投射快照（Projection Snapshots）' })
+          el('h3', { text: '当晚各观众画面与结局记录' })
         ),
         projGrid
       ),
       el('section', { class: 'om-sec' },
         el('div', { class: 'om-sec-head' },
           el('span', { class: 'om-sec-num tnum', text: '04' }),
-          el('h3', { text: '五层归因谱系（Five-Layer Attribution Lineage）' })
+          el('h3', { text: '五层来龙去脉' })
         ),
         lineageList
       ),

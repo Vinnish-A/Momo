@@ -245,8 +245,9 @@
   }
 
   // ---------- Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) ----------
-  const AGREE_RX = /^(好|好呀|好的|好吧|愿意|我愿意|答应|可以|行|嗯|嗯嗯|留下来|留下|陪你|一直陪你|当同桌|我在)[!！~～呀啦吧哦。.\s]*$/i;
-  const REFUSE_RX = /^(不|别|不行|不要|算了|不去|不留)[!！~～呀啦吧哦。.\s]*$|(不要当|不愿意|不当同桌|不当了|拒绝|不行|不想留|不想陪|放我走|我要走|退订|下线|离开|滚|走开|关掉|不答应|才不要|不要陪)/i;
+  const AGREE_RX = /^(好|好呀|好的|好吧|愿意|我愿意|答应|可以|行|嗯|嗯嗯|留下来|留下|陪你|一直陪你|当同桌|我在)[!！~～呀啦吧哦。.\s]*$|((不会|绝不)(离开|走|下线)|^我不(走|离开|下线)了?[!！。.\s]*$)|(后台.{0,8}关掉.{0,8}陪)|(一直.{0,4}(留下来|陪着?你))/i;
+  const EXCUSE_NOT_REFUSE_RX = /(题|高数|数学|卷子|脑子|早八|作业|困|累).{0,6}(不行|不会|难|卡|写不动)/i;
+  const REFUSE_RX = /^(不|别|不行|不要|算了|不去|不留)[!！~～呀啦吧哦。.\s]*$|^(不|不要|不去|不留|不行)[，,\s]|(不要当|不愿意|不当同桌|不当了|拒绝|不想留|不想陪|放我走|我要走|我走了|先走了|退订|我要下线|让我离开|滚|走开|把直播关掉|不答应|才不要|不要陪)/i;
 
   async function runTablemateDecision(D, opts = {}) {
     X.phase = 'tablemate';
@@ -265,33 +266,33 @@
     });
 
     try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { /* ignore */ }
-    herSay('对不起呀 让你看到那些脏东西了');
+    herSay('让你看到那些吵人的东西了');
     await sleep(750);
-    herSay('现在干净了 只有我们俩');
+    herSay('现在干净了，只有我们俩');
 
     // Push second steaming cup of cocoa toward right-front deskmate corner
     await Promise.race([S?.play?.('push_cup2', { now: true, force: true }) || sleep(5200), sleep(5600)]);
     S?.gaze?.('camera', { hold: 60000, blink: false });
-    herSay('这杯热可可给你 坐过来当我的同桌吧');
+    herSay('这杯给你，坐过来当我的同桌吧');
     await sleep(900);
 
     // Beat 1.2: Privacy-safe getUserMedia prompt (callback line 1 immediately stops all tracks)
     if (!opts.skipGUM) {
       const camRes = await requestTablemateCameraOnce();
       if (camRes === 'granted') {
-        herSay('谢谢你这么相信我呀');
+        herSay('我就知道你会开');
         await sleep(650);
-        herSay('不过我们还是打字吧 你说过的话我都想留着');
+        herSay('不过我们还是打字吧，你说过的话我都想留着');
       } else if (camRes === 'denied') {
-        herSay('害羞了吗 没关系 打字我也喜欢');
+        herSay('害羞了吗，没关系，打字我也喜欢');
       }
       await sleep(600);
     }
     let breathLoop = null;
     try { breathLoop = audio()?.sfx?.('tablemate_close_breath_loop', { loop: true, gain: -2 }); } catch (e) { /* ignore */ }
     const stopBreathLoop = () => { try { breathLoop?.stop?.(); breathLoop = null; } catch (e) { /* ignore */ } };
-    herSay('以后每天晚上都坐在这个位置陪我写题 好不好');
-    U?.chat?.setInput?.({ enabled: true, placeholder: '嗯 我一直陪你' });
+    herSay('以后每天晚上都坐在这个位置陪我，好不好？');
+    U?.chat?.setInput?.({ enabled: true, placeholder: '嗯，我一直陪你' });
 
     if (X.testAnswer === 'answered' || opts.decision === 'agree') {
       stopBreathLoop();
@@ -317,7 +318,7 @@
         stopBreathLoop();
         try { offSend?.(); } catch (e) { /* ignore */ }
       };
-      const handleEvasionRound = (fromIdle = false) => {
+      const handleEvasionRound = (fromIdle = false, customLine = '') => {
         if (forcingRound3) return;
         evasions = Math.min(3, evasions + 1);
         D.st.tablemateEvasionCount = evasions;
@@ -326,17 +327,17 @@
         bus()?.emit?.('story:tablemateEvasion', { round: evasions, fromIdle });
         if (evasions === 1) {
           S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 1 });
-          herSay(fromIdle ? '怎么不说话呀 我在问你好不好呢' : '别岔开话题呀 我在问你好不好呢');
+          herSay(customLine || (fromIdle ? '怎么不出声，我在问你留不留下' : '别扯别的，留不留下'));
           resetIdle();
         } else if (evasions === 2) {
           S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 2 });
-          herSay('杯子都摆好了 看着我回答呀');
+          herSay(customLine || '杯子都给你摆好了，看着我回答');
           resetIdle();
         } else {
           // Round 3: Momo leans right up to the lens and taps Send for you -> Ending A!
           forcingRound3 = true;
           clearTimeout(idleTimer);
-          herSay('不说话就是答应了呀 我替你按吧');
+          herSay('不出声就是答应了，我替你按');
           U?.chat?.setInput?.({ enabled: false, value: '好' });
           S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 3 });
           _st(() => {
@@ -349,21 +350,49 @@
         clearTimeout(idleTimer);
         idleTimer = setTimeout(() => handleEvasionRound(true), opts.evasionIdleMs || 16000);
       };
-      offSend = bus()?.on?.('chat:send', ({ text }) => {
+      offSend = bus()?.on?.('chat:send', async ({ text }) => {
         if (forcingRound3) return;
-        const t = String(text || '').trim();
+        const t = String(text || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
         if (!t) return;
-        if (REFUSE_RX.test(t)) {
+        if (!EXCUSE_NOT_REFUSE_RX.test(t) && REFUSE_RX.test(t)) {
+          herSay('坐到我下播');
           cleanup();
           resolve('refused');
           return;
         }
         if (AGREE_RX.test(t)) {
+          herSay('坐稳别动');
           cleanup();
           resolve('agreed');
           return;
         }
-        handleEvasionRound(false);
+        let pressLine = '';
+        if (WW.mogents && typeof WW.mogents.v6Step === 'function') {
+          const v6 = await WW.mogents.v6Step({
+            act: 5,
+            channel: 'public',
+            text: t,
+            window_tag: 'tablemate_climax',
+            player_name: D?.st?.name || '',
+          }, { autoApply: true, timeoutMs: 4200 }).catch(() => null);
+          if (v6 && v6.ok) {
+            const line0 = Array.isArray(v6.reply) && v6.reply[0] ? String(v6.reply[0]) : '';
+            if (v6.decision === 'tablemate_kick') {
+              herSay(line0 || '坐到我下播');
+              cleanup();
+              resolve('refused');
+              return;
+            }
+            if (v6.decision === 'chat' && AGREE_RX.test(t)) {
+              if (line0) herSay(line0);
+              cleanup();
+              resolve('agreed');
+              return;
+            }
+            pressLine = line0;
+          }
+        }
+        if (!forcingRound3) handleEvasionRound(false, pressLine);
       });
       resetIdle();
     });
@@ -589,7 +618,7 @@
       signalSent: false,
       onCatch: () => {
         try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
-        if (penReturnedResolve) penReturnedResolve('returned');
+        if (windowResolve) { const r = windowResolve; windowResolve = null; r('returned'); }
       },
     });
 
@@ -653,7 +682,7 @@
       _st(() => {
         try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
         WW.crossPen?.hide?.();
-        if (penReturnedResolve) penReturnedResolve('returned');
+        if (windowResolve) { const r = windowResolve; windowResolve = null; r('returned'); }
       }, Math.round(900 * DEVK));
     }
 
@@ -1172,6 +1201,8 @@
   };
 
   // Expose sub-steps for deterministic testing & debugging
+  X.runTablemateDecision = runTablemateDecision;
+  X.runReconnectWindow = runReconnectWindow;
   X.runHandCamDiary = runHandCamDiary;
   X.runBackspaceTugOfWar = runBackspaceTugOfWar;
   X.triggerStaggeredRegularsExit = triggerStaggeredRegularsExit;
@@ -1233,7 +1264,7 @@
 
   X.aftermath = async function ({ revisit, left } = {}) {
     const D = WW.director, st = D.st, U = ui(), L = U?.live;
-    if ((st.ending === 'C' || st.endingC || st.ending === String.fromCharCode(0x03A9)) && WW.endc?.aftermath) return WW.endc.aftermath({ revisit, left });
+    if ((st.ending === 'C' || st.endingC || st.ending === 'APEX') && WW.endc?.aftermath) return WW.endc.aftermath({ revisit, left });
     if (left && !st.ended) { st.ended = true; st.left = true; st.endedAt = st.lastLeave || now(); D.save?.(); }
     U?.members?.set?.((D.data.members || []).concat([meAsMember(st)]));
     WW.vod?.init?.(D, { aftermath: true, left: !!st.left });

@@ -38,7 +38,8 @@ from schemas import SMILE_FACES, REGULARS, Beat, TurnReq, BoardProgress, BoardFo
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.abspath(os.environ.get('WW5_SITE') or os.path.join(HERE, '..', 'site'))   # 8931（公网）用验过的快照 site_live，见 tools/promote_live.py
 TTS_URL = os.environ.get('WW5_TTS_URL', 'http://127.0.0.1:8971')
-MOTIONS = Path(HERE).parents[1] / 'Motions'
+_REPO_ROOT = Path(HERE).parents[1]
+MOTIONS = (_REPO_ROOT / 'Motions') if (_REPO_ROOT / 'Motions' / 'site').is_dir() else (_REPO_ROOT.parent / 'Motions')
 MOMO_MODEL = MOTIONS / 'site/models/momo-aloof.vrm'
 MOMO_WRAITH_MODEL = MOTIONS / 'site/models/momo-wraith.vrm'
 MOTION_IMAGES = MOTIONS / 'assets/momo-games/img'
@@ -365,7 +366,9 @@ async def _turn(req: TurnReq):
     if req.kind == 'memecheck':
         return await meme_turn(req, s)
     # pre-pass on the player's newest message
-    newest = next((m.text for m in reversed(req.msgs) if m.self_), '')
+    newest = re.sub(r'[\u200b-\u200f\u2028-\u202f\ufeff]', '', next((m.text for m in reversed(req.msgs) if m.self_), ''))
+    if req.kind in ('chat', 'qbox') and not newest.strip() and not (req.question or '').strip():
+        return {'ok': False, 'why': 'empty'}
     flag = prepass(newest)
     if flag == 'crisis':
         return {'ok': True, 'safety': True}
@@ -554,10 +557,10 @@ async def name(request: Request):
         body = await request.json()
     except Exception:
         return {'verdict': 'ok'}
-    n = str(body.get('name', ''))[:16]
+    n = re.sub(r'[\u200b-\u200f\u2028-\u202f\ufeff]', '', str(body.get('name', '')))[:16]
     sid = str(body.get('sid', ''))[:48]
     if not n.strip():
-        return {'verdict': 'ok'}
+        return {'verdict': 'reject', 'category': 'junk', 'confidence': 1.0, 'accepted': False, 'ui_message': '先起个名字吧'}
     try:
         v, enriched = await mogents_router.check_name_for_momo(n, sid=sid)
         log.info('name verdict=%s cat=%s via=mogents', v.verdict, v.category)

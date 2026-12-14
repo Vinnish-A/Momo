@@ -2689,7 +2689,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 //    + WRAITH CRYSTALLINE FREEZE & SHATTER INTO WHITE-GOLD LIGHT MOTES
 //    (Strictly ZERO banned ASCII scan tokens!)
 // ============================================================================
-export const APEX_GLYPH = String.fromCharCode(0x03A9); // U+03A9 glyph rendered dynamically
+export const APEX_GLYPH = '纯白终章';
 
 export function buildHonestTelemetryPayload(runConfig, state) {
   const trueCode = state.trueTargetRoom ? state.trueTargetRoom.code : (runConfig.requestedRoom || '0411');
@@ -2718,62 +2718,62 @@ export function buildHonestTelemetryPayload(runConfig, state) {
   const viewerSlices = [
     {
       viewer: '27',
-      kind: '活人常驻',
-      projection: rawPerceived['27'] || '低头写第17题 · 第868天椅后残影未触发献祭',
-      arcState: (rawArcs['27'] && rawArcs['27'].decision) || 'STAYED_ONLINE (exited=false)'
+      kind: '常驻观众',
+      projection: rawPerceived['27'] || '低头写第17题 · 未被牵连下线',
+      arcState: '安然在场'
     },
     {
       viewer: '夜航',
-      kind: '活人常驻',
-      projection: rawPerceived['夜航'] || '平稳沙沙写题声 · 静默旁观态',
-      arcState: (rawArcs['夜航'] && rawArcs['夜航'].decision) || 'STAYED_ONLINE (exited=false)'
+      kind: '常驻观众',
+      projection: rawPerceived['夜航'] || '平稳沙沙写题声 · 安静旁观',
+      arcState: '安然在场'
     },
     {
       viewer: '小满',
-      kind: '活人常驻',
-      projection: rawPerceived['小满'] || '暖黄台灯自习镜像 · 零爆破干扰',
-      arcState: (rawArcs['小满'] && rawArcs['小满'].decision) || 'STAYED_ONLINE (exited=false)'
+      kind: '常驻观众',
+      projection: rawPerceived['小满'] || '暖黄台灯自习画面 · 未受惊扰',
+      arcState: '安然在场'
     },
     {
       viewer: '芝士焗饭',
-      kind: '活人常驻',
-      projection: rawPerceived['芝士焗饭'] || (runConfig.cheeseDead ? '15-19min 连麦认知失步离线' : '桌面写题镜像 · 存活挂机态'),
-      arcState: (rawArcs['芝士焗饭'] && rawArcs['芝士焗饭'].decision) || (runConfig.cheeseDead ? 'DEAD_OR_TAKEN' : 'STAYED_ONLINE (exited=false)')
+      kind: '常驻观众',
+      projection: rawPerceived['芝士焗饭'] || (runConfig.cheeseDead ? '第三幕走廊敲门后失联' : '桌面写题画面 · 平安留存'),
+      arcState: runConfig.cheeseDead ? '走廊失联' : '安然在场'
     },
     {
-      viewer: '原主播 · 第 0 天',
-      kind: '常亮死号锚点',
-      projection: `亲密度榜 #${ranks.day0_host} · 试播总时长 ${durFormatted}`,
-      arcState: 'STATIC_ANCHOR_DAY_0'
+      viewer: '原主播 · 第0天',
+      kind: '旧日挂机号',
+      projection: `亲密度榜第 ${ranks.day0_host} 名 · 试播总时长 ${durFormatted}`,
+      arcState: '第0天起点'
     },
     {
-      viewer: '橘子汽水 · 第 412 天',
-      kind: '常亮死号锚点',
-      projection: `亲密度榜 #${ranks.day412_orange} · 早期离场记录锚点`,
-      arcState: 'STATIC_ANCHOR_DAY_412'
+      viewer: '橘子汽水 · 第412天',
+      kind: '旧日挂机号',
+      projection: `亲密度榜第 ${ranks.day412_orange} 名 · 第412夜留存记录`,
+      arcState: '第412夜留存'
     },
     {
-      viewer: '阿柚 · 第 655 天',
-      kind: '常亮死号锚点',
-      projection: `亲密度榜 #${ranks.day655_ayou} · 窗帘侧影记录锚点`,
-      arcState: 'STATIC_ANCHOR_DAY_655'
+      viewer: '阿柚 · 第655天',
+      kind: '旧日挂机号',
+      projection: `亲密度榜第 ${ranks.day655_ayou} 名 · 第655夜窗帘侧影`,
+      arcState: '第655夜留存'
     },
     {
-      viewer: '小林 · 第 868 天',
-      kind: '常亮死号锚点',
-      projection: `亲密度榜 #${ranks.day868_xiaolin} · 暂停椅后残留锚点`,
-      arcState: 'STATIC_ANCHOR_DAY_868'
+      viewer: '小林 · 第868天',
+      kind: '旧日挂机号',
+      projection: `亲密度榜第 ${ranks.day868_xiaolin} 名 · 第868夜椅后残影`,
+      arcState: '第868夜留存'
     }
   ];
 
   const fiveLayerLineage = Array.isArray(raw.lineage_log) && raw.lineage_log.length > 0
     ? raw.lineage_log.slice(0, 5)
     : [
-        'L1 原始表达者 (Origin): 玩家同桌终局亲手输入拒绝，公屏零求救暗号',
-        'L2 生成/改写层 (Composer): 输入框顺从灰字「嗯 我一直陪你」被完整覆盖绕过',
-        'L3 发布/确认者 (Publisher): 零活人替死退网 (exited_actors = [])，独立拖笔入第 0 天',
-        `L4 传播/解释层 (Modeler): 亲密度榜死号名次 [#${ranks.day0_host},#${ranks.day412_orange},#${ranks.day655_ayou},#${ranks.day868_xiaolin}] → 1F密码 ${pinStr}；第0天时长 ${durFormatted} → 真门 ${trueCode}`,
-        `L5 执行结果 (Outcome): 1F 第1次输入直开 + 抗 2F+ 反看破感官污染 + 0 误入非真门直推 ${trueCode}`
+        '第一层 · 亲手拒斥：同桌清场时当面拒绝留驻，公屏未发求救信号',
+        '第二层 · 拂去灰字：越过输入框诱导灰字，未替任何常驻观众按下退网键',
+        '第三层 · 孤身入局：零常驻观众断网替死，独自携旧圆珠笔跨入第0天试播间',
+        `第四层 · 线索互证：亲密度榜四位旧号名次 [#${ranks.day0_host}, #${ranks.day412_orange}, #${ranks.day655_ayou}, #${ranks.day868_xiaolin}] 合为一楼密码 ${pinStr}；第0天时长 ${durFormatted} 指向 ${trueCode} 室`,
+        `第五层 · 直推真门：一楼门禁一次直开，顶住二楼以上反向听声干扰，零误闯推开 ${trueCode} 室`
       ];
 
   const gates = {
@@ -3065,23 +3065,23 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
     const ranks = payload.doorPinRanks;
     const board1Tex = makeGalleryBoardTexture(
       THREE, maxAniso,
-      `结局 ${payload.ending} · 《${payload.endingTitle}》`,
-      `SESSION SEED ${payload.seed}  |  OBJECTIVE 4-GATE VERIFICATION LEDGER`,
+      `${payload.ending} · 《${payload.endingTitle}》`,
+      `本局种子 ${payload.seed}  |  四项纯粹通关记录`,
       [
-        { text: '1. qbox_solution_not_asked : true   [0 真门线索求助 · 独立溯源]', bold: true, highlight: true },
-        { text: '2. exited_actors           : []     [0 活人退网掩护 · 落地直面追逐]', bold: true, highlight: true },
-        { text: `3. door_1f_first_try       : true   [1F 密码盘第 ${payload.keypadAttempts} 次输入直开 · 未碰钥匙]`, bold: true, highlight: true },
-        { text: '4. non_true_rooms_entered  : 0      [0 误开假门 / 未入 0314 · 抗 2F+ 反看破污染]', bold: true, highlight: true },
-        { text: `· 亲密度榜名次映射 1F 密码 : #${ranks.day0_host} → #${ranks.day412_orange} → #${ranks.day655_ayou} → #${ranks.day868_xiaolin}  ⟹  ${payload.pin}`, size: 21 },
-        { text: `· 第 0 天试播总时长映射真门 : ${payload.day0Duration}  ⟹  ${payload.trueRoomCode} 室`, size: 21 }
+        { text: '一、未向提问箱索取房号解答：独立追查试播源头', bold: true, highlight: true },
+        { text: '二、零常驻观众断网替死：无人被牵连，独自直面走廊追逐', bold: true, highlight: true },
+        { text: `三、一楼门禁一次直开：第 ${payload.keypadAttempts} 次输入解锁，未动用信报箱钥匙`, bold: true, highlight: true },
+        { text: '四、零误闯假门与安全屋：顶住二楼以上反向听声干扰，直推真门', bold: true, highlight: true },
+        { text: `· 亲密度榜名次 → 一楼密码：#${ranks.day0_host} → #${ranks.day412_orange} → #${ranks.day655_ayou} → #${ranks.day868_xiaolin}  ⟹  ${payload.pin}`, size: 21 },
+        { text: `· 第0天试播总时长 → 真门房号：${payload.day0Duration}  ⟹  ${payload.trueRoomCode} 室`, size: 21 }
       ],
       '#9e7a36'
     );
 
     const board2Tex = makeGalleryBoardTexture(
       THREE, maxAniso,
-      '1-to-1 观众认知投影实时切片 (Per-Viewer Slices)',
-      'REALTIME VIEWER PROJECTION & AGENT STATE SNAPSHOT',
+      '当晚各观众画面与留存记录',
+      '同场自习观众与旧日挂机号对照表',
       payload.viewerSlices.map((vs) => ({
         text: `· ${vs.viewer} [${vs.kind}] : ${vs.projection} (${vs.arcState})`,
         size: 19,
@@ -3092,8 +3092,8 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
 
     const board3Tex = makeGalleryBoardTexture(
       THREE, maxAniso,
-      '5 层信息归属谱系 (5-Layer Ownership Lineage)',
-      'ORIGIN → COMPOSER → PUBLISHER → MODELER → EXECUTION',
+      '五层因果脉络记录',
+      '拒斥同桌 → 拂去灰字 → 孤身入局 → 线索互证 → 直推真门',
       payload.fiveLayerLineage.map((ln, idx) => ({
         text: ln,
         bold: idx === 4,

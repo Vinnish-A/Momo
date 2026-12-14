@@ -87,6 +87,18 @@
     V13: { expr: 'neutral', realEyeMs: 750, sfx: 'ib_glass_palm_press', gaze: true },
     V14: { expr: 'blank', realEyes: true, blood: 1, sfx: 'whisper_bed' },
     V15: { expr: 'blank', glitch: 'tear', sfx: 'scream_hit' },
+    DAILY_FOCUS: { expr: 'neutral_focus', eyes: false },
+    WARM_WELCOME: { expr: 'soft_smile', eyes: false },
+    GAZE_CURIOUS: { expr: 'neutral_focus', gaze: true },
+    SUBTLE_MISMATCH: { expr: 'soft_smile', realEyeMs: 520, gaze: true },
+    SMILE_EYE_DESYNC: { expr: 'soft_smile', realEyes: true, gaze: true },
+    ASYMMETRIC_EYE_LAG: { expr: 'neutral', realEyes: true, gaze: true },
+    BLEEDING_EYE_TIER3: { expr: 'neutral', realEyes: true, blood: 1, gaze: true },
+    JUON_KAYAKO_GLARE: { expr: 'blank', realEyes: true, blood: 1, gaze: true },
+    GONJIAM_POSSESSED: { expr: 'blank', realEyes: true, blood: 1, sfx: 'whisper_bed' },
+    TRACKING_GLITCH_TEAR: { expr: 'blank', gaze: true, glitch: 'tear' },
+    BLACK_FACE_HOLLOW: { expr: 'blank', realEyes: true, blood: 1 },
+    WRAITH_PURSUIT_VISAGE: { expr: 'blank', glitch: 'tear', sfx: 'scream_hit' },
   };
 
   function schedule(ms, fn) {
@@ -117,7 +129,7 @@
 
   async function postMogents(endpoint, body, timeoutMs = 8500) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+    const timer = (ctl && timeoutMs > 0) ? setTimeout(() => ctl.abort(), timeoutMs) : null;
     try {
       const r = await fetch('./api/mogents/' + endpoint, {
         method: 'POST',
@@ -327,7 +339,7 @@
     const shouldLearn = Boolean(learnSpec && learnSpec.learn_first && !v2Plan.skip_monitor_learn);
     if (shouldLearn && S.monitorScreen) {
       const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
-      const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
+      const cv = buildOmenMonitorCanvas('学习动作 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
       if (cv) {
         S.monitorScreen(cv);
         schedule(2600, () => S.monitorScreen(null));
@@ -512,6 +524,24 @@
         try { WW.yinqi?.fuChain?.(); } catch (_) { /* ignore */ }
         break;
       }
+      case 'perk_bar_pulse_sip': {
+        if (doc) {
+          const btn = doc.querySelector('[data-perk="sip"], #points-btn, .points-pill, .topbar-points');
+          if (btn) {
+            btn.classList.add('mogents-perk-pulse');
+            const prevOutline = btn.style.outline;
+            btn.style.outline = '2px solid #e0a952';
+            schedule(4200, () => { btn.classList.remove('mogents-perk-pulse'); btn.style.outline = prevOutline; });
+          }
+        }
+        break;
+      }
+      case 'day0_thumbnail_pen_holder_glow': {
+        if (doc) {
+          doc.querySelectorAll('.vod-card[data-id="d0001"]').forEach((c) => c.classList.add('ib_portal_glow'));
+        }
+        break;
+      }
       default:
         break;
     }
@@ -543,8 +573,22 @@
     if (decompAct) {
       WW.bus?.emit?.('mogents:decomposed_action', decompAct);
     }
-    if (res.monet_visage_id) {
-      applyVisage(res.monet_visage_id);
+    const visId = res.visage_id || res.monet_visage_id || (v2 && v2.monet_visage_id) || '';
+    if (visId) {
+      applyVisage(visId);
+    }
+    if (Array.isArray(res.extra_lines)) {
+      res.extra_lines.forEach((xl, idx) => {
+        if (!xl || !xl.text) return;
+        const ch = String(xl.channel || '');
+        const sp = String(xl.speaker || '27');
+        if (ch.startsWith('dm:')) {
+          const dmWho = ch.slice(3) || sp;
+          schedule(450 + idx * 420, () => { try { WW.ui?.dm?.show?.(dmWho, xl.text); } catch (_) { /* ignore */ } });
+        } else if (ch === 'public') {
+          schedule(650 + idx * 550, () => { try { WW.chat?.viewerSays?.(sp, xl.text); } catch (_) { /* ignore */ } });
+        }
+      });
     }
 
     if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
@@ -756,7 +800,61 @@
     }
   }
 
+  async function v6Step(payload = {}, opts = {}) {
+    const sid = await resolveSid();
+    const st = WW.director?.st || {};
+    const rs = (WW.runState && typeof WW.runState.get === 'function') ? WW.runState.get() : {};
+    const unlocked = (WW.ui?.vods && typeof WW.ui.vods.unlockedList === 'function') ? WW.ui.vods.unlockedList() : [];
+    const rawBoard = (st.qbox && Array.isArray(st.qbox.board)) ? st.qbox.board : [];
+    const qboxHist = rawBoard.slice(-10).map((x) => ({
+      q: String((x && x.q) || '').slice(0, 80),
+      a: String((x && x.a) || '').slice(0, 24),
+    })).filter((x) => x.q && x.a);
+    const body = Object.assign(
+      {
+        sid,
+        act: Number(payload.act != null ? payload.act : (st.stage || 1)),
+        channel: payload.channel || 'public',
+        text: String(payload.text || '').slice(0, 160),
+        node_id: payload.node_id || '',
+        window_tag: payload.window_tag || '',
+        player_name: payload.player_name || st.name || '',
+        day0_seen: payload.day0_seen != null ? Boolean(payload.day0_seen) : Boolean(unlocked.includes('d0001') || st.sawDay0),
+        visited_underworld: payload.visited_underworld != null
+          ? Boolean(payload.visited_underworld)
+          : Boolean(st.visitedUnderworld || st.saw1fNotice || rs.saw1fInnerNotice),
+        qbox_history: payload.qbox_history || qboxHist,
+        proprioception: collectProprioceptiveFrame(payload.proprioception),
+      },
+      payload,
+    );
+    if (!body.proprioception) body.proprioception = collectProprioceptiveFrame();
+    const res = await postMogents('v6-step', body, opts.timeoutMs != null ? opts.timeoutMs : 14000);
+    if (res && res.ok && opts.autoApply !== false) {
+      applyOutcome(res, body.text || '');
+    }
+    return res;
+  }
+
+  async function sendDm(to, text, opts = {}) {
+    const d = WW.director;
+    const winTag = d?.cheeseRescueWindow?.active ? 'tapping_crisis' : '';
+    return v6Step(
+      Object.assign(
+        {
+          channel: 'dm:' + String(to || '27').trim(),
+          text: String(text || '').slice(0, 160),
+          window_tag: opts.window_tag != null ? opts.window_tag : winTag,
+        },
+        opts.forwarded_qbox ? { forwarded_qbox: opts.forwarded_qbox } : {},
+      ),
+      Object.assign({ autoApply: true, timeoutMs: 14000 }, opts),
+    );
+  }
+
   const api = {
+    v6Step,
+    sendDm,
     turn,
     qbox,
     classifyChoice,

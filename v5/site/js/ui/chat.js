@@ -577,10 +577,21 @@
     const th = ensureThread(dmState.current);
     const sm = statusMeta(th.status);
     dmThreadHead.innerHTML = '';
+    const qbBoard = (WW.director?.st?.qbox && Array.isArray(WW.director.st.qbox.board)) ? WW.director.st.qbox.board : [];
+    const fwdBtn = (th.status === 'online' && qbBoard.length > 0)
+      ? el('button', {
+          type: 'button',
+          class: 'dm-fwd-qbox-btn',
+          text: '转发提问箱记录',
+          style: 'margin-left:auto;margin-right:8px;padding:2px 8px;border-radius:999px;border:1px solid rgba(224,169,82,0.45);background:rgba(224,169,82,0.12);color:#e9c785;font-size:11.5px;cursor:pointer',
+        })
+      : null;
+    if (fwdBtn) fwdBtn.addEventListener('click', () => dmApi.forwardLatestQbox(th.name));
     dmThreadHead.append(
       el('div', { class: 'dmth-l' },
         el('b', { text: th.name }),
         el('span', { class: 'dmth-role', text: th.role })),
+      ...(fwdBtn ? [fwdBtn] : []),
       el('span', { class: 'dmth-badge ' + sm.cls }, el('i'), el('span', { text: sm.text })));
     dmFeed.innerHTML = '';
     for (const m of th.msgs) dmFeed.append(renderDmBubble(m));
@@ -672,64 +683,101 @@
     emit('dm:signal_agreed', { actor: who, signal: '救我' });
   }
 
-  function standaloneDmReply(to, userText) {
+  async function standaloneDmReply(to, userText, dmOpts = {}) {
     const th = ensureThread(to);
     if (th.status !== 'online') return;
-    // 检测恶意攻击导致拉黑 HOSTILE_LOCKED
-    if (/(滚|假人|托儿|骗子|去死|闭嘴|傻)/.test(userText)) {
-      dmState.hostileCount[to] = (dmState.hostileCount[to] || 0) + 1;
-      if (dmState.hostileCount[to] >= 2) {
-        setTimeout(() => {
-          appendDmMessage(to, { text: '随你怎么想，别再发了。' });
-          dmApi.setStatus(to, 'blocked');
-        }, 750);
+    const cleanTxt = String(userText || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
+    if (!cleanTxt) return;
+    const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(cleanTxt);
+    const curStage = Number(WW.director?.st?.stage || 1);
+
+    if (WW.mogents && typeof WW.mogents.sendDm === 'function') {
+      const sendOpts = Object.assign({ autoApply: true, timeoutMs: 7500 }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
+      const res = await WW.mogents.sendDm(to, cleanTxt, sendOpts).catch(() => null);
+      if (res && res.ok && th.status === 'online') {
+        const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];
+        const muts = res.mutations || {};
+        if (to === '27' && askDesync && !th.sentSnap) {
+          th.sentSnap = true;
+          appendDmMessage('27', {
+            text: bubbles[0] || '我刚截的图明明在喝水，你那边一直在写字？',
+            img: './img/thumbs/desync_27_sip.jpg',
+            fallbackImg: './img/thumbs/d1029.jpg',
+            caption: '27 截下的直播画面（不同步的喝水帧）',
+          });
+        } else {
+          bubbles.forEach((bTxt, idx) => {
+            setTimeout(() => {
+              if (th.status !== 'blocked') appendDmMessage(to, { text: bTxt });
+            }, idx * 460);
+          });
+        }
+        const arcVals = Object.values(muts).map(String);
+        if (arcVals.some((v) => v.includes('HOSTILE_LOCKED'))) {
+          if (to === '夜航' && WW.director?.st) WW.director.st.yehangHostileLocked = true;
+          setTimeout(() => dmApi.setStatus(to, 'blocked'), 620);
+          return;
+        }
+        const isShaky = arcVals.some((v) => v.includes('SHAKY'));
+        const isSolid = arcVals.some((v) => v.includes('SOLID') || v.includes('WILLING_SACRIFICE'));
+        const joined = bubbles.join(' ');
+        if (isSolid || isShaky || (curStage >= 4 && joined.includes('救我'))) {
+          markSignalAgreed(to);
+          const marginVal = isShaky ? 0.42 : 0.92;
+          if (WW.director?.st) {
+            if (!Array.isArray(WW.director.st.agreedActors)) WW.director.st.agreedActors = [];
+            if (!WW.director.st.agreedActors.includes(to)) WW.director.st.agreedActors.push(to);
+            WW.director.st.agreedSignalWords = Object.assign({}, WW.director.st.agreedSignalWords, { [to]: '救我' });
+            WW.director.st.convictionMargin = Object.assign({}, WW.director.st.convictionMargin, { [to]: marginVal });
+            WW.director.save?.();
+          }
+          if (WW.runState && typeof WW.runState.get === 'function') {
+            const curMargins = (WW.runState.get().convictionMargin) || {};
+            WW.runState.patch({ convictionMargin: Object.assign({}, curMargins, { [to]: marginVal }) });
+          }
+        }
         return;
       }
     }
-    const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(userText);
-    const askSignal = /(救我|信号|快跑|离开|撤|暗号|逃)/.test(userText);
+
+    // Offline fallback (concise, zero unprompted name-list spoilers)
+    if (/(傻逼|蠢货|废物|滚|假人|托儿|骗子|去死|闭嘴)/.test(cleanTxt)) {
+      dmState.hostileCount[to] = (dmState.hostileCount[to] || 0) + 1;
+      if (to === '夜航' || dmState.hostileCount[to] >= 2) {
+        setTimeout(() => {
+          appendDmMessage(to, { text: to === '夜航' ? '滚' : '别再发了' });
+          dmApi.setStatus(to, 'blocked');
+        }, 650);
+        return;
+      }
+    }
+    const askSignal = curStage >= 4 && /(救我|信号|快跑|一起走|一起退|撤|暗号)/.test(cleanTxt);
     setTimeout(() => {
       if (th.status !== 'online') return;
       if (to === '27') {
         if (askDesync && !th.sentSnap) {
           th.sentSnap = true;
           appendDmMessage('27', {
-            text: '等一下……你看我刚截的直播画面，我这边她明明端着杯子在喝水，你那边她一直在低头写字？',
+            text: '你看我刚截的画面 我这边她在喝水 你那边一直在低头写字？',
             img: './img/thumbs/desync_27_sip.jpg',
             fallbackImg: './img/thumbs/d1029.jpg',
             caption: '27 截下的直播画面（不同步的喝水帧）',
           });
           return;
         }
-        if (askSignal) {
-          appendDmMessage('27', { text: '好，我盯着公屏。只要你在公屏发「救我」，我马上关网页撤。' });
-          markSignalAgreed('27');
-          return;
-        }
-        appendDmMessage('27', { text: th.sentSnap ? '要是真发现不对劲，咱们约个公屏信号「救我」，看到就立刻退。' : '我刚总觉得她翻页的时间跟弹幕对不上，你那边画面正常吗？' });
+        if (askSignal) { appendDmMessage('27', { text: '公屏发救我 我第一个断' }); markSignalAgreed('27'); return; }
+        appendDmMessage('27', { text: '去翻第868天回放 暂停看椅子后面' });
       } else if (to === '芝士焗饭') {
-        if (askSignal) {
-          appendDmMessage('芝士焗饭', { text: '记下了！看到你在公屏打「救我」，我就立刻把录屏关掉下线。' });
-          markSignalAgreed('芝士焗饭');
-          return;
-        }
-        appendDmMessage('芝士焗饭', { text: '我翻过旧切片，第 412、655、868 天的原档都被后台隐藏了，但那几个人的号居然还在榜上亮着。' });
+        if (askSignal) { appendDmMessage('芝士焗饭', { text: '别点我名 公屏发救我我就退' }); markSignalAgreed('芝士焗饭'); return; }
+        appendDmMessage('芝士焗饭', { text: curStage <= 2 ? '外卖还没到 饿死我了w' : '外面安静得有点渗人' });
       } else if (to === '小满') {
-        if (askSignal) {
-          appendDmMessage('小满', { text: '嗯嗯，我把书收好了……只要看到公屏有「救我」，我马上退！' });
-          markSignalAgreed('小满');
-          return;
-        }
-        appendDmMessage('小满', { text: '我戴着耳机听雨声，刚才好像听到一声很轻的铁门响……你听见了吗？' });
+        if (askSignal) { appendDmMessage('小满', { text: '好 你公屏发救我我就关网页' }); markSignalAgreed('小满'); return; }
+        appendDmMessage('小满', { text: '别在公屏乱提以前的人就行' });
       } else if (to === '夜航') {
-        if (askSignal) {
-          appendDmMessage('夜航', { text: '明白。公屏见「救我」即刻离线，你也别恋战。' });
-          markSignalAgreed('夜航');
-          return;
-        }
-        appendDmMessage('夜航', { text: '看一眼亲密度榜前九名吧。原主播、橘子汽水、阿柚、小林——这四个号从出事那天起就没下过线。' });
+        if (askSignal) { appendDmMessage('夜航', { text: '行 公屏发救我 我断网' }); markSignalAgreed('夜航'); return; }
+        appendDmMessage('夜航', { text: curStage >= 4 ? '没提问箱实锤少跟我扯这些' : '少打听，看你的书' });
       }
-    }, 920 + Math.floor(Math.random() * 480));
+    }, 680);
   }
 
   const dmApi = (ui.dm = ui.dm || {});
@@ -780,7 +828,7 @@
   dmApi.threads = () => Array.from(dmState.threads.values()).map((th) => ({
     name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
   }));
-  dmApi.send = function (to, text) {
+  dmApi.send = function (to, text, dmOpts = {}) {
     const target = norm(String(to || dmState.current || '27'));
     const th = ensureThread(target);
     const val = String(text || '').trim();
@@ -793,13 +841,17 @@
       try { hook.fn(val); } catch (e) { /* ignore */ }
     }
     emit('dm:send', { to: target, text: val });
-    // 若后端 Mogents 在线且接管了 DM，则交给后端，否则走本地自然角色回应
-    let handledByMogents = false;
-    if (WW.mogents && typeof WW.mogents.sendDm === 'function') {
-      try { WW.mogents.sendDm(target, val); handledByMogents = true; } catch (e) { handledByMogents = false; }
-    }
-    if (!handledByMogents && !hook) standaloneDmReply(target, val);
+    if (!hook) standaloneDmReply(target, val, dmOpts);
     return true;
+  };
+  dmApi.forwardLatestQbox = function (to, idxFromEnd = 0) {
+    const target = norm(String(to || dmState.current || '27'));
+    const board = (WW.director?.st?.qbox && Array.isArray(WW.director.st.qbox.board)) ? WW.director.st.qbox.board : [];
+    if (!board.length) return false;
+    const item = board[Math.max(0, board.length - 1 - Number(idxFromEnd || 0))];
+    if (!item || !item.q) return false;
+    const cardText = `【转发提问箱记录】问「${item.q}」→ 答「${item.a}」`;
+    return dmApi.send(target, cardText, { forwarded_qbox: { q: String(item.q), a: String(item.a) } });
   };
   // 回放已故账号私聊：显示 4.5s 真相 → 触发寞寞顿住盯镜头回调 → 原地抹除为 [该消息已被删除] 并标为已注销
   dmApi.triggerReplayDeadDm = function (who, vodId, secretText, onWipe) {
@@ -1704,8 +1756,8 @@
     chat.setOptions(null);
     const to = atTo(text);
     emit('chat:send', to ? { text, to } : { text });
-    // 若在公屏发出约定的「救我」信号，已达成约定的常驻观众在 0.4–2.2s 内错落熄灯撤离
-    if (/救我/.test(text)) {
+    // 仅在第五幕重连逃生窗口发出约定的「救我」信号时，由 climax.js / UI 错落熄灯（避免第四幕说“高数救我”或商量“待会发救我”误灭灯）
+    if (WW.climax?.running && WW.climax?.phase === 'reconnect' && /救我/.test(text)) {
       const agreed = Array.from(dmState.agreedSignal);
       const rsAgreed = (WW.runState && WW.runState.get && WW.runState.get().agreedActors) || [];
       const allAgreed = Array.from(new Set(agreed.concat(rsAgreed)));
