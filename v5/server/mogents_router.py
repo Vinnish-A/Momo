@@ -204,6 +204,19 @@ def get_manager() -> MogentsSessionManager:
         return _manager
 
 
+
+def is_registered_action_request(text: str) -> bool:
+    """Returns True when player text matches one of the 155 registered Motions primitives or composable 5-channel action demands."""
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    from mogents.systems.action_requests import is_unmapped_action_demand, match_player_action_request
+    return bool(
+        match_player_action_request(raw, allow_generic_fallback=False) is not None
+        or is_unmapped_action_demand(raw)
+    )
+
+
 def forget(pid_or_sid: str) -> bool:
     """Clears in-memory Mogents session state when `/api/forget` or `/api/board/forget` runs."""
     removed_auth = False
@@ -344,10 +357,11 @@ async def mogents_sync_session_state(req: SessionStateSyncReq) -> dict[str, Any]
             if all(ch != "0" for ch in pin) and len(set(pin)) == 4:
                 rec["door_pin"] = pin
         if req.door_pin_ranks and isinstance(req.door_pin_ranks, dict):
+            _rk_map = {"host0": "host0", "day0_host": "host0", "juzi412": "juzi412", "day412_juzi": "juzi412", "ayou655": "ayou655", "day655_ayou": "ayou655", "xiaolin868": "xiaolin868", "day868_xiaolin": "xiaolin868"}
             cleaned = {
-                k: int(v)
+                _rk_map[k]: int(v)
                 for k, v in req.door_pin_ranks.items()
-                if k in ("host0", "juzi412", "ayou655", "xiaolin868") and isinstance(v, (int, float)) and 1 <= int(v) <= 9
+                if k in _rk_map and isinstance(v, (int, float)) and 1 <= int(v) <= 9
             }
             if len(cleaned) == 4 and len(set(cleaned.values())) == 4:
                 rec["door_pin_ranks"] = cleaned

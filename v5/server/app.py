@@ -137,8 +137,17 @@ async def health():
 
 
 @app.post('/api/session')
-async def new_session():
-    sid = secrets.token_urlsafe(12)
+async def new_session(request: Request):
+    sid = ''
+    try:
+        body = await request.json()
+        cand = str((body or {}).get('sid') or '').strip()
+        if re.fullmatch(r'[A-Za-z0-9_-]{8,48}', cand):
+            sid = cand
+    except Exception:
+        pass
+    if not sid:
+        sid = secrets.token_urlsafe(12)
     sess(sid)
     asyncio.create_task(llm.warm())            # a player just arrived: have the DeepSeek connection open before his first line
     asyncio.create_task(websearch.warm())
@@ -446,8 +455,8 @@ async def _turn(req: TurnReq):
         if hz != 'none':
             b.react, b.expression, b.uncanny, b.viewers, b.memory = 'none', None, 'none', [], ''
             lines, ok, silent_ok = llm.harass_fix(lines if ok else [], req), True, False
-        elif llm.is_order(req, out.order) and _ORDER_HIT.setdefault(id(req), True):
-            b.react, b.expression = 'none', None           # her body doesn't move on his word
+        elif llm.is_order(req, out.order) and not mogents_router.is_registered_action_request(newest) and _ORDER_HIT.setdefault(id(req), True):
+            b.react, b.expression = 'none', None           # her body doesn't move on non-action orders
             if b.uncanny == 'echo': b.uncanny = 'none'      # repeating what he told her to say is obeying, not uncanny
             if b.read and b.read.intent == 'request_gift' and not re.search(r'签|计划|便利贴|单词|打卡|晚安卡|请我喝|点(杯|饮料)', newest):
                 b.read.intent = 'share'                     # 「写我的名字」 is not a sticky-note request
@@ -695,6 +704,8 @@ if (MOTION_VIDEOS / 'phone').is_dir():
     app.mount('/video/phone', StaticFiles(directory=MOTION_VIDEOS / 'phone'), name='motions-video-phone')
 if (MOTIONS / 'site/orchestration').is_dir():
     app.mount('/motions-orchestration', StaticFiles(directory=MOTIONS / 'site/orchestration'), name='motions-orchestration')
+if (MOTIONS / 'site').is_dir():
+    app.mount('/motions-site', StaticFiles(directory=MOTIONS / 'site'), name='motions-site')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':

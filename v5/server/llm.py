@@ -12,7 +12,9 @@ Prompt files live in prompts/ and are read once at start-up:
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
+from urllib.parse import urlparse
 import os
 import re
 import sys
@@ -66,8 +68,28 @@ except Exception:
     KEY = os.environ.get('LLM_API_KEY', 'offline-dev-key')
     MODEL = os.environ.get('LLM_MODEL', 'deepseek-chat')
 # 连接留 2 分钟：默认 5 秒没请求就断开，下一次又得重新握手（多 1–2 秒，梗判定 2.2 秒的限时就白费了）
-_http = create_async_httpx2_client(limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100, keepalive_expiry=120))
-_http.event_hooks = {**_http.event_hooks, 'response': [*_http.event_hooks.get('response', []), usage.on_response]}   # 管理面板：每次调用的 token / 缓存命中（usage.py，不记文本）
+def _raw_ipv4_host(url_str: str) -> str:
+    try:
+        host = urlparse(url_str).hostname or ''
+        return host if isinstance(ipaddress.ip_address(host), ipaddress.IPv4Address) else ''
+    except ValueError:
+        return ''
+
+_RAW_IP_HOST = _raw_ipv4_host(BASE)
+_UA = 'Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)'
+
+async def _inject_raw_ip_sni(request: httpx2.Request) -> None:
+    if _RAW_IP_HOST:
+        request.extensions['sni_hostname'] = f'{_RAW_IP_HOST}.nip.io'
+
+_http = httpx2.AsyncClient(
+    timeout=httpx2.Timeout(connect=8.0, read=60.0, write=30.0, pool=30.0),
+    limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100, keepalive_expiry=120),
+    headers={'User-Agent': _UA},
+    verify=not bool(_RAW_IP_HOST),
+)
+_req_hooks = [*_http.event_hooks.get('request', []), *([_inject_raw_ip_sni] if _RAW_IP_HOST else [])]
+_http.event_hooks = {**_http.event_hooks, 'request': _req_hooks, 'response': [*_http.event_hooks.get('response', []), usage.on_response]}   # 管理面板：每次调用的 token / 缓存命中（usage.py，不记文本）
 _model = OpenAIChatModel(MODEL, provider=DeepSeekProvider(api_key=KEY, base_url=BASE, http_client=_http))
 _warm_at = 0.0
 

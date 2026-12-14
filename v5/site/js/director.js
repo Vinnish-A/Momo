@@ -1207,7 +1207,7 @@
   }
   async function chickenRun() {
     st.said.chicken = true; save();
-    try { WW.fx?.preload?.([CHICK_HIT, CHICK_EYE, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream']); } catch (e) { /* ignore */ }
+    try { WW.fx?.preload?.([CHICK_HIT, CHICK_EYE, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream_hit', 'scream_tail']); } catch (e) { /* ignore */ }
     const S = stage(), C = chat(), A = audio(), U = ui(), B = D.data.beats?.chicken || {};
     const dm = U.live?.danmaku, SP = S?.phone, PC = await ensurePhonecast();
     const feed = B.feed || [];

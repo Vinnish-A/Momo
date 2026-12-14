@@ -1,5 +1,5 @@
-// Mogents 客户端与 16 项一语成谶具身/网页执行器桥接模块 (v5/site/js/mogents_client.js)
-// 连接后端 /api/mogents/*、直播舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
+// Mogents + Monet 客户端具身动作、15 鬼脸与 18 项一语成谶执行器桥接模块 (v5/site/js/mogents_client.js)
+// 连接后端 /api/mogents/*、直播主舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
 // 提问箱铅笔圈字 WW.qbox、阴气异变 WW.yinqi、弹幕输入框共执一笔灰字与统一命名审查。
 (function (root) {
   'use strict';
@@ -17,11 +17,48 @@
     cd_tick: 'cd_tick',
     yq_hiss: 'yq_hiss',
     yq_rustle: 'yq_rustle',
+    yq_burn: 'yq_burn',
+    flame: 'flame',
     pen_tap: 'pen_tap_1',
     glitch_short: 'glitch_stut_1',
     pencil_glide: 'pencil_glide_1',
     knock_ear_right: 'knock_hit_1',
     eraser_wipe: 'erase_1',
+  };
+
+  // Direct M01..M70 seated/gesture mapping onto native WW.stage clips (M71..M109 & novel decompositions run mogents_choreo)
+  const STAGE_ACTION_MAP = {
+    M21: 'finger_heart', M22: 'hands_together', M23: 'wave_small', M24: 'nod_double',
+    M25: 'clap_silent', M26: 'shh_finger', M27: 'pout', M28: 'cover_mouth_laugh',
+    M29: 'tilt_head', M30: 'fist_pump_small', M31: 'thumbs_up', M32: 'thumbs_up',
+    M33: 'facepalm_soft', M34: 'shrug', M35: 'hands_together', M36: 'hair_tuck',
+    M37: 'rub_eyes', M38: 'wave_small', M39: 'stretch', M40: 'stretch_side',
+    M41: 'neck_roll_full', M42: 'shoulder_roll', M43: 'rub_hands', M44: 'shake_head',
+    M45: 'yawn_cover', M46: 'sleepy_sway', M47: 'cough_cover', M48: 'wave_small',
+    M49: 'point_monitor', M50: 'glance_camera', M51: 'glance_offscreen', M52: 'look_window',
+    M53: 'lean_in', M54: 'sit_back', M55: 'sip', M56: 'blow_cocoa',
+    M57: 'hold_mug', M58: 'page_turn', M59: 'pen_twirl', M60: 'erase_pen_end',
+    M61: 'tap_timer', M62: 'look_phone', M63: 'sleeve_adjust', M64: 'shake_head',
+    M65: 'nailoong_belly_laugh', M66: 'small_laugh', M67: 'tilt_head', M68: 'pout',
+    M69: 'fist_pump_small', M70: 'sit_back',
+  };
+
+  const VISAGE_STAGE_MAP = {
+    V01: { expr: 'soft_smile', eyes: false },
+    V02: { expr: 'shy', eyes: false },
+    V03: { expr: 'neutral_focus', gaze: true },
+    V04: { expr: 'soft_smile', realEyeMs: 520, gaze: true },
+    V05: { expr: 'neutral', realEyes: true, sfx: 'pen_tap_1', gaze: true },
+    V06: { expr: 'blank', gaze: true, glitch: 'tear' },
+    V07: { expr: 'neutral', realEyes: true, blood: 1, gaze: true },
+    V08: { expr: 'surprised_small', realEyeMs: 680, sfx: 'croak_1' },
+    V09: { expr: 'soft_smile', realEyes: true, gaze: true },
+    V10: { expr: 'blank', realEyes: true, blood: 1, sfx: 'glitch_stut_1' },
+    V11: { expr: 'blank', gaze: true, sfx: 'door_crack_long_breath' },
+    V12: { expr: 'soft_smile', sfx: 'taunt_cold_chuckle_breath', gaze: true },
+    V13: { expr: 'neutral', realEyeMs: 750, sfx: 'ib_glass_palm_press', gaze: true },
+    V14: { expr: 'blank', realEyes: true, blood: 1, sfx: 'whisper_bed' },
+    V15: { expr: 'blank', glitch: 'tear', sfx: 'scream_hit' },
   };
 
   function schedule(ms, fn) {
@@ -39,6 +76,10 @@
   }
 
   async function resolveSid() {
+    if (WW.api && typeof WW.api.getSid === 'function') {
+      const fast = WW.api.getSid();
+      if (fast) return fast;
+    }
     if (WW.api && typeof WW.api.session === 'function') {
       const s = await WW.api.session();
       if (s) return s;
@@ -84,11 +125,11 @@
     c.fillStyle = '#e05652';
     c.font = '700 13px monospace';
     c.fillText('SYNC ECHO · #17', 18, 19);
-    const line = String(text || '我知道你在复制什么').slice(0, 32);
+    const line = String(text || '我知道你在复制什么').slice(0, 36);
     c.fillStyle = '#f2dede';
-    c.font = '700 22px sans-serif';
-    c.fillText(line.slice(0, 16), 28, 118);
-    if (line.length > 16) c.fillText(line.slice(16, 32), 28, 154);
+    c.font = '700 21px sans-serif';
+    c.fillText(line.slice(0, 18), 24, 118);
+    if (line.length > 18) c.fillText(line.slice(18, 36), 24, 154);
     return cv;
   }
 
@@ -174,6 +215,103 @@
       for (const el of inserted) el.remove();
       WW.bus?.emit?.('mogents:sync_parrot', { regulars, text: line, phase: 'retract' });
     });
+  }
+
+  function applyVisage(visageId) {
+    const v = VISAGE_STAGE_MAP[String(visageId || '').toUpperCase()];
+    const S = WW.stage;
+    if (!v || !S) return false;
+    if (v.sfx) playMappedSound(v.sfx);
+    if (v.expr) S.expression?.(v.expr, 0.55, 220, 2800);
+    if (v.gaze) S.gaze?.('camera', { hold: 3400, blink: false });
+    if (v.realEyeMs) S.realEye?.(v.realEyeMs);
+    if (v.realEyes) {
+      S.realEyes?.(true, { blood: v.blood || 0 });
+      schedule(3200, () => S.realEyes?.(false));
+    }
+    if (v.glitch) S.glitch?.(v.glitch, 380, { sound: false });
+    return true;
+  }
+
+  function playStageMotionFromPlan(v2Plan) {
+    const S = WW.stage;
+    if (!S || !v2Plan) return false;
+    const reqAct = v2Plan.requested_action
+      ? (typeof v2Plan.requested_action === 'string' ? { id: v2Plan.requested_action } : v2Plan.requested_action)
+      : null;
+    const decompAct = v2Plan.decomposed_action || null;
+    const learnSpec = decompAct || reqAct;
+
+    if (learnSpec && learnSpec.learn_first && S.monitorScreen) {
+      const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
+      const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
+      if (cv) {
+        S.monitorScreen(cv);
+        schedule(2600, () => S.monitorScreen(null));
+      }
+    }
+
+    const startChoreo = () => {
+      if (decompAct && Array.isArray(decompAct.breakdowns) && decompAct.breakdowns.length) {
+        const totDur = decompAct.breakdowns.reduce((a, b) => a + (Number(b.duration) || 1.0), 0);
+        S.play?.('mogents_choreo', {
+          now: true,
+          force: true,
+          durSec: Math.max(2.2, Math.min(7.5, totDur)),
+          leaveChair: Boolean(decompAct.leave_chair),
+          anomaly: decompAct.variant === 'anomaly' || v2Plan.eye_state === 'anomaly',
+          breakdowns: decompAct.breakdowns,
+        });
+        return true;
+      }
+      if (reqAct) {
+        const code = String(reqAct.code || '').toUpperCase();
+        const candNames = [
+          reqAct.clip_name,
+          reqAct.clipName,
+          reqAct.id,
+          STAGE_ACTION_MAP[code],
+          code,
+        ].filter(Boolean);
+        for (const nm of candNames) {
+          if (typeof S.has !== 'function' || S.has(nm)) {
+            S.play?.(nm, Object.assign({ now: true, force: true }, reqAct.args || {}));
+            return true;
+          }
+        }
+        // Full-body / multi-channel dances M01..M20, M71..M109 execute via mogents_choreo on WW.stage
+        const steps = Array.isArray(reqAct.breakdown_steps) ? reqAct.breakdown_steps : [];
+        const synthBds = (steps.length ? steps : ['① 起势律动', '② 主干节拍', '③ 定格收拍']).map((lbl, idx) => ({
+          id: 'B' + (idx + 1),
+          label: lbl,
+          duration: 1.05,
+          channels: {
+            lower_body: /tpose|立正/.test(lbl) ? 'fn_tpose_rigid_stand' : (/马步|摆胯|顶胯|扭/.test(lbl) ? 'mengnan_wide_horse_sway' : 'bounce_groove'),
+            torso_core: /波浪|甩肚|弯腰/.test(lbl) ? 'body_wave_s' : (/后仰|狂笑/.test(lbl) ? 'fn_laugh_throw_back' : 'waack_twist'),
+            arm_left: /T字|水平/.test(lbl) ? 'fn_tpose_horizontal_arm' : (/挠头|捂眼|揉眼|敬礼|掩额/.test(lbl) ? 'mengnan_baboon_head_scratch' : (/比心|抱臂|拍掌|画框/.test(lbl) ? 'mengnan_thankyou_heart' : 'twirl_roll')),
+            arm_right: /T字|水平/.test(lbl) ? 'fn_tpose_horizontal_arm' : (/指|刺苍穹|第一名/.test(lbl) ? 'mengnan_xianren_sky_point' : (/敬礼/.test(lbl) ? 'fn_tactical_salute' : (/比耶|心/.test(lbl) ? 'peace_v' : 'fn_floss_arm_sweep'))),
+            head_gaze: /死盯|零眨眼|冷/.test(lbl) ? 'mengnan_soul_deadpan_stare' : (/移颈|歪头/.test(lbl) ? 'neck_slide_iso' : 'joy_groove_nod'),
+          },
+        }));
+        S.play?.('mogents_choreo', {
+          now: true,
+          force: true,
+          durSec: Math.max(2.4, Math.min(6.4, synthBds.length * 1.1)),
+          leaveChair: Boolean(reqAct.leave_chair),
+          anomaly: reqAct.variant === 'anomaly' || Boolean(reqAct.twisted_perfunctory),
+          breakdowns: synthBds,
+        });
+        return true;
+      }
+      return false;
+    };
+
+    if (learnSpec && learnSpec.learn_first) {
+      S.gaze?.('monitor', { hold: 750 });
+      schedule(620, startChoreo);
+      return true;
+    }
+    return startChoreo();
   }
 
   function triggerEffector(effectorId, opts = {}) {
@@ -283,6 +421,14 @@
         applyGhostHint(opts.ghostHint || opts.text || '我知道你什么意思');
         break;
       }
+      case 'yinqi_page_burn': {
+        try { WW.yinqi?.burn?.(); } catch (_) { /* ignore */ }
+        break;
+      }
+      case 'yinqi_talisman_copy': {
+        try { WW.yinqi?.fuChain?.(); } catch (_) { /* ignore */ }
+        break;
+      }
       default:
         break;
     }
@@ -306,6 +452,9 @@
     if (decompAct) {
       WW.bus?.emit?.('mogents:decomposed_action', decompAct);
     }
+    if (res.monet_visage_id) {
+      applyVisage(res.monet_visage_id);
+    }
 
     if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
       try {
@@ -314,22 +463,16 @@
           { autoPlay: true, contextText },
         );
       } catch (_) { /* fallback to WW.stage */ }
-    } else if (WW.stage && res.beat) {
-      const learnSpec = decompAct || reqAct;
-      if (learnSpec && learnSpec.learn_first && WW.stage.monitorScreen) {
-        const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
-        const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
-        if (cv) {
-          WW.stage.monitorScreen(cv);
-          schedule(2400, () => WW.stage.monitorScreen(null));
+    } else if (WW.stage) {
+      const playedMotion = res.motions_v2_plan ? playStageMotionFromPlan(res.motions_v2_plan) : false;
+      if (!playedMotion && res.beat) {
+        const b = res.beat;
+        if (b.uncanny === 'pen_stop') {
+          WW.stage.penRest?.(true, { look: 'camera' });
+          schedule(1800, () => WW.stage.penRest?.(false));
+        } else if (b.uncanny === 'stare') {
+          WW.stage.realEye?.(650);
         }
-      }
-      const b = res.beat;
-      if (b.uncanny === 'pen_stop') {
-        WW.stage.penRest?.(true, { look: 'camera' });
-        schedule(1800, () => WW.stage.penRest?.(false));
-      } else if (b.uncanny === 'stare') {
-        WW.stage.realEye?.(650);
       }
     }
 
@@ -393,6 +536,27 @@
     return res;
   }
 
+  async function classifyChoice(nodeId, text, channel = 'public_chat', extra = {}) {
+    return postMogents(
+      'classify-choice',
+      Object.assign({ node_id: nodeId, text: String(text || '').slice(0, 160), channel }, extra),
+      5500,
+    );
+  }
+
+  async function executeNode(choiceId, text = '', opts = {}) {
+    const sid = await resolveSid();
+    const res = await postMogents(
+      'execute-node',
+      Object.assign({ sid, choice_id: choiceId, text: String(text || '').slice(0, 160) }, opts.body || {}),
+      6500,
+    );
+    if (res && opts.autoApply !== false) {
+      applyOutcome(res, text);
+    }
+    return res;
+  }
+
   async function nickname(name, opts = {}) {
     const sid = await resolveSid();
     return postMogents('nickname', { sid, name: String(name || '').slice(0, 24) }, opts.timeoutMs || 5000);
@@ -437,7 +601,7 @@
   async function getSessionState() {
     const sid = await resolveSid();
     try {
-      const r = await fetch(`/api/mogents/session-state?sid=${encodeURIComponent(sid)}`, { credentials: 'same-origin' });
+      const r = await fetch(`./api/mogents/session-state?sid=${encodeURIComponent(sid)}`, { credentials: 'same-origin' });
       if (!r.ok) return null;
       return await r.json();
     } catch (_) {
@@ -448,6 +612,8 @@
   const api = {
     turn,
     qbox,
+    classifyChoice,
+    executeNode,
     nickname,
     ghostPen,
     checkpoint,
@@ -455,6 +621,7 @@
     syncSessionState,
     getSessionState,
     triggerEffector,
+    applyVisage,
     applyOutcome,
     applyGhostHint,
     clearScheduled,

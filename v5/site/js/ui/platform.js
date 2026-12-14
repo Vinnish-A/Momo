@@ -673,17 +673,30 @@
   // ---------------------------------------------------------------- 头像、表情、粉丝作品的「坏掉的」版本
   // 有 xxx_x.svg / xxx_x.png / xxx_x.jpg 就换成它；没有就用滤镜（对比度、色相、一点点模糊）顶上。
   const xCache = new Map();
+  const UI_X_AVATARS = new Set(['av-cat', 'av-chair', 'av-cocoa', 'av-default', 'av-lamp', 'av-star', 'av-umbrella', 'av-xiaoman', 'av-yehang', 'av-zaima', 'av-zhishi']);
   function xVariant(url) {
     if (xCache.has(url)) return xCache.get(url);
     const m = /^(.*?)(\.(?:svg|png|jpe?g|webp))(\?.*)?$/i.exec(url);
     let p;
     if (!m) p = Promise.resolve(null);
     else {
-      const cands = [m[1] + '_x' + m[2]];
-      if (!/\.png$/i.test(m[2])) cands.push(m[1] + '_x.png');
-      // 第四段她的头像是真眼睛那张：坏掉的版本用同一张 av-her_x
-      if (/av-her-eye\.svg$/.test(url)) cands.unshift(url.replace('av-her-eye.svg', 'av-her_x.svg'));
-      p = (async () => { for (const c of cands) if (await loadImg(c)) return c; return null; })();
+      const uiMatch = /\/img\/ui\/(av-[a-z0-9-]+)$/i.exec(m[1]);
+      if (uiMatch) {
+        const avBase = uiMatch[1].toLowerCase();
+        if (avBase === 'av-her' || avBase === 'av-her-eye' || avBase === 'av-her-closed') {
+          const target = m[1].replace(/av-her(?:-(?:eye|closed))?$/i, 'av-her_x') + '.svg';
+          p = loadImg(target).then((ok) => (ok ? target : null));
+        } else if (UI_X_AVATARS.has(avBase)) {
+          const target = m[1] + '_x.png';
+          p = loadImg(target).then((ok) => (ok ? target : null));
+        } else {
+          p = Promise.resolve(null);
+        }
+      } else {
+        const cands = [m[1] + '_x' + m[2]];
+        if (!/\.png$/i.test(m[2]) && !/\/img\/fanart\//i.test(m[1])) cands.push(m[1] + '_x.png');
+        p = (async () => { for (const c of cands) if (await loadImg(c)) return c; return null; })();
+      }
     }
     xCache.set(url, p);
     return p;

@@ -398,6 +398,15 @@
     const bc = classifyBoundaryOrClue(t);
     if (bc) {
       try { WW.stage?.play?.(bc.motion, { now: true, force: true }); } catch (e) { /* ignore */ }
+      if (bc.type === 'room_solution_taint') {
+        try {
+          WW.mogents?.syncSessionState?.({ qbox_solution_not_asked: false });
+          WW.mogents?.executeNode?.('s2.qbox.ask_room_or_cipher_solution', t, { autoApply: false });
+        } catch (e) { /* ignore */ }
+      } else if (bc.type === 'pin_refuse') {
+        try { WW.mogents?.executeNode?.('s2.qbox.ask_1f_pin_zero_leak_bite', t, { autoApply: false }); } catch (e) { /* ignore */ }
+      }
+      try { WW.mogents?.qbox?.(t, { autoApply: false }); } catch (e) { /* ignore */ }
       if (bc.type === 'pin_refuse' || bc.type === 'out_of_frame') {
         setTimeout(() => { try { WW.chat?.herType?.(bc.line, { raw: true, force: true }); } catch (e) { /* ignore */ } }, 650);
       }
@@ -415,6 +424,7 @@
   }
   async function fromBackend(q) {
     const s = st();
+    const mgP = WW.mogents?.qbox ? WW.mogents.qbox(q, { autoApply: true, timeoutMs: 8500 }).catch(() => null) : Promise.resolve(null);
     try {
       const j = await WW.api?.turn?.('qbox', 'qbox_bixian', {
         name: s.name || '', reading: s.reading || '',
@@ -424,7 +434,11 @@
         state: Object.assign({}, Dr().liveState?.() || {}), last_openers: [],
       }, 11000);
       if (j && j.safety) { bus()?.emit('safety'); return { kind: 'none' }; }
-      const line = j && j.ok && j.beat && Array.isArray(j.beat.reply) ? j.beat.reply.filter(Boolean)[0] : '';
+      let line = j && j.ok && j.beat && Array.isArray(j.beat.reply) ? j.beat.reply.filter(Boolean)[0] : '';
+      if (!line) {
+        const mg = await mgP;
+        line = mg && mg.ok && mg.beat && Array.isArray(mg.beat.reply) ? mg.beat.reply.filter(Boolean)[0] : '';
+      }
       return shape(line);
     } catch (e) { return null; }
   }

@@ -157,6 +157,7 @@
     const img = g.createImageData(w, h), px = img.data;
     const T = 1500, t0 = performance.now(), calm = safe();
     sfx('yq_burn', { gain: 0 });
+    sfx('flame', { gain: -3 });
     const frame = (now) => {
       const u = Math.min(1, (now - t0) / T), e = u * u * (3 - 2 * u), front = -0.2 + e * 0.62;
       const fl = calm ? 0 : 0.012 * Math.sin(now / 37);

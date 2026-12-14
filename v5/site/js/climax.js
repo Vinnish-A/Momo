@@ -165,7 +165,7 @@
 
   // ---------- Stage 1: Tablemate Closeup (`push_cup2`) & Decision ----------
   const AGREE_RX = /^(好|好呀|好的|好吧|愿意|我愿意|答应|可以|行|嗯|嗯嗯|留下来|留下|陪你|一直陪你|当同桌|我在)[!！~～呀啦吧哦。.\s]*$/i;
-  const REFUSE_RX = /(不|不要|不愿意|不当|拒绝|不行|算了|不想|别|放我走|我要走|退订|下线|离开|滚|走开|关掉)/i;
+  const REFUSE_RX = /^(不|别|不行|不要|算了|不去|不留)[!！~～呀啦吧哦。.\s]*$|(不要当|不愿意|不当同桌|不当了|拒绝|不行|不想留|不想陪|放我走|我要走|退订|下线|离开|滚|走开|关掉|不答应|才不要|不要陪)/i;
 
   async function runTablemateDecision(D, opts = {}) {
     X.phase = 'tablemate';
@@ -189,15 +189,20 @@
     if (!opts.skipGUM) {
       await requestTablemateCameraOnce();
     }
+    let breathLoop = null;
+    try { breathLoop = audio()?.sfx?.('tablemate_close_breath_loop', { loop: true, gain: -2 }); } catch (e) { /* ignore */ }
+    const stopBreathLoop = () => { try { breathLoop?.stop?.(); breathLoop = null; } catch (e) { /* ignore */ } };
     herSay('以后每天晚上都坐在这个位置陪我写题 好不好');
     U?.chat?.setInput?.({ enabled: true, placeholder: '回答她（或者拒绝）…' });
 
     if (X.testAnswer === 'answered' || opts.decision === 'agree') {
+      stopBreathLoop();
       X.testAnswer = null;
       await sleep(500);
       return 'agreed';
     }
     if (X.testAnswer === 'refused' || opts.decision === 'refuse') {
+      stopBreathLoop();
       X.testAnswer = null;
       await sleep(500);
       return 'refused';
@@ -211,6 +216,7 @@
       let forcingRound3 = false;
       const cleanup = () => {
         clearTimeout(idleTimer);
+        stopBreathLoop();
         try { offSend?.(); } catch (e) { /* ignore */ }
       };
       const handleEvasionRound = (fromIdle = false) => {
@@ -419,41 +425,39 @@
       return { scheduled: false, agreedCount: 0, exited };
     }
 
-    // Staggered 0.4s – 2.2s silent green-dot logoffs (zero farewell poems in public chat; E10 cowardice check!)
-    let willExitCount = 0;
-    if (agreed.includes('27')) {
-      willExitCount++;
-      _st(() => recordExit('27'), 420);
-    }
-    if (agreed.includes('小满')) {
-      willExitCount++;
-      _st(() => recordExit('小满'), 900);
-    }
+    // Deterministically compute final exiting list up front so fast pen drags never truncate exitedActors!
+    const planned = [];
+    if (agreed.includes('27')) planned.push(['27', 420]);
+    if (agreed.includes('小满')) planned.push(['小满', 900]);
     if (agreed.includes('芝士焗饭') && cheeseAlive) {
       const m = margins['芝士焗饭'] ?? 0.65;
-      const priorCount = willExitCount;
-      if (!(m < cowardThreshold && priorCount >= 1)) willExitCount++;
-      _st(() => {
-        if (m < cowardThreshold && exited.length >= 1) {
-          bus()?.emit?.('story:regularCowardice', { actor: '芝士焗饭', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting });
-        } else {
-          recordExit('芝士焗饭');
-        }
-      }, 1580);
+      if (m < cowardThreshold && (exited.length + planned.length) >= 1) {
+        _st(() => bus()?.emit?.('story:regularCowardice', { actor: '芝士焗饭', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting }), 1580);
+      } else {
+        planned.push(['芝士焗饭', 1580]);
+      }
     }
     if (agreed.includes('夜航') && !D.st.yehangHostileLocked) {
       const m = margins['夜航'] ?? 0.55;
-      const priorCount = willExitCount;
-      if (!(m < cowardThreshold && priorCount >= 1)) willExitCount++;
-      _st(() => {
-        if (m < cowardThreshold && exited.length >= 1) {
-          bus()?.emit?.('story:regularCowardice', { actor: '夜航', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting });
-        } else {
-          recordExit('夜航');
-        }
-      }, 2050);
+      if (m < cowardThreshold && (exited.length + planned.length) >= 1) {
+        _st(() => bus()?.emit?.('story:regularCowardice', { actor: '夜航', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting }), 2050);
+      } else {
+        planned.push(['夜航', 2050]);
+      }
     }
-    return { scheduled: willExitCount > 0, agreedCount: agreed.length, willExitCount, exited };
+    if (planned.length > 0) {
+      const committed = Array.from(new Set([...exited, ...planned.map((p) => p[0])]));
+      D.st.exitedActors = committed.slice();
+      WW.runState?.patch?.({ exitedActors: committed.slice() });
+      D.save?.();
+      try { WW.mogents?.syncSessionState?.({ exited_actors: committed.slice() }); } catch (e) { /* ignore */ }
+      // Prevent pen catch-back onto an empty chair once Momo walks off-screen to hunt!
+      WW.crossPen?.setCatchEnabled?.(false);
+      for (const [who, delayMs] of planned) {
+        _st(() => recordExit(who), delayMs);
+      }
+    }
+    return { scheduled: planned.length > 0, agreedCount: agreed.length, willExitCount: planned.length, exited: D.st.exitedActors || exited };
   }
 
   async function runReconnectWindow(D, opts = {}) {
@@ -468,9 +472,11 @@
     let penReturnedResolve = null;
     const penReturnedP = new Promise((r) => { penReturnedResolve = r; });
 
+    D._reconnectSignalFired = false;
     WW.crossPen?.configure?.({
       mode: 'act5',
       allowPortal: true,
+      allowCatch: true,
       signalSent: false,
       onCatch: () => {
         try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
@@ -504,6 +510,7 @@
       const rs = WW.runState ? WW.runState.get() : {};
       if (!signalFired && matchesEscapeSignalText(t, rs, D.st)) {
         signalFired = true;
+        D._reconnectSignalFired = true;
         // D02: 3-frame smirk vanish & Kubrick iris lock before exit check
         S?.expression?.('neutral', 0, 30);
         S?.gaze?.('camera', { hold: 60000, blink: false });
@@ -542,11 +549,14 @@
     const S = stage();
     const nm = D.st.name || '你';
     try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+    const rsNow = WW.runState ? WW.runState.get() : {};
+    const hadSignalOrExit = Boolean(D._reconnectSignalFired || (Array.isArray(rsNow.exitedActors) && rsNow.exitedActors.length > 0));
+    const retrieveClip = hadSignalOrExit ? 'patronizing_retrieve_pen' : 'reconnect_cold_snatch_insert';
     await Promise.race([
-      S?.play?.('patronizing_retrieve_pen', { now: true, force: true, clearIbHold: true }) || sleep(4200),
+      S?.play?.(retrieveClip, { now: true, force: true, clearIbHold: true }) || sleep(4000),
       sleep(4500),
     ]);
-    herSay('乖');
+    herSay(hadSignalOrExit ? '乖' : '这支笔本来就不该离开桌子');
     await sleep(900);
 
     // Switch to top-down Hand-Cam (`diary_hand_pov`)
@@ -650,6 +660,7 @@
     { round: 9,  phrases: ['陪我', '陪我'],         charMs: 54, graceMs: 1900, freezeChat: true },
     { round: 10, phrases: ['我在', '我在', '我在'], charMs: 50, graceMs: 1850, freezeChat: true },
     { round: 11, phrases: ['一直都在', '一直都在'], charMs: 48, graceMs: 1850, freezeChat: true },
+    { round: 12, phrases: ['同桌', '一直都在', '一直都在'], charMs: 46, graceMs: 1850, freezeChat: true },
   ];
 
   async function runSingleTugRound(spec, U, opts = {}) {
@@ -681,30 +692,47 @@
       let charIdx = 0;
       let typingBurst = true;
       let done = false;
-      let typeTimer = 0;
-      let deadlineTimer = 0;
+      let typeTimer = null;
+      let deadlineTimer = null;
 
       const finish = (res) => {
         if (done) return;
         done = true;
-        _ct(typeTimer);
-        _ct(deadlineTimer);
+        clearTimeout(typeTimer);
+        clearTimeout(deadlineTimer);
         inp.removeEventListener('keydown', onKey, true);
         inp.removeEventListener('input', onInput, true);
         resolve(res);
       };
 
       const armDeadline = () => {
-        _ct(deadlineTimer);
-        deadlineTimer = _st(() => {
+        clearTimeout(deadlineTimer);
+        deadlineTimer = setTimeout(() => {
           if (done) return;
           const val = (inp.value || '').trim();
-          if (!val && burstIdx >= spec.phrases.length) {
-            finish({ outcome: 'won' });
+          if (!val) {
+            if (burstIdx < spec.phrases.length) {
+              startNextBurst();
+            } else {
+              finish({ outcome: 'won' });
+            }
           } else {
             finish({ outcome: 'lost', sentText: val || spec.phrases[spec.phrases.length - 1] });
           }
         }, spec.graceMs);
+      };
+
+      const checkCleared = () => {
+        if (done) return;
+        if (!typingBurst && (inp.value || '') === '') {
+          clearTimeout(deadlineTimer);
+          if (burstIdx < spec.phrases.length) {
+            clearTimeout(typeTimer);
+            typeTimer = setTimeout(startNextBurst, 150);
+          } else {
+            finish({ outcome: 'won' });
+          }
+        }
       };
 
       const startNextBurst = () => {
@@ -723,26 +751,18 @@
           if (charIdx < targetChars.length) {
             inp.value = (inp.value || '') + targetChars[charIdx++];
             audio()?.key?.({ near: true, gain: -4 });
-            typeTimer = _st(stepChar, spec.charMs);
+            typeTimer = setTimeout(stepChar, spec.charMs);
           } else {
             burstIdx++;
             typingBurst = false;
-            armDeadline();
+            if ((inp.value || '') === '') {
+              checkCleared();
+            } else {
+              armDeadline();
+            }
           }
         };
         stepChar();
-      };
-
-      const checkCleared = () => {
-        if (done) return;
-        if (!typingBurst && (inp.value || '') === '') {
-          if (burstIdx < spec.phrases.length) {
-            _ct(deadlineTimer);
-            typeTimer = _st(startNextBurst, 150);
-          } else {
-            finish({ outcome: 'won' });
-          }
-        }
       };
 
       const onKey = (e) => {
@@ -995,7 +1015,7 @@
 
   X.aftermath = async function ({ revisit, left } = {}) {
     const D = WW.director, st = D.st, U = ui(), L = U?.live;
-    if ((st.ending === 'C' || st.endingC) && WW.endc?.aftermath) return WW.endc.aftermath({ revisit, left });
+    if ((st.ending === 'C' || st.endingC || st.ending === String.fromCharCode(0x03A9)) && WW.endc?.aftermath) return WW.endc.aftermath({ revisit, left });
     if (left && !st.ended) { st.ended = true; st.left = true; st.endedAt = st.lastLeave || now(); D.save?.(); }
     U?.members?.set?.((D.data.members || []).concat([meAsMember(st)]));
     WW.vod?.init?.(D, { aftermath: true, left: !!st.left });
