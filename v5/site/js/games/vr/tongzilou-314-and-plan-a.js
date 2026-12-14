@@ -86,7 +86,7 @@ function s5(x) {
 // Finger curl presets: { th: [p, i, d], op, f: [[p,i,d] x 4 (index, mid, ring, little)] }
 const DANCE_GRIPS = {
   cascade: { th: [0.28, 0.22, 0.14], op: 0.34, f: [[0.20, 0.28, 0.16], [0.30, 0.40, 0.22], [0.40, 0.50, 0.28], [0.50, 0.58, 0.34]] },
-  fist:    { th: [0.52, 0.52, 0.44], op: 0.72, f: [[1.32, 1.42, 0.88], [1.38, 1.48, 0.90], [1.40, 1.48, 0.90], [1.36, 1.42, 0.86]] },
+  fist:    { th: [0.55, 0.55, 0.50], op: 0.85, wrap: 1, f: [[1.42, 1.52, 0.92], [1.48, 1.58, 0.94], [1.48, 1.58, 0.94], [1.44, 1.52, 0.90]] },
   point:   { th: [0.48, 0.44, 0.35], op: 0.68, f: [[0.04, 0.05, 0.03], [1.32, 1.42, 0.86], [1.38, 1.46, 0.88], [1.40, 1.46, 0.88]] },
   peace:   { th: [0.50, 0.46, 0.36], op: 0.70, f: [[0.05, 0.06, 0.03], [0.06, 0.08, 0.04], [1.34, 1.44, 0.88], [1.38, 1.46, 0.88]] },
   take_l:  { th: [0.02, 0.03, 0.02], op: 0.04, f: [[0.03, 0.04, 0.02], [1.38, 1.46, 0.90], [1.42, 1.48, 0.90], [1.44, 1.48, 0.90]] },
@@ -209,13 +209,41 @@ export function solveLimbIK(THREE, cfg) {
     const ly = new V3().crossVectors(lz, lx);
     const Ql = new Q().setFromRotationMatrix(new M4().makeBasis(lx, ly, lz));
 
-    const dqUpper = parentQuat.clone().invert().multiply(Qu).normalize();
-    const dqLowerRaw = Qu.clone().invert().multiply(Ql).normalize();
+    let dqUpper = parentQuat.clone().invert().multiply(Qu).normalize();
+    // Clamp humerus axial X-twist <= 53 deg so VRM upperArm sleeve/axilla NEVER collapses or tears into a cavity!
+    {
+      const twUp = new Q(dqUpper.x, 0, 0, dqUpper.w);
+      if (twUp.lengthSq() > 1e-9) {
+        twUp.normalize();
+        if (twUp.w < 0) twUp.set(-twUp.x, 0, 0, -twUp.w);
+        const swUp = dqUpper.clone().multiply(twUp.clone().invert()).normalize();
+        const upTwRad = 2 * Math.atan2(clamp(twUp.x * sgn, -1, 1), twUp.w);
+        const maxUpTw = 53.0 * Math.PI / 180;
+        if (Math.abs(upTwRad) > maxUpTw) {
+          dqUpper = swUp.multiply(new Q().setFromAxisAngle(new V3(sgn, 0, 0), clamp(upTwRad, -maxUpTw, maxUpTw))).normalize();
+        }
+      }
+    }
+    const QuClamped = parentQuat.clone().multiply(dqUpper).normalize();
+    const eyActual = new V3(0, 1, 0).applyQuaternion(QuClamped).normalize();
+    const EActual = rootPos.clone().addScaledVector(new V3(sgn, 0, 0).applyQuaternion(QuClamped), a);
+    let lDesired = Wc.clone().sub(EActual);
+    if (lDesired.lengthSq() < 1e-8) lDesired.copy(lDir); else lDesired.normalize();
+    let lProj = lDesired.clone().addScaledVector(eyActual, -lDesired.dot(eyActual));
+    if (lProj.lengthSq() < 1e-6) lProj = lDir.clone().addScaledVector(eyActual, -lDir.dot(eyActual));
+    if (lProj.lengthSq() < 1e-6) lProj.copy(lDir);
+    lProj.normalize();
+    const lxAct = lProj.clone().multiplyScalar(sgn);
+    const lzAct = new V3().crossVectors(lxAct, eyActual).normalize();
+    const lyAct = new V3().crossVectors(lzAct, lxAct);
+    const QlAct = new Q().setFromRotationMatrix(new M4().makeBasis(lxAct, lyAct, lzAct));
+
+    const dqLowerRaw = QuClamped.clone().invert().multiply(QlAct).normalize();
     // Explicitly strip any floating-point X-twist residue so lowerArm twist === 0
     const twLo = new Q(dqLowerRaw.x, 0, 0, dqLowerRaw.w);
     if (twLo.lengthSq() > 1e-9) twLo.normalize(); else twLo.set(0, 0, 0, 1);
     const dqLower = dqLowerRaw.multiply(twLo.invert()).normalize();
-    const QlPure = Qu.clone().multiply(dqLower);
+    const QlPure = QuClamped.clone().multiply(dqLower);
 
     // Clamp wrist swing <= 38 deg & axial X-twist <= 44 deg (<= 0.768 rad)
     const QhRaw = buildHandTargetQ(lDir);
@@ -1205,9 +1233,9 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
       // 3 cycles in first half -> accelerates smoothly into turbo speed in second half!
       const accelPh = (u < 0.5 ? u * 2.0 : 1.0 + (u - 0.5) * 4.0) * Math.PI * 2;
       const fl = Math.sin(accelPh);
-      // Every half-cycle swaps front (+0.20m) vs behind hips (-0.16m)!
-      const behind = Math.sin(accelPh * 0.5) < 0;
-      const zPlane = behind ? -0.16 : 0.22;
+      const sweep = -fl;
+      const cycIdx = Math.floor((accelPh + Math.PI * 0.5) / Math.PI);
+      const allowBehind = (cycIdx % 3) !== 2 ? 1.0 : 0.0;
 
       hipDx = fl * 0.18;
       hipDy = -0.08 - 0.03 * Math.abs(fl);
@@ -1221,13 +1249,24 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
       toeYawL = 0.18 + 0.14 * fl;
       toeYawR = -0.18 + 0.14 * fl;
 
-      // Arms strictly 180° anti-phase (-fl) whipping ±0.38m across body!
-      const armX = -fl * 0.38;
-      handL = [armX + 0.11, 0.94 + 0.08 * Math.abs(fl), zPlane];
-      handR = [armX - 0.11, 0.94 + 0.08 * Math.abs(fl), zPlane];
-      palmL = [-1, 0, 0]; palmR = [1, 0, 0];
-      poleL = [0.45, -0.45, behind ? -0.75 : -0.45];
-      poleR = [-0.45, -0.45, behind ? -0.75 : -0.45];
+      // Biomechanical C-infinity own-hip wrap Floss: each arm tucks behind glute ONLY around its own outer hip!
+      const flossHand = (sgn) => {
+        const own = sweep * sgn;
+        const rawB = clamp01((own - 0.12) / 0.72);
+        const bW = rawB * rawB * (3 - 2 * rawB) * allowBehind;
+        const wrap = 4.0 * bW * (1.0 - bW);
+        const lx = lerp(0.155 + 0.215 * own, 0.235 + 0.085 * own, bW) * sgn + 0.085 * wrap * sgn;
+        const crossK = clamp01(-own);
+        const lz = lerp(0.255 + 0.095 * crossK, -0.215, bW);
+        const ly = 0.905 + hipDy + 0.028 * Math.abs(sweep) + 0.032 * wrap;
+        return [hipDx + lx, ly, lz];
+      };
+      handL = flossHand(1);
+      handR = flossHand(-1);
+      palmL = [-0.65, -0.20, 0.72]; palmR = [0.65, -0.20, 0.72];
+      fingerL = [0.28 * sweep, -0.92, 0.22]; fingerR = [0.28 * sweep, -0.92, 0.22];
+      poleL = [0.44, -0.52, sweep > 0.2 ? -0.58 : 0.46];
+      poleR = [-0.44, -0.52, sweep < -0.2 ? -0.58 : 0.46];
       break;
     }
 
@@ -1409,13 +1448,13 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
       }
 
       // Huge 160° overhead rainbow arc for both parallel arms!
-      const R_ARC = 0.44;
-      const cx = Math.sin(arcAng) * R_ARC;
-      const cy = 1.32 + Math.cos(arcAng) * R_ARC;
-      shLRz = Math.max(0, Math.cos(arcAng)) * 0.14;
-      shRRz = -Math.max(0, Math.cos(arcAng)) * 0.14;
-      handL = [cx + 0.13, cy, 0.22];
-      handR = [cx - 0.13, cy, 0.22];
+      const swMates = Math.sin(halfPh);
+      const cx = swMates * 0.30;
+      const cy = 1.18 + (1.0 - swMates * swMates) * 0.16;
+      shLRz = 0.04;
+      shRRz = -0.04;
+      handL = [hipDx + cx + 0.12, cy + 0.03, 0.29];
+      handR = [hipDx + cx - 0.12, cy - 0.03, 0.24];
       palmL = [0, 0, 1]; palmR = [0, 0, 1];
       poleL = [0.65, -0.55, -0.35]; poleR = [-0.65, -0.55, -0.35];
       break;
@@ -1622,10 +1661,11 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
         shLRz = 0.16 * rise; shRRz = -0.16 * rise;
         footL = [0.16, 0, 0.04];
         footR = [-0.16, lu < 0.45 ? 0.12 * Math.sin((lu / 0.45) * Math.PI) : 0, lerp(-0.20, 0.04, s5(lu / 0.45))];
-        const yCrown = lerp(0.96, 1.76, rise) - 0.13 * place;
-        const zCrown = lerp(0.34, 0.06, place > 0 ? 0.65 + 0.35 * place : rise * 0.65);
-        handL = [0.14, yCrown, zCrown];
-        handR = [-0.14, yCrown, zCrown];
+        const yCrown = lerp(0.96, 1.78, rise) - 0.14 * place;
+        const zCrown = lerp(0.34, 0.05, place > 0 ? 0.68 + 0.32 * place : rise * 0.62);
+        const xCrown = 0.135 + 0.095 * Math.sin(rise * Math.PI) * (1 - place);
+        handL = [xCrown, yCrown, zCrown];
+        handR = [-xCrown, yCrown, zCrown];
         palmL = [-1, 0.2, 0.2]; palmR = [1, 0.2, 0.2];
       } else {
         // Proud wide stance chin-up #1 skyward finger boast!
@@ -1810,12 +1850,12 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
 
         shRRz = -0.12 * sk;
         headRelR = (hp) => [
-          lerp(-0.22, hp.x - 0.09, sk),
-          lerp(1.24, hp.y + 0.065, sk),
-          lerp(0.30, hp.z + 0.145, sk)
+          lerp(-0.22, hp.x - 0.112, sk),
+          lerp(1.24, hp.y + 0.088, sk),
+          lerp(0.30, hp.z + 0.152, sk)
         ];
-        palmR = [0, -0.55, 0.82];
-        fingerR = [0.86, 0.45, 0.20];
+        palmR = [0, -0.35, 0.94];
+        fingerR = [0.94, -0.22, 0.14];
         poleR = [-0.90, -0.10, 0.15];
       }
       break;
@@ -1913,6 +1953,35 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
 
   const targetHandL = headRelL ? new V3(...headRelL(headPos)) : new V3(handL[0], handL[1], handL[2]);
   const targetHandR = headRelR ? new V3(...headRelR(headPos)) : new V3(handR[0], handR[1], handR[2]);
+  // 3D Torso, Skull & Two-Hand Anti-Penetration Guard in Dance-Space
+  {
+    const hipC = charAdapter.getCharPos('hips', new V3());
+    const chestC = charAdapter.getCharPos('upperChest', new V3());
+    const skullC = headPos.clone().add(new V3(0, 0.05, 0.01));
+    for (const [th, sgnT] of [[targetHandL, 1], [targetHandR, -1]]) {
+      const ab = chestC.clone().sub(hipC);
+      const tProj = ab.lengthSq() > 1e-6 ? clamp01(th.clone().sub(hipC).dot(ab) / ab.lengthSq()) : 0.5;
+      const onTorso = hipC.clone().addScaledVector(ab, tProj);
+      const dvT = th.clone().sub(onTorso);
+      if (dvT.length() < 0.135) {
+        if (dvT.lengthSq() < 1e-6) dvT.set(0.3 * sgnT, 0, 0.95);
+        th.copy(onTorso).addScaledVector(dvT.normalize(), 0.135);
+      }
+      const dvS = th.clone().sub(skullC);
+      if (dvS.length() < 0.138) {
+        if (dvS.lengthSq() < 1e-6) dvS.set(0.3 * sgnT, 0, 0.95);
+        th.copy(skullC).addScaledVector(dvS.normalize(), 0.138);
+      }
+    }
+    const dHands = targetHandL.distanceTo(targetHandR);
+    if (dHands < 0.058) {
+      const sep = targetHandL.clone().sub(targetHandR);
+      if (sep.lengthSq() < 1e-6) sep.set(1, 0, 0); else sep.normalize();
+      const push = (0.058 - dHands) * 0.52;
+      targetHandL.addScaledVector(sep, push);
+      targetHandR.addScaledVector(sep, -push);
+    }
+  }
   const targetAnkleL = new V3(footL[0], dims.baseAnkleY + footL[1], footL[2]);
   const targetAnkleR = new V3(footR[0], dims.baseAnkleY + footR[1], footR[2]);
 
@@ -2221,13 +2290,21 @@ function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
       const chains = FINGER_CHAINS[side];
       if (!chains) return;
       const sgn = side === 'L' ? -1 : 1;
+      const vrmS = side === 'L' ? 1 : -1;
       for (let j = 0; j < 3; j++) {
         const tn = hum.getNormalizedBoneNode(chains.th[j]);
         if (tn) {
-          _e.set(0, -sgn * (j === 0 ? g.op : g.th[j] * 0.72), sgn * g.th[j] * 0.55);
+          if (g.wrap) {
+            if (j === 0) _e.set(0.25, 0.22 * vrmS, -0.20 * vrmS, 'YXZ');
+            else if (j === 1) _e.set(0.15, 1.20 * vrmS, -0.10 * vrmS, 'YXZ');
+            else _e.set(0.0, 0.32 * vrmS, -0.15 * vrmS, 'YXZ');
+          } else {
+            _e.set(0, -sgn * (j === 0 ? g.op : g.th[j] * 0.72), sgn * g.th[j] * 0.55, 'XYZ');
+          }
           tn.quaternion.setFromEuler(_e);
         }
       }
+      _e.order = 'XYZ';
       const splays = [-0.06, -0.02, 0.02, 0.07];
       for (let fi = 0; fi < 4; fi++) {
         for (let j = 0; j < 3; j++) {
@@ -2242,7 +2319,13 @@ function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
     },
     setSmile(w) {
       if (vrm.expressionManager) {
-        vrm.expressionManager.setValue('happy', clamp01(w) * 0.62);
+        const hv = Math.min(0.78, clamp01(w) * 0.68);
+        vrm.expressionManager.setValue('happy', hv);
+        const maxBl = Math.max(0, 0.92 - hv);
+        const blL = vrm.expressionManager.getValue('blinkLeft') || 0;
+        const blR = vrm.expressionManager.getValue('blinkRight') || 0;
+        if (blL > maxBl) vrm.expressionManager.setValue('blinkLeft', maxBl);
+        if (blR > maxBl) vrm.expressionManager.setValue('blinkRight', maxBl);
       }
     },
     updateMatrices(resetSprings) {
