@@ -2066,7 +2066,36 @@ html.ib-portal-entering body {
 #player.ib-crawl-active {
   background: #020308 !important;
   box-shadow: 0 0 0 1px rgba(138, 164, 214, 0.16), 0 18px 46px rgba(0, 0, 0, 0.82);
-  transition: box-shadow 0.35s ease, transform 0.12s ease;
+}
+#player.ib-crawl-active .ov-sticky,
+#player.ib-crawl-active .ww-goal,
+#player.ib-crawl-active .ov-timer,
+#player.ib-crawl-active [class*="sticky"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+#player .ib-blackout-cut {
+  position: absolute;
+  inset: 0;
+  background: #000000 !important;
+  pointer-events: none;
+  z-index: 48;
+  opacity: 0;
+  visibility: hidden;
+  transition: none !important;
+}
+#player.ib-blackout-flash .ib-blackout-cut,
+#player .ib-blackout-cut.is-on {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transition: none !important;
+}
+#player-slot.ib-blackout-flash .ib-fourthwall-layer .ib-bezel-grip-hand,
+#player-slot.ib-blackout-flash .ib-fourthwall-layer .ib-frame-overflow {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
 }
 .ib-fourthwall-layer {
   position: absolute;
@@ -2082,12 +2111,12 @@ html.ib-portal-entering body {
   bottom: 2px;
   height: 30px;
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(0);
   background:
     radial-gradient(42% 85% at 54% 18%, rgba(4, 7, 15, 0.88) 0%, rgba(6, 10, 20, 0.52) 56%, rgba(6, 10, 20, 0) 100%),
     linear-gradient(180deg, rgba(8, 12, 22, 0.72) 0%, rgba(4, 6, 12, 0) 100%);
   filter: blur(2.5px);
-  transition: opacity 0.42s ease, transform 0.42s ease;
+  transition: none;
 }
 #player-slot.ib-frame-overflow-on .ib-frame-overflow {
   opacity: 1;
@@ -2100,56 +2129,21 @@ html.ib-portal-entering body {
   z-index: 19;
   opacity: 0;
   background:
-    radial-gradient(15% 26% at 44% 58%, rgba(206, 224, 255, 0.22) 0%, rgba(180, 204, 244, 0.09) 46%, rgba(160, 190, 235, 0) 100%),
+    radial-gradient(15% 26% at 46% 62%, rgba(206, 224, 255, 0.24) 0%, rgba(180, 204, 244, 0.10) 46%, rgba(160, 190, 235, 0) 100%),
     linear-gradient(180deg, rgba(200, 220, 255, 0) 36%, rgba(198, 218, 252, 0.10) 58%, rgba(198, 218, 252, 0.04) 76%, rgba(0, 0, 0, 0) 92%);
-  transition: opacity 0.45s ease;
+  transition: none;
 }
 #player.ib-glass-pressed .ib-glass-frost {
-  opacity: 1;
-  animation: ibFrostSlide 1.45s ease-out forwards;
+  opacity: 0.86;
+  transform: none;
 }
-@keyframes ibFrostSlide {
-  0% { transform: translateY(-10px) scale(0.96); opacity: 0.25; }
-  40% { opacity: 1; }
-  100% { transform: translateY(14px) scale(1.03); opacity: 0.78; }
-}
-.ib-fourthwall-layer .ib-bezel-grip-hand {
-  position: absolute;
-  right: 8px;
-  top: var(--ib-grip-y, 61%);
-  width: 44px;
-  height: 128px;
-  transform: translate(10px, -50%) scale(0.92);
-  opacity: 0;
-  filter: drop-shadow(-4px 2px 10px rgba(3, 6, 14, 0.86));
-  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.25, 1), top 0.09s linear;
-}
-#player-slot[data-ib-grip-side="left"] .ib-fourthwall-layer .ib-bezel-grip-hand {
-  right: auto;
-  left: 8px;
-  transform: translate(-10px, -50%) scaleX(-1) scale(0.92);
-}
-#player-slot.ib-bezel-gripped .ib-fourthwall-layer .ib-bezel-grip-hand {
-  opacity: 1;
-  transform: translate(4px, -50%) scale(1);
-}
-#player-slot[data-ib-grip-side="left"].ib-bezel-gripped .ib-fourthwall-layer .ib-bezel-grip-hand {
-  transform: translate(-4px, -50%) scaleX(-1) scale(1);
-}
+/* 3D full-viewport breakout overlay replaces legacy 2D SVG bezel hand */
 #player.ib-bezel-gripped {
-  animation: ibBezelShudder 0.34s cubic-bezier(0.22, 0.85, 0.36, 1) 1;
   box-shadow:
     inset -26px 0 36px -12px rgba(4, 7, 15, 0.92),
     inset -3px 0 0 rgba(214, 228, 255, 0.34),
     12px 0 24px -6px rgba(3, 6, 14, 0.76),
     0 18px 46px rgba(0, 0, 0, 0.86) !important;
-}
-@keyframes ibBezelShudder {
-  0% { transform: translate(0, 0); }
-  22% { transform: translate(1.6px, -0.8px); }
-  48% { transform: translate(-1.3px, 0.6px); }
-  74% { transform: translate(0.9px, -0.3px); }
-  100% { transform: translate(0, 0); }
 }
 
 /* =========================================================================
