@@ -112,6 +112,7 @@ export const GRIPS = {
   penrest: { th: [0.35, 0.30, 0.25], op: 0.45, f: [[0.50, 0.65, 0.35], [0.80, 0.85, 0.40], [1.00, 0.95, 0.50], [1.10, 1.00, 0.50]] },
   mug:     { th: [0.25, 0.15, 0.10], op: 0.70, f: [[0.85, 0.75, 0.45], [0.95, 0.85, 0.50], [1.00, 0.85, 0.50], [1.05, 0.85, 0.50]] },
   hook:    { th: [0.55, 0.45, 0.30], op: 0.35, f: [[0.25, 1.45, 1.05], [0.22, 1.50, 1.05], [0.28, 1.45, 1.00], [0.34, 1.35, 0.95]] }, // fingers hooked over an edge (breakout)
+  bezel_hold: { th: [0.80, 0.50, 0.28], op: 0.88, f: [[0.24, 1.42, 1.02], [0.21, 1.48, 1.04], [0.27, 1.44, 0.98], [0.33, 1.34, 0.94]] }, // natural tucked-thumb right-border grip (no 90-deg hitchhiker thumb)
   flat:    { th: [0.18, 0.14, 0.08], op: 0.18, f: [[0.10, 0.13, 0.07], [0.16, 0.21, 0.11], [0.23, 0.29, 0.16], [0.31, 0.37, 0.21]] }, // natural Finger Cascade (no stiff paddle)
   rest:    { th: [0.28, 0.24, 0.16], op: 0.42, f: [[0.14, 0.18, 0.10], [0.17, 0.21, 0.12], [0.20, 0.25, 0.14], [0.23, 0.29, 0.16]] },
   cup:     { th: [0.32, 0.26, 0.18], op: 0.46, f: [[0.32, 0.40, 0.22], [0.40, 0.49, 0.27], [0.49, 0.57, 0.32], [0.58, 0.65, 0.36]] }, // soft upward cupped hands with Finger Cascade
@@ -126,8 +127,11 @@ export const GRIPS = {
   pinch:   { th: [0.35, 0.40, 0.35], op: 0.80, f: [[0.70, 0.80, 0.45], [0.75, 0.80, 0.40], [0.90, 0.85, 0.45], [1.00, 0.90, 0.45]] },
   phone:   { th: [0.12, 0.10, 0.06], op: 0.62, f: [[0.42, 1.20, 0.62], [0.48, 1.26, 0.64], [0.56, 1.26, 0.62], [0.66, 1.20, 0.58]] }, // phone in the palm, fingers round the far edge, thumb over the screen
   splay:   { th: [-0.05, -0.05, 0.0], op: 0.0, f: [[-0.08, 0.0, 0.0], [-0.06, 0.0, 0.0], [-0.04, 0.0, 0.0], [0.0, 0.02, 0.0]] }, // let go, fingers flung open
-  claw_reach: { th: [0.34, 0.56, 0.64], op: 0.36, spread: 0.22, f: [[-0.09, 0.74, 0.88], [-0.12, 0.68, 0.85], [-0.06, 0.80, 0.92], [0.04, 0.90, 0.96]] }, // splayed hooked corpse claw reaching out of frame
-  frame_clutch: { th: [0.48, 0.52, 0.38], op: 0.54, spread: 0.14, f: [[0.18, 1.28, 0.98], [0.14, 1.34, 1.02], [0.22, 1.32, 0.98], [0.30, 1.24, 0.92]] }, // splayed fingers clutching frame border
+  claw_reach: { th: [0.34, 0.56, 0.64], op: 0.36, spread: 0.22, f: [[-0.09, 0.74, 0.88], [-0.12, 0.68, 0.85], [-0.06, 0.80, 0.92], [0.04, 0.90, 0.96]] },
+  frame_clutch: { th: [0.48, 0.52, 0.38], op: 0.54, spread: 0.14, f: [[0.18, 1.28, 0.98], [0.14, 1.34, 1.02], [0.22, 1.32, 0.98], [0.30, 1.24, 0.92]] },
+  desk_brace: { th: [0.30, 0.22, 0.12], op: 0.04, spread: 0.025, f: [[0.08, 0.11, 0.06], [0.12, 0.16, 0.08], [0.17, 0.22, 0.12], [0.23, 0.28, 0.15]] }, // natural narrow-thumb desk press
+  demand_palm: { th: [0.24, 0.18, 0.10], op: 0.34, spread: 0.075, f: [[0.20, 0.26, 0.14], [0.26, 0.34, 0.18], [0.33, 0.42, 0.22], [0.40, 0.48, 0.26]] }, // natural quiet cupped palm-up waiting for pen
+  frame_touch: { th: [0.26, 0.20, 0.12], op: 0.22, spread: 0.045, f: [[0.18, 0.30, 0.18], [0.22, 0.36, 0.22], [0.28, 0.42, 0.25], [0.34, 0.46, 0.27]] }, // light natural fingers resting on inner vertical frame
 };
 const FINGERS = ['Index', 'Middle', 'Ring', 'Little'];
 const SEGS = ['Proximal', 'Intermediate', 'Distal'];
@@ -338,6 +342,25 @@ export class Rig {
   _vrmUpdate(dt) {
     const v = this.vrm, sb = v.springBoneManager;
     this._hairAir(dt);
+    if (sb && this.ibWalkout) {
+      const hp = this.nb('hips')?.getWorldPosition(new V3());
+      if (hp) {
+        if (this._prevWalkHip) {
+          const dx = hp.x - this._prevWalkHip.x, dz = hp.z - this._prevWalkHip.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 1e-5 && dist < 0.14) {
+            const ax = dx * 0.84, az = dz * 0.84;
+            for (const j of sb.joints) {
+              if (j._currentTail) { j._currentTail.x += ax; j._currentTail.z += az; }
+              if (j._prevTail) { j._prevTail.x += ax; j._prevTail.z += az; }
+            }
+          }
+        }
+        (this._prevWalkHip || (this._prevWalkHip = new V3())).copy(hp);
+      }
+    } else {
+      this._prevWalkHip = null;
+    }
     if (!sb || dt <= 1 / 50) { v.update(dt); return; }
     v.humanoid.update(); v.lookAt?.update(dt); v.expressionManager?.update(); v.nodeConstraintManager?.update();
     const n = Math.min(6, Math.ceil(dt * 60)); for (let i = 0; i < n; i++) sb.update(dt / n);
@@ -398,9 +421,10 @@ export class Rig {
       node.add(c); return c;
     };
     const cols = [
-      mk('spine', [-0.06, 0.02, 0.03], [0.06, 0.02, 0.03], 0.1),
-      mk('chest', [-0.065, 0.0, 0.02], [0.065, 0.0, 0.02], 0.102),
-      mk('upperChest', [-0.075, 0.0, 0.02], [0.075, 0.0, 0.02], 0.1),
+      mk('spine', [-0.06, 0.02, 0.032], [0.06, 0.02, 0.032], 0.104),
+      mk('chest', [-0.072, 0.0, 0.034], [0.072, 0.0, 0.034], 0.112),
+      mk('upperChest', [-0.082, -0.012, 0.038], [0.082, -0.012, 0.038], 0.112),
+      mk('upperChest', [-0.075, 0.035, 0.028], [0.075, 0.035, 0.028], 0.104),
     ].filter(Boolean);
     // shoulders and upper arms: the stock colliders are spheres in the joints only, so the hair over her shoulders sank
     // into them. A capsule along each shoulder (on top of the T-shirt) and down the start of each upper arm.
@@ -643,9 +667,26 @@ export class Rig {
       const look = this._realEyeLook(tex, blood);
       this.setIrisTexture(tex);
       const im = fp.irisMat, wm = fp.whiteMat, sm = fp.skinMat;
-      if (im) { if (this._reflTex) { this._reflTex.dispose(); this._reflTex = null; } this._applyIrisEmissive(); }
+      if (im) {
+        if (this._reflTex) { this._reflTex.dispose(); this._reflTex = null; }
+        this._applyIrisEmissive();
+        if (blood >= 4) {
+          // Dead abyssal pinpoint iris in Ju-On / Gonjiam mode: extinguish bright catch-light emissive completely!
+          im.emissiveMap = null;
+          im.emissive.setRGB(0, 0, 0);
+          if (im.uniforms?.emissiveIntensity) im.uniforms.emissiveIntensity.value = 0;
+          im.needsUpdate = true;
+        }
+      }
       if (wm) {
-        wm.map = look.whiteTex; wm.shadeMultiplyTexture = look.whiteTex; wm.matcapTexture = this._wetMatcap(); wm.matcapFactor.setRGB(0.36, 0.38, 0.42);
+        wm.map = look.whiteTex; wm.shadeMultiplyTexture = look.whiteTex; wm.matcapTexture = this._wetMatcap();
+        wm.matcapFactor.setRGB(blood >= 4 ? 0.46 : 0.36, blood >= 4 ? 0.50 : 0.38, blood >= 4 ? 0.58 : 0.42);
+        if (blood >= 4) {
+          // Cold monitor-lit gleaming sclera contrast against her dimmed shadowed skin (never dimmed to muddy grey!)
+          wm.emissiveMap = look.whiteTex;
+          wm.emissive.setRGB(0.86, 0.90, 0.98);
+          if (wm.uniforms?.emissiveIntensity) wm.uniforms.emissiveIntensity.value = 0.28;
+        }
         wm.rimLightingMixFactor = 0; wm.userData.realEye = true; wm.needsUpdate = true;
       }
       if (sm) { sm.map = look.skinTex || fp.orig.skin.map; sm.shadeMultiplyTexture = look.skinTex || fp.orig.skin.shadeMultiplyTexture; sm.needsUpdate = true; }
@@ -854,31 +895,43 @@ export class Rig {
       c.putImageData(d, 0, 0); catchTex = fp.looks.catch = mk(cv);
     }
     // --- sclera
+    const isJuon4 = blood >= 4;
+    const bEff = Math.min(3, blood);
     const wimg = fp.orig.white.map.image, WW = wimg.width, WH = wimg.height, wcv = document.createElement('canvas'); wcv.width = WW; wcv.height = WH;
     const w = wcv.getContext('2d'); w.drawImage(wimg, 0, 0, WW, WH);
-    w.globalCompositeOperation = 'multiply'; w.fillStyle = 'rgb(226,220,216)'; w.fillRect(0, 0, WW, WH); w.globalCompositeOperation = 'source-over';
+    w.globalCompositeOperation = 'multiply'; w.fillStyle = isJuon4 ? 'rgb(236,236,242)' : 'rgb(226,220,216)'; w.fillRect(0, 0, WW, WH); w.globalCompositeOperation = 'source-over';
     const wuv = (e, x, y) => { const h = e.whiteAt(x, y); return h ? [h.u * WW, h.v * WH] : null; };
     for (const e of Object.values(geo.eyes)) {
       const C = wuv(e, e.cx, e.cy), I = wuv(e, e.xin - e.inward * e.R * 0.08, e.cy - e.R * 0.2), O = wuv(e, e.xout + e.inward * e.R * 0.1, e.cy - e.R * 0.15);
       if (!C) continue;
-      const corners = [[I, 1], [O, 0.55]];
+      const corners = [[I, 1], [O, isJuon4 ? 0.88 : 0.55]];
       for (const [P0, kk] of corners) {
         if (!P0) continue;
         const dx = C[0] - P0[0], dy = C[1] - P0[1], L = Math.hypot(dx, dy);
-        const g = w.createRadialGradient(P0[0], P0[1], 0, P0[0], P0[1], L * 0.55); g.addColorStop(0, `rgba(196,96,92,${0.62 * kk})`); g.addColorStop(0.5, `rgba(205,130,124,${0.25 * kk})`); g.addColorStop(1, 'rgba(210,150,150,0)');
+        const g = w.createRadialGradient(P0[0], P0[1], 0, P0[0], P0[1], L * (isJuon4 ? 0.62 : 0.55));
+        g.addColorStop(0, isJuon4 ? `rgba(176,34,38,${0.74 * kk})` : `rgba(196,96,92,${0.62 * kk})`);
+        g.addColorStop(0.5, isJuon4 ? `rgba(190,72,76,${0.30 * kk})` : `rgba(205,130,124,${0.25 * kk})`);
+        g.addColorStop(1, 'rgba(210,150,150,0)');
         w.fillStyle = g; w.fillRect(P0[0] - L, P0[1] - L, 2 * L, 2 * L);
-        // veins: thin, branching, fading towards the iris
-        const nV = Math.round((3 + blood * 3) * kk + 1);
+        // veins: crisp, branching arterial capillaries reaching toward the shrunken pinpoint iris
+        const nV = Math.round((isJuon4 ? 17 : (3 + bEff * 3)) * kk + 1);
         for (let v = 0; v < nV; v++) {
-          let x = P0[0] + (R() - 0.5) * L * 0.2, y = P0[1] + (R() - 0.5) * L * 0.35, ang = Math.atan2(dy, dx) + (R() - 0.5) * 1.3;
-          const len = L * (0.35 + R() * 0.45 + blood * 0.06), steps = 14;
+          let x = P0[0] + (R() - 0.5) * L * 0.22, y = P0[1] + (R() - 0.5) * L * (isJuon4 ? 0.48 : 0.35), ang = Math.atan2(dy, dx) + (R() - 0.5) * 1.25;
+          const len = L * ((isJuon4 ? 0.48 : 0.35) + R() * 0.44 + bEff * 0.05), steps = 16;
           w.lineCap = 'round';
           for (let s = 0; s < steps; s++) {
             const u = s / steps, nx = x + Math.cos(ang) * len / steps, ny = y + Math.sin(ang) * len / steps;
-            w.strokeStyle = `rgba(${150 + blood * 12},${30 - blood * 6},${32 - blood * 6},${(0.45 + blood * 0.1) * (1 - u) * kk})`; w.lineWidth = Math.max(0.6, (1.6 + blood * 0.3) * (1 - u * 0.7));
+            const vr = isJuon4 ? 164 : (150 + bEff * 12), vg = isJuon4 ? 12 : (30 - bEff * 6), vb = isJuon4 ? 16 : (32 - bEff * 6);
+            const va = ((isJuon4 ? 0.86 : 0.45 + bEff * 0.1) * (1 - u * 0.82) * kk);
+            w.strokeStyle = `rgba(${vr},${vg},${vb},${va.toFixed(3)})`;
+            w.lineWidth = Math.max(0.65, ((isJuon4 ? 2.4 : 1.6 + bEff * 0.3)) * (1 - u * 0.68));
             w.beginPath(); w.moveTo(x, y); w.lineTo(nx, ny); w.stroke();
-            x = nx; y = ny; ang += (R() - 0.5) * 0.5;
-            if (R() < 0.12) { const ba = ang + (R() < 0.5 ? 0.7 : -0.7); w.lineWidth = 0.6; w.beginPath(); w.moveTo(x, y); w.lineTo(x + Math.cos(ba) * len * 0.15, y + Math.sin(ba) * len * 0.15); w.stroke(); }
+            x = nx; y = ny; ang += (R() - 0.5) * 0.48;
+            if (R() < (isJuon4 ? 0.24 : 0.12)) {
+              const ba = ang + (R() < 0.5 ? 0.68 : -0.68);
+              w.lineWidth = isJuon4 ? 0.95 : 0.6;
+              w.beginPath(); w.moveTo(x, y); w.lineTo(x + Math.cos(ba) * len * 0.18, y + Math.sin(ba) * len * 0.18); w.stroke();
+            }
           }
         }
       }
@@ -905,6 +958,24 @@ export class Rig {
       const pxPerM = (e, x, y) => { const a = suv(e, x, y), b = suv(e, x, y - 0.002); return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.002 : 4000; };
       for (const [side, e] of Object.entries(geo.eyes)) {
         const lidBelow = (x) => e.lid(x) - e.R * 0.02;
+        if (blood >= 4) {
+          // Sunken dark Ju-On / Gonjiam orbital hollow directly on 3D `Face_00_SKIN` around upper/lower lid & tear duct!
+          const pIn = suv(e, e.xin, e.cy), pOut = suv(e, e.xout, e.cy), pBot = suv(e, e.cx, lidBelow(e.cx));
+          if (pIn && pOut && pBot) {
+            const ocx = (pIn[0] + pOut[0]) * 0.5, ocy = (pIn[1] + pOut[1]) * 0.5;
+            const ow = Math.hypot(pOut[0] - pIn[0], pOut[1] - pIn[1]);
+            s.save();
+            s.translate(ocx, ocy);
+            s.scale(1, 0.72);
+            const og = s.createRadialGradient(0, 0, ow * 0.34, 0, 0, ow * 0.86);
+            og.addColorStop(0, 'rgba(10,7,18,0.68)');
+            og.addColorStop(0.55, 'rgba(16,12,26,0.38)');
+            og.addColorStop(1, 'rgba(16,12,26,0)');
+            s.fillStyle = og;
+            s.beginPath(); s.arc(0, 0, ow * 0.88, 0, Math.PI * 2); s.fill();
+            s.restore();
+          }
+        }
         // waterline: a thin dark-red line hugging the lower lid
         const wl = []; for (let x = e.xin + e.inward * -e.R * 0.05; (x - e.xout) * e.inward > -e.R * 0.05; x -= e.inward * e.R / 24) { const p = suv(e, x, lidBelow(x)); if (p) wl.push(p); }
         const k0 = pxPerM(e, e.cx, lidBelow(e.cx));
@@ -916,7 +987,7 @@ export class Rig {
         if (blood < 2) continue;
         // the drop leaves the lid a little inside the iris centre and runs straight down the cheek
         const x0 = e.cx + e.inward * e.R * 0.22, yTop = lidBelow(x0);
-        const len = blood === 2 ? 0.004 : side === 'R' ? 0.05 : 0.034, steps = Math.max(8, Math.round(len / 0.0008));
+        const len = blood === 2 ? 0.004 : blood >= 4 ? (side === 'R' ? 0.046 : 0.028) : (side === 'R' ? 0.05 : 0.034), steps = Math.max(8, Math.round(len / 0.0008));
         const pts = []; let xd = x0;
         for (let i = 0; i <= steps; i++) {
           const u = i / steps, y = yTop - u * len; xd += (R() - 0.5) * 0.00025 - e.inward * 0.00004;
@@ -1328,7 +1399,7 @@ export class Rig {
     s.gazeHead.to(pose.gaze, pose.hl.gazeHead || 0.16, hdt);
     const a = this._headAngles(s.gazeHead.x, pose.headFollow);
     const hy = a.y + s.head.x.y + N('hy') * 0.02 * na, hp = a.x + s.head.x.x + N('hp') * 0.016 * na - b * 0.010;
-    const hr = s.head.x.z + N('hr') * 0.014 * na;
+    const hr = (a.r || 0) + s.head.x.z + N('hr') * 0.014 * na;
     s.hy.to(hy, H.head, hdt); s.hp.to(hp, H.head, hdt); s.hr.to(hr, H.head, hdt);
     const ct = this.corrTurn; // corrupt('overturn'): past what a neck allows; the eyes are solved after, so they stay on you
     this._setHead(s.hp.x + (ct?.p || 0), s.hy.x + (ct?.y || 0), s.hr.x + this.unc.neck + (this.scareTilt || 0) + (ct?.r || 0));
@@ -1377,7 +1448,11 @@ export class Rig {
     const wy = Math.atan2(dir.x, dir.z), wp = Math.atan2(-dir.y, Math.hypot(dir.x, dir.z));
     const local = ucQ.invert().multiply(new Q().setFromEuler(T.e.set(wp, wy, 0, 'YXZ')));
     const e = new THREE.Euler().setFromQuaternion(local, 'YXZ');
-    return { y: clamp(e.y * follow, -1.25, 1.25), x: clamp(e.x * follow, -0.7, 1.0) };
+    return {
+      y: clamp(e.y * follow, -1.25, 1.25),
+      x: clamp(e.x * follow, -0.7, 1.0),
+      r: this.ibWalkout ? clamp(e.z * follow, -0.38, 0.38) : 0,
+    };
   }
 
   // where her eyes would be in a given pose (no smoothing, no side effects): used by the peek solver
@@ -1491,23 +1566,45 @@ export class Rig {
   _updateEyes(pose, dt) {
     const T = this._tmp; const s = this.s;
     const headQ = this.nb('head').getWorldQuaternion(T.q).invert();
-    const mid = T.v.copy(this.rest.leftEye).add(this.rest.rightEye).multiplyScalar(0.5);
-    const eyeW = this.nb('leftEye').getWorldPosition(T.v2).add(this.nb('rightEye').getWorldPosition(T.v3)).multiplyScalar(0.5);
-    const dir = T.v3.copy(this.eyeOv || this.fix.p).add(this.fix.micro).sub(eyeW).applyQuaternion(headQ); // eyeOv: the eyes alone (stage §6.3 #4)
+    const lPos = this.nb('leftEye').getWorldPosition(T.v2);
+    const rPos = this.nb('rightEye').getWorldPosition(T.v3);
+    if (this.ibWalkout && (this.ibLookWeight || 0) > 0.001) {
+      const kw = clamp(this.ibLookWeight || 0, 0, 1);
+      const camTgt = this.ibCamTarget || this.eyeOv || this.fix.p;
+      const dLc = new V3().copy(camTgt).sub(lPos).applyQuaternion(headQ);
+      const dRc = new V3().copy(camTgt).sub(rPos).applyQuaternion(headQ);
+      const yLc = clamp(-Math.atan2(dLc.x, dLc.z) + 0.058, -0.22, 0.22);
+      const yRc = clamp(-Math.atan2(dRc.x, dRc.z) - 0.058, -0.22, 0.22);
+      const pLc = clamp(Math.atan2(dLc.y, Math.hypot(dLc.x, dLc.z)) + 0.012, -0.16, 0.16);
+      const pRc = clamp(Math.atan2(dRc.y, Math.hypot(dRc.x, dRc.z)) + 0.012, -0.16, 0.16);
+      // Smoothly blend from converged viewer lock (kw=1) to neutral exit-aligned eye center (kw->0) as she averts her gaze!
+      const yL = yLc * kw, yR = yRc * kw;
+      const pL = pLc * kw, pR = pRc * kw;
+      s.ey.to((yL + yR) * 0.5, 0.006, dt);
+      s.ep.to((pL + pR) * 0.5, 0.006, dt);
+      this.eyR.y = yR; this.eyR.p = pR;
+      this.nb('leftEye').quaternion.setFromEuler(T.e.set(-pL, yL, 0, 'YXZ'));
+      this.nb('rightEye').quaternion.setFromEuler(T.e.set(-pR, yR, 0, 'YXZ'));
+      return;
+    }
+    const eyeW = T.v.copy(lPos).add(rPos).multiplyScalar(0.5);
+    const dir = T.v3.copy(this.eyeOv || this.fix.p).add(this.fix.micro).sub(eyeW).applyQuaternion(headQ);
     let yaw = Math.atan2(dir.x, dir.z), pit = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
-    // eyesWide (freezeBody): she can look further, up from under her fringe at you
-    if (pose.eyesWide || this.eyeOv) { yaw = clamp(yaw, -0.34, 0.34); pit = clamp(pit, -0.22, 0.17); } else { yaw = clamp(yaw, -0.26, 0.26); pit = clamp(pit, -0.2, 0.16); }
-    const hl = this.eyeOv ? 0.05 : pose.fixate === 'lock' ? 0.012 : 0.022;
+    if (this.ibWalkout) {
+      yaw = clamp(yaw, -0.085, 0.085);
+      pit = clamp(pit, -0.075, 0.075);
+    }
+    else if (pose.eyesWide || this.eyeOv) { yaw = clamp(yaw, -0.34, 0.34); pit = clamp(pit, -0.22, 0.17); }
+    else { yaw = clamp(yaw, -0.26, 0.26); pit = clamp(pit, -0.2, 0.16); }
+    const hl = this.ibWalkout ? 0.008 : this.eyeOv ? 0.05 : pose.fixate === 'lock' ? 0.012 : 0.022;
     s.ey.to(yaw, hl, dt); s.ep.to(pit, hl, dt);
     const q = T.q2.setFromEuler(T.e.set(-s.ep.x, s.ey.x, 0, 'YXZ'));
     const U = this.unc;
-    // one eye lagging the other
     const ER = this.eyR;
     if (U.lag > 0) { const k = 1 - Math.exp(-dt / U.lag); ER.y += (s.ey.x - ER.y) * k; ER.p += (s.ep.x - ER.p) * k; } else { ER.y = s.ey.x; ER.p = s.ep.x; }
     const o = U.eyeOff;
     if (o[0] || o[1]) this.nb('leftEye').quaternion.setFromEuler(T.e.set(-(s.ep.x + o[1]), s.ey.x + o[0], 0, 'YXZ')); else this.nb('leftEye').quaternion.copy(q);
     this.nb('rightEye').quaternion.setFromEuler(T.e.set(-(ER.p + o[3]), ER.y + o[2], 0, 'YXZ'));
-    void mid;
   }
 
   _arm(side, h, dt, H) {
@@ -1538,7 +1635,7 @@ export class Rig {
     if (st.q.dot(qT) < 0) qT.set(-qT.x, -qT.y, -qT.z, -qT.w);
     st.q.slerp(qT, k);
     st.pole.to(h.pole, H.pole, dt);
-    this._solveArm(side, upper, lower, hand, st.wrist.x, st.pole.x, st.q);
+    this._solveArm(side, upper, lower, hand, st.wrist.x, st.pole.x, st.q, h.grip);
     // fingers
     this._fingers(side, h, dt, H.finger);
   }
@@ -1573,8 +1670,9 @@ export class Rig {
     return { q: out.normalize(), step: maxRad };
   }
 
-  _solveArm(side, upper, lower, hand, W, pole, qHand) {
+  _solveArm(side, upper, lower, hand, W, pole, qHand, gripName = '') {
     const sgn = side === 'L' ? 1 : -1;
+    const isSupinate = gripName === 'demand_palm';
     const st = this.s?.[side];
     const S = upper.getWorldPosition(new V3());
     const a = this.lenU, b = this.lenL;
@@ -1588,7 +1686,7 @@ export class Rig {
     const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
     // Seated abduction guard (14..42.2 deg) across BOTH below-shoulder and above-shoulder seated clips (no chicken-wing flare!)
     const poleAdj = pole.clone();
-    if (!this.ibWalkout) {
+    if (!this.ibWalkout && !isSupinate) {
       if (W.y < 1.36) {
         poleAdj.x = sgn * clamp(Math.abs(poleAdj.x), 0.24, 0.58);
         poleAdj.y = Math.min(poleAdj.y, -0.42);
@@ -1634,14 +1732,15 @@ export class Rig {
           twInit.normalize();
           if (twInit.w < 0) twInit.set(-twInit.x, 0, 0, -twInit.w);
           const rawTwist = 2 * Math.atan2(clamp(twInit.x * sgn, -1, 1), twInit.w);
-          const coupleRad = clamp(0.38 * Math.tanh(rawTwist * 0.65), -0.38, 0.38);
+          const maxCouple = isSupinate ? 0.56 : 0.38;
+          const coupleRad = clamp(maxCouple * Math.tanh(rawTwist * 0.72), -maxCouple, maxCouple);
           n.applyAxisAngle(dir, coupleRad).normalize();
         }
       }
     }
 
     let uDir = dir.clone().multiplyScalar(cosA).add(n.clone().multiplyScalar(sinA)).normalize();
-    if (!this.ibWalkout) {
+    if (!this.ibWalkout && !isSupinate) {
       const abdRef = uDir.y < -0.15 ? -uDir.y : Math.max(0.32, Math.hypot(Math.min(0, uDir.y), Math.max(0, uDir.z)));
       const minLat = uDir.y < -0.15 ? (-uDir.y) * Math.tan(14.0 * Math.PI / 180) : 0;
       const maxLat = abdRef * Math.tan(41.8 * Math.PI / 180);
@@ -1690,7 +1789,7 @@ export class Rig {
     const dUp = this._dampQuat(st?.prevQ?.upper, rawUpLocal, MAX_RAD_PER_FRAME);
     let QuSolved = parentWorldQ.clone().multiply(dUp.q);
     // Post-damping seated abduction guard on QuSolved so damped intermediate frames also stay <= 42.4 deg
-    if (!this.ibWalkout) {
+    if (!this.ibWalkout && !isSupinate) {
       const uX = new V3(sgn, 0, 0).applyQuaternion(QuSolved).normalize();
       const tanMax = Math.tan(41.5 * Math.PI / 180);
       const ref = Math.max(0.24, -uX.y, Math.hypot(Math.min(0, uX.y), Math.max(0, uX.z)));
@@ -1756,7 +1855,7 @@ export class Rig {
 
     // Strict post-IK & post-damping wristSwing <= 37.6 deg AND axial X-twist <= 0.82 rad (±47 deg) guard
     const WRIST_MAX = 37.6 * Math.PI / 180;
-    const WRIST_TWIST_MAX = 0.82;
+    const WRIST_TWIST_MAX = isSupinate ? 1.32 : 0.82;
     const clampLocalWrist = (relQ) => {
       const qn = relQ.clone().normalize();
       const tw0 = new Q(qn.x, 0, 0, qn.w);
