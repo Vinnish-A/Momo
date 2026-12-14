@@ -1,6 +1,6 @@
-// Mogents 客户端与 16 项一语成谶具身/网页执行器桥接模块 (v5/site/js/mogents_client.js)
+// Mogents 客户端、60Hz 本体感知帧采集与 16 项一语成谶具身/网页执行器桥接模块 (v5/site/js/mogents_client.js)
 // 连接后端 /api/mogents/*、直播舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
-// 提问箱铅笔圈字 WW.qbox、阴气异变 WW.yinqi、弹幕输入框共执一笔灰字与统一命名审查。
+// 提问箱铅笔圈字 WW.qbox、阴气异变 WW.yinqi、弹幕输入框共执一笔灰字与五层会话记忆。
 (function (root) {
   'use strict';
 
@@ -8,6 +8,34 @@
   const doc = root.document;
   const timers = new Set();
   const history = [];
+
+  // Cross-screen sensorimotor draft & focus trackers
+  const sensorState = {
+    draftBackspaces: 0,
+    deletedDraftSnippet: '',
+    lastDraftValue: '',
+    tabAwayCount: 0,
+    cursorFocus: 'none',
+    composerAdoptedThisTurn: false,
+    suppressedIdleGroups: new Set(),
+  };
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.hidden) sensorState.tabAwayCount += 1;
+    });
+    doc.addEventListener('keydown', (ev) => {
+      const input = findChatInput();
+      if (!input || ev.target !== input) return;
+      if (ev.key === 'Backspace') {
+        sensorState.draftBackspaces += 1;
+        if (sensorState.lastDraftValue && sensorState.lastDraftValue.length >= 3) {
+          sensorState.deletedDraftSnippet = sensorState.lastDraftValue.slice(0, 18);
+        }
+      }
+      sensorState.lastDraftValue = String(input.value || '');
+    }, true);
+  }
 
   const SOUND_MAP = {
     bulb_click_low: 'lamp_hum',
@@ -63,6 +91,61 @@
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  function collectProprioceptiveFrame(overrides = {}) {
+    const labProp =
+      root.motionLab && typeof root.motionLab.mogentsProprioception === 'function'
+        ? root.motionLab.mogentsProprioception() || {}
+        : {};
+    const st = WW.director?.st || {};
+    const live = typeof WW.director?.liveState === 'function' ? WW.director.liveState() || {} : {};
+    const cocoaCold = Boolean(
+      labProp.cocoa_cold ||
+      live.cocoa === 'cold' ||
+      (st.stage && Number(st.stage) >= 2) ||
+      sensorState.suppressedIdleGroups.has('drink'),
+    );
+    const mergedSuppressed = Array.from(
+      new Set([...(labProp.suppressed_idle_groups || []), ...sensorState.suppressedIdleGroups]),
+    );
+
+    const frame = Object.assign(
+      {
+        posture: labProp.posture || 'seated',
+        active_clip: labProp.active_clip || 'write',
+        activity_loop_sec: Number(labProp.activity_loop_sec || 0),
+        recent_idle_clips: Array.isArray(labProp.recent_idle_clips) ? labProp.recent_idle_clips : [],
+        pen_in_hand: labProp.pen_in_hand !== false,
+        notebook_line: Number(labProp.notebook_line || 0),
+        page_full: Boolean(labProp.page_full),
+        cocoa_cold: cocoaCold,
+        interrupted_clip: labProp.interrupted_clip || null,
+        interrupted_at_u: typeof labProp.interrupted_at_u === 'number' ? labProp.interrupted_at_u : null,
+        tapping_linked_target: labProp.tapping_linked_target || null,
+        hand_writing_while_looking: Boolean(labProp.hand_writing_while_looking),
+        audio_pen_desync: Boolean(labProp.audio_pen_desync),
+        smile_eye_detached: Boolean(labProp.smile_eye_detached),
+        twisted_perfunctory_active: Boolean(labProp.twisted_perfunctory_active),
+        eye_lag_ms: Number(labProp.eye_lag_ms || 0),
+        suppressed_idle_groups: mergedSuppressed,
+        performed_actions_count: labProp.performed_actions_count || {},
+        perceived_by_others: {},
+        cursor_focus: sensorState.cursorFocus || 'none',
+        panel_occluding_face: Boolean(live.occluded),
+        deleted_draft_snippet: sensorState.deletedDraftSnippet || String(WW.qbox?.deleted || '').slice(0, 18),
+        draft_backspace_count: sensorState.draftBackspaces || 0,
+        composer_adopted_this_turn: Boolean(sensorState.composerAdoptedThisTurn),
+        tab_away_count: sensorState.tabAwayCount || 0,
+      },
+      overrides || {},
+    );
+
+    // Reset per-turn draft counters once sampled
+    sensorState.draftBackspaces = 0;
+    sensorState.deletedDraftSnippet = '';
+    sensorState.composerAdoptedThisTurn = false;
+    return frame;
   }
 
   function playMappedSound(soundId) {
@@ -187,7 +270,6 @@
 
     playMappedSound(rec.soundId);
 
-    // Forward 3D room & body effectors directly to Motions runtime controller if mounted
     if (root.motionLab && typeof root.motionLab.triggerMogentsEffector === 'function') {
       try { root.motionLab.triggerMogentsEffector(effectorId, opts); } catch (_) { /* continue to WW.stage */ }
     }
@@ -294,12 +376,16 @@
   function applyOutcome(res, contextText = '') {
     if (!res || !res.ok) return res;
 
-    const reqAct = res.motions_v2_plan && res.motions_v2_plan.requested_action
-      ? res.motions_v2_plan.requested_action
-      : null;
-    const decompAct = res.motions_v2_plan && res.motions_v2_plan.decomposed_action
-      ? res.motions_v2_plan.decomposed_action
-      : null;
+    const v2 = res.motions_v2_plan || null;
+    if (v2 && Array.isArray(v2.exclude_idle_groups)) {
+      for (const g of v2.exclude_idle_groups) {
+        sensorState.suppressedIdleGroups.add(g);
+        try { WW.stage?.exclude?.(g, true); } catch (_) { /* optional stage hook */ }
+      }
+    }
+
+    const reqAct = v2 && v2.requested_action ? v2.requested_action : null;
+    const decompAct = v2 && v2.decomposed_action ? v2.decomposed_action : null;
     if (reqAct) {
       WW.bus?.emit?.('mogents:requested_action', reqAct);
     }
@@ -307,16 +393,17 @@
       WW.bus?.emit?.('mogents:decomposed_action', decompAct);
     }
 
-    if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
+    if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && v2) {
       try {
         root.motionLab.applyMogentsTurn(
-          { motions_v2_plan: res.motions_v2_plan, scheduled_effectors: [] },
+          { motions_v2_plan: v2, scheduled_effectors: [] },
           { autoPlay: true, contextText },
         );
       } catch (_) { /* fallback to WW.stage */ }
-    } else if (WW.stage && res.beat) {
+    } else if (WW.stage && (res.beat || v2)) {
       const learnSpec = decompAct || reqAct;
-      if (learnSpec && learnSpec.learn_first && WW.stage.monitorScreen) {
+      const shouldLearn = learnSpec && learnSpec.learn_first && !(v2 && v2.skip_monitor_learn);
+      if (shouldLearn && WW.stage.monitorScreen) {
         const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
         const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
         if (cv) {
@@ -325,15 +412,15 @@
         }
       }
       const b = res.beat;
-      if (b.uncanny === 'pen_stop') {
+      if (b && b.uncanny === 'pen_stop') {
         WW.stage.penRest?.(true, { look: 'camera' });
         schedule(1800, () => WW.stage.penRest?.(false));
-      } else if (b.uncanny === 'stare') {
+      } else if (b && b.uncanny === 'stare') {
         WW.stage.realEye?.(650);
       }
     }
 
-    const ghosts = res.ghost_suggestions || [];
+    const ghosts = res.ghost_suggestions || (res.ghost_pen_next ? [res.ghost_pen_next] : []);
     if (ghosts.length > 0 && ghosts[0]) {
       applyGhostHint(ghosts[0]);
     }
@@ -369,10 +456,47 @@
         stage: st.stage || 1,
         chair_empty: Boolean(WW.stage?.herHidden),
         refresh_ghost_pen: opts.refreshGhostPen !== false,
+        proprioception: collectProprioceptiveFrame(base.proprioception),
       },
       base,
     );
+    if (!body.proprioception) body.proprioception = collectProprioceptiveFrame();
     const res = await postMogents('turn', body, opts.timeoutMs || 8500);
+    if (res && opts.autoApply !== false) {
+      applyOutcome(res, body.text || '');
+    }
+    return res;
+  }
+
+  async function classifyChoice(nodeId, text = '', opts = {}) {
+    const sid = await resolveSid();
+    return postMogents(
+      'classify-choice',
+      {
+        sid,
+        node_id: String(nodeId || ''),
+        text: String(text || '').slice(0, 160),
+        channel: opts.channel || 'public',
+        candidates: opts.candidates || undefined,
+        recent_context: opts.recentContext || [],
+      },
+      opts.timeoutMs || 6500,
+    );
+  }
+
+  async function executeNode(choiceIdOrBody, opts = {}) {
+    const sid = await resolveSid();
+    const base = typeof choiceIdOrBody === 'string'
+      ? { choice_id: choiceIdOrBody, text: opts.text || '' }
+      : Object.assign({}, choiceIdOrBody);
+    const body = Object.assign(
+      {
+        sid,
+        proprioception: collectProprioceptiveFrame(base.proprioception),
+      },
+      base,
+    );
+    const res = await postMogents('execute-node', body, opts.timeoutMs || 8500);
     if (res && opts.autoApply !== false) {
       applyOutcome(res, body.text || '');
     }
@@ -384,7 +508,12 @@
     const st = WW.director?.st || {};
     const res = await postMogents(
       'qbox',
-      { sid, question: String(question || '').slice(0, 120), stage: st.stage || 2 },
+      {
+        sid,
+        question: String(question || '').slice(0, 120),
+        stage: st.stage || 2,
+        proprioception: collectProprioceptiveFrame(),
+      },
       opts.timeoutMs || 8500,
     );
     if (res && opts.autoApply !== false) {
@@ -447,6 +576,8 @@
 
   const api = {
     turn,
+    classifyChoice,
+    executeNode,
     qbox,
     nickname,
     ghostPen,
@@ -454,10 +585,13 @@
     verifyDoor,
     syncSessionState,
     getSessionState,
+    collectProprioceptiveFrame,
     triggerEffector,
     applyOutcome,
     applyGhostHint,
     clearScheduled,
+    markComposerAdopted: () => { sensorState.composerAdoptedThisTurn = true; },
+    setCursorFocus: (focus) => { sensorState.cursorFocus = String(focus || 'none'); },
     history: () => [...history],
   };
 
