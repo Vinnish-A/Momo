@@ -126,6 +126,8 @@ export const GRIPS = {
   pinch:   { th: [0.35, 0.40, 0.35], op: 0.80, f: [[0.70, 0.80, 0.45], [0.75, 0.80, 0.40], [0.90, 0.85, 0.45], [1.00, 0.90, 0.45]] },
   phone:   { th: [0.12, 0.10, 0.06], op: 0.62, f: [[0.42, 1.20, 0.62], [0.48, 1.26, 0.64], [0.56, 1.26, 0.62], [0.66, 1.20, 0.58]] }, // phone in the palm, fingers round the far edge, thumb over the screen
   splay:   { th: [-0.05, -0.05, 0.0], op: 0.0, f: [[-0.08, 0.0, 0.0], [-0.06, 0.0, 0.0], [-0.04, 0.0, 0.0], [0.0, 0.02, 0.0]] }, // let go, fingers flung open
+  claw_reach: { th: [0.34, 0.56, 0.64], op: 0.36, spread: 0.22, f: [[-0.09, 0.74, 0.88], [-0.12, 0.68, 0.85], [-0.06, 0.80, 0.92], [0.04, 0.90, 0.96]] }, // splayed hooked corpse claw reaching out of frame
+  frame_clutch: { th: [0.48, 0.52, 0.38], op: 0.54, spread: 0.14, f: [[0.18, 1.28, 0.98], [0.14, 1.34, 1.02], [0.22, 1.32, 0.98], [0.30, 1.24, 0.92]] }, // splayed fingers clutching frame border
 };
 const FINGERS = ['Index', 'Middle', 'Ring', 'Little'];
 const SEGS = ['Proximal', 'Intermediate', 'Distal'];
@@ -1146,6 +1148,7 @@ export class Rig {
       cupTiltDir: -0.35,        // fall direction in XZ plane (towards front-left)
       heroOffscreen: false,
       offscreenFired: false,
+      hiddenInDark: false,
       slotWorld(pen, outPos = new V3(), outQuat = new Q()) {
         // local coordinates inside the cup before cup transform: center of pen at y = PEN_L/2 + 0.005
         const lp = new V3(pen.slot.dx, PEN_L * 0.5 + 0.006, pen.slot.dz);
@@ -1195,6 +1198,14 @@ export class Rig {
         }
       },
       sync() {
+        if (this.hiddenInDark) {
+          if (this.cup) this.cup.visible = false;
+          if (this._rig?.penHolderShadow) this._rig.penHolderShadow.visible = false;
+          for (const p of this.pens) p.mesh.visible = false;
+          return;
+        }
+        if (this.cup) this.cup.visible = true;
+        if (this._rig?.penHolderShadow) this._rig.penHolderShadow.visible = true;
         for (const p of this.pens) {
           if (p.mode === 'offscreen') { p.mesh.visible = false; continue; }
           p.mesh.visible = true;
@@ -1811,7 +1822,8 @@ export class Rig {
       for (let si = 0; si < 3; si++) {
         const c = A.f[fi][si] * (1 - m) + B.f[fi][si] * m + off * (si === 0 ? 1 : 0.6);
         const v = st.cs[i].to(c, hl, dt); i++;
-        const spread = (fi - 1.2) * 0.06 * (1 - Math.min(1, v));
+        const spBase = A.spread ?? 0.06;
+        const spread = (fi - 1.35) * spBase * (A.spread ? 1 : (1 - Math.min(1, v)));
         this.nb(pre + FINGERS[fi] + SEGS[si]).quaternion.setFromEuler(T.e.set(0, si === 0 ? -spread * s : 0, -v * s, 'YXZ'));
       }
     }
