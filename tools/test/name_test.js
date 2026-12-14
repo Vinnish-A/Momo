@@ -1,7 +1,8 @@
 // Table test for v5/site/js/nickname.js
 const fs = require('fs');
-const N = require('/mnt/f/monika/v5/site/js/nickname.js');
-const rules = JSON.parse(fs.readFileSync('/mnt/f/monika/v5/site/data/name-rules.json', 'utf8'));
+const path = require('path');
+const N = require(path.join(__dirname, '../../v5/site/js/nickname.js'));
+const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '../../v5/site/data/name-rules.json'), 'utf8'));
 const C = N.compile(rules);
 
 // [input, expected category or 'ok']
@@ -13,8 +14,8 @@ const cases = [
   // empty / format
   ['', 'empty'], ['   ', 'empty'], ['这是一个特别特别长的名字啊啊', 'too_long'], ['www.abc.com', 'format'], ['<b>x</b>', 'format'],
   ['🐱', 'junk'], ['🐱猫猫', 'format'], ['!!!', 'junk'],
-  // cast
-  ['雾雾', 'host'], ['在吗', 'zaima'], ['夜航', 'viewers'], ['27', 'viewers'], ['小满', 'viewers'],
+  // cast (both canonical 寞寞/momo and legacy 雾雾/wuwu blocked)
+  ['寞寞', 'host'], ['momo', 'host'], ['雾雾', 'host'], ['wuwu', 'host'], ['在吗', 'zaima'], ['夜航', 'viewers'], ['27', 'viewers'], ['小满', 'viewers'],
   // offensive
   ['傻逼', 'profanity'], ['SB', 'profanity'], ['ＳＢ', 'profanity'], ['s b', 'profanity'], ['nmsl', 'profanity'], ['我是傻逼', 'profanity'],
   ['fuck', 'profanity'], ['FUCKyou', 'profanity'], ['做爱', 'sexual'], ['sex', 'sexual'], ['习近平', 'political'], ['Trump', 'political'],
@@ -27,7 +28,7 @@ const cases = [
   ['ChatGPT', 'ai'], ['DeepSeek', 'ai'],
   // placeholder / joke
   ['张三', 'placeholder'], ['匿名', 'placeholder'], ['随便', 'placeholder'], ['test', 'placeholder'], ['null', 'placeholder'],
-  ['你爹', 'joke'], ['我是你爹', 'joke'], ['老公', 'joke'], ['天下第一', 'joke'], ['鸡你太美', 'joke'],
+  ['你爹', 'joke'], ['我是你爹', 'joke'], ['老公', 'joke'], ['天下第一', 'joke'], ['鸡你太美', 'meme'],
   // junk
   ['asdf', 'junk'], ['qwerty', 'junk'], ['123456', 'junk'], ['111', 'junk'], ['aaaa', 'junk'], ['啊啊啊', 'junk'], ['哈哈', 'junk'],
   ['hahaha', 'junk'], ['sdfghj', 'junk'], ['bcdfgh', 'junk'], ['a', 'junk'], ['zxcvb', 'junk'], ['abc123', 'junk'],

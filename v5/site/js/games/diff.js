@@ -309,7 +309,7 @@
       setAway(true);
       await g.sleep(6400);
       const name = G.myName();
-      try { WW.ui?.chat?.system?.(`雾雾 拍了拍 ${name}`, { kind: 'pat' }); } catch (e) { /* ignore */ }
+      try { WW.ui?.chat?.system?.(`寞寞 拍了拍 ${name}`, { kind: 'pat' }); } catch (e) { /* ignore */ }
       A.synth.tap().then((b) => A.play(b, { close: true, pan: Math.random() < 0.5 ? -0.85 : 0.85, gain: 2 }));
       A.vibrate(40);
       await g.sleep(1800);

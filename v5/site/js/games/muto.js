@@ -60,7 +60,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     g.panel.root.style.zIndex = 70;   // 在直播画面上，但别压住别的弹窗
     const body = P.body;
     const track = el('div', { class: 'wwg-mt-track' });
-    const goal = el('div', { class: 'wwg-mt-goal' }, el('img', { src: G.avatarOf('雾雾', 'her'), alt: '' }), '雾雾');
+    const goal = el('div', { class: 'wwg-mt-goal' }, el('img', { src: G.avatarOf('寞寞', 'her'), alt: '' }), '寞寞');
     const fig = el('div', { class: 'wwg-mt-fig', html: FIG });
     fig.append(el('img', { src: G.myAvatar(), alt: '' }));
     const stat = el('div', { class: 'wwg-mt-stat' });

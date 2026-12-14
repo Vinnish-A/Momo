@@ -313,7 +313,7 @@
     c.fillStyle = '#fff'; c.fillRect(0, AVH, AW, ACH);
     c.fillStyle = C.line; c.fillRect(0, AVH, AW, 1);
     const hl = holdLine();
-    const extra = hl && hl.her ? [layoutRow(c, { kind: 'her', her: true, name: tr('host', '雾雾'), text: hl.text, src: (U()._ && U()._.avatarUrl ? U()._.avatarUrl('her') : '') })] : [];
+    const extra = hl && hl.her ? [layoutRow(c, { kind: 'her', her: true, name: tr('host', '寞寞'), text: hl.text, src: (U()._ && U()._.avatarUrl ? U()._.avatarUrl('her') : '') })] : [];
     const rows = A.layout.concat(extra);
     const foot = (A.typing && !hl ? 26 : 0) + (hl && !hl.her ? 46 : 0);
     let y = AH - 6 - foot;
@@ -496,7 +496,7 @@ body.ww-pipw { min-height: 0; padding: 0; }
     if (hl && hl.her) {
       if (!B.call) {
         const _ = U()._;
-        const row = _ && _.renderMsg ? _.renderMsg({ kind: 'her', user: tr('host', '雾雾'), text: hl.text, time: new Date() }) : pd.createElement('div');
+        const row = _ && _.renderMsg ? _.renderMsg({ kind: 'her', user: tr('host', '寞寞'), text: hl.text, time: new Date() }) : pd.createElement('div');
         row.classList.add('pipw-call');
         const body = B.chat.querySelector('.chat-body');
         (body || host).append(row);

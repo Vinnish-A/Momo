@@ -1,4 +1,5 @@
-// 页面外壳：顶栏、路由、各个页面、页脚、底部提示条、toast、小窗、滚动和尺寸事件、站名/图标/标题。
+// 页面外壳：顶栏、手机五段式工作区栏（#mobile-tabs）、路由、各个页面（含 1030 天完整回放归档页）、
+// 页脚、底部提示条、toast、小窗、滚动和尺寸事件、站名/图标/标题。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -12,13 +13,12 @@
   let titleOverride = null;
   let pageTitle = null;
   let onAirTitle = true;
-  let atTitle = false; // 标签页在后台时有人@你：标题前面加「【有人@你】」
+  let atTitle = false;
   const baseTitle = () => (pageTitle ? t('titlePage', { page: pageTitle, site: siteName }) : onAirTitle ? t('titleLive', { site: siteName }) : siteName);
   function applyTitle() {
     if (titleOverride != null) { doc.title = titleOverride; return; }
     doc.title = (atTitle && doc.hidden ? t('titleAt') : '') + baseTitle();
   }
-  // titleMention(true)：只在后台、而且标题还是我们自己的默认标题时才加（haunt 正在改标题、主控直接写了标题，都不抢）
   ui.titleMention = function (on) {
     if (on) {
       if (!doc.hidden || titleOverride != null || (doc.title !== baseTitle() && doc.title !== t('titleAt') + baseTitle())) return false;
@@ -30,17 +30,16 @@
   };
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) ui.titleMention(false); });
   ui.setOnAirTitle = (on) => { onAirTitle = !!on; applyTitle(); };
-  // 站名只会是雾雾的（v5-plot3：不把站改成玩家的名字、不把玩家当主播）。别的名字一律当没传
+  // 站名只会是寞寞的（兼容旧数据传入「雾雾」，统一归一为「寞寞」）
   ui.setSiteName = function (s) {
-    if (s && !/雾雾/.test(String(s))) s = null;
-    siteName = String(s || t('siteName'));
+    if (s && !/寞寞|雾雾/.test(String(s))) s = null;
+    siteName = String(s ? String(s).replace(/雾雾/g, '寞寞') : t('siteName'));
     for (const id of ['site-name', 'foot-name']) { const n = doc.getElementById(id); if (n) n.textContent = siteName; }
     const b = _.$('.brand'); if (b) b.setAttribute('aria-label', siteName);
     applyTitle();
     _.emit('ui:siteName', { name: siteName });
   };
   ui.siteName = () => siteName;
-  // setTitle(s)：直接改标签页标题；传 null 恢复成默认（站名 · 直播中）。
   ui.setTitle = function (s) { titleOverride = s == null ? null : String(s); applyTitle(); };
   ui.setFavicon = function (url) {
     let l = doc.getElementById('favicon');
@@ -49,7 +48,6 @@
     l.href = url || _.asset('img/ui/favicon.svg');
     blinkFav(l, url && /favicon-eye\.svg/.test(url) ? url : null);
   };
-  // 标签页在后台时眼睛图标偶尔眨一下（后台定时器一秒一跳，闭眼那下就是一秒左右）
   let blinkT = 0;
   function blinkFav(l, openUrl) {
     clearTimeout(blinkT);
@@ -67,9 +65,8 @@
   ui.toast = function (text, ms = 2400) {
     const box = doc.getElementById('toasts');
     if (!box || !text) return;
+    text = _.normMomo ? _.normMomo(String(text)) : String(text);
     const n = el('div', { class: 'toast', role: 'status', text });
-    // 手机：贴在弹幕区工具条（表情、礼物、点赞那一排）上面，压不到输入框和快捷回复；工具条不在屏幕上就从播放器下边出来。
-    // 页面里的通知占着播放器下边，两个不叠在一起
     if (root.innerWidth < 760) {
       box.classList.add('is-phone');
       const tl = doc.querySelector('#chat .ci-tools');
@@ -94,18 +91,15 @@
       } }));
     bar.hidden = false;
     requestAnimationFrame(() => setNoticeH(bar.offsetHeight));
-    // 「继续浏览就算知道了」：在页面别处点一下、按一下键就收起来，那一下照常生效（手机上它常常正好盖在快捷回复上）。
-    // 字那一块不接点击，点下去落在底下的东西上
     if (!bar.dataset.any) {
       bar.dataset.any = '1';
       const any = (e) => {
-        if (bar.hidden || (e.target && e.target.closest && e.target.closest('#notice-bar .btn'))) return;
+        if (bar.hidden || (e.target && e.target.closest && (e.target.closest('#notice-bar .btn') || e.target.closest('#launcher-home')))) return;
         _.set('noticeOk', true); bar.hidden = true; bar.classList.remove('is-tucked'); setNoticeH(0); _.emit('ui:noticeOk', { auto: true });
       };
       doc.addEventListener('pointerdown', any, true);
       doc.addEventListener('keydown', any, true);
     }
-    // 在弹幕框里打字时先收起来（手机上键盘一弹，底部这条会正好压在输入框上）
     if (!bar.dataset.tuck) {
       bar.dataset.tuck = '1';
       doc.addEventListener('focusin', (e) => { if (!bar.hidden && e.target.closest && e.target.closest('#chat')) { bar.classList.add('is-tucked'); setNoticeH(0); } });
@@ -118,7 +112,6 @@
   // ---------------------------------------------------------------- 开播提醒（铃铛）
   const inpageOnly = () => root.isSecureContext === false || !root.Notification;
   ui.inpageOnly = inpageOnly;
-  // 页面里的开播提醒：铃铛开着、页面开着，到了九点在页面里提醒一次（浏览器通知能用时交给浏览器）
   setInterval(() => {
     if (!_.get('bell', false) || !inpageOnly() || !ui.inpageNotify) return;
     const d = new Date();
@@ -140,10 +133,9 @@
       b.querySelector('span').textContent = on ? t('bellOn') : t('bell');
     };
     const N = root.Notification;
-    // http 打开的公网站点不是安全上下文，浏览器通知根本用不了：铃铛改成「页面里的提醒」，不许诺浏览器会通知
     set(!!(_.get('bell', false) && (inpageOnly() || (N && N.permission === 'granted'))));
     b.addEventListener('click', () => toggleBell());
-    function toggleBell(forceOn) {
+    function toggleBell() {
       const on = b.classList.contains('is-on');
       if (on) { set(false); _.set('bell', false); _.emit('ui:bell', { on: false, permission: inpageOnly() ? 'unsupported' : N.permission }); return; }
       if (inpageOnly()) {
@@ -152,10 +144,9 @@
         _.emit('ui:bell', { on: true, permission: 'unsupported', inpage: true });
         return;
       }
-      // 必须在点击里同步调用，浏览器才会弹出询问
       let fired = false;
       const done = (p) => {
-        if (fired) return; fired = true;  // 新浏览器回调和 Promise 都会来，只算一次
+        if (fired) return; fired = true;
         const ok = p === 'granted';
         set(ok); _.set('bell', ok);
         if (!ok) ui.toast(t('bellDenied'));
@@ -167,8 +158,6 @@
       } catch (e) { done('denied'); }
     }
     ui.bell = { set(on) { set(!!on); }, isOn: () => b.classList.contains('is-on'), el: b };
-    // hint({text, ok, no})：铃铛下面的小提示，「开启」和「不用了」。开启在点击里同步走跟点铃铛一样的通知授权。
-    // hint.close() 收起。发 ui:bellhint {action:'ok'|'no'|'close'}；开启后照旧发 ui:bell。铃铛上带一圈很轻的提示光。
     let hintEl = null, hintOff = null;
     function placeHint() {
       if (!hintEl) return;
@@ -190,7 +179,7 @@
       const okB = el('button', { class: 'btn btn-primary', type: 'button', text: o.ok || t('bellHintOk') });
       const noB = el('button', { class: 'btn', type: 'button', text: o.no || t('bellHintNo') });
       hintEl = el('div', { class: 'bell-hint', role: 'dialog', 'aria-label': t('bell') },
-        el('p', { text: o.text && !inpageOnly() ? o.text : t(inpageOnly() ? 'bellHintTextInpage' : 'bellHintText') }), el('div', { class: 'bh-a' }, noB, okB));
+        el('p', { text: o.text && !inpageOnly() ? _.normMomo(o.text) : t(inpageOnly() ? 'bellHintTextInpage' : 'bellHintText') }), el('div', { class: 'bh-a' }, noB, okB));
       okB.addEventListener('click', () => { closeHint('ok'); if (!ui.bell.isOn()) toggleBell(true); });
       noB.addEventListener('click', () => closeHint('no'));
       doc.body.append(hintEl);
@@ -208,9 +197,7 @@
     b.addEventListener('click', () => { if (hintEl) closeHint('bell'); }, true);
   }
 
-  // ---------------------------------------------------------------- 小窗：#player 本身移到右下角
-  // via 'route'：不在直播页（看回放、会员……）；via 'scroll'：还在直播页，但往下滑到播放器大半看不见了（和真的直播网站一样）。
-  // 两种都发 ui:mini {on, closed, via}。滑回去（播放器露出一半以上）自动放回原位；滚动小窗点 × 以后，滑回播放器那里才重新生效。
+  // ---------------------------------------------------------------- 小窗
   const mini = { on: false, closed: false, via: 'route' };
   const html = doc.documentElement;
   function player() { return doc.getElementById('player'); }
@@ -229,7 +216,6 @@
     dock.addEventListener('click', (e) => { if (!e.target.closest('.mini-bar')) miniBack(); });
     return bar;
   }
-  // 播放器挪走以后原来那块地方：高度不变（16:9），中间一行「小窗播放中」，点一下滑回去
   function slotPh(on) {
     const slot = doc.getElementById('player-slot');
     if (!slot) return;
@@ -237,16 +223,17 @@
     if (on && !ph) { ph = el('button', { class: 'slot-ph', type: 'button', html: icon('expand') + '<span>' + esc(t('miniPlaying')) + '</span>' }); ph.addEventListener('click', () => root.scrollTo({ top: 0, behavior: 'smooth' })); slot.append(ph); }
     if (ph) ph.hidden = !on;
   }
-  // holdMini(true)：先别把画面挪进小窗（导演要让她多看一会儿）。松开时补上该做的那一步。最多 4 秒自动松开。
   let hold = false, holdPending = null, holdVia = 'route', holdT = 0;
   ui.holdMini = function (on) {
     hold = !!on;
     clearTimeout(holdT);
     if (hold) holdT = setTimeout(() => ui.holdMini(false), 4000);
-    else if (holdPending != null) { const v = holdPending; holdPending = null; if (holdVia === 'scroll') scrollMiniCheck(); else setMini(v, holdVia); } // 滚动的：按现在滚到哪重新判断
+    else if (holdPending != null) { const v = holdPending; holdPending = null; if (holdVia === 'scroll') scrollMiniCheck(); else setMini(v, holdVia); }
   };
   function setMini(on, via = 'route', closedByUser = false) {
-    if (on && html.classList.contains('off-air')) on = false; // 下播了就不出小窗（小窗里只会是半张结束页）
+    if (on && html.classList.contains('off-air')) on = false;
+    // 手机端直播页播放器已经吸顶，不触发滚动小窗，保持零遮挡
+    if (on && via === 'scroll' && root.matchMedia('(max-width: 760px)').matches && doc.body.classList.contains('route-live')) on = false;
     if (hold && on) { holdPending = on; holdVia = via; return; }
     holdPending = null;
     const p = player(), slot = doc.getElementById('player-slot'), dock = doc.getElementById('mini-dock');
@@ -271,13 +258,13 @@
   }
   _.on('ui:onAir', (e) => { if (e && !e.on && mini.on) setMini(false, mini.via); });
 
-  // 滚动小窗：IntersectionObserver 看 #player-slot 露出来多少。< 0.35 进小窗，> 0.5 放回去（中间不动，免得来回跳）
   let slotRatio = 1, scrollClosed = false;
   function scrollMiniAllowed() {
     const b = doc.body;
+    if (root.matchMedia('(max-width: 760px)').matches && b.classList.contains('route-live')) return false;
     return b.classList.contains('route-live') && !b.classList.contains('webfull') && !doc.fullscreenElement &&
       !html.classList.contains('off-air') && !html.classList.contains('story-ended') && !html.classList.contains('modal-open') &&
-      !html.classList.contains('wwg-lock') && !(WW.climax && WW.climax.running); // 小游戏邀请（还没开始玩）跟着播放器进小窗，开始玩以后不进
+      !html.classList.contains('wwg-lock') && !(WW.climax && WW.climax.running);
   }
   function scrollMiniCheck() {
     if (slotRatio > 0.5) {
@@ -287,7 +274,6 @@
     }
     if (slotRatio < 0.35 && !mini.on && !scrollClosed && scrollMiniAllowed()) setMini(true, 'scroll');
   }
-  // 要用到播放器的时候先把它放回去：带缝的弹窗（util.js modal.open）、小游戏面板打开（wwg-lock）
   function dockBack() { if (mini.on && mini.via === 'scroll') { setMini(false, 'scroll'); return true; } return false; }
   function dockBackAndShow() {
     if (!dockBack()) return;
@@ -295,19 +281,16 @@
     const r = slot.getBoundingClientRect();
     root.scrollTo({ top: Math.max(0, root.scrollY + r.top - (root.innerWidth < 760 ? 0 : 66)), behavior: 'instant' });
   }
-  // 小游戏面板打开（html.wwg-lock；games.js 的 bringPlayer 在小窗里算不对位置）：放回去、滚到播放器
   if (root.MutationObserver) new MutationObserver(() => { if (html.classList.contains('wwg-lock')) dockBackAndShow(); }).observe(html, { attributes: true, attributeFilter: ['class'] });
   (function watchSlot() {
     const slot = doc.getElementById('player-slot');
     if (!slot || !root.IntersectionObserver) return;
     new IntersectionObserver((es) => { for (const e of es) slotRatio = e.intersectionRatio; scrollMiniCheck(); }, { threshold: [0, 0.1, 0.2, 0.3, 0.35, 0.4, 0.5, 0.55, 0.7, 1] }).observe(slot);
-    // 比例没变但条件变了（小游戏结束、弹窗关掉）：滚一下就重新看
     root.addEventListener('scroll', () => { if (doc.body.classList.contains('route-live')) scrollMiniCheck(); }, { passive: true });
   })();
   const dockEl = () => doc.getElementById('mini-dock');
   const miniVisible = () => { const d = dockEl(); return mini.on && !!d && !d.hidden; };
 
-  // 小窗上面的一行字幕：她在弹幕里说的话一个字一个字打出来，停 4 秒左右收起（chat.js 在她的话显示出来时调）
   let capEl = null, capT = 0, capTypeT = 0;
   function miniSay(text, ms) {
     const dock = dockEl();
@@ -315,7 +298,7 @@
     if (text == null || text === '') { if (capEl) { capEl.classList.remove('is-in'); const c = capEl; capT = setTimeout(() => { c.hidden = true; }, 260); } return; }
     if (!dock) return;
     if (!capEl || !dock.contains(capEl)) { capEl = el('div', { class: 'mini-cap', hidden: true, 'aria-live': 'polite' }, el('span')); dock.append(capEl); }
-    const span = capEl.firstChild, chars = [...String(text)];
+    const span = capEl.firstChild, chars = [...String(_.normMomo ? _.normMomo(text) : text)];
     span.textContent = '';
     capEl.hidden = false;
     requestAnimationFrame(() => capEl.classList.add('is-in'));
@@ -328,7 +311,6 @@
     _.emit('ui:miniSay', { text: String(text) });
   }
 
-  // 小窗开着时，鼠标在一张回放 / 推荐卡片上停 1 秒：发 ui:miniHover {day, title, id, kind}，她可以说你在看什么
   let hoverT = 0, hoverCard = null;
   function hoverCancel() { clearTimeout(hoverT); hoverT = 0; hoverCard = null; }
   doc.addEventListener('pointerover', (e) => {
@@ -348,7 +330,6 @@
   }, { passive: true });
   doc.addEventListener('pointerout', (e) => { if (hoverCard && !(e.relatedTarget && hoverCard.contains(e.relatedTarget))) hoverCancel(); }, { passive: true });
 
-  // creep(on)（第四段）：小窗每 8 秒大 2%（最多大 25%），一点点往鼠标那边挪；回到直播页就复原
   let creep = null, ptr = null;
   root.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') ptr = { x: e.clientX, y: e.clientY }; }, { passive: true, capture: true });
   function creepReset() {
@@ -367,7 +348,6 @@
       const cx = b.right - w / 2 + creep.dx, cy = b.bottom - h / 2 + creep.dy;
       creep.dx += (ptr.x - cx) * 0.07; creep.dy += (ptr.y - cy) * 0.07;
     }
-    // 不出屏幕、不压顶栏；只往左上挪（它本来就在右下角）
     creep.dx = Math.min(0, Math.max(10 - (b.right - w), creep.dx));
     creep.dy = Math.min(0, Math.max(64 - (b.bottom - h), creep.dy));
     d.classList.add('is-creep');
@@ -382,7 +362,6 @@
     via: () => (mini.on ? mini.via : null),
     dockBack,
     show() { mini.closed = false; if (mini.on) dockEl().hidden = false; emitResize(); },
-    // rect()：小窗在屏幕上的位置（DOMRect）；没开 / 关掉了 → null
     rect: () => (miniVisible() ? dockEl().getBoundingClientRect() : null),
     say: miniSay,
     creep(on) {
@@ -412,7 +391,6 @@
       playerVis(p);
     });
   }
-  // §6.3 #3：直播画面露在屏幕上的比例。ui:playerVisible {frac 0..1, cut:'bottom'（只剩上半截）|'top'|null, rect}，变了 2% 以上才发
   let lastVis = -1;
   function playerVis(p) {
     const r = p.getBoundingClientRect();
@@ -427,29 +405,131 @@
   ui.playerVisible = () => (lastVis < 0 ? 1 : lastVis);
   ui.playerRect = () => { const p = player(); return p ? _.visibleRect(p) : null; };
 
-  // ---------------------------------------------------------------- 手机：弹幕区的高度和位置
-  // 播放器吸在顶上。弹幕区的高度 = 可见高度（visualViewport，键盘弹起来时会变小）减去播放器；
-  // 点输入框、发弹幕、键盘弹起/收起时，把页面停在「弹幕区顶边正好贴着播放器底边」，至少能看到七八行，输入框也在屏幕里。
+  // ---------------------------------------------------------------- 手机五段式工作区栏（#mobile-tabs）与高度自适应
+  let mTab = 'chat'; // 'chat' | 'dm' | 'qbox' | 'vods' | 'rank'
   const phoneLive = () => root.matchMedia('(max-width: 760px)').matches && doc.body.classList.contains('route-live') && !(mini.on && mini.via === 'route');
+
+  function syncMobileTabsDom() {
+    doc.body.dataset.mtab = mTab;
+    const bar = doc.getElementById('mobile-tabs');
+    if (!bar) return;
+    for (const b of _.$$('[data-mtab]', bar)) {
+      const on = b.dataset.mtab === mTab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+
+  function setMobileTab(next, opts = {}) {
+    if (next === 'public') next = 'chat';
+    if (next === 'board' || next === 'intimacy') next = 'rank';
+    if (!['chat', 'dm', 'qbox', 'vods', 'rank'].includes(next)) next = 'chat';
+    mTab = next;
+    syncMobileTabsDom();
+    if (next === 'chat' && ui.chat && ui.chat.setTab) ui.chat.setTab('public', { fromMobile: true });
+    else if (next === 'dm' && ui.chat && ui.chat.setTab) ui.chat.setTab('dm', { fromMobile: true });
+    else if (next === 'rank' && ui.chat && ui.chat.setTab) ui.chat.setTab('intimacy', { fromMobile: true });
+    else if (next === 'qbox' && !opts.noModal && ui.qbox && !ui.qbox.isOpen()) ui.qbox.open();
+    fitPhoneChat();
+    _.emit('ui:mobileTab', { tab: mTab });
+    return mTab;
+  }
+
+  ui.mobileTabs = {
+    set: setMobileTab,
+    get: () => mTab,
+    setDot(kind, on) {
+      const d = doc.querySelector(`#mobile-tabs .mtab-dot[data-dot="${kind}"]`);
+      if (d) d.hidden = !on;
+    },
+  };
+
+  function initMobileTabs() {
+    let bar = doc.getElementById('mobile-tabs');
+    if (!bar) {
+      const liveRow = doc.querySelector('#view-live .live-row');
+      const chatCol = liveRow && liveRow.querySelector('.chat-col');
+      if (liveRow && chatCol) {
+        bar = el('nav', { id: 'mobile-tabs', class: 'mobile-tabs', role: 'tablist', 'aria-label': '直播间分区' });
+        liveRow.insertBefore(bar, chatCol);
+      }
+    }
+    if (!bar) return;
+    if (!bar.children.length) {
+      const defs = [
+        ['chat', '弹幕', null],
+        ['dm', '私聊', 'dm'],
+        ['qbox', '提问箱', 'qbox'],
+        ['vods', '回放', null],
+        ['rank', '榜单', null],
+      ];
+      for (const [key, label, dot] of defs) {
+        const b = el('button', { type: 'button', class: 'mtab-btn', role: 'tab', 'data-mtab': key },
+          el('span', { text: label }));
+        if (dot) b.append(el('i', { class: 'mtab-dot', 'data-dot': dot, hidden: true, 'aria-hidden': 'true' }));
+        bar.append(b);
+      }
+    }
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-mtab]');
+      if (!b) return;
+      setMobileTab(b.dataset.mtab);
+    });
+    syncMobileTabsDom();
+  }
+
+  // 当桌面/内部切换 #chat 的 tab 时，同步手机栏高亮
+  _.on('ui:chatTab', (p) => {
+    if (!p || p.fromMobile) return;
+    const mapped = p.tab === 'dm' ? 'dm' : p.tab === 'intimacy' ? 'rank' : 'chat';
+    if (mTab !== mapped && (mTab === 'chat' || mTab === 'dm' || mTab === 'rank')) {
+      mTab = mapped;
+      syncMobileTabsDom();
+      fitPhoneChat();
+    }
+  });
+  // Act 5 高潮或黄圆珠笔掉落需要拖向第 0 天回放卡片时：手机端若在纯弹幕态自动保持底部可滑达或同步
+  _.on('story:climax', () => { if (phoneLive() && mTab !== 'chat') setMobileTab('chat'); });
+  _.on('crosspen:pickup', (p) => { if (phoneLive() && p && p.mode === 'act5' && mTab !== 'vods') doc.body.classList.add('m-crosspen-drag'); });
+  doc.addEventListener('pointerup', () => doc.body.classList.remove('m-crosspen-drag'));
+
   function fitPhoneChat() {
     const col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
     if (!col || !slot) return;
-    if (!phoneLive()) { if (col.style.height) col.style.height = ''; return; }
+    if (!phoneLive() || mTab === 'vods' || mTab === 'qbox') {
+      if (col.style.height) col.style.height = '';
+      return;
+    }
     const vv = root.visualViewport, vh = vv ? vv.height : root.innerHeight;
-    const nb = doc.getElementById('notice-bar'); // 底部的存储提示条还在的话，别让它压住输入框
+    const mt = doc.getElementById('mobile-tabs');
+    const nb = doc.getElementById('notice-bar');
     const nh = nb && !nb.hidden && !nb.classList.contains('is-tucked') ? nb.offsetHeight : 0;
-    col.style.height = Math.max(300, Math.round(vh - slot.offsetHeight - nh)) + 'px';
+    const mtH = mt && mt.offsetParent ? mt.offsetHeight : 40;
+    const colTopDoc = Math.max(0, Math.round(col.getBoundingClientRect().top + root.scrollY));
+    const stickyTop = Math.round(slot.offsetHeight + mtH);
+    const topUsed = root.scrollY > 12 ? stickyTop : Math.min(colTopDoc, Math.round(vh - 220));
+    const avail = Math.round(vh - topUsed - nh - 2);
+    col.style.height = Math.max(210, avail) + 'px';
   }
+  ui._fitPhoneChat = fitPhoneChat;
+
   function pinPhoneChat() {
-    if (!phoneLive()) return;
+    if (!phoneLive() || mTab === 'vods' || mTab === 'qbox') return;
     fitPhoneChat();
-    const col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
-    const y = col.getBoundingClientRect().top + root.scrollY - slot.offsetHeight;
+    const mt = doc.getElementById('mobile-tabs'), col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
+    const anchor = (mt && mt.offsetParent) ? mt : col;
+    const ib = doc.getElementById('info-bar');
+    const topKeep = slot.offsetHeight + (ib && ib.offsetParent ? ib.offsetHeight : 0) + (anchor === col && mt && mt.offsetParent ? mt.offsetHeight : 0);
+    const y = anchor.getBoundingClientRect().top + root.scrollY - topKeep;
     if (Math.abs(root.scrollY - y) > 2) root.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
   }
-  // showChat()：把弹幕区放进屏幕（手机上贴到播放器下面；电脑上弹幕区不在屏幕里才滚）
+
   ui.showChat = function () {
-    if (phoneLive()) { pinPhoneChat(); return; }
+    if (phoneLive()) {
+      if (mTab === 'vods' || mTab === 'qbox') setMobileTab('chat', { noModal: true });
+      pinPhoneChat();
+      return;
+    }
     const c = doc.getElementById('chat');
     if (!c) return;
     const r = c.getBoundingClientRect();
@@ -468,7 +548,7 @@
   // ---------------------------------------------------------------- 路由
   const ROUTES = ['about', 'faq', 'schedule', 'fanart', 'privacy', 'members', 'vods', 'notfound'];
   let route = null;
-  let siteData = null; // data/site.json（或演示数据）
+  let siteData = null;
   ui.route = () => route;
   function parse() {
     const h = (location.hash || '').replace(/^#\/?/, '').split(/[?#]/)[0].replace(/\/$/, '');
@@ -503,7 +583,7 @@
 
   // ---------------------------------------------------------------- 页面内容
   ui.pages = {
-    setData(d) { siteData = d || null; if (d && d.strings && ui.applyStrings) ui.applyStrings(d.strings); if (route) renderPage(route); _.emit('ui:siteData', d); },
+    setData(d) { siteData = d ? (_.normMomo ? _.normMomo(d) : d) : null; if (siteData && siteData.strings && ui.applyStrings) ui.applyStrings(siteData.strings); if (route) renderPage(route); _.emit('ui:siteData', siteData); },
     data: () => siteData,
     rerender() { if (route) renderPage(route); },
   };
@@ -518,7 +598,7 @@
   }
   function paras(list, cls) {
     const box = el('div', { class: cls || 'prose' });
-    for (const p of [].concat(list || [])) box.append(el('p', { text: p }));
+    for (const p of [].concat(list || [])) box.append(el('p', { text: _.normMomo ? _.normMomo(p) : p }));
     return box;
   }
   function kvList(list) {
@@ -526,13 +606,12 @@
     for (const row of list || []) {
       const k = Array.isArray(row) ? row[0] : row.k || row.key || row.label;
       const v = Array.isArray(row) ? row[1] : row.v || row.value;
-      if (/语音包/.test(k)) continue; // 第 2 版：关于页不再列语音包
-      dl.append(el('dt', { text: k }), el('dd', { text: v }));
+      if (/语音包/.test(k)) continue;
+      dl.append(el('dt', { text: _.normMomo(k) }), el('dd', { text: _.normMomo(v) }));
     }
     return dl;
   }
   const RENDER = {
-    // 站内 404（推荐里那个直播间点进去）：平台自己的那种，没有一个字解释
     notfound() {
       const w = el('div', { class: 'page page-404' });
       w.append(el('div', { class: 'nf-box' }, el('div', { class: 'nf-code', text: t('nfTitle') }), el('p', { text: t('nfText') }),
@@ -545,29 +624,29 @@
       const hero = el('div', { class: 'card page-card' });
       const head = el('div', { class: 'about-hero' },
         el('img', { src: _.avatarUrl('her'), alt: '' }),
-        el('div', null, el('h2', { text: a.name || t('host') }), paras(a.intro || [])));
+        el('div', null, el('h2', { text: _.normMomo(a.name || t('host')) }), paras(a.intro || [])));
       hero.append(head, el('p', { class: 'hid-text', text: t('hidSees') }));
       w.append(hero);
       if (ui.anniv) w.append(ui.anniv.card());
       if (a.facts) { const c = el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutFacts'))}` }), kvList(a.facts)); w.append(c); }
       if (a.gear) {
         const c = el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutGear'))}` }), kvList(a.gear));
-        if (a.note) c.append(el('p', { class: 'about-note', text: a.note }));
+        if (a.note) c.append(el('p', { class: 'about-note', text: _.normMomo(a.note) }));
         w.append(c);
-      } else if (a.note) w.append(el('div', { class: 'card page-card' }, el('p', { class: 'about-note', text: a.note })));
+      } else if (a.note) w.append(el('div', { class: 'card page-card' }, el('p', { class: 'about-note', text: _.normMomo(a.note) })));
       if (a.notes && a.notes.length) {
         const ul = el('ul', { class: 'about-notes' });
-        for (const n of a.notes) ul.append(el('li', { text: n }));
+        for (const n of a.notes) ul.append(el('li', { text: _.normMomo(n) }));
         w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutNotes'))}` }), ul, el('p', { class: 'hid-text', text: t('hidDont') })));
       }
       const contact = a.contact || S().contact;
-      if (contact) w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('contact'))}` }), el('p', { text: contact })));
+      if (contact) w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('contact'))}` }), el('p', { text: _.normMomo(contact) })));
       return w;
     },
     faq() {
       const w = pageShell('faq');
       const c = el('div', { class: 'card page-card' });
-      for (const f of S().faq || []) c.append(el('div', { class: 'faq-item' }, el('h4', { text: f.q }), el('p', { text: f.a })));
+      for (const f of S().faq || []) c.append(el('div', { class: 'faq-item' }, el('h4', { text: _.normMomo(f.q) }), el('p', { text: _.normMomo(f.a) })));
       if (!(S().faq || []).length) c.append(el('p', { class: 'empty', text: '…' }));
       c.append(el('p', { class: 'hid-text', text: t('hidRule') }));
       w.append(c);
@@ -579,7 +658,6 @@
       const c = el('div', { class: 'card page-card' });
       const week = el('div', { class: 'week' });
       const now = new Date();
-      // 本周一开始
       const mon = _.midnight(new Date(now.getTime() - ((now.getDay() + 6) % 7) * 86400000));
       const items = sc.items || sc.daily || [{ time: '21:00', name: t('schedNight') }];
       const isClock = (x) => /\d{1,2}:\d\d/.test(String(x.time || ''));
@@ -611,7 +689,10 @@
       const p = S().privacy || {};
       const w = pageShell('privacy');
       const c = el('div', { class: 'card page-card' });
-      c.append(paras(p.paragraphs || p.body || p.text || [t('privacyText')]));
+      const baseParas = [].concat(p.paragraphs || p.body || p.text || [t('privacyText')]);
+      const camDisclosure = '摄像头权限安全声明：本作品在终局演出中可能请求一次浏览器摄像头权限以呈现剧情效果；即使点击允许，前端亦在首行立即关闭轨道，绝不采集、录制、存储或上传任何音视频画面。';
+      if (!baseParas.some((x) => /首行立即关闭轨道/.test(String(x)))) baseParas.push(camDisclosure);
+      c.append(paras(baseParas));
       const btn = el('button', { class: 'btn', type: 'button', text: t('clearData') });
       btn.addEventListener('click', async () => {
         _.emit('ui:clearData');
@@ -630,11 +711,15 @@
       return w;
     },
     vods() {
-      const list = ui.vods ? ui.vods.list() : [];
-      const w = pageShell('vods', true, t('vodsCount', { n: list.length }));
-      const g = el('div', { class: 'vod-grid', id: 'vod-grid-page' });
-      if (ui.vods) ui.vods.renderInto(g);
-      w.append(g);
+      const totalDays = ui.vods && ui.vods.archiveCount ? ui.vods.archiveCount() : 1030;
+      const w = pageShell('vods', true, t('vodsCount', { n: totalDays }));
+      if (ui.vods && ui.vods.renderArchiveInto) {
+        ui.vods.renderArchiveInto(w);
+      } else {
+        const g = el('div', { class: 'vod-grid', id: 'vod-grid-page' });
+        if (ui.vods) ui.vods.renderInto(g);
+        w.append(g);
+      }
       return w;
     },
   };
@@ -645,25 +730,39 @@
   }
   ui.pages.refresh = (r) => { if (route && (!r || r === route)) renderPage(route); };
 
-  // 清除本站观看记录：页脚、结束页、「主播不在」页都有一条。主控在就走它的确认框，不在就直接清
   ui.clearHistory = function () {
     if (WW.director && WW.director.askRestart) return WW.director.askRestart();
     _.emit('ui:clearData');
   };
 
   // ---------------------------------------------------------------- 初始化
+  function initLauncherLinks() {
+    const tbBtn = doc.getElementById('topbar-launcher-btn');
+    if (tbBtn && !tbBtn.dataset.wired) {
+      tbBtn.dataset.wired = '1';
+      tbBtn.addEventListener('click', () => { if (ui.launcher) ui.launcher.open('saves'); });
+    }
+    const ftBtn = doc.getElementById('foot-launcher');
+    if (ftBtn && !ftBtn.dataset.wired) {
+      ftBtn.dataset.wired = '1';
+      ftBtn.addEventListener('click', (e) => { e.preventDefault(); if (ui.launcher) ui.launcher.open('home'); });
+    }
+  }
+
   function init() {
     const fc = doc.getElementById('foot-clear');
     if (fc) fc.addEventListener('click', (e) => { e.preventDefault(); ui.clearHistory(); });
     initNotice();
     initBell();
+    initMobileTabs();
+    initLauncherLinks();
     const qn = _.$('.nav a[data-nav="qbox"]');
     if (qn) qn.addEventListener('click', (e) => { e.preventDefault(); if (ui.qbox) ui.qbox.open(); });
     root.addEventListener('hashchange', go);
     root.addEventListener('scroll', onScroll, { passive: true });
-    root.addEventListener('resize', () => { onScroll(); emitResize(); });
+    root.addEventListener('resize', () => { onScroll(); emitResize(); fitPhoneChat(); });
     const p = player();
-    if (p && root.ResizeObserver) new ResizeObserver(() => emitResize()).observe(p);
+    if (p && root.ResizeObserver) new ResizeObserver(() => { emitResize(); fitPhoneChat(); }).observe(p);
     go();
   }
   ui._shellInit = init;
