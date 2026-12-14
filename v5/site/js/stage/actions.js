@@ -151,8 +151,8 @@ const T = [
   ['vod_dm_intercept_erase', 'director', 2.9, 0, 'dir', '笔尖骤停猛然转头锁死镜头，左手指尖横抹桌沿抹除私信', { interruptible: false, hands: 'L' }],
   ['soft_call_out_regular', 'director', 3.3, 0, 'dir', '视线飘向右侧在线名单停顿片刻，再笑着转回镜头点名', { interruptible: false, hands: 'none' }],
   ['tablemate_evasion_3tier', 'director', 3.2, 0, 'dir', '三段渐进俯身逼近镜头，第三轮伸指替你按下发送键', { interruptible: false, hands: 'both' }],
-  ['ib_blackout_crawl_demand_pen', 'director', 5.6, 0, 'dir', '直播间骤入深渊黑屏，她撑着桌面一点点爬向屏幕玻璃摊手要笔', { interruptible: false, hands: 'both' }],
-  ['ib_spot_escape_brace_frame_exit', 'director', 3.8, 0, 'dir', '黑屏闪烁间定格在直播框右缘单手扶框回眸冷视，再次黑屏后彻底走出画面', { interruptible: false, hands: 'both' }],
+  ['ib_blackout_crawl_demand_pen', 'director', 7.0, 0, 'dir', '台灯断电昏暗自习室里自然撑桌起身死盯镜头，短闪逼近单手伸出窗口讨笔，超时全网页熄灭半身探出窗口俯视要笔', { interruptible: false, hands: 'both' }],
+  ['ib_spot_escape_brace_frame_exit', 'director', 3.6, 0, 'dir', '瞥见救命弹幕骤然硬切黑屏，恢复常态表情贴近右边框垂肘自然扶框，随后松手迈两步走出直播间右边缘', { interruptible: false, hands: 'both' }],
   ['ib_crawl_lunge_snatch_blackout', 'director', 2.4, 0, 'dir', '黑屏索笔超时俯身猛扑抓走旧笔', { interruptible: false, hands: 'both', aka: ['d09b_ib_crawl_lunge_snatch_blackout'] }],
   ['startle_knock_holder_scramble', 'director', 3.0, 0, 'dir', '惊颤碰晃笔筒双掌按桌拦笔缩肩', { interruptible: false, hands: 'both', aka: ['a05_startle_knock_holder_scramble'] }],
   ['rooster_jolt_locked_iris', 'director', 2.2, 0, 'dir', '鸡鸣肩手惊颤而双瞳死锁镜头', { interruptible: false, hands: 'both', aka: ['c01_rooster_jolt_locked_iris'] }],
@@ -2558,19 +2558,30 @@ def('tablemate_evasion_3tier', { pen: 'any', dur: () => 3.2, run(c) {
 } });
 
 // ===========================================================================
-// MISSION 1 FLAGSHIP: 《Ib 恐怖美术馆》 STROBE-BLACKOUT STATIC TABLEAUX
-//   D09 (`ib_blackout_crawl_demand_pen`, 5.6s):
-//     3 pitch-black `#000` cuts -> 3 completely motionless static tableaux:
-//     (1) Stand up out of chair & plant both palms on desk ->
-//     (2) Sprawl low across desktop (zero waist-through-desk clipping!) ->
-//     (3) Loom right at livestream window edge palm-up demanding the dropped yellow pen!
-//   D10 (`ib_spot_escape_brace_frame_exit`, 3.8s):
-//     Eyeball-only snap -> Hard Blackout Cut A -> Static Right-Frame-Grip Tableau ->
-//     Hard Blackout Cut B + receding footsteps -> Empty dark study room!
+// MISSION 1 FLAGSHIP (WAVE 7): TIGHTENED ESCALATING PACING + 3D-SOCKET REAL EYES + OVER-SHOULDER GLANCE
+//   D09 (`ib_blackout_crawl_demand_pen`, 3.85s accelerating heartbeat):
+//     Stage 1 (0.00–1.50s): 75ms lamp-blowout flicker -> 0.905s continuous 60Hz weight-forward
+//       desk-brace stand-up (palms narrow, elbows tucked back-in, chair scrape) -> 0.52s taut cold stare!
+//     Stage 2 (1.50–2.62s): 80ms flicker cut -> left palm stays on desk bearing weight while
+//       right forearm & half-supinated `demand_palm` hand reach across `#player`'s bottom sill with
+//       one slow, subtle upward finger-curl micro-beckon (1.80–2.44s)!
+//     Stage 3 (2.62–3.85s+): 80ms power-death cut -> entire webpage behind `#player` blacks out
+//       (`pageBlackout: true`), upper body & head lean directly out of `#player` window with closed mouth
+//       and 3D-open-socket-anchored `eye_stare_small_tear` photographic bloodshot pinpoint eyes!
+//   D10 (`ib_spot_escape_brace_frame_exit`, 2.85s detailed micro-acting):
+//     0.00–0.20s: Purely horizontal eyeball-only snap right (`+X`, `dy = 0`) toward `救我` in `#chat`.
+//     0.20–0.38s: Crisp 180ms `#000` blackout cut -> external webpage & calm normal face restored (`表情恢复`).
+//     0.38–0.60s: Arrival settle at right border (`x: 0.274 -> 0.290m`), fingers tighten gently on bezel, breathing/hair settle.
+//     0.60–1.26s: Over-the-shoulder backward glance (`先回头看一下玩家`) — body & right border hand stay steady
+//       (zero chest clip!) while eyes lead neck/head turning smoothly over right shoulder to look straight at player
+//       with calm unreadable eye contact + one soft micro-blink.
+//     1.26–2.36s: Head leads back toward right exit, palm pushes lightly off border, fingers uncurl sequentially
+//       (index -> pinky) as she takes 2.5 grounded footsteps out past `#player`'s right edge!
+//     2.36–2.85s: Empty dim study room aftermath!
 // ===========================================================================
-const IB_TAB1_HIP_PITCH = 0.44;
-const IB_TAB2_HIP_PITCH = 0.78;
-const IB_TAB3_HIP_PITCH = 0.84;
+const IB_STAGE1_HIP_PITCH = 0.24;
+const IB_STAGE2_HIP_PITCH = 0.46;
+const IB_STAGE3_HIP_PITCH = 0.54;
 
 function resetIbPelvisHinge(rig) {
   if (!rig?.nb) return;
@@ -2580,13 +2591,19 @@ function resetIbPelvisHinge(rig) {
   rig.hairBack = 0;
 }
 
+function setIbPelvisAndLegs(rig, hipPitchRad = 0, hipYawRad = 0, strideL = 0, strideR = 0, hipRollRad = 0) {
+  if (!rig?.nb) return;
+  const eul = new THREE.Euler(hipPitchRad, hipYawRad, hipRollRad, 'YXZ');
+  const legL = new THREE.Euler(-hipPitchRad + strideL, 0, -hipRollRad * 0.6, 'YXZ');
+  const legR = new THREE.Euler(-hipPitchRad + strideR, 0, -hipRollRad * 0.6, 'YXZ');
+  rig.nb('hips')?.quaternion.setFromEuler(eul);
+  rig.nb('leftUpperLeg')?.quaternion.setFromEuler(legL);
+  rig.nb('rightUpperLeg')?.quaternion.setFromEuler(legR);
+}
+
 function snapIbStaticTableau(rig, P, hipPitchRad = 0, hairBackVal = 0, hipYawRad = 0) {
   if (!rig) return;
-  const eul = new THREE.Euler(hipPitchRad, hipYawRad, 0, 'YXZ');
-  const legEul = new THREE.Euler(-hipPitchRad, 0, 0, 'YXZ');
-  rig.nb('hips')?.quaternion.setFromEuler(eul);
-  rig.nb('leftUpperLeg')?.quaternion.setFromEuler(legEul);
-  rig.nb('rightUpperLeg')?.quaternion.setFromEuler(legEul);
+  setIbPelvisAndLegs(rig, hipPitchRad, hipYawRad, 0, 0, 0);
   rig.hairBack = hairBackVal;
   rig._applyHairBack?.();
   rig._nAmp = 0;
@@ -2594,8 +2611,8 @@ function snapIbStaticTableau(rig, P, hipPitchRad = 0, hairBackVal = 0, hipYawRad
   rig.blink.t = -1; rig.blink.wL = 0; rig.blink.wR = 0;
   rig.snapAll(P);
   rig.resetPhysics?.();
-  // Converge multi-frame IK angular rate limiters & settle hair cleanly behind shoulders inside darkness
   for (let i = 0; i < 24; i++) {
+    setIbPelvisAndLegs(rig, hipPitchRad, hipYawRad, 0, 0, 0);
     rig.hairBack = hairBackVal;
     rig._applyHairBack?.();
     rig._nAmp = 0;
@@ -2605,12 +2622,12 @@ function snapIbStaticTableau(rig, P, hipPitchRad = 0, hairBackVal = 0, hipYawRad
   }
 }
 
-function fillIbCommonFrozenFace(P, env) {
+function fillIbCommonFrozenFace(P, env, fastSnap = true) {
   P.penHeld = 0;
   P.gaze.copy(env.camPos());
   P.fixate = 'lock';
   P.blink = false;
-  P.eyesWide = true;
+  P.eyesWide = false;
   P.still = 1;
   P.breath = 0;
   P.noise = 0;
@@ -2618,196 +2635,412 @@ function fillIbCommonFrozenFace(P, env) {
   P.lid = 0;
   P.L.fingers = null;
   P.R.fingers = null;
-  Object.assign(P.hl, { body: 0.001, head: 0.001, gazeHead: 0.001, hand: 0.001, finger: 0.001, sh: 0.001, pole: 0.001 });
+  if (fastSnap) {
+    Object.assign(P.hl, { body: 0.001, head: 0.001, gazeHead: 0.001, hand: 0.001, finger: 0.001, sh: 0.001, pole: 0.001 });
+  }
 }
 
-function applyIbTableau1StandBrace(P, env) {
+// Stage 1 (0.075–0.98s dynamic rise -> 0.98–1.50s taut motionless hold):
+// Natural weight-forward desk-brace stand-up ("先手撑桌子站起来"), settling into image_94ab85.jpg framing!
+function applyIbStage1StandUp(P, env, rig, t, freezeSnap = false) {
   const top = env.cfg.desk.top;
-  fillIbCommonFrozenFace(P, env);
-  // Stood up out of chair behind desk (hips.worldY = 1.128m > desk.top 1.00m, z = -0.04m behind inner edge!)
-  P.hip.set(0, 0.22, -0.04);
-  P.lean.set(0.50, 0, 0);
-  P.shL.set(0.01, 0.08);
-  P.shR.set(0.01, 0.08);
-  // Direct neck/head extension avoids YXZ Euler gimbal roll when upperChest pitches forward; eyes solve to camera lens
-  P.head.set(-0.84, 0, 0);
+  fillIbCommonFrozenFace(P, env, freezeSnap);
+  if (!freezeSnap) {
+    Object.assign(P.hl, { body: 0.030, head: 0.034, gazeHead: 0.028, hand: 0.026, finger: 0.032, sh: 0.030, pole: 0.036 });
+  }
+
+  const kGaze = freezeSnap ? 1 : ease.io(clamp((t - 0.04) / 0.26, 0, 1));
+  const kPlant = freezeSnap ? 1 : ease.io(clamp((t - 0.11) / 0.38, 0, 1));
+  const kRise = freezeSnap ? 1 : ease.io(clamp((t - 0.34) / 0.62, 0, 1));
+  const comDip = freezeSnap ? 0 : Math.sin(clamp((t - 0.20) / 0.56, 0, 1) * Math.PI);
+
+  const hipY = 0.095 * kRise;
+  const hipZ = 0.035 * comDip + 0.08 * kRise;
+  const hipPitch = IB_STAGE1_HIP_PITCH * kRise + 0.06 * comDip;
+  const leanX = 0.10 * (1 - kPlant) + 0.22 * kRise + 0.14 * comDip;
+
+  P.hip.set(0, hipY, hipZ);
+  P.lean.set(leanX, 0, 0);
+  const loadK = 0.45 * comDip + 0.55 * kRise;
+  P.shL.set(0.012 * loadK, 0.05 * loadK);
+  P.shR.set(0.012 * loadK, 0.05 * loadK);
+
+  const nbLook = new V3(0.02, top + 0.02, 0.40);
+  P.gaze.copy(nbLook).lerp(env.camPos(), kGaze);
+  P.head.set(mix(0.14, -0.44, ease.io(clamp((t - 0.14) / 0.80, 0, 1))), 0, 0);
+  if (freezeSnap) P.head.set(-0.44, 0, 0);
+  P.headFollow = mix(0.55, 0.08, kRise);
+
+  const lRest = new V3(0.18, top + 0.018, 0.41);
+  const rRest = new V3(-0.11, top + 0.020, 0.43);
+  const lPlant = new V3(0.152, top + 0.012, 0.43);
+  const rPlant = new V3(-0.152, top + 0.012, 0.43);
+  const lPos = lRest.lerp(lPlant, kPlant);
+  const rPos = rRest.lerp(rPlant, kPlant);
+  if (!freezeSnap && kPlant > 0.05 && kPlant < 0.95) {
+    const liftArc = Math.sin(kPlant * Math.PI) * 0.020;
+    lPos.y += liftArc * 0.6;
+    rPos.y += liftArc;
+  }
+
+  handFlat(P.L, lPos, 'L');
+  P.L.d1.set(-0.10, -0.06, 0.99).normalize();
+  P.L.grip = 'desk_brace';
+  P.L.pole.set(0.20, -0.78, -0.62);
+  P.L.hl = freezeSnap ? 0.001 : 0.026;
+
+  handFlat(P.R, rPos, 'R');
+  P.R.d1.set(0.10, -0.06, 0.99).normalize();
+  P.R.grip = 'desk_brace';
+  P.R.pole.set(-0.20, -0.78, -0.62);
+  P.R.hl = freezeSnap ? 0.001 : 0.026;
+
+  setIbPelvisAndLegs(rig, hipPitch, 0, 0, 0, 0);
+  return { hipPitch, hairBack: 0.36 * kRise, occDrop: ease.io(clamp((t - 0.12) / 0.40, 0, 1)) };
+}
+
+// Stage 2 (1.58–2.62s): Left hand stays planted on inner desktop INSIDE `#player` bearing weight;
+// right forearm & cupped palm-up `demand_palm` waiting hand cross `#player`'s bottom sill (~82px),
+// with a subtle, eerie upward finger-curl "hand it over" micro-beckon (`beckonU`: 0..1)!
+function applyIbStage2SillReach(P, env, beckonU = 0, fastSnap = true) {
+  const top = env.cfg.desk.top;
+  fillIbCommonFrozenFace(P, env, fastSnap);
+  if (!fastSnap) {
+    Object.assign(P.hl, { body: 0.004, head: 0.004, gazeHead: 0.004, hand: 0.018, finger: 0.028, sh: 0.004, pole: 0.010 });
+  }
+  P.hip.set(0, 0.075, 0.12);
+  P.lean.set(0.32, -0.04, -0.02);
+  P.shL.set(0.02, 0.06);
+  P.shR.set(0.05, 0.14);
+  P.head.set(-0.76, 0.02, 0.02);
   P.headFollow = 0;
 
-  handFlat(P.L, new V3(0.17, top + 0.022, 0.38), 'L');
-  P.L.grip = 'flat'; P.L.pole.set(0.36, -0.82, -0.18); P.L.hl = 0.001;
-  handFlat(P.R, new V3(-0.17, top + 0.022, 0.38), 'R');
-  P.R.grip = 'flat'; P.R.pole.set(-0.36, -0.82, -0.18); P.R.hl = 0.001;
+  handFlat(P.L, new V3(0.20, top + 0.015, 0.34), 'L');
+  P.L.d1.set(-0.08, -0.06, 0.99).normalize();
+  P.L.grip = 'desk_brace';
+  P.L.pole.set(0.24, -0.84, -0.44);
+  P.L.hl = 0.001;
+
+  // Staggered subtle upward finger-curl wave ("give me the pen") while body & face remain dead-still!
+  const fWave = (delay) => {
+    const x = clamp((beckonU - delay) / 0.52, 0, 1);
+    return ease.io(x);
+  };
+  const c1 = fWave(0.00), c2 = fWave(0.08), c3 = fWave(0.16), c4 = fWave(0.24);
+  const wristLift = 0.004 * c2;
+
+  P.R.pos.set(-0.045, top + 0.195 + wristLift, 0.715);
+  P.R.eff = 'wrist';
+  P.R.a1 = 'f'; P.R.d1.set(0.08, -0.22 + 0.04 * c2, 0.972).normalize();
+  P.R.a2 = 'p'; P.R.d2.set(0.22, 0.95, 0.21).normalize();
+  P.R.grip = 'demand_palm';
+  P.R.fingers = beckonU > 0.001 ? [0.10 * c1, 0.24 * c1, 0.26 * c2, 0.24 * c3, 0.20 * c4] : null;
+  P.R.pole.set(-0.04, -0.96, -0.26);
+  P.R.hl = fastSnap ? 0.001 : 0.024;
 }
 
-function applyIbTableau2SprawlDesk(P, env) {
-  const top = env.cfg.desk.top;
-  fillIbCommonFrozenFace(P, env);
-  // Hips elevated above desk plane behind z=0.03m + deep hip-hinge + forward lean -> upper body sprawled low across desktop!
-  P.hip.set(0, 0.20, 0.01);
-  P.lean.set(0.54, 0, 0);
-  P.shL.set(0.02, 0.13);
-  P.shR.set(0.02, 0.13);
-  // Total torso pitch = 0.78 + 0.54 = 1.32 rad; P.head.x = -1.20 lifts face upright & level (+0.12 rad) locking lens!
-  P.head.set(-1.20, 0, 0);
-  P.headFollow = 0;
-
-  // Forearms & palms propped low and flat across the desktop
-  handFlat(P.L, new V3(0.16, top + 0.025, 0.54), 'L');
-  P.L.grip = 'flat'; P.L.pole.set(0.42, -0.92, -0.12); P.L.hl = 0.001;
-  handFlat(P.R, new V3(-0.16, top + 0.025, 0.54), 'R');
-  P.R.grip = 'flat'; P.R.pole.set(-0.42, -0.92, -0.12); P.R.hl = 0.001;
-}
-
+// Stage 3 (2.70–3.85s+): Full webpage behind `#player` turns abyssal black (`pageBlackout: true`),
+// upper body, shoulders, head & reaching `demand_palm` right hand lean directly OUT of `#player`'s window!
 function applyIbCrawlEndPose(P, env) {
   const top = env.cfg.desk.top;
-  fillIbCommonFrozenFace(P, env);
-  // Static Tableau 3 ("探出直播间窗口伸鬼手抓笔"):
-  // Left hand hooks #player's bottom bezel while right forearm & splayed claw hand thrust far out onto the white webpage toward #cross-pen!
-  P.hip.set(0, 0.21, 0.08);
-  P.lean.set(0.56, -0.04, -0.03);
-  P.shL.set(0.02, 0.11);
-  P.shR.set(0.07, 0.22);
-  P.head.set(-1.25, 0.03, 0.04);
+  fillIbCommonFrozenFace(P, env, true);
+  P.hip.set(0, 0.085, 0.24);
+  P.lean.set(0.36, -0.03, -0.02);
+  P.shL.set(0.03, 0.08);
+  P.shR.set(0.06, 0.16);
+  P.head.set(-0.88, 0.02, 0.072);
   P.headFollow = 0;
 
-  // Left hand bracing/hooking #player's bottom frame border (crooked fingers just curling over bottom edge)
-  P.L.pos.set(0.18, top + 0.252, 0.685);
-  P.L.eff = 'wrist'; P.L.a1 = 'f'; P.L.d1.set(-0.08, -0.42, 0.90).normalize();
-  P.L.a2 = 'p'; P.L.d2.set(-0.06, -0.90, -0.43).normalize();
-  P.L.grip = 'frame_clutch'; P.L.pole.set(0.38, -0.84, -0.18); P.L.hl = 0.001;
+  handFlat(P.L, new V3(0.21, top + 0.016, 0.38), 'L');
+  P.L.d1.set(-0.08, -0.06, 0.99).normalize();
+  P.L.grip = 'desk_brace';
+  P.L.pole.set(0.26, -0.84, -0.42);
+  P.L.hl = 0.001;
 
-  // Right forearm & splayed hooked corpse-claw hand thrusting ~140px OUT past #player's bottom border right toward #cross-pen!
-  P.R.pos.set(-0.015, top + 0.236, 0.772);
-  P.R.eff = 'wrist'; P.R.a1 = 'f'; P.R.d1.set(0.05, -0.31, 0.95).normalize();
-  P.R.a2 = 'p'; P.R.d2.set(0.14, -0.94, -0.31).normalize();
-  P.R.grip = 'claw_reach'; P.R.pole.set(-0.36, -0.82, -0.22); P.R.hl = 0.001;
+  P.R.pos.set(-0.030, top + 0.196, 0.782);
+  P.R.eff = 'wrist';
+  P.R.a1 = 'f'; P.R.d1.set(0.07, -0.20, 0.977).normalize();
+  P.R.a2 = 'p'; P.R.d2.set(0.20, 0.96, 0.20).normalize();
+  P.R.grip = 'demand_palm';
+  P.R.fingers = [0.06, 0.14, 0.16, 0.14, 0.12];
+  P.R.pole.set(-0.04, -0.96, -0.26);
+  P.R.hl = 0.001;
 }
 
-function applyIbFrameGripTableauPose(P, env, sgn, bezelAnchor) {
-  fillIbCommonFrozenFace(P, env);
-  const gripHand = sgn > 0 ? P.R : P.L;
-  const leadHand = sgn > 0 ? P.L : P.R;
+// Stage 4 (`D10` 0.38–2.36s):
+// Detailed 3-Beat Micro-Acting on top of the approved `image_9704e4.png` zero-clipping right-border geometry:
+//   1. Arrival settle (`settleK: 0 -> 1`): subtle 1.6cm weight settle & finger press tightening onto `#player`'s right border;
+//   2. Over-the-shoulder glance (`lookBackK: 0 -> 1 -> 0`): body & right border hand remain steady (`x = 0.29m`, zero chest clip!)
+//      while eyes lead neck & head turning smoothly left over her right shoulder to look straight into the camera at the player,
+//      with one quiet micro-blink (`blinkPulse`) & natural breathing/hair lag;
+//   3. Push-off & sequential finger uncurl walk-out (`walkU: 0 -> 1`): head leads back toward right exit, palm pushes lightly
+//      off the bezel, fingers uncurl sequentially index-to-pinky as she takes 2.5 grounded strides out past `#player`'s right edge!
+function applyIbRightFrameBraceAndWalkPose(P, env, rig, sgn, bezelAnchor, opts = {}) {
+  const {
+    lookBackK = 0,
+    avertLidDip = 0,
+    walkU = 0,
+    freezeSnap = false,
+  } = opts;
 
-  // Standing OUTSIDE #player's right border on top of #chat (`x = +0.79m`), full head cleanly framed, body angled outward toward +X!
-  P.hip.set(0.79 * sgn, 0.065, 0.18);
-  P.lean.set(0.08, 0.34 * sgn, -0.05 * sgn);
-  P.shL.set(0.02, 0.04);
-  P.shR.set(0.03, 0.07);
-  // Broken-neck glance back over her shoulder at the camera from outside #player
-  P.head.set(0.06, -0.16 * sgn, 0);
-  P.gaze.copy(env.camPos());
-  P.headFollow = 0.95;
+  const u = clamp(walkU, 0, 1);
+  const isHoldingBorder = u <= 0.0001;
 
-  // Pale 3D right wrist just outside #player's right bezel (`x = 0.688m`), splayed hooked fingers wrapping INWARD over #player's vertical edge!
-  gripHand.pos.copy(bezelAnchor);
-  gripHand.eff = 'wrist';
-  gripHand.a1 = 'f'; gripHand.d1.set(-0.74 * sgn, -0.12, 0.66).normalize();
-  gripHand.a2 = 'p'; gripHand.d2.set(-0.18 * sgn, -0.22, -0.96).normalize();
-  gripHand.grip = 'frame_clutch';
-  gripHand.pole.set(0.28 * sgn, -0.88, -0.28);
-  gripHand.hl = 0.001;
+  P.penHeld = 0;
+  P.blink = false;
+  P.eyesWide = false;
+  P.fixate = 'lock';
+  P.still = isHoldingBorder ? 1 : (freezeSnap ? 1 : 0.82);
+  P.breath = isHoldingBorder ? 0 : (freezeSnap ? 0 : 0.10);
+  P.noise = 0;
+  for (const e in P.expr) P.expr[e] = 0;
+  // Clear, lucid, alert calm eyelids (matching image_94ab85.jpg — zero sleepy squint; subtle natural lid dip ONLY when breaking eye contact to walk out!)
+  P.lid = 0.012 + 0.14 * avertLidDip;
+  if (rig?.setMorph) {
+    rig.setMorph('Fcl_EYE_Close', clamp(0.18 * avertLidDip, 0, 0.30));
+    rig.setMorph('Fcl_MTH_Sorrow', 0);
+    rig._applyMorphs?.();
+  }
+  P.L.fingers = null;
+  P.R.fingers = null;
+  if (freezeSnap) {
+    Object.assign(P.hl, { body: 0.001, head: 0.001, gazeHead: 0.001, hand: 0.001, finger: 0.001, sh: 0.001, pole: 0.001 });
+  } else if (isHoldingBorder) {
+    Object.assign(P.hl, { body: 0.001, head: 0.030, gazeHead: 0.022, hand: 0.001, finger: 0.001, sh: 0.001, pole: 0.001 });
+  } else {
+    Object.assign(P.hl, { body: 0.024, head: 0.028, gazeHead: 0.022, hand: 0.018, finger: 0.020, sh: 0.026, pole: 0.026 });
+  }
 
-  // Leading outer arm extending outward over #chat as she walks off
-  leadHand.pos.set(0.95 * sgn, 0.98, 0.15);
-  leadHand.eff = 'wrist';
-  leadHand.a1 = 'f'; leadHand.d1.set(0.20 * sgn, -0.92, 0.34).normalize();
-  leadHand.a2 = 'p'; leadHand.d2.set(-0.92 * sgn, -0.18, 0.34).normalize();
-  leadHand.grip = 'claw_reach';
-  leadHand.pole.set(0.38 * sgn, -0.84, -0.24);
-  leadHand.hl = 0.001;
+  const walkBodyU = clamp((u - 0.05) / 0.95, 0, 1);
+  const strideProg = ease.in2(walkBodyU) * 0.34 + walkBodyU * 0.66;
+  const stepPhase = walkBodyU * Math.PI * 2.3;
+  const bobY = walkBodyU > 0 ? -0.016 * Math.sin(walkBodyU * Math.PI * 4.6) : 0;
+  const swayZ = walkBodyU > 0 ? 0.010 * Math.sin(stepPhase) : 0;
+
+  // Slightly more natural `0.76 rad` (~43.5°) three-quarter exit body angle so her over-the-shoulder look at you is effortless & grounded!
+  const hipX = (0.290 + 1.12 * strideProg) * sgn;
+  const hipY = 0.045 + bobY;
+  const hipZ = 0.050 + swayZ - 0.02 * strideProg;
+  const baseHipYaw = 0.76;
+  const hipYaw = (baseHipYaw + 0.38 * ease.out2(clamp(walkBodyU / 0.48, 0, 1))) * sgn;
+  const hipRoll = walkBodyU > 0 ? 0.020 * Math.sin(stepPhase) * sgn : 0;
+  const strideL = walkBodyU > 0 ? 0.28 * Math.sin(stepPhase) : 0;
+  const strideR = walkBodyU > 0 ? -0.28 * Math.sin(stepPhase) : 0;
+
+  P.hip.set(hipX, hipY, hipZ);
+  P.lean.set(0.045 + 0.040 * clamp(walkBodyU * 2.0, 0, 1), 0.04 * sgn, 0);
+
+  const reachHoldK = 1 - ease.io(clamp((u - 0.08) / 0.44, 0, 1));
+  if (sgn > 0) {
+    P.shL.set(0.01, 0.01);
+    P.shR.set(0.065 * reachHoldK, 0.025 * reachHoldK);
+  } else {
+    P.shR.set(0.01, 0.01);
+    P.shL.set(0.065 * reachHoldK, 0.025 * reachHoldK);
+  }
+
+  // Exact direct-on-lens aloof under-brow eye contact (`lookBackK = 1`: chin gently tucked down `+0.125 rad`, zero left-drift offset,
+  // eyes converged directly onto `camPos` via `eyeOv = camPos`; `lookBackK -> 0`: clean horizontal arc away to right exit!)
+  const camGaze = env.camPos().clone();
+  const headPivot = new V3(hipX, 1.36, hipZ);
+  const gazeAng = mix(1.24 * sgn, 0.0, clamp(lookBackK, 0, 1));
+  const arcTarget = new V3(
+    headPivot.x + Math.sin(gazeAng) * 0.95,
+    1.355,
+    headPivot.z + Math.cos(gazeAng) * 0.95
+  );
+  // Head aims at `camGaze` with gentle chin-down under-brow pitch (`+0.125 rad`) and slight `+0.035 * sgn` perspective centering
+  // so her face reads square & composed rather than chin-up / drifted left, while her eyes lock dead onto `camGaze`!
+  P.gaze.copy(arcTarget).lerp(camGaze, ease.in2(clamp(lookBackK, 0, 1)));
+  P.head.set(
+    mix(0.03, 0.068, lookBackK),
+    mix(0.04 * sgn, 0.035 * sgn, lookBackK),
+    0
+  );
+  P.headFollow = mix(0.66, 1.0, lookBackK);
+  if (rig) {
+    rig.ibLookWeight = clamp(lookBackK, 0, 1);
+    rig.ibCamTarget = camGaze;
+    rig.eyeOv = null;
+  }
+
+  const braceHand = sgn > 0 ? P.R : P.L;
+  const farHand = sgn > 0 ? P.L : P.R;
+
+  const peelK = ease.io(clamp(u / 0.23, 0, 1));
+  const dropK = ease.io(clamp((u - 0.17) / 0.48, 0, 1));
+  const swingX = walkBodyU > 0 ? -0.045 * Math.sin(stepPhase) * sgn : 0;
+
+  const peelPos = new V3((0.502 + 0.22 * strideProg) * sgn, 1.055, 0.315);
+  const walkHandPos = new V3(hipX + (0.055 + swingX) * sgn, 0.865 + bobY * 0.5, hipZ + 0.125);
+  const midPos = new V3().copy(bezelAnchor).lerp(peelPos, peelK);
+  braceHand.pos.copy(midPos).lerp(walkHandPos, dropK);
+  braceHand.eff = 'wrist';
+
+  const d1Brace = new V3(0.94 * sgn, 0.06, -0.33).normalize();
+  const d1Peel = new V3(0.76 * sgn, -0.52, -0.38).normalize();
+  const d1Walk = new V3(0.32 * sgn, -0.93, 0.16).normalize();
+
+  const d2Brace = new V3(-0.32 * sgn, 0.10, -0.94).normalize();
+  const d2Peel = new V3(-0.34 * sgn, -0.14, -0.93).normalize();
+  const d2Walk = new V3(-0.16 * sgn, -0.16, -0.97).normalize();
+
+  braceHand.a1 = 'f';
+  braceHand.d1.copy(d1Brace).lerp(d1Peel, peelK).lerp(d1Walk, dropK).normalize();
+  braceHand.a2 = 'p';
+  braceHand.d2.copy(d2Brace).lerp(d2Peel, peelK).lerp(d2Walk, dropK).normalize();
+  braceHand.grip = 'bezel_hold';
+  braceHand.grip2 = 'relaxed';
+  braceHand.gmix = clamp(peelK * 0.85 + dropK * 0.15, 0, 1);
+  braceHand.fingers = null;
+
+  const poleBrace = new V3(-0.14 * sgn, -0.80, 0.58).normalize();
+  const poleWalk = new V3(-0.66 * sgn, -0.73, -0.16).normalize();
+  braceHand.pole.copy(poleBrace).lerp(poleWalk, ease.io(clamp(u / 0.48, 0, 1))).normalize();
+  braceHand.hl = isHoldingBorder || freezeSnap ? 0.001 : 0.018;
+
+  const farSwing = walkBodyU > 0 ? 0.060 * Math.sin(stepPhase) * sgn : 0;
+  farHand.pos.set(hipX + (0.10 + farSwing) * sgn, 0.835 + bobY * 0.5, hipZ - 0.11);
+  farHand.eff = 'wrist';
+  farHand.a1 = 'f'; farHand.d1.set(0.20 * sgn, -0.96, 0.18).normalize();
+  farHand.a2 = 'p'; farHand.d2.set(-0.34 * sgn, -0.14, -0.93).normalize();
+  farHand.grip = 'relaxed';
+  farHand.pole.set(0.22 * sgn, -0.88, -0.40);
+  farHand.hl = isHoldingBorder || freezeSnap ? 0.001 : 0.024;
+
+  setIbPelvisAndLegs(rig, 0.025 * clamp(walkBodyU * 2, 0, 1), hipYaw, strideL, strideR, hipRoll);
+  return { hipYaw };
 }
 
-def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 5.6), run(c) {
+def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 3.85), run(c) {
   const P = c.P, t = c.t;
   c.perf.writePause = true;
   c.perf.penInHand = false;
   c.perf.gazeOv = null;
   c.perf.softUntil = 0;
-  c.perf._ibStaticFreeze = true;
   if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = true;
 
-  if (t < 0.42) {
-    // 0.00–0.42s: Blackout Cut 1 (pitch-black #000) — inside darkness she stands up out of her chair & plants palms on desk
-    applyIbTableau1StandBrace(P, c.env);
-    if (c.inst.params.ibStage !== 'cut1') {
-      c.inst.params.ibStage = 'cut1';
+  if (t < 0.075) {
+    // 0.00–0.075s: Crisp 75ms tungsten lamp blowout flicker into cold lamp-off study room
+    c.perf._ibStaticFreeze = false;
+    const st = applyIbStage1StandUp(P, c.env, c.rig, 0, false);
+    c.perf._ibHairBack = st.hairBack;
+    if (c.inst.params.ibStage !== 'lamp_out') {
+      c.inst.params.ibStage = 'lamp_out';
       c.perf.emit('ib_crawl_mode', { on: true, phase: 'crawl_start' });
       c.perf.emit('ib_blackout_state', {
         on: true, blackoutFlash: true, dollyK: 0, mix: 1,
+        occDrop: 0, sillReach: false, pageBlackout: false,
         glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: false,
         phase: 'blackout_1'
       });
       c.perf.emit('foley', { sfx: 'lamp_tungsten_sizzle' });
-      c.perf.emit('chair', { kind: 'stand' });
-      { c.perf._ibHairBack = 0.55; snapIbStaticTableau(c.rig, P, IB_TAB1_HIP_PITCH, 0.55); };
     }
-  } else if (t < 1.68) {
-    // 0.42–1.68s: Static Tableau 1 ("先站起来撑桌", blackoutFlash: false, 100% motionless!)
-    applyIbTableau1StandBrace(P, c.env);
+  } else if (t < 0.98) {
+    // 0.075–0.98s: Stage 1a — Crisp 60Hz natural weight-forward desk-brace stand-up ("先手撑桌子站起来")
+    c.perf._ibStaticFreeze = false;
+    const st = applyIbStage1StandUp(P, c.env, c.rig, t, false);
+    c.perf._ibHairBack = st.hairBack;
+    c.perf.emit('ib_occ_drop', { k: st.occDrop });
+    if (c.inst.params.ibStage !== 'rising') {
+      c.inst.params.ibStage = 'rising';
+      c.perf.emit('ib_blackout_state', {
+        on: true, blackoutFlash: false, dollyK: 0, mix: 1, occDrop: st.occDrop,
+        sillReach: false, pageBlackout: false,
+        glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: false,
+        phase: 'rising_stand_brace'
+      });
+    }
+    if (t >= 0.40 && !c.inst.params.chairScraped) {
+      c.inst.params.chairScraped = true;
+      c.perf.emit('chair', { kind: 'stand' });
+      c.perf.emit('foley', { sfx: 'cloth_linen_rustle' });
+    }
+  } else if (t < 1.50) {
+    // 0.98–1.50s: Stage 1b — Taut 0.52s motionless standing desk-brace cold stare
+    c.perf._ibStaticFreeze = true;
+    applyIbStage1StandUp(P, c.env, c.rig, 1.0, true);
     if (c.inst.params.ibStage !== 'tab1') {
-      const jumped = c.inst.params.ibStage !== 'cut1';
+      const jumped = c.inst.params.ibStage !== 'rising';
       c.inst.params.ibStage = 'tab1';
+      c.perf._ibHairBack = 0.36;
       c.perf.emit('ib_blackout_state', {
         on: true, blackoutFlash: false, dollyK: 0, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: false,
         glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: false,
         phase: 'tableau_1_stand_brace'
       });
-      if (jumped) { c.perf._ibHairBack = 0.55; snapIbStaticTableau(c.rig, P, IB_TAB1_HIP_PITCH, 0.55); };
+      if (jumped) snapIbStaticTableau(c.rig, P, IB_STAGE1_HIP_PITCH, 0.36);
     }
-  } else if (t < 2.06) {
-    // 1.68–2.06s: Blackout Cut 2 (0.38s pitch-black + wood creak) — camera dollies dollyK = 0.55 & she sprawls across desktop
-    applyIbTableau2SprawlDesk(P, c.env);
+  } else if (t < 1.58) {
+    // 1.50–1.58s: Sharp 80ms electrical blackout flicker cut into Stage 2 sill reach
+    c.perf._ibStaticFreeze = true;
+    applyIbStage2SillReach(P, c.env, 0, true);
     if (c.inst.params.ibStage !== 'cut2') {
       c.inst.params.ibStage = 'cut2';
+      c.perf._ibHairBack = 0.82;
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: true, dollyK: 0.55, mix: 1,
+        on: true, blackoutFlash: true, dollyK: 0.38, mix: 1,
+        occDrop: 1, sillReach: true, pageBlackout: false,
         glassPressed: false, frameOverflow: true, bezelGripped: false, offscreen: false,
         phase: 'blackout_2'
       });
       c.perf.emit('foley', { sfx: 'ib_frame_grip_creak', opts: { gain: -2 } });
       c.perf.emit('foley', { sfx: 'cloth_linen_rustle' });
-      { c.perf._ibHairBack = 0.95; snapIbStaticTableau(c.rig, P, IB_TAB2_HIP_PITCH, 0.95); };
+      snapIbStaticTableau(c.rig, P, IB_STAGE2_HIP_PITCH, 0.82);
     }
-  } else if (t < 3.38) {
-    // 2.06–3.38s: Static Tableau 2 ("趴在桌子上面", blackoutFlash: false, 100% motionless!)
-    applyIbTableau2SprawlDesk(P, c.env);
+  } else if (t < 2.62) {
+    // 1.58–2.62s: Stage 2 — Single-hand `demand_palm` reaching across `#player`'s bottom sill + subtle finger-curl beckon!
+    c.perf._ibStaticFreeze = false;
+    const beckonU = clamp((t - 1.78) / 0.62, 0, 1);
+    applyIbStage2SillReach(P, c.env, beckonU, false);
+    setIbPelvisAndLegs(c.rig, IB_STAGE2_HIP_PITCH, 0, 0, 0, 0);
     if (c.inst.params.ibStage !== 'tab2') {
       const jumped = c.inst.params.ibStage !== 'cut2';
       c.inst.params.ibStage = 'tab2';
+      c.perf._ibHairBack = 0.82;
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: false, dollyK: 0.55, mix: 1,
+        on: true, blackoutFlash: false, dollyK: 0.38, mix: 1,
+        occDrop: 1, sillReach: true, pageBlackout: false,
         glassPressed: false, frameOverflow: true, bezelGripped: false, offscreen: false,
-        phase: 'tableau_2_sprawl_desk'
+        phase: 'tableau_2_sill_reach'
       });
       c.perf.emit('ib_frame_overflow', { on: true });
-      if (jumped) { c.perf._ibHairBack = 0.95; snapIbStaticTableau(c.rig, P, IB_TAB2_HIP_PITCH, 0.95); };
+      if (jumped) snapIbStaticTableau(c.rig, P, IB_STAGE2_HIP_PITCH, 0.82);
     }
-  } else if (t < 3.76) {
-    // 3.38–3.76s: Blackout Cut 3 (0.38s pitch-black + glass palm thud) — camera dollies dollyK = 1.0 & she leans out to glass
+  } else if (t < 2.70) {
+    // 2.62–2.70s: Sharp 80ms power-death blackout snap -> triggers full-webpage blackout & upper-body window breakout!
+    c.perf._ibStaticFreeze = true;
     applyIbCrawlEndPose(P, c.env);
     if (c.inst.params.ibStage !== 'cut3') {
       c.inst.params.ibStage = 'cut3';
+      c.perf._ibHairBack = 0.94;
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: true, dollyK: 1.0, mix: 1,
+        on: true, blackoutFlash: true, dollyK: 0.90, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: true,
         glassPressed: true, frameOverflow: true, bezelGripped: false, offscreen: false,
         phase: 'blackout_3'
       });
       c.perf.emit('foley', { sfx: 'ib_glass_palm_press' });
-      { c.perf._ibHairBack = 0.98; snapIbStaticTableau(c.rig, P, IB_TAB3_HIP_PITCH, 0.98); };
+      snapIbStaticTableau(c.rig, P, IB_STAGE3_HIP_PITCH, 0.94);
     }
   } else {
-    // 3.76–5.60s (+ holdEnd): Static Tableau 3 ("探出直播间窗口要笔", blackoutFlash: false, glassPressed: true, 100% motionless!)
+    // 2.70–3.85s (+ holdEnd): Stage 3 — Entire webpage behind `#player` blacks out; she leans directly out of `#player`
+    // with closed mouth and 3D-socket-anchored `eye_stare_small_tear` photographic bloodshot pinpoint human eyes!
+    c.perf._ibStaticFreeze = true;
     applyIbCrawlEndPose(P, c.env);
     if (c.inst.params.ibStage !== 'tab3') {
       const jumped = c.inst.params.ibStage !== 'cut3';
       c.inst.params.ibStage = 'tab3';
+      c.perf._ibHairBack = 0.94;
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: false, dollyK: 1.0, mix: 1,
+        on: true, blackoutFlash: false, dollyK: 0.90, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: true,
         glassPressed: true, frameOverflow: true, bezelGripped: false, offscreen: false,
         phase: 'crawl_demand'
       });
       c.perf.emit('ib_glass_press', { on: true, slide: false });
-      if (jumped) { c.perf._ibHairBack = 0.98; snapIbStaticTableau(c.rig, P, IB_TAB3_HIP_PITCH, 0.98); };
+      if (jumped) snapIbStaticTableau(c.rig, P, IB_STAGE3_HIP_PITCH, 0.94);
     }
   }
 }, end(c) {
@@ -2818,102 +3051,127 @@ def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms /
     c.perf._ibStaticFreeze = true;
   } else {
     c.perf._ibStaticFreeze = false;
+    c.perf._ibHairBack = 0;
     resetIbPelvisHinge(c.rig);
   }
 } });
 
-def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 3.8), run(c) {
+def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 2.15), run(c) {
   const P = c.P, t = c.t;
   const sgn = c.opts.exitSide === 'left' ? -1 : 1; // +1 = physical RIGHT vertical border of #player
-  const viewerListGaze = new V3(1.32 * sgn, 1.32, 0.58);
-  // Projects right onto the right vertical border of #player (u ≈ 0.99, v ≈ 0.55) with bent outer L elbow (elbowFlexDeg ≈ 67°)
-  const bezelAnchor = new V3(0.684 * sgn, 1.205, 0.245);
+  const eyeY = c.rig?.eyeWorld ? c.rig.eyeWorld('left').y : 1.38;
+  const camP = c.env.camPos();
+  const viewerListGaze = new V3(camP.x + 0.105 * sgn, eyeY + 0.008, camP.z);
+  const bezelAnchor = new V3(0.554 * sgn, 1.135, 0.34);
 
   c.perf.writePause = true;
   c.perf.penInHand = false;
   c.perf.ibHold = null;
   c.perf.gazeOv = null;
   c.perf.softUntil = 0;
-  c.perf._ibStaticFreeze = true;
-  c.rig.ibWalkout = true;
+  c.rig.ibWalkout = t >= 0.18;
 
-  if (t < 0.38) {
-    // 0.00–0.38s: Frozen in Tableau 3 — ONLY her eyeballs snap sharply toward +X (viewerListGaze) while head & body stay dead frozen!
+  if (t < 0.18) {
+    // 0.00–0.18s: Frozen in Stage 3 over darkened webpage — ONLY her bloodshot pupils snap horizontally right (`+X`) onto `"我: 救我"`!
+    c.perf._ibStaticFreeze = true;
+    c.rig.ibLookWeight = 0; c.rig.ibCamTarget = null;
     applyIbCrawlEndPose(P, c.env);
     if (c.inst.params.d10Stage !== 'eye_snap') {
       c.inst.params.d10Stage = 'eye_snap';
       if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = true;
       c.perf.emit('ib_crawl_mode', { on: true, phase: 'escape_spotted' });
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: false, dollyK: 1.0, mix: 1,
+        on: true, blackoutFlash: false, fullBlackoutCut: false, dollyK: 0.90, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: true,
         glassPressed: true, frameOverflow: true, bezelGripped: false, offscreen: false,
         phase: 'escape_spotted'
       });
-      { c.perf._ibHairBack = 0.98; snapIbStaticTableau(c.rig, P, IB_TAB3_HIP_PITCH, 0.98); };
+      c.perf._ibHairBack = 0.94;
+      snapIbStaticTableau(c.rig, P, IB_STAGE3_HIP_PITCH, 0.94);
     }
-    const eyeSnapK = ease.out2(clamp((t - 0.03) / 0.09, 0, 1));
+    const eyeSnapK = ease.out2(clamp((t - 0.012) / 0.055, 0, 1));
     c.rig.eyeOv = c.env.camPos().clone().lerp(viewerListGaze, eyeSnapK);
-  } else if (t < 0.84) {
-    // 0.38–0.84s: Hard Blackout Cut A (0.46s pitch-black) — dollyK snaps to 0, glassPressed=false, body relocates to right border!
-    if (c.rig.eyeOv) c.rig.eyeOv = null;
-    applyIbFrameGripTableauPose(P, c.env, sgn, bezelAnchor);
+  } else if (t < 0.34) {
+    // 0.18–0.34s: Crisp 160ms full-viewport `#000` hard blackout cut!
+    // Pre-poses & settles hair directly into `lookBackK = 1` ("没有扭头那步，直接是看着你") with right hand gripping right border!
+    c.perf._ibStaticFreeze = true;
+    applyIbRightFrameBraceAndWalkPose(P, c.env, c.rig, sgn, bezelAnchor, { lookBackK: 1, avertLidDip: 0, walkU: 0, freezeSnap: true });
     if (c.inst.params.d10Stage !== 'cutA') {
       c.inst.params.d10Stage = 'cutA';
       if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = true;
+      c.perf._ibHairBack = 0;
+      c.rig.hairFall = 0;
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: true, dollyK: 0, mix: 1,
+        on: true, blackoutFlash: true, fullBlackoutCut: true, dollyK: 0, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: true,
         glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: false,
         gripSide: sgn > 0 ? 'right' : 'left', anchor: bezelAnchor.clone(),
         phase: 'blackout_cut_a'
       });
       c.perf.emit('foley', { sfx: 'cloth_linen_rustle' });
-      { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0, 0.42 * sgn); };
+      snapIbStaticTableau(c.rig, P, 0, 0, 0.76 * sgn);
     }
-  } else if (t < 2.55) {
-    // 0.84–2.55s: Static Frame-Grip Tableau ("手扶着直播间框", blackoutFlash: false, bezelGripped: true, 100% motionless!)
-    if (c.rig.eyeOv) c.rig.eyeOv = null;
-    applyIbFrameGripTableauPose(P, c.env, sgn, bezelAnchor);
-    if (c.inst.params.d10Stage !== 'grip_tab') {
+  } else if (t < 0.88) {
+    // 0.34–0.88s: Crisp 0.54s dead-still beat — lights snap back on, she is ALREADY gripping the right border and looking straight at you (`直接是看着你`)!
+    // Zero sluggish head-turn-in, `0.00px` hand/body stillness, calm aloof under-brow gaze locked directly on lens!
+    c.perf._ibStaticFreeze = false;
+    c.perf._ibHairBack = 0;
+    c.rig.hairFall = 0;
+    applyIbRightFrameBraceAndWalkPose(P, c.env, c.rig, sgn, bezelAnchor, {
+      lookBackK: 1, avertLidDip: 0, walkU: 0, freezeSnap: false,
+    });
+    if (c.inst.params.d10Stage !== 'looking_at_you') {
       const jumped = c.inst.params.d10Stage !== 'cutA';
-      c.inst.params.d10Stage = 'grip_tab';
+      c.inst.params.d10Stage = 'looking_at_you';
       if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = true;
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: false, dollyK: 0, mix: 1,
+        on: true, blackoutFlash: false, fullBlackoutCut: false, dollyK: 0, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: false,
         glassPressed: false, frameOverflow: false, bezelGripped: true, offscreen: false,
         gripSide: sgn > 0 ? 'right' : 'left', anchor: bezelAnchor.clone(),
-        phase: 'bezel_gripped'
+        phase: 'looking_back_player'
       });
-      c.perf.emit('foley', { sfx: 'ib_frame_grip_creak' });
+      c.perf.emit('foley', { sfx: 'ib_frame_grip_creak', opts: { gain: -4 } });
       c.perf.emit('ib_bezel_grip', { on: true, side: sgn > 0 ? 'right' : 'left', anchor: bezelAnchor.clone() });
-      if (jumped) { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0, 0.42 * sgn); };
+      if (jumped) snapIbStaticTableau(c.rig, P, 0, 0, 0.76 * sgn);
     }
-  } else if (t < 2.95) {
-    // 2.55–2.95s: Hard Blackout Cut B (0.40s pitch-black + receding stereo footsteps) — bezelGripped=false, steps completely offscreen!
-    if (c.rig.eyeOv) c.rig.eyeOv = null;
-    applyIbFrameGripTableauPose(P, c.env, sgn, bezelAnchor);
-    P.hip.set(1.62 * sgn, 0.19, -0.05);
-    if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = false;
-    if (c.inst.params.d10Stage !== 'cutB') {
-      c.inst.params.d10Stage = 'cutB';
+  } else if (t < 1.84) {
+    // 0.88–1.84s: Seamless single flow — averts gaze & turns head away toward right exit (`0.88–1.10s`, "然后不看你"),
+    // overlapping directly at `0.94s` (`60ms` lead, zero dead pause!) into smooth finger peel & grounded walk-out (`走出去`)!
+    c.perf._ibStaticFreeze = false;
+    const lookBackOut = 1 - ease.io(clamp((t - 0.88) / 0.22, 0, 1));
+    const avertLidDip = (t >= 0.88 && t <= 1.06) ? Math.sin(((t - 0.88) / 0.18) * Math.PI) : 0;
+    const walkU = clamp((t - 0.94) / 0.90, 0, 1);
+    c.perf._ibHairBack = 0;
+    c.rig.hairFall = 0.56 * clamp((t - 0.92) / 0.16, 0, 1);
+    applyIbRightFrameBraceAndWalkPose(P, c.env, c.rig, sgn, bezelAnchor, {
+      lookBackK: lookBackOut, avertLidDip, walkU, freezeSnap: false,
+    });
+    if (t >= 0.94 && c.inst.params.d10Stage !== 'walking_out') {
+      c.inst.params.d10Stage = 'walking_out';
+      if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = true;
       c.perf.emit('ib_bezel_grip', { on: false, side: sgn > 0 ? 'right' : 'left' });
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: true, dollyK: 0, mix: 1,
-        glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: true,
-        phase: 'blackout_cut_b'
+        on: true, blackoutFlash: false, fullBlackoutCut: false, dollyK: 0, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: false,
+        glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: false,
+        phase: 'walking_out'
       });
       c.perf.emit('foley', { sfx: 'ib_walkout_pan_steps' });
-      { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0, 0.42 * sgn); };
     }
   } else {
-    // 2.95–3.80s: Empty Dark Study Room ("出去了", blackoutFlash: false, offscreen: true)
+    // 1.84–2.15s: Empty dim study room (`offscreen_aftermath`)
+    c.perf._ibStaticFreeze = true;
     if (c.rig.eyeOv) c.rig.eyeOv = null;
-    applyIbFrameGripTableauPose(P, c.env, sgn, bezelAnchor);
-    P.hip.set(1.62 * sgn, 0.19, -0.05);
+    c.rig.ibLookWeight = 0; c.rig.ibCamTarget = null;
+    applyIbRightFrameBraceAndWalkPose(P, c.env, c.rig, sgn, bezelAnchor, { lookBackK: 0, walkU: 1, freezeSnap: true });
+    P.hip.set(1.56 * sgn, 0.14, 0.03);
     if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = false;
     if (c.inst.params.d10Stage !== 'empty_room') {
       c.inst.params.d10Stage = 'empty_room';
       c.perf.emit('ib_blackout_state', {
-        on: true, blackoutFlash: false, dollyK: 0, mix: 1,
+        on: true, blackoutFlash: false, fullBlackoutCut: false, dollyK: 0, mix: 1,
+        occDrop: 1, sillReach: false, pageBlackout: false,
         glassPressed: false, frameOverflow: false, bezelGripped: false, offscreen: true,
         phase: 'offscreen_aftermath'
       });
@@ -2922,10 +3180,18 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
 }, end(c) {
   if (c.rig.eyeOv) c.rig.eyeOv = null;
   c.rig.ibWalkout = false;
+  c.rig.ibLookWeight = 0; c.rig.ibCamTarget = null;
+  c.rig.hairFall = 0;
   c.perf._ibStaticFreeze = false;
+  c.perf._ibHairBack = 0;
+  if (c.rig?.setMorph) {
+    c.rig.setMorph('Fcl_EYE_Close', 0);
+    c.rig.setMorph('Fcl_MTH_Sorrow', 0);
+    c.rig._applyMorphs?.();
+  }
   resetIbPelvisHinge(c.rig);
   c.perf.emit('ib_bezel_grip', { on: false });
-  c.perf.emit('ib_blackout_state', { blackoutFlash: false });
+  c.perf.emit('ib_blackout_state', { blackoutFlash: false, fullBlackoutCut: false, sillReach: false, pageBlackout: false });
   if (c.inst._completed !== false && c.opts.stayOffscreen !== false) {
     c.perf.ibHold = 'offscreen';
     if (c.rig?.vrm?.scene) c.rig.vrm.scene.visible = false;
@@ -3570,7 +3836,7 @@ export class Performer {
       }
     }
     const lc = this.leanOv && sp?.type !== 'pose' && !this.ph ? ease.io(clamp(this.leanOv.k, 0, 1)) * Math.max(0, (this.leanOv.amt ?? 1) - 1) : 0;
-    this.rig.hairBack = this._ibStaticFreeze ? (this._ibHairBack || 0) : (lc > 0.002 ? Math.min(1, lc) : 0); // the back hair lies over her back instead of spilling over the shoulder
+    this.rig.hairBack = this._ibStaticFreeze ? (this._ibHairBack || 0) : Math.max(this._ibHairBack || 0, lc > 0.002 ? Math.min(1, lc) : 0); // the back hair lies over her back instead of spilling over the shoulder
     if (co && co.hz) for (const h of [P.R, P.L]) h.pos.z += co.hz; // her palms come with her, flat on the desk
     // hairOverFace(): the head bowed, so the hair falls in front; the eyes still find you through it
     const hf = sp?.type === 'pose' ? 0 : this.hairFaceK || 0;
@@ -3956,6 +4222,7 @@ export class Performer {
   recover() {
     this.rig.unfreeze();
     this.rig.ibWalkout = false;
+    this.rig.hairFall = 0;
     this._ibStaticFreeze = false;
     resetIbPelvisHinge(this.rig);
     if (this.ibHold) {

@@ -313,7 +313,11 @@ export async function createStage(host, opts = {}) {
     mix: 0,
     dollyK: 0,
     blackoutFlash: false,
+    fullBlackoutCut: false,
     aftermath: false,
+    occDrop: 0,
+    sillReach: false,
+    pageBlackout: false,
     phase: 'idle',
     horrorStage: 'none',
     boOn: false,
@@ -345,6 +349,20 @@ export async function createStage(host, opts = {}) {
     }
     const oldSvgHand = ov.querySelector('.ib-bezel-grip-hand');
     if (oldSvgHand) oldSvgHand.remove();
+    let sillShadow = slotEl.querySelector('.ib-sill-shadow');
+    if (!sillShadow) {
+      sillShadow = document.createElement('div');
+      sillShadow.className = 'ib-sill-shadow';
+      sillShadow.setAttribute('aria-hidden', 'true');
+      slotEl.appendChild(sillShadow);
+    }
+    let pageVeil = document.body.querySelector('.ib-page-blackout-veil');
+    if (!pageVeil) {
+      pageVeil = document.createElement('div');
+      pageVeil.className = 'ib-page-blackout-veil';
+      pageVeil.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(pageVeil);
+    }
     let frost = playerEl.querySelector('.ib-glass-frost');
     if (!frost) {
       frost = document.createElement('div');
@@ -359,7 +377,7 @@ export async function createStage(host, opts = {}) {
       blackoutCut.setAttribute('aria-hidden', 'true');
       playerEl.appendChild(blackoutCut);
     }
-    ib.dom = { playerEl, slotEl, ov, frost, blackoutCut };
+    ib.dom = { playerEl, slotEl, ov, sillShadow, pageVeil, frost, blackoutCut };
     return ib.dom;
   }
   function syncIbDom() {
@@ -367,16 +385,30 @@ export async function createStage(host, opts = {}) {
     ibCutEl.style.display = isFlash ? '' : 'none';
     const d0 = ensureIbDom();
     if (!d0) return;
-    const { playerEl, slotEl, blackoutCut } = d0;
+    const { playerEl, slotEl, pageVeil, blackoutCut } = d0;
+    const pageDark = !!(ib.on && ib.pageBlackout);
     playerEl.classList.toggle('ib-crawl-active', ib.on);
     slotEl.classList.toggle('ib-crawl-active', ib.on);
     playerEl.classList.toggle('ib-blackout-flash', isFlash);
     slotEl.classList.toggle('ib-blackout-flash', isFlash);
     if (blackoutCut) blackoutCut.classList.toggle('is-on', isFlash);
+    slotEl.classList.toggle('ib-sill-reach', ib.on && !isFlash && ib.sillReach && !pageDark);
     slotEl.classList.toggle('ib-frame-overflow-on', ib.on && !isFlash && ib.frameOverflow);
     playerEl.classList.toggle('ib-glass-pressed', ib.on && !isFlash && ib.glassPressed);
     slotEl.classList.toggle('ib-bezel-gripped', ib.on && !isFlash && ib.bezelGripped);
     playerEl.classList.toggle('ib-bezel-gripped', ib.on && !isFlash && ib.bezelGripped);
+    document.body.classList.toggle('ib-page-blackout-on', pageDark);
+    if (pageVeil) {
+      if (pageDark) {
+        const r = playerEl.getBoundingClientRect();
+        pageVeil.style.setProperty('--ib-px', `${Math.ceil(r.left) + 1}px`);
+        pageVeil.style.setProperty('--ib-py', `${Math.ceil(r.top) + 1}px`);
+        pageVeil.style.setProperty('--ib-pr', `${Math.floor(r.right) - 1}px`);
+        pageVeil.style.setProperty('--ib-pb', `${Math.floor(r.bottom) - 1}px`);
+      }
+      pageVeil.classList.toggle('is-on', pageDark || !!(ib.on && ib.fullBlackoutCut));
+      pageVeil.classList.toggle('is-hard-cut', !!(ib.on && ib.fullBlackoutCut));
+    }
     slotEl.dataset.ibGripSide = ib.gripSide || 'right';
     slotEl.style.setProperty('--ib-grip-y', `${(clamp(ib.gripY, 0.18, 0.85) * 100).toFixed(1)}%`);
   }
@@ -387,7 +419,12 @@ export async function createStage(host, opts = {}) {
       ib.mix = iopt.instant ? 0 : ib.mix;
       if (iopt.instant) ib.dollyK = 0;
       ib.blackoutFlash = false;
+      ib.fullBlackoutCut = false;
       ib.aftermath = false;
+      ib.occDrop = 0;
+      ib.sillReach = false;
+      ib.pageBlackout = false;
+      occ.position.y = d.top - 0.6;
       ib.phase = 'idle';
       ib.bezelGripped = false;
       ib.glassPressed = false;
@@ -420,6 +457,10 @@ export async function createStage(host, opts = {}) {
     if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibCrawlMode', { on: next, phase: ib.phase }); } catch (e) { /* ignore */ }
     return next;
   }
+  perf.on('ib_occ_drop', (p) => {
+    ib.occDrop = clamp(p?.k ?? 0, 0, 1);
+    occ.position.y = d.top - 0.6 - 0.16 * ib.occDrop;
+  });
   perf.on('ib_crawl_mode', (p) => {
     if (!ib.on) setIbCrawlMode(true, { sizzle: p?.phase === 'crawl_start' });
     if (p?.phase) ib.phase = p.phase;
@@ -430,8 +471,17 @@ export async function createStage(host, opts = {}) {
     if (!ib.on && p?.on !== false) setIbCrawlMode(true, { instant: true, sizzle: p?.sizzle === true });
     const prevFlash = ib.blackoutFlash;
     if ('blackoutFlash' in p) ib.blackoutFlash = !!p.blackoutFlash;
+    if ('fullBlackoutCut' in p) ib.fullBlackoutCut = !!p.fullBlackoutCut;
+    else if ('blackoutFlash' in p && !p.blackoutFlash) ib.fullBlackoutCut = false;
     if ('mix' in p && typeof p.mix === 'number') ib.mix = clamp(p.mix, 0, 1);
+    const prevPh = ib.phase;
     if ('phase' in p && p.phase) ib.phase = p.phase;
+    if ('occDrop' in p && typeof p.occDrop === 'number') {
+      ib.occDrop = clamp(p.occDrop, 0, 1);
+      occ.position.y = d.top - 0.6 - 0.16 * ib.occDrop;
+    }
+    if ('sillReach' in p) ib.sillReach = !!p.sillReach;
+    if ('pageBlackout' in p) ib.pageBlackout = !!p.pageBlackout;
     if ('glassPressed' in p) ib.glassPressed = !!p.glassPressed;
     if ('frameOverflow' in p) ib.frameOverflow = !!p.frameOverflow;
     if ('bezelGripped' in p) ib.bezelGripped = !!p.bezelGripped;
@@ -491,6 +541,8 @@ export async function createStage(host, opts = {}) {
   });
   perf.on('ib_walkout_complete', (p) => {
     ib.blackoutFlash = false;
+    ib.sillReach = false;
+    ib.pageBlackout = false;
     ib.bezelGripped = false;
     ib.glassPressed = false;
     ib.offscreen = !!p?.stayOffscreen;
@@ -762,18 +814,26 @@ export async function createStage(host, opts = {}) {
   function applyLights() {
     const P = LIGHTS[lighting], M = lstate.mix, cold = Math.max(lstate.cold, lstate.coldHer || 0);
     const ibK = clamp(ib.mix || 0, 0, 1);
-    const roomKeep = ib.aftermath ? mix(1, 0.22, ibK) : (1 - 0.96 * ibK);
-    L.hemi.color.setHex(P.hemi[0]); L.hemi.groundColor.setHex(P.hemi[1]); L.hemi.intensity = P.hemi[2] * M.hemi * (1 - 0.55 * cold) * roomKeep;
+    // Preserve authentic LMODES.monitor cold lamp-off balance (matching image_94ab85.jpg: zero warm lamp, cool monitor + subtle screen fill)
+    const isPageAbyss = ib.horrorStage === 'page_abyss';
+    const hemiKeep = mix(1, isPageAbyss ? 0.14 : 0.24, ibK);
+    L.hemi.color.setHex(P.hemi[0]); L.hemi.groundColor.setHex(P.hemi[1]);
+    L.hemi.intensity = P.hemi[2] * M.hemi * (1 - 0.55 * cold) * hemiKeep;
     for (const k of ['lamp', 'bounce', 'mon', 'rim', 'key']) {
       L[k].color.setHex(P[k][0]);
       const baseV = P[k][1] * M[k] * (k === 'mon' ? 1 - 0.4 * cold : k === 'rim' ? 1 - 0.5 * cold : 1 - 0.85 * cold);
-      const v = baseV * (k === 'rim' ? mix(1, 0.25, ibK) : roomKeep);
+      const mult = k === 'mon'
+        ? mix(1, isPageAbyss ? 0.62 : 1.12, ibK)
+        : k === 'rim'
+          ? mix(1, isPageAbyss ? 0.24 : 0.36, ibK)
+          : mix(1, 0.0, ibK); // desk lamp, warm key & desk bounce extinguish completely when lamp blows out
+      const v = baseV * mult;
       L[k].intensity = v; L[k].userData.base = v;
     }
-    const isClimacticHorror = ib.horrorStage === 'gonjiam' || ib.horrorStage === 'juon';
-    L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.18 : isClimacticHorror ? 0.34 : 0.72) * ibK);
-    L.ibGlass.intensity = (ib.aftermath ? 0.12 : isClimacticHorror ? 0.22 : 0.52) * ibK;
-    L.ibUnder.intensity = ib.aftermath || !ib.on ? 0 : (ib.horrorStage === 'juon' ? 1.32 : ib.horrorStage === 'gonjiam' ? 1.45 : ib.horrorStage === 'uncanny' ? 0.72 : 0) * ibK;
+    L.cold.color.setHex(isPageAbyss ? 0x7ea2f4 : 0xa8bce8);
+    L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.22 : isPageAbyss ? 0.34 : 0.50) * ibK);
+    L.ibGlass.intensity = (ib.aftermath ? 0.04 : isPageAbyss ? 0.08 : 0.08) * ibK;
+    L.ibUnder.intensity = ib.aftermath || !ib.on ? 0 : (isPageAbyss ? 0.36 : ib.horrorStage === 'sill_reach' ? 0.10 : 0) * ibK;
     if (rig?.penHolder) {
       const wantHideProps = !!(ib.on && ibK > 0.12);
       if (rig.penHolder.hiddenInDark !== wantHideProps) {
@@ -781,24 +841,29 @@ export async function createStage(host, opts = {}) {
         rig.penHolder.sync();
       }
     }
-    rig.setGlow((P.glow ?? 1) * M.glow * (1 - 0.7 * cold) * roomKeep);
-    // (figures are black silhouettes now, the same in every lighting)
+    const isStage4Normal = ib.phase === 'bezel_gripped' || ib.phase === 'looking_back_player' || ib.phase === 'walking_out';
+    rig.setGlow((P.glow ?? 1) * M.glow * (1 - 0.7 * cold) * mix(1, isStage4Normal ? 1.0 : 0.14, ibK));
     applyRoomLook();
   }
-  // the drawing follows the lights: brightness filter, and the lamp-off picture cross-faded in
+  // the drawing follows the lights: crossfade to lamp-off `room_night_out.jpg` & preserve dim cold room spatial ruler!
   function roomFilter() {
     const M = lstate.mix, parts = [];
     const ibK = clamp(ib.mix || 0, 0, 1);
-    const ibDim = ib.aftermath ? mix(1, 0.16, ibK) : mix(1, 0.025, ibK);
+    const targetDim = outInfo.ok
+      ? (ib.pageBlackout ? 0.34 : ib.aftermath ? 0.54 : 0.62)
+      : (ib.pageBlackout ? 0.14 : 0.22);
+    const ibDim = mix(1, targetDim, ibK);
     const b = M.room * (1 - 0.35 * lstate.cold) * (camState.dim ?? 1) * ibDim;
     if (Math.abs(b - 1) > 0.005) parts.push(`brightness(${b.toFixed(3)})`);
-    if (lstate.cold > 0.01 || lstate.mode === 'monitor') parts.push(`saturate(${(1 - 0.35 * Math.max(lstate.cold, lstate.mode === 'monitor' ? 1 : 0)).toFixed(2)})`);
+    const satDrop = Math.max(lstate.cold, lstate.mode === 'monitor' ? 1 : 0, ibK * 0.72);
+    if (satDrop > 0.01) parts.push(`saturate(${(1 - 0.35 * satDrop).toFixed(2)})`);
     if (camState.blur) parts.push(`blur(${camState.blur}px)`);
     return parts.join(' ');
   }
   function applyRoomLook() {
     room.style.filter = roomFilter();
-    const k = outInfo.ok ? lstate.mix.out : 0;
+    const ibK = clamp(ib.mix || 0, 0, 1);
+    const k = outInfo.ok ? Math.max(lstate.mix.out, ibK) : 0;
     outImg.style.opacity = String(k); outHide.style.opacity = String(k);
     if (!outInfo.ok && lstate.mix.out > 0) room.style.filter = (room.style.filter + ` brightness(${(1 - 0.55 * lstate.mix.out).toFixed(2)})`).trim();
   }
@@ -997,19 +1062,18 @@ export async function createStage(host, opts = {}) {
   const projHost = (p) => { const v = p.clone().project(camera); return [((v.x + 1) / 2) * frame.hw * frame.dpr, ((1 - v.y) / 2) * frame.hh * frame.dpr, v.z]; };
   function drawFx(dt) {
     const c = fxc; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fx.width, fx.height);
-    if (ib.on && ib.mix > 0.12) {
-      if (ib.blackoutFlash) {
-        c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#000000'; c.fillRect(0, 0, fx.width, fx.height); c.restore();
-      }
+    if (ib.on && ib.blackoutFlash) {
+      c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#000000'; c.fillRect(0, 0, fx.width, fx.height); c.restore();
       return;
     }
     const H = frame.vh * frame.dpr;
     if (camState.shot === 'stream') {
-      // monitor spill along the top edge we can see (its screen faces her)
+      // monitor spill along the top edge we can see (matching LMODES.monitor cold blue rim in image_94ab85.jpg)
       const P = LIGHTS[lighting], G = cfg.monitor.glow, gr = (cfg.monitor.glowR || 0.09) * H * (frame.vh ? (camState.zoom || 1) : 1);
       fxState.flick = (fxState.flick ?? 0.5) + ((fxState.flickT = (fxState.flickT ?? 0) - dt) < 0 ? ((fxState.flickT = 0.4 + rng() * 2.2), (rng() - 0.5) * 0.35) : 0);
       fxState.flick = clamp(fxState.flick + (0.5 - fxState.flick) * dt * 0.8, 0.2, 0.8);
-      const a = P.monGlow * lstate.mix.monFx * (0.3 + fxState.flick * 0.14 + fxState.mon * 0.5);
+      const ibMonMult = (ib.on && ib.mix > 0.12) ? (ib.pageBlackout ? 0.38 : 1.18) : lstate.mix.monFx;
+      const a = P.monGlow * ibMonMult * (0.3 + fxState.flick * 0.14 + fxState.mon * 0.5);
       c.globalCompositeOperation = 'screen';
       if (a > 0.004 && Array.isArray(G) && Array.isArray(G[0])) {
         const blob = (u, v, r, al) => { const [mx, my] = toHost(u, v), rr = r * H; const g = c.createRadialGradient(mx, my, 0, mx, my, rr); g.addColorStop(0, `rgba(118,142,255,${al})`); g.addColorStop(0.55, `rgba(110,134,240,${al * 0.35})`); g.addColorStop(1, 'rgba(110,134,240,0)'); c.fillStyle = g; c.fillRect(mx - rr, my - rr, rr * 2, rr * 2); };
@@ -1017,6 +1081,7 @@ export async function createStage(host, opts = {}) {
         for (let i = 0; i <= 4; i++) blob(0.774, 0.37 + i * 0.05, 0.045, a * 0.28); // round the left edge, towards her
         blob(0.74, 0.74, 0.11, a * 0.3); // the side desk under the screen
       }
+      if (ib.on && ib.mix > 0.12) return;
       // phone screen (face up on the desk) lighting up
       if (fxState.phone > 0 && rig.phoneState === 'down' && rig.phone.visible) {
         const k = ease.out2(Math.min(1, fxState.phone * 3)) * (fxState.phone < 0.15 ? fxState.phone / 0.15 : 1);
@@ -1454,10 +1519,16 @@ export async function createStage(host, opts = {}) {
         eye_stare_small_tear: { size: [1024, 683], iris_centre_px: [513, 310], iris_r_px: 61, eye_box_px: [205, 168, 778, 436], corner_l_px: [205, 378], corner_r_px: [778, 325], lid_top_y: 168, lid_bot_y: 436, iris_frac_of_opening: 0.212 } };
       let meta = {}; try { meta = (await fetch(new URL('img/eye/eye_stare.json', SITE).href, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))) || {}; } catch (e) { /* no sidecar */ }
       for (const k in SMALL) if (!meta[k]?.corner_l_px) meta[k] = SMALL[k];
-      const out = {};
+      const out = {}, ibRaw = {};
       for (const k of ['eye_stare', 'eye_stare_tear']) {
         const ks = k.replace('eye_stare', 'eye_stare_small'), ms = meta[ks];
-        if (ms?.corner_l_px && ms?.iris_centre_px) { const im = await load(`img/eye/${ks}.png`); if (im) { try { out[k] = teyeComposeSmall(im, ms, k === 'eye_stare_tear'); continue; } catch (e) { /* the older plates */ } } }
+        if (ms?.corner_l_px && ms?.iris_centre_px) {
+          const im = await load(`img/eye/${ks}.png`);
+          if (im) {
+            ibRaw[k === 'eye_stare_tear' ? 'tear' : 'plain'] = { im, m: ms };
+            try { out[k] = teyeComposeSmall(im, ms, k === 'eye_stare_tear'); continue; } catch (e) { /* the older plates */ }
+          }
+        }
         const im = await load(`img/eye/${k}.png`); if (!im) continue;
         const m = meta[k] || {}, ic = m.iris_centre_px || [im.naturalWidth / 2, im.naturalHeight * 0.44];
         const open = m.open_w_px || im.naturalWidth * 0.6; // corner to corner of the eye itself (~620 of 1024 in these plates)
@@ -1465,6 +1536,7 @@ export async function createStage(host, opts = {}) {
       }
       if (!out.eye_stare && !out.eye_stare_tear) { const b = await load('img/eye/eye_open.jpg'); if (b) { const f = teyeFallback(b); out.eye_stare = { im: teyeMask(f.im, f.ic, f.boxW), ic: f.ic, boxW: f.boxW, noseLeft: true }; } }
       teye.plates = out; teye.plate = out.eye_stare || out.eye_stare_tear || null;
+      if (ibRaw.tear || ibRaw.plain) { teye.ibRaw = ibRaw; teye.ibComposed = null; }
     })();
     return teye.loading;
   }
@@ -1502,7 +1574,8 @@ export async function createStage(host, opts = {}) {
     const both = r.both !== false && yaw < 0.6;
     const dL = rig.eyeWorld('left').distanceTo(camera.position), dR = rig.eyeWorld('right').distanceTo(camera.position);
     const horror = [...pe.req.values()].map((q) => q.horror).filter(Boolean).pop() || null;
-    return { eyes: (both || horror === 'juon') ? ['left', 'right'] : [dL <= dR ? 'left' : 'right'], plate: r.plate, horror, blood: Math.max(0, ...[...pe.req.values()].map((q) => q.blood || 0)), cosY: (both || horror === 'juon') ? 0 : Math.max(0.4, Math.cos(yaw)) }; // (both eyes: the gap is the eye's own scale, no stretch)
+    const forceBoth = both || horror === 'juon' || horror === 'ib_photo';
+    return { eyes: forceBoth ? ['left', 'right'] : [dL <= dR ? 'left' : 'right'], plate: r.plate, horror, blood: Math.max(0, ...[...pe.req.values()].map((q) => q.blood || 0)), cosY: forceBoth ? 0 : Math.max(0.4, Math.cos(yaw)) }; // (both eyes: the gap is the eye's own scale, no stretch)
   }
   function peStareStep() {
     const now = performance.now(), g = perf.gazeOv;
@@ -1538,10 +1611,10 @@ export async function createStage(host, opts = {}) {
   }
   function teyeDraw() {
     const act = teye.on ? { eyes: teye.eyes } : peActive();
-    const hasPlateOrJuon = !!(teye.plate || act?.horror === 'juon');
-    const off = ib.boOn || !act || act.hide || !hasPlateOrJuon || !rig.vrm.scene.visible || camState.shot !== 'stream';
+    const hasPlateOrProcedural = !!(teye.plate || act?.horror === 'juon' || act?.horror === 'stare' || act?.horror === 'ib_photo');
+    const off = ib.boOn || !act || act.hide || !hasPlateOrProcedural || !rig.vrm.scene.visible || camState.shot !== 'stream';
     if (!off !== !!pe.vis) peVisEmit(!off);
-    const shut = (!off && !!(teye.plate?.composed || act?.horror === 'juon')) || ((bo.on || ib.boOn) && bo.pe && !!(teye.plate?.composed || bo.pe.horror === 'juon'));
+    const shut = (!off && !!(teye.plate?.composed || act?.horror === 'juon' || act?.horror === 'stare' || act?.horror === 'ib_photo')) || ((bo.on || ib.boOn) && bo.pe && !!(teye.plate?.composed || bo.pe.horror === 'juon' || bo.pe.horror === 'stare' || bo.pe.horror === 'ib_photo'));
     if (!shut && teye.closed) { teye.closed = false; rig.setMorph('Fcl_EYE_Close', 0); rig._applyMorphs(); }
     peLidMats(shut && !teye.on);
     if (shut) { const was = teye.closed; teye.closed = true; rig.setMorph('Fcl_EYE_Close', 1); rig.setMorph('Fcl_EYE_Spread', 0); rig.setMorph('Fcl_EYE_Surprised', 0); if (!was) rig._applyMorphs(); }
@@ -1551,6 +1624,7 @@ export async function createStage(host, opts = {}) {
     const c = teye.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
     const pL = curProj(rig.eyeWorld('left')), pR = curProj(rig.eyeWorld('right'));
     if (teye.on) peDrawEyes(c, pL, pR, act); // (the replay tilt: the approved plate)
+    else if (act.horror === 'ib_photo' && teye.ibRaw) peDrawIbPhotoEyes(c, curProj, camera.position, act, frame.dpr || 1);
     else peDrawReal(c, peGeom(curProj, act.eyes, camera.position, act.horror), act, frame.dpr || 1);
     teye.drawn = true;
   }
@@ -1570,16 +1644,21 @@ export async function createStage(host, opts = {}) {
     const sock = (w) => rig.nb(w + 'Eye').getWorldPosition(new V3()).add(rig.irisLocal[w].clone().applyQuaternion(hq));
     const S = { left: sock('left'), right: sock('right') }, iod = S.left.distanceTo(S.right);
     const isJuon = horror === 'juon';
-    const irShift = isJuon ? 0.020 : 0.012;
+    const isStare = horror === 'stare';
+    const irShift = isJuon ? 0.020 : isStare ? 0.0092 : 0.012;
     return eyes.map((w) => {
-      const d = S[w === 'left' ? 'right' : 'left'].clone().sub(S[w]).normalize(), iw = rig.eyeWorld(w); // d: towards the nose
-      const s0 = iw.clone().addScaledVector(d, -d.dot(iw.clone().sub(S[w]))); // (the socket: level with her iris; only a sideways look moves the iris in it)
+      const d = S[w === 'left' ? 'right' : 'left'].clone().sub(S[w]).normalize(), iw = rig.eyeWorld(w);
+      const s0 = iw.clone().addScaledVector(d, -d.dot(iw.clone().sub(S[w])));
       const P = (a, b) => proj(s0.clone().addScaledVector(d, a * iod).addScaledVector(ay, b * iod));
       const fwd = new V3(0, 0, 1).applyQuaternion(hq), cb = s0.clone().addScaledVector(fwd, -0.012), tgt = rig.eyeOv || rig.fix?.p || camPos;
       const dT = tgt.clone().sub(cb).normalize(), dC = camPos.clone().sub(cb).normalize(), irw = s0.clone().addScaledVector(dT.sub(dC), irShift);
-      return isJuon
-        ? { w, I: P(0.248, -0.032), O: P(-0.252, 0.014), U: P(0.028, 0.148), L: P(-0.022, -0.112), C1: P(0.21, 0.06), Cu: P(0.03, 0.22), C2: P(-0.26, 0.085), iris: proj(irw), sock: proj(s0) }
-        : { w, I: P(0.235, -0.03), O: P(-0.235, 0.012), U: P(0.035, 0.118), L: P(-0.025, -0.085), C1: P(0.2, 0.05), Cu: P(0.03, 0.2), C2: P(-0.25, 0.075), iris: proj(irw), sock: proj(s0) };
+      if (isJuon) {
+        return { w, I: P(0.248, -0.032), O: P(-0.252, 0.014), U: P(0.028, 0.148), L: P(-0.022, -0.112), C1: P(0.21, 0.06), Cu: P(0.03, 0.22), C2: P(-0.26, 0.085), iris: proj(irw), sock: proj(s0) };
+      }
+      if (isStare) {
+        return { w, I: P(0.240, -0.030), O: P(-0.242, 0.013), U: P(0.032, 0.138), L: P(-0.024, -0.120), C1: P(0.205, 0.055), Cu: P(0.03, 0.208), C2: P(-0.254, 0.080), iris: proj(irw), sock: proj(s0) };
+      }
+      return { w, I: P(0.235, -0.03), O: P(-0.235, 0.012), U: P(0.035, 0.118), L: P(-0.025, -0.085), C1: P(0.2, 0.05), Cu: P(0.03, 0.2), C2: P(-0.25, 0.075), iris: proj(irw), sock: proj(s0) };
     });
   }
   const peCv = (i, w, h) => { const o = pe2.cv[i] || (pe2.cv[i] = { cv: document.createElement('canvas') }); if (o.cv.width < w || o.cv.height < h) { o.cv.width = Math.max(w, o.cv.width); o.cv.height = Math.max(h, o.cv.height); } o.c = o.c || o.cv.getContext('2d'); return o; };
@@ -1597,8 +1676,9 @@ export async function createStage(host, opts = {}) {
   }
   function peDrawReal(c, G, act, k = 1) {
     const isJuon = act?.horror === 'juon';
-    const cold = (lstate.coldHer || 0) > 0.5, dk = clamp(dimState.k ?? 1, 0.3, 1), f = 0.78 + 0.22 * dk;
-    const scl = isJuon ? [168, 158, 164] : (cold ? [118, 116, 124] : [148, 140, 136]).map((v) => Math.round(v * f)), fe = 1.1 * k;
+    const isStare = act?.horror === 'stare';
+    const cold = (lstate.coldHer || 0) > 0.5 || isStare, dk = clamp(dimState.k ?? 1, 0.3, 1), f = 0.78 + 0.22 * dk;
+    const scl = isJuon ? [168, 158, 164] : isStare ? [136, 132, 140] : (cold ? [118, 116, 124] : [148, 140, 136]).map((v) => Math.round(v * f)), fe = 1.1 * k;
     G.forEach((g, e) => {
       const W = Math.hypot(g.O[0] - g.I[0], g.O[1] - g.I[1]); if (!(W > 3)) return;
       const xs = [g.I[0], g.O[0], g.C1[0], g.C2[0]], ys = [g.I[1], g.O[1], g.U[1], g.L[1], g.Cu[1]], pad = Math.ceil(W * (isJuon ? 0.65 : 0.5) + 4 * k);
@@ -1632,7 +1712,7 @@ export async function createStage(host, opts = {}) {
       const sg = ec.createRadialGradient(ir[0], ir[1] + H * 0.1, W * 0.06, ir[0], ir[1] + H * 0.1, W * 0.6); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.5, isJuon ? 'rgba(28,16,32,0.24)' : 'rgba(36,30,46,0.16)'); sg.addColorStop(1, isJuon ? 'rgba(14,8,20,0.78)' : 'rgba(24,20,34,0.66)');
       ec.fillStyle = sg; ec.fillRect(0, 0, bw, bh);
       // pinpoint dead-black iris in Ju-On mode (`下三白 / 四白眼`)
-      const id = W * (isJuon ? 0.205 : 0.26), im = peIrisImg(id);
+      const id = W * (isJuon ? 0.205 : isStare ? 0.22 : 0.26), im = peIrisImg(id);
       if (im) ec.drawImage(im, ir[0] - im.width / 2, ir[1] - im.height / 2);
       else {
         const ig = ec.createRadialGradient(ir[0], ir[1], 0, ir[0], ir[1], id * 0.56);
@@ -1646,14 +1726,27 @@ export async function createStage(host, opts = {}) {
       // feathered eye opening mask
       const mc = M.c; mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, bw, bh); mc.filter = `blur(${fe.toFixed(2)}px)`; mc.fillStyle = '#000'; almond(mc); mc.fill(); mc.filter = 'none';
       ec.globalCompositeOperation = 'destination-in'; ec.drawImage(M.cv, 0, 0); ec.globalCompositeOperation = 'source-over';
-      // composite onto face with deep sunken bruised Ju-On eye-socket caverns
+      // composite onto face with orbital bruising (first conceal VRoid's painted lower-eyelash skin dash in `isStare`)
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(x0, y0);
-      c.save(); c.translate(so[0] + nx * H * (isJuon ? 0.02 : 0.1), so[1] + ny * H * (isJuon ? 0.02 : 0.1)); c.rotate(ang); c.scale(1, isJuon ? 0.76 : 0.62);
+      if (isStare) {
+        c.save();
+        c.filter = `blur(${(2.4 * k).toFixed(2)}px)`;
+        c.fillStyle = 'rgba(22, 17, 30, 0.62)';
+        c.beginPath();
+        c.ellipse(so[0] - nx * H * 0.52, so[1] - ny * H * 0.52, W * 0.34, H * 0.28, ang, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+      c.save(); c.translate(so[0] + nx * H * (isJuon ? 0.02 : 0.06), so[1] + ny * H * (isJuon ? 0.02 : 0.06)); c.rotate(ang); c.scale(1, isJuon ? 0.76 : isStare ? 0.74 : 0.62);
       const sk = c.createRadialGradient(0, 0, W * (isJuon ? 0.14 : 0.2), 0, 0, W * (isJuon ? 1.05 : 0.85));
       if (isJuon) {
         sk.addColorStop(0, 'rgba(10,7,18,0.84)');
         sk.addColorStop(0.52, 'rgba(18,12,28,0.54)');
         sk.addColorStop(1, 'rgba(18,12,28,0)');
+      } else if (isStare) {
+        sk.addColorStop(0, 'rgba(14,12,24,0.54)');
+        sk.addColorStop(0.55, 'rgba(20,17,32,0.32)');
+        sk.addColorStop(1, 'rgba(20,17,32,0)');
       } else {
         sk.addColorStop(0, 'rgba(26,20,34,0.3)');
         sk.addColorStop(1, 'rgba(26,20,34,0)');
@@ -1667,7 +1760,7 @@ export async function createStage(host, opts = {}) {
       c.strokeStyle = 'rgb(14,8,12)';
       for (let i = 0; i < 18; i++) { const u0 = i / 18, u1 = (i + 1) / 18, a = bz(I, qU, O, u0), b = bz(I, qU, O, u1), um = (u0 + u1) / 2; c.lineWidth = lw * (0.45 + 0.75 * um) * Math.min(1, 0.35 + 4 * um); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
       c.beginPath(); c.moveTo(C1[0], C1[1]); c.quadraticCurveTo(qC[0], qC[1], C2[0], C2[1]); c.lineWidth = Math.max(0.7 * k, W * 0.014); c.strokeStyle = isJuon ? 'rgba(24,14,24,0.68)' : 'rgba(56,40,52,0.4)'; c.stroke();
-      c.filter = `blur(${(0.5 * k).toFixed(2)}px)`; c.translate(-nx * W * 0.018, -ny * W * 0.018); lower(c); c.lineWidth = Math.max(1.2 * k, W * (isJuon ? 0.045 : 0.03)); c.strokeStyle = isJuon ? 'rgba(18,10,20,0.64)' : 'rgba(36,26,34,0.28)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
+      c.filter = `blur(${(0.6 * k).toFixed(2)}px)`; c.translate(-nx * W * 0.020, -ny * W * 0.020); lower(c); c.lineWidth = Math.max(1.4 * k, W * (isJuon ? 0.048 : isStare ? 0.052 : 0.03)); c.strokeStyle = isJuon ? 'rgba(18,10,20,0.64)' : isStare ? 'rgba(22,16,28,0.66)' : 'rgba(36,26,34,0.28)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
       c.filter = `blur(${(0.3 * k).toFixed(2)}px)`; c.translate(nx * W * 0.006, ny * W * 0.006); lower(c); c.lineWidth = Math.max(1.0 * k, W * (isJuon ? 0.032 : 0.024)); c.strokeStyle = isJuon ? 'rgba(168,20,26,0.86)' : 'rgba(150,62,66,0.62)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
       c.filter = 'none'; c.translate(nx * W * 0.002, ny * W * 0.002); lower(c); c.lineWidth = Math.max(0.4 * k, W * 0.006); c.strokeStyle = 'rgba(232,218,224,0.5)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
       if (act.blood > 0 && (act.blood >= 2 || e === G.length - 1)) {
@@ -1682,6 +1775,439 @@ export async function createStage(host, opts = {}) {
       c.restore();
     });
   }
+  // ---- Wave 8: Approved `jump_focus` / `horror-bar-real-eye` Narrow Almond Photo Eye (`teyeComposeSmall` + `peGrade`) ----
+  // Strictly adheres to `horror-bar-real-eye.md` & `jump_focus.jpg`:
+  //   1. Exact 2.28:1 horizontal narrow almond opening (NEVER round googly eyes!),
+  //   2. Untouched `eye_stare_small` / `eye_stare_small_tear` photograph graded via `peGrade` (single thin dark-red tear on ONE eye only),
+  //   3. Dim wet sclera (`RGB ~ [60, 67, 77]`, max <= 98/255, zero glow!) emerging from her `[45, 50, 62]` cold-shadowed face,
+  //   4. Upper black lid arch locked 1:1 to her 3D front-surface upper eyelid vertex `pTop` right beneath her lowered brows (0px downward drift!),
+  //   5. On `救我` (`D10` 0.00-0.20s), ONLY the real iris inside the stationary almond eyelids shifts horizontally right (`+X`, `dy = 0`).
+  function getIbSurfaceSockets() {
+    if (pe2.ibSurf) return pe2.ibSurf;
+    try {
+      const geo = rig._eyeGeometry();
+      if (!geo?.eyes?.L || !geo?.eyes?.R) return null;
+      const out = {};
+      for (const [w, k] of [['left', 'L'], ['right', 'R']]) {
+        const e = geo.eyes[k];
+        const yBot = e.lid(e.cx);
+        let lo = e.cy, hi = e.cy + 3.2 * e.R;
+        if (!e.skinAt(e.cx, hi)) hi = e.cy + 1.48 * e.R;
+        else {
+          for (let it = 0; it < 18; it++) {
+            const mid = (lo + hi) * 0.5;
+            if (e.skinAt(e.cx, mid)) hi = mid; else lo = mid;
+          }
+        }
+        const yTop = hi;
+        const hIn = e.skinAt(e.xin + e.inward * e.R * 0.04, e.cy);
+        const hOut = e.skinAt(e.xout - e.inward * e.R * 0.04, e.cy);
+        const hTop = e.skinAt(e.cx, yTop + e.R * 0.04);
+        const hBot = e.skinAt(e.cx, yBot - e.R * 0.04);
+        const zs = [hIn?.z, hOut?.z, hTop?.z, hBot?.z].filter((z) => Number.isFinite(z));
+        const zSurf = (zs.length ? zs.reduce((a, b) => a + b, 0) / zs.length : e.cz + 0.015) + 0.0025;
+        const yCornerIn = yBot + (yTop - yBot) * 0.52;
+        const yCornerOut = yBot + (yTop - yBot) * 0.58;
+        out[w] = {
+          center: new V3((e.xin + e.xout) * 0.5, (yTop + yBot) * 0.5, zSurf),
+          inner: new V3(e.xin, yCornerIn, hIn?.z ? hIn.z + 0.002 : zSurf),
+          outer: new V3(e.xout, yCornerOut, hOut?.z ? hOut.z + 0.002 : zSurf),
+          top: new V3((e.xin + e.xout) * 0.5, yTop, hTop?.z ? hTop.z + 0.002 : zSurf),
+          bot: new V3((e.xin + e.xout) * 0.5, yBot, hBot?.z ? hBot.z + 0.002 : zSurf),
+        };
+      }
+      pe2.ibSurf = out;
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getShiftedApprovedSmallPlate(tear, shiftBucket) {
+    pe2.ibShiftCache = pe2.ibShiftCache || new Map();
+    const key = `${tear ? 'T' : 'P'}:${shiftBucket}`;
+    if (pe2.ibShiftCache.has(key)) return pe2.ibShiftCache.get(key);
+    const raw = tear ? (teye.ibRaw?.tear || teye.ibRaw?.plain) : (teye.ibRaw?.plain || teye.ibRaw?.tear);
+    if (!raw) return null;
+    const { im, m } = raw;
+    const W = im.naturalWidth, H = im.naturalHeight, ic = m.iris_centre_px, ri = m.iris_r_px || 62;
+    const Np = m.corner_l_px, Op = m.corner_r_px, E = Math.abs(Op[0] - Np[0]), dir = Math.sign(Op[0] - Np[0]) || 1;
+    const topY = m.lid_top_y + E * 0.012, botY = m.lid_bot_y - E * 0.01;
+    // If bucket === 0, use the exact approved `teyeComposeSmall` + `peGrade` plate directly!
+    if (shiftBucket === 0) {
+      const baseP = tear ? (teye.plates?.eye_stare_tear || teye.plates?.eye_stare) : (teye.plates?.eye_stare || teye.plates?.eye_stare_tear);
+      if (baseP) {
+        const graded = peGrade(baseP);
+        const res = {
+          im: graded.im,
+          E,
+          openH: botY - topY,
+          cx: (Np[0] + Op[0]) * 0.5,
+          topY,
+          cy: (topY + botY) * 0.5,
+          noseLeft: graded.noseLeft,
+        };
+        pe2.ibShiftCache.set(key, res);
+        return res;
+      }
+    }
+    // Horizontal-only iris shift inside the exact `teyeComposeSmall` almond opening (`shiftFrac = shiftBucket / 100`)
+    const shiftFrac = shiftBucket / 100;
+    const shiftPx = shiftFrac * E;
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; };
+    const patched = mk(), pc = patched.getContext('2d');
+    pc.drawImage(im, 0, 0);
+    // Cover original central iris with adjacent real sclera from the opposite side before placing shifted iris disc
+    {
+      const sPatch = mk(), spc = sPatch.getContext('2d');
+      const srcDir = shiftPx >= 0 ? -1 : 1;
+      spc.drawImage(im, srcDir * ri * 1.65, 0);
+      spc.globalCompositeOperation = 'destination-in';
+      const sg = spc.createRadialGradient(ic[0], ic[1], ri * 0.85, ic[0], ic[1], ri * 1.55);
+      sg.addColorStop(0, 'rgba(0,0,0,1)');
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      spc.fillStyle = sg;
+      spc.fillRect(0, 0, W, H);
+      pc.drawImage(sPatch, 0, 0);
+
+      const d = mk(), d2 = d.getContext('2d'), rr = ri * 1.68;
+      d2.drawImage(im, 0, 0);
+      d2.globalCompositeOperation = 'destination-in';
+      const g = d2.createRadialGradient(ic[0], ic[1], ri * 1.02, ic[0], ic[1], rr);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      d2.fillStyle = g;
+      d2.fillRect(0, 0, W, H);
+      pc.drawImage(d, shiftPx, 0);
+    }
+    patched.naturalWidth = W;
+    patched.naturalHeight = H;
+    const shiftedMeta = { ...m, iris_centre_px: [ic[0] + shiftPx, ic[1]] };
+    const composed = teyeComposeSmall(patched, shiftedMeta, tear);
+    const graded = peGrade(composed);
+    const res = {
+      im: graded.im,
+      E,
+      openH: botY - topY,
+      cx: (Np[0] + Op[0]) * 0.5,
+      topY,
+      cy: (topY + botY) * 0.5,
+      noseLeft: composed.noseLeft,
+    };
+    if (pe2.ibShiftCache.size > 48) pe2.ibShiftCache.clear();
+    pe2.ibShiftCache.set(key, res);
+    return res;
+  }
+
+  function peDrawIbPhotoEyes(c, proj, camPos, act, dpr = 1) {
+    const head = rig.nb('head');
+    if (!head) return;
+    head.updateWorldMatrix(true, false);
+    const surf = getIbSurfaceSockets();
+    const hq = head.getWorldQuaternion(new THREE.Quaternion());
+    const tgt = rig.eyeOv || rig.fix?.p || camPos;
+    const photoRaw = teye.ibRaw?.plain?.im || teye.ibRaw?.tear?.im || null;
+
+    const eyes = act?.eyes || ['left', 'right'];
+    eyes.forEach((w, eIdx) => {
+      let pIn, pOut, pTop, pBot, worldCenter;
+      if (surf && surf[w]) {
+        const S = surf[w];
+        worldCenter = head.localToWorld(S.center.clone());
+        pIn = proj(head.localToWorld(S.inner.clone()));
+        pOut = proj(head.localToWorld(S.outer.clone()));
+        pTop = proj(head.localToWorld(S.top.clone()));
+        pBot = proj(head.localToWorld(S.bot.clone()));
+      } else {
+        worldCenter = rig.eyeWorld(w);
+        const ay = new V3(0, 1, 0).applyQuaternion(hq), ax = new V3(w === 'left' ? -1 : 1, 0, 0).applyQuaternion(hq);
+        pIn = proj(worldCenter.clone().addScaledVector(ax, 0.015));
+        pOut = proj(worldCenter.clone().addScaledVector(ax, -0.015));
+        pTop = proj(worldCenter.clone().addScaledVector(ay, 0.013));
+        pBot = proj(worldCenter.clone().addScaledVector(ay, -0.008));
+      }
+
+      const pLeft = pIn[0] <= pOut[0] ? pIn : pOut;
+      const pRight = pLeft === pIn ? pOut : pIn;
+      const eyeW = Math.hypot(pRight[0] - pLeft[0], pRight[1] - pLeft[1]);
+      if (!(eyeW > 4)) return;
+      const ang = Math.atan2(pRight[1] - pLeft[1], pRight[0] - pLeft[0]);
+      const ux = Math.cos(ang), uy = Math.sin(ang);
+      const downX = -uy, downY = ux;
+
+      const imgLeft = pIn[0] > pOut[0];
+      const hasSingleTear = !imgLeft && (act?.blood ?? 1) > 0;
+      const outerDir = imgLeft ? -1 : 1;
+
+      // Pure horizontal pupil saccade along screen eye axis (`0` when staring at lens, `+` when snapping right to `#chat`)
+      const dT = tgt.clone().sub(worldCenter).normalize();
+      const dC = camPos.clone().sub(worldCenter).normalize();
+      const camRight = new V3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const rawHoriz = dT.clone().sub(dC).dot(camRight);
+      const convScreen = imgLeft ? 0.018 : -0.018;
+      const horizFrac = clamp(convScreen + rawHoriz * 1.25, -0.22, 0.22);
+
+      // Authentic `teyeCompose` / `jump_focus.jpg` proportions:
+      // Narrow horizontal human almond (`aspect = 2.14 : 1`) with lower-sanpaku (`下三白`) iris tucked right under upper lid!
+      const W = eyeW * 1.42;
+      const H = W / 2.12;
+      const hw = W * 0.5, hh = H * 0.5;
+
+      const midX = (pLeft[0] + pRight[0]) * 0.5;
+      const midY = (pLeft[1] + pRight[1]) * 0.5;
+      const topAlongDown = (pTop[0] - midX) * downX + (pTop[1] - midY) * downY;
+      const botAlongDown = (pBot[0] - midX) * downX + (pBot[1] - midY) * downY;
+
+      // Conceal VRoid's lower-lid skin dash at `pBot` invisibly using shadowed cheek slate tone
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.translate(midX + downX * (botAlongDown - 0.8 * dpr), midY + downY * (botAlongDown - 0.8 * dpr));
+      c.rotate(ang);
+      c.filter = `blur(${(1.6 * dpr).toFixed(2)}px)`;
+      c.fillStyle = 'rgba(38, 43, 54, 0.96)';
+      c.beginPath();
+      c.ellipse(0, 0, W * 0.38, H * 0.32, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+
+      // Seat upper lid arch naturally under her calm deadpan brow ridge (`-3.6px` above 3D upper lid crease `pTop`)
+      const upperArchX = midX + downX * (topAlongDown - 3.6 * dpr);
+      const upperArchY = midY + downY * (topAlongDown - 3.6 * dpr);
+      const centerX = upperArchX + downX * hh;
+      const centerY = upperArchY + downY * hh;
+
+      // Cubic Bezier almond (`teyeCompose` lines 1394-1397): asymmetric organic human lid curves
+      const yIn = hh * 0.11, yOut = -hh * 0.05;
+      const xL = -hw, yL = imgLeft ? yOut : yIn;
+      const xR = hw, yR = imgLeft ? yIn : yOut;
+      const cyCtrl = (apex) => (apex - 0.125 * (yL + yR)) / 0.75;
+      const upC1 = [-W * 0.29, cyCtrl(-hh)], upC2 = [W * 0.29, cyCtrl(-hh)];
+      const loC1 = [W * 0.29, cyCtrl(hh)], loC2 = [-W * 0.29, cyCtrl(hh)];
+      const almondLocal = (ctx) => {
+        ctx.beginPath();
+        ctx.moveTo(xL, yL);
+        ctx.bezierCurveTo(upC1[0], upC1[1], upC2[0], upC2[1], xR, yR);
+        ctx.bezierCurveTo(loC1[0], loC1[1], loC2[0], loC2[1], xL, yL);
+        ctx.closePath();
+      };
+
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.translate(centerX, centerY);
+      c.rotate(ang);
+
+      // Deep bruised grey-indigo orbital socket hollow (`teyeCompose` line 1427 & `jump_focus.jpg`: sunken skull recess)
+      c.save();
+      c.scale(1, 0.62);
+      const orb = c.createRadialGradient(0, hh * 0.06, W * 0.18, 0, hh * 0.08, W * 0.74);
+      orb.addColorStop(0.00, 'rgba(11, 13, 21, 0.86)');
+      orb.addColorStop(0.46, 'rgba(18, 21, 32, 0.54)');
+      orb.addColorStop(0.78, 'rgba(26, 30, 42, 0.22)');
+      orb.addColorStop(1.00, 'rgba(32, 37, 50, 0)');
+      c.fillStyle = orb;
+      c.beginPath(); c.arc(0, 0, W * 0.75, 0, Math.PI * 2); c.fill();
+      c.restore();
+
+      // ---- INSIDE CUBIC-BEZIER ALMOND CLIP (`teyeCompose` / `jump_focus.jpg` authentic lower-sanpaku recipe) ----
+      c.save();
+      almondLocal(c);
+      c.clip();
+
+      // Lower-sanpaku (`下三白`) iris placement (`teyeCompose` line 1395: `upY = iris[1] - ri - 0.004*E`, `loY = iris[1] + ri + 0.15*E`!):
+      // Top of pitch-black iris tucks right beneath upper lid, leaving cold bloodshot sclera exposed below!
+      const rIris = W * 0.136; // ~27% abyssal black iris/pupil disc (`jump_focus.jpg` exact visual weight)
+      const ix = horizFrac * W;
+      const iy = -hh * 0.11; // Dead-on camera lock: top edge grazes upper lid shadow, taut lower-sanpaku veined crescent below (ZERO rolled-up eyes!)
+
+      // 1. Cold dead corpse-slate sclera (`rgb(78, 86, 98)` around iris -> `rgb(50, 56, 66)` mid -> `rgb(22, 17, 21)` corners; ZERO pink eyeshadow wash!)
+      const scl = c.createRadialGradient(ix * 0.65, iy + rIris * 0.25, rIris * 0.82, 0, 0, hw * 1.04);
+      scl.addColorStop(0.00, 'rgb(78, 86, 98)');
+      scl.addColorStop(0.46, 'rgb(52, 58, 68)');
+      scl.addColorStop(0.80, 'rgb(28, 24, 30)');
+      scl.addColorStop(1.00, 'rgb(12, 8, 11)');
+      c.fillStyle = scl;
+      c.fillRect(-W, -H, W * 2, H * 2);
+
+      // 2. Real photographic sclera tissue luminosity (`eye_stare_small.png`) + subtle organic mottling (`teyeCompose` 1404-1407)
+      const R = makeRng(tearSeed(eIdx, imgLeft));
+      for (let m = 0; m < 58; m++) {
+        const mx = (R() - 0.5) * W * 0.96, my = (R() - 0.5) * H * 0.90, mr = W * (0.014 + R() * 0.032);
+        c.fillStyle = R() < 0.45 ? `rgba(68, 36, 40, ${(0.035 + R() * 0.06).toFixed(3)})` : `rgba(110, 118, 130, ${(0.03 + R() * 0.055).toFixed(3)})`;
+        c.beginPath(); c.arc(mx, my, mr, 0, Math.PI * 2); c.fill();
+      }
+      if (photoRaw) {
+        c.save();
+        c.globalAlpha = 0.28;
+        c.globalCompositeOperation = 'luminosity';
+        c.drawImage(photoRaw, 220, 185, 580, 260, -hw * 1.05 + ix * 0.35, -hh * 1.05, W * 1.05, H * 1.05);
+        c.restore();
+      }
+
+      // 3. Crisp, jagged, clotted-crimson branching capillaries (`teyeCompose` 1409-1412 & `jump_focus.jpg` veins!)
+      // Crawling from both corners AND rising from the lower lid across the exposed `下三白` sclera!
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      const vein = (x0, y0, dirX, biasY, segs, lw0, al0) => {
+        let px = x0, py = y0, ww = lw0;
+        const vr = Math.round(78 + R() * 28), vg = Math.round(13 + R() * 10), vb = Math.round(17 + R() * 11);
+        c.strokeStyle = `rgba(${vr}, ${vg}, ${vb}, ${al0.toFixed(3)})`;
+        for (let k = 0; k < segs; k++) {
+          const stepX = dirX * W * (0.026 + R() * 0.034) + (R() - 0.5) * W * 0.014;
+          const stepY = biasY * H * (0.05 + R() * 0.07) + (R() - 0.5) * H * 0.16;
+          const nx = px + stepX, ny = py + stepY;
+          c.lineWidth = Math.max(0.45 * dpr, ww);
+          c.beginPath(); c.moveTo(px, py); c.lineTo(nx, ny); c.stroke();
+          if ((k === 1 || k === 3) && ww > 0.52 * dpr && R() < 0.62) {
+            vein(nx, ny, dirX, biasY + (R() - 0.5) * 0.5, Math.max(2, segs - k - 1), ww * 0.66, al0 * 0.82);
+          }
+          px = nx; py = ny; ww *= 0.86;
+        }
+      };
+      // Corner vessels crawling inward toward the iris
+      for (let i = 0; i < 16; i++) {
+        const fromL = i % 2 === 0;
+        const sy = (R() - 0.36) * H * 0.68;
+        vein(
+          fromL ? xL + W * (0.015 + R() * 0.055) : xR - W * (0.015 + R() * 0.055),
+          sy,
+          fromL ? 1 : -1,
+          (iy + rIris * 0.3 - sy) / H * 0.45,
+          5 + (R() * 4 | 0),
+          (0.72 + R() * 0.56) * dpr,
+          0.46 + R() * 0.30
+        );
+      }
+      // Lower-sclera (`下三白`) vessels rising from lower palpebral rim toward lower edge of black iris
+      for (let i = 0; i < 8; i++) {
+        const sx = ix * 0.5 + (R() - 0.5) * W * 0.56;
+        vein(
+          sx,
+          hh * (0.86 + R() * 0.12),
+          (R() - 0.5) * 0.55,
+          -1.0,
+          3 + (R() * 3 | 0),
+          (0.58 + R() * 0.42) * dpr,
+          0.42 + R() * 0.26
+        );
+      }
+
+      // Wet dark-mucosal inner caruncle tucked strictly at nasal corner (`teyeCompose` line 1422, tiny `0.05*W` radius)
+      const xInCorner = imgLeft ? xR : xL;
+      const yInCorner = imgLeft ? yR : yL;
+      const inSign = imgLeft ? -1 : 1;
+      const car = c.createRadialGradient(xInCorner + inSign * W * 0.028, yInCorner, 0, xInCorner + inSign * W * 0.028, yInCorner, W * 0.058);
+      car.addColorStop(0.00, 'rgba(68, 20, 24, 0.78)');
+      car.addColorStop(1.00, 'rgba(68, 20, 24, 0)');
+      c.fillStyle = car;
+      c.fillRect(-W, -H, W * 2, H * 2);
+
+      // 4. Deep 3D spherical eyeball curvature shadow (`jump_focus.jpg`: sinks left/right canthi into dark socket shadow)
+      const sph = c.createRadialGradient(ix * 0.45, hh * 0.04, W * 0.13, 0, hh * 0.04, hw * 1.02);
+      sph.addColorStop(0.00, 'rgba(5, 6, 10, 0)');
+      sph.addColorStop(0.54, 'rgba(7, 6, 10, 0.22)');
+      sph.addColorStop(0.84, 'rgba(5, 4, 7, 0.76)');
+      sph.addColorStop(1.00, 'rgba(2, 2, 4, 0.95)');
+      c.fillStyle = sph;
+      c.fillRect(-W, -H, W * 2, H * 2);
+
+      // 5. Abyssal pitch-black human iris/pupil (`jump_focus.jpg` `[0,0,0]..[4,4,5]` across the full disc, soft dark limbal edge, ZERO brown donut ring, ZERO catchlight!)
+      const ig = c.createRadialGradient(ix, iy, 0, ix, iy, rIris * 1.10);
+      ig.addColorStop(0.00, 'rgb(1, 1, 2)');
+      ig.addColorStop(0.70, 'rgb(2, 2, 3)');
+      ig.addColorStop(0.86, 'rgba(9, 7, 9, 0.98)');
+      ig.addColorStop(0.95, 'rgba(20, 14, 16, 0.72)');
+      ig.addColorStop(1.00, 'rgba(28, 20, 22, 0)');
+      c.fillStyle = ig;
+      c.beginPath(); c.arc(ix, iy, rIris * 1.10, 0, Math.PI * 2); c.fill();
+
+      // Heavy upper-lid cast shadow falling over top of eyeball & grazing top of iris
+      const ul = c.createLinearGradient(0, -hh - 1 * dpr, 0, -hh + H * 0.46);
+      ul.addColorStop(0.00, 'rgba(4, 4, 7, 0.88)');
+      ul.addColorStop(0.45, 'rgba(8, 8, 13, 0.36)');
+      ul.addColorStop(1.00, 'rgba(8, 8, 13, 0)');
+      c.fillStyle = ul;
+      c.fillRect(-W, -H, W * 2, H * 2);
+
+      // Subtle high-frequency photographic sclera grain + soft lower-lid vignette (`jump_focus.jpg` micro-texture)
+      const llv = c.createLinearGradient(0, hh - H * 0.28, 0, hh + 1 * dpr);
+      llv.addColorStop(0.00, 'rgba(10, 7, 10, 0)');
+      llv.addColorStop(1.00, 'rgba(12, 6, 9, 0.38)');
+      c.fillStyle = llv;
+      c.fillRect(-W, -H, W * 2, H * 2);
+      for (let g = 0; g < 140; g++) {
+        const gx = (R() - 0.5) * W * 0.96, gy = (R() - 0.5) * H * 0.92;
+        const bright = R() < 0.5;
+        c.fillStyle = bright ? 'rgba(148, 156, 170, 0.055)' : 'rgba(6, 6, 10, 0.075)';
+        c.fillRect(gx, gy, 1.15 * dpr, 1.15 * dpr);
+      }
+
+      c.restore(); // end almond clip
+
+      // ---- EYELID CONTOUR: Wet Dark-Crimson Lower Mucosal Rim + Heavy Drawn Ink-Black Upper Lid + Single Coagulated Blood Tear ----
+      c.beginPath();
+      c.moveTo(xL, yL);
+      c.bezierCurveTo(loC2[0], loC2[1], loC1[0], loC1[1], xR, yR);
+      c.strokeStyle = 'rgba(58, 15, 19, 0.82)';
+      c.lineWidth = Math.max(1.05 * dpr, W * 0.019);
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(xL, yL + 0.95 * dpr);
+      c.bezierCurveTo(loC2[0], loC2[1] + 1.05 * dpr, loC1[0], loC1[1] + 1.05 * dpr, xR, yR + 0.95 * dpr);
+      c.strokeStyle = 'rgba(12, 10, 15, 0.88)';
+      c.lineWidth = Math.max(0.75 * dpr, W * 0.012);
+      c.stroke();
+
+      const bzTop3 = (t) => {
+        const u = 1 - t;
+        return [
+          u * u * u * xL + 3 * u * u * t * upC1[0] + 3 * u * t * t * upC2[0] + t * t * t * xR,
+          u * u * u * yL + 3 * u * u * t * upC1[1] + 3 * u * t * t * upC2[1] + t * t * t * yR,
+        ];
+      };
+      c.strokeStyle = 'rgb(6, 5, 9)';
+      c.lineCap = 'round';
+      for (let i = 0; i < 28; i++) {
+        const u0 = i / 28, u1 = (i + 1) / 28, pA = bzTop3(u0), pB = bzTop3(u1);
+        const outerU = imgLeft ? (1 - (u0 + u1) * 0.5) : ((u0 + u1) * 0.5);
+        c.lineWidth = Math.max(1.25 * dpr, W * (0.025 + 0.034 * Math.sin(Math.PI * Math.min(1, outerU * 0.72 + 0.15))));
+        c.beginPath(); c.moveTo(pA[0], pA[1]); c.lineTo(pB[0], pB[1]); c.stroke();
+      }
+      for (let li = 0; li < 2; li++) {
+        const uAt = imgLeft ? (0.03 + li * 0.065) : (0.97 - li * 0.065);
+        const [lx0, ly0] = bzTop3(uAt);
+        const lLen = W * (0.056 - li * 0.012);
+        c.lineWidth = Math.max(0.95 * dpr, W * 0.015);
+        c.beginPath();
+        c.moveTo(lx0, ly0);
+        c.quadraticCurveTo(lx0 + outerDir * lLen * 0.48, ly0 - lLen * 0.18, lx0 + outerDir * lLen, ly0 - lLen * 0.40);
+        c.stroke();
+      }
+
+      if (hasSingleTear) {
+        // Tiny wet clotted meniscus pooling at lower lid margin + thin organic meandering dark-blood trail (`jump_focus.jpg` right eye)
+        let tx = W * 0.035, ty = hh * 1.00;
+        c.fillStyle = 'rgba(54, 10, 14, 0.86)';
+        c.beginPath(); c.ellipse(tx, ty, 1.45 * dpr, 0.75 * dpr, 0, 0, Math.PI * 2); c.fill();
+        const tearLen = H * 1.62, segs = 13;
+        const wav = [0.0, 0.18, 0.48, 0.62, 0.28, -0.22, -0.58, -0.42, -0.05, 0.34, 0.44, 0.18, -0.12, -0.20];
+        c.strokeStyle = 'rgba(56, 10, 14, 0.90)';
+        for (let k = 0; k < segs; k++) {
+          const nx = W * 0.035 + wav[k + 1] * (1.35 * dpr);
+          const ny = hh * 1.00 + ((k + 1) / segs) * tearLen;
+          c.lineWidth = Math.max(0.82 * dpr, (1.48 - k * 0.048) * dpr);
+          c.beginPath(); c.moveTo(tx, ty); c.lineTo(nx, ny); c.stroke();
+          tx = nx; ty = ny;
+        }
+        c.fillStyle = 'rgba(50, 9, 13, 0.88)';
+        c.beginPath(); c.ellipse(tx, ty + 0.55 * dpr, 0.78 * dpr, 1.08 * dpr, 0, 0, Math.PI * 2); c.fill();
+      }
+
+      c.restore();
+    });
+  }
+  function tearSeed(eIdx, imgLeft) { return 77 + eIdx * 31 + (imgLeft ? 0 : 13); }
+
   function peDrawEyes(c, pL, pR, act) {
     const A = pL[0] <= pR[0] ? pL : pR, Bq = A === pL ? pR : pL, iod = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]), ang = Math.atan2(Bq[1] - A[1], Bq[0] - A[0]);
     const PL = teye.plates || {}, plain = PL.eye_stare || teye.plate, tear = PL.eye_stare_tear || plain;
@@ -2848,7 +3374,7 @@ export async function createStage(host, opts = {}) {
     if (bo.phase === 'out' && k <= 0.001) boStop();
   }
   function boEyes(lay) {
-    const want = (bo.on || ib.boOn) && bo.pe && (teye.plate?.composed || bo.pe.horror === 'juon') && bo.cv && bo.cv.style.display !== 'none';
+    const want = (bo.on || ib.boOn) && bo.pe && (teye.plate?.composed || bo.pe.horror === 'juon' || bo.pe.horror === 'stare' || bo.pe.horror === 'ib_photo') && bo.cv && bo.cv.style.display !== 'none';
     if (!want) { if (bo.ecv && bo.edrawn) { bo.ec.setTransform(1, 0, 0, 1, 0, 0); bo.ec.clearRect(0, 0, bo.ecv.width, bo.ecv.height); bo.edrawn = false; bo.ecv.style.display = 'none'; } return; }
     if (!bo.ecv) { bo.ecv = document.createElement('canvas'); bo.ecv.setAttribute('aria-hidden', 'true'); Object.assign(bo.ecv.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: '2147483001' }); document.body.appendChild(bo.ecv); bo.ec = bo.ecv.getContext('2d'); }
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
@@ -2862,7 +3388,12 @@ export async function createStage(host, opts = {}) {
     if (lay && lay.band) { const b = lay.band; c.beginPath(); c.rect(b[0][0] * dpr, b[0][1] * dpr, (b[1][0] - b[0][0]) * dpr, (b[1][1] - b[0][1]) * dpr); c.clip(); }
     void pL; void pR;
     const bLvl = bo.pe.blood || (scare.tears ? 1 : 0);
-    peDrawReal(c, peGeom((p) => boProj(p).map((v) => v * dpr), ['left', 'right'], bo.cam.position, bo.pe.horror || null), { blood: bLvl, horror: bo.pe.horror || null }, dpr);
+    const projDpr = (p) => boProj(p).map((v) => v * dpr);
+    if (bo.pe.horror === 'ib_photo' && teye.ibRaw) {
+      peDrawIbPhotoEyes(c, projDpr, bo.cam.position, { eyes: ['left', 'right'], blood: bLvl, horror: 'ib_photo' }, dpr);
+    } else {
+      peDrawReal(c, peGeom(projDpr, ['left', 'right'], bo.cam.position, bo.pe.horror || null), { blood: bLvl, horror: bo.pe.horror || null }, dpr);
+    }
     c.restore(); bo.edrawn = true;
   }
   function boUnderLight() {
@@ -3016,7 +3547,7 @@ export async function createStage(host, opts = {}) {
     return true;
   }
 
-  // ---------- Ib × Gonjiam × Ju-On Progressive Horror Face & Seamless Full-Viewport 3D Breakout ----------
+  // ---------- Wave 6 Restrained Psychological Horror Face & Seamless 3D Window Breakout ----------
   function updateIbUnderLightTarget() {
     if (!ib.on || !rig?.nb) return;
     const hd = rig.nb('head');
@@ -3024,8 +3555,8 @@ export async function createStage(host, opts = {}) {
     const hp = hd.getWorldPosition(new V3());
     const toCam = camera.position.clone().sub(hp);
     if (toCam.lengthSq() < 1e-6) toCam.set(0, 0, 1); else toCam.normalize();
-    L.ibUnder.position.copy(hp).add(new V3(0, -0.34, 0)).addScaledVector(toCam, 0.54);
-    L.ibUnder.target.position.copy(hp).add(new V3(0, -0.04, 0));
+    L.ibUnder.position.copy(hp).add(new V3(0, -0.32, 0)).addScaledVector(toCam, 0.56);
+    L.ibUnder.target.position.copy(hp).add(new V3(0, -0.02, 0));
     L.ibUnder.target.updateMatrixWorld();
   }
 
@@ -3034,6 +3565,7 @@ export async function createStage(host, opts = {}) {
     ib.horrorStage = 'none';
     rig.setVoidEyes(false);
     rig.setTears(false);
+    rig.setRealEyes(null, 0);
     rig.setIrisWarp(null);
     rig.scareTilt = 0;
     rig.unc.claw = 0;
@@ -3048,9 +3580,11 @@ export async function createStage(host, opts = {}) {
     }
     peLidMats(false);
     teye.closed = false;
+    if (rig.highlightMesh) rig.highlightMesh.visible = true;
     if (!scare.on) stareFace(false);
     herDim(1);
     L.ibUnder.intensity = 0;
+    applyLights();
     rig._applyMorphs();
   }
 
@@ -3062,63 +3596,79 @@ export async function createStage(host, opts = {}) {
     ib.horrorStage = wantStage;
     if (!teye.plates && !teye.loading) teyePlate();
 
-    if (wantStage === 'uncanny') {
-      // Tableau 1 ("先站起来双手撑桌"): Drained corpse pallor + wide glueless shrunken pinpoint pupils (`下三白`)
-      rig.setVoidEyes(false);
-      rig.setTears(false);
-      peSet('ib', false);
-      if (corr.stretchOn) { stretchSet(0, 1); stretchU.uGape.value = 0; stretchU.uEye.value.set(9, 9, 9); }
-      stareFace(true, 'wide');
-      rig.setMorph('Fcl_BRW_Angry', 0.30);
-      rig.setMorph('Fcl_MTH_A', 0.08);
-      rig.setIrisWarp(0.54, 0.024, 0.30, 'cut', 0.44, 50);
-      rig.scareTilt = 0;
-      rig.unc.claw = 0;
-      L.ibUnder.color.setHex(0xc8d8e8);
-      herDim(0.54, (n) => (/FaceMouth/.test(n) ? 0.05 : /HAIR|Hair/.test(n) ? 0.82 : 1));
-    } else if (wantStage === 'gonjiam') {
-      // Tableau 2 ("趴在书桌桌面上"): 《昆池岩》 flooded pitch-black obsidian eye caverns + ink-black tear streaks + slack black mouth hole!
+    // Always zero any jaw-stretch / void-eye / thick painted tear artifacts (immersion-rules.md & horror-bar-real-eye.md)
+    rig.setVoidEyes(false);
+    rig.setTears(false);
+    if (corr.stretchOn) {
+      stretchSet(0, 1);
+      stretchU.uGape.value = 0;
+      stretchU.uEye.value.set(9, 9, 9);
+    }
+    for (const k of ['Fcl_MTH_A', 'Fcl_MTH_O', 'Fcl_EYE_Surprised', 'Fcl_EYE_Spread', 'Fcl_BRW_Angry', 'Fcl_MTH_Sorrow', 'Fcl_MTH_Down']) {
+      rig.setMorph(k, 0);
+    }
+
+    if (wantStage !== 'page_abyss') {
+      rig.setRealEyes(null, 0);
+    }
+    if (wantStage === 'stand_stare') {
+      // Stage 1 ("先手撑桌子站起来", matching image_94ab85.jpg):
+      // Calm closed lips, extinguished white catchlights, slightly darkened glueless irises locking lens!
       peSet('ib', false);
       peLidMats(false);
       teye.closed = false;
       rig.setMorph('Fcl_EYE_Close', 0);
-      rig.setIrisWarp(null);
-      rig.setVoidEyes(true);
-      rig.setTears(true);
-      stretchInstall();
-      for (const k in SCR_FACE) rig.setMorph(k, 0);
-      rig.setMorph('Fcl_MTH_A', 0.46);
-      rig.setMorph('Fcl_MTH_O', 0.36);
-      rig.setMorph('Fcl_EYE_Surprised', 0.82);
-      rig.setMorph('Fcl_EYE_Spread', 0.44);
+      if (!scare.on) stareFace(false);
       rig.setMorph('Fcl_EYE_HighlightHide', 1);
-      rig.setMorph('Fcl_BRW_Angry', 0.38);
-      stretchSet(0.52, 1, 0.20, 0.56);
-      stretchU.uGape.value = 0.92;
-      stretchU.uEye.value.set(9, 9, 9);
-      rig.scareTilt = -0.095;
-      rig.unc.claw = 0.35;
-      L.ibUnder.color.setHex(0xc2dcd4);
-      herDim(0.48, scrMouth);
-    } else if (wantStage === 'juon') {
-      // Tableau 3 (图一) & D10 Frame-Exit (图二): 《咒怨》伽椰子 × 《昆池岩》 blood-veined pinpoint eyes + blood tears + broken-neck + unhinged black-chasm jaw!
-      rig.setVoidEyes(false);
+      rig.setIrisWarp(0.88, 0.008, 0.62, null, 0.68, 58);
+      rig.scareTilt = 0;
+      rig.unc.claw = 0;
+      herDim(0.84, (n) => (/HAIR|Hair/.test(n) ? 0.90 : 1));
+    } else if (wantStage === 'sill_reach') {
+      // Stage 2 ("手伸出直播间窗口"):
+      // Lowered under-brow cold gaze, closed lips, tighter darkened pinpoint irises, zero open-mouth caricature!
+      peSet('ib', false);
+      peLidMats(false);
+      teye.closed = false;
+      rig.setMorph('Fcl_EYE_Close', 0);
+      if (!scare.on) stareFace(false);
+      rig.setMorph('Fcl_EYE_HighlightHide', 1);
+      rig.setMorph('Fcl_EYE_Spread', 0.14);
+      rig.setMorph('Fcl_MTH_Sorrow', 0.12);
+      rig.setIrisWarp(0.68, 0.012, 0.40, 'cut', 0.52, 48);
+      rig.scareTilt = 0;
+      rig.unc.claw = 0;
+      L.ibUnder.color.setHex(0xc8d8ea);
+      herDim(0.76, (n) => (/HAIR|Hair/.test(n) ? 0.86 : 1));
+    } else if (wantStage === 'page_abyss') {
+      // Stage 3 ("直接探出窗口，背后整个网页都变黑"):
+      // Exact `jump_focus.jpg` & `horror-bar-real-eye.md` standard:
+      //   - Deadpan blank calm brows/mouth (`Fcl_BRW_Angry = 0.04`, zero cartoon frown) plunged into cold monitor-blue shadow (`RGB ~ [45, 50, 64]`),
+      //   - Authentic `teyeCompose` narrow lower-sanpaku (`下三白`) 2.15:1 human almond eye with abyssal pitch-black iris, crisp dark-crimson capillaries, and single coagulated blood tear on right eye.
+      rig.setRealEyes(null, 0);
       rig.setIrisWarp(null);
-      rig.setTears(true);
-      stretchInstall();
-      for (const k in SCR_FACE) rig.setMorph(k, SCR_FACE[k]);
-      rig.setMorph('Fcl_MTH_A', 0.68);
-      rig.setMorph('Fcl_MTH_O', 0.36);
-      rig.setMorph('Fcl_BRW_Angry', 0.48);
-      stretchSet(0.76, -1, 0.30, 0.52);
-      stretchU.uGape.value = 0.96;
-      stretchU.uEye.value.set(9, 9, 9);
-      rig.scareTilt = ib.phase === 'bezel_gripped' ? -0.235 : 0.215;
-      rig.unc.claw = 0.75;
-      L.ibUnder.color.setHex(0xd4e2ff);
-      herDim(0.56, (n) => (/FaceMouth/.test(n) ? 0.015 : /HAIR|Hair/.test(n) ? 0.78 : 1));
-      peSet('ib', true, { both: true, blood: 2, horror: 'juon', light: false });
+      if (!scare.on) stareFace(false);
+      rig.setMorph('Fcl_EYE_HighlightHide', 1);
+      rig.setMorph('Fcl_BRW_Angry', 0.05);
+      rig.setMorph('Fcl_MTH_A', 0.015);
+      rig.setMorph('Fcl_MTH_Sorrow', 0.28);
+      rig.setMorph('Fcl_MTH_Down', 0.12);
+      rig.scareTilt = 0;
+      rig.unc.claw = 0;
+      L.ibUnder.color.setHex(0x648be6);
+      // Plunge face into `jump_focus.jpg` cold indigo-slate darkness (~[44, 50, 63]) while keeping reaching hand readable over `#cross-pen`
+      herDim(0.295, (n) => (
+        /FaceMouth/.test(n) ? 0.14
+        : /Accessory/.test(n) ? 0.12
+        : /Face/.test(n) ? 0.88
+        : /HAIR|Hair/.test(n) ? 0.50
+        : /Cloth|Top|Shirt/i.test(n) ? 0.78
+        : /Body/.test(n) ? 1.18
+        : 0.92
+      ));
+      peSet('ib', true, { both: true, blood: 1, horror: 'ib_photo', light: false });
     }
+    applyLights();
     updateIbUnderLightTarget();
     rig._applyMorphs();
   }
@@ -3145,12 +3695,26 @@ export async function createStage(host, opts = {}) {
       clearIbHorrorFace();
       return;
     }
-    let hStage = 'uncanny';
-    if (ib.phase === 'tableau_2_sprawl_desk' || ib.phase === 'blackout_2') hStage = 'gonjiam';
-    else if (ib.phase === 'crawl_demand' || ib.phase === 'blackout_3' || ib.phase === 'escape_spotted' || ib.phase === 'blackout_cut_a' || ib.phase === 'bezel_gripped') hStage = 'juon';
+    // Stage 4 (`D10` t >= 0.32s: `blackout_cut_a`, `bezel_gripped`, `walking_out`):
+    // Expression completely restored to calm normal face (`表情恢复`), rendered inside `#player`!
+    let hStage = 'none';
+    if (ib.phase === 'blackout_1' || ib.phase === 'rising_stand_brace' || ib.phase === 'tableau_1_stand_brace') {
+      hStage = 'stand_stare';
+    } else if (ib.phase === 'blackout_2' || ib.phase === 'tableau_2_sill_reach') {
+      hStage = 'sill_reach';
+    } else if (ib.phase === 'blackout_3' || ib.phase === 'crawl_demand' || ib.phase === 'escape_spotted') {
+      hStage = 'page_abyss';
+    }
     applyIbHorrorStage(hStage);
 
-    const wantBreakout = !ib.blackoutFlash && (ib.phase === 'crawl_demand' || ib.phase === 'escape_spotted' || ib.phase === 'bezel_gripped');
+    const wantBreakout = !ib.blackoutFlash && (
+      ib.phase === 'tableau_2_sill_reach' ||
+      ib.phase === 'crawl_demand' ||
+      ib.phase === 'escape_spotted' ||
+      ib.phase === 'bezel_gripped' ||
+      ib.phase === 'looking_back_player' ||
+      ib.phase === 'walking_out'
+    );
     if (!wantBreakout) {
       ibBoStop();
       teyeDraw();
@@ -3158,7 +3722,7 @@ export async function createStage(host, opts = {}) {
     }
     if (o.mode === 'vod' || !boEnsure()) return;
     ib.boOn = true;
-    bo.pe = { blood: 2, horror: 'juon' };
+    bo.pe = hStage === 'page_abyss' ? { blood: 1, horror: 'ib_photo' } : null;
     herOnLayer(true);
     bo.cv.style.display = '';
     teyeDraw();
@@ -3192,24 +3756,39 @@ export async function createStage(host, opts = {}) {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
-    const isRightExit = ib.phase === 'bezel_gripped';
-    let band;
-    if (isRightExit) {
-      // D10 Tableau 4 (图二): body & twisted Ju-On head step OUT past #player's right border onto #chat!
-      occ.layers.disable(LAYER_HER);
-      band = [[Math.max(0, Math.floor(hr.left)), 0], [W, Math.min(H, Math.ceil(hr.bottom + 34))]];
-      const yFade0 = Math.round(hr.bottom - 6), yFade1 = Math.round(hr.bottom + 26);
-      const m = `linear-gradient(to bottom, #000 0px, #000 ${yFade0}px, transparent ${yFade1}px)`;
-      if (bo.cv.style.maskImage !== m) { bo.cv.style.maskImage = m; bo.cv.style.webkitMaskImage = m; }
-      const filt = 'saturate(0.32) contrast(1.18) brightness(0.92) drop-shadow(-12px 14px 22px rgba(4, 7, 16, 0.78))';
-      if (bo.cv.style.filter !== filt) bo.cv.style.filter = filt;
+    // Disable `occ` on `LAYER_HER` so her T-shirt fills 100% solidly down to `#player`'s bottom sill (`hr.bottom`)
+    // without a severed waist gap; below `hr.bottom`, Pass 2 uses `cam.far` so ONLY geometry in front of the sill renders!
+    occ.layers.disable(LAYER_HER);
+    if (bo.cv.style.maskImage) { bo.cv.style.maskImage = ''; bo.cv.style.webkitMaskImage = ''; }
+
+    const isStage2Sill = ib.phase === 'tableau_2_sill_reach';
+    const isRightFrameExit = ib.phase === 'bezel_gripped' || ib.phase === 'looking_back_player' || ib.phase === 'walking_out';
+    const filt = isRightFrameExit
+      ? 'none'
+      : isStage2Sill
+        ? 'saturate(0.80) contrast(1.05) brightness(0.96)'
+        : 'contrast(1.10) brightness(0.96)';
+    if (bo.cv.style.filter !== filt) bo.cv.style.filter = filt;
+
+    const pL = clamp(Math.floor(hr.left), 0, W);
+    const pT = clamp(Math.floor(hr.top), 0, H);
+    const pR = clamp(Math.ceil(hr.right), 0, W);
+    const pB = clamp(Math.round(hr.bottom), 0, H);
+
+    let pass1, pass2, sillZ, band;
+    if (isRightFrameExit) {
+      pass1 = [pL, pT, pR, pB];
+      sillZ = 0.20;
+      pass2 = ib.gripSide === 'left'
+        ? [clamp(pL - 28, 0, W), clamp(pT + 80, 0, H), pL, clamp(pB - 30, 0, H)]
+        : [pR, clamp(pT + 80, 0, H), clamp(pR + 28, 0, W), clamp(pB - 30, 0, H)];
+      band = [[Math.min(pass1[0], pass2[0]), pT], [Math.max(pass1[2], pass2[2]), pB]];
     } else {
-      // D09 Tableau 3 (图一): forearm & splayed corpse-claw hand burst OUT past #player's bottom border onto white webpage!
-      occ.layers.enable(LAYER_HER);
-      band = [[Math.max(0, Math.floor(hr.left - 24)), Math.max(0, Math.floor(hr.top))], [Math.min(W, Math.ceil(hr.right + 48)), H]];
-      if (bo.cv.style.maskImage) { bo.cv.style.maskImage = ''; bo.cv.style.webkitMaskImage = ''; }
-      const filt = 'saturate(0.32) contrast(1.20) brightness(0.90) drop-shadow(0 14px 20px rgba(4, 7, 16, 0.76))';
-      if (bo.cv.style.filter !== filt) bo.cv.style.filter = filt;
+      pass1 = isStage2Sill ? [pL, pT, pR, pB] : [0, 0, W, pB];
+      sillZ = isStage2Sill ? 0.47 : 0.50;
+      const pass2X1 = clamp(Math.round(hr.left + hr.width * 0.56), 0, W);
+      pass2 = [isStage2Sill ? pL : 0, pB, pass2X1, H];
+      band = isStage2Sill ? [[pL, pT], [pR, H]] : [[0, 0], [W, H]];
     }
 
     updateIbUnderLightTarget();
@@ -3221,13 +3800,29 @@ export async function createStage(host, opts = {}) {
     r2.setScissorTest(false);
     r2.clear();
     bindLights(r2);
-    const x0 = clamp(band[0][0], 0, W), y0 = clamp(band[0][1], 0, H), x1 = clamp(band[1][0], 0, W), y1 = clamp(band[1][1], 0, H);
-    if (x1 > x0 && y1 > y0) {
-      r2.setScissorTest(true);
-      r2.setScissor(x0, H - y1, x1 - x0, y1 - y0);
+
+    r2.setScissorTest(true);
+    if (pass1[2] > pass1[0] && pass1[3] > pass1[1]) {
+      cam.far = camera.far;
+      cam.updateProjectionMatrix();
+      r2.setScissor(pass1[0], H - pass1[3], pass1[2] - pass1[0], pass1[3] - pass1[1]);
       r2.render(scene, cam);
-      r2.setScissorTest(false);
     }
+    if (pass2[2] > pass2[0] && pass2[3] > pass2[1]) {
+      const fwd = new V3();
+      cam.getWorldDirection(fwd);
+      // Distance along camera forward ray to world plane z = sillZ
+      const dz = Math.max(0.15, cam.position.z - sillZ);
+      const rayCos = Math.max(0.85, Math.abs(fwd.z));
+      cam.far = dz / rayCos;
+      cam.updateProjectionMatrix();
+      r2.setScissor(pass2[0], H - pass2[3], pass2[2] - pass2[0], pass2[3] - pass2[1]);
+      r2.render(scene, cam);
+      cam.far = camera.far;
+      cam.updateProjectionMatrix();
+    }
+    r2.setScissorTest(false);
+
     rig.vrm.scene.visible = vis;
     bo.lay = { band };
     boEyes(bo.lay);
@@ -5689,7 +6284,7 @@ vec3 wwBangs(vec3 p) {
       const W = sopt.width || innerWidth, H = sopt.height || innerHeight;
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       const c = cv.getContext('2d');
-      const isRightExit = ib.phase === 'bezel_gripped';
+      const isRightExit = false;
       c.drawImage(bo.cv, 0, 0, W, H);
       if (bo.ecv && bo.edrawn && bo.ecv.style.display !== 'none') {
         c.drawImage(bo.ecv, 0, 0, W, H);
@@ -5736,9 +6331,9 @@ vec3 wwBangs(vec3 p) {
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
       syncIbDom();
       if (o.mode !== 'vod') {
-        // Stereo-panned footsteps strictly inside Hard Blackout Cut A (0.38–0.84s) & Cut B (2.55–2.95s)
+        // Stereo-panned footsteps: relocate during tight Blackout Cut A (0.22–0.36s) + 2.5 physical walk-out strides after backward glance (1.44s, 1.84s, 2.22s)
         const sgn = iopt.exitSide === 'left' ? -1 : 1;
-        [[0.46, 0.22, -2.6], [0.70, 0.44, -2.3], [2.58, 0.62, -2.2], [2.74, 0.80, -4.2], [2.90, 0.95, -6.5]].forEach(([sec, panAbs, g], idx) => {
+        [[0.23, 0.24, -2.8], [0.35, 0.42, -2.5], [1.44, 0.58, -2.0], [1.84, 0.78, -3.6], [2.22, 0.94, -6.2]].forEach(([sec, panAbs, g], idx) => {
           setTimeout(() => {
             if (!ib.on) return;
             try {
@@ -5759,6 +6354,8 @@ vec3 wwBangs(vec3 p) {
       horrorStage: ib.horrorStage,
       boOn: ib.boOn,
       aftermath: ib.aftermath,
+      sillReach: ib.sillReach,
+      pageBlackout: ib.pageBlackout,
       bezelGripped: ib.bezelGripped,
       glassPressed: ib.glassPressed,
       frameOverflow: ib.frameOverflow,
