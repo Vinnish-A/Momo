@@ -271,6 +271,7 @@ async def mogents_classify_choice(req: ClassifyChoiceReq) -> dict[str, Any]:
             channel=req.channel,
             candidates=req.candidates,
             recent_context=req.recent_context,
+            sid=req.sid,
         )
     except UnregisteredMonetContractError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -287,6 +288,9 @@ async def mogents_execute_node(req: SessionExecuteNodeReq) -> dict[str, Any]:
             player_text=req.text,
             epistemic_views=req.epistemic_views,
             possessed_actors=req.possessed_actors,
+            sid=req.sid,
+            proprioception=req.proprioception,
+            detected_player_fact=req.detected_player_fact,
         )
     except UnregisteredMonetContractError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -432,6 +436,7 @@ async def mogents_turn(req: MogentsTurnReq) -> dict[str, Any]:
         alive_regulars=req.alive,
         known_facts=req.facts,
         momo_state=req.state,
+        proprioception=req.proprioception,
     )
     _record_sessionlog(req.sid, req.resolved_channel(), req.stage, out)
     return out
@@ -458,6 +463,7 @@ async def mogents_qbox(req: MogentsTurnReq) -> dict[str, Any]:
         alive_regulars=req.alive,
         known_facts=req.facts,
         momo_state=req.state,
+        proprioception=req.proprioception,
     )
     try:
         st_flags = ((out.get("state") or {}).get("taints") or {})
