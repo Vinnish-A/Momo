@@ -1,10 +1,11 @@
 // Act 5 Finalized Climax & Endings (WW.climax):
-// Stage 1: Tablemate Closeup (`push_cup2`) -> Privacy-Safe `getUserMedia` (line-1 immediate track.stop()) -> 3-Round Evasion / Refusal "破纸弹手" Kickout (`pound_heavy`)
+// Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) -> Privacy-Safe `getUserMedia` (line-1 immediate track.stop()) -> 3-Round Evasion / Refusal "破纸弹手" Kickout (`pound_heavy`)
 // Stage 2: Reconnect Window -> `tease_tip_pen_holder` (yellow pen rolls to bottom edge) ->
 //   - Public-chat `救我` freezes her smirk & triggers 0.4–2.2s staggered logoff of agreed regulars (with low-margin cowardice check, saving `exitedActors` to `momo_v5_run_state`)
 //   - Dragging yellow pen onto `陪你自习 · 第0天` VOD card ignites `ib_portal_glow` and launches `dev/tongzilou.html?room=...&pin=...&exited=...&player=...`
 //   - Dragging yellow pen back to Momo triggers `reconnect_cold_snatch_insert` ("乖") -> Hand-Cam Math-17 Diary (`diary_hand_pov`) ->
 //     Day 1031 10–12 Round Backspace Tug-of-War -> Ending A `《一直都在》` (`document.title = '一直都在'`) / Ending B `《正在输入》` (`12s` zero-blink stare + `door_crack_long_breath` + eternal Problem 17 writing + `寞寞 正在输入……`, `document.title = '正在输入…'`)
+//   - Emits clean `WW.bus` hooks: `story:tablemate_clear`, `story:dead_end`, `story:ended` (`{ ending: 'A'|'B'|'C'|'APEX', ledger }`) for `WW.ui.endings`.
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -17,18 +18,98 @@
   const DEV = /[?&]dev\b/.test(location.search);
   const DEVK = DEV ? Math.max(0.05, Math.min(1, +((location.search.match(/[?&]pace=([\d.]+)/) || [])[1] || 1))) : 1;
   const VT = new Map(); let vtN = 0, hidTotal = 0, hidAt = doc.hidden ? Date.now() : 0;
-  const vnow = () => Date.now() - hidTotal - (doc.hidden && hidAt ? Date.now() - hidAt : 0);
   function vArm(id, o) { o.t0 = performance.now(); o.tm = _st(() => { VT.delete(id); o.fn(); }, Math.max(0, o.left)); }
   function setTimeout(fn, ms = 0) { const id = { vt: ++vtN }; const o = { fn, left: (+ms || 0) * DEVK, t0: 0, tm: null }; VT.set(id, o); if (!doc.hidden) vArm(id, o); return id; }
   function clearTimeout(id) { const o = VT.get(id); if (o) { if (o.tm) _ct(o.tm); VT.delete(id); } else if (id != null && typeof id !== 'object') _ct(id); }
   doc.addEventListener('visibilitychange', () => {
-    if (doc.hidden) { hidAt = Date.now(); for (const o of VT.values()) if (o.tm) { _ct(o.tm); o.tm = null; o.left -= performance.now() - o.t0; } }
+    if (doc.hidden) { hidAt = Date.now(); for (const o of VT.values()) if (o.tm) { _ct(o.tm); o.tm = null; o.left -= performance.now() - t0Of(o); } }
     else { if (hidAt) { hidTotal += Date.now() - hidAt; hidAt = 0; } for (const [id, o] of VT) if (!o.tm) vArm(id, o); }
   });
+  function t0Of(o) { return o.t0 || performance.now(); }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rawSleep = (ms) => new Promise((r) => _st(r, ms));
 
-  const X = { running: false, done: false, phase: 'idle', voiceUrl: null, voiceP: null, lines: {}, testAnswer: null };
+  const ENDING_TITLES = {
+    A: '《一直都在》',
+    B: '《正在输入》',
+    C: '《意义的荒原》',
+    APEX: '《光荣的进化》',
+  };
+
+  const X = {
+    running: false,
+    done: false,
+    phase: 'idle',
+    voiceUrl: null,
+    voiceP: null,
+    lines: {},
+    testAnswer: null,
+    lastLedger: null,
+    // Safe no-op stubs so any legacy caller probing retired v4/early-v5 popups never throws TypeError
+    sharedDesktopStub: () => Promise.resolve(null),
+    quizStub: () => Promise.resolve([]),
+  };
+
+  // ---------- Session Ledger Snapshot Helper (for Ending A/B/C/APEX & Dead End UI) ----------
+  function buildLocalLedgerFallback(D) {
+    const st = (D && D.st) || WW.director?.st || {};
+    const rs = (WW.runState && typeof WW.runState.get === 'function' ? WW.runState.get() : null) || {};
+    const exited = Array.from(new Set([
+      ...(Array.isArray(rs.exitedActors) ? rs.exitedActors : []),
+      ...(Array.isArray(rs.exited_actors) ? rs.exited_actors : []),
+      ...(Array.isArray(st.exitedActors) ? st.exitedActors : []),
+    ]));
+    const watchedVod0 = Boolean(
+      rs.watched_vod_0 || st.watched_vod_0 || (Array.isArray(st.vodsOpened) && st.vodsOpened.includes('d0001'))
+    );
+    const qboxClean = rs.qbox_solution_not_asked !== undefined ? Boolean(rs.qbox_solution_not_asked) : !st.askedQboxSolution;
+    const door1fClean = rs.door_1f_first_try !== undefined ? Boolean(rs.door_1f_first_try) : !st.door1fFailed;
+    const nonTrueRooms = Number(rs.non_true_rooms_entered ?? st.nonTrueRoomsEntered ?? 0) || 0;
+    const eligible = qboxClean && exited.length === 0 && door1fClean && nonTrueRooms === 0;
+    return Object.assign(
+      {
+        ok: true,
+        watched_vod_0: watchedVod0,
+        qbox_solution_not_asked: qboxClean,
+        exited_actors: exited,
+        door_1f_first_try: door1fClean,
+        non_true_rooms_entered: nonTrueRooms,
+        apex_eligible: eligible,
+        attribution_lineage: Array.isArray(rs.attribution_lineage) ? rs.attribution_lineage : [],
+        actor_arcs: rs.actor_arcs || {},
+        intimacy_ranks: rs.intimacy_ranks || { 原主播: 1, 橘子汽水: 3, 阿柚: 6, 小林: 8 },
+      },
+      X.lastLedger || {},
+    );
+  }
+
+  async function resolveLedgerSnapshot(D, extraFlags = {}) {
+    const fallback = buildLocalLedgerFallback(D);
+    if (!WW.mogents || typeof WW.mogents.ledger !== 'function') {
+      X.lastLedger = fallback;
+      return fallback;
+    }
+    const flags = Object.assign(
+      {
+        watched_vod_0: fallback.watched_vod_0 || undefined,
+        exited_actors: fallback.exited_actors.length ? fallback.exited_actors : undefined,
+      },
+      extraFlags || {},
+    );
+    try {
+      const remote = await Promise.race([
+        WW.mogents.ledger({ flags, timeoutMs: 1400 }),
+        rawSleep(1500).then(() => null),
+      ]);
+      if (remote && remote.ok) {
+        X.lastLedger = Object.assign({}, fallback, remote);
+        return X.lastLedger;
+      }
+    } catch (e) { /* use fallback */ }
+    X.lastLedger = fallback;
+    return fallback;
+  }
+  X.resolveLedgerSnapshot = resolveLedgerSnapshot;
 
   // ---------- Preserved WW.voice & Helper APIs (used across director.js, haunt.js, volume.js, dex.js) ----------
   const GREET_NAME = {
@@ -138,8 +219,8 @@
 
   function herSay(text) {
     const U = ui(), C = chat();
-    if (C?.show) return C.show('雾雾', text, { kind: 'her', her: true });
-    return U?.chat?.push?.({ user: '雾雾', text, kind: 'her', avatar: 'her', time: new Date() });
+    if (C?.show) return C.show('寞寞', text, { kind: 'her', her: true });
+    return U?.chat?.push?.({ user: '寞寞', text, kind: 'her', avatar: 'her', time: new Date() });
   }
   function viewerSay(user, text, color) {
     const U = ui();
@@ -163,37 +244,54 @@
     return Promise.race([p, sleep(4500).then(() => 'timeout')]);
   }
 
-  // ---------- Stage 1: Tablemate Closeup (`push_cup2`) & Decision ----------
+  // ---------- Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) ----------
   const AGREE_RX = /^(好|好呀|好的|好吧|愿意|我愿意|答应|可以|行|嗯|嗯嗯|留下来|留下|陪你|一直陪你|当同桌|我在)[!！~～呀啦吧哦。.\s]*$/i;
   const REFUSE_RX = /^(不|别|不行|不要|算了|不去|不留)[!！~～呀啦吧哦。.\s]*$|(不要当|不愿意|不当同桌|不当了|拒绝|不行|不想留|不想陪|放我走|我要走|退订|下线|离开|滚|走开|关掉|不答应|才不要|不要陪)/i;
 
   async function runTablemateDecision(D, opts = {}) {
     X.phase = 'tablemate';
     const S = stage(), U = ui();
-    if (!opts.skipModal && U?.sys?.youth) {
-      await Promise.race([
-        U.sys.youth({ tablemate: true, title: '双人同桌模式', text: '主播已将你设为今晚的专属同桌。' }),
-        sleep(5500),
-      ]);
-      try { U?. _?.modal?.close?.('youth'); } catch (e) { /* ignore */ }
-    }
-    sysNotice('已进入双人同桌自习模式');
+
+    // Beat 1.1: Silent public-chat lock & progressive green-dot dimming (zero jarring quiz / shared-screen popups!)
+    try { if (chat()) chat().chatterOn = false; } catch (e) { /* ignore */ }
+    try { U?.live?.danmaku?.freeze?.(); } catch (e) { /* ignore */ }
+    const clearPayload = { active: true, phase: 'enter', player: D?.st?.name || '' };
+    bus()?.emit?.('story:tablemate_clear', clearPayload);
+    try { U?.endings?.tablemateClear?.(clearPayload); } catch (e) { /* ignore */ }
+
+    const dimList = ['夜航', '芝士焗饭', '小满', '27', '小林', '阿柚', '橘子汽水', '在吗'];
+    dimList.forEach((who, idx) => {
+      _st(() => { try { U?.viewers?.setState?.(who, 'grey'); } catch (e) { /* ignore */ } }, Math.round(140 * idx * DEVK));
+    });
+
     try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { /* ignore */ }
+    herSay('对不起呀 让你看到那些脏东西了');
+    await sleep(750);
+    herSay('现在干净了 只有我们俩');
+
     // Push second steaming cup of cocoa toward right-front deskmate corner
     await Promise.race([S?.play?.('push_cup2', { now: true, force: true }) || sleep(5200), sleep(5600)]);
     S?.gaze?.('camera', { hold: 60000, blink: false });
     herSay('这杯热可可给你 坐过来当我的同桌吧');
     await sleep(900);
 
-    // Privacy-safe getUserMedia prompt (callback line 1 immediately stops all tracks)
+    // Beat 1.2: Privacy-safe getUserMedia prompt (callback line 1 immediately stops all tracks)
     if (!opts.skipGUM) {
-      await requestTablemateCameraOnce();
+      const camRes = await requestTablemateCameraOnce();
+      if (camRes === 'granted') {
+        herSay('谢谢你这么相信我呀');
+        await sleep(650);
+        herSay('不过我们还是打字吧 你说过的话我都想留着');
+      } else if (camRes === 'denied') {
+        herSay('害羞了吗 没关系 打字我也喜欢');
+      }
+      await sleep(600);
     }
     let breathLoop = null;
     try { breathLoop = audio()?.sfx?.('tablemate_close_breath_loop', { loop: true, gain: -2 }); } catch (e) { /* ignore */ }
     const stopBreathLoop = () => { try { breathLoop?.stop?.(); breathLoop = null; } catch (e) { /* ignore */ } };
     herSay('以后每天晚上都坐在这个位置陪我写题 好不好');
-    U?.chat?.setInput?.({ enabled: true, placeholder: '回答她（或者拒绝）…' });
+    U?.chat?.setInput?.({ enabled: true, placeholder: '嗯 我一直陪你' });
 
     if (X.testAnswer === 'answered' || opts.decision === 'agree') {
       stopBreathLoop();
@@ -274,6 +372,7 @@
   // ---------- Tablemate Agreement -> Unstoppable Composer -> Ending A ----------
   async function runUnstoppableWelcome(D) {
     X.phase = 'unstoppable';
+    await runHandCamDiary(D, { skipSnatch: true });
     const U = ui(), inp = U?.chat?.inputEl;
     const msg = '好呀 以后每一天都留在这里陪你';
     const chars = [...msg];
@@ -328,7 +427,7 @@
     await finishEndingA(D);
   }
 
-  // ---------- Explicit Refusal -> "破纸弹手" Kickout Scare + Door Pounding + Reconnect Prompt ----------
+  // ---------- Explicit Refusal -> "破纸弹手" Kickout Scare + Door Pounding + Reconnect / Dead-End Prompt ----------
   async function runKickoutAndWaitReconnect(opts = {}) {
     X.phase = 'kickout';
     const S = stage(), A = audio(), U = ui();
@@ -342,7 +441,7 @@
     _st(() => A?.sfx?.('iron_door_frantic_pound', { gain: 0.5 }), 240);
     await sleep(1100);
 
-    // Mount diegetic kickout overlay with Reconnect button
+    // Mount diegetic kickout overlay with Reconnect button (and optional Give-Up -> Dead End path)
     let box = doc.getElementById('momo-kickout-overlay');
     if (box) box.remove();
     box = doc.createElement('div');
@@ -352,17 +451,23 @@
       '<div style="max-width:360px;padding:28px 26px;border-radius:12px;background:rgba(20,23,29,0.96);border:1px solid rgba(255,255,255,0.12);text-align:center;box-shadow:0 18px 48px rgba(0,0,0,0.65)">',
       '  <div style="font-size:17px;font-weight:600;letter-spacing:.04em;margin-bottom:10px">连接已中断 · 你已被移出直播间</div>',
       '  <div style="font-size:13px;color:rgba(210,218,228,0.68);line-height:1.6;margin-bottom:20px">走廊那头的门还在响。房间里还有没带走的人，桌下还有那支笔。</div>',
-      '  <button id="momo-reconnect-btn" type="button" style="height:38px;padding:0 22px;border-radius:999px;border:1px solid rgba(242,198,92,0.75);background:rgba(242,198,92,0.16);color:#fbe39e;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer">重新进入直播间</button>',
+      '  <div style="display:flex;gap:10px;justify-content:center;align-items:center">',
+      '    <button id="momo-reconnect-btn" type="button" style="height:38px;padding:0 22px;border-radius:999px;border:1px solid rgba(242,198,92,0.75);background:rgba(242,198,92,0.16);color:#fbe39e;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer">重新进入直播间</button>',
+      '    <button id="momo-giveup-btn" type="button" style="height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:rgba(210,218,228,0.58);font-size:12.5px;cursor:pointer">放弃重连</button>',
+      '  </div>',
       '</div>',
     ].join('');
     doc.body.appendChild(box);
     A?.sfx?.('pound_heavy', { gain: 0 });
 
-    await new Promise((resolve) => {
+    return new Promise((resolve) => {
       const btn = box.querySelector('#momo-reconnect-btn');
-      const go = () => { box.remove(); resolve(); };
-      btn?.addEventListener('click', go, { once: true });
-      if (opts.autoReconnect) _st(go, Math.round(600 * DEVK));
+      const giveUpBtn = box.querySelector('#momo-giveup-btn');
+      const go = (res) => { box.remove(); resolve(res); };
+      btn?.addEventListener('click', () => go('reconnected'), { once: true });
+      giveUpBtn?.addEventListener('click', () => go('abandoned'), { once: true });
+      if (opts.abandonReconnect) _st(() => go('abandoned'), Math.round(400 * DEVK));
+      else if (opts.autoReconnect) _st(() => go('reconnected'), Math.round(600 * DEVK));
     });
   }
 
@@ -463,14 +568,18 @@
   async function runReconnectWindow(D, opts = {}) {
     X.phase = 'reconnect';
     const S = stage(), U = ui();
+    const exitClearPayload = { active: false, phase: 'exit', player: D?.st?.name || '' };
+    bus()?.emit?.('story:tablemate_clear', exitClearPayload);
+    try { U?.endings?.tablemateClear?.(exitClearPayload); } catch (e) { /* ignore */ }
+
     try { S?.leanIn?.(false); } catch (e) { /* ignore */ }
     S?.shot?.('stream');
     S?.gaze?.('camera', { hold: 60000, blink: false });
     sysNotice((D.st.name || '你') + ' 重新进入了直播间');
     U?.chat?.setInput?.({ enabled: true, placeholder: '说点什么吧（或发出暗号 / 拖动底下的黄圆珠笔）' });
 
-    let penReturnedResolve = null;
-    const penReturnedP = new Promise((r) => { penReturnedResolve = r; });
+    let windowResolve = null;
+    const windowP = new Promise((r) => { windowResolve = r; });
 
     D._reconnectSignalFired = false;
     WW.crossPen?.configure?.({
@@ -504,6 +613,7 @@
     }
 
     let signalFired = false;
+    let vainTimer = null;
     const offSend = bus()?.on?.('chat:send', ({ text }) => {
       if (X.phase !== 'reconnect') return;
       const t = String(text || '').trim();
@@ -527,6 +637,15 @@
             }
           }, 2400);
         }
+        // E15: If regulars actually logged off for you and you stand still for 28s without entering Day 0 or returning pen -> Dead End
+        const vainMs = opts.vainSacrificeTimeoutMs != null ? opts.vainSacrificeTimeoutMs : 28000;
+        vainTimer = setTimeout(() => {
+          const curExited = (WW.runState?.get?.()?.exitedActors || D.st?.exitedActors || []);
+          if (X.phase === 'reconnect' && curExited.length > 0 && windowResolve) {
+            WW.crossPen?.hide?.();
+            windowResolve('vain_timeout');
+          }
+        }, vainMs);
       }
     });
 
@@ -538,9 +657,10 @@
       }, Math.round(900 * DEVK));
     }
 
-    await penReturnedP;
+    const res = await windowP;
+    clearTimeout(vainTimer);
     try { offSend?.(); } catch (e) { /* ignore */ }
-    return 'returned';
+    return res;
   }
 
   // ---------- Stage 2b: Pen Returned -> `patronizing_retrieve_pen` (`D03`, "乖", >=5cm rim clear) -> Hand-Cam Math-17 Diary ----------
@@ -601,7 +721,7 @@
         crossed: [1, 2, 3, 4],
         lines: [
           '第868天 · 第17题',
-          '小林 问椅子后面是谁',
+          '小林 说明天开始不来了',
           '小林 小林 小林 小林',
           '22:51 打了又删：救命',
           '小林 哪儿也没去',
@@ -864,6 +984,35 @@
     return 'B';
   }
 
+  // ---------- Dead End Black Screen (`story:dead_end`) ----------
+  async function deadEnd(D, opts = {}) {
+    X.phase = 'dead_end';
+    const A = audio(), S = stage(), U = ui();
+    A?.music?.stop?.();
+    A?.pen?.(false);
+    if (opts.sfx !== false) {
+      A?.sfx?.('pound_heavy', { gain: 1.5 });
+    }
+    S?.setVisible?.(false);
+    U?.chat?.setInput?.({ enabled: false, placeholder: '' });
+    const ledger = opts.ledger || (await resolveLedgerSnapshot(D));
+    const payload = {
+      reason: opts.reason || 'caught',
+      ending: opts.ending || null,
+      title: opts.title || '连接中断',
+      canRetry: opts.canRetry !== false,
+      ledger,
+    };
+    bus()?.emit?.('story:dead_end', payload);
+    try {
+      if (typeof U?.endings?.showDeadEnd === 'function') U.endings.showDeadEnd(payload);
+      else if (typeof U?.endings?.deadEnd === 'function') U.endings.deadEnd(payload);
+    } catch (e) { /* ignore */ }
+    X.running = false;
+    return 'DEAD_END';
+  }
+  X.deadEnd = deadEnd;
+
   // ---------- Ending A: 《一直都在》 (`document.title = '一直都在'`) ----------
   async function finishEndingA(D) {
     X.phase = 'ending_A';
@@ -873,8 +1022,9 @@
     st.ending = 'A';
     doc.title = '一直都在';
     herSay('太好啦 以后我们就一直都在一起啦');
+    const ledger = await resolveLedgerSnapshot(D);
     await sleep(1400);
-    end(D, { ending: 'A', docTitle: '一直都在', statusText: '《一直都在》' });
+    end(D, { ending: 'A', docTitle: '一直都在', statusText: '《一直都在》', ledger });
   }
 
   // ---------- Ending B: 《正在输入》 (`12s` Zero-Blink Stare + `door_crack_long_breath.mp3` + Eternal Problem 17 + `寞寞 正在输入……`) ----------
@@ -892,7 +1042,9 @@
     const stareMs = opts.stareMs != null ? opts.stareMs : 12000;
     A?.sfx?.('door_crack_long_breath', { gain: 1.5 });
     S?.play?.('day1031_hard_freeze_12s_stare', { now: true, force: true, ms: stareMs });
+    const ledgerP = resolveLedgerSnapshot(D);
     await rawSleep(opts.stareMs != null ? opts.stareMs : Math.round(12000 * DEVK));
+    const ledger = await ledgerP;
 
     // 3. Bows head to write Problem 17 forever while bottom status bar pulses `寞寞 正在输入……` endlessly!
     X.phase = 'ending_B';
@@ -932,10 +1084,54 @@
       doc.body.appendChild(bar);
     }
 
-    bus()?.emit?.('story:ended', { ending: 'B', title: '《正在输入》' });
+    const payload = { ending: 'B', title: '《正在输入》', ledger };
+    bus()?.emit?.('story:ended', payload);
+    try { U?.endings?.show?.(payload); } catch (e) { /* ignore */ }
     X.running = false;
     X.done = true;
   }
+
+  // ---------- Ending C & Ending APEX Settlement Helpers ----------
+  async function finishEndingC(D, opts = {}) {
+    X.phase = 'ending_C';
+    const effD = D || WW.director || { st: {} };
+    const ledger = opts.ledger || (await resolveLedgerSnapshot(effD, { returned_pen_to_origin_host: true, completed_ending_c_before: true }));
+    end(effD, {
+      ending: 'C',
+      docTitle: '直播已结束',
+      statusText: '《意义的荒原》',
+      ledger,
+      survivors: opts.survivors || [],
+      sacrificed: opts.sacrificed || [],
+    });
+    return 'C';
+  }
+  X.finishEndingC = finishEndingC;
+
+  async function finishEndingApex(D, opts = {}) {
+    X.phase = 'ending_APEX';
+    const effD = D || WW.director || { st: {} };
+    const st = effD.st || (effD.st = {});
+    const ledger = opts.ledger || (await resolveLedgerSnapshot(effD, { true_room_opened: true }));
+    st.ended = true;
+    st.endedAt = now();
+    st.ending = 'APEX';
+    effD.hold = true;
+    effD.save?.();
+    audio()?.music?.stop?.();
+    audio()?.pen?.(false);
+    doc.title = '光荣的进化';
+    const payload = { ending: 'APEX', title: '《光荣的进化》', ledger };
+    bus()?.emit?.('story:ended', payload);
+    try {
+      if (typeof ui()?.endings?.showApex === 'function') ui().endings.showApex(payload);
+      else if (typeof ui()?.endings?.show === 'function') ui().endings.show(payload);
+    } catch (e) { /* ignore */ }
+    X.running = false;
+    X.done = true;
+    return 'APEX';
+  }
+  X.finishEndingApex = finishEndingApex;
 
   // ---------- Main Act 5 Entrypoint ----------
   X.run = async function (D, opts = {}) {
@@ -959,9 +1155,15 @@
       }
 
       if (opts.from !== 'reconnect') {
-        await runKickoutAndWaitReconnect(opts);
+        const kickRes = await runKickoutAndWaitReconnect(opts);
+        if (kickRes === 'abandoned') {
+          return await deadEnd(D, { reason: 'abandoned_reconnect' });
+        }
       }
-      await runReconnectWindow(D, opts);
+      const recRes = await runReconnectWindow(D, opts);
+      if (recRes === 'vain_timeout') {
+        return await deadEnd(D, { reason: 'vain_signal_timeout' });
+      }
       await runHandCamDiary(D);
       return await runBackspaceTugOfWar(D, opts);
     } finally {
@@ -996,7 +1198,7 @@
     L?.cover?.('endcard');
     L?.endcard?.show?.({
       durText: `${o.statusText ? o.statusText + ' · ' : ''}直播已结束 · 本次直播${h}小时${m}分`,
-      next: o.ending !== 'C',
+      next: o.ending !== 'C' && o.ending !== 'APEX',
       total: o.ending === 'C' ? 2 : 1,
       top: o.ending === 'C' && WW.endc?.endTop ? WW.endc.endTop(st, watched) : [{ name: '在吗', dur: '24744小时' }, { name: st.name || '你', dur: watched }],
     });
@@ -1007,7 +1209,23 @@
     if (o.docTitle) doc.title = o.docTitle;
     else if (st.ending === 'A') doc.title = '一直都在';
     else if (st.ending === 'B') doc.title = '正在输入…';
-    bus()?.emit?.('story:ended', { ending: st.ending });
+    else if (st.ending === 'APEX') doc.title = '光荣的进化';
+
+    const ledger = o.ledger || buildLocalLedgerFallback(D);
+    const payload = {
+      ending: st.ending,
+      title: ENDING_TITLES[st.ending] || o.statusText || '',
+      ledger,
+      survivors: o.survivors,
+      sacrificed: o.sacrificed,
+    };
+    bus()?.emit?.('story:ended', payload);
+    try { U?.endings?.show?.(payload); } catch (e) { /* ignore */ }
+    if (!o.ledger && WW.mogents?.ledger) {
+      resolveLedgerSnapshot(D).then((fresh) => {
+        try { U?.endings?.updateLedger?.(fresh); } catch (e) { /* ignore */ }
+      }).catch(() => {});
+    }
     X.running = false;
     X.done = true;
   }

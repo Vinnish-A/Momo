@@ -1,15 +1,14 @@
-// 陪伴榜（用户 2026-12-09 批）：每个玩家一个随机 id（ww5:pid），后端只存昵称、看了多久、看到第几段、结局、被移出几次、热可可、第一次和最后一次来。
-// 从不发弹幕原文。界面：弹幕区顶上「陪伴榜」（亲密度 / 毕业名单）、页脚「自习室公示」（被移出的人）。
-// 给剧情用：WW.board.viewerName() 路人的名字换成真来过的人；WW.board.kickedName() 中途松手的那个路人用真被移出过的人（director.js）。
-// WW.board.forget()：「清除本站观看记录」先让后端删掉这个人（director.js resetAll）。
+// 陪伴榜与自习室公示：每个玩家一个随机 id（ww5:pid），后端只存昵称、观看时长、进度、结局、被移出次数、热可可、时间。
+// 从不上传弹幕原文。界面：在 #chat「亲密度榜」内提供「全站陪伴记录 / 毕业名单」抽屉入口（保持 .chat-head 三标签零拥挤），
+// 页脚保留「自习室公示」。所有 WW.board.* 运行时接口保持 100% 兼容。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
   const doc = root.document;
   const B = (WW.board = WW.board || {});
-  const D = () => WW.director, st = () => (WW.director && WW.director.st) || {};
-  const U = () => WW.ui || {}, _ = () => (WW.ui && WW.ui._) || null;
-  const TICK = 3 * 60000;           // 看着的时候每三分钟报一次
+  const st = () => (WW.director && WW.director.st) || {};
+  const _ = () => (WW.ui && WW.ui._) || null;
+  const TICK = 3 * 60000;
 
   // ---------------------------------------------------------------- id
   function newId() {
@@ -33,12 +32,12 @@
   function send(ev, extra = {}, keep = false) {
     if (off) return;
     const s = st();
-    if (!s.name && !kicks() && ev !== 'kick') return;      // 还没取名：先攒着，取了名一起报
+    if (!s.name && !kicks() && ev !== 'kick') return;
     flushVis();
     const watch = Math.min(15, visMs / 60000);
     const body = Object.assign({ pid: pid(), ev, name: s.name || '', avatar: s.avatar && s.avatar !== 'default' ? s.avatar : '', watch_add: +watch.toFixed(2),
-      stage: stageNow(), ending: s.ended ? (s.ending || 'A') : '', kicks: kicks(), bujing: +(WW.store && WW.store.get('bujing')) || 0, cocoa_add: 0,   // 不敬（xiyan.js）：只报次数
-      title: WW.dex && WW.dex.title && WW.dex.title() ? WW.dex.titleText() : '' }, extra);   // 图鉴称号（dex.js）；服务器只认「赤石英雄」
+      stage: stageNow(), ending: s.ended ? (s.ending || 'A') : '', kicks: kicks(), bujing: +(WW.store && WW.store.get('bujing')) || 0, cocoa_add: 0,
+      title: WW.dex && WW.dex.title && WW.dex.title() ? WW.dex.titleText() : '' }, extra);
     visMs = Math.max(0, visMs - watch * 60000);
     lastSend = Date.now();
     try {
@@ -78,7 +77,6 @@
   B.load = load;
   B.data = () => data;
 
-  // 剧情里用的真名字：不是你自己，不是你试过的名字，不是你弹幕里提过的名字
   const nk = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
   function excluded() {
     const s = st(), out = new Set();
@@ -99,7 +97,6 @@
     }
     return null;
   };
-  // 现在能用的真名（陪伴榜 / 被移出过的）：人群署名时按数量决定掺多少编的
   B.pool = function (kickedOnly) {
     const ex = excluded(), d = data || {};
     return [...new Set([...(kickedOnly ? [] : d.names || []), ...(d.kicked || [])])].filter((n) => usable(n, ex));
@@ -110,7 +107,7 @@
     return c.length ? c[Math.floor(Math.random() * c.length)] : null;
   };
 
-  // ---------------------------------------------------------------- 界面：陪伴榜
+  // ---------------------------------------------------------------- 界面：全站陪伴记录 / 毕业名单浮层（挂载在亲密度榜副按钮上，不挤占 .chat-head）
   const ZAIMA_DAYS = 1030;
   let btn = null, panel = null, tab = 'main', closeP = () => {};
   function avatarOf(av, name) { const u = _(); return u ? u.avatarUrl(av || null, name) : ''; }
@@ -168,21 +165,20 @@
       }
       if (!ul.children.length) body.append(el('div', { class: 'lb-empty', text: '还没有人毕业' }));
       else body.append(ul);
-      foot.append(el('span', { text: '毕业 = 陪雾雾看完一整场' }));
+      foot.append(el('span', { text: '毕业 = 陪寞寞看完一整场' }));
     }
   }
   function buildPanel() {
     const u = _(); if (!u) return false;
     const box = doc.getElementById('chat'); const head = box && box.querySelector('.chat-head');
-    if (!head || btn) return !!btn;
+    if (!head || panel) return !!panel;
     const { el } = u;
-    btn = el('button', { class: 'lb-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'lb-panel', html: u.icon('trend') + '<span>陪伴榜</span>' });
-    const h3 = head.querySelector('h3');
-    const left = el('div', { class: 'chat-head-l' });
-    head.insertBefore(left, h3); left.append(h3, btn);
+    const hostSlot = box.querySelector('.int-board-slot');
+    btn = el('button', { class: 'lb-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'lb-panel', html: u.icon('trend') + '<span>陪伴与毕业榜</span>' });
+    if (hostSlot) hostSlot.append(btn);
     panel = el('div', { class: 'lb-panel', id: 'lb-panel', hidden: true, role: 'dialog', 'aria-label': '陪伴榜' });
     const tabs = el('div', { class: 'lb-tabs', role: 'tablist' });
-    for (const [k, txt] of [['main', '亲密度'], ['ends', '毕业名单']]) {
+    for (const [k, txt] of [['main', '陪伴记录'], ['ends', '毕业名单']]) {
       const b = el('button', { type: 'button', role: 'tab', 'data-t': k, text: txt });
       b.addEventListener('click', () => { tab = k; paint(); });
       tabs.append(b);
@@ -191,17 +187,19 @@
     x.addEventListener('click', () => closeP());
     panel.append(el('div', { class: 'lb-top' }, tabs, x), el('div', { class: 'lb-body' }), el('div', { class: 'lb-foot' }));
     head.after(panel);
-    btn.addEventListener('click', () => {
+    const toggle = () => {
       if (!panel.hidden) return closeP();
-      closeP = u.popover(panel, btn, () => btn.setAttribute('aria-expanded', 'false'));
+      closeP = u.popover(panel, btn.isConnected ? btn : head, () => btn.setAttribute('aria-expanded', 'false'));
       btn.setAttribute('aria-expanded', 'true');
       paint(); load();
       try { WW.bus && WW.bus.emit('board:open', {}); } catch (e) { /* ignore */ }
-    });
+    };
+    btn.addEventListener('click', toggle);
+    B._toggle = toggle;
     return true;
   }
   B.paint = paint;
-  B.open = (t) => { if (!btn) buildPanel(); if (t) tab = t; if (panel && panel.hidden) btn.click(); };
+  B.open = (t) => { if (!panel) buildPanel(); if (t) tab = t; if (panel && panel.hidden && B._toggle) B._toggle(); else if (panel && !panel.hidden) paint(); };
 
   // ---------------------------------------------------------------- 界面：自习室公示（页脚）
   const pad = (n) => String(n).padStart(2, '0');
@@ -237,7 +235,6 @@
     nav.insertBefore(a, clr || null);
   }
 
-  // ---------------------------------------------------------------- 开始
   function init() {
     pid();
     wire();

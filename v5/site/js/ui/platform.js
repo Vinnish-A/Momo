@@ -1,5 +1,6 @@
-// 平台自己的声音（安栖那种腔调）：提示卡、青少年模式弹窗、双人自习确认、浏览器通知、推荐直播间弹窗、第二个鼠标、夜间模式、黑屏、缩小页面时页边的眼睛。
-// 都挂在 WW.ui 上：mascot / ad / recs / anniv / scare / fraud / dm / sys / notify / notifyState / popup / ghostCursor / nightMode / blackout。不弹系统对话框，不挡离开（黑屏除外，最多几秒）。
+// 平台自己的声音（提示卡、青少年/同桌模式弹窗、双人自习确认、浏览器通知、推荐直播间弹窗、第二个鼠标、夜间模式、黑屏、缩小页面时页边的眼睛）。
+// 都挂在 WW.ui 上：mascot / ad / recs / anniv / scare / fraud / dm / sys / notify / notifyState / popup / ghostCursor / nightMode / blackout。
+// 注意：ui.dm 与 js/ui/chat.js 的私聊工作区无缝融合，绝不覆盖 chat.js 挂载的会话/状态方法！
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -8,19 +9,17 @@
   if (!_) return;
   const doc = root.document, de = doc.documentElement;
   const { el, esc, t, icon, emit } = _;
+  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const imgCache = new Map(); // loadImg 用；放最上面，吉祥物一加载就要探图
+  const imgCache = new Map();
   const isTouch = () => !!(root.matchMedia && root.matchMedia('(hover: none)').matches);
   const isDay = () => { try { return (WW.stage && WW.stage.lighting || (WW.lightNow && WW.lightNow()) || 'night') === 'day'; } catch (e) { return false; } };
 
-  // ================================================================ 页顶横幅：不要了（v5-plot3 §18.2）
-  // 辟谣、平台警告都去掉了。留一个什么都不做的 banner，旧代码调到也不报错。热门名次在 ui.trend（sections.js）。
   ui.banner = { set() {}, hide() {}, state: () => null };
 
   // ================================================================ 平台提示卡：sys.tip / sys.quiz
   const sys = (ui.sys = {});
   let tipCur = null;
-  // 卡片和输入框重叠时挪开：宽屏挪到弹幕栏左边（直播画面右下角），窄屏在上下之间换
   function keepOffInput(card) {
     const inp = doc.querySelector('#chat input, #chat textarea');
     if (!inp || !card.isConnected) return;
@@ -40,12 +39,13 @@
     if (!hit()) return;
     card.style.top = ''; card.style.bottom = '';
   }
-  // tip({title, text, buttons:[{label, value, primary}], close:true}) → Promise<value>（点 × 是 null；被下一张顶掉也是 null）
+
   sys.tip = function (o = {}) {
     emit('ui:stimulus', { kind: 'tip' });
     if (tipCur) tipCur.done(null, 'replaced');
-    const card = el('div', { class: 'sys-tip', role: 'dialog', 'aria-label': o.title || t('sysTitle') });
-    const head = el('div', { class: 'st-h' }, ui.mascot ? ui.mascot.el(42) : el('span', { class: 'st-ic', html: icon(o.icon || 'eye') }), el('b', { text: o.title || t('sysTitle') }));
+    const title = norm(o.title || t('sysTitle'));
+    const card = el('div', { class: 'sys-tip', role: 'dialog', 'aria-label': title });
+    const head = el('div', { class: 'st-h' }, ui.mascot ? ui.mascot.el(42) : el('span', { class: 'st-ic', html: icon(o.icon || 'eye') }), el('b', { text: title }));
     let resolve;
     const p = new Promise((r) => { resolve = r; });
     const cur = {
@@ -62,15 +62,14 @@
       x.addEventListener('click', () => cur.done(null, 'close'));
       head.append(x);
     }
-    card.append(head, el('p', { class: 'st-t', text: o.text || '' }));
+    card.append(head, el('p', { class: 'st-t', text: norm(o.text || '') }));
     const btns = o.buttons || [];
     if (btns.length) {
-      // 按钮的字全一样（夜间模式 [开启][开启]）：做成一样大、一样颜色并排，一看就是「你没得选」，不像排版出错
       const same = btns.length > 1 && btns.every((b) => b.label === btns[0].label);
       const row = el('div', { class: 'st-a' + (same ? ' is-same' : '') });
       btns.forEach((b, i) => {
         const primary = same || (b.primary != null ? b.primary : i === btns.length - 1);
-        const btn = el('button', { class: 'btn' + (primary ? ' btn-primary' : ''), type: 'button', text: b.label });
+        const btn = el('button', { class: 'btn' + (primary ? ' btn-primary' : ''), type: 'button', text: norm(b.label) });
         btn.addEventListener('click', () => cur.done(b.value != null ? b.value : b.label));
         row.append(btn);
       });
@@ -78,21 +77,19 @@
     }
     doc.body.append(card);
     tipCur = cur;
-    // 不许挡住弹幕输入框（「在吗」逼问时一连三张卡，人得能打字）
     keepOffInput(card);
     const onMove = () => { if (tipCur === cur) keepOffInput(card); else { root.removeEventListener('scroll', onMove, true); root.removeEventListener('resize', onMove); } };
     root.addEventListener('scroll', onMove, { passive: true, capture: true });
     root.addEventListener('resize', onMove, { passive: true });
-    emit('ui:sys', { type: 'tip', show: true, title: o.title || '' });
+    emit('ui:sys', { type: 'tip', show: true, title });
     if (o.ms) setTimeout(() => cur.done(null, 'timeout'), o.ms);
     return p;
   };
   sys.tip.close = () => { if (tipCur) tipCur.done(null, 'close'); };
 
-  // quiz(steps, {title}) → Promise<answers[]>。一步一步换，不淡入。点 × / Esc：answers 里没答的是 null，answers.closed = true
   sys.quiz = function (steps, o = {}) {
-    if (_.gameBusy && _.gameBusy()) return _.afterGame().then(() => sys.quiz(steps, o));   // 小游戏开着：等它完了再弹
-    steps = (steps || []).map((s) => ({ q: s.q || s.text || '', options: (s.options || []).map((x) => (typeof x === 'string' ? { label: x, value: x } : { label: x.label, value: x.value != null ? x.value : x.label })) }));
+    if (_.gameBusy && _.gameBusy()) return _.afterGame().then(() => sys.quiz(steps, o));
+    steps = (steps || []).map((s) => ({ q: norm(s.q || s.text || ''), options: (s.options || []).map((x) => (typeof x === 'string' ? { label: norm(x), value: x } : { label: norm(x.label), value: x.value != null ? x.value : x.label })) }));
     const answers = steps.map(() => null);
     let i = 0, resolve, finished = false;
     const p = new Promise((r) => { resolve = r; });
@@ -103,7 +100,7 @@
     const opts = el('div', { class: 'qz-o' });
     const prog = el('div', { class: 'qz-p' });
     dlg.append(el('div', { class: 'qz-head' }, ui.mascot ? ui.mascot.el(38) : el('span', { class: 'qz-ic', html: icon('check') }), h, x), bodyQ, opts, prog);
-    const title = o.title || t('quizTitle');
+    const title = norm(o.title || t('quizTitle'));
     function render() {
       h.textContent = `${title}（${i + 1}/${steps.length}）`;
       bodyQ.textContent = steps[i].q;
@@ -135,8 +132,7 @@
     return p;
   };
 
-  // ================================================================ 反诈提醒条（每个平台都有的那一细条，在直播信息栏下面）
-  // fraud.set('【反诈提醒】陌生来电请先沉默三秒，谨防 AI 换声诈骗')；开头的【…】做成小标签。set(null) 收起。换字时轻轻翻一下
+  // ================================================================ 反诈提醒条
   const fr = el('div', { class: 'fraud', hidden: true, role: 'note' });
   const ib = doc.getElementById('info-bar');
   if (ib) ib.after(fr);
@@ -144,11 +140,11 @@
   ui.fraud = {
     set(text) {
       const was = frText;
-      frText = text || null;
-      if (!text) { fr.hidden = true; emit('ui:fraud', { text: null }); return; }
-      const m = /^【([^】]{1,8})】\s*/.exec(text);
+      frText = text ? norm(text) : null;
+      if (!frText) { fr.hidden = true; emit('ui:fraud', { text: null }); return; }
+      const m = /^【([^】]{1,8})】\s*/.exec(frText);
       const tag = m ? m[1] : t('fraudTag');
-      const body = m ? text.slice(m[0].length) : text;
+      const body = m ? frText.slice(m[0].length) : frText;
       const paint = () => {
         fr.innerHTML = '';
         fr.className = 'fraud' + (tag === t('fraudTag') ? '' : ' is-soft');
@@ -157,106 +153,118 @@
       };
       if (was && !fr.hidden) { fr.classList.add('is-flip'); setTimeout(() => { paint(); fr.classList.add('is-in'); setTimeout(() => fr.classList.remove('is-in'), 400); }, 220); }
       else paint();
-      emit('ui:fraud', { text });
+      emit('ui:fraud', { text: frText });
     },
     text: () => frText,
   };
   const FR_ICON = '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2.8l7.5 2.7v6c0 4.9-3.2 8.3-7.5 9.8-4.3-1.5-7.5-4.9-7.5-9.8v-6z" fill="currentColor"/><path d="M12 7.5v5.2M12 15.6v.4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
 
-  // ================================================================ 私信弹窗（右上角，大卡片，停 6 秒，一条压一条）
-  // dm.show(from, text, {avatar, ms:6000}) → id。点卡片或 × 收起。发 ui:dm {from, text, action}
+  // ================================================================ 私信（融合 js/ui/chat.js 的私聊工作区 + 兼容浮卡回退）
   const dmBox = el('div', { class: 'dm-stack', 'aria-live': 'polite' });
   doc.body.append(dmBox);
   let dmSeq = 0;
-  ui.dm = {
-    show(from, text, o = {}) {
-      const id = 'dm' + (++dmSeq);
-      const card = el('div', { class: 'dm-card' + (o.img ? ' has-img' : '') + (o.reply ? ' has-reply' : ''), role: 'status', 'data-id': id, 'data-from': from });
-      const x = el('button', { class: 'dm-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
-      const txBox = el('div', { class: 'dm-tx' }, el('b', { text: from }), el('p', { text: text || '' }));
-      if (o.img) {
-        const pic = el('img', { class: 'dm-snap', src: o.img, alt: '' });
-        txBox.append(pic);
-      }
-      card.append(
-        el('div', { class: 'dm-h' }, el('span', { class: 'dm-app', html: icon('mail') + esc(t('dmHead')) }), el('span', { class: 'dm-when', text: t('dmNow') }), x),
-        el('div', { class: 'dm-m' }, el('img', { src: _.avatarUrl(o.avatar || (from === t('host') ? 'her' : null), from), alt: '' }), txBox));
-      let timer = 0;
-      if (o.reply !== false && (o.reply || typeof o.onReply === 'function')) {
-        const inp = el('input', { class: 'dm-inp', type: 'text', maxlength: '40', placeholder: o.replyPh || ('回复 ' + from + '…') });
-        const btn = el('button', { class: 'dm-send', type: 'button', text: '发送' });
-        const form = el('form', { class: 'dm-reply' }, inp, btn);
-        form.addEventListener('click', (e) => e.stopPropagation());
-        inp.addEventListener('focus', () => { if (timer) clearTimeout(timer); });
-        form.addEventListener('submit', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const val = (inp.value || '').trim();
-          if (!val) return;
-          inp.value = '';
-          const echo = el('p', { class: 'dm-me', text: '我：' + val });
-          txBox.append(echo);
+  const dmObj = (ui.dm = ui.dm || {});
+  const wsShow = dmObj._workspaceShow;
+  dmObj.show = function (from, text, o = {}) {
+    from = norm(from || '27');
+    text = norm(text || '');
+    // 始终写入右侧 #chat 的私聊工作区、点亮红点并在 #chat 顶部弹出非阻塞横幅
+    const wsId = typeof wsShow === 'function' ? wsShow(from, text, o) : null;
+    // 若不在直播页（右侧 #chat 不可见）或调用方显式要求浮卡，则额外弹出一张右上角轻提示卡
+    const chatEl = doc.getElementById('chat');
+    const chatHidden = !chatEl || !chatEl.offsetParent;
+    if (!chatHidden && !o.floatCard) return wsId || ('dm' + (++dmSeq));
+
+    const id = wsId || ('dm' + (++dmSeq));
+    const card = el('div', { class: 'dm-card' + (o.img ? ' has-img' : '') + (o.reply ? ' has-reply' : ''), role: 'status', 'data-id': id, 'data-from': from });
+    const x = el('button', { class: 'dm-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
+    const txBox = el('div', { class: 'dm-tx' }, el('b', { text: from }), el('p', { text: text || '' }));
+    if (o.img) {
+      const pic = el('img', { class: 'dm-snap', src: o.img, alt: '' });
+      pic.addEventListener('error', () => { pic.src = o.fallbackImg || _.asset('img/thumbs/d1029.jpg'); }, { once: true });
+      txBox.append(pic);
+    }
+    card.append(
+      el('div', { class: 'dm-h' }, el('span', { class: 'dm-app', html: icon('mail') + esc(t('dmHead')) }), el('span', { class: 'dm-when', text: t('dmNow') }), x),
+      el('div', { class: 'dm-m' }, el('img', { src: _.avatarUrl(o.avatar || (from === t('host') ? 'her' : null), from), alt: '' }), txBox));
+    let timer = 0;
+    if (o.reply !== false && (o.reply || typeof o.onReply === 'function')) {
+      const inp = el('input', { class: 'dm-inp', type: 'text', maxlength: '40', placeholder: o.replyPh || ('回复 ' + from + '…') });
+      const btn = el('button', { class: 'dm-send', type: 'button', text: '发送' });
+      const form = el('form', { class: 'dm-reply' }, inp, btn);
+      form.addEventListener('click', (e) => e.stopPropagation());
+      inp.addEventListener('focus', () => { if (timer) clearTimeout(timer); });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const val = (inp.value || '').trim();
+        if (!val) return;
+        inp.value = '';
+        txBox.append(el('p', { class: 'dm-me', text: '我：' + val }));
+        if (typeof dmObj.send === 'function') dmObj.send(from, val);
+        else {
           emit('ui:dm:reply', { id, to: from, text: val });
           try { if (typeof o.onReply === 'function') o.onReply(val); } catch (err) { /* ignore */ }
-          clearTimeout(timer);
-          timer = setTimeout(() => close('replied'), Number(o.repliedMs) > 0 ? Number(o.repliedMs) : 3600);
-        });
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (form.requestSubmit) form.requestSubmit();
-          else form.dispatchEvent(new Event('submit', { cancelable: true }));
-        });
-        card.append(form);
-      }
-      dmBox.prepend(card);
-      while (dmBox.children.length > 4) dmBox.lastElementChild.remove();
-      let gone = false;
-      const close = (why) => {
-        if (gone) return; gone = true;
+        }
         clearTimeout(timer);
-        card.classList.add('is-out');
-        setTimeout(() => card.remove(), 320);
-        emit('ui:dm', { id, from, text, action: why });
-      };
-      x.addEventListener('click', (e) => { e.stopPropagation(); close('close'); });
-      card.addEventListener('click', () => { if (!o.reply) close('click'); });
-      timer = setTimeout(() => close('timeout'), o.ms || (o.img ? 11000 : o.reply ? 14000 : 6000));
-      emit('ui:dm', { id, from, text, action: 'show' });
-      return id;
-    },
-    clear() { dmBox.innerHTML = ''; },
+        timer = setTimeout(() => close('replied'), Number(o.repliedMs) > 0 ? Number(o.repliedMs) : 3600);
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event('submit', { cancelable: true }));
+      });
+      card.append(form);
+    }
+    dmBox.prepend(card);
+    while (dmBox.children.length > 4) dmBox.lastElementChild.remove();
+    let gone = false;
+    const close = (why) => {
+      if (gone) return; gone = true;
+      clearTimeout(timer);
+      card.classList.add('is-out');
+      setTimeout(() => card.remove(), 320);
+      if (!wsId) emit('ui:dm', { id, from, text, action: why });
+    };
+    x.addEventListener('click', (e) => { e.stopPropagation(); close('close'); });
+    card.addEventListener('click', () => {
+      if (!o.reply) {
+        close('click');
+        if (typeof dmObj.openThread === 'function') { location.hash = '#/'; dmObj.openThread(from); }
+      }
+    });
+    timer = setTimeout(() => close('timeout'), o.ms || (o.img ? 11000 : o.reply ? 14000 : 6000));
+    if (!wsId) emit('ui:dm', { id, from, text, action: 'show' });
+    return id;
   };
+  const prevClear = dmObj.clear;
+  dmObj.clear = function () { dmBox.innerHTML = ''; if (typeof prevClear === 'function') prevClear(); };
 
-  // ================================================================ 小自习君（平台吉祥物，所有平台弹窗里都有它）
-  // mascot.set('normal'|'watch'|'collage'|'back'|'offline')：normal 挥手；watch 眼睛跟着你的指针；collage 脸换成粗糙剪贴的真人眼睛；
-  // back 背对着你；offline 坐在空椅子旁边。美术的 img/mascot/<状态>.png 到了就用图，没到用下面的 SVG 顶着。
-  // mascot.el(size) 给弹窗用：返回一个会跟着状态变的小人。
+  // ================================================================ 小自习君（微粉素纸色调协调）
   const MASCOT_STATES = ['normal', 'watch', 'collage', 'back', 'offline'];
   let mState = 'normal';
   const mascots = new Set();
   const mPng = {}, mGhost = {};
   const eyeSrc = _.asset('img/ui/eye-real.png');
   const MS_BODY = '<ellipse cx="32" cy="58" rx="15" ry="2.6" fill="#000" opacity=".08"/>'
-    + '<rect x="15" y="12" width="34" height="42" rx="10" fill="#5f97c2"/><rect x="19" y="16" width="26" height="34" rx="7" fill="#f6f9fc"/>'
-    + '<path d="M22 12.5c2-5 7-6.5 10-6.5s8 1.5 10 6.5" fill="none" stroke="#5f97c2" stroke-width="3" stroke-linecap="round"/>'
-    + '<rect x="40" y="3" width="4" height="13" rx="1.2" transform="rotate(22 42 9)" fill="#f2b84b"/><path d="M45.3 14.6l1.2 3.1-2.9-1.4z" fill="#3a3c40"/>';
-  const MS_FACE = '<g class="ms-eyes"><circle cx="27" cy="29" r="3.6" fill="#fff" stroke="#1f2329" stroke-width="1"/><circle cx="37" cy="29" r="3.6" fill="#fff" stroke="#1f2329" stroke-width="1"/>'
-    + '<circle class="ms-pupil" cx="27" cy="29.4" r="1.7" fill="#1f2329"/><circle class="ms-pupil" cx="37" cy="29.4" r="1.7" fill="#1f2329"/></g>'
-    + '<path d="M28.5 37c2 1.8 5 1.8 7 0" fill="none" stroke="#1f2329" stroke-width="1.4" stroke-linecap="round"/>'
-    + '<ellipse cx="23.5" cy="34.5" rx="2" ry="1.1" fill="#f2b8a8" opacity=".8"/><ellipse cx="40.5" cy="34.5" rx="2" ry="1.1" fill="#f2b8a8" opacity=".8"/>';
-  const MS_ARMS = '<path d="M15.5 40c-4 1-6 3-6.5 6" fill="none" stroke="#5f97c2" stroke-width="3.2" stroke-linecap="round"/>'
-    + '<g class="ms-arm"><path d="M48.5 38c4-1.5 6-5 6.5-9" fill="none" stroke="#5f97c2" stroke-width="3.2" stroke-linecap="round"/></g>';
-  // 粗糙的剪贴：一块歪着的、切边发白的照片，上面是两只真人眼睛（位置差一点），一张很小的嘴
+    + '<rect x="15" y="12" width="34" height="42" rx="10" fill="#a56c7e"/><rect x="19" y="16" width="26" height="34" rx="7" fill="#fcf8f9"/>'
+    + '<path d="M22 12.5c2-5 7-6.5 10-6.5s8 1.5 10 6.5" fill="none" stroke="#a56c7e" stroke-width="3" stroke-linecap="round"/>'
+    + '<rect x="40" y="3" width="4" height="13" rx="1.2" transform="rotate(22 42 9)" fill="#e8b858"/><path d="M45.3 14.6l1.2 3.1-2.9-1.4z" fill="#3a3336"/>';
+  const MS_FACE = '<g class="ms-eyes"><circle cx="27" cy="29" r="3.6" fill="#fff" stroke="#221e20" stroke-width="1"/><circle cx="37" cy="29" r="3.6" fill="#fff" stroke="#221e20" stroke-width="1"/>'
+    + '<circle class="ms-pupil" cx="27" cy="29.4" r="1.7" fill="#221e20"/><circle class="ms-pupil" cx="37" cy="29.4" r="1.7" fill="#221e20"/></g>'
+    + '<path d="M28.5 37c2 1.8 5 1.8 7 0" fill="none" stroke="#221e20" stroke-width="1.4" stroke-linecap="round"/>'
+    + '<ellipse cx="23.5" cy="34.5" rx="2" ry="1.1" fill="#f0b4bc" opacity=".82"/><ellipse cx="40.5" cy="34.5" rx="2" ry="1.1" fill="#f0b4bc" opacity=".82"/>';
+  const MS_ARMS = '<path d="M15.5 40c-4 1-6 3-6.5 6" fill="none" stroke="#a56c7e" stroke-width="3.2" stroke-linecap="round"/>'
+    + '<g class="ms-arm"><path d="M48.5 38c4-1.5 6-5 6.5-9" fill="none" stroke="#a56c7e" stroke-width="3.2" stroke-linecap="round"/></g>';
   const MS_COLLAGE = '<defs><clipPath id="msc"><path d="M19.5 22.5l25-1.8 1.2 17.6-26.8 1.5z"/></clipPath></defs>'
     + '<path d="M18.6 21.6l26.8-2 1.4 19.6-28.6 1.6z" fill="#fff"/><g clip-path="url(#msc)"><rect x="18" y="20" width="30" height="21" fill="#c9b8a6"/>'
     + `<image href="${eyeSrc}" x="20" y="24.5" width="11.5" height="4.6" preserveAspectRatio="none" transform="rotate(-4 26 27)"/>`
     + `<image href="${eyeSrc}" x="33.5" y="23.2" width="11" height="4.4" preserveAspectRatio="none" transform="rotate(3 39 25)"/>`
     + '<path d="M29 34.5c1.6.6 3.6.6 5.4-.3" fill="none" stroke="#5a2e26" stroke-width="1.3" stroke-linecap="round"/></g>';
-  const MS_BACK = '<ellipse cx="32" cy="58" rx="15" ry="2.6" fill="#000" opacity=".08"/><rect x="15" y="12" width="34" height="42" rx="10" fill="#4e86b1"/>'
-    + '<path d="M22 12.5c2-5 7-6.5 10-6.5s8 1.5 10 6.5" fill="none" stroke="#4e86b1" stroke-width="3" stroke-linecap="round"/>'
-    + '<rect x="22" y="40" width="20" height="5" rx="2" fill="#3f7099"/><path d="M15.5 40c-3 .5-4.5 2-5 4M48.5 40c3 .5 4.5 2 5 4" fill="none" stroke="#4e86b1" stroke-width="3.2" stroke-linecap="round"/>';
-  const MS_CHAIR = '<g fill="none" stroke="#7a828c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M49 22h11v17H49z" fill="#e4e7eb"/><path d="M47 39h15v4H47z" fill="#d5dae0"/><path d="M49 43v14M60 43v14M54.5 43v11M50 57l-2 2M59 57l2 2"/></g>';
+  const MS_BACK = '<ellipse cx="32" cy="58" rx="15" ry="2.6" fill="#000" opacity=".08"/><rect x="15" y="12" width="34" height="42" rx="10" fill="#8e5869"/>'
+    + '<path d="M22 12.5c2-5 7-6.5 10-6.5s8 1.5 10 6.5" fill="none" stroke="#8e5869" stroke-width="3" stroke-linecap="round"/>'
+    + '<rect x="22" y="40" width="20" height="5" rx="2" fill="#734252"/><path d="M15.5 40c-3 .5-4.5 2-5 4M48.5 40c3 .5 4.5 2 5 4" fill="none" stroke="#8e5869" stroke-width="3.2" stroke-linecap="round"/>';
+  const MS_CHAIR = '<g fill="none" stroke="#8a7c81" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M49 22h11v17H49z" fill="#efe6e9"/><path d="M47 39h15v4H47z" fill="#e2d5da"/><path d="M49 43v14M60 43v14M54.5 43v11M50 57l-2 2M59 57l2 2"/></g>';
   function mascotSvg(st) {
     if (st === 'back') return `<svg viewBox="0 0 64 64">${MS_BACK}</svg>`;
     if (st === 'offline') return `<svg viewBox="0 0 64 64">${MS_CHAIR}<g transform="translate(2 14) scale(.72)">${MS_BODY}${MS_FACE.replace('M28.5 37c2 1.8 5 1.8 7 0', 'M29 38h6')}</g></svg>`;
@@ -268,10 +276,8 @@
     n.dataset.state = st;
     if (mPng[st]) {
       n.innerHTML = '';
-      // 美术给了 <状态>_ghost.png 就让闪动用它（§8.5）
       n.append(el('img', { src: mPng[st], alt: '', 'data-ghost-src': mGhost[st] || null }));
-    }
-    else n.innerHTML = mascotSvg(st);
+    } else n.innerHTML = mascotSvg(st);
   }
   function probeMascot(st) {
     if (mPng[st] !== undefined) return;
@@ -282,7 +288,7 @@
   }
   ui.mascot = {
     set(st) {
-      if (st === 'eyes') st = 'collage'; // 主控写的是 'eyes'：同桌模式里换成拼凑的真人眼睛
+      if (st === 'eyes') st = 'collage';
       mState = MASCOT_STATES.includes(st) ? st : 'normal';
       if (mState !== 'watch') for (const n of mascots) { const im = n.querySelector('img'); if (im) im.style.transform = ''; }
       probeMascot(mState);
@@ -300,7 +306,6 @@
       return n;
     },
   };
-  // watch：眼珠跟着指针走（只有眼珠，最多偏 1.8 个单位）
   root.addEventListener('pointermove', (e) => {
     if (mState !== 'watch') return;
     for (const n of mascots) {
@@ -309,15 +314,13 @@
       const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.45);
       const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120) * 1.8;
       for (const p of n.querySelectorAll('.ms-pupil')) p.setAttribute('transform', `translate(${(dx / d * k).toFixed(2)} ${(dy / d * k).toFixed(2)})`);
-      // 美术的 png 版：整个小人微微转向你
       const im = n.querySelector('img:not(.fx-gl)');
       if (im) im.style.transform = `translate(${(dx / d * k * 1.2).toFixed(1)}px, ${(dy / d * k * 0.6).toFixed(1)}px) rotate(${(dx / d * k * 2.2).toFixed(1)}deg)`;
     }
   }, { passive: true });
   for (const st of MASCOT_STATES) probeMascot(st);
 
-  // ================================================================ 侧栏广告位（老网页闪图广告）
-  // ad.set('nearby'|'chair'|null)：nearby「同城自习 · 她就在你附近 · 距离 0.0km」，点了「该广告已下线」；chair：广告图变成她的空椅子
+  // ================================================================ 侧栏广告位
   const adBox = el('aside', { class: 'ad-slot', hidden: true, 'aria-label': t('adTag') });
   const side = doc.querySelector('.below-side');
   if (side) side.append(adBox);
@@ -354,11 +357,7 @@
   };
   const chairPhoto = () => _.asset(isDay() ? 'img/scene/realcam_empty_day.jpg' : 'img/scene/realcam_empty.jpg');
 
-  // ================================================================ 猜你喜欢（直播画面下面的推荐栏）
-  // 内容在 data/recs.json（文案组）：每条 {title, by, plays, level, thumb, fallback}。开页就显示 level 0 的。
-  // recs.corrupt(0..3)：把 level 不超过它的条目一条条换进来（按固定顺序顶掉 level 最低的那格），level ≥ 2 的是猎奇图，鼠标停上去放大。
-  // recs.set(items)：换一整套（不带 level 的旧写法：corrupt 时把缩略图换成 img/collage/ 里的拼凑图）；set(null) 收起。
-  // 缩略图坏了用 fallback，fallback 也坏了用站里现成的图垫着。
+  // ================================================================ 猜你喜欢
   const recBox = el('section', { class: 'recs', hidden: true, 'aria-labelledby': 'h-recs' });
   const recHost = doc.querySelector('.below-main');
   if (recHost) recHost.prepend(recBox);
@@ -368,17 +367,17 @@
   async function loadCollage() {
     if (collage) return collage;
     let list = [];
-    try { const r = await fetch(_.asset('img/collage/index.json'), { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); list = (Array.isArray(j) ? j : j.files || []).map((f) => _.asset(/[/]/.test(f) ? f : 'img/collage/' + f)); } } catch (e) { /* 没有清单 */ }
+    try { const r = await fetch(_.asset('img/collage/index.json'), { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); list = (Array.isArray(j) ? j : j.files || []).map((f) => _.asset(/[/]/.test(f) ? f : 'img/collage/' + f)); } } catch (e) { /* ignore */ }
     if (!list.length) {
-      const names = ['chairface', 'peekshot', 'classphoto', 'mirror', 'emote_mouth'];   // zhenrong / moreeyes / widesmile 撤了：贴片抠图太糙，底下还露着原来的眼睛（用户 2026-12-08）
-      const probe = names.map((n) => _.asset('img/collage/' + n + '.jpg'));
-      const ok = await Promise.all(probe.map(loadImg));
-      list = probe.filter((_x, i) => ok[i]);
+      const names = ['chairface', 'peekshot', 'classphoto', 'mirror', 'emote_mouth'];
+      const pr = names.map((n) => _.asset('img/collage/' + n + '.jpg'));
+      const ok = await Promise.all(pr.map(loadImg));
+      list = pr.filter((_x, i) => ok[i]);
     }
     collage = list;
     return list;
   }
-  const X_ORDER = [2, 4, 1, 5, 0, 3]; // 第几格先坏
+  const X_ORDER = [2, 4, 1, 5, 0, 3];
   function thumbImg(srcs, i) {
     const list = srcs.filter(Boolean).map(absUrl).concat([_.asset(REC_PH[i % REC_PH.length])]);
     let k = 0;
@@ -388,15 +387,16 @@
   }
   function recCard(it, i) {
     const bad = !!it.bad;
-    const a = el('a', { class: 'rec' + (bad ? ' is-x' : '') + (it.level ? ' lv-' + it.level : ''), href: '#', 'aria-label': it.title });
+    const title = norm(it.title || '');
+    const by = norm(it.by || '');
+    const a = el('a', { class: 'rec' + (bad ? ' is-x' : '') + (it.level ? ' lv-' + it.level : ''), href: '#', 'aria-label': title });
     const th = el('span', { class: 'rec-th' }, thumbImg([it.thumb, it.fallback], i));
     if (it.dur) th.append(el('span', { class: 'rec-dur', text: it.dur }));
-    a.append(th, el('span', { class: 'rec-t', text: it.title }),
-      el('span', { class: 'rec-m', text: (it.by || '') + ' · ' + t('vodPlays', { n: _.fmtCount(it.plays || 0) }) }));
-    a.addEventListener('click', (e) => { e.preventDefault(); emit('ui:recs', { action: 'click', index: i, level: it.level || 0, corrupted: bad, title: it.title }); });
+    a.append(th, el('span', { class: 'rec-t', text: title }),
+      el('span', { class: 'rec-m', text: by + ' · ' + t('vodPlays', { n: _.fmtCount(it.plays || 0) }) }));
+    a.addEventListener('click', (e) => { e.preventDefault(); emit('ui:recs', { action: 'click', index: i, level: it.level || 0, corrupted: bad, title }); });
     return a;
   }
-  // data 模式：6 格，level 0 先占着，往上按 X_ORDER 顶掉 level 最低的
   function slotsFor(L) {
     const lv0 = recItems.filter((x) => !x.level);
     const N = Math.min(6, recItems.length);
@@ -428,7 +428,7 @@
       shown = recItems.map((it, i) => {
         if (!badSet.has(i)) return it;
         const x = XT[k % XT.length] || {};
-        const out = Object.assign({}, it, { bad: true, title: it.xtitle || x.t, by: it.xby || x.by, plays: Math.round((it.plays || 3000) * (7 + i * 3.3)), thumb: xs.length ? xs[k % xs.length] : 'img/eye/eye_open.jpg', fallback: it.thumb });
+        const out = Object.assign({}, it, { bad: true, title: norm(it.xtitle || x.t), by: norm(it.xby || x.by), plays: Math.round((it.plays || 3000) * (7 + i * 3.3)), thumb: xs.length ? xs[k % xs.length] : 'img/eye/eye_open.jpg', fallback: it.thumb });
         k++;
         return out;
       });
@@ -440,15 +440,11 @@
     recBox.append(el('div', { class: 'sec-head' }, el('h2', { class: 'sec-title', id: 'h-recs', text: t('recsTitle') })), row);
     recBox.hidden = false;
   }
-  // §6.3 #6：第二段起，推荐里有一格的封面是此刻的直播间（实时截一帧，卡片每次滚进屏幕重画）。标题像随便哪个自习直播；
-  // 导演放行的那一次，画面里的她抬着头看着你。点进去是站内的 404
   const liveRecOn = () => !!(WW.director && WW.director.st && (WW.director.st.stage || 1) >= 2 && !WW.director.st.ended);
   let liveIo = null;
   function liveDraw(cv) {
-    const S = WW.stage; if (!S) return;
+    const S = WW.stage; if (!S || !S.snapshot) return;
     const c = cv.getContext('2d');
-    // compose() 在舞台的渲染之外调用时她那一层是空的（WebGL 画布不保留），所以一律用 snapshot（它先渲染一帧再拼）
-    if (!S.snapshot) return;
     const A = WW.director && WW.director.aware;
     const stare = !!(A && A.may(6));
     let url = null;
@@ -474,7 +470,7 @@
     set(items) {
       recTouched = true;
       if (items === null) { recItems = []; recData = false; }
-      else if (items && items.length) { recItems = items.slice(0, 12); recData = items.some((x) => x && x.level != null); }
+      else if (items && items.length) { recItems = items.slice(0, 12).map((x) => norm(x)); recData = recItems.some((x) => x && x.level != null); }
       else { recItems = (t('recsPh') || []).slice(0, 6); recData = false; }
       renderRecs();
       emit('ui:recs', { action: 'set', n: recItems.length });
@@ -490,19 +486,15 @@
       try {
         const r = await fetch(_.asset('data/recs.json'), { cache: 'no-cache' });
         if (r.ok) { const j = await r.json(); const items = Array.isArray(j) ? j : j.items; if (items && items.length) { if (!recTouched) ui.recs.set(items); recTouched = false; return true; } }
-      } catch (e) { /* 没有就用占位 */ }
+      } catch (e) { /* ignore */ }
       if (!recTouched) ui.recs.set();
       recTouched = false;
       return false;
     },
   };
-  // 开页就有（level 0 是正常的自习推荐），主控之后只调 corrupt(level)
   ui.recs.load();
 
-  // ================================================================ 第1000天纪念图（侧栏置顶 + 关于页）
-  // anniv.set({src, ghostSrc})：换图。默认先找美术的 img/mascot/anniv.jpg / anniv_ghost.jpg，没有就用占位图
-  // （占位的鬼影版从 anniv-ph-x.svg 算，那张多一个人，只在鬼影版里有）。
-  // anniv.card() → 一张新卡（关于页用）；anniv.ghostAuto(opts) = fx.ghostAuto('.anniv-pic', opts)，S3 起主控调。
+  // ================================================================ 第1000天纪念图
   const AN = { src: null, ghostSrc: null, ghostFrom: null, ready: null };
   const anPics = () => doc.querySelectorAll('.anniv-pic');
   function anApply(img) {
@@ -538,13 +530,10 @@
   if (anSide) { const card = annivCard(); anSide.prepend(card); if (adBox.parentElement === anSide) card.after(adBox); }
   AN.ready = ui.anniv.set();
 
-  // ================================================================ 闪动（§8.5）用在哪：S3 起偶尔自己闪
-  // 吉祥物、推荐栏里坏掉的缩略图、切片封面。纪念图由主控在 S3 调 ui.anniv.ghostAuto()；结束页那行「未登录用户」在 live.js 里。
   let fxAutos = [];
   let warmed = false;
   function fxStage() {
     const st = +de.dataset.stage || 0;
-    // 第二段起先把惊吓静帧（jpg）和破框抠图下好（约 3MB），第一次闪的时候就不会晚
     if (st >= 2 && !warmed && ui.scare && ui.cutout) { warmed = true; const go = () => { ui.scare.preload(); ui.cutout.preload(); }; (root.requestIdleCallback || setTimeout)(go, { timeout: 4000 }); }
     const want = (st >= 3 || de.classList.contains('story-ended')) && ui.fx;
     if (want && !fxAutos.length) {
@@ -559,19 +548,13 @@
   _.on('story:ended', () => setTimeout(fxStage, 0));
   setTimeout(fxStage, 0);
 
-  // ================================================================ 跳脸（DDLC 那种：还是她，只是不对了）
-  // scare.flash(src?, {ms:150, shake, tears:false}) → Promise：整屏一张图盖住一切，ms 后撤。减少闪烁时不抖，只用 40% 不透明度显示同样的时间。
-  // scare.preload([src…])：先加载，免得第一次闪出来是空的
+  // ================================================================ 跳脸
   const scareEl = el('div', { class: 'scare', hidden: true, 'aria-hidden': 'true' }, el('img', { alt: '' }));
   doc.body.append(scareEl);
   function loadImg(src) {
     if (!imgCache.has(src)) imgCache.set(src, new Promise((res) => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(true); im.onerror = () => res(false); im.src = src; }));
     return imgCache.get(src);
   }
-  // src 可以是地址，也可以只写静帧的名字：'real'（真眼睛）| 'tilt'（歪头）| 'smile' | 'void' → img/scare/<名字>.jpg。
-  // 不给 src：real 和 tilt 轮着来。默认不加眼泪（plan §7）；{tears:true} 时先找 <名字>_tears，没有就用不带眼泪的那张。
-  // 名字 → img/scare/<名字>.jpg（png 有 2MB，第一次闪会晚半秒多；美术在每张 png 旁边放了 jpg）。完整路径原样用。
-  // 全黑眼睛（void，还有同样是黑眼睛的 smile）玩家觉得好笑：只在 WW.safeMode 里用；别的时候换成真眼睛那张（路径也换）。
   const scareUrl = (src) => (/^(https?:|data:|\/)/.test(src) ? src : _.asset(/[./]/.test(src) ? src : 'img/scare/' + src + '.jpg'));
   const BLACK_EYES = /^(.*?\/?)(?:void|smile)((?:_tears)?)((?:_sq)?)(?:\.(?:png|jpe?g))?$/;
   function scareName(src) {
@@ -585,9 +568,8 @@
   const SCARE_SET = ['real', 'tilt', 'real_tears', 'tilt_tears', './img/scare/eye_bleed_bw.jpg'];
   function warm(url) { return loadImg(url).then((ok) => { if (ok) { const im = new Image(); im.src = url; if (im.decode) im.decode().catch(() => {}); } return ok; }); }
   ui.scare = {
-    // preload() 不带参数：把常用的几张（含眼泪版和 eye_bleed_bw）先下好、先解码
     preload(list) {
-      const sq = (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05;   // 手机竖着用 _sq（见 flash）
+      const sq = (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05;
       for (const x of (list == null ? (WW.safeMode ? ['void', 'void_tears'] : SCARE_SET) : [].concat(list))) if (x) {
         const u = scareUrl(scareName(x));
         warm(sq && /\/img\/scare\/(?:real|tilt|smile|void)(?:_tears)?\.jpg$/.test(u) ? u.replace(/\.jpg$/, '_sq.jpg') : u);
@@ -599,7 +581,6 @@
       src = scareName(src);
       let url = scareUrl(src);
       if (o.tears && !/[./]/.test(src)) { const tu = scareUrl(src + '_tears'); if (await loadImg(tu)) url = tu; }
-      // 窄屏（手机竖着）：16:10 的图按 cover 裁中间一条会把两只眼睛的外眼角切掉 → 有 _sq 的换 _sq，并且整张放进去（上下留黑）
       const narrow = (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05;
       if (narrow && typeof url === 'string' && /\/img\/scare\/[^/]+\.(?:jpe?g|png)(\?.*)?$/.test(url) && !/_sq\.(?:jpe?g|png)/.test(url)) {
         const su = url.replace(/\.(jpe?g|png)(\?.*)?$/, '_sq.$1$2'); if (await loadImg(su)) url = su;
@@ -607,14 +588,13 @@
       const fit = narrow ? 'contain' : 'cover';
       const ms = o.ms != null ? o.ms : 150;
       const safe = !!WW.safeMode;
-      // 有 WW.fx 就交给它：同一层、同一帧的黑和声音、硬切回来（还在用 flash 的旧调用也一样）
       if (WW.fx && WW.fx.hit && !o.legacy) {
         emit('ui:scare', { src, ms, safe, via: 'fx' });
         const h = WW.fx.hit({ image: url, imageFit: fit, ms, motion: o.shake ? 'shake' : null, after: 'snap', sound: o.sound, lead: o.lead });
         return h.done.then(() => undefined);
       }
       const img = scareEl.firstChild;
-      if (!(await loadImg(url))) { emit('ui:scare', { src, missing: true }); return; } // 图还没到就不闪（不闪一个空的黑屏）
+      if (!(await loadImg(url))) { emit('ui:scare', { src, missing: true }); return; }
       img.src = url; img.style.objectFit = fit;
       scareEl.className = 'scare' + (safe ? ' is-safe' : '') + (o.shake && !safe ? ' is-shake' : '');
       scareEl.hidden = false;
@@ -623,13 +603,7 @@
     },
   };
 
-  // ================================================================ 破框抠图（img/scare/cutouts.json；WebGL 破框的 PNG 版）
-  // cutout.show(name, target='#player', {edge, at=.5, ms=2400, void, size}) → Promise（收回去以后 resolve；图没到 → false）
-  //   peek_top：从元素上沿后面探头（图的下沿贴着元素上沿，从沿后面升上来）；at = 横向位置 0–1
-  //   peek_side：从元素左/右边探出来（edge:'right' 往右探，'left' 镜像往左探）；at = 纵向位置 0–1
-  //   hand_edge：手扒在元素上沿（edge_y 那条线贴着上沿）；at = 横向位置
-  //   void:true 用 _void 版（眼睛全黑）——只在 WW.safeMode 里，别的时候都用普通版（全黑眼睛玩家觉得好笑）。size：探头/手的宽度，peek_side 是高度（px）
-  // cutout.hide()：马上收掉。cutout.preload()
+  // ================================================================ 破框抠图
   const cutMetaP = fetch(_.asset('img/scare/cutouts.json')).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   let cutCur = null;
   const cutUrl = (k) => _.asset('img/scare/' + k + '.png');
@@ -638,7 +612,7 @@
     async show(name = 'peek_side', target = '#player', o = {}) {
       emit('ui:stimulus', { kind: 'cutout' });
       const meta = await cutMetaP;
-      const key = o.void && WW.safeMode && meta[name + '_void'] ? name + '_void' : name; // 全黑眼睛版只在 safeMode 用
+      const key = o.void && WW.safeMode && meta[name + '_void'] ? name + '_void' : name;
       const m = meta[key];
       const tg = typeof target === 'string' ? doc.querySelector(target) : target;
       if (!m || !tg || !(await loadImg(cutUrl(key)))) { emit('ui:cutout', { name, missing: true }); return false; }
@@ -653,17 +627,17 @@
       else { w = o.size || Math.max(64, r.width * 0.11); h = w * ih / iw; L = r.left + r.width * at - w / 2; T = r.top - h * (m.edge_y != null ? m.edge_y : 0.376); }
       const safe = !!WW.safeMode;
       const img = el('img', { src: cutUrl(key), alt: '' });
-      const box = el('div', { class: 'cutout cut-' + kind.replace('_', '-') + ' is-' + edge + (safe ? ' is-safe' : ''), 'aria-hidden': 'true',
+      const box2 = el('div', { class: 'cutout cut-' + kind.replace('_', '-') + ' is-' + edge + (safe ? ' is-safe' : ''), 'aria-hidden': 'true',
         style: { left: (L + sx) + 'px', top: (T + sy) + 'px', width: w + 'px', height: h + 'px' } }, el('span', {}, img));
-      doc.body.append(box);
+      doc.body.append(box2);
       const ms = o.ms != null ? o.ms : 2400;
       emit('ui:cutout', { name: key, ms, edge, safe });
       return new Promise((res) => {
-        const cur = cutCur = { box, res, t: 0 };
-        requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('is-in')));
+        const cur = cutCur = { box: box2, res, t: 0 };
+        requestAnimationFrame(() => requestAnimationFrame(() => box2.classList.add('is-in')));
         cur.t = setTimeout(() => {
-          box.classList.remove('is-in');
-          cur.t = setTimeout(() => { box.remove(); if (cutCur === cur) cutCur = null; res(true); }, safe ? 700 : 360);
+          box2.classList.remove('is-in');
+          cur.t = setTimeout(() => { box2.remove(); if (cutCur === cur) cutCur = null; res(true); }, safe ? 700 : 360);
         }, ms + (safe ? 700 : 420));
       });
     },
@@ -671,7 +645,6 @@
   };
 
   // ---------------------------------------------------------------- 头像、表情、粉丝作品的「坏掉的」版本
-  // 有 xxx_x.svg / xxx_x.png / xxx_x.jpg 就换成它；没有就用滤镜（对比度、色相、一点点模糊）顶上。
   const xCache = new Map();
   const UI_X_AVATARS = new Set(['av-cat', 'av-chair', 'av-cocoa', 'av-default', 'av-lamp', 'av-star', 'av-umbrella', 'av-xiaoman', 'av-yehang', 'av-zaima', 'av-zhishi']);
   function xVariant(url) {
@@ -718,30 +691,29 @@
     return list.length;
   }
   const avatarUrlsOf = (user) => {
+    user = norm(user);
     const u = new Set([_.avatarUrl(null, user)]);
-    if (user === t('host')) { u.add(_.asset('img/ui/av-her.svg')); u.add(_.asset('img/ui/av-her-eye.svg')); }
+    if (user === t('host') || user === '雾雾') { u.add(_.asset('img/ui/av-her.svg')); u.add(_.asset('img/ui/av-her-eye.svg')); }
     for (const m of (ui.members && ui.members.list ? ui.members.list() : [])) if (m.name === user && m.avatar) u.add(_.avatarUrl(m.avatar, user));
     return u;
   };
-  // chat.corruptAvatar(user, ms=2000)：这个人在页面上所有地方的头像（弹幕、名单、会员、信息栏）一起换
   if (ui.chat) {
     ui.chat.corruptAvatar = function (user, ms = 2000) {
+      user = norm(user);
       const me = (WW.director && WW.director.st && WW.director.st.name) || (ui.chat.self && ui.chat.self().name) || '';
-      if (me && user === me) return 0; // 玩家自己的头像永远不换：吓的是你，不是替换你
+      if (me && user === me) return 0;
       const urls = avatarUrlsOf(user);
       const mine = (im) => im.closest('.msg.is-self, .ci-me, .dlg-nick') || (me && im.closest('[data-name], [data-user]') && (im.closest('[data-name], [data-user]').dataset.name || im.closest('[data-name], [data-user]').dataset.user) === me);
       const imgs = [...doc.querySelectorAll('img')].filter((im) => (urls.has(im.getAttribute('src')) || urls.has(im.src)) && !mine(im));
       emit('ui:corrupt', { what: 'avatar', user, ms });
       return corruptImgs(imgs, ms, 'av-corrupt');
     };
-    // chat.corruptEmotes(ms=2000)：看得见的表情 foo.png → foo_x.png
     ui.chat.corruptEmotes = function (ms = 2000) {
       const imgs = [...doc.querySelectorAll('img')].filter((im) => /\/img\/emotes\/[^/]+\.png/.test(im.src) && !/_x\.png/.test(im.src));
       emit('ui:corrupt', { what: 'emotes', ms });
       return corruptImgs(imgs, ms, 'emo-corrupt');
     };
   }
-  // fanart.corrupt(on)：开着的时候，鼠标停在一张粉丝作品上，显示它的 _x.jpg（有的话）
   let faOn = false;
   if (ui.fanart) ui.fanart.corrupt = (on) => { faOn = !!on; emit('ui:corrupt', { what: 'fanart', on: faOn }); return faOn; };
   doc.addEventListener('mouseover', async (e) => {
@@ -757,24 +729,20 @@
     (im.closest('.fa') || im).addEventListener('mouseleave', back, { once: true });
   });
 
-  // ================================================================ 青少年模式弹窗（每个 app 进门都有的那个）
-  // sys.youth() → Promise<'youth'|'ok'|'close'>：[进入青少年模式 ›] [我知道了]。点「进入」只提示一句「青少年模式已开启」，别的什么都不变。
-  // sys.youth({tablemate:true}) → Promise<'ok'|'close'>：一模一样的弹窗，「同桌模式」，两个按钮都是「我知道了」。
+  // ================================================================ 青少年模式 / 同桌模式弹窗
   sys.youth = function (o = {}) {
-    if (_.gameBusy && _.gameBusy()) return _.afterGame().then(() => sys.youth(o));   // 小游戏开着：等它完了再弹
+    if (_.gameBusy && _.gameBusy()) return _.afterGame().then(() => sys.youth(o));
     const mate = !!o.tablemate;
     const dlg = el('div', { class: 'dlg-youth' + (mate ? ' is-mate' : ''), 'aria-labelledby': 'yt-h' });
     const art = el('div', { class: 'yt-art', 'aria-hidden': 'true' });
     if (ui.mascot) art.append(ui.mascot.el(150)); else art.innerHTML = YOUTH_ART;
-    const h = el('h2', { id: 'yt-h', text: o.title || t(mate ? 'mateTitle' : 'youthTitle') });
-    const p = el('p', { class: 'yt-t', text: o.text || t(mate ? 'mateText' : 'youthText') });
-    // 同桌模式：两个一模一样、一样大的「我知道了」并排——没得选，而且是故意让你看出来没得选
+    const h = el('h2', { id: 'yt-h', text: norm(o.title || t(mate ? 'mateTitle' : 'youthTitle')) });
+    const p = el('p', { class: 'yt-t', text: norm(o.text || t(mate ? 'mateText' : 'youthText')) });
     const enter = mate ? el('button', { class: 'btn btn-primary yt-ok yt-same', type: 'button', text: t('youthOk') })
       : el('button', { class: 'yt-link', type: 'button', html: esc(t('youthEnter')) + icon('chev-r') });
     const ok = el('button', { class: 'btn btn-primary yt-ok' + (mate ? ' yt-same' : ''), type: 'button', text: t('youthOk') });
-    // 同桌模式的说明：「同桌之间可以看到彼此的屏幕」；「共享屏幕」灰着（由同桌发起，高潮里她会发起）
     const feat = mate ? el('div', { class: 'yt-feat' },
-      el('div', { class: 'yt-feat-row', html: icon('eye') + `<span>${esc(t('mateScreen')).replace('，', '，<br>')}</span>` }), // 逗号后换行，不留一个字孤零零在第二行
+      el('div', { class: 'yt-feat-row', html: icon('eye') + `<span>${esc(t('mateScreen')).replace('，', '，<br>')}</span>` }),
       el('label', { class: 'yt-feat-opt', 'aria-disabled': 'true', title: t('mateShareOff') }, el('span', { html: icon('webfull') }), el('span', { text: t('mateShare') }), el('small', { text: t('mateShareOff') }), el('input', { type: 'checkbox', disabled: true }), el('span', { class: 'sw' }))) : null;
     if (mate) dlg.append(art, h, p, feat, el('div', { class: 'yt-pair' }, enter, ok));
     else dlg.append(art, h, p, enter, ok);
@@ -794,12 +762,9 @@
     emit('ui:youth', { tablemate: mate, action: 'show' });
     return pr;
   };
-  const YOUTH_ART = '<svg viewBox="0 0 120 96" width="120" height="96"><circle cx="60" cy="50" r="40" fill="#e9f0f6"/><path d="M60 20l26 9v19c0 17-11 28-26 33-15-5-26-16-26-33V29z" fill="#fff" stroke="#3c6e91" stroke-width="3" stroke-linejoin="round"/><path d="M60 64V44" stroke="#3d9a6a" stroke-width="3" stroke-linecap="round"/><path d="M60 50c-1-7-6-11-13-11 0 7 5 12 13 11zM60 46c1-7 6-11 13-11 0 7-5 12-13 11z" fill="#3d9a6a"/></svg>';
+  const YOUTH_ART = '<svg viewBox="0 0 120 96" width="120" height="96"><circle cx="60" cy="50" r="40" fill="#f4e8ec"/><path d="M60 20l26 9v19c0 17-11 28-26 33-15-5-26-16-26-33V29z" fill="#fff" stroke="#955b6d" stroke-width="3" stroke-linejoin="round"/><path d="M60 64V44" stroke="#5c914b" stroke-width="3" stroke-linecap="round"/><path d="M60 50c-1-7-6-11-13-11 0 7 5 12 13 11zM60 46c1-7 6-11 13-11 0 7-5 12-13 11z" fill="#5c914b"/></svg>';
 
-  // ================================================================ 浏览器通知：入口的小提示（不是一步引导）
-  // notifyState() → 'granted'|'denied'|'default'|'unsupported'
-  // notify.request()：一定要在点击里调。允许了就发一条「通知已打开」。→ Promise<state>
-  // notify.help()：「在哪打开通知」的小教程。notify.tip()：给入口那扇门用的一行（🔔 建议打开浏览器通知，体验更完整 [打开] [在哪打开？]）
+  // ================================================================ 浏览器通知
   const N = root.Notification;
   ui.notifyState = () => (!N || root.isSecureContext === false ? 'unsupported' : N.permission);
   const notify = (ui.notify = {});
@@ -810,7 +775,6 @@
     if (st0 !== 'default') { paintTips(); return Promise.resolve(st0); }
     let p;
     try { p = N.requestPermission(); } catch (e) { p = null; }
-    // 老 Safari 只认回调写法
     if (!p || typeof p.then !== 'function') p = new Promise((r) => { try { N.requestPermission(r); } catch (e) { r(N.permission); } });
     return p.then((res) => {
       const stN = res || ui.notifyState();
@@ -818,7 +782,7 @@
         try {
           const n = new N(t('notifyTestTitle'), { body: t('notifyTestBody'), icon: _.asset('img/ui/favicon.svg'), tag: 'ww-notify-test', silent: true });
           n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };
-        } catch (e) { /* 安卓 Chrome 只能用 service worker 发；权限已经拿到就算成功 */ }
+        } catch (e) { /* ignore */ }
       }
       paintTips();
       emit('ui:notify', { state: stN });
@@ -854,7 +818,7 @@
       row.dataset.state = stN;
       row.append(el('span', { class: 'nt-ic', html: icon(stN === 'granted' ? 'bell-on' : 'bell') }));
       if (stN === 'granted') { row.append(el('span', { class: 'nt-t', html: esc(t('ntOn')) + icon('check') })); return; }
-      if (stN === 'unsupported') { row.append(el('span', { class: 'nt-t', text: t('ntInpage') })); return; } // 收不到浏览器通知：提醒在页面里，不教人去设置里打开
+      if (stN === 'unsupported') { row.append(el('span', { class: 'nt-t', text: t('ntInpage') })); return; }
       if (stN === 'denied') {
         row.append(el('span', { class: 'nt-t', text: t('ntBlocked') }));
       } else {
@@ -871,15 +835,10 @@
     tips.add(paint);
     return row;
   };
-  // 在别的标签页里改了权限，回来时刷新那一行
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) paintTips(); });
   try { if (navigator.permissions) navigator.permissions.query({ name: 'notifications' }).then((ps) => { ps.onchange = paintTips; }, () => {}); } catch (e) { /* ignore */ }
 
-  // ================================================================ 页面里的通知（http 下浏览器通知用不了，平台自己在页面里提醒）
-  // inpageNotify({from, avatar, text, kind:'mention'|'dm'|'system', at, ms=6000, onClick}) → {close()}
-  //   电脑：弹幕区顶上滑进来（弹幕区不在屏幕上就右上角），不压视频里她的脸；手机：输入框上面一条细横幅。
-  //   约 6 秒自己收起，轻轻「叮」一声；点它 → onClick（@ 消息就是滚到那一行闪一下）。
-  //   标签页在后台时先排队，回来再弹；at 已经过去一会儿了就写「2分钟前」。同一时间只留一条，后来的顶掉前面的（写「还有N条」）。
+  // ================================================================ 页面里的通知
   const ipnQueue = [];
   let ipnCur = null, lastPingAt = 0;
   const relTime = (at) => {
@@ -888,55 +847,55 @@
     const m = Math.floor(d / 60000);
     return m < 60 ? t('relMin', { n: m }) : t('relHour', { n: Math.floor(m / 60) });
   };
-  function ipnPlace(box) {
+  function ipnPlace(box3) {
     const phone = root.matchMedia('(max-width: 760px)').matches;
-    box.classList.toggle('is-phone', phone);
-    box.style.left = box.style.right = box.style.top = box.style.bottom = box.style.width = '';
-    // 小窗开着（在别的页面）：贴着小窗。电脑上在小窗左边、底边对齐；手机上在小窗上面（字幕再往上让一让）
+    box3.classList.toggle('is-phone', phone);
+    box3.style.left = box3.style.right = box3.style.top = box3.style.bottom = box3.style.width = '';
     const dock = ui.mini && ui.mini.rect ? ui.mini.rect() : null;
     if (dock) {
       if (!phone && dock.left > 340) {
-        box.style.width = '300px';
-        box.style.left = Math.round(dock.left - 312) + 'px';
-        box.style.bottom = Math.round(innerHeight - dock.bottom) + 'px';
+        box3.style.width = '300px';
+        box3.style.left = Math.round(dock.left - 312) + 'px';
+        box3.style.bottom = Math.round(innerHeight - dock.bottom) + 'px';
       } else {
         const cap = doc.querySelector('#mini-dock .mini-cap:not([hidden])');
         const lift = cap ? cap.getBoundingClientRect().height + 6 : 0;
-        box.style.left = '10px'; box.style.right = '10px';
-        box.style.bottom = Math.round(innerHeight - dock.top + 8 + lift) + 'px';
+        box3.style.left = '10px'; box3.style.right = '10px';
+        box3.style.bottom = Math.round(innerHeight - dock.top + 8 + lift) + 'px';
       }
       return;
     }
     if (phone) {
-      // 播放器下边（吸在顶上）：不压她、不压便利贴，也不压底下的输入框、快捷回复和礼物那一排
-      box.classList.add('is-top');
-      box.style.top = _.phoneTop() + 'px';
-      box.style.left = '10px'; box.style.right = '10px';
+      box3.classList.add('is-top');
+      box3.style.top = _.phoneTop() + 'px';
+      box3.style.left = '10px'; box3.style.right = '10px';
       return;
     }
     const c = doc.getElementById('chat');
     const r = c && c.offsetParent ? c.getBoundingClientRect() : null;
     if (r && r.width > 200 && r.top < innerHeight - 160 && r.bottom > 160) {
-      box.style.left = Math.round(r.left + 10) + 'px';
-      box.style.width = Math.round(r.width - 20) + 'px';
-      box.style.top = Math.round(Math.max(12, r.top + 48)) + 'px';
-    } else { box.style.right = '20px'; box.style.top = '72px'; box.style.width = '320px'; }
+      box3.style.left = Math.round(r.left + 10) + 'px';
+      box3.style.width = Math.round(r.width - 20) + 'px';
+      box3.style.top = Math.round(Math.max(12, r.top + 48)) + 'px';
+    } else { box3.style.right = '20px'; box3.style.top = '72px'; box3.style.width = '320px'; }
   }
   function ipnShow(o, more) {
     if (ipnCur) ipnCur.close(true);
     const kind = ['mention', 'dm', 'system'].includes(o.kind) ? o.kind : 'system';
-    const box = el('div', { class: 'ipn ipn-' + kind, role: 'status', 'aria-live': 'polite' });
-    const head = el('div', { class: 'ipn-h' }, el('b', { text: o.from || '' }));
+    const from = norm(o.from || '');
+    const text = norm(o.text || '');
+    const box3 = el('div', { class: 'ipn ipn-' + kind, role: 'status', 'aria-live': 'polite' });
+    const head = el('div', { class: 'ipn-h' }, el('b', { text: from }));
     if (kind === 'mention') head.append(el('span', { text: t('ipnAt') }));
     else if (kind === 'dm') head.append(el('span', { text: t('ipnDm') }));
     const rel = o.at ? relTime(o.at) : '';
     if (rel || more) head.append(el('small', { text: [rel, more ? t('ipnMore', { n: more }) : ''].filter(Boolean).join(' · ') }));
     const x = el('button', { class: 'ipn-x', type: 'button', 'aria-label': t('ipnClose'), title: t('ipnClose'), html: icon('close') });
-    box.append(el('img', { class: 'ipn-av', src: _.avatarUrl(o.avatar || null, o.from || ''), alt: '' }),
-      el('div', { class: 'ipn-b' }, head, el('div', { class: 'ipn-t', text: o.text || '' })), x);
-    doc.body.append(box);
-    ipnPlace(box);
-    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('is-in')));
+    box3.append(el('img', { class: 'ipn-av', src: _.avatarUrl(o.avatar || null, from), alt: '' }),
+      el('div', { class: 'ipn-b' }, head, el('div', { class: 'ipn-t', text })), x);
+    doc.body.append(box3);
+    ipnPlace(box3);
+    requestAnimationFrame(() => requestAnimationFrame(() => box3.classList.add('is-in')));
     const ms = o.ms != null ? o.ms : 6000;
     let timer = setTimeout(() => cur.close(), ms);
     const cur = ipnCur = {
@@ -944,19 +903,19 @@
         if (cur.done) return; cur.done = true;
         clearTimeout(timer); if (ipnCur === cur) ipnCur = null;
         root.removeEventListener('resize', re); root.removeEventListener('scroll', re, true);
-        if (now) { box.remove(); return; }
-        box.classList.remove('is-in'); setTimeout(() => box.remove(), 260);
+        if (now) { box3.remove(); return; }
+        box3.classList.remove('is-in'); setTimeout(() => box3.remove(), 260);
       },
     };
-    const re = () => ipnPlace(box);
+    const re = () => ipnPlace(box3);
     root.addEventListener('resize', re); root.addEventListener('scroll', re, { passive: true, capture: true });
-    box.addEventListener('mouseenter', () => clearTimeout(timer));
-    box.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(() => cur.close(), 2500); });
+    box3.addEventListener('mouseenter', () => clearTimeout(timer));
+    box3.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(() => cur.close(), 2500); });
     x.addEventListener('click', (e) => { e.stopPropagation(); cur.close(); });
-    box.addEventListener('click', () => { cur.close(); try { if (typeof o.onClick === 'function') o.onClick(); } catch (e) { console.warn('[ui] inpageNotify onClick', e); } });
+    box3.addEventListener('click', () => { cur.close(); try { if (typeof o.onClick === 'function') o.onClick(); } catch (e) { console.warn('[ui] inpageNotify onClick', e); } });
     const now = performance.now();
-    if (now - lastPingAt > 4000) { lastPingAt = now; try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('ping', { gain: -6 }); } catch (e) { /* 没声音也照样提醒 */ } }
-    emit('ui:inpageNotify', { kind, from: o.from || '', text: o.text || '' });
+    if (now - lastPingAt > 4000) { lastPingAt = now; try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('ping', { gain: -6 }); } catch (e) { /* ignore */ } }
+    emit('ui:inpageNotify', { kind, from, text });
     return cur;
   }
   ui.inpageNotify = function (o = {}) {
@@ -969,7 +928,6 @@
     const h = ipnShow(o, +o.more || 0);
     return { close: () => h.close() };
   };
-  // 回来时：排着的里面最新的一条弹出来，其余的算进「还有N条」
   doc.addEventListener('visibilitychange', () => {
     if (doc.hidden) return;
     const live = ipnQueue.splice(0).filter((q) => !q.dead);
@@ -977,29 +935,28 @@
     setTimeout(() => { const last = live[live.length - 1]; ipnShow(last.o, live.length - 1 + live.reduce((n, q) => n + (+q.o.more || 0), 0)); }, 700);
   });
 
-  // ================================================================ 推荐直播间弹窗（赤い部屋）
-  // popup.redroom(n) → Promise<'like'|'close'>；发 ui:redroom {n, action}
+  // ================================================================ 推荐直播间弹窗
   const popup = (ui.popup = {});
   let rr = null;
   popup.redroom = function (n = 1, o = {}) {
     emit('ui:stimulus', { kind: 'redroom' });
     if (rr) rr.done('replaced');
     n = Math.max(1, Math.min(3, +n || 1));
-    const box = el('div', { class: 'rr rr-' + n, role: 'dialog', 'aria-label': t('rrHead') });
+    const box3 = el('div', { class: 'rr rr-' + n, role: 'dialog', 'aria-label': t('rrHead') });
     const head = el('div', { class: 'rr-h' }, ui.mascot ? ui.mascot.el(30) : null, el('span', { text: t('rrHead') }));
     const x = el('button', { class: 'rr-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
     head.append(x);
     const thumb = el('div', { class: 'rr-th' + (n === 3 ? ' is-dark' : '') });
     if (n < 3) thumb.style.backgroundImage = `url("${_.asset(isDay() ? 'img/room/room_day.jpg' : 'img/room/room_night.jpg')}")`;
     thumb.append(el('span', { class: 'rr-live', text: 'LIVE' }));
-    const q = el('p', { class: 'rr-q' }, el('span', { text: o.text || (n === 3 ? t('rrQ3') : t('rrQ')) }));
-    box.append(head, thumb, q);
+    const q = el('p', { class: 'rr-q' }, el('span', { text: norm(o.text || (n === 3 ? t('rrQ3') : t('rrQ'))) }));
+    box3.append(head, thumb, q);
     let resolve;
     const p = new Promise((r) => { resolve = r; });
     const cur = rr = {
       done(action) {
         if (rr !== cur) return;
-        rr = null; box.remove();
+        rr = null; box3.remove();
         if (action !== 'replaced') emit('ui:redroom', { n, action });
         resolve(action);
       },
@@ -1009,19 +966,16 @@
       const no = el('button', { class: 'btn', type: 'button', text: o.no || t('rrClose') });
       like.addEventListener('click', () => cur.done('like'));
       no.addEventListener('click', () => cur.done('close'));
-      box.append(el('div', { class: 'rr-a' }, no, like));
+      box3.append(el('div', { class: 'rr-a' }, no, like));
     }
     x.addEventListener('click', () => cur.done('close'));
-    doc.body.append(box);
+    doc.body.append(box3);
     emit('ui:redroom', { n, action: 'show' });
     return p;
   };
   popup.redroom.close = () => { if (rr) rr.done('close'); };
 
   // ================================================================ 第二个鼠标
-  // 画出来的系统箭头（Windows 白箭头黑边 / Mac 黑箭头白边），pointer-events:none。
-  // show(x?, y?, {vanishOnMove}) 不给坐标就从直播画面中间出来；moveTo(el|{x,y}|[x,y], ms) / hover(el, ms) / click(el) 都返回 Promise。
-  // 你一动真鼠标它就没了（vanishOnMove 默认 true；关注那一下传 false）。触屏上不画箭头：click(el) 变成一个点按的涟漪，另有 tap(x, y)。
   const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
   const ARROW = MAC
     ? '<svg viewBox="0 0 14 22" width="14" height="22"><path d="M1 1v16.2l3.9-3.7 2.6 6.1 2.4-1-2.6-6h5.4z" fill="#000" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>'
@@ -1075,14 +1029,13 @@
       if (!G.on) ghost.show();
       const run = ++G.run;
       const from = { x: G.x, y: G.y };
-      // 像人手：一条弯一点的线，先快后慢，最后轻轻修正一下
       const bend = (Math.random() - 0.5) * 0.35;
       const cx = (from.x + to.x) / 2 + (to.y - from.y) * bend, cy = (from.y + to.y) / 2 - (to.x - from.x) * bend;
       const t0 = performance.now();
       return new Promise((res) => {
         function step(now) {
           if (run !== G.run || !G.on) return res(false);
-          let k = Math.min(1, (now - t0) / Math.max(1, ms));
+          const k = Math.min(1, (now - t0) / Math.max(1, ms));
           const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
           const x = (1 - e) * (1 - e) * from.x + 2 * (1 - e) * e * cx + e * e * to.x;
           const y = (1 - e) * (1 - e) * from.y + 2 * (1 - e) * e * cy + e * e * to.y;
@@ -1135,7 +1088,7 @@
     isOn: () => G.on,
   });
 
-  // ================================================================ 夜间模式 / 专注模式：整页暗下来
+  // ================================================================ 夜间模式 / 黑屏 / 缩小页边眼睛
   ui.nightMode = function (on) {
     on = !!on;
     de.classList.toggle('night-mode', on);
@@ -1144,8 +1097,6 @@
   };
   ui.nightMode.isOn = () => de.classList.contains('night-mode');
 
-  // ================================================================ 黑屏
-  // blackout(true, {text, delay}) 纯黑盖住一切，鼠标也藏起来；delay 毫秒后很暗的字（#151515）慢慢出来；被移出直播间那句（或 tone:"system"）是看得清的系统提示。blackout(false) 立刻撤。
   const bo = el('div', { id: 'blackout', hidden: true, 'aria-hidden': 'true' }, el('p', { class: 'bo-t' }));
   doc.body.append(bo);
   let boT = 0;
@@ -1153,9 +1104,8 @@
     clearTimeout(boT);
     const tx = bo.querySelector('.bo-t');
     if (!on) { bo.hidden = true; de.classList.remove('is-blackout'); tx.classList.remove('is-on'); emit('ui:blackout', { on: false }); return; }
-    tx.textContent = o.text || '';
+    tx.textContent = norm(o.text || '');
     tx.classList.remove('is-on');
-    // 被移出直播间那句是平台的系统提示：看得清、冷冰冰（不是那种几乎看不见的暗字）。o.tone:'system' 也一样
     tx.classList.toggle('is-sys', o.tone === 'system' || /移出直播间/.test(o.text || ''));
     bo.hidden = false;
     de.classList.add('is-blackout');
@@ -1164,7 +1114,6 @@
   };
   ui.blackout.isOn = () => !bo.hidden;
 
-  // ================================================================ 缩小页面：页边上的眼睛（第三段起）
   const baseDpr = root.devicePixelRatio || 1;
   const eyes = el('div', { class: 'zoom-eyes', hidden: true, 'aria-hidden': 'true' });
   doc.body.append(eyes);
@@ -1208,7 +1157,6 @@
   root.addEventListener('resize', checkZoom);
   _.on('story:stage', checkZoom);
   _.on('story:ended', checkZoom);
-  // 高潮：页边的眼睛变多（只在缩小页面、眼睛已经出来时）
   _.on('story:climax', (e) => {
     if (!eyesOn || (e && e.phase === 'after')) return;
     const spots = [['l', 8], ['r', 12], ['l', 40], ['r', 48], ['l', 84], ['r', 88], ['l', 54], ['r', 6]];

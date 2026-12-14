@@ -648,6 +648,33 @@ async def mogents_bright_space_html(sid: str = Query(...)) -> HTMLResponse:
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/ledger")
+@router.get("/state")
+async def mogents_ledger_alias(sid: str = Query("default_session")) -> dict[str, Any]:
+    rec = _get_or_init_auth(sid)
+    view = _public_auth_view(rec)
+    t = view.get("taints") or {}
+    exited = list(view.get("exitedActors") or [])
+    omega_ok = bool(
+        t.get("qboxSolutionNotAsked", True)
+        and t.get("door1fFirstTry", True)
+        and int(t.get("nonTrueRoomsEntered", 0)) == 0
+        and len(exited) == 0
+    )
+    return {
+        "ok": True,
+        "sid": view.get("sid", sid),
+        "qbox_solution_not_asked": bool(t.get("qboxSolutionNotAsked", True)),
+        "door_1f_first_try": bool(t.get("door1fFirstTry", True)),
+        "non_true_rooms_entered": int(t.get("nonTrueRoomsEntered", 0)),
+        "saw_1f_inner_notice": bool(t.get("saw1fInnerNotice", False)),
+        "exited_actors": exited,
+        "door_pin_ranks": view.get("doorPinRanks", {}),
+        "true_room": view.get("trueRoom", "0411"),
+        "omega_eligible": omega_ok,
+    }
+
+
 @router.post("/forget")
 async def mogents_forget(req: ForgetReq) -> dict[str, Any]:
     removed = forget(req.sid or req.pid)

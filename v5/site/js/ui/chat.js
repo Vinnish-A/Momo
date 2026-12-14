@@ -1,5 +1,8 @@
-// 弹幕区：置顶、在线名单、消息列表（自动滚动、有新消息、往上翻历史、日期分隔）、正在输入、
-// 本地提示、输入框、表情、免费礼物、点赞。WW.ui.chat / WW.ui.viewers / WW.ui.likes。
+// 右侧 340px 互动栏：顶栏三段切换（公屏 / 私聊 / 亲密度榜）+ 在线观众按钮、
+// 公屏弹幕列表（置顶、醒目留言、自动滚动、历史回翻、拍一拍、@提及）、
+// 私聊工作区（27 / 芝士焗饭 / 小满 / 夜航 + 回放已故账号会话、截图附件灯箱、信号约定系统提示、100% 兼容 WW.ui.dm.show）、
+// 亲密度榜 1–9 名（4 个 24h 在线已故老账号 × 出事时间线 = 1F 密码，Act 5「救我」0.4–2.2s 错落熄灯）、
+// 以及五幕叙事态轻盈输入框（保留 WW.ui.chat.inputEl 原生节点 + 行内灰色幽灵补全 + Tab 键帽补全）。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -7,14 +10,19 @@
   const _ = ui._;
   const doc = root.document;
   const { el, esc, t, icon, emit } = _;
+  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
 
   const box = doc.getElementById('chat');
   const chat = (ui.chat = ui.chat || {});
   const viewers = (ui.viewers = ui.viewers || {});
+  if (!box) return;
 
   // ---------------------------------------------------------------- 名字颜色
-  const NAME_COLORS = { '夜航': '#3f8f8a', '芝士焗饭': '#d9822b', '小满': '#5f9a4c', '27': '#8a8a8a' };
-  const PALETTE = ['#7a6fb0', '#b0687a', '#4f86a8', '#a0794a', '#6b9a7c', '#b4705a', '#8a7a5a', '#5f7fa0'];
+  const NAME_COLORS = {
+    '夜航': '#3f8682', '芝士焗饭': '#c9792b', '小满': '#5c914b', '27': '#7d7478',
+    '在吗': '#8d8488', '原主播': '#7a7074', '橘子汽水': '#c87338', '阿柚': '#b38b2d', '小林': '#5c7fa8',
+  };
+  const PALETTE = ['#84689e', '#a86476', '#4f809e', '#9c754c', '#648f74', '#ac6b59', '#87755b', '#5d7896'];
   _.nameColor = function (name, c) {
     if (c) return c;
     if (NAME_COLORS[name]) return NAME_COLORS[name];
@@ -24,16 +32,11 @@
 
   // ---------------------------------------------------------------- 自己（玩家）
   const self = { name: null, avatar: 'default', badge: null, tag: null, title: null, folded: false, mark: !!_.get('eyeMark', false) };
-  // setSelf({name, avatar, badge, tag, folded})：只改传进来的字段。badge 之后自己发的弹幕都带（比如送过热可可以后「雾里 Lv.1」）
-  //   tag：名字后面一个灰色小标签（导演：被移出过一次以后「被移出过」）；null/'' 去掉
-  //   folded：自己的弹幕折叠成「该用户多次被移出 消息已折叠」，原文小字灰色留在下面（自己还看得见自己说了什么）。只是样子，照常发出去
-  //   已经在列表里的自己那几行跟着一起改
-  //   title：图鉴（dex.js）收到 75% 以后的称号「赤石英雄」，名字后面一个小牌子；只加在之后发的弹幕上（之前的不重画）
   chat.setSelf = function ({ name, avatar, badge, tag, title, folded } = {}) {
     if (title !== undefined) self.title = title ? String(title) : null;
     if (name != null) self.name = String(name);
     if (avatar != null) self.avatar = avatar || 'default';
-    if (badge !== undefined) self.badge = badge || null;
+    if (badge !== undefined) self.badge = badge ? norm(String(badge)) : null;
     let restyle = false;
     if (tag !== undefined && (tag || null) !== self.tag) { self.tag = tag ? String(tag) : null; restyle = true; }
     if (folded !== undefined && !!folded !== self.folded) { self.folded = !!folded; restyle = true; }
@@ -41,17 +44,16 @@
     if (typeof paintMe === 'function') paintMe();
   };
   chat.self = () => Object.assign({}, self);
-  // 说过话的人（@ 小名单、自己那行的 @ 高亮用）：名字 → {avatar, at}，新的在后
   const REGULARS = ['夜航', '芝士焗饭', '小满', '27'];
   const seenUsers = new Map();
   function noteUser(m) {
     if (!m || m.self || m.kind === 'self' || !m.user) return;
     if (['system', 'notice', 'recall', 'gift', 'join'].includes(m.kind)) return;
-    seenUsers.delete(m.user);
-    seenUsers.set(m.user, { avatar: m.avatar || null, at: Date.now(), anon: !!m.anon });
+    const u = norm(m.user);
+    seenUsers.delete(u);
+    seenUsers.set(u, { avatar: m.avatar || null, at: Date.now(), anon: !!m.anon });
     if (seenUsers.size > 80) seenUsers.delete(seenUsers.keys().next().value);
   }
-  // 干掉的暗红色印子（取名时撞上眼睛以后，从此一直在你的头像下沿）
   chat.setMark = function (on) {
     self.mark = !!on; _.set('eyeMark', self.mark);
     for (const av of _.$$('.msg.is-self .m-av')) {
@@ -67,19 +69,16 @@
     const e = EMO().find((x) => x.name === name);
     if (!e) return null;
     const src = _.asset('img/emotes/' + e.key + '.png');
-    // 表情图还没画好时，用一个小块代替
     return `<img class="emo" src="${src}" alt="[${esc(name)}]" title="${esc(name)}" onerror="this.outerHTML=WW.ui._.emoPh('${esc(name)}')">`;
   }
   _.emoPh = (name) => `<span class="emo-ph"><img src="${_.avatarUrl('her')}" alt="">${esc(name)}</span>`;
   _.richText = function (text, opts = {}) {
-    let s = esc(text);
+    let s = esc(norm(text));
     s = s.replace(/\[([^\[\]\s]{1,4})\]/g, (m, n) => emoteHtml(n) || m);
     const me = opts.selfName === undefined ? self.name : opts.selfName;
     const names = ['新来的'].concat(me && me.length ? [me] : []).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    // 「@新来的」只在带 @ 时算；你的名字带不带 @ 都标出来
     const re = new RegExp('[@＠](?:' + names.join('|') + ')' + (me && me.length ? '|' + names[names.length - 1] : ''), 'g');
     s = s.replace(re, (m) => `<mark class="mention">${m}</mark>`);
-    // 自己发的：@ 了聊天里的谁（雾雾、常驻、刚说过话的人）也标出来
     if (opts.atNames && opts.atNames.length) {
       const an = opts.atNames.filter((n) => n && n !== me).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       if (an.length) s = s.replace(new RegExp('(^|[^>])([@＠](?:' + an.join('|') + '))', 'g'), (m, pre, at) => pre + `<mark class="mention">${at}</mark>`);
@@ -87,8 +86,6 @@
     return s;
   };
 
-  // ---------------------------------------------------------------- @你
-  // 一条现场弹幕是不是在叫你：带「@你的名字」，或者「@新来的」（常驻在你取名前后都这么叫你），或者显式标了 mention / to
   const NO_AT = ['system', 'notice', 'recall', 'deleted', 'join', 'gift', 'self'];
   function mentionsMe(m) {
     if (!m || m.self || NO_AT.includes(m.kind)) return false;
@@ -99,15 +96,9 @@
     return !!(self.name && (tx.includes('@' + self.name) || tx.includes('＠' + self.name)));
   }
   chat.mentionsMe = mentionsMe;
-  // 通知里只放正文：开头那个「@新来的 」去掉
   const stripAt = (tx) => String(tx || '').replace(new RegExp('^\\s*[@＠](?:新来的' + (self.name ? '|' + self.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '') + ')[\\s，,：:]*'), '') || String(tx || '');
 
-  // ---------------------------------------------------------------- 一条消息
-  // msg = {user, text, kind, time, color, badge, avatar, self}
-  // kind: viewer | her | self | system | qbox | gift | recall | deleted | notice | photo | clip
-  //   photo: {user, src, caption?, time}  缩略图，点开看大图（发 chat:photo {src}）
-  //   clip:  {user, title, dur, cover, clipId}  切片分享卡，点开发 chat:clip {clipId}
-  //   fu:    {user, fwd?, self?}  转发符（js/yinqi.js）：她发的是整张；fwd 是「谁 转发了这条消息」+ 一张小的
+  // ---------------------------------------------------------------- 渲染单条公屏消息
   const FU_SVG = '<svg viewBox="0 0 46 60" aria-hidden="true"><g fill="none" stroke="#b5121a" stroke-linecap="round" stroke-linejoin="round">' +
     '<path d="M3 3.5h40v53H3z" stroke-width="1.5"/><path d="M5.6 6h34.8v48H5.6z" stroke-width=".5"/>' +
     '<path d="M17 10.5h12M23 9v5.5M18.5 14.5l4.5 2 4.5-2" stroke-width="1.3"/>' +
@@ -122,27 +113,28 @@
   _.renderMsg = function (m, opts = {}) {
     const kind = m.kind || (m.self ? 'self' : 'viewer');
     const row = el('div', { class: 'msg k-' + kind });
+    const rawUser = m.user ? norm(m.user) : '';
     if (kind === 'fu' && m.fwd) {
       row.classList.add('is-fwd');
-      const av = el('img', { src: _.avatarUrl(m.avatar || (m.self ? self.avatar : null), m.user || ''), alt: '' });
-      row.append(el('div', { class: 'm-body' }, el('span', { class: 'm-fwd' }, av, el('b', { text: m.self ? '你' : (m.user || '') }), el('span', { text: '转发了这条消息' })), fuCard(true)));
+      const av = el('img', { src: _.avatarUrl(m.avatar || (m.self ? self.avatar : null), rawUser), alt: '' });
+      row.append(el('div', { class: 'm-body' }, el('span', { class: 'm-fwd' }, av, el('b', { text: m.self ? '你' : rawUser }), el('span', { text: '转发了这条消息' })), fuCard(true)));
       return row;
     }
     if (kind === 'system' || kind === 'recall') {
-      const text = m.text != null && kind === 'system' ? m.text : kind === 'recall' ? (m.text || t('recall', { user: m.user || '' })) : '';
+      const text = m.text != null && kind === 'system' ? norm(m.text) : kind === 'recall' ? norm(m.text || t('recall', { user: rawUser })) : '';
       row.append(el('div', { class: 'm-body', text }));
       return row;
     }
     if (kind === 'notice') {
-      row.append(el('div', { class: 'm-body', html: icon('qmark') + `<span>${esc(m.text)}</span>` }));
+      row.append(el('div', { class: 'm-body', html: icon('qmark') + `<span>${esc(norm(m.text))}</span>` }));
       return row;
     }
     const isSelf = !!m.self || kind === 'self';
-    const isHer = kind === 'her' || ((kind === 'qbox' || kind === 'photo' || kind === 'clip' || kind === 'fu') && (m.user === t('host') || m.her));
+    const isHer = kind === 'her' || ((kind === 'qbox' || kind === 'photo' || kind === 'clip' || kind === 'fu') && (rawUser === t('host') || m.user === '雾雾' || m.her));
     if (isSelf) row.classList.add('is-self');
     if (isHer) row.classList.add('is-her');
     row.append(el('span', { class: 'm-time', text: _.timeLabel(m.time) }));
-    const name = m.user || (isHer ? t('host') : isSelf ? self.name || '' : '');
+    const name = rawUser || (isHer ? t('host') : isSelf ? self.name || '' : '');
     const av = el('span', { class: 'm-av' }, el('img', { src: _.avatarUrl(m.avatar || (isSelf ? self.avatar : isHer ? 'her' : null), name), alt: '', loading: 'lazy', decoding: 'async' }));
     if (isSelf && (opts.mark != null ? opts.mark : self.mark)) av.append(el('span', { class: 'mark', 'aria-hidden': 'true' }));
     row.append(av);
@@ -155,15 +147,15 @@
     if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
     const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'photo', 'clip', 'deleted', 'fu'].includes(kind);
     if (kind === 'qbox') {
-      const q = String(m.text || '').replace(/^（提问箱）问：/, '');
+      const q = norm(String(m.text || '')).replace(/^（提问箱）问：/, '');
       body.innerHTML = (name ? head : '') + `<span class="m-qbox">${icon('mail')}<em>${esc(t('qboxAsk'))}</em>${esc(q)}</span>`;
     } else if (kind === 'gift') {
-      const txt = (m.text || t('giftLine', { user: name, gift: m.gift || t('cocoa'), n: m.count || 1 })).replace(/\s+×/, '×');
+      const txt = norm(m.text || t('giftLine', { user: name, gift: m.gift || t('cocoa'), n: m.count || 1 })).replace(/\s+×/, '×');
       body.innerHTML = (m.badge ? _.badgeHtml(m.badge) : '') + icon('cocoa') + `<span class="m-text">${esc(txt)}</span>`;
     } else if (kind === 'photo') {
       body.innerHTML = head + (m.caption || m.text ? `<span class="m-text">${_.richText(m.caption || m.text, opts)}</span>` : '');
       const btn = el('button', { class: 'm-photo', type: 'button', 'aria-label': t('photoOpen') }, el('img', { src: m.thumb || m.src, alt: m.caption || '', decoding: 'async' }));
-      btn.addEventListener('click', (e) => { e.stopPropagation(); const r = btn.closest('.msg'); if (ui.lightbox) ui.lightbox.open({ src: m.src, caption: m.caption || m.text || '', user: name, time: m.time, id: r ? r.dataset.id : null }); });
+      btn.addEventListener('click', (e) => { e.stopPropagation(); const r = btn.closest('.msg'); if (ui.lightbox) ui.lightbox.open({ src: m.src, caption: norm(m.caption || m.text || ''), user: name, time: m.time, id: r ? r.dataset.id : null }); });
       body.append(btn);
     } else if (kind === 'clip') {
       body.innerHTML = head + (m.text ? `<span class="m-text">${_.richText(m.text, opts)}</span>` : '');
@@ -172,16 +164,15 @@
       cv.insertAdjacentHTML('beforeend', `<span class="cl-pl">${icon('play')}</span>`);
       if (m.dur) cv.append(el('span', { class: 'cl-dur tnum', text: m.dur }));
       const card = el('button', { class: 'm-clip', type: 'button', 'data-clip': m.clipId || '' }, cv,
-        el('span', { class: 'cl-tx' }, el('span', { class: 'cl-t', text: m.title || '' }), el('span', { class: 'cl-s', html: icon('play-circle') + esc(m.sub || t('clipSub')) })));
-      card.addEventListener('click', (e) => { e.stopPropagation(); emit('chat:clip', { clipId: m.clipId, title: m.title || '' }); });
+        el('span', { class: 'cl-tx' }, el('span', { class: 'cl-t', text: norm(m.title || '') }), el('span', { class: 'cl-s', html: icon('play-circle') + esc(norm(m.sub || t('clipSub'))) })));
+      card.addEventListener('click', (e) => { e.stopPropagation(); emit('chat:clip', { clipId: m.clipId, title: norm(m.title || '') }); });
       body.append(card);
     } else if (kind === 'fu') {
       body.innerHTML = head;
       body.append(fuCard(false));
     } else if (kind === 'deleted') {
-      body.innerHTML = head + `<span class="m-text is-deleted">${esc(m.text || t('deleted'))}</span>`;
+      body.innerHTML = head + `<span class="m-text is-deleted">${esc(norm(m.text || t('deleted')))}</span>`;
     } else if (fold) {
-      // 平台把你的弹幕折叠了：别人看到的是一行灰字；你自己还看得见原文（小字、灰，像「仅自己可见」）
       row.classList.add('is-folded');
       body.innerHTML = head + `<span class="m-fold">${esc(t('chatFolded'))}</span><span class="m-fold-tx">${_.richText(m.text, opts)}</span>`;
     } else {
@@ -191,10 +182,9 @@
     row.append(body);
     return row;
   };
-  // 自己那几行重画一遍（setSelf 改了 tag / folded）；byId 在下面定义，初始化之前调到就什么都不做
   function restyleSelf() {
     let map; try { map = byId; } catch (e) { return; }
-    for (const [id, cur] of map) {
+    for (const [, cur] of map) {
       const m = cur && cur.msg; if (!m || !(m.self || m.kind === 'self') || !cur.el || !cur.el.isConnected) continue;
       const row = _.renderMsg(m);
       for (const a of cur.el.attributes) if (a.name !== 'class') row.setAttribute(a.name, a.value);
@@ -203,13 +193,26 @@
     }
   }
 
-  // ---------------------------------------------------------------- 骨架
+  // ================================================================ 骨架：三标签顶栏 + 公屏 / 私聊 / 亲密度榜 + 底部轻盈输入框
   box.innerHTML = '';
+  box.dataset.tab = 'public';
   const head = el('div', { class: 'chat-head' });
+  const tabBar = el('div', { class: 'chat-tabs', role: 'tablist', 'aria-label': '互动栏切换' });
+  const tabPublicBtn = el('button', { class: 'ctab is-on', type: 'button', role: 'tab', 'data-ctab': 'public', 'aria-selected': 'true', text: t('tabPublic') || '公屏' });
+  const dmTabDot = el('i', { class: 'tab-dot', hidden: true, 'aria-hidden': 'true' });
+  const tabDmBtn = el('button', { class: 'ctab', type: 'button', role: 'tab', 'data-ctab': 'dm', 'aria-selected': 'false' },
+    el('span', { text: t('tabDm') || '私聊' }), dmTabDot);
+  const tabIntBtn = el('button', { class: 'ctab', type: 'button', role: 'tab', 'data-ctab': 'intimacy', 'aria-selected': 'false', text: t('tabIntimacy') || '亲密度榜' });
+  tabBar.append(tabPublicBtn, tabDmBtn, tabIntBtn);
   const vwBtn = el('button', { class: 'vw-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'vw-panel' });
-  head.append(el('h3', { html: icon('chat') + '<span>弹幕</span>' }), vwBtn);
+  head.append(tabBar, vwBtn);
+
   const vwPanel = el('div', { class: 'vw-panel', id: 'vw-panel', hidden: true, role: 'list' });
+  // 顶部非阻塞私聊微横幅（收到 WW.ui.dm.show 时在 #chat 顶部滑出，点击即切到对应私聊会话）
+  const dmBanner = el('div', { class: 'dm-mini-banner', hidden: true, role: 'status', 'aria-live': 'polite' });
+
   const pin = el('div', { class: 'chat-pin', html: icon('pin') + `<span>${esc(t('pinned'))}</span>` });
+  const scArea = el('div', { class: 'sc-area', 'aria-live': 'polite' });
   const bodyWrap = el('div', { class: 'chat-body' });
   const list = el('div', { class: 'chat-list', role: 'log', 'aria-live': 'off', tabindex: '0' });
   const empty = el('div', { class: 'chat-empty', text: t('chatEmpty') });
@@ -218,12 +221,37 @@
   const atBtn = el('button', { class: 'chat-at', type: 'button', hidden: true, text: t('chatAt') });
   bodyWrap.append(list, empty, typingRow, atBtn, newBtn);
 
+  // 私聊工作区（#dm-panel + .dm-msgs.dm-list.dm-feed 以原生兼容 mogents_client.js findBubbleHost('dm')）
+  const dmPanel = el('div', { id: 'dm-panel', class: 'dm-panel', hidden: true });
+  const dmContactsBar = el('div', { class: 'dm-contacts', role: 'tablist', 'aria-label': '私聊联系人' });
+  const dmThreadHead = el('div', { class: 'dm-thread-head' });
+  const dmFeed = el('div', { class: 'dm-msgs dm-list dm-feed', role: 'log', 'aria-live': 'polite' });
+  dmPanel.append(dmContactsBar, dmThreadHead, dmFeed);
+
+  // 亲密度榜（#intimacy-panel：1–9 名，4 个 24h 在线已故账号 + 常驻，1F 密码来源 & Act 5 错落熄灯）
+  const intPanel = el('div', { id: 'intimacy-panel', class: 'intimacy-panel', hidden: true });
+  const intHead = el('div', { class: 'int-head' },
+    el('div', { class: 'int-head-l' },
+      el('span', { class: 'int-title', html: icon('rank') + '<span>亲密度榜 · 前 9 名</span>' }),
+      el('small', { class: 'int-sub', text: '按累计陪伴时长与互动亲密度实时排序' })),
+    el('div', { class: 'int-board-slot' }));
+  const intList = el('ol', { class: 'int-list' });
+  const intFoot = el('div', { class: 'int-foot' },
+    el('span', { class: 'int-legend' }, el('i', { class: 'int-dot is-on' }), el('span', { text: '在线观看中（含 24h 挂机老账号）' })));
+  intPanel.append(intHead, intList, intFoot);
+
+  // 底部轻盈输入框（保留 WW.ui.chat.inputEl 原生节点 + 行内幽灵灰字补全 + Tab 键帽）
   const input = el('input', { type: 'text', placeholder: t('inputPh'), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': t('inputPh') });
-  const cc = el('span', { class: 'cc', text: '0/40' });
+  const ghostTypedEl = el('span', { class: 'cg-typed' });
+  const ghostRestEl = el('span', { class: 'cg-rest' });
+  const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
+  const tabKeyBtn = el('button', { class: 'ci-tab-key', type: 'button', hidden: true, tabindex: '-1', title: '按 Tab 键或轻触补全' }, el('kbd', { text: 'Tab' }));
+  const ciField = el('div', { class: 'ci-field' }, input, ghostMirror);
+  const cc = el('span', { class: 'cc tnum', text: '0/40' });
   const sendBtn = el('button', { class: 'ci-send', type: 'button', disabled: true, 'aria-label': t('send'), title: t('send'), html: icon('send') });
-  const ciBox = el('div', { class: 'ci-box' }, input, cc, sendBtn);
+  const ciBox = el('div', { class: 'ci-box' }, ciField, tabKeyBtn, cc, sendBtn);
+
   const emoBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('emotePanel'), title: t('emotePanel'), 'aria-haspopup': 'dialog', html: icon('smile') });
-  // 礼物按钮：图标外面一圈慢慢填满（像斗鱼的宝箱倒计时），满了出数字、轻轻跳一下。不写「每看几分钟」
   const giftBtn = el('button', { class: 'icon-btn gift-btn', type: 'button', 'aria-label': t('cocoa'), title: t('cocoa'), 'aria-haspopup': 'dialog',
     html: icon('cocoa') + '<svg class="g-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="g-ring-bg" cx="18" cy="18" r="16"/><circle class="g-ring-fg" cx="18" cy="18" r="16" pathLength="100"/></svg>' });
   const giftCnt = el('span', { class: 'cnt', hidden: true });
@@ -231,21 +259,737 @@
   const giftRing = giftBtn.querySelector('.g-ring-fg');
   const likeBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('likeAria'), title: t('likeAria'), html: icon('heart') });
   const likeN = el('span', { class: 'like-n tnum' });
-  // 肩上三把火：你自己的头像 + 三朵小火苗（夜航说了「人身上三把火」以后才出现）
+  const dmTargetChip = el('span', { class: 'ci-dm-target', hidden: true });
   const meBox = el('span', { class: 'ci-me', hidden: true, title: t('flamesTitle') }, el('img', { alt: '' }), el('span', { class: 'fl3' }));
-  const tools = el('div', { class: 'ci-tools' }, emoBtn, giftBtn, likeBtn, likeN, el('span', { class: 'grow' }), meBox);
+  const tools = el('div', { class: 'ci-tools' }, emoBtn, giftBtn, likeBtn, likeN, dmTargetChip, el('span', { class: 'grow' }), meBox);
   const emoPop = el('div', { class: 'chat-pop', hidden: true, role: 'dialog', 'aria-label': t('emotePanel') });
   const giftPop = el('div', { class: 'chat-pop', hidden: true, role: 'dialog', 'aria-label': t('giftTitle') });
   const opts = el('div', { class: 'ci-opts', role: 'group', 'aria-label': t('optionsAria'), hidden: true });
   const inputArea = el('div', { class: 'chat-input' }, tools, ciBox, opts);
   inputArea.append(emoPop, giftPop);
   inputArea.style.position = 'relative';
-  const scArea = el('div', { class: 'sc-area', 'aria-live': 'polite' });
-  box.append(head, vwPanel, pin, scArea, bodyWrap, inputArea);
 
-  // ---------------------------------------------------------------- 列表状态
+  box.append(head, vwPanel, dmBanner, pin, scArea, bodyWrap, dmPanel, intPanel, inputArea);
+
+  // ================================================================ 三段切换控制器（公屏 | 私聊 | 亲密度榜）
+  let activeTab = 'public'; // 'public' | 'dm' | 'intimacy'
+  let publicPhSaved = t('inputPh');
+  let publicDisabledSaved = false;
+
+  function syncComposerForTab() {
+    if (activeTab === 'dm') {
+      const curContact = dmState.current;
+      const th = ensureThread(curContact);
+      dmTargetChip.hidden = false;
+      dmTargetChip.innerHTML = icon('dm') + `<span>私聊：<b>${esc(curContact)}</b></span>`;
+      if (th.status === 'blocked') {
+        input.disabled = true;
+        input.placeholder = t('dmBlockedPh') || '对方已拒收你的私聊';
+      } else if (th.status === 'deleted') {
+        input.disabled = true;
+        input.placeholder = t('dmDeletedPh') || '该账号已注销，无法发送消息';
+      } else if (th.status === 'offline') {
+        input.disabled = true;
+        input.placeholder = curContact + ' 已离开直播间';
+      } else {
+        input.disabled = publicDisabledSaved;
+        input.placeholder = t('dmInputPh', { who: curContact }) || ('发私聊给 ' + curContact + '…');
+      }
+    } else {
+      dmTargetChip.hidden = true;
+      input.disabled = publicDisabledSaved;
+      input.placeholder = publicPhSaved;
+    }
+    inputArea.hidden = activeTab === 'intimacy';
+    syncGhostMirror();
+    updCount();
+  }
+
+  chat.setTab = function (next, o = {}) {
+    if (typeof o === 'string') o = { contact: o };
+    if (next === 'board') next = 'intimacy';
+    if (!['public', 'dm', 'intimacy'].includes(next)) next = 'public';
+    activeTab = next;
+    box.dataset.tab = next;
+    for (const [b, k] of [[tabPublicBtn, 'public'], [tabDmBtn, 'dm'], [tabIntBtn, 'intimacy']]) {
+      const on = k === next;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    pin.hidden = next !== 'public';
+    scArea.hidden = next !== 'public';
+    bodyWrap.hidden = next !== 'public';
+    dmPanel.hidden = next !== 'dm';
+    intPanel.hidden = next !== 'intimacy';
+    if (next === 'dm') {
+      hideDmBanner();
+      if (o && o.contact && dmState.threads.has(o.contact)) dmState.current = o.contact;
+      selectDmThread(dmState.current, { silent: true });
+    } else if (next === 'intimacy') {
+      paintIntimacy();
+    } else if (stick) {
+      scrollBottom();
+    }
+    syncComposerForTab();
+    emit('ui:chatTab', { tab: next, fromMobile: !!o.fromMobile });
+    return next;
+  };
+  chat.switchTab = (next, contactOrOpts) => chat.setTab(next, contactOrOpts);
+  chat.tab = () => activeTab;
+  tabPublicBtn.addEventListener('click', () => chat.setTab('public'));
+  tabDmBtn.addEventListener('click', () => chat.setTab('dm'));
+  tabIntBtn.addEventListener('click', () => chat.setTab('intimacy'));
+
+  // ================================================================ 五幕幽灵灰字补全（Tab Ghost-Text Mirror）
+  const GHOST_POOLS = {
+    act1: ['晚上好，今天也一起自习', '可以让寞寞喝口水吗', '窗外雨声真好听，开始写题了', '伸个懒腰休息一下吧'],
+    act2_dm: ['是你那边网络卡了吧', '我这边看她一直在安静写字啊', '刚刚画面是不是闪了一下', '救我'],
+    act4_echo: ['别回头看门缝后面', '那四个账号为什么一直在线', '第0天的录像到底是谁拍的'],
+    act5_mate: ['嗯 我一直陪你', '不出门了 就在这里写完吧', '救我'],
+    act5_tug: ['救我'],
+  };
+  const ghost = {
+    mode: 'act1',
+    list: GHOST_POOLS.act1.slice(),
+    idx: 0,
+    enabled: true,
+  };
+
+  function currentGhostCandidate() {
+    if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
+    if (activeTab === 'intimacy') return '';
+    if (activeTab === 'dm') {
+      const th = dmState.threads.get(dmState.current);
+      if (th && th.status !== 'online') return '';
+      if (dmState.current === '27') return dmState.agreedSignal.has('27') ? '记住信号：救我' : '你那边画面也是卡住的吗？';
+      if (dmState.current === '芝士焗饭') return '第868天和第655天的原片还在吗？';
+      if (dmState.current === '夜航') return '亲密度榜上那四个号怎么一直在线？';
+      if (dmState.current === '小满') return '如果待会儿不对劲，记得看公屏信号撤';
+      return '';
+    }
+    const arr = ghost.list || [];
+    return arr.length ? String(arr[ghost.idx % arr.length] || '') : '';
+  }
+
+  function syncGhostMirror() {
+    const cand = currentGhostCandidate();
+    const val = input.value || '';
+    if (!cand) {
+      ghostMirror.hidden = true;
+      tabKeyBtn.hidden = true;
+      if (activeTab === 'public' && !input.classList.contains('is-tug-war') && input.placeholder === '') {
+        input.placeholder = publicPhSaved || t('inputPh');
+      }
+      return;
+    }
+    if (val === '') {
+      // 空输入时用幽灵镜像 + Tab 键帽取代灰暗原生 placeholder，避免重影
+      if (input.placeholder && !input.classList.contains('is-tug-war')) input.placeholder = '';
+      ghostTypedEl.textContent = '';
+      ghostRestEl.textContent = cand;
+      ghostMirror.hidden = false;
+      tabKeyBtn.hidden = false;
+      return;
+    }
+    if (cand.startsWith(val) && cand.length > val.length) {
+      ghostTypedEl.textContent = val;
+      ghostRestEl.textContent = cand.slice(val.length);
+      ghostMirror.hidden = false;
+      tabKeyBtn.hidden = false;
+    } else {
+      ghostMirror.hidden = true;
+      tabKeyBtn.hidden = true;
+    }
+  }
+
+  function completeGhost() {
+    const cand = currentGhostCandidate();
+    const val = input.value || '';
+    if (!cand || input.disabled) return false;
+    if (val !== '' && !(cand.startsWith(val) && cand.length > val.length)) return false;
+    input.value = [...cand].slice(0, MAX).join('');
+    updCount();
+    syncGhostMirror();
+    try {
+      input.focus({ preventScroll: true });
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    } catch (e) { /* ignore */ }
+    emit('chat:input', { value: input.value, ghostCompleted: true });
+    return true;
+  }
+  chat.completeGhost = completeGhost;
+
+  chat.setGhost = function (textOrList, mode) {
+    if (mode && GHOST_POOLS[mode]) ghost.mode = mode;
+    else if (mode) ghost.mode = String(mode);
+    if (textOrList == null || textOrList === false) {
+      ghost.list = [];
+      ghost.idx = 0;
+    } else if (Array.isArray(textOrList)) {
+      ghost.list = textOrList.map((x) => norm(String(x || '')).trim()).filter(Boolean);
+      ghost.idx = 0;
+    } else {
+      const s = norm(String(textOrList || '')).trim();
+      const base = GHOST_POOLS[ghost.mode] || [];
+      ghost.list = s ? [s].concat(base.filter((x) => x !== s)) : base.slice();
+      ghost.idx = 0;
+    }
+    syncGhostMirror();
+    return currentGhostCandidate();
+  };
+  chat.ghostState = () => ({ mode: ghost.mode, list: ghost.list.slice(), index: ghost.idx, current: currentGhostCandidate() });
+
+  tabKeyBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+  tabKeyBtn.addEventListener('click', () => completeGhost());
+  ghostMirror.addEventListener('click', () => completeGhost());
+
+  _.on('mogents:ghost_hint', (p) => {
+    if (!p) return;
+    const raw = p.text || p.hint || '';
+    const clean = norm(String(raw)).replace(/\s*\(Tab\s*补全\)\s*$/i, '').trim();
+    if (clean) chat.setGhost(clean, p.mode || ghost.mode);
+  });
+  _.on('story:stage', (e) => {
+    const stg = (e && +e.stage) || (+doc.documentElement.dataset.stage) || 1;
+    const nextMode = stg >= 5 ? 'act5_mate' : stg === 4 ? 'act4_echo' : stg >= 2 ? 'act2_dm' : 'act1';
+    chat.setGhost(GHOST_POOLS[nextMode], nextMode);
+  });
+  _.on('story:climax', (e) => {
+    if (!e || e.phase !== 'after') chat.setGhost(GHOST_POOLS.act5_tug, 'act5_tug');
+  });
+
+  // ================================================================ 私聊工作区（WW.ui.dm）
+  const DM_CORE_CONTACTS = [
+    { name: '27', role: '常驻 · 夜班考公', status: 'online', seedMsg: '今晚雨声有点闷，你那边画面顺畅吗？有事私聊说。' },
+    { name: '芝士焗饭', role: '常驻 · 录播切片', status: 'online', seedMsg: '欢迎来晚自习，往期录播我整理了一部分，有些旧场次找不到了。' },
+    { name: '小满', role: '常驻 · 备考学生', status: 'online', seedMsg: '小声打个招呼，一起加油写完今晚的计划。' },
+    { name: '夜航', role: '常驻 · 深夜陪读', status: 'online', seedMsg: '别刷太快，安心看书就好。榜上有些老名字挂了很久了。' },
+  ];
+  const dmState = {
+    current: '27',
+    order: DM_CORE_CONTACTS.map((c) => c.name),
+    threads: new Map(),
+    pendingOnReply: new Map(),
+    agreedSignal: new Set(),
+    hostileCount: {},
+    bannerTimer: 0,
+    seq: 0,
+  };
+
+  function ensureThread(who) {
+    who = norm(String(who || '27'));
+    if (!dmState.threads.has(who)) {
+      const preset = DM_CORE_CONTACTS.find((c) => c.name === who);
+      const isDead = ['橘子汽水', '阿柚', '小林', '原主播'].includes(who);
+      const th = {
+        name: who,
+        role: preset ? preset.role : (isDead ? '往期老观众 · 历史回放' : '直播间观众'),
+        status: preset ? preset.status : 'online', // 'online' | 'blocked' | 'deleted' | 'offline'
+        unread: 0,
+        msgs: [],
+      };
+      if (preset && preset.seedMsg) {
+        th.msgs.push({ id: 'dms' + (++dmState.seq), from: who, text: preset.seedMsg, kind: 'text', time: Date.now() - 180000 });
+      }
+      dmState.threads.set(who, th);
+      if (!dmState.order.includes(who)) dmState.order.push(who);
+    }
+    return dmState.threads.get(who);
+  }
+  for (const c of DM_CORE_CONTACTS) ensureThread(c.name);
+
+  function totalDmUnread() {
+    let n = 0;
+    for (const th of dmState.threads.values()) n += th.unread || 0;
+    return n;
+  }
+
+  function syncDmDots() {
+    const unread = totalDmUnread() > 0;
+    dmTabDot.hidden = !unread;
+    if (ui.mobileTabs && ui.mobileTabs.setDot) ui.mobileTabs.setDot('dm', unread);
+  }
+
+  function statusMeta(st) {
+    if (st === 'blocked') return { text: '已拉黑拒收', cls: 'is-blocked' };
+    if (st === 'deleted') return { text: '已注销', cls: 'is-deleted' };
+    if (st === 'offline') return { text: '已离开', cls: 'is-offline' };
+    return { text: '在线', cls: 'is-online' };
+  }
+
+  function paintDmContacts() {
+    dmContactsBar.innerHTML = '';
+    for (const name of dmState.order) {
+      const th = ensureThread(name);
+      const sm = statusMeta(th.status);
+      const on = dmState.current === name;
+      const b = el('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': on ? 'true' : 'false',
+        class: 'dm-contact' + (on ? ' is-on' : '') + ' ' + sm.cls,
+        'data-who': name,
+      },
+      el('span', { class: 'dmc-av' },
+        el('img', { src: _.avatarUrl(null, name), alt: '' }),
+        el('i', { class: 'dmc-st ' + sm.cls })),
+      el('span', { class: 'dmc-name', text: name }),
+      el('i', { class: 'dmc-dot', hidden: !(th.unread > 0) }));
+      b.addEventListener('click', () => selectDmThread(name));
+      dmContactsBar.append(b);
+    }
+  }
+
+  function renderDmBubble(m) {
+    if (m.kind === 'system' || m.kind === 'signal') {
+      return el('div', { class: 'dm-sys' + (m.kind === 'signal' ? ' is-signal' : ''), 'data-mid': m.id },
+        icon(m.kind === 'signal' ? 'shield' : 'check'),
+        el('span', { text: m.text }));
+    }
+    const mine = !!m.self;
+    const row = el('div', { class: 'dm-msg' + (mine ? ' is-me' : '') + (m.kind === 'deleted' ? ' is-deleted' : ''), 'data-mid': m.id });
+    const av = el('img', { class: 'dmm-av', src: _.avatarUrl(mine ? self.avatar : m.avatar, mine ? (self.name || '我') : m.from), alt: '' });
+    const bubble = el('div', { class: 'dmm-bubble' });
+    const meta = el('div', { class: 'dmm-meta' },
+      el('b', { text: mine ? (self.name || '我') : m.from }),
+      el('time', { class: 'tnum', text: _.timeLabel(m.time) }));
+    bubble.append(meta);
+    if (m.text) {
+      bubble.append(el('p', { class: 'dmm-text' + (m.kind === 'deleted' ? ' is-wiped' : ''), text: m.text }));
+    }
+    if (m.img && m.kind !== 'deleted') {
+      const pic = el('img', { src: m.img, alt: m.caption || '截图附件', loading: 'eager', decoding: 'async' });
+      const fb = m.fallbackImg || _.asset('img/thumbs/d1029.jpg');
+      pic.addEventListener('error', () => { if (pic.src !== fb) { pic.src = fb; m.resolvedImg = fb; } }, { once: true });
+      const att = el('button', { type: 'button', class: 'dmm-img', 'aria-label': '查看私聊截图' }, pic);
+      att.addEventListener('click', () => {
+        if (ui.lightbox) ui.lightbox.open({ src: m.resolvedImg || m.img, caption: m.caption || m.text || (m.from + ' 发来的画面截图'), user: m.from, time: m.time });
+      });
+      bubble.append(att);
+    }
+    if (mine) row.append(bubble, av);
+    else row.append(av, bubble);
+    return row;
+  }
+
+  function paintDmThread() {
+    const th = ensureThread(dmState.current);
+    const sm = statusMeta(th.status);
+    dmThreadHead.innerHTML = '';
+    dmThreadHead.append(
+      el('div', { class: 'dmth-l' },
+        el('b', { text: th.name }),
+        el('span', { class: 'dmth-role', text: th.role })),
+      el('span', { class: 'dmth-badge ' + sm.cls }, el('i'), el('span', { text: sm.text })));
+    dmFeed.innerHTML = '';
+    for (const m of th.msgs) dmFeed.append(renderDmBubble(m));
+    requestAnimationFrame(() => { dmFeed.scrollTop = dmFeed.scrollHeight; });
+  }
+
+  function selectDmThread(who, o = {}) {
+    const th = ensureThread(who);
+    dmState.current = th.name;
+    th.unread = 0;
+    syncDmDots();
+    paintDmContacts();
+    paintDmThread();
+    syncComposerForTab();
+    if (!o.silent) emit('dm:thread', { user: th.name });
+  }
+
+  function hideDmBanner() {
+    clearTimeout(dmState.bannerTimer);
+    dmBanner.hidden = true;
+    dmBanner.innerHTML = '';
+  }
+
+  function showDmBanner(from, text, o = {}) {
+    clearTimeout(dmState.bannerTimer);
+    dmBanner.innerHTML = '';
+    const openBtn = el('button', { type: 'button', class: 'dmb-main' },
+      el('img', { src: _.avatarUrl(o.avatar, from), alt: '' }),
+      el('div', { class: 'dmb-tx' },
+        el('div', { class: 'dmb-top' }, el('span', { class: 'dmb-tag', text: '新私聊' }), el('b', { text: from })),
+        el('p', { text: text || (o.img ? '[发来一张画面截图]' : '') })),
+      el('span', { class: 'dmb-cta', text: '查看' }));
+    const xBtn = el('button', { type: 'button', class: 'icon-btn dmb-x', 'aria-label': t('close'), html: icon('close') });
+    openBtn.addEventListener('click', () => {
+      hideDmBanner();
+      if (ui.mobileTabs && root.matchMedia('(max-width: 760px)').matches && doc.body.classList.contains('route-live')) {
+        ui.mobileTabs.set('dm');
+      } else {
+        chat.setTab('dm');
+      }
+      selectDmThread(from);
+    });
+    xBtn.addEventListener('click', (e) => { e.stopPropagation(); hideDmBanner(); });
+    dmBanner.append(openBtn, xBtn);
+    dmBanner.hidden = false;
+    dmState.bannerTimer = setTimeout(hideDmBanner, o.ms || (o.img ? 9500 : 6500));
+  }
+
+  function appendDmMessage(who, msg) {
+    const th = ensureThread(who);
+    const entry = Object.assign({
+      id: msg.id || ('dmm' + (++dmState.seq)),
+      from: msg.self ? (self.name || '我') : th.name,
+      self: !!msg.self,
+      text: msg.text != null ? norm(String(msg.text)) : '',
+      img: msg.img || null,
+      fallbackImg: msg.fallbackImg || null,
+      caption: msg.caption ? norm(msg.caption) : '',
+      kind: msg.kind || 'text',
+      time: msg.time || Date.now(),
+      avatar: msg.avatar || null,
+    });
+    th.msgs.push(entry);
+    if (th.msgs.length > 80) th.msgs = th.msgs.slice(-80);
+    const viewingThis = activeTab === 'dm' && dmState.current === th.name;
+    if (!entry.self && entry.kind !== 'system' && !viewingThis) {
+      th.unread = (th.unread || 0) + 1;
+      syncDmDots();
+    }
+    if (activeTab === 'dm') {
+      paintDmContacts();
+      if (dmState.current === th.name) {
+        dmFeed.append(renderDmBubble(entry));
+        requestAnimationFrame(() => { dmFeed.scrollTop = dmFeed.scrollHeight; });
+      }
+    }
+    return entry;
+  }
+
+  function markSignalAgreed(who) {
+    if (dmState.agreedSignal.has(who)) return;
+    dmState.agreedSignal.add(who);
+    appendDmMessage(who, { kind: 'signal', text: '已约定公屏信号：救我' });
+    if (WW.runState && WW.runState.get) {
+      const rs = WW.runState.get();
+      const next = Array.from(new Set([].concat(rs.agreedActors || [], [who])));
+      WW.runState.patch({ agreedActors: next });
+    }
+    emit('dm:signal_agreed', { actor: who, signal: '救我' });
+  }
+
+  function standaloneDmReply(to, userText) {
+    const th = ensureThread(to);
+    if (th.status !== 'online') return;
+    // 检测恶意攻击导致拉黑 HOSTILE_LOCKED
+    if (/(滚|假人|托儿|骗子|去死|闭嘴|傻)/.test(userText)) {
+      dmState.hostileCount[to] = (dmState.hostileCount[to] || 0) + 1;
+      if (dmState.hostileCount[to] >= 2) {
+        setTimeout(() => {
+          appendDmMessage(to, { text: '随你怎么想，别再发了。' });
+          dmApi.setStatus(to, 'blocked');
+        }, 750);
+        return;
+      }
+    }
+    const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(userText);
+    const askSignal = /(救我|信号|快跑|离开|撤|暗号|逃)/.test(userText);
+    setTimeout(() => {
+      if (th.status !== 'online') return;
+      if (to === '27') {
+        if (askDesync && !th.sentSnap) {
+          th.sentSnap = true;
+          appendDmMessage('27', {
+            text: '等一下……你看我刚截的直播画面，我这边她明明端着杯子在喝水，你那边她一直在低头写字？',
+            img: './img/thumbs/desync_27_sip.jpg',
+            fallbackImg: './img/thumbs/d1029.jpg',
+            caption: '27 截下的直播画面（不同步的喝水帧）',
+          });
+          return;
+        }
+        if (askSignal) {
+          appendDmMessage('27', { text: '好，我盯着公屏。只要你在公屏发「救我」，我马上关网页撤。' });
+          markSignalAgreed('27');
+          return;
+        }
+        appendDmMessage('27', { text: th.sentSnap ? '要是真发现不对劲，咱们约个公屏信号「救我」，看到就立刻退。' : '我刚总觉得她翻页的时间跟弹幕对不上，你那边画面正常吗？' });
+      } else if (to === '芝士焗饭') {
+        if (askSignal) {
+          appendDmMessage('芝士焗饭', { text: '记下了！看到你在公屏打「救我」，我就立刻把录屏关掉下线。' });
+          markSignalAgreed('芝士焗饭');
+          return;
+        }
+        appendDmMessage('芝士焗饭', { text: '我翻过旧切片，第 412、655、868 天的原档都被后台隐藏了，但那几个人的号居然还在榜上亮着。' });
+      } else if (to === '小满') {
+        if (askSignal) {
+          appendDmMessage('小满', { text: '嗯嗯，我把书收好了……只要看到公屏有「救我」，我马上退！' });
+          markSignalAgreed('小满');
+          return;
+        }
+        appendDmMessage('小满', { text: '我戴着耳机听雨声，刚才好像听到一声很轻的铁门响……你听见了吗？' });
+      } else if (to === '夜航') {
+        if (askSignal) {
+          appendDmMessage('夜航', { text: '明白。公屏见「救我」即刻离线，你也别恋战。' });
+          markSignalAgreed('夜航');
+          return;
+        }
+        appendDmMessage('夜航', { text: '看一眼亲密度榜前九名吧。原主播、橘子汽水、阿柚、小林——这四个号从出事那天起就没下过线。' });
+      }
+    }, 920 + Math.floor(Math.random() * 480));
+  }
+
+  const dmApi = (ui.dm = ui.dm || {});
+  dmApi._workspaceShow = function (from, text, o = {}) {
+    from = norm(String(from || '27'));
+    const cleanText = norm(String(text || ''));
+    const id = 'dm' + (++dmState.seq);
+    appendDmMessage(from, {
+      id,
+      text: cleanText,
+      img: o.img || null,
+      fallbackImg: o.fallbackImg || './img/thumbs/d1029.jpg',
+      caption: o.caption || '',
+      avatar: o.avatar || null,
+      time: Date.now(),
+    });
+    if (o.systemNotice) appendDmMessage(from, { kind: 'signal', text: o.systemNotice });
+    if (typeof o.onReply === 'function') dmState.pendingOnReply.set(from, { id, fn: o.onReply });
+    const viewingThis = activeTab === 'dm' && dmState.current === from;
+    if (!viewingThis) showDmBanner(from, cleanText, o);
+    emit('ui:dm', { id, from, text: cleanText, action: 'show' });
+    return id;
+  };
+  dmApi.show = function (from, text, o = {}) {
+    return dmApi._workspaceShow(from, text, o);
+  };
+  dmApi.push = (who, msg) => appendDmMessage(who, msg || {});
+  dmApi.openThread = function (who) {
+    ensureThread(who);
+    chat.setTab('dm');
+    selectDmThread(who);
+  };
+  dmApi.setStatus = function (who, status) {
+    const th = ensureThread(who);
+    const mapped = status === 'HOSTILE_LOCKED' ? 'blocked' : (['online', 'blocked', 'deleted', 'offline'].includes(status) ? status : 'online');
+    th.status = mapped;
+    paintDmContacts();
+    if (dmState.current === th.name) paintDmThread();
+    syncComposerForTab();
+    emit('dm:status', { user: th.name, status: mapped });
+  };
+  dmApi.setUnread = function (on) {
+    if (!on) { for (const th of dmState.threads.values()) th.unread = 0; }
+    else { ensureThread(dmState.current).unread = Math.max(1, ensureThread(dmState.current).unread); }
+    syncDmDots();
+    paintDmContacts();
+  };
+  dmApi.threads = () => Array.from(dmState.threads.values()).map((th) => ({
+    name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
+  }));
+  dmApi.send = function (to, text) {
+    const target = norm(String(to || dmState.current || '27'));
+    const th = ensureThread(target);
+    const val = String(text || '').trim();
+    if (!val || th.status !== 'online') return false;
+    appendDmMessage(target, { self: true, text: val, time: Date.now() });
+    const hook = dmState.pendingOnReply.get(target);
+    if (hook) {
+      dmState.pendingOnReply.delete(target);
+      emit('ui:dm:reply', { id: hook.id, to: target, text: val });
+      try { hook.fn(val); } catch (e) { /* ignore */ }
+    }
+    emit('dm:send', { to: target, text: val });
+    // 若后端 Mogents 在线且接管了 DM，则交给后端，否则走本地自然角色回应
+    let handledByMogents = false;
+    if (WW.mogents && typeof WW.mogents.sendDm === 'function') {
+      try { WW.mogents.sendDm(target, val); handledByMogents = true; } catch (e) { handledByMogents = false; }
+    }
+    if (!handledByMogents && !hook) standaloneDmReply(target, val);
+    return true;
+  };
+  // 回放已故账号私聊：显示 4.5s 真相 → 触发寞寞顿住盯镜头回调 → 原地抹除为 [该消息已被删除] 并标为已注销
+  dmApi.triggerReplayDeadDm = function (who, vodId, secretText, onWipe) {
+    const name = norm(String(who || '橘子汽水'));
+    const th = ensureThread(name);
+    th.status = 'online';
+    th.role = '历史回放观众 · 第 ' + String(vodId || '').replace(/^d0*/, '') + ' 天';
+    const entry = appendDmMessage(name, { text: secretText, time: Date.now() });
+    showDmBanner(name, secretText, { ms: 4500 });
+    emit('dm:dead_triggered', { user: name, vodId, id: entry.id });
+    setTimeout(() => {
+      entry.text = '[该消息已被删除]';
+      entry.kind = 'deleted';
+      th.status = 'deleted';
+      const domNode = dmFeed.querySelector(`[data-mid="${entry.id}"]`);
+      if (domNode) domNode.replaceWith(renderDmBubble(entry));
+      paintDmContacts();
+      if (dmState.current === name) paintDmThread();
+      syncComposerForTab();
+      if (typeof onWipe === 'function') { try { onWipe(); } catch (e) { /* ignore */ } }
+      emit('dm:dead_recalled', { user: name, vodId, id: entry.id });
+    }, 4500);
+    return entry.id;
+  };
+  // Ending C 三态余波更新私聊会话
+  dmApi.applyEndingCAftermath = function (summary = {}) {
+    const exited = new Set(summary.exited || (WW.runState && WW.runState.get().exitedActors) || []);
+    const agreed = new Set(summary.agreed || (WW.runState && WW.runState.get().agreedActors) || []);
+    for (const who of ['27', '芝士焗饭', '小满', '夜航']) {
+      if (exited.has(who)) {
+        appendDmMessage(who, { text: '我退出来了……手还在抖。谢谢你在公屏发那句信号，活下来了。' });
+        dmApi.setStatus(who, 'offline');
+      } else if (agreed.has(who) && summary.coward) {
+        appendDmMessage(who, { text: '不是说好发信号一起走吗……你自己在那扇门里跑掉了。' });
+        dmApi.setStatus(who, 'blocked');
+      } else if (summary.endedC) {
+        appendDmMessage(who, { kind: 'deleted', text: '[该账号无响应 · 会话已归档]' });
+        dmApi.setStatus(who, 'deleted');
+      }
+    }
+    for (const dead of ['橘子汽水', '阿柚', '小林']) {
+      if (dmState.threads.has(dead)) dmApi.setStatus(dead, 'deleted');
+    }
+  };
+  dmApi.clear = function () { hideDmBanner(); };
+
+  _.on('mogents:trust', (p) => {
+    if (p && p.actor && p.state === 'HOSTILE_LOCKED') dmApi.setStatus(p.actor, 'blocked');
+  });
+
+  // ================================================================ 亲密度榜 1–9 名（WW.ui.intimacy）
+  const intState = {
+    extinguished: new Set(),
+    deceasedGrey: false,
+  };
+
+  function getIntimacyRanks() {
+    if (WW.runState && WW.runState.get) {
+      const rs = WW.runState.get();
+      if (Array.isArray(rs.intimacyRanks) && rs.intimacyRanks.length === 9) return rs.intimacyRanks;
+    }
+    return [
+      { rank: 1, name: '在吗', day: 1, deceased: false, level: 30, hours: 24744, score: 99420 },
+      { rank: 2, name: '原主播', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 88310 },
+      { rank: 3, name: '夜航', day: 1, deceased: false, level: 26, hours: 7410, score: 79640 },
+      { rank: 4, name: '橘子汽水', day: 412, deceased: true, level: 16, hours: 14856, score: 71280 },
+      { rank: 5, name: '27', day: 2, deceased: false, level: 24, hours: 6820, score: 64550 },
+      { rank: 6, name: '阿柚', day: 655, deceased: true, level: 19, hours: 9024, score: 58190 },
+      { rank: 7, name: '芝士焗饭', day: 1, deceased: false, level: 21, hours: 5290, score: 51420 },
+      { rank: 8, name: '小林', day: 868, deceased: true, level: 22, hours: 3912, score: 44860 },
+      { rank: 9, name: '小满', day: 5, deceased: false, level: 18, hours: 4180, score: 39210 },
+    ];
+  }
+
+  function paintIntimacy() {
+    const ranks = getIntimacyRanks();
+    intList.innerHTML = '';
+    const FALLBACK_HOURS = { '原主播': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
+    for (const rawR of ranks) {
+      const r = Object.assign({
+        legacyHost: Boolean(rawR.legacyHost || rawR.isOldHost || rawR.name === '原主播'),
+        avatar: rawR.avatar || rawR.av || null,
+        level: rawR.level != null ? rawR.level : (rawR.lv || 0),
+        hours: rawR.hours != null ? rawR.hours : (FALLBACK_HOURS[rawR.name] || (rawR.days ? rawR.days * 8 : 3600)),
+        score: rawR.score != null ? rawR.score : Math.max(18000, 106800 - (rawR.rank || 5) * 7320),
+      }, rawR);
+      if (r.hours == null) r.hours = FALLBACK_HOURS[r.name] || 3600;
+      if (r.score == null) r.score = Math.max(18000, 106800 - (r.rank || 5) * 7320);
+      const isDead = !!r.deceased;
+      const isOff = intState.extinguished.has(r.name) || (isDead && intState.deceasedGrey);
+      const li = el('li', {
+        class: 'int-row'
+          + (r.legacyHost ? ' is-legacy-host' : '')
+          + (isDead ? ' is-deceased' : '')
+          + (isOff ? ' is-off' : '')
+          + (r.rank <= 3 ? ' top-' + r.rank : ''),
+        'data-name': r.name,
+        'data-rank': String(r.rank),
+      });
+      const rk = el('span', { class: 'int-rk tnum', text: String(r.rank) });
+      const av = el('span', { class: 'int-av' },
+        el('img', { src: _.avatarUrl(r.avatar, r.name), alt: '' }),
+        el('i', { class: 'int-dot ' + (isOff ? 'is-off' : 'is-on'), title: isOff ? '离线' : '在线观看中' }));
+      const info = el('div', { class: 'int-info' });
+      const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: r.name }));
+      if (r.legacyHost) nmLine.append(el('span', { class: 'int-legacy-tag', text: '初代房主' }));
+      else if (r.level) nmLine.insertAdjacentHTML('beforeend', _.badgeHtml(r.level));
+      const subText = isDead
+        ? (isOff ? '离线 · 挂机已终止' : `24h 挂机中 · 已观看 ${r.hours} 小时`)
+        : (isOff ? '刚刚离开直播间' : `陪伴 ${r.hours} 小时 · 亲密度 ${_.fmtNum(r.score)}`);
+      info.append(nmLine, el('div', { class: 'int-meta tnum', text: subText }));
+      const stLabel = el('span', { class: 'int-st ' + (isOff ? 'is-off' : 'is-on'), text: isOff ? '离线' : '在线' });
+      li.append(rk, av, info, stLabel);
+      li.addEventListener('click', () => {
+        if (ui.memberCard) ui.memberCard.open(r.name, li, { state: isOff ? 'offline' : 'watching', note: r.note });
+      });
+      intList.append(li);
+    }
+  }
+
+  function extinguishActors(actors, opts = {}) {
+    const listActors = Array.isArray(actors) ? actors : [actors];
+    const valid = listActors.filter(Boolean);
+    if (!valid.length) return;
+    // 0.4s – 2.2s 错落熄灭绿点
+    const minMs = opts.minMs != null ? opts.minMs : 400;
+    const maxMs = opts.maxMs != null ? opts.maxMs : 2200;
+    valid.forEach((actor, i) => {
+      const span = valid.length > 1 ? (i / (valid.length - 1)) * (maxMs - minMs) : 0;
+      const delay = opts.delayMs != null ? opts.delayMs : Math.round(minMs + span);
+      setTimeout(() => {
+        intState.extinguished.add(actor);
+        const row = intList.querySelector(`.int-row[data-name="${CSS && CSS.escape ? CSS.escape(actor) : actor}"]`);
+        if (row) {
+          row.classList.add('is-extinguishing');
+          setTimeout(() => { row.classList.remove('is-extinguishing'); paintIntimacy(); }, 340);
+        } else {
+          paintIntimacy();
+        }
+        viewers.grey(actor, true);
+        if (dmState.threads.has(actor) && dmState.threads.get(actor).status === 'online') {
+          dmApi.setStatus(actor, 'offline');
+        }
+        emit('intimacy:extinguished', { actor, delay });
+      }, delay);
+    });
+  }
+
+  ui.intimacy = {
+    ranks: () => getIntimacyRanks().map((r) => Object.assign({}, r, {
+      online: !(intState.extinguished.has(r.name) || (r.deceased && intState.deceasedGrey)),
+    })),
+    pin1F: () => {
+      if (WW.runState && WW.runState.get) {
+        const rs = WW.runState.get();
+        if (rs.pin1F) return rs.pin1F;
+      }
+      const ranks = getIntimacyRanks();
+      return ['原主播', '橘子汽水', '阿柚', '小林'].map((nm) => {
+        const hit = ranks.find((r) => r.name === nm);
+        return hit ? String(hit.rank) : '1';
+      }).join('');
+    },
+    refresh: paintIntimacy,
+    extinguish: extinguishActors,
+    setAllDeceasedGrey(on = true) {
+      intState.deceasedGrey = !!on;
+      paintIntimacy();
+      for (const nm of ['原主播', '橘子汽水', '阿柚', '小林']) {
+        viewers.grey(nm, !!on);
+        if (ui.members && ui.members.setState) ui.members.setState(nm, on ? 'offline' : 'grey');
+      }
+    },
+  };
+
+  _.on('runstate:changed', paintIntimacy);
+  _.on('story:regularExited', (p) => {
+    if (p && p.actor) extinguishActors([p.actor], { delayMs: Math.min(2200, Math.max(400, +p.delayMs || 420)) });
+  });
+  _.on('story:ended', (p) => {
+    if (p && p.ending === 'C') {
+      ui.intimacy.setAllDeceasedGrey(true);
+      dmApi.applyEndingCAftermath({ endedC: true });
+    }
+  });
+  paintIntimacy();
+
+  // ================================================================ 公屏消息列表状态与原有全部契约
   let seq = 0;
-  const byId = new Map(); // id -> {el, msg, day}
+  const byId = new Map();
   let stick = true, unseen = 0, rafScroll = 0;
   const nearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   function scrollBottom() {
@@ -254,21 +998,19 @@
   }
   function setUnseen(n) { unseen = n; newBtn.hidden = n <= 0; }
   newBtn.addEventListener('click', () => { list.scrollTop = list.scrollHeight; stick = true; lastTop = list.scrollTop; setUnseen(0); });
-  // 只有人往上翻了才算「不跟着底部」：新消息进来、程序滚动时触发的 scroll 不算（刷屏时这两个会撞上）
   let lastTop = 0;
   list.addEventListener('scroll', () => {
-    const st = list.scrollTop;
+    const st0 = list.scrollTop;
     if (nearBottom()) stick = true;
-    else if (st < lastTop - 4) stick = false;
-    lastTop = st;
+    else if (st0 < lastTop - 4) stick = false;
+    lastTop = st0;
     if (stick && unseen) setUnseen(0);
     if (list.scrollTop < 140) maybeLoadHistory();
   }, { passive: true });
   list.addEventListener('wheel', (e) => { if (e.deltaY < 0 && list.scrollTop <= 0) maybeLoadHistory(); }, { passive: true });
-  if (root.ResizeObserver) new ResizeObserver(() => { if (stick) list.scrollTop = list.scrollHeight; }).observe(list);
+  if (root.ResizeObserver) new ResizeObserver(() => { if (stick && activeTab === 'public') list.scrollTop = list.scrollHeight; }).observe(list);
+
   // ---------------------------------------------------------------- 拍一拍、@ 别人
-  // 点名字：输入框里插入「@名字 」；点头像：会员小卡片。双击（手机上长按 450ms）头像或名字：拍一拍。
-  // 拍一拍：系统行「你 拍了拍 X」，那一行的头像抖一下，轻轻一声；发 player:pat {user, kind:'her'|'viewer', id}。2.5 秒一次。
   let patAt = 0, clickT = 0, lpT = 0, lpFired = false, lpXY = null;
   const rowUser = (row) => { const n = row && row.querySelector('.m-name'); return n ? n.dataset.user : ''; };
   const patTarget = (e) => { const h = e.target.closest('.m-av, .m-name'); const row = h && h.closest('.msg'); return row && list.contains(row) ? row : null; };
@@ -282,32 +1024,31 @@
     const av = row.querySelector('.m-av');
     if (av) { av.classList.remove('is-patted'); void av.offsetWidth; av.classList.add('is-patted'); setTimeout(() => av.classList.remove('is-patted'), 700); }
     const line = chat.system(t('patLine', { user }), { kind: 'pat' });
-    try { const A = WW.audio; if (A && A.pat) A.pat({ close: false, gain: -6 }); else if (A && A.sfx) A.sfx('pat', { gain: -8 }); } catch (err) { /* 没声音也照样拍 */ }
+    try { const A = WW.audio; if (A && A.pat) A.pat({ close: false, gain: -6 }); else if (A && A.sfx) A.sfx('pat', { gain: -8 }); } catch (err) { /* ignore */ }
     emit('player:pat', { user, kind: row.classList.contains('is-her') ? 'her' : 'viewer', id: row.dataset.id || null, line });
     return true;
   }
   chat.pat = (id) => { const c = byId.get(id); return c ? patRow(c.el) : false; };
-  // insertAt(name)：输入框里光标处插入「@名字 」，聚焦
   chat.insertAt = function (name) {
     if (!name || input.disabled) return false;
+    if (activeTab !== 'public') chat.setTab('public');
     const v = input.value, a = input.selectionStart != null && doc.activeElement === input ? input.selectionStart : v.length, b = input.selectionEnd != null && doc.activeElement === input ? input.selectionEnd : v.length;
     const pre = v.slice(0, a), post = v.slice(b);
     const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + name + ' ';
     if (len(pre + ins + post) > MAX) return false;
     input.value = pre + ins + post;
-    updCount();
+    updCount(); syncGhostMirror();
     try { input.focus({ preventScroll: true }); const c = (pre + ins).length; input.setSelectionRange(c, c); } catch (err) { /* ignore */ }
     emit('chat:input', { value: input.value });
     return true;
   };
   list.addEventListener('click', (e) => {
-    if (lpFired) { lpFired = false; e.preventDefault(); return; } // 长按拍过了，这一下点击不算
+    if (lpFired) { lpFired = false; e.preventDefault(); return; }
     const row = patTarget(e);
     if (!row) return;
     const nameEl = e.target.closest('.m-name'), avEl = e.target.closest('.m-av');
     clearTimeout(clickT);
     if (e.detail >= 2) { clickT = 0; patRow(row); return; }
-    // 等一下看是不是双击
     clickT = setTimeout(() => {
       clickT = 0;
       if (nameEl) { if (!row.classList.contains('is-self')) chat.insertAt(nameEl.dataset.user); }
@@ -329,9 +1070,10 @@
   list.addEventListener('pointermove', (e) => { if (lpT && lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) lpCancel(); });
   list.addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse' && patTarget(e) && (lpT || lpFired)) e.preventDefault(); });
 
-  // ---------------------------------------------------------------- 有人@你：通知、「有人@你」小条、跳过去
+  // ---------------------------------------------------------------- 有人@你
   let atPending = null, atLast = 0, atBatch = [], atT = 0;
   const rowVisible = (id) => {
+    if (activeTab !== 'public') return false;
     const c = byId.get(id); if (!c || !c.el.isConnected) return true;
     const lr = list.getBoundingClientRect(), rr = c.el.getBoundingClientRect();
     const slot = doc.getElementById('player-slot');
@@ -341,25 +1083,24 @@
   function setAtPill(id) { atPending = id; atBtn.hidden = !id; }
   function checkAtPill() { if (atPending && rowVisible(atPending)) setAtPill(null); }
   function onMention(id, m) {
-    // 看得见这一行就不用小条；看不见（往上翻着、手机上弹幕区滚出去了、标签页在后台）就留一个「有人@你」
     requestAnimationFrame(() => { if (!rowVisible(id) && !atPending) setAtPill(id); });
     atBatch.push({ id, m });
     if (atT) return;
-    atT = setTimeout(flushAt, Math.max(0, 2500 - (performance.now() - atLast))); // 刷屏时几条并一条
+    atT = setTimeout(flushAt, Math.max(0, 2500 - (performance.now() - atLast)));
   }
   function flushAt() {
     atT = 0;
     const b = atBatch.splice(0); if (!b.length) return;
     atLast = performance.now();
     const { id, m } = b[b.length - 1];
-    const name = m.user || (m.kind === 'her' ? t('host') : '');
-    if (ui.inpageNotify) ui.inpageNotify({ from: name, avatar: m.avatar || (m.kind === 'her' ? 'her' : null), text: stripAt(m.text || m.caption), kind: 'mention', at: Date.now(), more: b.length - 1, onClick: () => chat.jumpTo(id) });
-    emit('chat:mention', { id, user: name, text: m.text || '' });
+    const name = norm(m.user || (m.kind === 'her' ? t('host') : ''));
+    if (ui.inpageNotify) ui.inpageNotify({ from: name, avatar: m.avatar || (m.kind === 'her' ? 'her' : null), text: stripAt(norm(m.text || m.caption)), kind: 'mention', at: Date.now(), more: b.length - 1, onClick: () => chat.jumpTo(id) });
+    emit('chat:mention', { id, user: name, text: norm(m.text || '') });
   }
-  // jumpTo(id)：回到直播页、把弹幕区放进屏幕、滚到这一行、闪一下
   chat.jumpTo = function (id) {
     const c = byId.get(id);
     if (location.hash && location.hash !== '#/' && location.hash !== '#') location.hash = '#/';
+    if (activeTab !== 'public') chat.setTab('public');
     if (ui.showChat) ui.showChat();
     setAtPill(null);
     if (!c || !c.el.isConnected) { list.scrollTop = list.scrollHeight; stick = true; return false; }
@@ -377,14 +1118,13 @@
   const firstRow = () => { let n = list.firstElementChild; while (n && !n.classList.contains('msg') && !n.classList.contains('chat-sep')) n = n.nextElementSibling; return n; };
   const lastRow = () => { let n = list.lastElementChild; while (n && !n.classList.contains('msg') && !n.classList.contains('chat-sep')) n = n.previousElementSibling; return n; };
   function sepEl(day, label) {
-    return el('div', { class: 'chat-sep', 'data-day': _.dayKey(day), role: 'separator' }, el('span', { text: _.dateLabel(day) + (label ? ' · ' + label : '') }));
+    return el('div', { class: 'chat-sep', 'data-day': _.dayKey(day), role: 'separator' }, el('span', { text: _.dateLabel(day) + (label ? ' · ' + norm(label) : '') }));
   }
   function msgDay(m) { return _.dateOf(m) || _.midnight(new Date()); }
 
-  // push(msg, {key, quiet}) → id。msg.key / opts.key：关键的一句，高亮；之后 3 秒别的弹幕放慢（排队一条一条出），让人看得到它
   let keyHold = 0, drainT = 0;
   const held = [];
-  let lastShownT = 0; // 最近一条现场消息显示的时间：后来的不会比它早
+  let lastShownT = 0;
   function appendRow(id, m) {
     const cur = byId.get(id);
     if (!cur) return;
@@ -408,15 +1148,14 @@
     if (cur.mention && cur.live) onMention(id, cur.msg);
     if (++sinceTrim > 20) trimRows();
   }
-  // 小窗开着（你在别的页面）：她的话在小窗上面打字出来；照片、提问箱 → 小窗旁边的页面通知，点了回直播页（@你的走 onMention，一样的位置）
   function miniSurface(id, cur) {
     if (!ui.mini || !ui.mini.isOn || !ui.mini.isOn()) return;
     const m = cur.msg, kind = m.kind || 'viewer';
-    const her = kind === 'her' || m.her || m.user === t('host');
+    const her = kind === 'her' || m.her || norm(m.user) === t('host');
     if (her && !['photo', 'qbox', 'clip'].includes(kind)) { if (ui.mini.say && m.text) ui.mini.say(String(m.text)); return; }
     if ((kind === 'photo' || kind === 'qbox') && !cur.mention && ui.inpageNotify) {
-      const name = m.user || (her ? t('host') : '');
-      const text = kind === 'photo' ? (t('ipnPhoto') + ' ' + (m.caption || m.text || '')).trim() : t('ipnQbox') + ' ' + String(m.text || '').replace(/^（提问箱）问：/, '');
+      const name = norm(m.user || (her ? t('host') : ''));
+      const text = kind === 'photo' ? (t('ipnPhoto') + ' ' + norm(m.caption || m.text || '')).trim() : t('ipnQbox') + ' ' + norm(String(m.text || '')).replace(/^（提问箱）问：/, '');
       ui.inpageNotify({ from: name, avatar: m.avatar || (her ? 'her' : null), text, kind: 'system', at: Date.now(), onClick: () => chat.jumpTo(id) });
     }
   }
@@ -428,33 +1167,28 @@
     if (c) appendRow(id, c.msg);
     drainT = setTimeout(drain, 700);
   }
-  // 刷新以后弹幕区还是刚才那样：最近 50 条（她、常驻观众、路人、系统提示、你自己的）存在这个浏览器里，重新进来照原样摆回去。
-  // 只存在本地（和你自己的消息一样），「清除本站观看记录」会一起清掉。直播结束以后不再记。
+
   const chatLog = (() => {
     const KEY = 'ww5:chatlog', CAP = 50;
-    let items = [], t = 0;
-    const PG = Date.now().toString(36) + ':';           // 每次打开页面的消息 id 从头数，存的时候带上这一次的前缀
+    let items = [], timer = 0;
+    const PG = Date.now().toString(36) + ':';
     try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { items = []; }
-    const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = v; return o; };
-    const save = () => { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* 存不下就算了 */ } }, 400); };
+    const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? norm(v) : v; return o; };
+    const save = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } }, 400); };
     const ended = () => { try { return !!(root.WW && WW.director && WW.director.st && WW.director.st.ended); } catch (e) { return false; } };
     return {
       add(id, m, at) { if (ended() || !m || m.kind === 'typing') return; items.push({ id: PG + id, at, m: keep(m) }); if (items.length > CAP * 2) items = items.slice(-CAP); save(); },
       update(id, m) { const it = items.find((x) => x.id === PG + id); if (it) { it.m = keep(m); save(); } },
-      // 系统提示（「已被移出直播间」「进入了直播间」）不摆回去：那是上一次的事，再出现一遍像刚刚又发生了一次
       list() { return items.slice(-CAP).filter((x) => !['system', 'notice'].includes(x.m && x.m.kind)).map((x) => Object.assign({}, x.m, { time: new Date(x.at) })); },
       lastAt() { return items.length ? items[items.length - 1].at : 0; },
     };
   })();
   chat.savedLog = () => chatLog.list();
   chat.savedLogAt = () => chatLog.lastAt();
-  // ---------------------------------------------------------------- 反应下限（「弹幕晚一两秒出现会更真」）
-  // 她说话、发照片/切片/提问箱、醒目留言、弹窗和对话框、小游戏和手机投屏一出现，观众的弹幕不会一秒内就到：
-  // 这之后进来的观众弹幕排队，到 刺激时刻 + max(1.6s, 0.6s + 每字 0.11s，最多 3.8s) + 0–0.9s 才显示；顺序不乱，id 马上返回。
-  // 不等的：自己、她、系统；带 {urgent}/{now}/{peak}/{quiet} 的；高潮进行中；路人刷屏（3 秒内 4 条以上匿名弹幕：在吗刷屏、第四段人群）
+
   const stimulus = (ui.stimulus = ui.stimulus || {});
   let stimAt = -1e9;
-  stimulus.mark = (kind) => { stimAt = performance.now(); return stimAt; };
+  stimulus.mark = () => { stimAt = performance.now(); return stimAt; };
   stimulus.at = () => stimAt;
   _.on('ui:stimulus', () => stimulus.mark());
   _.on('games:start', () => stimulus.mark('game'));
@@ -465,17 +1199,17 @@
   let floorT = 0;
   const anonAt = [];
   const STIM_KINDS = ['her', 'photo', 'clip', 'qbox'];
-  function floorDue(m, opts) {
-    if (opts.urgent || opts.now || opts.peak || opts.quiet || (WW.climax && WW.climax.running)) return 0;
+  function floorDue(m, opts2) {
+    if (opts2.urgent || opts2.now || opts2.peak || opts2.quiet || (WW.climax && WW.climax.running)) return 0;
     if ((m.kind || 'viewer') !== 'viewer' || m.self) return 0;
     const now = performance.now();
     if (m.anon) { anonAt.push(now); while (anonAt.length && now - anonAt[0] > 3000) anonAt.shift(); if (anonAt.length >= 4) return 0; }
     let due = 0;
     if (now - stimAt < FLOOR_WIN) {
-      const len = [...String(m.text || '')].length;
-      due = stimAt + Math.min(3800, Math.max(1600, 600 + 110 * len)) + Math.random() * 900;
+      const l = [...String(m.text || '')].length;
+      due = stimAt + Math.min(3800, Math.max(1600, 600 + 110 * l)) + Math.random() * 900;
     }
-    if (floorQ.length) due = Math.max(due, floorQ[floorQ.length - 1].due + 150); // 排在前面那条后面
+    if (floorQ.length) due = Math.max(due, floorQ[floorQ.length - 1].due + 150);
     return due > now ? due : 0;
   }
   function flushFloor() {
@@ -484,8 +1218,7 @@
     while (floorQ.length && floorQ[0].due <= now + 10) { const { id } = floorQ.shift(); const c = byId.get(id); if (c && !c.el.isConnected) appendRow(id, c.msg); }
     if (floorQ.length) floorT = setTimeout(flushFloor, Math.max(16, floorQ[0].due - now));
   }
-  // 刷新后摆回去的旧记录（quiet + noLog 一串）和这一次的第一条之间隔一条「以上是之前的记录」
-  // 这一次的「进入了直播间」要是先发了（回访的时候导演先发这句再摆旧记录），挪到分隔线下面：它是这一次的事
+
   let restoredDay = null, enteredRow = null, restT = 0;
   function endRestore() {
     if (!restoredDay) return;
@@ -494,35 +1227,36 @@
     list.append(s);
     if (enteredRow) { if (enteredRow.isConnected) list.append(enteredRow); enteredRow = null; }
   }
-  chat.push = function (m, opts = {}) {
+  chat.push = function (m, opts2 = {}) {
     if (!m) return null;
-    if (opts.quiet && opts.noLog) {
+    if (m.user) m = Object.assign({}, m, { user: norm(m.user) });
+    if (typeof m.text === 'string') m = Object.assign({}, m, { text: norm(m.text) });
+    if (opts2.quiet && opts2.noLog) {
       if (!restoredDay) {
         const last = lastRow();
         const c = last && last.dataset.id ? byId.get(last.dataset.id) : null;
         if (c && c.msg && c.msg.kind === 'system' && /进入了直播间/.test(c.msg.text || '') && Date.now() - +new Date(c.msg.time || 0) < 8000) enteredRow = last;
       }
       restoredDay = msgDay(m);
-      clearTimeout(restT); restT = setTimeout(endRestore, 0);      // 导演是一口气摆回去的：摆完就画分隔线
+      clearTimeout(restT); restT = setTimeout(endRestore, 0);
     } else endRestore();
     const id = 'm' + (++seq);
     const row = _.renderMsg(m);
     row.dataset.id = id;
-    if (!opts.quiet) row.classList.add('is-new');
-    const isKey = !!(m.key || opts.key);
+    if (!opts2.quiet) row.classList.add('is-new');
+    const isKey = !!(m.key || opts2.key);
     if (isKey) row.classList.add('is-key');
-    // quiet 且自带时间的（haunt 的离开期间补发、余波里上一场的记录、开场前的旧弹幕）照原样显示；其余的一律显示「出现的那一刻」
-    byId.set(id, { el: row, msg: m, keepTime: !!(opts.quiet || opts.keepTime) && m.time != null, live: !opts.quiet });
+    byId.set(id, { el: row, msg: m, keepTime: !!(opts2.quiet || opts2.keepTime) && m.time != null, live: !opts2.quiet });
     noteUser(m.kind === 'her' && !m.user ? Object.assign({}, m, { user: t('host') }) : m);
     if (mentionsMe(m)) { row.classList.add('is-mention'); byId.get(id).mention = true; }
-    if (!opts.noLog) chatLog.add(id, m, byId.get(id).keepTime && m.time != null ? +new Date(m.time) : Date.now());
+    if (!opts2.noLog) chatLog.add(id, m, byId.get(id).keepTime && m.time != null ? +new Date(m.time) : Date.now());
     if (m.kind === 'gift') logGift(m);
     const mine = m.self || m.kind === 'self';
     const hers = m.kind === 'her' || m.her || m.user === t('host');
-    if (!opts.quiet && STIM_KINDS.includes(m.kind)) stimulus.mark(m.kind);
-    const fd = !isKey && !mine && !hers ? floorDue(m, opts) : 0;
+    if (!opts2.quiet && STIM_KINDS.includes(m.kind)) stimulus.mark(m.kind);
+    const fd = !isKey && !mine && !hers ? floorDue(m, opts2) : 0;
     if (fd) { floorQ.push({ id, due: fd }); if (!floorT) floorT = setTimeout(flushFloor, Math.max(16, floorQ[0].due - performance.now())); return id; }
-    if (!isKey && !mine && !hers && !opts.now && !opts.peak && performance.now() < keyHold) {
+    if (!isKey && !mine && !hers && !opts2.now && !opts2.peak && performance.now() < keyHold) {
       held.push(id);
       if (!drainT) drainT = setTimeout(drain, 700);
       return id;
@@ -531,7 +1265,7 @@
     if (isKey) { keyHold = performance.now() + 3000; clearTimeout(drainT); drainT = setTimeout(drain, 700); emit('chat:key', { id, text: m.text || '' }); }
     return id;
   };
-  // 刷屏时（第四段一大群路人涌进来，一秒好几条）只留最近 ~200 条在页面上。只在贴着底部时剪，往上翻着看的时候不动
+
   const ROW_CAP = 200;
   let sinceTrim = 0;
   function trimRows() {
@@ -552,9 +1286,8 @@
       if (n.classList.contains('msg') || n.classList.contains('chat-sep')) n.remove();
       n = next;
     }
-    // 剪到最前面的如果是孤零零的日期分隔，也去掉
     while ((n = firstRow()) && n.classList.contains('chat-sep') && n.nextElementSibling && n.nextElementSibling.classList.contains('chat-sep')) n.remove();
-    hist.done = true; // 剪过以后不再往上加载历史（不然会接不上）
+    hist.done = true;
     list.scrollTop = list.scrollHeight; lastTop = list.scrollTop;
   }
   chat.replace = function (id, m) {
@@ -562,6 +1295,7 @@
     const cur = byId.get(id);
     if (!cur) return false;
     const merged = Object.assign({}, cur.msg, m);
+    if (typeof merged.text === 'string') merged.text = norm(merged.text);
     if ('kind' in m && (m.kind === 'recall' || m.kind === 'deleted') && !('text' in m)) delete merged.text;
     const row = _.renderMsg(merged);
     row.dataset.id = id; row.dataset.day = cur.el.dataset.day;
@@ -582,13 +1316,11 @@
     return true;
   };
   chat.get = (id) => (byId.get(id) || {}).msg || null;
-  // recent(n)：最近 n 条已经显示出来的消息（数据，不读 DOM），给页面镜像这类重画用
   chat.recent = function (n = 6) {
     const out = [];
     for (const [id, c] of byId) if (c.el.isConnected) out.push(Object.assign({ id }, c.msg));
     return out.slice(-n);
   };
-  // attach(id, node)：在某条弹幕下面挂一个东西（比如 gift.js 的小卡片）。跟着那条走，remove 时一起删
   chat.attach = function (id, node) {
     const cur = byId.get(id);
     const wasStuck = stick;
@@ -598,23 +1330,21 @@
     return node;
   };
   chat.clear = function () { list.innerHTML = ''; byId.clear(); hist.cursor = undefined; hist.done = false; empty.hidden = false; setUnseen(0); stick = true; };
-  // notice(text)：只有自己看得见的灰色提示（发言太快之类）
-  chat.notice = (text) => chat.push({ kind: 'notice', text });
-  // system(text, {kind:'pat'|'join'|'follow'|'notice'})：平台自己的一行。「雾雾 拍了拍 阿北」「欢迎 未登录用户 进入直播间」「你已关注 雾雾」
+  chat.notice = (text) => chat.push({ kind: 'notice', text: norm(text) });
   chat.system = function (text, o = {}) {
     const k = o.kind || 'system';
-    if (k === 'notice') return chat.push({ kind: 'notice', text, time: o.time });
-    const id = chat.push({ kind: 'system', text, time: o.time });
+    if (k === 'notice') return chat.push({ kind: 'notice', text: norm(text), time: o.time });
+    const id = chat.push({ kind: 'system', text: norm(text), time: o.time });
     const cur = byId.get(id);
     if (cur) cur.el.classList.add('sys-' + k);
     return id;
   };
-  // superchat(user, text, {ms:45000, color, avatar}) → id：B站那种醒目留言，钉在弹幕区最上面，大字，ms 到了才收起（弹幕里也留一条）。
-  // replace(id, {kind:'deleted'}) → 原地变成「该消息已被主播删除」，照样钉到时间到
+
   const scById = new Map();
-  const SC_COLORS = ['#2a60b2', '#427d9e', '#e2b52b', '#e09443', '#e54d4d'];
+  const SC_COLORS = ['#955b6d', '#6b7e99', '#c99b32', '#c87c42', '#c94c4c'];
   chat.superchat = function (user, text, o = {}) {
     stimulus.mark('superchat');
+    user = norm(user); text = norm(text);
     const id = 'sc' + (++seq);
     const ms = o.ms != null ? o.ms : 45000;
     const color = o.color || SC_COLORS[0];
@@ -623,7 +1353,7 @@
       el('img', { src: _.avatarUrl(o.avatar, user), alt: '' }),
       el('span', { class: 'sc-n', text: user }),
       el('span', { class: 'sc-tag', text: t('scTag') }));
-    const bodyEl = el('div', { class: 'sc-b', text: text });
+    const bodyEl = el('div', { class: 'sc-b', text });
     const bar = el('i', { class: 'sc-bar' });
     bar.style.animationDuration = ms + 'ms';
     card.append(headEl, bodyEl, bar);
@@ -639,11 +1369,11 @@
   };
   function scReplace(id, m) {
     const sc = scById.get(id);
-    if (!m) return false;
+    if (!m || !sc) return false;
     if (m.kind === 'deleted' || m.kind === 'recall') {
       sc.card.classList.add('is-deleted');
-      sc.bodyEl.textContent = m.text || t('deleted');
-    } else if (m.text != null) sc.bodyEl.textContent = m.text;
+      sc.bodyEl.textContent = norm(m.text || t('deleted'));
+    } else if (m.text != null) sc.bodyEl.textContent = norm(m.text);
     if (sc.rowId) chat.replace(sc.rowId, m);
     const r = byId.get(sc.rowId);
     if (r) r.el.classList.add('is-sc');
@@ -661,27 +1391,19 @@
   }
   chat.superchat.active = () => [...scById.keys()];
 
-  // ---------------------------------------------------------------- 三把火
-  // 真的那一套在 WW.games.flames（games.js，弹幕工具栏旁边）。ui.flames 只是它的别名，页面上永远只有一套。
   function paintMe() {
     const img = meBox.querySelector('img');
     const src = _.avatarUrl(self.avatar, self.name);
     if (img.getAttribute('src') !== src) img.src = src;
   }
-  ui.flames = {
-    set() { return 3; },
-    get: () => 3,
-    show() { return 3; },
-    hide() {},
-  };
+  ui.flames = { set() { return 3; }, get: () => 3, show() { return 3; }, hide() {} };
 
-  // join(name, {watch:true})：「小林 进入直播间」。watch 时顺便挂进在线名单（观看中，不说话）
   chat.join = function (name, o = {}) {
+    name = norm(name);
     const id = chat.system(t('joinLine', { name }), { kind: 'join' });
     const cur = byId.get(id);
     if (cur) cur.el.querySelector('.m-body').innerHTML = `<b class="m-jn">${esc(name)}</b> ${esc(t('joinTail'))}`;
     if (o.watch !== false && !vList.some((x) => x.name === name)) viewers.add({ name, avatar: o.avatar, badge: o.badge, quiet: true });
-    // 已经挂着「观看中」的老会员（在吗、小林……）不从 0 重新算：那个很大的数字要一直对得上
     if (o.watch !== false && ui.members && ui.members.setState) {
       const mm = ui.members.get && ui.members.get(name);
       if (!mm || (mm.state !== 'watching' && mm.state !== 'grey')) ui.members.setState(name, { state: 'watching', since: Date.now() });
@@ -689,32 +1411,27 @@
     emit('chat:join', { name });
     return id;
   };
-  // crowd(user, text) / crowd([{user, text}, …])：路人刷屏（游客4417、用户_8f3a…）。没有等级牌子，默认头像
   chat.crowd = function (user, text) {
     if (Array.isArray(user)) return user.map((x) => chat.crowd(x.user, x.text));
-    const id = chat.push({ user, text, kind: 'viewer', avatar: 'default', anon: true, time: Date.now() });
+    const id = chat.push({ user: norm(user), text: norm(text), kind: 'viewer', avatar: 'default', anon: true, time: Date.now() });
     const cur = byId.get(id);
     if (cur) cur.el.classList.add('is-anon');
     return id;
   };
-  // updatePhoto(id, src)：照片换一张（缩略图、开着的大图一起换）
-  // tear(id) → Promise：照片消息碎成彩条和雪花（约 600ms），然后 resolve；之后主控再 chat.replace(id, {kind:'deleted'})。
-  // 不是照片就整行做一样的事。安全模式下不闪彩条，只是慢慢糊成雪花。
   chat.tear = function (id, o = {}) {
     const hi = held.indexOf(id);
-    if (hi >= 0) { held.splice(hi, 1); const c0 = byId.get(id); if (c0) appendRow(id, c0.msg); } // 还在排队的先放出来
+    if (hi >= 0) { held.splice(hi, 1); const c0 = byId.get(id); if (c0) appendRow(id, c0.msg); }
     const fi = floorQ.findIndex((q) => q.id === id);
     if (fi >= 0) { floorQ.splice(fi, 1); const c1 = byId.get(id); if (c1) appendRow(id, c1.msg); }
     const cur = byId.get(id);
     if (!cur || !cur.el.isConnected) return Promise.resolve(false);
-    // 碎掉的同一帧：一声数字撕裂（导演不用再加自己的）
     try { if (!o.silent && WW.audio && WW.audio.glitch) WW.audio.glitch('tear', o.ms || 600, { gain: -14 }); } catch (e) { /* ignore */ }
     const host = cur.el.querySelector('.m-photo') || cur.el;
     const r = host.getBoundingClientRect();
     const W = Math.max(8, Math.round(r.width)), H = Math.max(8, Math.round(r.height));
     const cv = el('canvas', { class: 'm-tear', 'aria-hidden': 'true' });
     const k = Math.min(2, root.devicePixelRatio || 1);
-    cv.width = Math.round(W * k / 2); cv.height = Math.round(H * k / 2); // 半分辨率，糊一点才像信号坏了
+    cv.width = Math.round(W * k / 2); cv.height = Math.round(H * k / 2);
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
     host.append(cv);
     const c = cv.getContext('2d');
@@ -727,7 +1444,6 @@
       const step = (now) => {
         const p = Math.min(1, (now - t0) / ms);
         const w = cv.width, h = cv.height;
-        // 前半段彩条一截截往外错，后半段被雪花吃掉
         const bars = safe ? 0 : Math.max(0, 1 - p * 1.6);
         for (let y = 0; y < h; y++) {
           const shift = bars ? Math.round((Math.random() < 0.18 ? (Math.random() - 0.5) * w * 0.5 : 0)) : 0;
@@ -749,7 +1465,7 @@
       };
       let fin = false;
       const end = () => { if (fin) return; fin = true; setTimeout(() => { cv.remove(); res(true); }, 60); };
-      setTimeout(end, ms + 250); // 标签页在后台时 rAF 不跑，也要按时 resolve
+      setTimeout(end, ms + 250);
       root.requestAnimationFrame(step);
     });
   };
@@ -768,13 +1484,13 @@
   chat.scrollToBottom = () => { list.scrollTop = list.scrollHeight; stick = true; lastTop = list.scrollTop; setUnseen(0); };
   chat.isAtBottom = () => stick;
 
-  // prependHistory(msgs)：按时间从早到晚的一批，插到最上面，保持当前看到的位置不动
   chat.prependHistory = function (msgs) {
     if (!msgs || !msgs.length) return [];
     const frag = doc.createDocumentFragment();
     const ids = [];
     let prevDk = null;
-    for (const m of msgs) {
+    for (const rawM of msgs) {
+      const m = Object.assign({}, rawM, rawM.user ? { user: norm(rawM.user) } : null, typeof rawM.text === 'string' ? { text: norm(rawM.text) } : null);
       const day = msgDay(m), dk = _.dayKey(day);
       if (dk !== prevDk || m.label) { frag.append(sepEl(day, m.label)); prevDk = dk; }
       const id = 'm' + (++seq);
@@ -786,7 +1502,6 @@
     }
     const h0 = list.scrollHeight, s0 = list.scrollTop;
     let top = firstRow();
-    // 原来最上面那条分隔线和这批最后一天是同一天，就去掉，免得重复
     if (top && top.classList.contains('chat-sep') && top.dataset.day === prevDk && !top.dataset.label) { const nx = top.nextElementSibling; top.remove(); top = nx; }
     else if (top && top.classList.contains('msg') && top.dataset.day !== prevDk) {
       const d = byId.get(top.dataset.id);
@@ -801,7 +1516,6 @@
     return ids;
   };
 
-  // 往上翻：WW.ui.chat.historyProvider = async (beforeCursor) => ({msgs, cursor})
   const hist = { loading: false, done: false, cursor: undefined, loader: null };
   async function maybeLoadHistory() {
     const prov = chat.historyProvider;
@@ -829,15 +1543,14 @@
   chat.loadHistory = maybeLoadHistory;
   chat.resetHistory = () => { hist.done = false; hist.cursor = undefined; if (hist.loader) hist.loader.remove(); };
 
-  // typing(on, who)：输入框上面那一行「雾雾正在输入…」
   chat.typing = function (on, who) {
     if (on) {
-      typingRow.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(t('typing', { who: who || t('host') }))}</span>`;
+      typingRow.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(t('typing', { who: norm(who || t('host')) }))}</span>`;
       typingRow.classList.add('is-on');
     } else typingRow.classList.remove('is-on');
   };
 
-  // ---------------------------------------------------------------- 输入框
+  // ================================================================ 输入框交互
   const MAX = 40;
   let composing = false, restoring = false;
   const len = (s) => [...s].length;
@@ -849,8 +1562,7 @@
     sendBtn.disabled = input.disabled || !input.value.trim();
   }
   function clamp() { if (len(input.value) > MAX) input.value = [...input.value].slice(0, MAX).join(''); }
-  // ---------------------------------------------------------------- @ 谁：打 @（或 ＠）弹出一个小名单
-  // 雾雾在最前，然后是现在在直播间的常驻，再是最近说过话的人，最多 8 个。↑↓ 选，Enter / Tab 确定，Esc 收起，点一下也行。
+
   function atCandidates() {
     const host = t('host'), out = [host], me = self.name;
     const regs = (WW.chat && WW.chat.regulars) || REGULARS;
@@ -862,9 +1574,9 @@
   chat.atNames = () => atCandidates().concat((WW.chat && WW.chat.regulars) || REGULARS);
   const atPick = el('div', { class: 'chat-pop at-pick', hidden: true, role: 'listbox', 'aria-label': t('atPick') });
   inputArea.append(atPick);
-  let atQ = null; // {start, query, items, sel}
+  let atQ = null;
   function atToken() {
-    if (doc.activeElement !== input) return null;
+    if (activeTab !== 'public' || doc.activeElement !== input) return null;
     const v = input.value, c = input.selectionStart == null ? v.length : input.selectionStart;
     const pre = v.slice(0, c);
     const m = /(^|[^\w@＠])[@＠]([^\s@＠]{0,12})$/.exec(pre);
@@ -879,7 +1591,7 @@
       const b = el('button', { class: 'at-item' + (i === atQ.sel ? ' is-on' : ''), type: 'button', role: 'option', 'aria-selected': i === atQ.sel ? 'true' : 'false', tabindex: '-1' },
         el('img', { src: _.avatarUrl(u === t('host') ? 'her' : info.avatar || null, u), alt: '' }), el('span', { text: u }));
       if (u === t('host')) b.append(el('small', { text: t('hostTag') }));
-      b.addEventListener('pointerdown', (e) => e.preventDefault()); // 不让输入框失焦
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
       b.addEventListener('click', () => { atQ.sel = i; atChoose(); });
       atPick.append(b);
     });
@@ -904,14 +1616,14 @@
     atClose();
     if (len(pre + ins + post) > MAX) return;
     input.value = pre + ins + post;
-    updCount();
+    updCount(); syncGhostMirror();
     const c = (pre + ins).length;
     try { input.setSelectionRange(c, c); } catch (err) { /* ignore */ }
     emit('chat:input', { value: input.value });
   }
   input.addEventListener('blur', () => setTimeout(() => { if (doc.activeElement !== input) atClose(); }, 120));
   input.addEventListener('click', () => { if (!composing) atUpdate(); });
-  // 这句话 @ 了谁（聊天里的人，最长的那个名字优先）→ chat:send 带上 to
+
   function atTo(text) {
     const names = chat.atNames().sort((a, b) => b.length - a.length);
     const m = String(text).match(/[@＠]\s*([^\s@＠]+)/g) || [];
@@ -921,21 +1633,46 @@
   chat.atTo = atTo;
 
   input.addEventListener('compositionstart', () => { composing = true; });
-  input.addEventListener('compositionend', () => { composing = false; clamp(); updCount(); emit('chat:input', { value: input.value }); atUpdate(); });
-  // 输入法还在拼（gan'a 这种）不算打字内容：只在上屏以后报给导演（用户：她发了一句「gan'a」）
-  input.addEventListener('input', (e) => { if (!composing) { clamp(); atUpdate(); } updCount(); if (!composing && !(e && e.isComposing)) emit('chat:input', { value: input.value }); });
-  input.addEventListener('focus', () => { emit('chat:focus', { restored: restoring }); restoring = false; });
+  input.addEventListener('compositionend', () => { composing = false; clamp(); updCount(); syncGhostMirror(); emit('chat:input', { value: input.value }); atUpdate(); });
+  input.addEventListener('input', (e) => {
+    if (!composing) { clamp(); atUpdate(); }
+    updCount(); syncGhostMirror();
+    if (!composing && !(e && e.isComposing)) emit('chat:input', { value: input.value });
+  });
+  input.addEventListener('focus', () => { syncGhostMirror(); emit('chat:focus', { restored: restoring }); restoring = false; });
   input.addEventListener('keydown', (e) => {
     if (atQ && !e.isComposing && !composing && e.keyCode !== 229) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = atQ.items.length; atQ.sel = (atQ.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; atRender(); return; }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); atChoose(); return; }
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); atClose(); return; }
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !composing && e.keyCode !== 229) { e.preventDefault(); send(); }
+    if (!e.isComposing && !composing && e.keyCode !== 229) {
+      // Tab 键一键补全行内幽灵灰字
+      if (e.key === 'Tab' && !e.shiftKey && !ghostMirror.hidden) {
+        if (completeGhost()) { e.preventDefault(); return; }
+      }
+      // 空输入时上下方向键轮换当前幕的幽灵建议词
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !input.value && activeTab === 'public' && ghost.list.length > 1) {
+        e.preventDefault();
+        const n = ghost.list.length;
+        ghost.idx = (ghost.idx + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        syncGhostMirror();
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        send();
+      }
+    }
   });
   input.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') atUpdate(); });
   sendBtn.addEventListener('click', send);
-  // 发送冷却：被拦下时字留在输入框里，发送按钮上显示还剩几秒
+
+  // 监听 climax.js 给 input 添加/移除 .is-tug-war 类，拔河期间自动隐藏幽灵镜像绝不干扰
+  if (root.MutationObserver) {
+    new MutationObserver(() => syncGhostMirror()).observe(input, { attributes: true, attributeFilter: ['class', 'disabled'] });
+  }
+
   let coolT = 0;
   function coolTick() {
     clearTimeout(coolT);
@@ -945,9 +1682,18 @@
     coolT = setTimeout(coolTick, Math.min(250, left + 20));
   }
   chat.coolTick = coolTick;
+
   function send() {
     const text = input.value.trim();
     if (!text || input.disabled) return;
+    if (activeTab === 'dm') {
+      if (dmApi.send(dmState.current, text)) {
+        input.value = '';
+        updCount();
+        syncGhostMirror();
+      }
+      return;
+    }
     const g = WW.chat && WW.chat.gate && WW.chat.gate();
     if (g) {
       if (g.notice) chat.notice(g.notice);
@@ -958,24 +1704,33 @@
     chat.setOptions(null);
     const to = atTo(text);
     emit('chat:send', to ? { text, to } : { text });
-    input.value = ''; updCount();
+    // 若在公屏发出约定的「救我」信号，已达成约定的常驻观众在 0.4–2.2s 内错落熄灯撤离
+    if (/救我/.test(text)) {
+      const agreed = Array.from(dmState.agreedSignal);
+      const rsAgreed = (WW.runState && WW.runState.get && WW.runState.get().agreedActors) || [];
+      const allAgreed = Array.from(new Set(agreed.concat(rsAgreed)));
+      if (allAgreed.length) extinguishActors(allAgreed, { minMs: 400, maxMs: 2200 });
+    }
+    input.value = '';
+    if (ghost.list.length > 1) ghost.idx = (ghost.idx + 1) % ghost.list.length;
+    updCount(); syncGhostMirror();
     emit('chat:input', { value: '' });
     setTimeout(coolTick, 30);
   }
-  // setOptions(['好', '再等等'])：输入框下面的快捷回复。点一个就当作发了这句（chat:send {text, option:true}），然后都收起来。
-  // 传空数组或 null 收起；自己打字发出去也会收起。
+
   let optsLocked = false;
   _.on('story:climax', (e) => { if (!e || e.phase !== 'after') { optsLocked = true; chat.setOptions(null); } });
   _.on('story:ended', () => { optsLocked = true; chat.setOptions(null); });
-  chat.setOptions = function (list) {
-    if (optsLocked) list = null;
+  chat.setOptions = function (listOpts) {
+    if (optsLocked) listOpts = null;
     opts.innerHTML = '';
-    const items = (list || []).map((o) => (typeof o === 'string' ? o : o && (o.text || o.label))).filter(Boolean).slice(0, 4);
+    const items = (listOpts || []).map((o) => norm(typeof o === 'string' ? o : o && (o.text || o.label))).filter(Boolean).slice(0, 4);
     opts.hidden = !items.length;
     for (const text of items) {
       const b = el('button', { class: 'ci-opt', type: 'button', title: text, text });
       b.addEventListener('click', () => {
         if (input.disabled) return;
+        if (activeTab !== 'public') chat.setTab('public');
         chat.setOptions(null);
         emit('chat:send', { text, option: true });
       });
@@ -985,20 +1740,27 @@
   chat.options = () => [...opts.querySelectorAll('.ci-opt')].map((b) => b.textContent);
   chat.setInput = function ({ enabled, placeholder, value } = {}) {
     if (enabled != null) {
+      publicDisabledSaved = !enabled;
       input.disabled = !enabled;
       inputArea.classList.toggle('is-disabled', !enabled);
       for (const b of [emoBtn, giftBtn]) b.disabled = !enabled;
       if (!enabled) chat.setOptions(null);
     }
-    if (placeholder != null) { input.placeholder = placeholder; input.setAttribute('aria-label', placeholder); }
+    if (placeholder != null) {
+      publicPhSaved = norm(placeholder);
+      if (activeTab === 'public') {
+        input.placeholder = publicPhSaved;
+        input.setAttribute('aria-label', publicPhSaved);
+      }
+    }
     if (value != null) { input.value = String(value); clamp(); updCount(); }
+    syncGhostMirror();
     updCount();
   };
   chat.focusInput = function () { restoring = true; input.focus(); setTimeout(() => { restoring = false; }, 0); };
   chat.inputValue = () => input.value;
   chat.inputEl = input;
 
-  // 弹窗关掉、焦点回到输入框时，chat:focus 带上 restored:true，导演就不会再弹一次取名框
   const origClose = _.modal.close;
   _.modal.close = function (m, reason) {
     const top = typeof m === 'string' ? _.modal.stack.slice().reverse().find((x) => x.kind === m) : m;
@@ -1030,9 +1792,8 @@
     if (len(next) > MAX) return;
     input.value = next;
     const p = a + s.length; input.setSelectionRange(p, p);
-    updCount(); emit('chat:input', { value: input.value });
+    updCount(); syncGhostMirror(); emit('chat:input', { value: input.value });
   }
-  // 手机上直播画面吸在顶上：往上弹的小浮层顶端要是钻到画面底下，就把页面往下挪一点，让整块露出来
   function clearOfPlayer(pop) {
     root.requestAnimationFrame(() => {
       if (pop.hidden) return;
@@ -1054,14 +1815,13 @@
     const f = emoPop.querySelector('button'); if (f) f.focus();
   });
 
-  // ---------------------------------------------------------------- 免费礼物：热可可。第一杯看满 2 分钟，之后每 5 分钟一杯
-  // 界面上只「显示」不「说明」：一圈进度、好了出数字、跳一下；弹层里是杯子、「热可可 ×N」和送出按钮。送了以后的事在 WW.perks
+  // ---------------------------------------------------------------- 免费礼物：热可可
   const GIFT_FIRST = 120, GIFT_EVERY = 300;
-  const gift = { watch: +_.get('watchSec', 0) || 0, sent: +_.get('cocoaSent', 0) || 0, log: [], lastN: -1 };
+  const gift = { watch: +_.get('watchSec', 0) || 0, sent: +_.get('cocoaSent', 0) || 0, log: [], lastN: -1, steamStopped: false };
   const earned = () => (gift.watch < GIFT_FIRST ? 0 : 1 + Math.floor((gift.watch - GIFT_FIRST) / GIFT_EVERY));
   const avail = () => Math.max(0, earned() - gift.sent);
   const progress = () => (gift.watch < GIFT_FIRST ? gift.watch / GIFT_FIRST : ((gift.watch - GIFT_FIRST) % GIFT_EVERY) / GIFT_EVERY);
-  const giftClosed = () => !!(WW.perks && WW.perks.canGift && !WW.perks.canGift());
+  const giftClosed = () => gift.steamStopped || !!(WW.perks && WW.perks.canGift && !WW.perks.canGift());
   function updGift() {
     const n = avail(), closed = giftClosed();
     giftCnt.hidden = n <= 0 || closed; giftCnt.textContent = n;
@@ -1075,7 +1835,7 @@
     else if (!giftPop.hidden) paintGiftPop();
   }
   setInterval(() => {
-    if (doc.visibilityState !== 'visible') return;
+    if (doc.visibilityState !== 'visible' || gift.steamStopped) return;
     gift.watch++;
     if (gift.watch % 10 === 0) _.set('watchSec', gift.watch);
     updGift();
@@ -1083,25 +1843,23 @@
   _.on('story:climax', () => updGift());
   _.on('perks:closed', () => updGift());
   function logGift(m) {
-    gift.log.unshift({ user: m.user, gift: m.gift || t('cocoa'), n: m.count || 1, time: _.timeLabel(m.time) });
+    gift.log.unshift({ user: norm(m.user), gift: m.gift || t('cocoa'), n: m.count || 1, time: _.timeLabel(m.time) });
     gift.log = gift.log.slice(0, 30);
     if (!giftPop.hidden) buildGift();
   }
-  // 小杯子：没有可送的时候，杯子里的可可慢慢涨上来（只是进度，不写字）
   const miniCup = (k) => `<svg class="g-mini" viewBox="0 0 20 20" aria-hidden="true"><defs><clipPath id="gmc"><path d="M4 5h10v7.5a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z"/></clipPath></defs>` +
     `<rect clip-path="url(#gmc)" x="3" y="${(5 + 11.5 * (1 - k)).toFixed(1)}" width="12" height="13" fill="currentColor" opacity=".55"/>` +
     `<path d="M4 5h10v7.5a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M14 7.5h1.2a2.2 2.2 0 0 1 0 4.4H14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
-  // 弹层开着的时候每秒只改数字、小杯子和按钮，不重建（不然按钮会在你点下去的那一刻被换掉）
   let gRefs = null;
   function paintGiftPop() {
     if (!gRefs || !gRefs.row.isConnected) return;
-    const n = avail(), closed = giftClosed(), empty = n <= 0 || closed;
-    const key = n + '|' + closed + '|' + (empty && !closed ? Math.round(progress() * 20) : '');
+    const n = avail(), closed = giftClosed(), emptyG = n <= 0 || closed;
+    const key = n + '|' + closed + '|' + (emptyG && !closed ? Math.round(progress() * 20) : '');
     if (key === gRefs.key) return;
     gRefs.key = key;
-    gRefs.row.classList.toggle('is-empty', empty);
-    gRefs.sendB.disabled = empty;
-    gRefs.gt.innerHTML = `<b>${esc(t('cocoa'))}×${n}</b>` + (empty && !closed ? miniCup(progress()) : '');
+    gRefs.row.classList.toggle('is-empty', emptyG);
+    gRefs.sendB.disabled = emptyG;
+    gRefs.gt.innerHTML = `<b>${esc(t('cocoa'))}×${n}</b>` + (emptyG && !closed ? miniCup(progress()) : '');
   }
   function buildGift() {
     const n = avail(), closed = giftClosed();
@@ -1135,21 +1893,22 @@
   chat.gifts = {
     available: avail, progress, sent: () => gift.sent, watchSec: () => gift.watch,
     add(n = 1) { gift.watch = gift.watch < GIFT_FIRST ? GIFT_FIRST + GIFT_EVERY * (n - 1) : gift.watch + GIFT_EVERY * n; updGift(); },
+    stopSteam(on = true) { gift.steamStopped = !!on; giftBtn.classList.toggle('is-cold', !!on); updGift(); },
     log: () => gift.log.slice(),
   };
   updGift();
 
-  // ---------------------------------------------------------------- 点赞（和信息栏共用一个数）
+  // ---------------------------------------------------------------- 点赞
   const likes = (ui.likes = { count: +_.get('likes', 0) || 0, base: 4216, recent: [], subs: [] });
   likes.total = () => likes.base + likes.count;
-  likes.set = function (total) { likes.base = Math.max(0, total - likes.count); render(); };
+  likes.set = function (total) { likes.base = Math.max(0, total - likes.count); renderLikesDom(); };
   likes.hit = function (anchor) {
     const now = Date.now();
     likes.recent = likes.recent.filter((x) => now - x < 10000);
-    const counted = likes.recent.length < 10; // 连点有上限：10 秒内最多算 10 下
+    const counted = likes.recent.length < 10;
     if (counted) { likes.recent.push(now); likes.count++; _.set('likes', likes.count); }
     if (anchor) floatHeart(anchor);
-    render();
+    renderLikesDom();
     emit('ui:like', { total: likes.total(), counted });
   };
   function floatHeart(anchor) {
@@ -1160,27 +1919,26 @@
     doc.body.append(h);
     setTimeout(() => h.remove(), 1050);
   }
-  function render() {
+  function renderLikesDom() {
     likeN.textContent = _.fmtCount(likes.total());
     for (const f of likes.subs) f(likes.total());
   }
   likeBtn.addEventListener('click', () => likes.hit(likeBtn));
-  render();
+  renderLikesDom();
 
-  // ---------------------------------------------------------------- 在线名单
+  // ---------------------------------------------------------------- 在线观众名单
   let vList = [];
-  viewers.set = function (arr) { vList = (arr || []).map((v) => Object.assign({ state: 'watching' }, v)); renderViewers(); };
+  viewers.set = function (arr) { vList = (arr || []).map((v) => Object.assign({ state: 'watching' }, v, v.name ? { name: norm(v.name) } : null)); renderViewers(); };
   viewers.setState = function (name, state) { const v = vList.find((x) => x.name === name); if (v) { v.state = state; renderViewers(); } emit('ui:viewerState', { name, state }); };
-  viewers.add = function (v) { vList.push(Object.assign({ state: 'watching' }, v)); renderViewers(); };
+  viewers.add = function (v) { vList.push(Object.assign({ state: 'watching' }, v, v.name ? { name: norm(v.name) } : null)); renderViewers(); };
   viewers.remove = function (name) { vList = vList.filter((x) => x.name !== name); renderViewers(); };
   viewers.list = () => vList.map((v) => Object.assign({}, v));
   let headCount = null;
   viewers.setHeadCount = (n) => { headCount = n; renderViewers(); };
   viewers.headCount = () => (headCount != null ? headCount : vList.length);
-  // addGuest('未登录用户', {note:'与你同一设备', count:true})：多一位没有名字的观众；在线人数（名单头和画面右上角）+1
   viewers.addGuest = function (name = '未登录用户', o = {}) {
     if (vList.some((x) => x.name === name)) return false;
-    vList.push({ name, state: 'watching', guest: true, note: o.note || '', avatar: o.avatar || 'default', color: o.color || '#8a919c' });
+    vList.push({ name, state: 'watching', guest: true, note: o.note || '', avatar: o.avatar || 'default', color: o.color || '#908489' });
     if (o.count !== false) {
       if (headCount != null) headCount += 1;
       const c = ui.live && ui.live.getCount ? ui.live.getCount() : null;
@@ -1190,7 +1948,6 @@
     emit('viewers:guest', { name, note: o.note || '' });
     return true;
   };
-  // setCount(n, {ms})：在线人数（名单头 + 画面右上角）一起变；跳得多时滚上去（5 → 1284 大约两秒）
   let cntRaf = 0;
   viewers.setCount = function (n, o = {}) {
     n = Math.max(0, Math.round(+n || 0));
@@ -1198,7 +1955,13 @@
     const from = headCount != null ? headCount : (ui.live && ui.live.getCount ? +ui.live.getCount() || vList.length : vList.length);
     const diff = n - from;
     const ms = o.ms != null ? o.ms : Math.abs(diff) <= 3 ? 0 : Math.min(2600, 500 + Math.log10(Math.abs(diff)) * 700);
-    const put = (v) => { headCount = v; vwBtn.querySelector('span').textContent = headText(v); if (ui.live && ui.live.setCount) ui.live.setCount(v); };
+    const put = (v) => {
+      headCount = v;
+      const sp = vwBtn.querySelector('span');
+      if (sp) sp.textContent = compactHeadText(v);
+      vwBtn.title = headText(v);
+      if (ui.live && ui.live.setCount) ui.live.setCount(v);
+    };
     if (!ms) { put(n); renderViewers(); emit('viewers:count', { n }); return n; }
     const t0 = performance.now();
     const step = (now) => {
@@ -1211,17 +1974,18 @@
     return n;
   };
   viewers.count = () => (headCount != null ? headCount : vList.length);
-  // 下播以后（结束页、「主播不在」页）名单头不再报人数，只写「直播已结束」；名单本身还能打开
   const offAir = () => doc.documentElement.classList.contains('off-air');
   function headText(n) { return offAir() ? t('viewersEnded') : t('viewersHead', { n }); }
+  function compactHeadText(n) { return offAir() ? t('viewersEnded') : _.fmtNum(n) + '人'; }
   _.on('ui:onAir', () => renderViewers());
-  // grey(name)：名字变灰（还挂着，不说话）；grey(name, false) 恢复
   viewers.grey = (name, on = true) => viewers.setState(name, on ? 'grey' : 'watching');
-  // 刷屏时一秒十几个人进来：名单收着的时候只改名单头，打开时再画（不然每进一个人就重画整张名单）
   let vwDirty = true;
   function renderViewers() {
-    const head = `<span>${esc(headText(headCount != null ? headCount : vList.length))}</span>` + icon('chev-d');
-    if (vwBtn.innerHTML !== head) vwBtn.innerHTML = head;
+    const n = headCount != null ? headCount : vList.length;
+    const hHtml = icon('user') + `<span class="tnum">${esc(compactHeadText(n))}</span>` + icon('chev-d');
+    if (vwBtn.innerHTML !== hHtml) vwBtn.innerHTML = hHtml;
+    vwBtn.setAttribute('aria-label', headText(n));
+    vwBtn.title = headText(n);
     vwDirty = true;
     if (vwPanel.hidden) return;
     paintViewers();
@@ -1252,5 +2016,8 @@
     emit('viewers:open');
   });
   renderViewers();
+  paintDmContacts();
+  paintDmThread();
+  syncGhostMirror();
   updCount();
 })(window);

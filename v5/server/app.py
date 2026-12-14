@@ -1,4 +1,4 @@
-"""雾雾的自习室 backend. Serves v5/site at / and the API at /api/*. Listens on 127.0.0.1 only.
+"""寞寞的自习室 backend. Serves v5/site at / and the API at /api/*. Listens on 127.0.0.1 only.
 
 Rules (v5-design §七):
 - The browser never sends prompt text: only a beat kind, an instruction key from a fixed set, and bounded data.
