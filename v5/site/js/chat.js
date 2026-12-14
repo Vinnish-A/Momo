@@ -698,13 +698,10 @@
             viewers: isSilentStare ? [] : (Array.isArray(baseBeat.viewers) ? baseBeat.viewers : []),
           }),
         });
+        // 后端判定这句占住了她的手：交给行动层（applyOutcome 已经按规划交过一次的话，窗口额度用掉了，这里自然不再重复）。
+        // 第一幕起哄窗口里的点单同样由 applyOutcome → WW.action 执行，做完与否由行动层的执行状态决定，这里不再计时。
         if (v6.decision === 'tapping_interrupted_rescue' && d?.cheeseRescueWindow?.active) {
-          try { d.cheeseRescueWindow.rescue('hand_action'); } catch (_) { /* ignore */ }
-        }
-        if (activeWinTag === 'egg_window' && d?.eggWindow?.active && typeof d.eggWindow.onActionCompleted === 'function') {
-          if (/^(perform_action:|fallback_M65:)/.test(String(v6.decision || ''))) {
-            d.eggWindow.onActionCompleted(v6.motion_code || 'M65');
-          }
+          try { d.cheeseRescueWindow.rescue({ id: v6.motion_code || 'hand_action', code: v6.motion_code || null }, 'mogents'); } catch (_) { /* ignore */ }
         }
         if (v6.decision === 'betrayal_27_muted' && d?.st?.said) {
           d.st.said['27:muted'] = true;

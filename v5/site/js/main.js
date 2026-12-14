@@ -14,6 +14,7 @@ async function boot() {
     const noWarm = /[?&]nowarm=1\b/i.test(location.search);
     WW.stage = await createStage(host, { lighting: WW.lightNow(), mode: 'live', realEyeUrl: './img/eye/iris_real.png', warm: !noWarm });
     WW.stage.idle?.(true);
+    WW.momo?.bindStage?.(WW.stage);   // 寞寞自己的身体状态跟着舞台走（js/world/momo.js）
     if (WW.ui?.launcher?.isOpen?.()) { WW.stage._manual?.(true); WW.stage.pause?.(true); }
   } catch (e) {
     console.warn('stage failed', e);

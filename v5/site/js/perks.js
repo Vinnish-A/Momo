@@ -9,7 +9,9 @@
 //   WW.perks.cocoaSent()              送出的热可可杯数（结尾卡；第四段那杯「在吗」送的不算）
 //   WW.perks.badges()                 你的弹幕带的标：['粉丝', '雾里 Lv.N']
 //   WW.perks.state()                  调试
-// 积分来源：新人礼 100、每看 1 分钟 10（sections.js）、每发一条 5（每分钟最多 10）、玩完一个互动 30、第一次关注 50、第一次送热可可 20。
+// 积分来源：新人礼 150、每看 1 分钟 10（sections.js）、每发一条 5（每分钟最多 10）、玩完一个互动 30、第一次关注 50、第一次送热可可 20。
+// 第一幕落笔之后（beat5_completed）：看直播降到每分钟 5，发言不再给分（2026-12-14 定）。这样起哄时正好够一次 /200 自定义动作；
+// 花掉了，第三幕敲桌时只够兑便宜的固定项（/80 喝口热可可）救芝士，要到第四幕才再攒够 200；没花的，第三幕够 /200 把笔扔出来。
 // 回应只用她已有的接口：stage.play / gaze / headTo / lookPast / turnAway / freezeBody / prop('cup2') / steam、audio.music、
 // chat.herType、voice.name。每个回应要么出声、要么打字，不会两样都有。打出来的话不带「，」和「～」，数字和汉字之间不空格。
 // 发给导演的事件照旧（points:redeem / gift:send / follow），都带 perks:true——导演只记账，回应由这里做。
@@ -100,7 +102,7 @@
     const d = D();
     const urgentRescue = inCheeseRescue() && (key === 'sip' || key === 'stretch');
     if (urgentRescue) {
-      d.cheeseRescueWindow.rescue(key);
+      d.cheeseRescueWindow.rescue(key, 'perk');
     }
     const job = { key, label: it.label, cost: it.cost, extra: Object.assign({ wasCrisis: urgentRescue }, extra || {}), at: Date.now() };
     const queued = !urgentRescue && (busy() || st.queue.length > 0);
@@ -149,12 +151,14 @@
       const n = stageN();
       const d = D();
       const wasCrisis = Boolean((arguments[0] && arguments[0].extra && arguments[0].extra.wasCrisis) || (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active));
-      if (wasCrisis) d.cheeseRescueWindow.rescue('sip');
+      if (wasCrisis) d?.cheeseRescueWindow?.rescue?.('sip', 'perk');
       const lineP = fetchV6PerkLine('sip', wasCrisis);
       if (n >= 3 || wasCrisis) {
         gaze('camera', { hold: 7500, blink: false, snap: false });
         await sleep(400);
-        await Promise.race([play('sip'), sleep(5500)]);
+        // 危机里这一口由行动层在做（js/world/action.js），等它做完，不再播第二遍
+        if (wasCrisis && WW.action) await WW.action.settled();
+        else await Promise.race([play('sip'), sleep(5500)]);
         const liveLine = await lineP;
         await say(liveLine || (wasCrisis ? '这杯凉水你替谁点的？' : '杯子早凉了'));
         await sleep(900);
@@ -190,8 +194,14 @@
       const n = stageN();
       const d = D();
       const wasCrisis = Boolean((arguments[0] && arguments[0].extra && arguments[0].extra.wasCrisis) || (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active));
-      if (wasCrisis) d.cheeseRescueWindow.rescue('stretch');
+      if (wasCrisis) d?.cheeseRescueWindow?.rescue?.('stretch', 'perk');
       const lineP = fetchV6PerkLine('stretch', wasCrisis);
+      if (wasCrisis && WW.action) {
+        await WW.action.settled();
+        const liveLine = await lineP;
+        if (liveLine) await say(liveLine);
+        return;
+      }
       if (n >= 3) {
         const p = play('stretch');
         await sleep(2000);
@@ -422,13 +432,14 @@
     const d = D(), M = U_() && U_().modal;
     if (!ui().points || !d || !d.st || !d.st.name || doc.hidden || (M && M.stack.length) || climax()) return;
     st.welcome = true; set('welcome', true); clearInterval(welcomeT);
-    ui().points.add(100);
-    if (ui().toast) ui().toast('新人礼：100积分已到账');
+    ui().points.add(150);
+    if (ui().toast) ui().toast('新人礼：150积分已到账');
   }, 2500);
   on('chat:send', () => {
     const m = Math.floor(Date.now() / 60000);
     if (m !== st.msgMin) { st.msgMin = m; st.msgPts = 0; }
     if (st.msgPts >= 10 || !ui().points) return;
+    if (D() && D().st && D().st.beat5_completed) return;          // 第一幕之后发言不给分
     st.msgPts += 5; ui().points.add(5, { silent: true });
   });
   on('games:end', (e) => { if (e && e.result && !/^(quit|decline|declined|skip|busy|cancel)/.test(e.result) && ui().points) ui().points.add(30); });

@@ -16,6 +16,9 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 //      3) Suite `electro`  (`safe314_track_electro`) : M82 -> M83 -> M84
 //      4) Suite `fortnite` (`safe314_track_fortnite`): M91..M108 -> loops!
 // ============================================================================
+// 模型地址只从 character-model.js 取（docs/v5-architecture-env-action-momo.md §5），不要在这里再写路径
+import { MOMO_MODEL_URL } from '../../character-model.js';
+
 export const SAFE314_DANCE_CAROUSEL = [
   // --- Suite 1: Retro Disco / Funk (`safe314_track_disco.mp3`) ---
   { code: 'M85', id: 'dorm_hoodie_happy_dance', zh: 'M85 宿舍开心舞', track: 'safe314_track_disco', dur: 4.8, bpm: 124 },
@@ -2552,7 +2555,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   // Swap in the real VRM (served by v5/server from the Motions submodule) when it is reachable
   (async function tryUpgradeExternalMomoVrm() {
     try {
-      const candidateUrls = ['../models/momo-aloof.vrm', '/models/momo-aloof.vrm'];
+      const candidateUrls = [MOMO_MODEL_URL];
       let validUrl = null;
       for (let i = 0; i < candidateUrls.length; i++) {
         const res = await fetch(candidateUrls[i], { method: 'HEAD' });

@@ -1,0 +1,21 @@
+{
+  "_about": "行动层（js/world/action.js）用的动作表。clip 是舞台片段名：舞台上有这个片段就真播并等它播完；没有就是「空位」，行动层按 sec 占住执行状态（剧情照样等它做完），画面上她不做新动作。空位留给做动作的模型去填：填好片段、把 clip 对上即可，剧情和后端不用改。sec 是这个动作计划的时长（秒），只对空位生效；真片段以片段自己播完为准。hands=false 表示这个动作不占手（第三幕不算打断敲桌）。",
+  "requested_default_sec": 30,
+  "requested_sec": {},
+  "story": {
+    "self_stretch": { "zh": "自己伸个懒腰（第一幕起哄没人点时她自己起身）", "clip": "stretch", "sec": 8 },
+    "act1_hype_fallback": { "zh": "奶龙捧腹大笑（只在第一幕芝士起哄时：点的动作做不到 / 越界的兜底）", "clip": "nailoong_belly_laugh", "sec": 6, "only_window": "act1_hype" },
+    "act1_return_knock": { "zh": "做完动作回座位碰到桌子，笔筒翻倒", "clip": "act1_return_knock_holder_spill", "sec": 8 },
+    "act3_tapping": { "zh": "左手指尖敲桌，两档加速，与门外砸门同拍", "clip": "tap_fingers_desk_2tier", "sec": 45, "hands": true },
+    "act3_double_throw_pen": { "zh": "敲桌的分身停手，捏起旧笔朝镜头扔出来（Ω 入口；/200 把笔扔出来）", "clip": null, "sec": 4 },
+    "act1_pen_unreturned_reclaim": { "zh": "没还笔：黑幕后笔直接回到她手里，攥着笔一直盯着你（用户已做好，待合入）", "clip": null, "sec": 8 }
+  },
+  "twisted": {
+    "twisted_provoke_pen_refuse": { "zh": "要她再把笔弄掉：假装要扔，又插回笔筒", "clip": "provoke_fake_drop_pen_refuse", "sec": 6 },
+    "twisted_pen_tap_return": { "zh": "捏起笔敲两下桌面，插回笔筒，接着写", "clip": null, "sec": 6 },
+    "twisted_dead_stare": { "zh": "停笔，死盯镜头不动，不做", "clip": null, "sec": 8, "hands": false },
+    "twisted_perfunctory": { "zh": "敷衍地做一半就停，手停在半空", "clip": null, "sec": 10 },
+    "twisted_mock": { "zh": "照着做，但每一下都慢半拍、像在模仿你", "clip": null, "sec": 12 }
+  },
+  "twisted_order": ["twisted_pen_tap_return", "twisted_dead_stare", "twisted_perfunctory", "twisted_mock"]
+}

@@ -54,7 +54,7 @@
     eraser_wipe: 'erase_1',
   };
 
-  // Direct M01..M70 seated/gesture mapping onto native WW.stage clips (M71..M109 & novel decompositions run mogents_choreo)
+  // M 编号 → 舞台现有片段（近似对应）。不在表里、舞台也没有的，是行动层的空位（data/action-slots.json）
   const STAGE_ACTION_MAP = {
     M21: 'finger_heart', M22: 'hands_together', M23: 'wave_small', M24: 'nod_double',
     M25: 'clap_silent', M26: 'shh_finger', M27: 'pout', M28: 'cover_mouth_laugh',
@@ -70,6 +70,7 @@
     M65: 'nailoong_belly_laugh', M66: 'small_laugh', M67: 'tilt_head', M68: 'pout',
     M69: 'fist_pump_small', M70: 'sit_back',
   };
+  if (WW.action) WW.action._stageMap = STAGE_ACTION_MAP;
 
   const VISAGE_STAGE_MAP = {
     V01: { expr: 'soft_smile', eyes: false },
@@ -147,11 +148,13 @@
   }
 
   function collectProprioceptiveFrame(overrides = {}) {
-    // 主舞台（WW.stage）还没有对外暴露身体状态（当前动作、手里有没有笔等），这些字段暂时都发默认值
-    const labProp = {};
+    // 她的身体和手上的事来自寞寞自身状态层（js/world/momo.js：舞台片段事件 + 行动层 + 当前任务）；
+    // 光标、草稿、切走这些是玩家这一侧的传感，下面照旧从 sensorState 合进来
+    const labProp = (WW.momo && typeof WW.momo.frame === 'function') ? WW.momo.frame() : {};
     const st = WW.director?.st || {};
     const live = typeof WW.director?.liveState === 'function' ? WW.director.liveState() || {} : {};
     const cocoaCold = Boolean(
+      labProp.cocoa_cold ||
       live.cocoa === 'cold' ||
       (st.stage && Number(st.stage) >= 2) ||
       sensorState.suppressedIdleGroups.has('drink'),
@@ -187,6 +190,17 @@
         draft_backspace_count: sensorState.draftBackspaces || 0,
         composer_adopted_this_turn: Boolean(sensorState.composerAdoptedThisTurn),
         tab_away_count: sensorState.tabAwayCount || 0,
+        // 她手上的事和正在做的动作（WW.momo）
+        task_paper: labProp.task_paper || '数学模拟卷第3套',
+        task_question: Number(labProp.task_question || 17),
+        task_total: Number(labProp.task_total || 22),
+        writing: labProp.writing !== false,
+        pen_location: labProp.pen_location || 'hand',
+        hands_busy: labProp.hands_busy || null,
+        action_in_flight: labProp.action_in_flight || null,
+        action_is_slot: Boolean(labProp.action_is_slot),
+        scene: labProp.scene || 'stream_room',
+        lamp: labProp.lamp || 'on',
       },
       overrides || {},
     );
@@ -343,57 +357,19 @@
       }
     }
 
+    // 被要求的动作一律交给行动层（js/world/action.js）：舞台上有真片段就播并等它做完；没有就是空位（按计划时长占住，
+    // 画面上不做新动作，留给做动作的模型来填）。不再用正则把动作名拼成一段「仿舞蹈」。
     const startChoreo = () => {
-      if (decompAct && Array.isArray(decompAct.breakdowns) && decompAct.breakdowns.length) {
-        const totDur = decompAct.breakdowns.reduce((a, b) => a + (Number(b.duration) || 1.0), 0);
-        S.play?.('mogents_choreo', {
-          now: true,
-          force: true,
-          durSec: Math.max(2.2, Math.min(7.5, totDur)),
-          leaveChair: Boolean(decompAct.leave_chair),
-          anomaly: decompAct.variant === 'anomaly' || v2Plan.eye_state === 'anomaly',
-          breakdowns: decompAct.breakdowns,
-        });
-        return true;
-      }
-      if (reqAct) {
-        const code = String(reqAct.code || '').toUpperCase();
-        const candNames = [
-          reqAct.clip_name,
-          reqAct.clipName,
-          reqAct.id,
-          STAGE_ACTION_MAP[code],
-          code,
-        ].filter(Boolean);
-        for (const nm of candNames) {
-          if (typeof S.has !== 'function' || S.has(nm)) {
-            S.play?.(nm, Object.assign({ now: true, force: true }, reqAct.args || {}));
-            return true;
-          }
-        }
-        // Full-body / multi-channel dances M01..M20, M71..M109 execute via mogents_choreo on WW.stage
-        const steps = Array.isArray(reqAct.breakdown_steps) ? reqAct.breakdown_steps : [];
-        const synthBds = (steps.length ? steps : ['① 起势律动', '② 主干节拍', '③ 定格收拍']).map((lbl, idx) => ({
-          id: 'B' + (idx + 1),
-          label: lbl,
-          duration: 1.05,
-          channels: {
-            lower_body: /tpose|立正/.test(lbl) ? 'fn_tpose_rigid_stand' : (/马步|摆胯|顶胯|扭/.test(lbl) ? 'mengnan_wide_horse_sway' : 'bounce_groove'),
-            torso_core: /波浪|甩肚|弯腰/.test(lbl) ? 'body_wave_s' : (/后仰|狂笑/.test(lbl) ? 'fn_laugh_throw_back' : 'waack_twist'),
-            arm_left: /T字|水平/.test(lbl) ? 'fn_tpose_horizontal_arm' : (/挠头|捂眼|揉眼|敬礼|掩额/.test(lbl) ? 'mengnan_baboon_head_scratch' : (/比心|抱臂|拍掌|画框/.test(lbl) ? 'mengnan_thankyou_heart' : 'twirl_roll')),
-            arm_right: /T字|水平/.test(lbl) ? 'fn_tpose_horizontal_arm' : (/指|刺苍穹|第一名/.test(lbl) ? 'mengnan_xianren_sky_point' : (/敬礼/.test(lbl) ? 'fn_tactical_salute' : (/比耶|心/.test(lbl) ? 'peace_v' : 'fn_floss_arm_sweep'))),
-            head_gaze: /死盯|零眨眼|冷/.test(lbl) ? 'mengnan_soul_deadpan_stare' : (/移颈|歪头/.test(lbl) ? 'neck_slide_iso' : 'joy_groove_nod'),
-          },
-        }));
-        S.play?.('mogents_choreo', {
-          now: true,
-          force: true,
-          durSec: Math.max(2.4, Math.min(6.4, synthBds.length * 1.1)),
-          leaveChair: Boolean(reqAct.leave_chair),
-          anomaly: reqAct.variant === 'anomaly' || Boolean(reqAct.twisted_perfunctory),
-          breakdowns: synthBds,
-        });
-        return true;
+      const spec = reqAct || (decompAct ? {
+        id: decompAct.id || decompAct.code || 'decomposed',
+        code: decompAct.code,
+        title: decompAct.title || decompAct.zh,
+        clip_name: decompAct.clip_name,
+      } : null);
+      if (!spec) return false;
+      if (WW.action && typeof WW.action.fromPlan === 'function') {
+        const r = WW.action.fromPlan(spec, { source: 'mogents' });
+        return Boolean(r && r.handled);
       }
       return false;
     };

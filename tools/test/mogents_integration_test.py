@@ -206,7 +206,10 @@ def main() -> None:
         assert r_ape["motions_v2_plan"]["requested_action"]["code"] == "M109"
 
         # 2b'. /v6-step point-action path (the chat sends every public message here too)
-        v6_req = {"sid": act_sid, "act": 1, "channel": "public", "window_tag": "cheese_egg_window"}
+        # 2026-12-14：起哄窗口里只有付了积分的点播（前端 /200 描述 → paid=True）才照做；公屏随口说的不演
+        r_v6_free = client.post("/api/mogents/v6-step", json={"sid": act_sid, "act": 1, "channel": "public", "window_tag": "cheese_egg_window", "text": "摇花手"})
+        assert r_v6_free.status_code == 200 and not (r_v6_free.json().get("motions_v2_plan") or {}).get("requested_action"), r_v6_free.text[:300]
+        v6_req = {"sid": act_sid, "act": 1, "channel": "public", "window_tag": "cheese_egg_window", "paid": True}
         r_v6 = client.post("/api/mogents/v6-step", json={**v6_req, "text": "摇花手"})
         assert r_v6.status_code == 200, r_v6.text[:300]
         v6_act = r_v6.json()["motions_v2_plan"]["requested_action"]

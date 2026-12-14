@@ -354,12 +354,15 @@
     enabled: true,
   };
 
+  // 剧情临时换掉某个私聊窗口的灰字（第三幕芝士私聊里的诱导：「说不定真是外卖员，开门看一眼呗」）
+  const dmGhostOverride = new Map();
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
     if (activeTab === 'dm') {
       const th = dmState.threads.get(dmState.current);
       if (th && th.status !== 'online') return '';
+      if (dmGhostOverride.has(dmState.current)) return dmGhostOverride.get(dmState.current);
       if (dmState.current === '27') return dmState.agreedSignal.has('27') ? '记住信号：救我' : '你那边画面也是卡住的吗？';
       if (dmState.current === '芝士焗饭') return '第868天和第655天的原片还在吗？';
       if (dmState.current === '夜航') return '亲密度榜上那四个号怎么一直在线？';
@@ -436,6 +439,12 @@
     }
     syncGhostMirror();
     return currentGhostCandidate();
+  };
+  chat.setDmGhost = function (user, text) {
+    if (!user) return;
+    if (text) dmGhostOverride.set(String(user), String(text));
+    else dmGhostOverride.delete(String(user));
+    try { syncGhostMirror(); } catch (e) { /* ignore */ }
   };
   chat.ghostState = () => ({ mode: ghost.mode, list: ghost.list.slice(), index: ghost.idx, current: currentGhostCandidate() });
 
@@ -1683,15 +1692,80 @@
   }
   chat.atTo = atTo;
 
+  // ---------------- 点播指令补全：打「/」弹出可点的动作，像 skill 一样选（js/world/command.js）
+  const cmdPick = el('div', { class: 'chat-pop at-pick cmd-pick', hidden: true, role: 'listbox', 'aria-label': '点播动作' });
+  inputArea.append(cmdPick);
+  let cmdQ = null;
+  function cmdItems() {
+    const P = WW.perks, pts = (ui.points && ui.points.get) ? ui.points.get() : Infinity;
+    const list = ((P && P.items && P.items()) || (ui.points && ui.points.items) || [])
+      .filter((it) => !it.pick && (it.key || it.id) !== 'noise')
+      .map((it) => ({ cmd: '/' + it.cost, fill: '/' + it.cost, label: it.label || it.name, cost: +it.cost }));
+    const cc = (WW.command && WW.command.CUSTOM_COST) || 200;
+    list.push({ cmd: '/' + cc + ' …', fill: '/' + cc + ' ', label: '自定义动作', cost: cc, custom: true });
+    list.sort((a, b) => a.cost - b.cost || (a.custom ? 1 : -1));
+    return list.map((x) => Object.assign(x, { short: pts < x.cost }));
+  }
+  function cmdClose() { cmdQ = null; cmdPick.hidden = true; cmdPick.innerHTML = ''; }
+  function cmdRender() {
+    cmdPick.innerHTML = '';
+    cmdQ.items.forEach((it, i) => {
+      const b = el('button', { class: 'at-item cmd-item' + (i === cmdQ.sel ? ' is-on' : '') + (it.short ? ' is-short' : ''), type: 'button', role: 'option', 'aria-selected': i === cmdQ.sel ? 'true' : 'false', tabindex: '-1' },
+        el('b', { class: 'cmd-key tnum', text: it.cmd }), el('span', { text: it.label }));
+      if (it.short) b.append(el('small', { class: 'cmd-short', text: '积分不够' }));
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', () => { cmdQ.sel = i; cmdChoose(); });
+      cmdPick.append(b);
+    });
+  }
+  function cmdUpdate() {
+    if (activeTab !== 'public' || input.disabled) return cmdClose();
+    const m = /^[\/／](\d{0,4})$/.exec(input.value);
+    if (!m) return cmdClose();
+    const q = m[1];
+    const items = cmdItems().filter((it) => !q || String(it.cost).startsWith(q));
+    if (!items.length) return cmdClose();
+    const keep = cmdQ && cmdQ.items[cmdQ.sel];
+    const at = keep ? items.findIndex((x) => x.cmd === keep.cmd) : -1;
+    cmdQ = { items, sel: at >= 0 ? at : Math.max(0, items.findIndex((x) => !x.short)) };
+    cmdPick.hidden = false;
+    atClose();
+    cmdRender();
+  }
+  function cmdChoose() {
+    if (!cmdQ) return false;
+    const it = cmdQ.items[cmdQ.sel];
+    cmdClose();
+    if (!it) return false;
+    input.value = it.fill;
+    updCount(); syncGhostMirror();
+    try { input.focus({ preventScroll: true }); input.setSelectionRange(it.fill.length, it.fill.length); } catch (err) { /* ignore */ }
+    emit('chat:input', { value: input.value });
+    return true;
+  }
+  chat.cmdState = () => (cmdQ ? { items: cmdQ.items.map((x) => x.cmd), sel: cmdQ.sel } : null);
+  input.addEventListener('blur', () => setTimeout(() => { if (doc.activeElement !== input) cmdClose(); }, 120));
+
   input.addEventListener('compositionstart', () => { composing = true; });
   input.addEventListener('compositionend', () => { composing = false; clamp(); updCount(); syncGhostMirror(); emit('chat:input', { value: input.value }); atUpdate(); });
   input.addEventListener('input', (e) => {
-    if (!composing) { clamp(); atUpdate(); }
+    if (!composing) { clamp(); atUpdate(); cmdUpdate(); }
     updCount(); syncGhostMirror();
     if (!composing && !(e && e.isComposing)) emit('chat:input', { value: input.value });
   });
   input.addEventListener('focus', () => { syncGhostMirror(); emit('chat:focus', { restored: restoring }); restoring = false; });
   input.addEventListener('keydown', (e) => {
+    if (cmdQ && !e.isComposing && !composing && e.keyCode !== 229) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = cmdQ.items.length; cmdQ.sel = (cmdQ.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; cmdRender(); return; }
+      if (e.key === 'Tab') { e.preventDefault(); cmdChoose(); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const it = cmdQ.items[cmdQ.sel];
+        if (it && !it.custom && input.value.trim() === it.fill) { cmdClose(); send(); return; }   // 已经是完整的 /80：直接点
+        cmdChoose(); return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cmdClose(); return; }
+    }
     if (atQ && !e.isComposing && !composing && e.keyCode !== 229) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = atQ.items.length; atQ.sel = (atQ.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; atRender(); return; }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); atChoose(); return; }
@@ -1743,6 +1817,14 @@
         updCount();
         syncGhostMirror();
       }
+      return;
+    }
+    if (WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
+      cmdClose(); atClose();
+      Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => {});
+      input.value = '';
+      updCount(); syncGhostMirror();
+      emit('chat:input', { value: '' });
       return;
     }
     const g = WW.chat && WW.chat.gate && WW.chat.gate();

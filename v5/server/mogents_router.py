@@ -118,6 +118,7 @@ class V6StepReq(BaseModel):
     qbox_history: list[dict[str, str]] | None = None
     forwarded_qbox: dict[str, str] | None = None
     proprioception: dict[str, Any] | None = None
+    paid: bool = False  # 付了积分的点播（/200 描述、/80）；动作窗口里只有付过的才照做
 
 
 _ZW_RE = re.compile(r"[\u200b-\u200f\u2028-\u202f\ufeff]")
@@ -488,6 +489,7 @@ async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
         qbox_history=req.qbox_history,
         forwarded_qbox=req.forwarded_qbox,
         proprioception=req.proprioception,
+        paid=bool(req.paid),
     )
     if not out.get("ok"):
         return out

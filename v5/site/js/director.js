@@ -124,7 +124,7 @@
     const mins = Math.max(0, Math.round((D.pomo.endsAt - now()) / 60000));
     const sinceStart = (now() - D.sessionT0) / 60000;
     return {
-      set: '第3套', problem: '17',
+      set: (WW.momo?.task?.().paper || '第3套').replace(/^.*?(第\d+套)$/, '$1'), problem: String(WW.momo?.task?.().q || 17),
       cocoa: sinceStart < 6 ? '还剩半杯' : '凉了',
       pomodoro: D.pomo.mode === 'break' ? `在休息，还剩${mins}分钟` : `还剩${mins}分钟`,
       rain: '不小', night: h >= 23 || h < 5 ? '深夜' : h >= 18 ? '晚上' : '',
@@ -317,6 +317,7 @@
     if (!opt.resume && n <= st.stage && st.stage > 1) return;
     clearStageTimers();
     st.stage = n; D.stageT0 = vnow(); save();
+    WW.action?.setTwisted?.(n >= 4);   // 撕破脸以后（第四段起）：点什么动作都换成扭曲变体（data/action-slots.json）
     peekStage(n);
     herMemePools(n);
     if (!st.s5) giftGoal();
@@ -961,11 +962,10 @@
 
   // 问过「在吗」以后：拍一拍、卡住（眼睛还跟着你）、三把火、问你在哪、麦克风、鸡叫
   function afterZaima(resume) {
-    if (resume && st.said.chicken) { at(3000, () => enter(2)); return; }
+    if (resume && st.said.chicken && st.beat5_completed) { at(3000, () => enter(2)); return; }
     chain(1, [
       { ms: resume ? 2500 : 7000, key: 'pat', fn: patBeat },
       { ms: 9000, key: 'askStudy', fn: askStudy },
-      { ms: 7000, key: 'penDrop', fn: () => untilWatching(penDropBeat) },
       { ms: 7000, key: 'handTip', fn: () => { if (!chat().silent.has('芝士焗饭')) say('芝士焗饭', D.data.beats?.hand_tip || '新来的可以切手部机位看她写题w'); } },
       { ms: 18000, key: 'askPlace', fn: askPlace },
       { breathe: [26000, 63000] },
@@ -975,8 +975,10 @@
       { ms: 4000, key: 'mic', fn: () => new Promise((r) => { whenAudio(async () => { await micAccident(); r(); }); at(40000, r); }) },
       { breathe: [24000, 63000] },
       { ms: 2000, key: 'chicken', fn: async () => { await sinceEntered(180000); await untilWatching(chickenBeat, 60, 2500); bumpViewers(3); } },
-      // 鸡叫之后不留长平静：故事接着走（长平静在第三段专注力之后）
+      // 鸡叫刚过、气氛微凉：芝士焗饭起哄让你点个动作（Beat 4）→ 她做完回座位碰翻笔筒（Beat 5）→ 第一幕落幕。
+      // 这一拍按执行状态结束：她的动作没做完、笔的事没了结，就不进第二段。
       { breathe: [14000, 42000] },
+      { ms: 2000, key: 'hype', fn: async () => { await untilWatching(() => {}, 60, 2500); await act1HypeBeat(); } },
       { ms: 2000, fn: () => enter(2) },
     ]);
   }
@@ -1010,34 +1012,31 @@
     if (/揉眼|揉揉眼/.test(t)) return 'rub_eyes';
     return null;
   }
+  D.matchHandActionRequest = matchHandActionRequest;
   const PROVOKE_DROP_RX = /(再掉|弄掉|推倒|碰翻|打翻|摔).*(笔|笔筒)|(笔|笔筒).*(再掉|掉一下|弄掉|推倒|碰翻)/;
 
-  async function eggWindowBeat() {
-    if (st.said.penDrop || D._penDropRunning || D.eggWindow?.done) return;
-    const C = chat();
-    let resolveEgg = null;
-    const eggP = new Promise((r) => { resolveEgg = r; });
-    D.eggWindow = {
-      active: true,
-      done: false,
-      onActionCompleted(motionCode) {
-        if (!this.active) return;
-        this.active = false;
-        this.done = true;
-        setTimeout(() => { if (resolveEgg) resolveEgg(motionCode || 'done'); }, 2800);
-      },
-    };
-    if (!C.silent.has('芝士焗饭')) {
-      say('芝士焗饭', '写一晚上了 新来的在公屏点个舞或者动作让她活动下筋骨呗w');
-    }
-    const waitMs = D.eggWindowMs != null ? D.eggWindowMs : Math.round(18000 * DEVK);
-    await Promise.race([eggP, sleep(waitMs)]);
-    if (D.eggWindow) {
-      D.eggWindow.active = false;
-      D.eggWindow.done = true;
-    }
+  // Act 1 Beat 4：芝士焗饭起哄 → 玩家点一个动作（这时攒的分正好够一次）→ 她做完（可能半分钟、一分钟）→ Beat 5 掉笔。
+  // 窗口只给「等玩家开口」设上限；动作本身做多久都等。没人点，她自己起身伸个懒腰，回座位时一样碰到桌子。
+  const ACT1_WIN = 'act1_hype';
+  async function act1HypeBeat() {
+    if (st.said.penDrop || D._penDropRunning) return;
+    const C = chat(), A = WW.action;
+    if (!C.silent.has('芝士焗饭')) say('芝士焗饭', '写一晚上了 新来的用积分点个动作呗 公屏打/200加上动作就行w');
+    if (!A) { await penDropBeat(); return; }
+    A.open(ACT1_WIN, { allow: 1, mode: 'normal' });
+    ui().chat?.setGhost?.(['/200 起来跳一小段舞', '/200 比个心', '/200 伸个懒腰'], 'act1_hype');   // Composer 帮你把积分花出去
+    D.eggWindow = { active: true };                     // 给聊天那边（window_tag: egg_window）看的
+    let started = await A.waitStart(ACT1_WIN, 45000);
+    // 他正在打字：再等等（最多两次）
+    for (let k = 0; !started && k < 2 && String(ui().chat?.inputEl?.value || '').trim(); k++) started = await A.waitStart(ACT1_WIN, 15000);
+    D.eggWindow = { active: false, done: true };
+    A.close(ACT1_WIN);
+    ui().chat?.setGhost?.('', 'act1');
+    if (!started) await A.perform({ id: 'self_stretch' }, { source: 'story' });
+    await A.settled();                                   // 没做完不算结束
+    await penDropBeat();
   }
-  D.eggWindowBeat = eggWindowBeat;
+  D.act1HypeBeat = act1HypeBeat;
 
   async function penDropBeat(preClip = null) {
     if (D.eggWindow) D.eggWindow.active = false;
@@ -1046,8 +1045,8 @@
     st.said.penDrop = true; save();
     const S = stage(), C = chat(), U = ui();
     try {
-      if (preClip && S?.play) {
-        await Promise.race([S.play(preClip, { now: true, force: true }), sleep(4800)]);
+      if (preClip && WW.action) {                // 调试入口：先做一个动作，做完再碰桌
+        await WW.action.perform({ id: preClip }, { source: 'story' });
       }
       // Settles back and accidentally bumps over the entire pen holder!
       let resolveCatch = null;
@@ -1730,85 +1729,135 @@
   // 连麦里他的声音（Audio：callVoice → Promise {ok, id, dur, ended, stop(ms)}，解码好了约 1 毫秒就开始）。
   // 3 秒还没开始就当没有：退回聊天里打字（text 为空就不出声），晚到的那一声直接掐掉
   // 等这一句说完（最多 cap 毫秒）；没有声音就按打字的节奏停一下
-  // Act 3 Beat 3: Zero-TTS Cheese Stairwell DM + 2-Tier Finger Desk Tapping + Corridor Iron-Door Knock Sync & Public-Chat Rescue
+  // Act 3 Beat 3（docs/v5-storyline/act-3）：芝士焗饭借拿外卖关播跑路 → 他的号自己在公屏发「拿到了，没事了」→ 他在私聊里撒谎求助。
+  // 他不知道门外砸门声就是她在敲桌子，谁都不点破：玩家只能自己听出她左手敲桌和门外砸门同拍。
+  // 这时攒的分正好够点一次动作（行动层窗口，额度 1）：动作一开始敲桌就停、门外同帧没声；但她的动作没做完，这一拍不算结束。
+  // 窗口约 45 秒。私聊里劝他开门 / 关网页报警，或者光在公屏闲聊、光骂「别敲了」，都救不了。
+  // ---------- Act 3 Ω 入口：敲桌时她真身在芝士门外，桌前敲桌的是分身；/200 把笔扔出来 → 分身照做（2026-12-14 定） ----------
+  // 扔笔本身让分身的手离开桌面，敲桌停下，芝士也得救。已解锁《第 0 天》：笔能拖进去，趁她真身还在门外进楼（跳过第四、五幕）。
+  // 没解锁、或者一直不拖：她回来，黑幕，笔回到她手里（同第一幕不还笔，E03）。分身扔笔的动画是空位 act3_double_throw_pen。
+  D.penReclaimMs = D.penReclaimMs || 20000;
+  async function doubleThrowPen(desc) {
+    const W = D.cheeseRescueWindow;
+    if (!W || !W.active || st.said.doubleThrow) return false;
+    st.said.doubleThrow = true;
+    const unlocked = !!ui().vods?.isUnlocked?.('d0001');
+    if (!W.rescue({ id: 'act3_double_throw_pen', zh: desc || '把笔扔出来' }, 'command')) { st.said.doubleThrow = false; return false; }
+    st.penThrownByDouble = true;
+    WW.runState?.patch?.({ penThrownByDouble: true });
+    save();
+    bus().emit('story:doubleThrowPen', { day0Unlocked: unlocked });
+    if (WW.action) await WW.action.settled();
+    const S = stage(), U = ui();
+    if (!WW.crossPen) return true;
+    let settledPen = false;
+    WW.crossPen.configure({
+      mode: 'act3_double',
+      allowPortal: unlocked,
+      allowCatch: true,
+      onCatch: () => { settledPen = true; S?.penHolder?.reset?.(); },   // 递回去了：插回笔筒
+    });
+    S?.penHolder?.setHeroOffscreen?.(true);
+    WW.crossPen.spawn({ mode: 'act3_double', allowPortal: unlocked });
+    _st(async () => {                                       // 一直不拖进去：她回来，黑幕，笔回到她手里
+      if (settledPen || WW.crossPen.portalArmed || !WW.crossPen.active) return;
+      const tk = hushOn();
+      U.blackout?.(true);
+      WW.crossPen.hide?.();
+      S?.penHolder?.reset?.();
+      await sleep(Math.round(3000 * DEVK));
+      U.blackout?.(false);
+      hushOff(tk);
+      S?.play?.('stare', { now: true, force: true, ms: 8000 });   // 占位：攥着笔盯着你（动画待合入）
+    }, Math.round(D.penReclaimMs * DEVK));
+    return true;
+  }
+  D.doubleThrowPen = doubleThrowPen;
+
+  const ACT3_WIN = 'act3_tapping';
+  const LURE_RX = /开门|开一下|看一眼|去看看|瞅一眼|关网页|关掉网页|关了网页|报警/;
+  const LURE_NEG_RX = /(别|不要|不能|千万别|不准|先别).{0,3}(开|看|瞅|关|报)/;
   async function cheeseLeave() {
-    const C = chat(), U = ui(), S = stage(), A = audio(), u = '芝士焗饭';
+    const C = chat(), U = ui(), S = stage(), A = audio(), AL = WW.action, u = '芝士焗饭';
     if (C.silent.has(u) || D._cheeseBeatDone) return;
     D._cheeseBeatDone = true;
-    // Notice: drops 'w' immediately once uneasy in the dark corridor!
-    say(u, '外卖放楼下宿管那了 我下去拿一趟w');
-    await sleep(rand(2800, 3800));
-    say(u, '楼道声控灯怎么又坏了');
+    say(u, '太饿了，下去拿个外卖，很快回来');          // 紧张到不再打 w
+    await sleep(rand(40000, 60000));            // 他下楼了，直播照常
     const chatWas = C.chatterOn; C.chatterOn = false;
-    await sleep(rand(2200, 3000));
+    mustSay(u, '拿到了，没事了');                       // 不是他发的
 
-    let rescued = false, rescueClip = null, resolveWindow = null;
-    const windowP = new Promise((r) => { resolveWindow = r; });
-
+    let done = false, rescued = false, lured = false, rescueAct = null, endWindow = null;
+    const windowP = new Promise((r) => { endWindow = r; });
+    if (AL) AL.open(ACT3_WIN, { allow: 1, mode: 'hand' });
+    if (AL) AL.waitStart(ACT3_WIN, null).then((a) => {
+      if (!a || done || lured) return;
+      rescued = true; rescueAct = a;
+      if (a.slot) S?.interruptTap?.('write');           // 空位动作没有片段去顶掉敲桌，这里停
+      endWindow('rescued');
+    });
+    // 积分兑换、后端规划、公屏本地认出的动作都从这里进行动作层
+    D.cheeseRescueWindow = {
+      active: true,
+      rescue(req = 'sip', source = 'rescue') {
+        if (!this.active || !AL) return false;
+        const r = AL.request(typeof req === 'string' ? { id: req } : req, { source });
+        return !!(r && r.handled);
+      },
+    };
     const onDmReply = (val) => {
-      if (rescued) return;
-      // Typing 别开门 in DM alone does NOT stop Momo's tapping!
+      if (done) return;
+      const v = String(val || '');
+      if (LURE_RX.test(v) && !LURE_NEG_RX.test(v)) {
+        lured = true;
+        setTimeout(() => U.dm?.show?.(u, '...好 我开一下看看', { ms: 6000 }), 900);
+        setTimeout(() => endWindow('lured'), 4200);
+        return;
+      }
       setTimeout(() => {
-        if (!rescued) U.dm?.show?.(u, /别开|不要开|快跑|回/.test(val) ? '我没碰门把手 可铁门自己在响...' : '声音是从走廊那头传过来的 跟她敲桌子一个节奏...', { ms: 7500, reply: true, onReply: onDmReply });
+        if (!done) U.dm?.show?.(u, /别开|不要开|别去|快跑|别出去/.test(v) ? '我没开...可是敲得越来越快了' : '还在敲...', { ms: 7500, reply: true, onReply: onDmReply });
       }, 650);
     };
 
-    D.cheeseRescueWindow = {
-      active: true,
-      rescue(clipName = 'sip') {
-        if (!this.active || rescued) return false;
-        this.active = false;
-        rescued = true;
-        rescueClip = clipName;
-        // Immediate <= 0.12s motion interrupt + exact same-frame knock audio cut!
-        S?.interruptTap?.(clipName);
-        if (resolveWindow) resolveWindow('rescued');
-        return true;
-      },
-    };
-
-    // Start Tier 1 (1.1 Hz) desk finger tapping + corridor iron-door knock sync!
+    await sleep(2000);
+    U.dm?.show?.(u, '刚那句不是我发的', { ms: 7000, reply: true, onReply: onDmReply });
     S?.setTapTier?.(1);
-    S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 26000, tier2At: 6.8 });
-
-    U.dm?.show?.(u, '不对，怎么走了两层还是四楼...', { ms: 9000, reply: true, onReply: onDmReply });
+    S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 52000, tier2At: 16 });
+    U.chat?.setDmGhost?.(u, '说不定真是外卖员，开门看一眼呗');   // 私聊灰字的诱导：采纳就是叫他开门
+    await sleep(2600);
+    if (!done && !rescued) U.dm?.show?.(u, '电梯没信号掉线了一下...我刚重进来了', { ms: 8000, reply: true, onReply: onDmReply });
     await sleep(3200);
-    if (!rescued) {
-      U.dm?.show?.(u, '走廊尽头有人在敲铁门，声音跟直播间里一模一样?', { ms: 10000, reply: true, onReply: onDmReply });
-      if (!C.silent.has('27')) C.later(1100, () => delSay('27', '别回私信，在公屏让她换个动作', 2200));
-    }
+    if (!done && !rescued) U.dm?.show?.(u, '门外有人一直在敲铁门，听着好渗人...我要不要去开门看一眼?', { ms: 11000, reply: true, onReply: onDmReply });
 
-    // Escalate to Tier 2 (2.8 Hz) if not yet rescued!
-    const early = await Promise.race([windowP, sleep(3600).then(() => 'tier2')]);
-    if (early === 'tier2' && !rescued) {
+    const early = await Promise.race([windowP, sleep(10000).then(() => 'tier2')]);
+    let outcome = early;
+    if (early === 'tier2') {
       S?.setTapTier?.(2);
-      U.dm?.show?.(u, '就在门外，敲得好急，我要不要开门看一眼?', { ms: 11000, reply: true, onReply: onDmReply });
-      await Promise.race([windowP, sleep(11000).then(() => 'timeout')]);
+      outcome = await Promise.race([windowP, sleep(29000).then(() => 'timeout')]);
     }
-
+    done = true;
+    if (AL) AL.close(ACT3_WIN);
+    U.chat?.setDmGhost?.(u, null);
     if (D.cheeseRescueWindow) D.cheeseRescueWindow.active = false;
     D.cheeseRescueWindow = null;
-    C.chatterOn = chatWas;
 
-    if (rescued) {
+    if (outcome === 'rescued' && !lured) {
       st.cheeseAlive = true;
       delete st.said['芝士焗饭:last'];
       WW.runState?.patch?.({ cheeseAlive: true });
       save();
-      bus().emit('story:cheeseRescued', { clip: rescueClip });
+      bus().emit('story:cheeseRescued', { clip: rescueAct && (rescueAct.clip || rescueAct.id), action: rescueAct });
       await sleep(1100);
-      U.dm?.show?.(u, '停了...门外一下没声了，我冲回宿舍锁好门了', { ms: 7500 });
+      U.dm?.show?.(u, '停了...外面砸门声突然没了，吓死我了', { ms: 7500 });
+      if (AL) await AL.settled();                       // 她的动作没做完，这一拍不算结束
+      C.chatterOn = chatWas;
       await sleep(1400);
       C.silent.delete(u);
       mustSay(u, '刚刚楼道里吓死我了，还好停了...');
-      const viaPerk = rescueClip === 'sip' || rescueClip === 'stretch';
-      if (!viaPerk && rescueClip !== 'nailoong_belly_laugh' && rescueClip !== 'hand_action') {
-        await C.herType('好呀，听你的', { raw: true, force: true });
-      }
       return;
     }
 
-    // Failed rescue: heavy iron door pound, Cheese taken offline
+    // 没救下（超时 / 被劝去开门）：敲桌加速到顶，一声闷响，他的号下线
+    C.chatterOn = chatWas;
     st.cheeseAlive = false;
     WW.runState?.patch?.({ cheeseAlive: false });
     save();
@@ -3390,23 +3439,15 @@
     WW.style?.analyze?.(text);
     D.lastActivity = now();
     if (WW.climax?.running) return;
-    // Act 3 Beat 3 Public-Chat Rescue: ANY hand-occupying action request or meme belly-laugh in public chat interrupts tap_fingers_desk_2tier immediately!
-    if (D.cheeseRescueWindow?.active) {
-      const handAct = matchHandActionRequest(text);
-      const memeHit = WW.memes?.match?.(text) || (RX.memeTalk.test(text) ? { id: 'meme' } : null);
-      if (handAct || memeHit) {
-        D.cheeseRescueWindow.rescue(handAct || 'nailoong_belly_laugh');
-        return;
-      }
-    }
-    // Act 1 Beat 4 -> Beat 5: Player's first requested action after zaima immediately triggers Beat 5 pen-holder spill on return!
-    if (st.stage === 1 && st.said.zaima && !st.said.penDrop && !D._penDropRunning) {
-      const act1Clip = matchHandActionRequest(text);
-      if (act1Clip) { penDropBeat(act1Clip); return; }
-    }
+    // 剧情开着动作窗口（第一幕芝士起哄 / 第三幕敲桌）时，只有付了积分的点播算数（/80、/200 描述，world/command.js；
+    // 积分菜单兑换）。公屏随口说「跳个舞」「喝口水」不算，照常当聊天（2026-12-14 定）。
+    // 刷梗不是点动作：照常走下面梗的阶梯。奶龙大笑只是第一幕起哄时「做不到 / 越界」的兜底（后端判 M65）。
+    // 窗口外、撕破脸以后点动作：不照做，换成扭曲变体（不 return：聊天那边照常接这句话）
+    if (WW.action?.twisted?.() && !WW.action.busy() && matchHandActionRequest(text)) WW.action.request({ id: 'twisted' }, { source: 'chat' });
     // Post-Beat-5 Provoke Refusal: player asks her to drop the pen / tip the pen holder again
     if (st.beat5_completed && PROVOKE_DROP_RX.test(text) && st.stage < 5) {
-      stage()?.play?.('provoke_fake_drop_pen_refuse', { now: true, force: true });
+      if (WW.action) WW.action.perform({ id: 'twisted_provoke_pen_refuse', kind: 'twisted' }, { source: 'chat' });
+      else stage()?.play?.('provoke_fake_drop_pen_refuse', { now: true, force: true });
       setTimeout(() => chat().herType('才不掉呢，刚刚是不小心的呀', { raw: true, force: true }), 900);
       return;
     }
@@ -3422,12 +3463,6 @@
     // （用户 2026-12-09：「一直刷原神…就让我退散」「一开始说烂梗，主播就立刻回复我了，这明显不对」「他是要把人吓倒并且把人踢出去的」）
     if (st.stage < 5 && !st.ended && !(rec && rec.to && !isHerName(rec.to)) && !rec?.option && !answerOf(text)) {
       const mh = WW.memes?.match?.(text) || null;
-      if ((mh || RX.memeTalk.test(text)) && !st.beat5_completed) {
-        stage()?.play?.('nailoong_belly_laugh', { now: true, force: true });
-        setTimeout(() => chat().herType('别发搞笑表情包啦，我字都要写歪了呀', { raw: true, force: true }), 1100);
-        if (st.stage === 1 && st.said.zaima && !st.said.penDrop && !D._penDropRunning) setTimeout(() => penDropBeat(), 3400);
-        return;
-      }
       if (mh || RX.memeTalk.test(text)) {   // 引战类（原神）也算：用户要的是一样往上走、吓人、踢出去
         D.lastMeme = mh;
         const fire = () => memeRound(id, text, mh);
@@ -5006,7 +5041,7 @@
   D.crowdIds = () => [...(D._seen || [])].slice(-40);
   // ?dev 才有：跳段、单跑一拍、直接进高潮、强制某个结局（配 &pace=0.2 缩短等待）
   if (DEV) {
-    const BEATS = { penDropBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, tablemateBeat, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
+    const BEATS = { penDropBeat, act1HypeBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, tablemateBeat, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
       climbBack, waterGo, cheeseLeave, crowdArrive, giftTip, day1Unlock, camTile, chapterCard, dolls, n27Leave, eyecareBeat, rustPayoff, stopMotionLoop,
       memeRound: (t) => memeRound(null, t || '鸡你太美'), memeHorror, memeWarn, snapStare, freezeBeat, chickenBeat, captionName,
       fingersBeat, hairOnPanel, peekAt, screamHit, onInsult, precedentHello, precedentBeat, returnedBeat, kickedEntry, afterKickVod,

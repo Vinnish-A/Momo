@@ -1567,6 +1567,10 @@ html.night-mode .msg.is-flash { animation: atflash-n 1.6s ease-out; }
 .at-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .at-item small { margin-left: auto; padding: 0 5px; border-radius: 3px; background: var(--accent); color: #fff; font-size: 11px; line-height: 17px; }
 .at-item:hover, .at-item.is-on { background: var(--accent-soft); }
+.cmd-pick { width: min(300px, calc(100% - 20px)); }
+.cmd-item .cmd-key { flex: none; min-width: 44px; font-weight: 600; color: var(--accent-ink, var(--accent)); }
+.cmd-item.is-short { opacity: .5; }
+.cmd-item .cmd-short { background: var(--ink-3); white-space: nowrap; flex: none; }
 .msg.is-self mark.mention { background: #dce8f1; color: var(--accent-ink); }
 html.night-mode .at-item { color: var(--ink); }
 html.night-mode .at-item:hover, html.night-mode .at-item.is-on { background: rgba(120, 160, 200, .16); }

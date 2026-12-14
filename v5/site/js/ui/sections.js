@@ -182,6 +182,16 @@
     emit('points:redeem', Object.assign({ key, id: key, label: name, cost: it.cost, left: points.n, perks: !!PK, queued: !!(r && r.queued) }, extra || {}));
     renderPts();
   }
+  // 点播指令 /80 用的：按 key 兑换（和点菜单一样扣分、排队、发 points:redeem）
+  points.redeemKey = function (key, extra) {
+    const it = (itemsNow() || []).find((x) => (x.key || x.id) === key);
+    if (!it) return { ok: false, why: 'no_item' };
+    if (points.n < it.cost) return { ok: false, why: 'short' };
+    const PK = WW.perks;
+    if (PK && PK.canRedeem && !PK.canRedeem()) return { ok: false, why: 'closed' };
+    redeem(it, extra);
+    return { ok: true };
+  };
   function buildPts() {
     ptsMenu.innerHTML = '';
     const PK = WW.perks, closed = !!(PK && PK.canRedeem && !PK.canRedeem());
@@ -219,7 +229,7 @@
   let visSec = 0;
   setInterval(() => {
     if (!points.auto || doc.visibilityState !== 'visible') return;
-    if (++visSec % 60 === 0) points.add(10, { silent: true });
+    if (++visSec % 60 === 0) points.add(WW.director?.st?.beat5_completed ? 5 : 10, { silent: true });   // 第一幕之后减半（perks.js 头注释）
   }, 1000);
   renderPts();
 
@@ -269,7 +279,7 @@
     if (/隐藏|868|小林|以前|删/.test(tx)) vods.unlock('d0868');
     if (/655|阿柚/.test(tx)) vods.unlock('d0655');
     if (/412|橘子汽水/.test(tx)) vods.unlock('d0412');
-    if (/第0天|第零天|试播|原主播/.test(tx) && (+doc.documentElement.dataset.stage || 1) >= 3) vods.unlock('d0001');
+    if (/第0天|第零天|试播|原主播/.test(tx) && (+doc.documentElement.dataset.stage || 1) >= 2) vods.unlock('d0001');   // 第二幕起在提问箱追问就能解锁（E06）
   });
   _.on('vod:clipOpen', () => vods.unlock(['d0868', 'd0655']));
   _.on('story:stage', (e) => {
@@ -279,7 +289,7 @@
     if (stg >= 4) vods.unlock(['d0001', 'd0868', 'd0655', 'd0412'], { silent: true });
   });
   _.on('story:climax', () => vods.unlock(['d0001', 'd0868', 'd0655', 'd0412'], { silent: true }));
-  _.on('crosspen:spawned', () => vods.unlock('d0001', { silent: true }));
+  _.on('crosspen:spawned', (p) => { if (p && p.mode === 'act5') vods.unlock('d0001', { silent: true }); });   // 第一幕掉笔、第三幕分身扔笔都不白给第 0 天
 
   vods.set = function (list) {
     vList = (list || []).map((v) => Object.assign({}, v, v.title ? { title: v.title } : null, v.desc ? { desc: v.desc } : null));
