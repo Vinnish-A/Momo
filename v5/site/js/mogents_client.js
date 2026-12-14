@@ -9,6 +9,34 @@
   const timers = new Set();
   const history = [];
 
+  // Cross-screen sensorimotor draft & focus trackers (60Hz proprioception fusion)
+  const sensorState = {
+    draftBackspaces: 0,
+    deletedDraftSnippet: '',
+    lastDraftValue: '',
+    tabAwayCount: 0,
+    cursorFocus: 'none',
+    composerAdoptedThisTurn: false,
+    suppressedIdleGroups: new Set(),
+  };
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.hidden) sensorState.tabAwayCount += 1;
+    });
+    doc.addEventListener('keydown', (ev) => {
+      const input = findChatInput();
+      if (!input || ev.target !== input) return;
+      if (ev.key === 'Backspace') {
+        sensorState.draftBackspaces += 1;
+        if (sensorState.lastDraftValue && sensorState.lastDraftValue.length >= 3) {
+          sensorState.deletedDraftSnippet = sensorState.lastDraftValue.slice(0, 18);
+        }
+      }
+      sensorState.lastDraftValue = String(input.value || '');
+    }, true);
+  }
+
   const SOUND_MAP = {
     bulb_click_low: 'lamp_hum',
     hum_elec: 'lamp_hum',
@@ -104,6 +132,60 @@
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  function collectProprioceptiveFrame(overrides = {}) {
+    const labProp =
+      root.motionLab && typeof root.motionLab.mogentsProprioception === 'function'
+        ? root.motionLab.mogentsProprioception() || {}
+        : {};
+    const st = WW.director?.st || {};
+    const live = typeof WW.director?.liveState === 'function' ? WW.director.liveState() || {} : {};
+    const cocoaCold = Boolean(
+      labProp.cocoa_cold ||
+      live.cocoa === 'cold' ||
+      (st.stage && Number(st.stage) >= 2) ||
+      sensorState.suppressedIdleGroups.has('drink'),
+    );
+    const mergedSuppressed = Array.from(
+      new Set([...(labProp.suppressed_idle_groups || []), ...sensorState.suppressedIdleGroups]),
+    );
+
+    const frame = Object.assign(
+      {
+        posture: labProp.posture || 'seated',
+        active_clip: labProp.active_clip || 'write',
+        activity_loop_sec: Number(labProp.activity_loop_sec || 0),
+        recent_idle_clips: Array.isArray(labProp.recent_idle_clips) ? labProp.recent_idle_clips : [],
+        pen_in_hand: labProp.pen_in_hand !== false,
+        notebook_line: Number(labProp.notebook_line || 0),
+        page_full: Boolean(labProp.page_full),
+        cocoa_cold: cocoaCold,
+        interrupted_clip: labProp.interrupted_clip || null,
+        interrupted_at_u: typeof labProp.interrupted_at_u === 'number' ? labProp.interrupted_at_u : null,
+        tapping_linked_target: labProp.tapping_linked_target || null,
+        hand_writing_while_looking: Boolean(labProp.hand_writing_while_looking),
+        audio_pen_desync: Boolean(labProp.audio_pen_desync),
+        smile_eye_detached: Boolean(labProp.smile_eye_detached),
+        twisted_perfunctory_active: Boolean(labProp.twisted_perfunctory_active),
+        eye_lag_ms: Number(labProp.eye_lag_ms || 0),
+        suppressed_idle_groups: mergedSuppressed,
+        performed_actions_count: labProp.performed_actions_count || {},
+        perceived_by_others: {},
+        cursor_focus: sensorState.cursorFocus || 'none',
+        panel_occluding_face: Boolean(live.occluded),
+        deleted_draft_snippet: sensorState.deletedDraftSnippet || String(WW.qbox?.deleted || '').slice(0, 18),
+        draft_backspace_count: sensorState.draftBackspaces || 0,
+        composer_adopted_this_turn: Boolean(sensorState.composerAdoptedThisTurn),
+        tab_away_count: sensorState.tabAwayCount || 0,
+      },
+      overrides || {},
+    );
+
+    sensorState.draftBackspaces = 0;
+    sensorState.deletedDraftSnippet = '';
+    sensorState.composerAdoptedThisTurn = false;
+    return frame;
   }
 
   function playMappedSound(soundId) {
@@ -242,7 +324,8 @@
     const decompAct = v2Plan.decomposed_action || null;
     const learnSpec = decompAct || reqAct;
 
-    if (learnSpec && learnSpec.learn_first && S.monitorScreen) {
+    const shouldLearn = Boolean(learnSpec && learnSpec.learn_first && !v2Plan.skip_monitor_learn);
+    if (shouldLearn && S.monitorScreen) {
       const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
       const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
       if (cv) {
@@ -306,7 +389,7 @@
       return false;
     };
 
-    if (learnSpec && learnSpec.learn_first) {
+    if (shouldLearn) {
       S.gaze?.('monitor', { hold: 750 });
       schedule(620, startChoreo);
       return true;
@@ -440,8 +523,16 @@
   function applyOutcome(res, contextText = '') {
     if (!res || !res.ok) return res;
 
-    const reqAct = res.motions_v2_plan && res.motions_v2_plan.requested_action
-      ? res.motions_v2_plan.requested_action
+    const v2 = res.motions_v2_plan || null;
+    if (v2 && Array.isArray(v2.exclude_idle_groups)) {
+      for (const g of v2.exclude_idle_groups) {
+        sensorState.suppressedIdleGroups.add(g);
+        try { WW.stage?.exclude?.(g, true); } catch (_) { /* optional stage hook */ }
+      }
+    }
+
+    const reqAct = v2 && v2.requested_action
+      ? v2.requested_action
       : null;
     const decompAct = res.motions_v2_plan && res.motions_v2_plan.decomposed_action
       ? res.motions_v2_plan.decomposed_action
@@ -476,7 +567,7 @@
       }
     }
 
-    const ghosts = res.ghost_suggestions || [];
+    const ghosts = res.ghost_suggestions || (res.ghost_pen_next ? [res.ghost_pen_next] : []);
     if (ghosts.length > 0 && ghosts[0]) {
       applyGhostHint(ghosts[0]);
     }
@@ -512,9 +603,11 @@
         stage: st.stage || 1,
         chair_empty: Boolean(WW.stage?.herHidden),
         refresh_ghost_pen: opts.refreshGhostPen !== false,
+        proprioception: collectProprioceptiveFrame(base.proprioception),
       },
       base,
     );
+    if (!body.proprioception) body.proprioception = collectProprioceptiveFrame();
     const res = await postMogents('turn', body, opts.timeoutMs || 8500);
     if (res && opts.autoApply !== false) {
       applyOutcome(res, body.text || '');
@@ -527,7 +620,12 @@
     const st = WW.director?.st || {};
     const res = await postMogents(
       'qbox',
-      { sid, question: String(question || '').slice(0, 120), stage: st.stage || 2 },
+      {
+        sid,
+        question: String(question || '').slice(0, 120),
+        stage: st.stage || 2,
+        proprioception: collectProprioceptiveFrame(),
+      },
       opts.timeoutMs || 8500,
     );
     if (res && opts.autoApply !== false) {
@@ -536,23 +634,51 @@
     return res;
   }
 
-  async function classifyChoice(nodeId, text, channel = 'public_chat', extra = {}) {
+  async function classifyChoice(nodeId, text = '', channelOrOpts = 'public_chat', extra = {}) {
+    const sid = await resolveSid();
+    const isObj = channelOrOpts && typeof channelOrOpts === 'object';
+    const opts = isObj ? channelOrOpts : Object.assign({ channel: channelOrOpts }, extra || {});
     return postMogents(
       'classify-choice',
-      Object.assign({ node_id: nodeId, text: String(text || '').slice(0, 160), channel }, extra),
-      5500,
+      Object.assign(
+        {
+          sid,
+          node_id: String(nodeId || ''),
+          text: String(text || '').slice(0, 160),
+          channel: opts.channel || 'public',
+          candidates: opts.candidates || undefined,
+          recent_context: opts.recentContext || opts.recent_context || [],
+        },
+        isObj ? {} : (extra || {}),
+      ),
+      opts.timeoutMs || 6500,
     );
   }
 
-  async function executeNode(choiceId, text = '', opts = {}) {
+  async function executeNode(choiceIdOrBody, textOrOpts = '', maybeOpts = {}) {
     const sid = await resolveSid();
-    const res = await postMogents(
-      'execute-node',
-      Object.assign({ sid, choice_id: choiceId, text: String(text || '').slice(0, 160) }, opts.body || {}),
-      6500,
+    let base;
+    let opts;
+    if (typeof choiceIdOrBody === 'string') {
+      const textIsObj = textOrOpts && typeof textOrOpts === 'object';
+      opts = textIsObj ? textOrOpts : (maybeOpts || {});
+      const txt = textIsObj ? (opts.text || '') : String(textOrOpts || '');
+      base = Object.assign({ choice_id: choiceIdOrBody, text: txt.slice(0, 160) }, opts.body || {});
+    } else {
+      opts = (textOrOpts && typeof textOrOpts === 'object' ? textOrOpts : maybeOpts) || {};
+      base = Object.assign({}, choiceIdOrBody || {});
+    }
+    const body = Object.assign(
+      {
+        sid,
+        proprioception: collectProprioceptiveFrame(base.proprioception),
+      },
+      base,
     );
+    if (!body.proprioception) body.proprioception = collectProprioceptiveFrame();
+    const res = await postMogents('execute-node', body, opts.timeoutMs || 8500);
     if (res && opts.autoApply !== false) {
-      applyOutcome(res, text);
+      applyOutcome(res, body.text || '');
     }
     return res;
   }
@@ -609,6 +735,27 @@
     }
   }
 
+  async function ledger(opts = {}) {
+    const sid = await resolveSid();
+    if (opts && opts.flags && Array.isArray(opts.flags.exited_actors)) {
+      await syncSessionState({ exited_actors: opts.flags.exited_actors });
+    }
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), opts.timeoutMs || 2500) : null;
+    try {
+      const r = await fetch(`./api/mogents/ledger?sid=${encodeURIComponent(sid)}`, {
+        credentials: 'same-origin',
+        signal: ctl ? ctl.signal : undefined,
+      });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   const api = {
     turn,
     qbox,
@@ -620,11 +767,15 @@
     verifyDoor,
     syncSessionState,
     getSessionState,
+    ledger,
+    collectProprioceptiveFrame,
     triggerEffector,
     applyVisage,
     applyOutcome,
     applyGhostHint,
     clearScheduled,
+    markComposerAdopted: () => { sensorState.composerAdoptedThisTurn = true; },
+    setCursorFocus: (focus) => { sensorState.cursorFocus = String(focus || 'none'); },
     history: () => [...history],
   };
 
