@@ -59,12 +59,12 @@
 
   // ---------------------------------------------------------------- 兑换项（名字、价格；点歌要再选一首）
   const ITEMS = [
-    { key: 'sip', label: '让雾雾喝口热可可', cost: 80 },
+    { key: 'sip', label: '让寞寞喝口热可可', cost: 80 },
     { key: 'song', label: '点一首歌', cost: 120, pick: 'song' },
-    { key: 'stretch', label: '让雾雾伸个懒腰', cost: 150 },
+    { key: 'stretch', label: '让寞寞伸个懒腰', cost: 150 },
     { key: 'name', label: '念我的名字', cost: 200 },
-    { key: 'turn', label: '让雾雾回头看一眼', cost: 250 },
-    { key: 'look', label: '让雾雾看镜头3秒', cost: 300 },
+    { key: 'turn', label: '让寞寞回头看一眼', cost: 250 },
+    { key: 'look', label: '让寞寞看镜头3秒', cost: 300 },
   ];
   P.items = () => ITEMS.map((x) => Object.assign({}, x));
   // 点歌：歌单里挑四首（不含正在放的）
@@ -199,7 +199,7 @@
         await say('不要');
         await sleep(900);
         if (ui().points) ui().points.add(job.cost, { silent: true });
-        if (ui().chat && ui().chat.system) ui().chat.system('雾雾 拒绝了这次兑换 积分已退回', { kind: 'redeem' });
+        if (ui().chat && ui().chat.system) ui().chat.system('寞寞 拒绝了这次兑换 积分已退回', { kind: 'redeem' });
         return;
       }
       // 回头看身后的房间，空的，耸耸肩
@@ -403,11 +403,11 @@
     if (st.steamOff && stageN() >= 2) steamOff(true);
     paintBadge();
     if (stageN() >= 4) { schedulePhantom(); scheduleAutoFollow(); }
-    // 关注过的人下次再来：平台提醒「你关注的主播 雾雾 正在直播」
+    // 关注过的人下次再来：平台提醒「你关注的主播 寞寞 正在直播」
     const d = D();
     if (d.st.visits > 1 && U_() && U_().get('follow', false) && !d.st.ended && !sessionStorage.getItem('ww5:followLive')) {
       try { sessionStorage.setItem('ww5:followLive', '1'); } catch (e) { /* ignore */ }
-      setTimeout(() => { if (ui().inpageNotify && !climax()) ui().inpageNotify({ kind: 'system', from: '开播提醒', avatar: 'her', text: (U_() && U_().t('homeFollowLive')) || '你关注的主播 雾雾 正在直播', ms: 7000 }); }, 3500);
+      setTimeout(() => { if (ui().inpageNotify && !climax()) ui().inpageNotify({ kind: 'system', from: '开播提醒', avatar: 'her', text: (U_() && U_().t('homeFollowLive')) || '你关注的主播 寞寞 正在直播', ms: 7000 }); }, 3500);
     }
   })(0);
 })(window);

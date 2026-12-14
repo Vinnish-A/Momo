@@ -604,7 +604,7 @@
     skip() { if (!synthOk() || !musicPlaying()) return false; WW.audio.music.distort('skip', { back: 0.42 }); return true; },
     her() {
       const C = WW.chat; if (!C || !C.show) return false;
-      const ok = C.show('雾雾', '人呢') != null;
+      const ok = C.show('寞寞', '人呢') != null;
       if (ok) H.posted.crowd++;
       pings([0]);
       return ok;
@@ -655,7 +655,7 @@
     notify() {
       const name = H.D.st.name || '';
       tabLook([AT + saveTitle(), '在吗', name ? `${name}？` : null, '回来']);
-      if (name) WW.meta?.notify?.(`雾雾：${name}？`);   // 系统通知发不了：页面里的卡片，回来时它在那儿；每局最多两条
+      if (name) WW.meta?.notify?.(`寞寞：${name}？`);   // 系统通知发不了：页面里的卡片，回来时它在那儿；每局最多两条
       return true;
     },
     // 第二段（一局一次）：叮一声，机械声「{名字}说：{你最后一句}」，同一刻这句以你的名字出现在弹幕里
@@ -890,7 +890,7 @@
     const U = WW.ui && WW.ui.chat, C = WW.chat, st = H.D.st;
     if (!U || !U.push) return;
     if (i.self) { U.push({ user: st.name, text: i.text, self: true, kind: 'self', time: new Date(i.at), avatar: st.avatar }, { quiet: true }); return; }
-    const her = i.user === '雾雾';
+    const her = i.user === '寞寞' || i.user === '雾雾';
     const mem = ((C && C.data && C.data.members) || []).find((m) => m.name === i.user);
     U.push({
       user: i.user, text: i.text, kind: her ? 'her' : 'viewer', time: new Date(i.at),
@@ -926,12 +926,12 @@
     if (WW.meta?.notify) { WW.meta.notify(body, { after: true, tag: 'ww5-21' }); return; }
     try {
       if (root.isSecureContext !== false && 'Notification' in root && root.Notification.permission === 'granted') {
-        const n = new root.Notification('雾雾的自习室', { body, icon: './img/ui/av-her.svg', tag: 'ww5-21' });
+        const n = new root.Notification('寞寞的自习室', { body, icon: './img/ui/av-her.svg', tag: 'ww5-21' });
         n.onclick = () => { root.focus(); n.close(); };
         return;
       }
     } catch (e) { /* fall through to the in-page card */ }
-    try { WW.ui?.inpageNotify?.({ from: '雾雾', avatar: './img/ui/av-her.svg', text: body, kind: 'dm', at: Date.now(), ms: 9000 }); } catch (e) { /* ignore */ }
+    try { WW.ui?.inpageNotify?.({ from: '寞寞', avatar: './img/ui/av-her.svg', text: body, kind: 'dm', at: Date.now(), ms: 9000 }); } catch (e) { /* ignore */ }
   }
 
   Object.defineProperty(H, 'lastHidden', { get: () => H.lastHiddenAt });

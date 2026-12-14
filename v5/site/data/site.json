@@ -1,6 +1,6 @@
 {
   "about": {
-    "intro": "这里是雾雾的自习室，每天都在播，陪你自习。不开麦，有事打字就好，看到了都会回。来了不用打招呼，安安静静写自己的就行（小声）",
+    "intro": "这里是寞寞的自习室，每天都在播，陪你自习。不开麦，有事打字就好，看到了都会回。来了不用打招呼，安安静静写自己的就行（小声）",
     "facts": [
       {
         "k": "生日",
@@ -57,7 +57,7 @@
       "杯子里一般是热可可，夏天也是",
       "番茄钟一轮二十五分钟，休息的时候会伸个懒腰",
       "看到了就回，有时候在算题会慢点",
-      "“雾雾”这个名字是第一位观众起的",
+      "“寞寞”这个名字是第一位观众起的",
       "便利贴上写的是当天的目标，有时候忘了换",
       "直播间的表情是我自己画的，画得有点丑（小声）"
     ]
@@ -124,13 +124,13 @@
     {
       "file": "fa1.jpg",
       "by": "橘子汽水",
-      "title": "蜡笔雾雾",
+      "title": "蜡笔寞寞",
       "daysAgo": 651
     },
     {
       "file": "fa2.jpg",
       "by": "阿柚",
-      "title": "下雨的晚上 雾雾在写题",
+      "title": "下雨的晚上 寞寞在写题",
       "daysAgo": 411
     },
     {
@@ -258,13 +258,13 @@
     {
       "key": "sip",
       "id": "sip",
-      "name": "让雾雾喝口水",
+      "name": "让寞寞喝口水",
       "cost": 100
     },
     {
       "key": "stretch",
       "id": "stretch",
-      "name": "让雾雾伸个懒腰",
+      "name": "让寞寞伸个懒腰",
       "cost": 200
     },
     {
@@ -276,7 +276,7 @@
     {
       "key": "look",
       "id": "look",
-      "name": "让雾雾看镜头3秒",
+      "name": "让寞寞看镜头3秒",
       "cost": 300
     }
   ],
@@ -333,7 +333,7 @@
     }
   ],
   "ui": {
-    "siteName": "雾雾的自习室",
+    "siteName": "寞寞的自习室",
     "titleLive": "{site} · 直播中",
     "titlePage": "{page} · {site}",
     "liveDot": "直播中",
@@ -375,8 +375,8 @@
       "等你来"
     ],
     "musicNow": "正在播放：",
-    "musicList": "雾雾的歌单",
-    "musicLine": "正在播放：{title} · 雾雾的歌单{i}/{n}",
+    "musicList": "寞寞的歌单",
+    "musicLine": "正在播放：{title} · 寞寞的歌单{i}/{n}",
     "musicNoise": "正在播放：{title} · 白噪音",
     "musicEnded": "播放列表已结束",
     "trackingLost": "面部追踪丢失",
@@ -414,13 +414,13 @@
       "陪伴",
       "不露脸"
     ],
-    "host": "雾雾",
+    "host": "寞寞",
     "follow": "关注",
     "followed": "已关注",
     "followers": "{n}粉丝",
     "followCount": "1.2万粉丝",
     "followThanks": "谢谢关注",
-    "unfollowAsk": "确定不再关注雾雾吗？",
+    "unfollowAsk": "确定不再关注寞寞吗？",
     "unfollowOk": "确定",
     "unfollowNo": "再想想",
     "likeAria": "点赞",
@@ -504,7 +504,7 @@
     "historyLoading": "加载中…",
     "historyEnd": "没有更早的弹幕了",
     "chatEmpty": "还没有人说话",
-    "emotePanel": "雾雾的表情",
+    "emotePanel": "寞寞的表情",
     "cocoa": "热可可",
     "giftTitle": "免费礼物",
     "giftSend": "送出",
@@ -527,10 +527,10 @@
     "vodNoComments": "还没有评论",
     "vodSpeed": "倍速",
     "close": "关闭",
-    "qboxEntry": "匿名提问，雾雾会在直播里回答",
+    "qboxEntry": "匿名提问，寞寞会在直播里回答",
     "qboxEntryBtn": "写一个问题",
     "qboxTitle": "提问箱",
-    "qboxPh": "想问雾雾什么？",
+    "qboxPh": "想问寞寞什么？",
     "qboxCounter": "{n}/100",
     "qboxNote": "提交了就撤不回来啦",
     "qboxSubmit": "提交",
@@ -558,7 +558,7 @@
     "offlineVodsBtn": "去看回放",
     "notifyLive": "晚自习开始了",
     "notifyLiveBody": "陪你自习 · 第{day}天",
-    "notifyReply": "雾雾 回复了你：{text}",
+    "notifyReply": "寞寞 回复了你：{text}",
     "notifyAlone": "直播间只剩你了",
     "tabUnread": "（{n}）{site}",
     "toast": {
