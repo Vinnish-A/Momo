@@ -2580,9 +2580,9 @@ function resetIbPelvisHinge(rig) {
   rig.hairBack = 0;
 }
 
-function snapIbStaticTableau(rig, P, hipPitchRad = 0, hairBackVal = 0) {
+function snapIbStaticTableau(rig, P, hipPitchRad = 0, hairBackVal = 0, hipYawRad = 0) {
   if (!rig) return;
-  const eul = new THREE.Euler(hipPitchRad, 0, 0, 'YXZ');
+  const eul = new THREE.Euler(hipPitchRad, hipYawRad, 0, 'YXZ');
   const legEul = new THREE.Euler(-hipPitchRad, 0, 0, 'YXZ');
   rig.nb('hips')?.quaternion.setFromEuler(eul);
   rig.nb('leftUpperLeg')?.quaternion.setFromEuler(legEul);
@@ -2661,60 +2661,60 @@ function applyIbTableau2SprawlDesk(P, env) {
 function applyIbCrawlEndPose(P, env) {
   const top = env.cfg.desk.top;
   fillIbCommonFrozenFace(P, env);
-  // Static Tableau 3 ("探出直播间窗口要笔"): hips high & behind desk inner edge, torso sprawled far forward to window glass!
-  P.hip.set(0, 0.20, 0.02);
-  P.lean.set(0.58, 0, 0);
-  P.shL.set(0.02, 0.15);
-  P.shR.set(0.02, 0.17);
-  // Total torso pitch = 0.84 + 0.58 = 1.42 rad; P.head.x = -1.32 lifts face upright & level (+0.10 rad) looming at glass!
-  P.head.set(-1.32, 0, 0);
+  // Static Tableau 3 ("探出直播间窗口伸鬼手抓笔"):
+  // Left hand hooks #player's bottom bezel while right forearm & splayed claw hand thrust far out onto the white webpage toward #cross-pen!
+  P.hip.set(0, 0.21, 0.08);
+  P.lean.set(0.56, -0.04, -0.03);
+  P.shL.set(0.02, 0.11);
+  P.shR.set(0.07, 0.22);
+  P.head.set(-1.25, 0.03, 0.04);
   P.headFollow = 0;
 
-  // Left hand gripping front desk lip (0.16, top + 0.024, 0.69)
-  P.L.pos.set(0.16, top + 0.024, 0.69);
-  P.L.eff = 'palm'; P.L.a1 = 'f'; P.L.d1.set(-0.08, -0.22, 0.97).normalize();
-  P.L.a2 = 'p'; P.L.d2.set(0, -0.97, -0.22).normalize();
-  P.L.grip = 'hook'; P.L.pole.set(0.36, -0.86, 0.10); P.L.hl = 0.001;
+  // Left hand bracing/hooking #player's bottom frame border (crooked fingers just curling over bottom edge)
+  P.L.pos.set(0.18, top + 0.252, 0.685);
+  P.L.eff = 'wrist'; P.L.a1 = 'f'; P.L.d1.set(-0.08, -0.42, 0.90).normalize();
+  P.L.a2 = 'p'; P.L.d2.set(-0.06, -0.90, -0.43).normalize();
+  P.L.grip = 'frame_clutch'; P.L.pole.set(0.38, -0.84, -0.18); P.L.hl = 0.001;
 
-  // Right hand extended right up to the glass palm-up (-0.05, top + 0.19, 0.70), clearly framed in lower window demanding pen!
-  P.R.pos.set(-0.05, top + 0.19, 0.70);
-  P.R.eff = 'palm'; P.R.a1 = 'f'; P.R.d1.set(0.08, 0.08, 0.99).normalize();
-  P.R.a2 = 'p'; P.R.d2.set(0.14, 0.98, -0.10).normalize();
-  P.R.grip = 'cup'; P.R.pole.set(-0.28, -0.88, 0.16); P.R.hl = 0.001;
+  // Right forearm & splayed hooked corpse-claw hand thrusting ~140px OUT past #player's bottom border right toward #cross-pen!
+  P.R.pos.set(-0.015, top + 0.236, 0.772);
+  P.R.eff = 'wrist'; P.R.a1 = 'f'; P.R.d1.set(0.05, -0.31, 0.95).normalize();
+  P.R.a2 = 'p'; P.R.d2.set(0.14, -0.94, -0.31).normalize();
+  P.R.grip = 'claw_reach'; P.R.pole.set(-0.36, -0.82, -0.22); P.R.hl = 0.001;
 }
 
 function applyIbFrameGripTableauPose(P, env, sgn, bezelAnchor) {
   fillIbCommonFrozenFace(P, env);
-  const outer = sgn > 0 ? P.L : P.R;
-  const inner = sgn > 0 ? P.R : P.L;
+  const gripHand = sgn > 0 ? P.R : P.L;
+  const leadHand = sgn > 0 ? P.L : P.R;
 
-  // Relocated behind desk at right frame border (chair & desk center empty; half her silhouette past right edge!)
-  P.hip.set(0.62 * sgn, 0.19, -0.05);
-  P.lean.set(0.08, 0.48 * sgn, -0.03 * sgn);
-  P.shL.set(0.01, 0.05);
-  P.shR.set(0, 0.01);
-  // Head turned coldly back over her shoulder locking dead eyes on the camera lens
-  P.head.set(-0.02, -0.14 * sgn, 0);
+  // Standing OUTSIDE #player's right border on top of #chat (`x = +0.79m`), full head cleanly framed, body angled outward toward +X!
+  P.hip.set(0.79 * sgn, 0.065, 0.18);
+  P.lean.set(0.08, 0.34 * sgn, -0.05 * sgn);
+  P.shL.set(0.02, 0.04);
+  P.shR.set(0.03, 0.07);
+  // Broken-neck glance back over her shoulder at the camera from outside #player
+  P.head.set(0.06, -0.16 * sgn, 0);
   P.gaze.copy(env.camPos());
-  P.headFollow = 1.0;
+  P.headFollow = 0.95;
 
-  // Outer LEFT hand naturally bent (elbowFlexDeg ~ 65°–71°) gripping the right vertical border of #player
-  outer.pos.copy(bezelAnchor);
-  outer.eff = 'palm';
-  outer.a1 = 'f'; outer.d1.set(0.36 * sgn, 0.14, 0.92).normalize();
-  outer.a2 = 'p'; outer.d2.set(-0.92 * sgn, 0.05, 0.38).normalize();
-  outer.grip = 'hook';
-  outer.pole.set(0.34 * sgn, -0.88, -0.18);
-  outer.hl = 0.001;
+  // Pale 3D right wrist just outside #player's right bezel (`x = 0.688m`), splayed hooked fingers wrapping INWARD over #player's vertical edge!
+  gripHand.pos.copy(bezelAnchor);
+  gripHand.eff = 'wrist';
+  gripHand.a1 = 'f'; gripHand.d1.set(-0.74 * sgn, -0.12, 0.66).normalize();
+  gripHand.a2 = 'p'; gripHand.d2.set(-0.18 * sgn, -0.22, -0.96).normalize();
+  gripHand.grip = 'frame_clutch';
+  gripHand.pole.set(0.28 * sgn, -0.88, -0.28);
+  gripHand.hl = 0.001;
 
-  // Inner RIGHT hand relaxed at her side behind the desk
-  inner.pos.set(0.62 * sgn - 0.17 * sgn, 1.06, 0.08);
-  inner.eff = 'palm';
-  inner.a1 = 'f'; inner.d1.set(0.14 * sgn, -0.90, 0.42).normalize();
-  inner.a2 = 'p'; inner.d2.set(0.94 * sgn, 0.16, -0.28).normalize();
-  inner.grip = 'relaxed';
-  inner.pole.set(-0.30 * sgn, -0.88, -0.18);
-  inner.hl = 0.001;
+  // Leading outer arm extending outward over #chat as she walks off
+  leadHand.pos.set(0.95 * sgn, 0.98, 0.15);
+  leadHand.eff = 'wrist';
+  leadHand.a1 = 'f'; leadHand.d1.set(0.20 * sgn, -0.92, 0.34).normalize();
+  leadHand.a2 = 'p'; leadHand.d2.set(-0.92 * sgn, -0.18, 0.34).normalize();
+  leadHand.grip = 'claw_reach';
+  leadHand.pole.set(0.38 * sgn, -0.84, -0.24);
+  leadHand.hl = 0.001;
 }
 
 def('ib_blackout_crawl_demand_pen', { pen: 'any', dur: (r, o) => (o?.ms ? o.ms / 1000 : 5.6), run(c) {
@@ -2827,7 +2827,7 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
   const sgn = c.opts.exitSide === 'left' ? -1 : 1; // +1 = physical RIGHT vertical border of #player
   const viewerListGaze = new V3(1.32 * sgn, 1.32, 0.58);
   // Projects right onto the right vertical border of #player (u ≈ 0.99, v ≈ 0.55) with bent outer L elbow (elbowFlexDeg ≈ 67°)
-  const bezelAnchor = new V3(0.642 * sgn, 1.248, 0.205);
+  const bezelAnchor = new V3(0.684 * sgn, 1.205, 0.245);
 
   c.perf.writePause = true;
   c.perf.penInHand = false;
@@ -2867,7 +2867,7 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
         phase: 'blackout_cut_a'
       });
       c.perf.emit('foley', { sfx: 'cloth_linen_rustle' });
-      { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0); };
+      { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0, 0.42 * sgn); };
     }
   } else if (t < 2.55) {
     // 0.84–2.55s: Static Frame-Grip Tableau ("手扶着直播间框", blackoutFlash: false, bezelGripped: true, 100% motionless!)
@@ -2885,7 +2885,7 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
       });
       c.perf.emit('foley', { sfx: 'ib_frame_grip_creak' });
       c.perf.emit('ib_bezel_grip', { on: true, side: sgn > 0 ? 'right' : 'left', anchor: bezelAnchor.clone() });
-      if (jumped) { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0); };
+      if (jumped) { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0, 0.42 * sgn); };
     }
   } else if (t < 2.95) {
     // 2.55–2.95s: Hard Blackout Cut B (0.40s pitch-black + receding stereo footsteps) — bezelGripped=false, steps completely offscreen!
@@ -2902,7 +2902,7 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
         phase: 'blackout_cut_b'
       });
       c.perf.emit('foley', { sfx: 'ib_walkout_pan_steps' });
-      { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0); };
+      { c.perf._ibHairBack = 0; snapIbStaticTableau(c.rig, P, 0, 0, 0.42 * sgn); };
     }
   } else {
     // 2.95–3.80s: Empty Dark Study Room ("出去了", blackoutFlash: false, offscreen: true)

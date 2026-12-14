@@ -2067,6 +2067,14 @@ html.ib-portal-entering body {
   background: #020308 !important;
   box-shadow: 0 0 0 1px rgba(138, 164, 214, 0.16), 0 18px 46px rgba(0, 0, 0, 0.82);
 }
+#player.ib-crawl-active .ov-sticky,
+#player.ib-crawl-active .ww-goal,
+#player.ib-crawl-active .ov-timer,
+#player.ib-crawl-active [class*="sticky"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
 #player .ib-blackout-cut {
   position: absolute;
   inset: 0;
@@ -2129,30 +2137,7 @@ html.ib-portal-entering body {
   opacity: 0.86;
   transform: none;
 }
-.ib-fourthwall-layer .ib-bezel-grip-hand {
-  position: absolute;
-  right: 8px;
-  top: var(--ib-grip-y, 56%);
-  width: 44px;
-  height: 128px;
-  transform: translate(4px, -50%) scale(1);
-  opacity: 0;
-  filter: drop-shadow(-4px 2px 10px rgba(3, 6, 14, 0.86));
-  transition: none;
-}
-#player-slot[data-ib-grip-side="left"] .ib-fourthwall-layer .ib-bezel-grip-hand {
-  right: auto;
-  left: 8px;
-  transform: translate(-4px, -50%) scaleX(-1) scale(1);
-}
-#player-slot.ib-bezel-gripped .ib-fourthwall-layer .ib-bezel-grip-hand {
-  opacity: 1;
-  transform: translate(4px, -50%) scale(1);
-}
-#player-slot[data-ib-grip-side="left"].ib-bezel-gripped .ib-fourthwall-layer .ib-bezel-grip-hand {
-  opacity: 1;
-  transform: translate(-4px, -50%) scaleX(-1) scale(1);
-}
+/* 3D full-viewport breakout overlay replaces legacy 2D SVG bezel hand */
 #player.ib-bezel-gripped {
   box-shadow:
     inset -26px 0 36px -12px rgba(4, 7, 15, 0.92),

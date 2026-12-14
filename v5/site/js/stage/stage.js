@@ -193,11 +193,13 @@ export async function createStage(host, opts = {}) {
     phone: new THREE.PointLight(0xbfd6ff, 0, 0.9, 2),
     cold: new THREE.DirectionalLight(0xa8bce8, 0), // coldLight(): the screen in front of her, from a little below
     ibGlass: new THREE.PointLight(0xc4d8ff, 0, 2.35, 1.45), // Ib fourth-wall screen-glass front rim light
+    ibUnder: new THREE.SpotLight(0xcce0e4, 0, 3.4, 1.08, 0.86, 0.65), // Gonjiam / Ju-On cold under-chin DV horror beam
   };
   L.lamp.position.set(...cfg.lamp); L.lamp.target.position.set(cfg.notebook.x, cfg.notebook.top, cfg.notebook.z - 0.05);
   L.bounce.position.set(0.05, 0.2, 1.1); L.bounce.target.position.set(0, 1.25, 0.1);
   L.cold.position.set(0.05, 1.12, 1.6); L.cold.target.position.set(0, 1.42, 0);
   L.ibGlass.position.set(0.04, 1.26, 1.18);
+  L.ibUnder.position.set(0.0, 1.02, 0.92); L.ibUnder.target.position.set(0.0, 1.38, 0.42);
   L.mon.position.set(...cfg.monitor.pos);
   L.rim.position.set(-1.6, 1.9, -1.3); L.rim.target.position.set(0, 1.3, 0);
   L.key.position.set(0.3, 1.8, 2.0); L.key.target.position.set(0, 1.35, 0);
@@ -313,6 +315,8 @@ export async function createStage(host, opts = {}) {
     blackoutFlash: false,
     aftermath: false,
     phase: 'idle',
+    horrorStage: 'none',
+    boOn: false,
     bezelGripped: false,
     glassPressed: false,
     frameOverflow: false,
@@ -336,28 +340,11 @@ export async function createStage(host, opts = {}) {
       ov = document.createElement('div');
       ov.className = 'ib-fourthwall-layer';
       ov.setAttribute('aria-hidden', 'true');
-      ov.innerHTML = [
-        '<div class="ib-frame-overflow"></div>',
-        '<div class="ib-bezel-grip-hand">',
-        '  <svg viewBox="0 0 44 128" width="44" height="128" focusable="false">',
-        '    <defs>',
-        '      <linearGradient id="ibFingerGrad" x1="0" y1="0" x2="1" y2="0">',
-        '        <stop offset="0%" stop-color="#141926" stop-opacity="0.92"/>',
-        '        <stop offset="48%" stop-color="#cad6ea" stop-opacity="0.92"/>',
-        '        <stop offset="88%" stop-color="#eef4ff" stop-opacity="0.96"/>',
-        '        <stop offset="100%" stop-color="#8c9cb8" stop-opacity="0.7"/>',
-        '      </linearGradient>',
-        '    </defs>',
-        '    <ellipse cx="14" cy="64" rx="13" ry="54" fill="rgba(4,7,14,0.62)"/>',
-        '    <rect x="8" y="18" width="25" height="17" rx="8.5" fill="url(#ibFingerGrad)"/>',
-        '    <rect x="6" y="40" width="28" height="18" rx="9" fill="url(#ibFingerGrad)"/>',
-        '    <rect x="7" y="63" width="27" height="17.5" rx="8.7" fill="url(#ibFingerGrad)"/>',
-        '    <rect x="10" y="85" width="22" height="15.5" rx="7.7" fill="url(#ibFingerGrad)"/>',
-        '  </svg>',
-        '</div>',
-      ].join('');
+      ov.innerHTML = '<div class="ib-frame-overflow"></div>';
       slotEl.appendChild(ov);
     }
+    const oldSvgHand = ov.querySelector('.ib-bezel-grip-hand');
+    if (oldSvgHand) oldSvgHand.remove();
     let frost = playerEl.querySelector('.ib-glass-frost');
     if (!frost) {
       frost = document.createElement('div');
@@ -407,6 +394,8 @@ export async function createStage(host, opts = {}) {
       ib.frameOverflow = false;
       ib.offscreen = false;
       perf._ibStaticFreeze = false;
+      syncIbHorrorAndBreakout();
+      if (rig?.penHolder) { rig.penHolder.hiddenInDark = false; rig.penHolder.sync(); }
       rig?.nb?.('hips')?.quaternion.identity();
       rig?.nb?.('leftUpperLeg')?.quaternion.identity();
       rig?.nb?.('rightUpperLeg')?.quaternion.identity();
@@ -463,6 +452,7 @@ export async function createStage(host, opts = {}) {
       } catch (e) { ib.gripY = 0.56; }
     }
     syncIbDom();
+    syncIbHorrorAndBreakout();
     applyLights();
     if (prevFlash !== ib.blackoutFlash) {
       emit('ibBlackoutFlash', { blackoutFlash: ib.blackoutFlash, phase: ib.phase, dollyK: ib.dollyK });
@@ -507,6 +497,7 @@ export async function createStage(host, opts = {}) {
     ib.aftermath = ib.offscreen;
     ib.phase = ib.offscreen ? 'offscreen_aftermath' : 'done';
     syncIbDom();
+    syncIbHorrorAndBreakout();
     applyLights();
     emit('ibWalkoutComplete', { stayOffscreen: ib.offscreen });
     if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibWalkoutComplete', { stayOffscreen: ib.offscreen }); } catch (e) { /* ignore */ }
@@ -779,8 +770,17 @@ export async function createStage(host, opts = {}) {
       const v = baseV * (k === 'rim' ? mix(1, 0.25, ibK) : roomKeep);
       L[k].intensity = v; L[k].userData.base = v;
     }
-    L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.38 : 1.25) * ibK);
-    L.ibGlass.intensity = (ib.aftermath ? 0.45 : 1.72) * ibK;
+    const isClimacticHorror = ib.horrorStage === 'gonjiam' || ib.horrorStage === 'juon';
+    L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.18 : isClimacticHorror ? 0.34 : 0.72) * ibK);
+    L.ibGlass.intensity = (ib.aftermath ? 0.12 : isClimacticHorror ? 0.22 : 0.52) * ibK;
+    L.ibUnder.intensity = ib.aftermath || !ib.on ? 0 : (ib.horrorStage === 'juon' ? 1.32 : ib.horrorStage === 'gonjiam' ? 1.45 : ib.horrorStage === 'uncanny' ? 0.72 : 0) * ibK;
+    if (rig?.penHolder) {
+      const wantHideProps = !!(ib.on && ibK > 0.12);
+      if (rig.penHolder.hiddenInDark !== wantHideProps) {
+        rig.penHolder.hiddenInDark = wantHideProps;
+        rig.penHolder.sync();
+      }
+    }
     rig.setGlow((P.glow ?? 1) * M.glow * (1 - 0.7 * cold) * roomKeep);
     // (figures are black silhouettes now, the same in every lighting)
     applyRoomLook();
@@ -838,7 +838,7 @@ export async function createStage(host, opts = {}) {
     step(dt * loop.speed);
     render();
     if (glitch.list.length || gfx.style.display !== 'none' || root.style.transform) drawGlitches(now);
-    if (bo.on) boRender(dt * loop.speed);
+    if (ib.boOn) ibBoRender(); else if (bo.on) boRender(dt * loop.speed);
     emit('frame', { now });
     if (split.on) splitRender(); // PiP has her (it composed from the frame just emitted); the page keeps the empty chair
     if (bfz.pending) { const d = bfz.pending; bfz.pending = null; d(); }
@@ -954,10 +954,25 @@ export async function createStage(host, opts = {}) {
     rain.draw(dt);
     drawFx(dt);
     // lights out: the lamp-off drawing has no mug in it, so the 3D mug stands in
-    const drawn = !!(cfg.drawnMug && cfg.drawnMug.rect && bgInfo && bg.style.display !== 'none') && !(outInfo.ok && lstate.mix.out >= 0.5);
-    const mugDown = (rig.mugOnDesk && !joltRattle) || absent.on || bo.on;
-    rig.mug.visible = !drawn || !mugDown;
-    patch.style.opacity = drawn && !mugDown && camState.shot === 'stream' ? '1' : '0';
+    const ibDark = !!(ib.on && ib.mix > 0.12);
+    if (ibDark) {
+      if (rig.penHolder) { rig.penHolder.hiddenInDark = true; rig.penHolder.sync(); }
+      if (rig.pen) rig.pen.visible = false;
+      if (rig.mug) rig.mug.visible = false;
+      if (rig.phone) rig.phone.visible = false;
+      if (rig.page) rig.page.visible = false;
+      patch.style.opacity = '0';
+      phPatch.style.opacity = '0';
+      phPatchOut.style.opacity = '0';
+      updateIbUnderLightTarget();
+    } else {
+      if (rig.penHolder && rig.penHolder.hiddenInDark) { rig.penHolder.hiddenInDark = false; rig.penHolder.sync(); }
+      if (rig.pen && loop.visible) rig.pen.visible = true;
+      const drawn = !!(cfg.drawnMug && cfg.drawnMug.rect && bgInfo && bg.style.display !== 'none') && !(outInfo.ok && lstate.mix.out >= 0.5);
+      const mugDown = (rig.mugOnDesk && !joltRattle) || absent.on || bo.on;
+      rig.mug.visible = !drawn || !mugDown;
+      patch.style.opacity = drawn && !mugDown && camState.shot === 'stream' ? '1' : '0';
+    }
   }
   // Her MToon materials are ShaderMaterials: three.js points their light uniforms at the light arrays of whichever
   // renderer last (re)built their program. The breakout overlay renderer (bo.r2) shares them, so after it compiles
@@ -982,6 +997,12 @@ export async function createStage(host, opts = {}) {
   const projHost = (p) => { const v = p.clone().project(camera); return [((v.x + 1) / 2) * frame.hw * frame.dpr, ((1 - v.y) / 2) * frame.hh * frame.dpr, v.z]; };
   function drawFx(dt) {
     const c = fxc; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fx.width, fx.height);
+    if (ib.on && ib.mix > 0.12) {
+      if (ib.blackoutFlash) {
+        c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#000000'; c.fillRect(0, 0, fx.width, fx.height); c.restore();
+      }
+      return;
+    }
     const H = frame.vh * frame.dpr;
     if (camState.shot === 'stream') {
       // monitor spill along the top edge we can see (its screen faces her)
@@ -1480,7 +1501,8 @@ export async function createStage(host, opts = {}) {
     let yaw = Math.abs(Math.atan2(fwd.x, fwd.z) - Math.atan2(to.x, to.z)); yaw = Math.min(yaw, Math.PI * 2 - yaw);
     const both = r.both !== false && yaw < 0.6;
     const dL = rig.eyeWorld('left').distanceTo(camera.position), dR = rig.eyeWorld('right').distanceTo(camera.position);
-    return { eyes: both ? ['left', 'right'] : [dL <= dR ? 'left' : 'right'], plate: r.plate, blood: Math.max(0, ...[...pe.req.values()].map((q) => q.blood || 0)), cosY: both ? 0 : Math.max(0.4, Math.cos(yaw)) }; // (both eyes: the gap is the eye's own scale, no stretch)
+    const horror = [...pe.req.values()].map((q) => q.horror).filter(Boolean).pop() || null;
+    return { eyes: (both || horror === 'juon') ? ['left', 'right'] : [dL <= dR ? 'left' : 'right'], plate: r.plate, horror, blood: Math.max(0, ...[...pe.req.values()].map((q) => q.blood || 0)), cosY: (both || horror === 'juon') ? 0 : Math.max(0.4, Math.cos(yaw)) }; // (both eyes: the gap is the eye's own scale, no stretch)
   }
   function peStareStep() {
     const now = performance.now(), g = perf.gazeOv;
@@ -1516,19 +1538,20 @@ export async function createStage(host, opts = {}) {
   }
   function teyeDraw() {
     const act = teye.on ? { eyes: teye.eyes } : peActive();
-    const off = !act || act.hide || !teye.plate || !rig.vrm.scene.visible || camState.shot !== 'stream';
+    const hasPlateOrJuon = !!(teye.plate || act?.horror === 'juon');
+    const off = ib.boOn || !act || act.hide || !hasPlateOrJuon || !rig.vrm.scene.visible || camState.shot !== 'stream';
     if (!off !== !!pe.vis) peVisEmit(!off);
-    const shut = (!off && !!teye.plate?.composed) || (bo.on && bo.pe && !!teye.plate?.composed); // her own eye shut only on the frames the photo eye is drawn over it (shut while nothing was drawn, head down or turned away, left two grey slits and lash fragments)
-    if (!shut && teye.closed) { teye.closed = false; rig.setMorph('Fcl_EYE_Close', 0); }
+    const shut = (!off && !!(teye.plate?.composed || act?.horror === 'juon')) || ((bo.on || ib.boOn) && bo.pe && !!(teye.plate?.composed || bo.pe.horror === 'juon'));
+    if (!shut && teye.closed) { teye.closed = false; rig.setMorph('Fcl_EYE_Close', 0); rig._applyMorphs(); }
     peLidMats(shut && !teye.on);
-    if (shut) { teye.closed = true; rig.setMorph('Fcl_EYE_Close', 1); rig.setMorph('Fcl_EYE_Spread', 0); rig.setMorph('Fcl_EYE_Surprised', 0); } // (her own eye shut under the photo one)
+    if (shut) { const was = teye.closed; teye.closed = true; rig.setMorph('Fcl_EYE_Close', 1); rig.setMorph('Fcl_EYE_Spread', 0); rig.setMorph('Fcl_EYE_Surprised', 0); if (!was) rig._applyMorphs(); }
     if (off) { if (teye.drawn) { teye.c.setTransform(1, 0, 0, 1, 0, 0); teye.c.clearRect(0, 0, teye.cv.width, teye.cv.height); teye.drawn = false; } return; }
     if (!teye.cv) { teye.cv = document.createElement('canvas'); Object.assign(teye.cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' }); root.insertBefore(teye.cv, cur.cv || fx); teye.c = teye.cv.getContext('2d'); }
     const W = gl.width, H = gl.height; if (teye.cv.width !== W || teye.cv.height !== H) { teye.cv.width = W; teye.cv.height = H; }
     const c = teye.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
     const pL = curProj(rig.eyeWorld('left')), pR = curProj(rig.eyeWorld('right'));
     if (teye.on) peDrawEyes(c, pL, pR, act); // (the replay tilt: the approved plate)
-    else peDrawReal(c, peGeom(curProj, act.eyes), act, frame.dpr || 1);
+    else peDrawReal(c, peGeom(curProj, act.eyes, camera.position, act.horror), act, frame.dpr || 1);
     teye.drawn = true;
   }
   // ---- photoEyes, face-on: an eye built in her face at display size (the pasted plate read as a collage). Placed from
@@ -1542,19 +1565,21 @@ export async function createStage(host, opts = {}) {
     if (hide) { pe2.hid = []; rig.vrm.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && /Eyeline|Eyelash/.test(m.name || '') && m.visible) { pe2.hid.push(m); m.visible = false; } }); }
     else { for (const m of pe2.hid) m.visible = true; pe2.hid = null; }
   }
-  function peGeom(proj, eyes, camPos = camera.position) {
+  function peGeom(proj, eyes, camPos = camera.position, horror = null) {
     const hq = rig.nb('head').getWorldQuaternion(new THREE.Quaternion()), ay = new V3(0, 1, 0).applyQuaternion(hq);
     const sock = (w) => rig.nb(w + 'Eye').getWorldPosition(new V3()).add(rig.irisLocal[w].clone().applyQuaternion(hq));
     const S = { left: sock('left'), right: sock('right') }, iod = S.left.distanceTo(S.right);
+    const isJuon = horror === 'juon';
+    const irShift = isJuon ? 0.020 : 0.012;
     return eyes.map((w) => {
       const d = S[w === 'left' ? 'right' : 'left'].clone().sub(S[w]).normalize(), iw = rig.eyeWorld(w); // d: towards the nose
       const s0 = iw.clone().addScaledVector(d, -d.dot(iw.clone().sub(S[w]))); // (the socket: level with her iris; only a sideways look moves the iris in it)
       const P = (a, b) => proj(s0.clone().addScaledVector(d, a * iod).addScaledVector(ay, b * iod));
-      // the iris where a real eye looking at the target would show it (her eye bones turn further than a real eye:
-      // that put it in the corner while she looked at you): centred when the target is the lens
       const fwd = new V3(0, 0, 1).applyQuaternion(hq), cb = s0.clone().addScaledVector(fwd, -0.012), tgt = rig.eyeOv || rig.fix?.p || camPos;
-      const dT = tgt.clone().sub(cb).normalize(), dC = camPos.clone().sub(cb).normalize(), irw = s0.clone().addScaledVector(dT.sub(dC), 0.012);
-      return { w, I: P(0.235, -0.03), O: P(-0.235, 0.012), U: P(0.035, 0.118), L: P(-0.025, -0.085), C1: P(0.2, 0.05), Cu: P(0.03, 0.2), C2: P(-0.25, 0.075), iris: proj(irw), sock: proj(s0) };
+      const dT = tgt.clone().sub(cb).normalize(), dC = camPos.clone().sub(cb).normalize(), irw = s0.clone().addScaledVector(dT.sub(dC), irShift);
+      return isJuon
+        ? { w, I: P(0.248, -0.032), O: P(-0.252, 0.014), U: P(0.028, 0.148), L: P(-0.022, -0.112), C1: P(0.21, 0.06), Cu: P(0.03, 0.22), C2: P(-0.26, 0.085), iris: proj(irw), sock: proj(s0) }
+        : { w, I: P(0.235, -0.03), O: P(-0.235, 0.012), U: P(0.035, 0.118), L: P(-0.025, -0.085), C1: P(0.2, 0.05), Cu: P(0.03, 0.2), C2: P(-0.25, 0.075), iris: proj(irw), sock: proj(s0) };
     });
   }
   const peCv = (i, w, h) => { const o = pe2.cv[i] || (pe2.cv[i] = { cv: document.createElement('canvas') }); if (o.cv.width < w || o.cv.height < h) { o.cv.width = Math.max(w, o.cv.width); o.cv.height = Math.max(h, o.cv.height); } o.c = o.c || o.cv.getContext('2d'); return o; };
@@ -1571,12 +1596,13 @@ export async function createStage(host, opts = {}) {
     if (pe2.iris.size > 24) pe2.iris.clear(); pe2.iris.set(key, out); return out;
   }
   function peDrawReal(c, G, act, k = 1) {
+    const isJuon = act?.horror === 'juon';
     const cold = (lstate.coldHer || 0) > 0.5, dk = clamp(dimState.k ?? 1, 0.3, 1), f = 0.78 + 0.22 * dk;
-    const scl = (cold ? [118, 116, 124] : [148, 140, 136]).map((v) => Math.round(v * f)), fe = 1.1 * k; // (a shade under her skin: a white that glows reads as rolled-back eyes)
+    const scl = isJuon ? [168, 158, 164] : (cold ? [118, 116, 124] : [148, 140, 136]).map((v) => Math.round(v * f)), fe = 1.1 * k;
     G.forEach((g, e) => {
       const W = Math.hypot(g.O[0] - g.I[0], g.O[1] - g.I[1]); if (!(W > 3)) return;
-      const xs = [g.I[0], g.O[0], g.C1[0], g.C2[0]], ys = [g.I[1], g.O[1], g.U[1], g.L[1], g.Cu[1]], pad = Math.ceil(W * 0.5 + 4 * k);
-      const x0 = Math.floor(Math.min(...xs) - pad), y0 = Math.floor(Math.min(...ys) - pad), bw = Math.ceil(Math.max(...xs) + pad) - x0, bh = Math.ceil(Math.max(...ys) + pad + W * 0.7) - y0;
+      const xs = [g.I[0], g.O[0], g.C1[0], g.C2[0]], ys = [g.I[1], g.O[1], g.U[1], g.L[1], g.Cu[1]], pad = Math.ceil(W * (isJuon ? 0.65 : 0.5) + 4 * k);
+      const x0 = Math.floor(Math.min(...xs) - pad), y0 = Math.floor(Math.min(...ys) - pad), bw = Math.ceil(Math.max(...xs) + pad) - x0, bh = Math.ceil(Math.max(...ys) + pad + W * (isJuon ? 1.15 : 0.7)) - y0;
       if (bw > 2400 || bh > 2400) return;
       const E = peCv(0, bw, bh), M = peCv(1, bw, bh), t = (p) => [p[0] - x0, p[1] - y0];
       const I = t(g.I), O = t(g.O), U = t(g.U), L = t(g.L), ir = t(g.iris), C1 = t(g.C1), Cu = t(g.Cu), C2 = t(g.C2), so = t(g.sock);
@@ -1585,52 +1611,73 @@ export async function createStage(host, opts = {}) {
       const lower = (x) => { x.beginPath(); x.moveTo(I[0], I[1]); x.quadraticCurveTo(qL[0], qL[1], O[0], O[1]); };
       const almond = (x) => { upper(x); x.quadraticCurveTo(qL[0], qL[1], I[0], I[1]); x.closePath(); };
       const H = Math.hypot(U[0] - L[0], U[1] - L[1]), ux = (O[0] - I[0]) / W, uy = (O[1] - I[1]) / W, ang = Math.atan2(uy, ux);
-      const nm = Math.hypot(U[0] - (I[0] + O[0]) / 2, U[1] - (I[1] + O[1]) / 2) || 1, nx = (U[0] - (I[0] + O[0]) / 2) / nm, ny = (U[1] - (I[1] + O[1]) / 2) / nm; // the eye's up, on screen
+      const nm = Math.hypot(U[0] - (I[0] + O[0]) / 2, U[1] - (I[1] + O[1]) / 2) || 1, nx = (U[0] - (I[0] + O[0]) / 2) / nm, ny = (U[1] - (I[1] + O[1]) / 2) / nm;
       const ec = E.c; ec.setTransform(1, 0, 0, 1, 0, 0); ec.globalCompositeOperation = 'source-over'; ec.filter = 'none'; ec.clearRect(0, 0, bw, bh);
       // the white
       ec.fillStyle = `rgb(${scl[0]},${scl[1]},${scl[2]})`; ec.fillRect(0, 0, bw, bh);
-      for (const [A, r0] of [[I, 0.24], [O, 0.2]]) { const pk = ec.createRadialGradient(A[0], A[1], 0, A[0], A[1], W * r0); pk.addColorStop(0, 'rgba(176,112,110,0.42)'); pk.addColorStop(1, 'rgba(176,112,110,0)'); ec.fillStyle = pk; ec.fillRect(0, 0, bw, bh); }
-      // veins: a few, thin, from the corners towards the iris
-      const R = makeRng(71 + e * 13 + (g.w === 'left' ? 0 : 5)); ec.lineCap = 'round'; ec.strokeStyle = 'rgba(128,40,36,0.78)'; ec.lineWidth = Math.min(0.9 * k, Math.max(0.55 * k, W * 0.011));
-      for (const [A, n] of [[I, 4], [O, 3 + (e % 2)]]) for (let j = 0; j < n; j++) {
-        const sy = (R() - 0.5) * H * 0.5, ex = 0.45 + R() * 0.25; let px = A[0] + (ir[0] - A[0]) * 0.06, py = A[1] + (ir[1] - A[1]) * 0.06 + sy;
+      for (const [A, r0] of [[I, isJuon ? 0.34 : 0.24], [O, isJuon ? 0.30 : 0.2]]) { const pk = ec.createRadialGradient(A[0], A[1], 0, A[0], A[1], W * r0); pk.addColorStop(0, isJuon ? 'rgba(156,34,38,0.58)' : 'rgba(176,112,110,0.42)'); pk.addColorStop(1, 'rgba(176,112,110,0)'); ec.fillStyle = pk; ec.fillRect(0, 0, bw, bh); }
+      // veins: dense crimson blood vessels in Ju-On mode
+      const R = makeRng(71 + e * 13 + (g.w === 'left' ? 0 : 5)); ec.lineCap = 'round';
+      ec.strokeStyle = isJuon ? 'rgba(146,18,22,0.90)' : 'rgba(128,40,36,0.78)';
+      ec.lineWidth = Math.min((isJuon ? 1.35 : 0.9) * k, Math.max((isJuon ? 0.8 : 0.55) * k, W * (isJuon ? 0.016 : 0.011)));
+      for (const [A, n] of [[I, isJuon ? 7 : 4], [O, isJuon ? 7 : 3 + (e % 2)]]) for (let j = 0; j < n; j++) {
+        const sy = (R() - 0.5) * H * 0.62, ex = (isJuon ? 0.58 : 0.45) + R() * 0.26; let px = A[0] + (ir[0] - A[0]) * 0.05, py = A[1] + (ir[1] - A[1]) * 0.05 + sy;
         ec.beginPath(); ec.moveTo(px, py);
         let bx = 0, by = 0;
-        for (let s2 = 1; s2 <= 4; s2++) { const u = (s2 / 4) * ex, nx = A[0] + (ir[0] - A[0]) * u + (R() - 0.5) * H * 0.12, ny = A[1] + (ir[1] - A[1]) * u + sy * (1 - u) + (R() - 0.5) * H * 0.12; ec.lineTo(nx, ny); px = nx; py = ny; if (s2 === 2) { bx = nx; by = ny; } }
-        ec.moveTo(bx, by); ec.lineTo(bx + (ir[0] - A[0]) * 0.12 + (R() - 0.5) * H * 0.2, by + (R() < 0.5 ? -1 : 1) * H * (0.12 + R() * 0.12)); // a branch
+        for (let s2 = 1; s2 <= 4; s2++) { const u = (s2 / 4) * ex, nx2 = A[0] + (ir[0] - A[0]) * u + (R() - 0.5) * H * 0.14, ny2 = A[1] + (ir[1] - A[1]) * u + sy * (1 - u) + (R() - 0.5) * H * 0.14; ec.lineTo(nx2, ny2); px = nx2; py = ny2; if (s2 === 2) { bx = nx2; by = ny2; } }
+        ec.moveTo(bx, by); ec.lineTo(bx + (ir[0] - A[0]) * 0.14 + (R() - 0.5) * H * 0.22, by + (R() < 0.5 ? -1 : 1) * H * (0.14 + R() * 0.14));
         ec.stroke();
       }
-      // a ball: the corners and the edges fall into shadow
-      const sg = ec.createRadialGradient(ir[0], ir[1] + H * 0.1, W * 0.06, ir[0], ir[1] + H * 0.1, W * 0.6); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.5, 'rgba(36,30,46,0.16)'); sg.addColorStop(1, 'rgba(24,20,34,0.66)');
+      // eyeball spherical shadow
+      const sg = ec.createRadialGradient(ir[0], ir[1] + H * 0.1, W * 0.06, ir[0], ir[1] + H * 0.1, W * 0.6); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.5, isJuon ? 'rgba(28,16,32,0.24)' : 'rgba(36,30,46,0.16)'); sg.addColorStop(1, isJuon ? 'rgba(14,8,20,0.78)' : 'rgba(24,20,34,0.66)');
       ec.fillStyle = sg; ec.fillRect(0, 0, bw, bh);
-      // the iris
-      const id = W * 0.26, im = peIrisImg(id); if (im) ec.drawImage(im, ir[0] - im.width / 2, ir[1] - im.height / 2); else { ec.fillStyle = 'rgb(10,9,11)'; ec.beginPath(); ec.arc(ir[0], ir[1], id / 2, 0, Math.PI * 2); ec.fill(); }
-      // the upper lid's shadow over the top of the ball
-      ec.save(); ec.filter = `blur(${Math.max(0.6, H * 0.14).toFixed(2)}px)`; upper(ec); ec.lineWidth = H * 0.55; ec.strokeStyle = 'rgba(20,14,22,0.66)'; ec.stroke(); ec.restore();
-      // the tear duct: small, pink, in the inner corner
-      ec.save(); ec.filter = `blur(${Math.max(0.35, W * 0.012).toFixed(2)}px)`; ec.fillStyle = cold ? 'rgba(160,104,114,0.85)' : 'rgba(178,112,116,0.85)'; ec.beginPath(); ec.ellipse(I[0] + ux * W * 0.055 - nx * H * 0.04, I[1] + uy * W * 0.055 - ny * H * 0.04, W * 0.05, H * 0.2, ang, 0, Math.PI * 2); ec.fill(); ec.restore();
-      // the opening, feathered
+      // pinpoint dead-black iris in Ju-On mode (`下三白 / 四白眼`)
+      const id = W * (isJuon ? 0.205 : 0.26), im = peIrisImg(id);
+      if (im) ec.drawImage(im, ir[0] - im.width / 2, ir[1] - im.height / 2);
+      else {
+        const ig = ec.createRadialGradient(ir[0], ir[1], 0, ir[0], ir[1], id * 0.56);
+        ig.addColorStop(0, 'rgb(3,2,4)'); ig.addColorStop(0.72, 'rgb(10,7,10)'); ig.addColorStop(0.92, 'rgba(26,16,18,0.9)'); ig.addColorStop(1, 'rgba(32,18,20,0)');
+        ec.fillStyle = ig; ec.beginPath(); ec.arc(ir[0], ir[1], id * 0.56, 0, Math.PI * 2); ec.fill();
+      }
+      // upper lid shadow
+      ec.save(); ec.filter = `blur(${Math.max(0.6, H * 0.14).toFixed(2)}px)`; upper(ec); ec.lineWidth = H * 0.55; ec.strokeStyle = 'rgba(16,10,18,0.72)'; ec.stroke(); ec.restore();
+      // tear duct
+      ec.save(); ec.filter = `blur(${Math.max(0.35, W * 0.012).toFixed(2)}px)`; ec.fillStyle = isJuon ? 'rgba(150,38,44,0.9)' : (cold ? 'rgba(160,104,114,0.85)' : 'rgba(178,112,116,0.85)'); ec.beginPath(); ec.ellipse(I[0] + ux * W * 0.055 - nx * H * 0.04, I[1] + uy * W * 0.055 - ny * H * 0.04, W * 0.05, H * 0.2, ang, 0, Math.PI * 2); ec.fill(); ec.restore();
+      // feathered eye opening mask
       const mc = M.c; mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, bw, bh); mc.filter = `blur(${fe.toFixed(2)}px)`; mc.fillStyle = '#000'; almond(mc); mc.fill(); mc.filter = 'none';
       ec.globalCompositeOperation = 'destination-in'; ec.drawImage(M.cv, 0, 0); ec.globalCompositeOperation = 'source-over';
-      // into her face: the socket's shade on her skin, the eye, the lid (lash line thickening outwards, the lid's
-      // thickness above it, the crease), the wet lower rim
+      // composite onto face with deep sunken bruised Ju-On eye-socket caverns
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(x0, y0);
-      c.save(); c.translate(so[0] + nx * H * 0.1, so[1] + ny * H * 0.1); c.rotate(ang); c.scale(1, 0.62); const sk = c.createRadialGradient(0, 0, W * 0.2, 0, 0, W * 0.85); sk.addColorStop(0, 'rgba(26,20,34,0.3)'); sk.addColorStop(1, 'rgba(26,20,34,0)'); c.fillStyle = sk; c.fillRect(-W, -W, W * 2, W * 2); c.restore();
+      c.save(); c.translate(so[0] + nx * H * (isJuon ? 0.02 : 0.1), so[1] + ny * H * (isJuon ? 0.02 : 0.1)); c.rotate(ang); c.scale(1, isJuon ? 0.76 : 0.62);
+      const sk = c.createRadialGradient(0, 0, W * (isJuon ? 0.14 : 0.2), 0, 0, W * (isJuon ? 1.05 : 0.85));
+      if (isJuon) {
+        sk.addColorStop(0, 'rgba(10,7,18,0.84)');
+        sk.addColorStop(0.52, 'rgba(18,12,28,0.54)');
+        sk.addColorStop(1, 'rgba(18,12,28,0)');
+      } else {
+        sk.addColorStop(0, 'rgba(26,20,34,0.3)');
+        sk.addColorStop(1, 'rgba(26,20,34,0)');
+      }
+      c.fillStyle = sk; c.fillRect(-W * 1.2, -W * 1.2, W * 2.4, W * 2.4); c.restore();
       c.filter = 'none'; c.drawImage(E.cv, 0, 0, bw, bh, 0, 0, bw, bh);
-      const lw = clamp(W * 0.034, 1.1 * k, 4.5 * k);
+      const lw = clamp(W * (isJuon ? 0.042 : 0.034), 1.1 * k, 5.2 * k);
       c.lineCap = 'round'; c.filter = `blur(${(0.4 * k).toFixed(2)}px)`;
-      { const save = c.globalAlpha; c.globalAlpha = 0.4; c.translate(nx * lw * 1.1, ny * lw * 1.1); upper(c); c.lineWidth = lw * 1.7; c.strokeStyle = 'rgb(62,46,60)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0); c.globalAlpha = save; } // the lid's thickness
+      { const save = c.globalAlpha; c.globalAlpha = isJuon ? 0.65 : 0.4; c.translate(nx * lw * 1.1, ny * lw * 1.1); upper(c); c.lineWidth = lw * 1.85; c.strokeStyle = isJuon ? 'rgb(24,14,24)' : 'rgb(62,46,60)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0); c.globalAlpha = save; }
       const bz = (A, Q, B, u) => [(1 - u) * (1 - u) * A[0] + 2 * (1 - u) * u * Q[0] + u * u * B[0], (1 - u) * (1 - u) * A[1] + 2 * (1 - u) * u * Q[1] + u * u * B[1]];
-      c.strokeStyle = 'rgb(22,14,17)';
+      c.strokeStyle = 'rgb(14,8,12)';
       for (let i = 0; i < 18; i++) { const u0 = i / 18, u1 = (i + 1) / 18, a = bz(I, qU, O, u0), b = bz(I, qU, O, u1), um = (u0 + u1) / 2; c.lineWidth = lw * (0.45 + 0.75 * um) * Math.min(1, 0.35 + 4 * um); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
-      c.beginPath(); c.moveTo(C1[0], C1[1]); c.quadraticCurveTo(qC[0], qC[1], C2[0], C2[1]); c.lineWidth = Math.max(0.7 * k, W * 0.012); c.strokeStyle = 'rgba(56,40,52,0.4)'; c.stroke(); // the crease
-      c.filter = `blur(${(0.5 * k).toFixed(2)}px)`; c.translate(-nx * W * 0.016, -ny * W * 0.016); lower(c); c.lineWidth = Math.max(1 * k, W * 0.03); c.strokeStyle = 'rgba(36,26,34,0.28)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0); // under the lower lid
-      c.filter = `blur(${(0.3 * k).toFixed(2)}px)`; c.translate(nx * W * 0.006, ny * W * 0.006); lower(c); c.lineWidth = Math.max(0.9 * k, W * 0.024); c.strokeStyle = 'rgba(150,62,66,0.62)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0); // the waterline, wet and red
-      c.filter = 'none'; c.translate(nx * W * 0.002, ny * W * 0.002); lower(c); c.lineWidth = Math.max(0.4 * k, W * 0.006); c.strokeStyle = 'rgba(232,218,224,0.5)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0); // its wet glint
-      if (act.blood > 0 && e === G.length - 1) { // the thin red line, from the lower lid
-        const b0 = bz(I, qL, O, 0.42); let x = b0[0], y = b0[1] + 1 * k; const Rb = makeRng(5); c.filter = 'none'; c.strokeStyle = 'rgba(104,18,22,0.85)';
-        for (let j = 0; j < 9; j++) { const nx = x + (Rb() - 0.5) * W * 0.02, ny = y + W * 0.07; c.lineWidth = Math.max(0.7 * k, W * (0.02 - j * 0.0012)); c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke(); x = nx; y = ny; }
-        c.fillStyle = 'rgba(92,14,18,0.9)'; c.beginPath(); c.ellipse(x, y + 1 * k, Math.max(0.8 * k, W * 0.016), Math.max(1 * k, W * 0.022), 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(C1[0], C1[1]); c.quadraticCurveTo(qC[0], qC[1], C2[0], C2[1]); c.lineWidth = Math.max(0.7 * k, W * 0.014); c.strokeStyle = isJuon ? 'rgba(24,14,24,0.68)' : 'rgba(56,40,52,0.4)'; c.stroke();
+      c.filter = `blur(${(0.5 * k).toFixed(2)}px)`; c.translate(-nx * W * 0.018, -ny * W * 0.018); lower(c); c.lineWidth = Math.max(1.2 * k, W * (isJuon ? 0.045 : 0.03)); c.strokeStyle = isJuon ? 'rgba(18,10,20,0.64)' : 'rgba(36,26,34,0.28)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
+      c.filter = `blur(${(0.3 * k).toFixed(2)}px)`; c.translate(nx * W * 0.006, ny * W * 0.006); lower(c); c.lineWidth = Math.max(1.0 * k, W * (isJuon ? 0.032 : 0.024)); c.strokeStyle = isJuon ? 'rgba(168,20,26,0.86)' : 'rgba(150,62,66,0.62)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
+      c.filter = 'none'; c.translate(nx * W * 0.002, ny * W * 0.002); lower(c); c.lineWidth = Math.max(0.4 * k, W * 0.006); c.strokeStyle = 'rgba(232,218,224,0.5)'; c.stroke(); c.setTransform(1, 0, 0, 1, x0, y0);
+      if (act.blood > 0 && (act.blood >= 2 || e === G.length - 1)) {
+        const streams = isJuon ? [[0.44, 13, 0.024], [0.64, 8, 0.015]] : [[0.42, 9, 0.02]];
+        streams.forEach(([uStart, segs, w0], si) => {
+          const b0 = bz(I, qL, O, uStart); let x = b0[0], y = b0[1] + 1 * k; const Rb = makeRng(5 + e * 17 + si * 31); c.filter = 'none';
+          c.strokeStyle = isJuon ? 'rgba(92,8,12,0.94)' : 'rgba(104,18,22,0.85)';
+          for (let j = 0; j < segs; j++) { const nx2 = x + (Rb() - 0.5) * W * 0.018, ny2 = y + W * 0.068; c.lineWidth = Math.max(0.8 * k, W * Math.max(0.007, w0 - j * 0.0011)); c.beginPath(); c.moveTo(x, y); c.lineTo(nx2, ny2); c.stroke(); x = nx2; y = ny2; }
+          c.fillStyle = isJuon ? 'rgba(78,6,10,0.96)' : 'rgba(92,14,18,0.9)'; c.beginPath(); c.ellipse(x, y + 1.2 * k, Math.max(0.9 * k, W * 0.018), Math.max(1.2 * k, W * 0.026), 0, 0, Math.PI * 2); c.fill();
+        });
       }
       c.restore();
     });
@@ -2813,19 +2860,21 @@ export async function createStage(host, opts = {}) {
     if (bo.phase === 'out' && k <= 0.001) boStop();
   }
   function boEyes(lay) {
-    const want = bo.on && bo.pe && teye.plate?.composed && bo.cv && bo.cv.style.display !== 'none';
+    const want = (bo.on || ib.boOn) && bo.pe && (teye.plate?.composed || bo.pe.horror === 'juon') && bo.cv && bo.cv.style.display !== 'none';
     if (!want) { if (bo.ecv && bo.edrawn) { bo.ec.setTransform(1, 0, 0, 1, 0, 0); bo.ec.clearRect(0, 0, bo.ecv.width, bo.ecv.height); bo.edrawn = false; bo.ecv.style.display = 'none'; } return; }
     if (!bo.ecv) { bo.ecv = document.createElement('canvas'); bo.ecv.setAttribute('aria-hidden', 'true'); Object.assign(bo.ecv.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: '2147483001' }); document.body.appendChild(bo.ecv); bo.ec = bo.ecv.getContext('2d'); }
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     if (bo.ecv.width !== W || bo.ecv.height !== H) { bo.ecv.width = W; bo.ecv.height = H; }
-    const st = bo.ecv.style, cs = bo.cv.style; st.display = ''; st.clipPath = cs.clipPath; st.maskImage = cs.maskImage; st.webkitMaskImage = cs.webkitMaskImage; st.filter = cs.filter;
+    const st = bo.ecv.style, cs = bo.cv.style; st.display = ''; st.clipPath = cs.clipPath; st.maskImage = cs.maskImage; st.webkitMaskImage = cs.webkitMaskImage; st.filter = ib.boOn ? '' : cs.filter;
     const c = bo.ec; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
     const head = rig.nb('head'), fwd = new V3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion())), to = bo.cam.position.clone().sub(head.getWorldPosition(new V3())).normalize();
-    if (fwd.dot(to) < 0.45) { bo.edrawn = false; return; } // her face turned from you
+    if (fwd.dot(to) < 0.35) { bo.edrawn = false; return; }
     const q = (w) => boProj(rig.eyeWorld(w)).map((v) => v * dpr), pL = q('left'), pR = q('right');
     c.save();
-    if (lay && lay.band) { const b = lay.band; c.beginPath(); c.rect(b[0][0] * dpr, b[0][1] * dpr, (b[1][0] - b[0][0]) * dpr, (b[1][1] - b[0][1]) * dpr); c.clip(); } // only where she is drawn
-    void pL; void pR; peDrawReal(c, peGeom((p) => boProj(p).map((v) => v * dpr), ['left', 'right'], bo.cam.position), { blood: bo.pe.blood > 0 || scare.tears ? 1 : 0 }, dpr);
+    if (lay && lay.band) { const b = lay.band; c.beginPath(); c.rect(b[0][0] * dpr, b[0][1] * dpr, (b[1][0] - b[0][0]) * dpr, (b[1][1] - b[0][1]) * dpr); c.clip(); }
+    void pL; void pR;
+    const bLvl = bo.pe.blood || (scare.tears ? 1 : 0);
+    peDrawReal(c, peGeom((p) => boProj(p).map((v) => v * dpr), ['left', 'right'], bo.cam.position, bo.pe.horror || null), { blood: bLvl, horror: bo.pe.horror || null }, dpr);
     c.restore(); bo.edrawn = true;
   }
   function boUnderLight() {
@@ -2975,8 +3024,225 @@ export async function createStage(host, opts = {}) {
   // compile her shaders on the overlay context ahead of time (first breakout would otherwise hitch)
   function boPrepare() {
     if (!boEnsure()) return false;
-    herOnLayer(true); bindLights(bo.r2); try { bo.r2.compile(scene, bo.cam); } catch (e) { /* ignore */ } herOnLayer(bo.on);
+    herOnLayer(true); bindLights(bo.r2); try { bo.r2.compile(scene, bo.cam); } catch (e) { /* ignore */ } herOnLayer(bo.on || ib.boOn);
     return true;
+  }
+
+  // ---------- Ib × Gonjiam × Ju-On Progressive Horror Face & Seamless Full-Viewport 3D Breakout ----------
+  function updateIbUnderLightTarget() {
+    if (!ib.on || !rig?.nb) return;
+    const hd = rig.nb('head');
+    if (!hd) return;
+    const hp = hd.getWorldPosition(new V3());
+    const toCam = camera.position.clone().sub(hp);
+    if (toCam.lengthSq() < 1e-6) toCam.set(0, 0, 1); else toCam.normalize();
+    L.ibUnder.position.copy(hp).add(new V3(0, -0.34, 0)).addScaledVector(toCam, 0.54);
+    L.ibUnder.target.position.copy(hp).add(new V3(0, -0.04, 0));
+    L.ibUnder.target.updateMatrixWorld();
+  }
+
+  function clearIbHorrorFace() {
+    if (ib.horrorStage === 'none') return;
+    ib.horrorStage = 'none';
+    rig.setVoidEyes(false);
+    rig.setTears(false);
+    rig.setIrisWarp(null);
+    rig.scareTilt = 0;
+    rig.unc.claw = 0;
+    peSet('ib', false);
+    if (corr.stretchOn) {
+      stretchSet(0, 1);
+      stretchU.uGape.value = 0;
+      stretchU.uEye.value.set(9, 9, 9);
+    }
+    for (const k of ['Fcl_MTH_A', 'Fcl_MTH_O', 'Fcl_EYE_Surprised', 'Fcl_EYE_Spread', 'Fcl_EYE_HighlightHide', 'Fcl_BRW_Angry', 'Fcl_MTH_Sorrow', 'Fcl_MTH_Down', 'Fcl_EYE_Close']) {
+      rig.setMorph(k, 0);
+    }
+    peLidMats(false);
+    teye.closed = false;
+    if (!scare.on) stareFace(false);
+    herDim(1);
+    L.ibUnder.intensity = 0;
+    rig._applyMorphs();
+  }
+
+  function applyIbHorrorStage(wantStage) {
+    if (!wantStage || wantStage === 'none') {
+      clearIbHorrorFace();
+      return;
+    }
+    ib.horrorStage = wantStage;
+    if (!teye.plates && !teye.loading) teyePlate();
+
+    if (wantStage === 'uncanny') {
+      // Tableau 1 ("先站起来双手撑桌"): Drained corpse pallor + wide glueless shrunken pinpoint pupils (`下三白`)
+      rig.setVoidEyes(false);
+      rig.setTears(false);
+      peSet('ib', false);
+      if (corr.stretchOn) { stretchSet(0, 1); stretchU.uGape.value = 0; stretchU.uEye.value.set(9, 9, 9); }
+      stareFace(true, 'wide');
+      rig.setMorph('Fcl_BRW_Angry', 0.30);
+      rig.setMorph('Fcl_MTH_A', 0.08);
+      rig.setIrisWarp(0.54, 0.024, 0.30, 'cut', 0.44, 50);
+      rig.scareTilt = 0;
+      rig.unc.claw = 0;
+      L.ibUnder.color.setHex(0xc8d8e8);
+      herDim(0.54, (n) => (/FaceMouth/.test(n) ? 0.05 : /HAIR|Hair/.test(n) ? 0.82 : 1));
+    } else if (wantStage === 'gonjiam') {
+      // Tableau 2 ("趴在书桌桌面上"): 《昆池岩》 flooded pitch-black obsidian eye caverns + ink-black tear streaks + slack black mouth hole!
+      peSet('ib', false);
+      peLidMats(false);
+      teye.closed = false;
+      rig.setMorph('Fcl_EYE_Close', 0);
+      rig.setIrisWarp(null);
+      rig.setVoidEyes(true);
+      rig.setTears(true);
+      stretchInstall();
+      for (const k in SCR_FACE) rig.setMorph(k, 0);
+      rig.setMorph('Fcl_MTH_A', 0.46);
+      rig.setMorph('Fcl_MTH_O', 0.36);
+      rig.setMorph('Fcl_EYE_Surprised', 0.82);
+      rig.setMorph('Fcl_EYE_Spread', 0.44);
+      rig.setMorph('Fcl_EYE_HighlightHide', 1);
+      rig.setMorph('Fcl_BRW_Angry', 0.38);
+      stretchSet(0.52, 1, 0.20, 0.56);
+      stretchU.uGape.value = 0.92;
+      stretchU.uEye.value.set(9, 9, 9);
+      rig.scareTilt = -0.095;
+      rig.unc.claw = 0.35;
+      L.ibUnder.color.setHex(0xc2dcd4);
+      herDim(0.48, scrMouth);
+    } else if (wantStage === 'juon') {
+      // Tableau 3 (图一) & D10 Frame-Exit (图二): 《咒怨》伽椰子 × 《昆池岩》 blood-veined pinpoint eyes + blood tears + broken-neck + unhinged black-chasm jaw!
+      rig.setVoidEyes(false);
+      rig.setIrisWarp(null);
+      rig.setTears(true);
+      stretchInstall();
+      for (const k in SCR_FACE) rig.setMorph(k, SCR_FACE[k]);
+      rig.setMorph('Fcl_MTH_A', 0.68);
+      rig.setMorph('Fcl_MTH_O', 0.36);
+      rig.setMorph('Fcl_BRW_Angry', 0.48);
+      stretchSet(0.76, -1, 0.30, 0.52);
+      stretchU.uGape.value = 0.96;
+      stretchU.uEye.value.set(9, 9, 9);
+      rig.scareTilt = ib.phase === 'bezel_gripped' ? -0.235 : 0.215;
+      rig.unc.claw = 0.75;
+      L.ibUnder.color.setHex(0xd4e2ff);
+      herDim(0.56, (n) => (/FaceMouth/.test(n) ? 0.015 : /HAIR|Hair/.test(n) ? 0.78 : 1));
+      peSet('ib', true, { both: true, blood: 2, horror: 'juon', light: false });
+    }
+    updateIbUnderLightTarget();
+    rig._applyMorphs();
+  }
+
+  function ibBoStop() {
+    if (!ib.boOn) return;
+    ib.boOn = false;
+    bo.pe = null;
+    boEyes(null);
+    occ.layers.disable(LAYER_HER);
+    if (bo.cv) {
+      bo.cv.style.display = 'none';
+      bo.cv.style.clipPath = '';
+      bo.cv.style.maskImage = '';
+      bo.cv.style.webkitMaskImage = '';
+      bo.cv.style.filter = '';
+    }
+    if (!bo.on) herOnLayer(false);
+  }
+
+  function syncIbHorrorAndBreakout() {
+    if (!ib.on || ib.offscreen || ib.phase === 'offscreen_aftermath' || ib.phase === 'idle') {
+      ibBoStop();
+      clearIbHorrorFace();
+      return;
+    }
+    let hStage = 'uncanny';
+    if (ib.phase === 'tableau_2_sprawl_desk' || ib.phase === 'blackout_2') hStage = 'gonjiam';
+    else if (ib.phase === 'crawl_demand' || ib.phase === 'blackout_3' || ib.phase === 'escape_spotted' || ib.phase === 'blackout_cut_a' || ib.phase === 'bezel_gripped') hStage = 'juon';
+    applyIbHorrorStage(hStage);
+
+    const wantBreakout = !ib.blackoutFlash && (ib.phase === 'crawl_demand' || ib.phase === 'escape_spotted' || ib.phase === 'bezel_gripped');
+    if (!wantBreakout) {
+      ibBoStop();
+      teyeDraw();
+      return;
+    }
+    if (o.mode === 'vod' || !boEnsure()) return;
+    ib.boOn = true;
+    bo.pe = { blood: 2, horror: 'juon' };
+    herOnLayer(true);
+    bo.cv.style.display = '';
+    teyeDraw();
+  }
+
+  function ibBoRender() {
+    if (!ib.boOn || !bo.r2) return;
+    if (ib.blackoutFlash || !ib.on || ib.offscreen) { ibBoStop(); return; }
+    const W = innerWidth, H = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    if (bo.size[0] !== W || bo.size[1] !== H || bo.size[2] !== dpr) {
+      bo.r2.setPixelRatio(dpr);
+      bo.r2.setSize(W, H, false);
+      bo.size = [W, H, dpr];
+    }
+    const hr = (host.closest('#player') || host).getBoundingClientRect();
+    const Z = camState.zoom || 1;
+    let offX = frame.ox - camState.panX * frame.vw, offY = frame.oy;
+    if (Z > 1.001) {
+      const f = camState.zoomAt || [0.5, 0.42];
+      offX = clamp(f[0] * frame.vw * (Z - 1) + frame.ox, 0, frame.vw * Z - frame.hw);
+      offY = clamp(f[1] * frame.vh * (Z - 1) + frame.oy, 0, frame.vh * Z - frame.hh);
+    }
+    const cam = bo.cam;
+    cam.fov = camera.fov;
+    cam.aspect = 16 / 9;
+    cam.near = camera.near;
+    cam.far = camera.far;
+    cam.position.copy(camera.position);
+    cam.quaternion.copy(camera.quaternion);
+    cam.setViewOffset(frame.vw * Z, frame.vh * Z, offX - hr.left, offY - hr.top, W, H);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+
+    const isRightExit = ib.phase === 'bezel_gripped';
+    let band;
+    if (isRightExit) {
+      // D10 Tableau 4 (图二): body & twisted Ju-On head step OUT past #player's right border onto #chat!
+      occ.layers.disable(LAYER_HER);
+      band = [[Math.max(0, Math.floor(hr.left)), 0], [W, Math.min(H, Math.ceil(hr.bottom + 34))]];
+      const yFade0 = Math.round(hr.bottom - 6), yFade1 = Math.round(hr.bottom + 26);
+      const m = `linear-gradient(to bottom, #000 0px, #000 ${yFade0}px, transparent ${yFade1}px)`;
+      if (bo.cv.style.maskImage !== m) { bo.cv.style.maskImage = m; bo.cv.style.webkitMaskImage = m; }
+      const filt = 'saturate(0.32) contrast(1.18) brightness(0.92) drop-shadow(-12px 14px 22px rgba(4, 7, 16, 0.78))';
+      if (bo.cv.style.filter !== filt) bo.cv.style.filter = filt;
+    } else {
+      // D09 Tableau 3 (图一): forearm & splayed corpse-claw hand burst OUT past #player's bottom border onto white webpage!
+      occ.layers.enable(LAYER_HER);
+      band = [[Math.max(0, Math.floor(hr.left - 24)), Math.max(0, Math.floor(hr.top))], [Math.min(W, Math.ceil(hr.right + 48)), H]];
+      if (bo.cv.style.maskImage) { bo.cv.style.maskImage = ''; bo.cv.style.webkitMaskImage = ''; }
+      const filt = 'saturate(0.32) contrast(1.20) brightness(0.90) drop-shadow(0 14px 20px rgba(4, 7, 16, 0.76))';
+      if (bo.cv.style.filter !== filt) bo.cv.style.filter = filt;
+    }
+
+    updateIbUnderLightTarget();
+    teyeDraw();
+    const vis = rig.vrm.scene.visible;
+    rig.vrm.scene.visible = true;
+    const r2 = bo.r2;
+    r2.autoClear = false;
+    r2.setScissorTest(false);
+    r2.clear();
+    bindLights(r2);
+    const x0 = clamp(band[0][0], 0, W), y0 = clamp(band[0][1], 0, H), x1 = clamp(band[1][0], 0, W), y1 = clamp(band[1][1], 0, H);
+    if (x1 > x0 && y1 > y0) {
+      r2.setScissorTest(true);
+      r2.setScissor(x0, H - y1, x1 - x0, y1 - y0);
+      r2.render(scene, cam);
+      r2.setScissorTest(false);
+    }
+    rig.vrm.scene.visible = vis;
+    bo.lay = { band };
+    boEyes(bo.lay);
   }
 
   // ---------- writeText: she writes real words on the page (LongCang), revealed as the pen moves ----------
@@ -5426,7 +5692,37 @@ vec3 wwBangs(vec3 p) {
     },
     setManualLoop: (on) => { loop.manual = !!on; },
     stepSim: (dt) => step(dt),
-    step: (dt) => { step(dt); render(); },
+    step: (dt) => { step(dt); render(); if (ib.boOn) ibBoRender(); else if (bo.on) boRender(dt || 0); },
+    ibOverlaySnapshot(sopt = {}) {
+      if (!ib.boOn || ib.blackoutFlash || !bo.cv) return null;
+      ibBoRender();
+      const W = sopt.width || innerWidth, H = sopt.height || innerHeight;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const c = cv.getContext('2d');
+      const isRightExit = ib.phase === 'bezel_gripped';
+      c.drawImage(bo.cv, 0, 0, W, H);
+      if (bo.ecv && bo.edrawn && bo.ecv.style.display !== 'none') {
+        c.drawImage(bo.ecv, 0, 0, W, H);
+      }
+      if (isRightExit) {
+        const hr = (host.closest('#player') || host).getBoundingClientRect();
+        const sy = H / Math.max(1, innerHeight);
+        const y0 = Math.max(0, (hr.bottom - 6) * sy), y1 = Math.max(y0 + 2, (hr.bottom + 28) * sy);
+        const g = c.createLinearGradient(0, y0, 0, y1);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,1)');
+        c.save();
+        c.globalCompositeOperation = 'destination-out';
+        c.fillStyle = g;
+        c.fillRect(0, y0, W, y1 - y0);
+        if (y1 < H) {
+          c.fillStyle = 'rgba(0,0,0,1)';
+          c.fillRect(0, y1, W, H - y1);
+        }
+        c.restore();
+      }
+      return cv.toDataURL('image/png');
+    },
     // dev: advance sim time without drawing every frame (contact sheets over minutes)
     _advance(sec, dt = 1 / 30) { for (let i = 0, n = Math.round(sec / dt); i < n; i++) step(dt); render(); },
     setIbCrawlMode: (on, iopt = {}) => setIbCrawlMode(on, iopt),
@@ -5470,6 +5766,8 @@ vec3 wwBangs(vec3 p) {
       dollyK: +ib.dollyK.toFixed(3),
       blackoutFlash: !!ib.blackoutFlash,
       phase: ib.phase,
+      horrorStage: ib.horrorStage,
+      boOn: ib.boOn,
       aftermath: ib.aftermath,
       bezelGripped: ib.bezelGripped,
       glassPressed: ib.glassPressed,
@@ -5493,6 +5791,7 @@ vec3 wwBangs(vec3 p) {
   setLighting(lighting);
   layout();
   await loadBackground(lighting);
+  try { await teyePlate(); } catch (e) { /* procedural fallback ready */ }
   perf.idle(o.idle !== false);
   if (o.mode === 'vod') { /* vod instances render cheaper */ }
   loop.last = performance.now();
