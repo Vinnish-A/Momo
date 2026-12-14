@@ -141,6 +141,9 @@
     // 赛博阴气 (js/yinqi.js), synthesized (art/v5/audio/v5_audio_agent/yinqi_build.py): 纸钱 rustle, faint burning paper, a hard hiss
     yq_rustle: { file: 'yq_rustle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -27 },
     yq_burn: { file: 'yq_burn.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
+    flame: { file: 'flame.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -25 },
+    apex_wraith_shatter: { file: 'apex_wraith_shatter.mp3', kind: 'oneshot', bus: 'fx', gain_db: -1.5, mom: -16 },
+    apex_bright_room_tone: { file: 'apex_bright_room_tone.mp3', kind: 'loop', bus: 'room', gain_db: -9.0, mom: -28 },
     yq_hiss: { file: 'yq_hiss.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
     // Ib fourth-wall blackout crawl & frame-brace walkout + D01-D08 branch foley + Tongzilou 314 cues
     ib_glass_palm_press: { file: 'ib_glass_palm_press.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -20 },
@@ -456,7 +459,7 @@
   function sfx(name, opts = {}) {
     let n = String(name || '');
     let variant = opts.variant || opts.v;
-    const m = n.match(/^(.*?)[_-]?(\d)$/);
+    const m = n.match(/^(.*?)[_-]?(\d+)$/);
     if (m && !entry(n) && m[1]) { n = m[1]; variant = variant || +m[2]; }
     n = ALIAS[n] || n;
     if (n === 'key' || n === 'keys' || n === 'type') return key(opts);

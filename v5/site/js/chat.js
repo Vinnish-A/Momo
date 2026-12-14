@@ -638,9 +638,55 @@
       return;
     }
     const tmo = key === 'qbox' ? 11000 : 7500;
+    const runMogents = Boolean(
+      kind === 'chat' && player && !atOther && lastText && WW.mogents && typeof WW.mogents.turn === 'function'
+    );
+    const mogentsP = runMogents
+      ? WW.mogents.turn(
+          {
+            text: lastText,
+            to: toViewer,
+            alive: aliveList(),
+            facts: store().get('facts', []),
+            state: Object.assign({}, d?.liveState?.() || {}, sceneState()),
+          },
+          { autoApply: false, timeoutMs: 6200 },
+        ).catch(() => null)
+      : Promise.resolve(null);
     mark(es, 'api0');
     let j = await WW.api.turn(kind, reqKey, mk(), tmo);
+    const mg = runMogents ? await Promise.race([mogentsP, sleep(650).then(() => null)]) : null;
     mark(es, 'api1');
+    if (mg && mg.ok) {
+      const hasActionOrOmen = Boolean(
+        mg.motions_v2_plan?.requested_action ||
+        mg.motions_v2_plan?.decomposed_action ||
+        (Array.isArray(mg.scheduled_effectors) && mg.scheduled_effectors.length > 0) ||
+        (Array.isArray(mg.ghost_suggestions) && mg.ghost_suggestions.length > 0)
+      );
+      if (hasActionOrOmen) {
+        try { WW.mogents.applyOutcome(mg, lastText); } catch (_) { /* ignore */ }
+      }
+      // When player explicitly requested one of the 155 embodied actions/dances (or /api/turn failed/suppressed), merge Momo's action reply!
+      if ((mg.motions_v2_plan?.requested_action || mg.motions_v2_plan?.decomposed_action) && mg.beat && Array.isArray(mg.beat.reply) && mg.beat.reply.length) {
+        if (!j || !j.ok || !j.beat || !Array.isArray(j.beat.reply) || !j.beat.reply.length) {
+          j = Object.assign({}, j || {}, { ok: true, beat: Object.assign({}, (j && j.beat) || {}, mg.beat) });
+        }
+      }
+    } else if (runMogents) {
+      // Late-arriving effectors/choreo still apply asynchronously if within same epoch
+      mogentsP.then((lateMg) => {
+        if (lateMg && lateMg.ok && ep === C.epoch && !C.muted) {
+          if (
+            lateMg.motions_v2_plan?.requested_action ||
+            lateMg.motions_v2_plan?.decomposed_action ||
+            (Array.isArray(lateMg.scheduled_effectors) && lateMg.scheduled_effectors.length > 0)
+          ) {
+            try { WW.mogents.applyOutcome(lateMg, lastText); } catch (_) { /* ignore */ }
+          }
+        }
+      });
+    }
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
     // 模型写的时候来了吓人的一下：它写的不知道这件事。等过去，再问一次
     if (WW.director?.peakOn || SCN.peakAt > t0) {
