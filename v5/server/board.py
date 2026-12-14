@@ -34,7 +34,7 @@ ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890', 'abcdefghijklmnopqrs
         'qazwsxedcrfvtgbyhnujmikolp', '1qaz2wsx3edc4rfv5tgb', '147258369', '159357', '0987654321']
 ROWS_ALL = ROWS + [r[::-1] for r in ROWS]
 INTERJ = re.compile(r'^[哈嘿呵嘻啊嗯哦呀噢额呃嘤]+$')
-CAST_EXTRA = ('寞寞', 'momo', '雾雾', 'wuwu', '小满', '夜航', '27', '芝士焗饭', '小林', '在吗', '主播', '房管', '管理员', '系统', '官方')
+CAST_EXTRA = ('寞寞', 'momo', '小满', '夜航', '27', '芝士焗饭', '小林', '在吗', '主播', '房管', '管理员', '系统', '官方')
 URLISH = re.compile(r'(https?:|www\.|\.(com|cn|net|org|top|xyz|io|me|cc|vip|club|site|link)\b|[a-z0-9._%+-]+@[a-z0-9.-]+|<|>|qq群|vx|v信|微信|wechat|加我|私聊|tg@)', re.I)
 
 
@@ -66,7 +66,7 @@ def _compile():
     C['placeholder'] = ([], {norm(x) for x in L.get('placeholder', {}).get('exact', [])})
     cast = rules.get('cast', {})
     C['cast'] = {norm(x) for g in ('host', 'viewers', 'zaima') for x in cast.get(g, [])} | {norm(x) for x in CAST_EXTRA}
-    C['cast_in'] = [n for n in (norm(x) for x in list(cast.get('host', [])) + list(cast.get('zaima', [])) + ['寞寞', '雾雾', '在吗']) if len(n) >= 2]
+    C['cast_in'] = [n for n in (norm(x) for x in list(cast.get('host', [])) + list(cast.get('zaima', [])) + ['寞寞', '在吗']) if len(n) >= 2]
     prof = _load('profanity.json', {})
     C['prof'] = [w.lower() for g in prof.get('groups', []) if g.get('category') != 'mild' for w in g.get('words', []) if len(w) >= 2]
     C['prof_not'] = list(prof.get('not', []))

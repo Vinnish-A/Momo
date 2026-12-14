@@ -9,7 +9,6 @@
   if (!_) return;
   const doc = root.document, de = doc.documentElement;
   const { el, esc, t, icon, emit } = _;
-  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const imgCache = new Map();
   const isTouch = () => !!(root.matchMedia && root.matchMedia('(hover: none)').matches);
@@ -43,7 +42,7 @@
   sys.tip = function (o = {}) {
     emit('ui:stimulus', { kind: 'tip' });
     if (tipCur) tipCur.done(null, 'replaced');
-    const title = norm(o.title || t('sysTitle'));
+    const title = (o.title || t('sysTitle'));
     const card = el('div', { class: 'sys-tip', role: 'dialog', 'aria-label': title });
     const head = el('div', { class: 'st-h' }, ui.mascot ? ui.mascot.el(42) : el('span', { class: 'st-ic', html: icon(o.icon || 'eye') }), el('b', { text: title }));
     let resolve;
@@ -62,14 +61,14 @@
       x.addEventListener('click', () => cur.done(null, 'close'));
       head.append(x);
     }
-    card.append(head, el('p', { class: 'st-t', text: norm(o.text || '') }));
+    card.append(head, el('p', { class: 'st-t', text: (o.text || '') }));
     const btns = o.buttons || [];
     if (btns.length) {
       const same = btns.length > 1 && btns.every((b) => b.label === btns[0].label);
       const row = el('div', { class: 'st-a' + (same ? ' is-same' : '') });
       btns.forEach((b, i) => {
         const primary = same || (b.primary != null ? b.primary : i === btns.length - 1);
-        const btn = el('button', { class: 'btn' + (primary ? ' btn-primary' : ''), type: 'button', text: norm(b.label) });
+        const btn = el('button', { class: 'btn' + (primary ? ' btn-primary' : ''), type: 'button', text: b.label });
         btn.addEventListener('click', () => cur.done(b.value != null ? b.value : b.label));
         row.append(btn);
       });
@@ -89,7 +88,7 @@
 
   sys.quiz = function (steps, o = {}) {
     if (_.gameBusy && _.gameBusy()) return _.afterGame().then(() => sys.quiz(steps, o));
-    steps = (steps || []).map((s) => ({ q: norm(s.q || s.text || ''), options: (s.options || []).map((x) => (typeof x === 'string' ? { label: norm(x), value: x } : { label: norm(x.label), value: x.value != null ? x.value : x.label })) }));
+    steps = (steps || []).map((s) => ({ q: (s.q || s.text || ''), options: (s.options || []).map((x) => (typeof x === 'string' ? { label: x, value: x } : { label: x.label, value: x.value != null ? x.value : x.label })) }));
     const answers = steps.map(() => null);
     let i = 0, resolve, finished = false;
     const p = new Promise((r) => { resolve = r; });
@@ -100,7 +99,7 @@
     const opts = el('div', { class: 'qz-o' });
     const prog = el('div', { class: 'qz-p' });
     dlg.append(el('div', { class: 'qz-head' }, ui.mascot ? ui.mascot.el(38) : el('span', { class: 'qz-ic', html: icon('check') }), h, x), bodyQ, opts, prog);
-    const title = norm(o.title || t('quizTitle'));
+    const title = (o.title || t('quizTitle'));
     function render() {
       h.textContent = `${title}（${i + 1}/${steps.length}）`;
       bodyQ.textContent = steps[i].q;
@@ -140,7 +139,7 @@
   ui.fraud = {
     set(text) {
       const was = frText;
-      frText = text ? norm(text) : null;
+      frText = text ? text : null;
       if (!frText) { fr.hidden = true; emit('ui:fraud', { text: null }); return; }
       const m = /^【([^】]{1,8})】\s*/.exec(frText);
       const tag = m ? m[1] : t('fraudTag');
@@ -166,8 +165,8 @@
   const dmObj = (ui.dm = ui.dm || {});
   const wsShow = dmObj._workspaceShow;
   dmObj.show = function (from, text, o = {}) {
-    from = norm(from || '27');
-    text = norm(text || '');
+    from = (from || '27');
+    text = (text || '');
     // 始终写入右侧 #chat 的私聊工作区、点亮红点并在 #chat 顶部弹出非阻塞横幅
     const wsId = typeof wsShow === 'function' ? wsShow(from, text, o) : null;
     // 若不在直播页（右侧 #chat 不可见）或调用方显式要求浮卡，则额外弹出一张右上角轻提示卡
@@ -387,8 +386,8 @@
   }
   function recCard(it, i) {
     const bad = !!it.bad;
-    const title = norm(it.title || '');
-    const by = norm(it.by || '');
+    const title = (it.title || '');
+    const by = (it.by || '');
     const a = el('a', { class: 'rec' + (bad ? ' is-x' : '') + (it.level ? ' lv-' + it.level : ''), href: '#', 'aria-label': title });
     const th = el('span', { class: 'rec-th' }, thumbImg([it.thumb, it.fallback], i));
     if (it.dur) th.append(el('span', { class: 'rec-dur', text: it.dur }));
@@ -428,7 +427,7 @@
       shown = recItems.map((it, i) => {
         if (!badSet.has(i)) return it;
         const x = XT[k % XT.length] || {};
-        const out = Object.assign({}, it, { bad: true, title: norm(it.xtitle || x.t), by: norm(it.xby || x.by), plays: Math.round((it.plays || 3000) * (7 + i * 3.3)), thumb: xs.length ? xs[k % xs.length] : 'img/eye/eye_open.jpg', fallback: it.thumb });
+        const out = Object.assign({}, it, { bad: true, title: (it.xtitle || x.t), by: (it.xby || x.by), plays: Math.round((it.plays || 3000) * (7 + i * 3.3)), thumb: xs.length ? xs[k % xs.length] : 'img/eye/eye_open.jpg', fallback: it.thumb });
         k++;
         return out;
       });
@@ -470,7 +469,7 @@
     set(items) {
       recTouched = true;
       if (items === null) { recItems = []; recData = false; }
-      else if (items && items.length) { recItems = items.slice(0, 12).map((x) => norm(x)); recData = recItems.some((x) => x && x.level != null); }
+      else if (items && items.length) { recItems = items.slice(0, 12).map((x) => x); recData = recItems.some((x) => x && x.level != null); }
       else { recItems = (t('recsPh') || []).slice(0, 6); recData = false; }
       renderRecs();
       emit('ui:recs', { action: 'set', n: recItems.length });
@@ -691,15 +690,15 @@
     return list.length;
   }
   const avatarUrlsOf = (user) => {
-    user = norm(user);
+    user = user;
     const u = new Set([_.avatarUrl(null, user)]);
-    if (user === t('host') || user === '雾雾') { u.add(_.asset('img/ui/av-her.svg')); u.add(_.asset('img/ui/av-her-eye.svg')); }
+    if (user === t('host')) { u.add(_.asset('img/ui/av-her.svg')); u.add(_.asset('img/ui/av-her-eye.svg')); }
     for (const m of (ui.members && ui.members.list ? ui.members.list() : [])) if (m.name === user && m.avatar) u.add(_.avatarUrl(m.avatar, user));
     return u;
   };
   if (ui.chat) {
     ui.chat.corruptAvatar = function (user, ms = 2000) {
-      user = norm(user);
+      user = user;
       const me = (WW.director && WW.director.st && WW.director.st.name) || (ui.chat.self && ui.chat.self().name) || '';
       if (me && user === me) return 0;
       const urls = avatarUrlsOf(user);
@@ -736,8 +735,8 @@
     const dlg = el('div', { class: 'dlg-youth' + (mate ? ' is-mate' : ''), 'aria-labelledby': 'yt-h' });
     const art = el('div', { class: 'yt-art', 'aria-hidden': 'true' });
     if (ui.mascot) art.append(ui.mascot.el(150)); else art.innerHTML = YOUTH_ART;
-    const h = el('h2', { id: 'yt-h', text: norm(o.title || t(mate ? 'mateTitle' : 'youthTitle')) });
-    const p = el('p', { class: 'yt-t', text: norm(o.text || t(mate ? 'mateText' : 'youthText')) });
+    const h = el('h2', { id: 'yt-h', text: (o.title || t(mate ? 'mateTitle' : 'youthTitle')) });
+    const p = el('p', { class: 'yt-t', text: (o.text || t(mate ? 'mateText' : 'youthText')) });
     const enter = mate ? el('button', { class: 'btn btn-primary yt-ok yt-same', type: 'button', text: t('youthOk') })
       : el('button', { class: 'yt-link', type: 'button', html: esc(t('youthEnter')) + icon('chev-r') });
     const ok = el('button', { class: 'btn btn-primary yt-ok' + (mate ? ' yt-same' : ''), type: 'button', text: t('youthOk') });
@@ -882,8 +881,8 @@
   function ipnShow(o, more) {
     if (ipnCur) ipnCur.close(true);
     const kind = ['mention', 'dm', 'system'].includes(o.kind) ? o.kind : 'system';
-    const from = norm(o.from || '');
-    const text = norm(o.text || '');
+    const from = (o.from || '');
+    const text = (o.text || '');
     const box3 = el('div', { class: 'ipn ipn-' + kind, role: 'status', 'aria-live': 'polite' });
     const head = el('div', { class: 'ipn-h' }, el('b', { text: from }));
     if (kind === 'mention') head.append(el('span', { text: t('ipnAt') }));
@@ -949,7 +948,7 @@
     const thumb = el('div', { class: 'rr-th' + (n === 3 ? ' is-dark' : '') });
     if (n < 3) thumb.style.backgroundImage = `url("${_.asset(isDay() ? 'img/room/room_day.jpg' : 'img/room/room_night.jpg')}")`;
     thumb.append(el('span', { class: 'rr-live', text: 'LIVE' }));
-    const q = el('p', { class: 'rr-q' }, el('span', { text: norm(o.text || (n === 3 ? t('rrQ3') : t('rrQ'))) }));
+    const q = el('p', { class: 'rr-q' }, el('span', { text: (o.text || (n === 3 ? t('rrQ3') : t('rrQ'))) }));
     box3.append(head, thumb, q);
     let resolve;
     const p = new Promise((r) => { resolve = r; });
@@ -1104,7 +1103,7 @@
     clearTimeout(boT);
     const tx = bo.querySelector('.bo-t');
     if (!on) { bo.hidden = true; de.classList.remove('is-blackout'); tx.classList.remove('is-on'); emit('ui:blackout', { on: false }); return; }
-    tx.textContent = norm(o.text || '');
+    tx.textContent = (o.text || '');
     tx.classList.remove('is-on');
     tx.classList.toggle('is-sys', o.tone === 'system' || /移出直播间/.test(o.text || ''));
     bo.hidden = false;

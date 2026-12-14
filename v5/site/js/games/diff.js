@@ -27,7 +27,6 @@
 @media (max-width:759px){.wwg-diff .wwg-body{flex-direction:column;gap:10px;padding:8px}.wwg-df-pic{max-width:100%;width:100%;flex:none}}
 `);
 
-  const P2 = (n) => String(n).padStart(2, '0');
 
   G._def('diff', async function (g) {
     const o = g.opts;

@@ -735,13 +735,16 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
 
   let params = new URLSearchParams('');
   try { params = new URLSearchParams(window.location.search || ''); } catch (_) {}
+  // seed / pin / room in the address bar are honoured only for ?dev testing; a real run reads them from momo_v5_run_state
+  const devOverride = params.has('dev');
+  const devParam = (k) => (devOverride ? params.get(k) : null);
 
   const sid = (params.get('sid') || savedSid || lsObj.sid || '').trim();
   if (sid) {
     try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('ww5_sid', sid); } catch (_) {}
   }
 
-  const seedParam = params.get('seed') || lsObj.seed;
+  const seedParam = devParam('seed') || lsObj.seed;
   const seed = seedParam != null && String(seedParam).trim() !== ''
     ? (Number(seedParam) >>> 0) || defaultSeed
     : defaultSeed;
@@ -749,7 +752,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
 
   // 1) PR #20 Dynamic `1–9` Intimacy Rank Keypad PIN (4 unique digits `'1'..'9'`, with legacy `'0468'` only when `?legacy_pin=1`)
   let pin = '';
-  const rawPin = params.get('pin') || lsObj.doorPin || lsObj.door_pin || lsObj.pin || lsObj.keypadCode || '';
+  const rawPin = devParam('pin') || lsObj.doorPin || lsObj.door_pin || lsObj.pin || lsObj.keypadCode || '';
   if (/^[0-9]{4}$/.test(String(rawPin).trim())) {
     pin = String(rawPin).trim();
   } else if (params.get('legacy_pin') === '1') {
@@ -775,11 +778,11 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
   const lsRoomVal = (lsObj.trueRoom && typeof lsObj.trueRoom === 'object')
     ? (lsObj.trueRoom.code || lsObj.trueRoom.label || '')
     : (lsObj.trueRoom || '');
-  let requestedRoom = params.get('room') || lsObj.room || lsRoomVal || '';
+  let requestedRoom = devParam('room') || lsObj.room || lsRoomVal || '';
   requestedRoom = String(requestedRoom).trim().replace(':', '');
   if (/^\d{3}$/.test(requestedRoom)) requestedRoom = '0' + requestedRoom;
   if (!/^0[3-6](0[3-9]|1[0-4])$/.test(requestedRoom) || requestedRoom === '0314') {
-    requestedRoom = (seed === defaultSeed && !params.has('seed')) ? '0411' : '';
+    requestedRoom = (seed === defaultSeed && !devParam('seed')) ? '0411' : '';
   }
 
   // 3) Exited Regulars (`0–4` names for Blind-Counting Scream Queue)

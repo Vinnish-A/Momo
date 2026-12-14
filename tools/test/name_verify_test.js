@@ -11,13 +11,13 @@ const slow = async (u, o) => new Promise((res, rej) => o.signal.addEventListener
   const d = await N.verify(C, '林小鹿', { fetch: slow, timeoutMs: 300 });
   const e = await N.verify(C, 'asdf', { fetch: () => { throw new Error('should not call'); } });
   const f = await N.verify(C, '寞寞', { fetch: () => { throw new Error('should not call'); } });
-  const g = await N.verify(C, '雾雾', { fetch: () => { throw new Error('should not call'); } });
+  const g = await N.verify(C, '主播寞寞', { fetch: () => { throw new Error('should not call'); } });
   console.log('model rejects homophone :', a.ok, a.category, a.why);
   console.log('model ok + reading      :', b.ok, b.reading, b.looksReal);
   console.log('low confidence -> pass  :', c.ok);
   console.log('timeout -> pass         :', d.ok);
   console.log('local reject, no call   :', e.ok, e.category);
-  console.log('host reject (寞寞/雾雾)  :', f.ok, f.category, g.ok, g.category);
+  console.log('host reject (寞寞/主播寞寞):', f.ok, f.category, g.ok, g.category);
   const pass = !a.ok && a.category === 'celebrity' && b.ok && b.reading && c.ok && d.ok && !e.ok && !f.ok && f.category === 'host' && !g.ok && g.category === 'host';
   console.log(pass ? 'verify: all pass' : 'verify: FAIL'); process.exit(pass ? 0 : 1);
 })();

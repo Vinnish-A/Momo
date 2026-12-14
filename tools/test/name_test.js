@@ -14,8 +14,8 @@ const cases = [
   // empty / format
   ['', 'empty'], ['   ', 'empty'], ['这是一个特别特别长的名字啊啊', 'too_long'], ['www.abc.com', 'format'], ['<b>x</b>', 'format'],
   ['🐱', 'junk'], ['🐱猫猫', 'format'], ['!!!', 'junk'],
-  // cast (both canonical 寞寞/momo and legacy 雾雾/wuwu blocked)
-  ['寞寞', 'host'], ['momo', 'host'], ['雾雾', 'host'], ['wuwu', 'host'], ['在吗', 'zaima'], ['夜航', 'viewers'], ['27', 'viewers'], ['小满', 'viewers'],
+  // cast
+  ['寞寞', 'host'], ['momo', 'host'], ['在吗', 'zaima'], ['夜航', 'viewers'], ['27', 'viewers'], ['小满', 'viewers'],
   // offensive
   ['傻逼', 'profanity'], ['SB', 'profanity'], ['ＳＢ', 'profanity'], ['s b', 'profanity'], ['nmsl', 'profanity'], ['我是傻逼', 'profanity'],
   ['fuck', 'profanity'], ['FUCKyou', 'profanity'], ['做爱', 'sexual'], ['sex', 'sexual'], ['习近平', 'political'], ['Trump', 'political'],

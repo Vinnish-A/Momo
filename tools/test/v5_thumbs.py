@@ -2,7 +2,7 @@ import asyncio, base64, io, json, sys
 from playwright.async_api import async_playwright
 from PIL import Image
 import os
-OUT = os.environ.get('THUMB_OUT', '/mnt/f/monika/v5/site/img/thumbs/')
+OUT = os.environ.get('THUMB_OUT', os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')), 'v5/site/img/thumbs/'))
 SHOTS = {
   'd1030': dict(lighting='night', pose='write', t=3.0),
   'd1029': dict(lighting='night', pose='tick_todo', t=1.6, expr='soft_smile', w=0.22),

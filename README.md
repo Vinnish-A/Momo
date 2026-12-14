@@ -2,7 +2,7 @@
 
 一个伪装成「陪伴学习直播间」的网页心理恐怖作品。主播寞寞是一个 3D 学习主播，弹幕区里有老观众、路人和你。设定根基是「网页笔仙 × 咒怨」：网页是纸，鼠标是笔；问了「在吗」的人，走之前得送她走。
 
-> 早期版本（v1–v4，钢琴老师 The Practice Room）的代码不在本仓库，只留了设计文档；旧 README 见 `docs/README-v3-practice-room.md`。
+> 早期版本（v1–v4，钢琴老师 The Practice Room）已废弃，代码和设计文档都不在本仓库（需要时翻 git 历史）。
 
 ## 目录
 
@@ -10,11 +10,9 @@
 |---|---|
 | `v5/site/` | 前端（静态，无构建）。`index.html` 入口；`js/director.js` 导演（章节 S1–S4、节拍、结局）；`js/stage/` 3D 舞台（three.js）；`js/games/` 小游戏（木头人、专注力、丢手绢、笔仙、找不同，`vr/` 是 3D 版）；`js/chat.js` 弹幕；`js/ending_c.js` 隐藏结局；`js/xiyan.js` 梗识别与复读；`js/yinqi.js` 赛博阴气装饰；`data/` 剧本与文案 |
 | `v5/server/` | 后端（Python，只监听 127.0.0.1）。`app.py` 主服务；`llm.py` DeepSeek 调用；`regs.py` 老观众 Agent（结局 C）；`memelearn.py` 梗积累；`websearch.py` 梗的搜索兜底；`board.py` 陪伴榜；`sessionlog.py` 会话记录；`admin.py` + `admin_ui/` 管理后台；`tts/` 本地 CosyVoice3 语音服务；`prompts/` 提示词 |
-| `docs/` | 设计文档。主线与设定唯一基线见 `v5-main-storyline-and-worldview.md`（v5 主线剧情、世界观、Agent 支线与四结局总稿）与 `v5-apartment-chase-and-horror-design.md`（阴间 6 层筒子楼追逐设计）；文案与工程规范见 `immersion-rules.md` 与 `v5-immersion-update-bugs-2026-12-10.md` |
+| `docs/` | 设计文档。**剧情主线以 `v5-storyline/`（60+ 分钟五幕）为准**；世界观、核心设定与跨仓规格见 `v5-main-storyline-and-worldview.md`，阴间 6 层筒子楼追逐见 `v5-apartment-chase-and-horror-design.md`；文案与工程规范见 `immersion-rules.md` 与 `v5-immersion-update-bugs-2026-12-10.md` |
 | `notes/claude-memory/` | 开发中积累的规则与反馈（恐怖标准、节奏、语音、梗、结局等），一条一个文件，索引见 `MEMORY.md` |
-| `tools/` | 生图、配音、处理、测试、发布脚本。`promote_live.py` 把 `v5/site` 发布成线上快照 `v5/site_live`；`sessions.py` 查看玩家会话 |
-| `material/` | 原始音乐 / 绘图素材 |
-| `research/` | 恐怖作品与手法调研笔记 |
+| `tools/` | 测试与发布脚本。`promote_live.py` 把 `v5/site` 发布成线上快照 `v5/site_live`；`sessions.py` 查看玩家会话 |
 
 ## 本地运行
 
@@ -67,4 +65,4 @@ WW5_PORT=8970 WW5_STATE=$PWD/state_test ./run.sh
 - 密钥只放 `config/secrets.toml`，绝不放进 `v5/site/`（会被 HTTP 公开）。
 - 真人脸参考图、玩家会话、榜单状态都不入库。
 
-详细规则见 `docs/immersion-rules.md` 与 `notes/claude-memory/`。
+详细规则见 `docs/immersion-rules.md` 与 `docs/v5-storyline/design-pitfalls-and-anti-patterns.md`。

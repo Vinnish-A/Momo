@@ -247,10 +247,8 @@
   }
 
   function buildPortalUrl() {
+    // 种子、1 楼密码和真门房号不进地址栏：筒子楼页面从同源的 momo_v5_run_state（WW.runState）里读
     const rs = WW.runState ? WW.runState.get() : null;
-    const room = (rs && rs.trueRoom && rs.trueRoom.code) || '0411';
-    const pin = (rs && rs.doorPin) || '1379';
-    const seed = (rs && rs.seed) || 20261213;
     const slot = (rs && rs.activeSlot) || 1;
     const exited = (rs && Array.isArray(rs.exitedActors) ? rs.exitedActors : []).join(',');
     const player = (WW.director && WW.director.st && WW.director.st.name) || (WW.ui && WW.ui.chat && WW.ui.chat.self && WW.ui.chat.self().name) || '同桌';
@@ -260,10 +258,7 @@
     }
     const params = new URLSearchParams();
     if (sid) params.set('sid', sid);
-    params.set('seed', String(seed));
     params.set('slot', String(slot));
-    params.set('room', room);
-    params.set('pin', pin);
     params.set('exited', exited);
     params.set('player', player);
     return './dev/tongzilou.html?' + params.toString();

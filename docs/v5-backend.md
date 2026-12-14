@@ -1,6 +1,6 @@
 # v5 后端：DeepSeek 怎么接、提示词怎么写、她能做什么
 
-> 2026-12-08。调研见 `research/reports/v5-backend-framework.md`、`v5-human-prompting.md`、`v5-ai-vtuber-systems.md`。
+> 2026-12-08。
 > 代码在 `v5/server/`，提示词在 `v5/server/prompts/`（改提示词不用改代码，重启即可）。
 
 ---

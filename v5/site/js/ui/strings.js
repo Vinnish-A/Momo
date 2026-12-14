@@ -1,6 +1,6 @@
 // 界面文案。所有页面上能看到的字都从这里取，方便统一改。
 // 统一使用「寞寞 / 寞寞的自习室」，零 Emoji，全部配合细线 SVG 图标。
-// data/site.json 里如果有 strings 字段，会按 key 覆盖这里（WW.ui.applyStrings 会自动将旧「雾雾」归一为「寞寞」）。
+// data/site.json 里如果有 strings 字段，会按 key 覆盖这里。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});

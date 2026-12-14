@@ -21,7 +21,6 @@ DIGITS = '零一二三四五六七八九'
 HAN = re.compile(r'[㐀-䶿一-鿿豈-﫿]')
 # everything the model can voice; the rest of a nickname is dropped
 KEEP = re.compile(r'[㐀-䶿一-鿿豈-﫿A-Za-z0-9゠-ヿ가-힯]')
-PUNCT_KEEP = set('，。？！……、')
 
 
 def _mark(final, tone):

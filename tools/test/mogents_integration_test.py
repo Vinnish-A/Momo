@@ -31,7 +31,6 @@ def verify_node_frontend_modules() -> None:
 
     // 2. mogents_client.js 16-effector actuation check
     const stageCalls = [];
-    const motionLabCalls = [];
     const sfxCalls = [];
     global.window = global;
     global.WW = {
@@ -49,13 +48,8 @@ def verify_node_frontend_modules() -> None:
         penRest: (on) => stageCalls.push('penRest:' + on),
         glitch: (k) => stageCalls.push('glitch:' + k),
         writeText: (w) => stageCalls.push('writeText:' + w),
-        exclude: (g, on) => stageCalls.push('exclude:' + g + ':' + on),
+        idleExclude: (names, o) => stageCalls.push('idleExclude:' + names.join(',') + ':' + Boolean(o && o.add)),
       },
-    };
-    global.motionLab = {
-      triggerMogentsEffector: (id) => motionLabCalls.push(id),
-      applyMogentsTurn: () => motionLabCalls.push('applyTurn'),
-      mogentsProprioception: () => ({ posture: 'seated', active_clip: 'write', interrupted_clip: 'page_turn', interrupted_at_u: 0.42 }),
     };
     const MC = require(path.join(root, 'v5/site/js/mogents_client.js'));
     const all16 = [
@@ -69,19 +63,22 @@ def verify_node_frontend_modules() -> None:
     }
     MC.clearScheduled();
     if (MC.history().length !== 16) throw new Error('Expected 16 effector records');
-    if (motionLabCalls.length !== 16) throw new Error('Expected 16 motionLab forwards');
     const frame = MC.collectProprioceptiveFrame();
-    if (frame.interrupted_clip !== 'page_turn') throw new Error('Expected interrupted_clip from motionLab');
+    if (frame.posture !== 'seated') throw new Error('Expected default seated posture');
     MC.applyOutcome({ ok: true, motions_v2_plan: { version: 2, exclude_idle_groups: ['drink'] }, scheduled_effectors: [] });
-    if (!stageCalls.includes('exclude:drink:true')) throw new Error('Expected WW.stage.exclude(drink, true)');
+    if (!stageCalls.includes('idleExclude:drink:true')) throw new Error('Expected WW.stage.idleExclude([drink], {add:true})');
     const frame2 = MC.collectProprioceptiveFrame();
     if (!frame2.cocoa_cold || !frame2.suppressed_idle_groups.includes('drink')) throw new Error('Expected persistent drink suppression');
-    console.log('  [PASS] Node frontend modules: nickname.js & mogents_client.js (16/16 effectors + 60Hz proprioception + drink suppression)');
+    console.log('  [PASS] Node frontend modules: nickname.js & mogents_client.js (16/16 effectors + proprioceptive frame + drink suppression)');
     """
     subprocess.run(["node", "-e", js_code], cwd=str(REPO_ROOT), check=True)
 
 
 def main() -> None:
+    # never touch the real runtime state (board / sessions / usage)
+    if not os.environ.get("WW5_STATE"):
+        import tempfile
+        os.environ["WW5_STATE"] = tempfile.mkdtemp(prefix="ww5_state_test_")
     verify_node_frontend_modules()
 
     has_real_secrets = bool(os.environ.get("MOMO_SECRETS_PATH") or (REPO_ROOT / "config" / "secrets.toml").is_file())
@@ -110,11 +107,11 @@ def main() -> None:
     assert r_idx.status_code == 200 and "./js/mogents_client.js" in r_idx.text
     r_mc = client.get("/js/mogents_client.js")
     assert r_mc.status_code == 200 and "WW.mogents" in r_mc.text
-    r_mb = client.get("/motions-orchestration/mogents-bridge.js")
-    assert r_mb.status_code == 200 and "createMogentsBridge" in r_mb.text
+    # the Motions workbench itself is not published; only the model, images and phone videos are
+    assert client.get("/motions-site/index.html").status_code == 404
     r_vrm = client.head("/models/momo-aloof.vrm")
     assert r_vrm.status_code == 200
-    print("  [PASS] Static & submodule mounts: index.html, mogents_client.js, mogents-bridge.js, momo-aloof.vrm")
+    print("  [PASS] Static & submodule mounts: index.html, mogents_client.js, momo-aloof.vrm")
 
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
@@ -207,6 +204,15 @@ def main() -> None:
 
         r_ape = client.post("/api/mogents/turn", json={"sid": act_sid, "text": "来一段猩猩挠头舞看看", "stage": 1}).json()
         assert r_ape["motions_v2_plan"]["requested_action"]["code"] == "M109"
+
+        # 2b'. /v6-step point-action path (the chat sends every public message here too)
+        v6_req = {"sid": act_sid, "act": 1, "channel": "public", "window_tag": "cheese_egg_window"}
+        r_v6 = client.post("/api/mogents/v6-step", json={**v6_req, "text": "摇花手"})
+        assert r_v6.status_code == 200, r_v6.text[:300]
+        v6_act = r_v6.json()["motions_v2_plan"]["requested_action"]
+        assert v6_act["code"] == "M04" and v6_act["id"] == "m04_flower_hands" and v6_act["title"] == "摇花手", v6_act
+        r_v6_fb = client.post("/api/mogents/v6-step", json={**v6_req, "text": "跳个舞"})
+        assert r_v6_fb.status_code == 200 and r_v6_fb.json()["motions_v2_plan"]["requested_action"]["code"] == "M65"
 
         # 2c. Monet AgentProtocol v1 endpoints (/classify-choice, /execute-node) & 4-Gate Bright-Space Constellation
         r_bad_node = client.post("/api/mogents/execute-node", json={"choice_id": "unregistered.fake.choice"})

@@ -890,7 +890,7 @@
     const U = WW.ui && WW.ui.chat, C = WW.chat, st = H.D.st;
     if (!U || !U.push) return;
     if (i.self) { U.push({ user: st.name, text: i.text, self: true, kind: 'self', time: new Date(i.at), avatar: st.avatar }, { quiet: true }); return; }
-    const her = i.user === '寞寞' || i.user === '雾雾';
+    const her = i.user === '寞寞';
     const mem = ((C && C.data && C.data.members) || []).find((m) => m.name === i.user);
     U.push({
       user: i.user, text: i.text, kind: her ? 'her' : 'viewer', time: new Date(i.at),

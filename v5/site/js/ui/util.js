@@ -12,21 +12,6 @@
   _.base = me ? new URL('../../', me).href : './';
   _.asset = (p) => _.base + p.replace(/^\.\//, '');
 
-  // 将 data/*.json 或旧调用里的「雾雾」统一归一为「寞寞」
-  _.normMomo = function (val) {
-    if (typeof val === 'string') return val.replace(/雾雾/g, '寞寞');
-    if (Array.isArray(val)) return val.map((x) => _.normMomo(x));
-    if (val && typeof val === 'object') {
-      const out = {};
-      for (const k of Object.keys(val)) {
-        const nk = k.replace(/雾雾/g, '寞寞');
-        out[nk] = _.normMomo(val[k]);
-      }
-      return out;
-    }
-    return val;
-  };
-
   _.S = () => WW.uiStrings || {};
   _.t = (k, vars) => {
     const v = k.split('.').reduce((o, p) => (o == null ? o : o[p]), _.S());
@@ -97,7 +82,7 @@
     '夜航': 'yehang', '芝士焗饭': 'zhishi', '小满': 'xiaoman', '27': 'default', '在吗': 'zaima',
     '橘子汽水': 'cocoa', '一颗柠檬': 'default', '北北': 'star', '阿柚': 'umbrella', 'Kiki': 'cat',
     '豆浆油条': 'default', '小林': 'lamp', '七月': 'cat', '陈同学': 'default', '一只鹅': 'umbrella', '南风': 'star',
-    '未登录用户': 'default', '原主播': 'emptydoor', '寞寞': 'her', '雾雾': 'her',
+    '未登录用户': 'default', '原主播': 'emptydoor', '寞寞': 'her',
   };
   const AV_KEYS = new Set(['default', 'zaima', 'yehang', 'zhishi', 'xiaoman', 'cat', 'umbrella', 'lamp', 'cocoa', 'star', 'chair', 'her', 'emptydoor']);
   const AV_FILE = { yehang: 'av-yehang.jpg', zhishi: 'av-zhishi.jpg', xiaoman: 'av-xiaoman.jpg', emptydoor: 'av-emptydoor.jpg' };
@@ -107,7 +92,7 @@
     'bear': 'star', 'beibei': 'star', 'pomelo': 'umbrella', 'ayou': 'umbrella', 'kiki': 'cat', 'youtiao': 'default', 'doujiang': 'default',
     'leaf': 'lamp', 'xiaolin': 'lamp', 'july': 'cat', 'qiyue': 'cat', 'pencil': 'default', 'chen': 'default', 'goose': 'umbrella',
     'wind': 'star', 'nanfeng': 'star', 'grey': 'default', 'gray': 'default', 'person': 'default',
-    'momo': 'her', 'wuwu': 'her', 'host': 'her',
+    'momo': 'her', 'host': 'her',
   };
   _.herAvatar = null;
   _.avatarUrl = function (av, name) {
@@ -379,7 +364,7 @@
       const fin = (v) => { if (done) return; done = true; modal.close(m, v ? 'ok' : 'cancel'); resolve(v); };
       const id = 'cf-' + Math.random().toString(36).slice(2, 7);
       const dlg = _.el('div', { class: 'dlg-confirm', 'aria-labelledby': id },
-        _.el('p', { class: 'cf-text', id, text: _.normMomo(text || '') }),
+        _.el('p', { class: 'cf-text', id, text: (text || '') }),
         _.el('div', { class: 'cf-actions' },
           _.el('button', { class: 'btn btn-ghost', type: 'button', text: cancel || _.t('unfollowNo'), onclick: () => fin(false) }),
           _.el('button', { class: 'btn btn-primary', type: 'button', text: ok || _.t('unfollowOk'), onclick: () => fin(true) })));

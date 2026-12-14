@@ -2549,23 +2549,10 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 
   let activeAdapter = wrapBuiltInMomoRig(THREE, builtInInst, DANCER_FACE_YAW);
 
-  // Clean zero-404 external VRM upgrade check:
-  // Probes `window.location.pathname` HEAD header first (which ALWAYS succeeds 200 OK!) to detect FastAPI vs SimpleHTTP
-  // so standalone `SimpleHTTP` servers lacking `/models/momo-aloof.vrm` emit ZERO 404 console noise!
+  // Swap in the real VRM (served by v5/server from the Motions submodule) when it is reachable
   (async function tryUpgradeExternalMomoVrm() {
     try {
-      const selfHead = await fetch(window.location.pathname, { method: 'HEAD' });
-      const srv = String(selfHead.headers.get('server') || '');
-      const isSimpleStatic = srv.indexOf('SimpleHTTP') !== -1;
-      const candidateUrls = [];
-      if (!isSimpleStatic) {
-        candidateUrls.push('../models/momo-aloof.vrm', '/models/momo-aloof.vrm');
-      } else if (window.location.pathname.indexOf('/Momo/v5/site/') === 0) {
-        // Multi-repo root static server has sibling `/Motions/site/models/momo-aloof.vrm`!
-        candidateUrls.push('../../../../Motions/site/models/momo-aloof.vrm');
-      }
-      if (candidateUrls.length === 0) return;
-
+      const candidateUrls = ['../models/momo-aloof.vrm', '/models/momo-aloof.vrm'];
       let validUrl = null;
       for (let i = 0; i < candidateUrls.length; i++) {
         const res = await fetch(candidateUrls[i], { method: 'HEAD' });

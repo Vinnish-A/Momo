@@ -33,7 +33,7 @@
     bringPlayer();
     const box = el('div', { class: 'sh-toast', role: 'alertdialog', 'aria-labelledby': 'sh-toast-t', 'aria-describedby': 'sh-toast-k' });
     const head = el('div', { class: 'sh-toast-k', id: 'sh-toast-k', html: icon('eye') + `<span>${esc(t('shareKicker'))}</span>` });
-    const rawText = o.text ? (_.normMomo ? _.normMomo(o.text) : o.text) : t('shareToast', { host: t('host') });
+    const rawText = o.text ? (o.text) : t('shareToast', { host: t('host') });
     const row = el('div', { class: 'sh-toast-row' },
       el('img', { class: 'sh-toast-av', src: _.avatarUrl('her'), alt: '' }),
       el('p', { class: 'sh-toast-t', id: 'sh-toast-t', text: rawText }));

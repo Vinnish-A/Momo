@@ -2,7 +2,7 @@
 // Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) -> Privacy-Safe `getUserMedia` (line-1 immediate track.stop()) -> 3-Round Evasion / Refusal "破纸弹手" Kickout (`pound_heavy`)
 // Stage 2: Reconnect Window -> `tease_tip_pen_holder` (yellow pen rolls to bottom edge) ->
 //   - Public-chat `救我` freezes her smirk & triggers 0.4–2.2s staggered logoff of agreed regulars (with low-margin cowardice check, saving `exitedActors` to `momo_v5_run_state`)
-//   - Dragging yellow pen onto `陪你自习 · 第0天` VOD card ignites `ib_portal_glow` and launches `dev/tongzilou.html?room=...&pin=...&exited=...&player=...`
+//   - Dragging yellow pen onto `陪你自习 · 第0天` VOD card ignites `ib_portal_glow` and launches `dev/tongzilou.html?sid=...&slot=...&exited=...&player=...` (seed / PIN / room come from momo_v5_run_state)
 //   - Dragging yellow pen back to Momo triggers `reconnect_cold_snatch_insert` ("乖") -> Hand-Cam Math-17 Diary (`diary_hand_pov`) ->
 //     Day 1031 10–12 Round Backspace Tug-of-War -> Ending A `《一直都在》` (`document.title = '一直都在'`) / Ending B `《正在输入》` (`12s` zero-blink stare + `door_crack_long_breath` + eternal Problem 17 writing + `寞寞 正在输入……`, `document.title = '正在输入…'`)
 //   - Emits clean `WW.bus` hooks: `story:tablemate_clear`, `story:dead_end`, `story:ended` (`{ ending: 'A'|'B'|'C'|'APEX', ledger }`) for `WW.ui.endings`.
@@ -45,9 +45,6 @@
     lines: {},
     testAnswer: null,
     lastLedger: null,
-    // Safe no-op stubs so any legacy caller probing retired v4/early-v5 popups never throws TypeError
-    sharedDesktopStub: () => Promise.resolve(null),
-    quizStub: () => Promise.resolve([]),
   };
 
   // ---------- Session Ledger Snapshot Helper (for Ending A/B/C/APEX & Dead End UI) ----------

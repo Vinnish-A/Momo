@@ -40,7 +40,7 @@
     typoAt: 0,
   };
 
-  const isHerName = (u) => u === '寞寞' || u === '雾雾';
+  const isHerName = (u) => u === '寞寞';
 
   // ---------- 显示 ----------
   function msgOf(user, text, extra = {}) {
@@ -159,13 +159,13 @@
     const m = t.match(/[@＠]\s*([^\s@＠：:，,。！？!?]{1,16})/);
     if (m) {
       const nm = m[1];
-      if (/^(寞寞|雾雾|主播)/.test(nm)) return '寞寞';
+      if (/^(寞寞|主播)/.test(nm)) return '寞寞';
       const known = [...new Set(C.recent.filter((r) => !r.self).map((r) => r.user))].concat(C.regulars || [], ghostNames(), GONE);
       const hit = known.filter((u) => u && nm.startsWith(u)).sort((a, b) => b.length - a.length)[0];
       if (hit) return hit;
       return nm;                // @了一个不在弹幕记录里的人（导演直接推上去的路人、会员名单里的人）：也是别人，不是她
     }
-    if (/寞寞|雾雾|主播/.test(t)) return '寞寞';
+    if (/寞寞|主播/.test(t)) return '寞寞';
     // 常驻刚问过你（45 秒内）、你回得很短、不是在问直播间的事：多半是在回他（「宿舍」回小满的「宿舍还是家里」，「对 你呢」回「你也考研？」）。
     // 你自己在问问题（「17题是啥题呀」）就不是在回他：那是问她的。他已经不说话了也不算
     const a = C.atMe;
@@ -229,7 +229,6 @@
     for (const [ok, bad] of TYPOS) if (text.includes(ok)) return { bad: text.replace(ok, bad), fix: Math.random() < 0.4 ? null : ok };
     return null;
   }
-  function diffChar(ok, bad) { for (let i = 0; i < ok.length; i++) if (ok[i] !== bad[i]) return ok[i]; return ok; }
 
   async function typingHold(max = 4000) {
     const d = WW.director; if (!d) return;
@@ -617,9 +616,9 @@
       if (id != null) ledgerDone(es, 'sticker (flat)');
       return;
     }
-    const aboutHer = atOther && recs.some((r) => /寞寞|雾雾|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
+    const aboutHer = atOther && recs.some((r) => /寞寞|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
     const player = PLAYER_KEYS.has(key);
-    const direct = key === 'first' || key === 'must' || key === 'goodbye' || key === 'qbox' || (!toViewer && recs.some((r) => r.toHer || /寞寞|雾雾|主播|@/.test(r.text) || ASK_RX.test(r.text)));
+    const direct = key === 'first' || key === 'must' || key === 'goodbye' || key === 'qbox' || (!toViewer && recs.some((r) => r.toHer || /寞寞|主播|@/.test(r.text) || ASK_RX.test(r.text)));
     const reqKey = key === 'chat' ? (atOther ? 'chat' : direct ? 'must' : 'reply') : key;
     // 吓人的那一下进行中：先等它过去再问（回的话得知道刚才发生了什么）
     await peakWait(ep, es);
@@ -1207,7 +1206,7 @@
   // 他说过的事（发出去的弹幕、他在哪）：人群里同一件事 3 分钟内最多提一次，一场最多两次
   const FACT = new Map();
   const STOP_CH = new Set([...'他我你她它的了在是不吗呢吧啊么就也还都说去来有没这那个一人们和跟呀哦嗯啦哈会要能看想得过把被给让对好太很真又再才哪谁啥怎样点下上里多少大小些吧别快慢刚才已经呢吗w？']);
-  const STOP_BI = new Set(['他说', '说他', '一个', '还在', '在吗', '什么', '怎么', '不是', '这个', '那个', '你们', '他们', '我们', '没有', '就是', '真的', '主播', '寞寞', '雾雾']);
+  const STOP_BI = new Set(['他说', '说他', '一个', '还在', '在吗', '什么', '怎么', '不是', '这个', '那个', '你们', '他们', '我们', '没有', '就是', '真的', '主播', '寞寞']);
   function factsOf(line) {
     const st = WW.director?.st || {}, L = normLine(line), keys = [];
     const Lc = new Set([...L].filter((c) => /[\u4e00-\u9fff]/.test(c) && !STOP_CH.has(c))), Lb = bigrams(L);
@@ -1499,7 +1498,7 @@
   }
   function localCallback(msgs) {
     const score = (t) => (/我/.test(t) ? 2 : 0) + (/宿舍|寝室|家里|房间|一个人|室友|妈|爸|对象/.test(t) ? 3 : 0) + (/怕|吓|累|困|难过|烦|慌|冷|饿|哭|睡不着/.test(t) ? 3 : 0)
-      + (/考研|期末|高数|英语|作业|挂科|论文|上班|加班/.test(t) ? 2 : 0) - (/[？?]$|主播|寞寞|雾雾/.test(t) ? 3 : 0);
+      + (/考研|期末|高数|英语|作业|挂科|论文|上班|加班/.test(t) ? 2 : 0) - (/[？?]$|主播|寞寞/.test(t) ? 3 : 0);
     const c = msgs.map((t) => t.trim().replace(/[。.!！~～…，,\s]+$/, '')).filter((t) => [...t].length >= 2 && [...t].length <= 12);
     c.sort((a, b) => score(b) - score(a));
     return c.length && score(c[0]) > 0 ? c[0] : null;

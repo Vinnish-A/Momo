@@ -8,7 +8,6 @@
   const _ = ui._;
   const doc = root.document;
   const { el, esc, t, icon, emit } = _;
-  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
   const fmtDur = (s) => (WW.clock ? WW.clock.fmtDur(s) : String(Math.floor(s)));
   const parseAt = (s) => String(s || '').split(':').map(Number).reduce((a, b) => a * 60 + (b || 0), 0);
 
@@ -27,7 +26,7 @@
     const sub = [vod.day === 0 ? '试播归档' : (d ? _.dateLabel(d) : ''), durLabel, vod.plays != null ? t('vodPlays', { n: _.fmtCount(vod.plays) }) : ''].filter(Boolean).join(' · ');
     const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
     xBtn.addEventListener('click', () => vp.close('button'));
-    dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'vod-h', text: norm(vod.title || '') }), el('span', { class: 'sub', text: sub }), xBtn));
+    dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'vod-h', text: (vod.title || '') }), el('span', { class: 'sub', text: sub }), xBtn));
 
     const stageHost = el('div', { id: 'vod-stage' });
     const bigPlay = el('button', { class: 'big-play vod-bigplay', type: 'button', hidden: true, 'aria-label': t('ctl.play'), html: icon('play') });
@@ -54,7 +53,7 @@
     const playBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('ctl.pause'), title: t('ctl.pause'), html: icon('pause') });
     playBtn.addEventListener('click', () => setPlaying(!st.playing, true));
     const timeEl = el('span', { class: 'vod-time tnum' });
-    const scrub = el('div', { class: 'scrub', role: 'slider', tabindex: '0', 'aria-label': norm(vod.title || ''), 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(st.dur)) });
+    const scrub = el('div', { class: 'scrub', role: 'slider', tabindex: '0', 'aria-label': (vod.title || ''), 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(st.dur)) });
     const fill = el('div', { class: 'fl' }), thumb = el('div', { class: 'th' });
     const track = el('div', { class: 'tr' }, fill);
     for (const c of vod.comments || []) {
@@ -100,14 +99,14 @@
       el('div', { class: 'menu-wrap' }, spdBtn, spdMenu), el('div', { class: 'vod-vol' }, volBtn, volIn), chatLab, fsBtn);
 
     const infoBox = el('div', { class: 'vod-info' });
-    infoBox.append(el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: norm(vod.desc || t('vodNoDesc')) })));
+    infoBox.append(el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: (vod.desc || t('vodNoDesc')) })));
     const cm = el('ul', { class: 'vod-cmts' });
     for (const c of vod.comments || []) {
-      const uName = norm(c.user);
+      const uName = c.user;
       const li = el('li', null, el('img', { src: _.avatarUrl(c.avatar, uName), alt: '' }));
       const atBtn = el('button', { class: 'at', type: 'button', text: c.at });
       atBtn.addEventListener('click', () => vp.seek(parseAt(c.at), true));
-      const span = el('span', { class: c.deleted ? 'vc-del' : null, text: norm(c.text) });
+      const span = el('span', { class: c.deleted ? 'vc-del' : null, text: c.text });
       const body = el('div', null, atBtn, span);
       if (c.deleted) body.append(el('small', { class: 'vc-deltag', text: ' ' + t('cmtDeleted') }));
       const isDeadAcc = !!(WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(uName));
@@ -282,15 +281,15 @@
     const d = ui.vods ? ui.vods.dateOf(vod) : null;
     const sub = [d ? _.dateLabel(d) : '', vod.plays != null ? t('vodPlays', { n: _.fmtCount(vod.plays) }) : ''].filter(Boolean).join(' · ');
     const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
-    dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'vod-h', text: norm(vod.title || '') }), el('span', { class: 'sub', text: sub }), xBtn));
+    dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'vod-h', text: (vod.title || '') }), el('span', { class: 'sub', text: sub }), xBtn));
     const spin = el('div', { class: 'vf-spin', role: 'status' }, el('i'), el('span', { text: t('vodLoading') }));
     const retry = el('button', { class: 'btn vf-retry', type: 'button', text: t('vodRetry') });
-    const msg = el('div', { class: 'vf-msg', hidden: true }, el('p', { text: norm(o.text || t('vodFail')) }), retry);
+    const msg = el('div', { class: 'vf-msg', hidden: true }, el('p', { text: (o.text || t('vodFail')) }), retry);
     const video = el('div', { class: 'vod-video vod-failbox' }, spin, msg);
     const ctl = el('div', { class: 'vod-ctl is-dead', 'aria-hidden': 'true' },
       el('span', { class: 'icon-btn', html: icon('play') }), el('span', { class: 'vod-time', text: '0:00 / --:--' }),
       el('div', { class: 'scrub' }, el('div', { class: 'tr' })));
-    const info = el('div', { class: 'vod-info' }, el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: norm(vod.desc || t('vodNoDesc')) })));
+    const info = el('div', { class: 'vod-info' }, el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: (vod.desc || t('vodNoDesc')) })));
     const wait = el('div', { class: 'chat-empty', text: t('vodChatWait') });
     const chatCol = el('div', { class: 'vod-chat' }, el('h3', { html: icon('chat') + esc(t('vodReplay')) }), el('div', { class: 'chat-body' }, el('div', { class: 'chat-list' }), wait));
     dlg.append(el('div', { class: 'vod-body' }, el('div', { class: 'vod-left' }, video, ctl, info), chatCol));
@@ -681,9 +680,9 @@
   qb.close = () => { if (Q.modal) _.modal.close(Q.modal, 'button'); };
   qb.isOpen = () => !!Q.modal;
   qb.setQueue = (n) => { Q.queue = n; renderQueue(); };
-  qb.hint = (text) => { if (Q.hint) Q.hint.textContent = norm(text || ''); if (Q.sentEl && text) Q.sentEl.hidden = true; };
+  qb.hint = (text) => { if (Q.hint) Q.hint.textContent = (text || ''); if (Q.sentEl && text) Q.sentEl.hidden = true; };
   qb.setDraft = (s) => { Q.draft = String(s || ''); if (Q.area) { Q.area.value = Q.draft; Q.area.dispatchEvent(new Event('input')); } };
-  qb.setHistory = (list) => { Q.history = (list || []).map((it) => norm(it)); renderHistory(); };
+  qb.setHistory = (list) => { Q.history = (list || []).map((it) => it); renderHistory(); };
   qb.setUnread = function (on) {
     Q.unread = !!on;
     ensureOrb();
@@ -718,7 +717,7 @@
   qb.triggerRejection = function (sec = 12, reason = '') {
     const dur = Math.max(2, Math.min(90, Math.round(+sec || 12)));
     Q.rejectUntil = Date.now() + dur * 1000;
-    Q.rejectReason = norm(reason || '躯壳排斥反应：笔尖剧烈震颤，暂时无法落纸');
+    Q.rejectReason = (reason || '躯壳排斥反应：笔尖剧烈震颤，暂时无法落纸');
     clearInterval(Q.rejectTimer);
     ensureOrb();
     syncQboxVisualState();
@@ -744,7 +743,7 @@
     h.append(el('h3', { html: `${esc(t('qboxHistory'))}<small class="tnum">${list.length || ''}</small>` }));
     if (!list.length) { h.append(el('p', { class: 'empty', text: t('qboxHistoryEmpty') })); return; }
     for (const it of list) {
-      const q = norm(it.q || it.question || ''), a = norm(it.a || it.answer || '');
+      const q = (it.q || it.question || ''), a = (it.a || it.answer || '');
       const d = _.dateOf(it);
       const ominous = /隐藏的视频|868|一直都在|有的哦/.test(q + a);
       const row = el('div', { class: 'qa' + (ominous ? ' is-ominous' : '') },
@@ -787,12 +786,12 @@
       if (!src) return;
       _.modal.close('photo');
       lbId = id || null;
-      const dlg = el('div', { class: 'dlg-photo', 'aria-label': norm(caption || t('photoOpen')) });
+      const dlg = el('div', { class: 'dlg-photo', 'aria-label': (caption || t('photoOpen')) });
       const x = el('button', { class: 'icon-btn ph-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
-      const img = el('img', { class: 'ph-img', src, alt: norm(caption || '') });
+      const img = el('img', { class: 'ph-img', src, alt: (caption || '') });
       const cap = el('div', { class: 'ph-cap' });
-      if (user) cap.append(el('b', { text: norm(user) }));
-      if (caption) cap.append(el('span', { text: norm(caption) }));
+      if (user) cap.append(el('b', { text: user }));
+      if (caption) cap.append(el('span', { text: caption }));
       if (time) cap.append(el('time', { text: _.timeLabel(time) }));
       dlg.append(img, cap, x);
       lbImg = img;
@@ -800,7 +799,7 @@
       const m = _.modal.open('photo', dlg, { gap: false, full: wide, backdropClose: true, focus: x, payload: { src, id: id || null }, onClose: () => { lbId = null; lbImg = null; } });
       x.addEventListener('click', () => _.modal.close(m, 'button'));
       dlg.addEventListener('click', (e) => { if (e.target === dlg) _.modal.close(m, 'backdrop'); });
-      emit('chat:photo', { src, user: norm(user || ''), caption: norm(caption || '') });
+      emit('chat:photo', { src, user: (user || ''), caption: (caption || '') });
       return m;
     },
     close() { _.modal.close('photo'); },

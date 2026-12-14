@@ -272,7 +272,7 @@ router = APIRouter(prefix="/api/mogents", tags=["mogents"])
 @router.get("/health")
 async def mogents_health() -> dict[str, Any]:
     from mogents.corpus_hook import CorpusPrechecker
-    from mogents.systems.action_requests import ACTION_CATALOG_84, DEFAULT_FALLBACK_ACTION_ID
+    from mogents.systems.action_requests import ACTION_CATALOG, DEFAULT_FALLBACK_ACTION_ID
 
     reg = get_monet_registry()
     report = reg.freeze()
@@ -290,7 +290,7 @@ async def mogents_health() -> dict[str, Any]:
         "parallel_channels": 5,
         "corpus_triggers": len(pre.exact_map),
         "copypasta_templates": len(pre.templates),
-        "requested_actions_catalog": len(ACTION_CATALOG_84),
+        "requested_actions_catalog": len(ACTION_CATALOG),
         "default_fallback_action": DEFAULT_FALLBACK_ACTION_ID,
         "active_sessions": active,
     }
@@ -498,20 +498,22 @@ async def mogents_v6_step(req: V6StepReq) -> dict[str, Any]:
     v2_plan = dict(out.get("motions_v2_plan") or {})
     r_tier_str = str(out.get("route_tier") or "")
     if dec.startswith(("perform_action:", "fallback_M65:")) or r_tier_str.startswith("tier2_proprio:anaphoric_repeat:"):
-        from mogents.systems.action_requests import ACTION_BY_CODE, match_player_action_request
+        from mogents.systems.action_requests import REQUESTED_ACTIONS_BY_ID, match_player_action_request
 
         skip_learn = "habituated_skip_learn" in dec or r_tier_str.startswith("tier2_proprio:anaphoric_repeat:")
-        matched = match_player_action_request(clean_txt, allow_generic_fallback=False) or ACTION_BY_CODE.get(m_code)
-        if matched is not None and not dec.startswith("fallback_M65:"):
-            req_act = matched.to_motions_dict() if hasattr(matched, "to_motions_dict") else {
-                "id": getattr(matched, "action_id", m_code),
-                "code": getattr(matched, "code", m_code) or m_code,
-                "title": getattr(matched, "title", ""),
-                "clip_name": getattr(matched, "clip_name", ""),
-                "learn_first": False if skip_learn else bool(getattr(matched, "learn_first", False) or "unlisted_monitor" in dec),
-                "leave_chair": bool(getattr(matched, "leave_chair", m_code in _FULL_BODY_DANCE_CODES)),
-                "breakdown_steps": list(getattr(matched, "breakdown_steps", ()) or ()),
+        matched = match_player_action_request(clean_txt, allow_generic_fallback=False)
+        spec = matched.spec if matched is not None else REQUESTED_ACTIONS_BY_ID.get(m_code)
+        if spec is not None and not dec.startswith("fallback_M65:"):
+            req_act = matched.to_plan_directive() if matched is not None else {
+                "id": spec.plan_id,
+                "code": spec.code,
+                "skill_id": spec.skill_id,
+                "leave_chair": spec.leave_chair,
+                "breakdown_steps": spec.resolved_breakdown_steps(),
+                **({"clip_name": spec.clip_name} if spec.clip_name else {}),
             }
+            req_act["title"] = spec.zh
+            req_act["learn_first"] = False if skip_learn else bool(spec.learn_first or "unlisted_monitor" in dec)
             if skip_learn:
                 req_act["learn_first"] = False
                 v2_plan["skip_monitor_learn"] = True

@@ -1,7 +1,7 @@
 # 《寞寞（Momo）》v5 主线剧情、核心设定与跨仓对齐总稿（PR #5 统一基线）
 
-> 基于 [Vinnish-A/Momo](https://github.com/Vinnish-A/Momo)（含 PR #1–#5，**已完整吸取 PR #3 核心设计遗产，后续关闭 PR #3 并以本稿为唯一主线设计基线**）、[Vinnish-A/Mogents](https://github.com/Vinnish-A/Mogents) 与 [Vinnish-A/Motions](https://github.com/Vinnish-A/Motions) 整理更新（2026-12-12）。
-> 与旧版文档有冲突处，一律以本稿为准。
+> 基于 [Vinnish-A/Momo](https://github.com/Vinnish-A/Momo)（含 PR #1–#5，已完整吸取 PR #3 核心设计遗产）、[Vinnish-A/Mogents](https://github.com/Vinnish-A/Mogents) 与 [Vinnish-A/Motions](https://github.com/Vinnish-A/Motions) 整理更新（2026-12-12）。
+> **剧情主线以 `v5-storyline/`（60+ 分钟五幕）为准**（2026-12-14 确定）。本稿保留世界观、核心设定与跨仓对齐规格；其中的 30–35 分钟时长与 N1–N10 节点时间窗已被 `v5-storyline/` 的分幕编排取代，冲突处一律以 `v5-storyline/` 为准。
 > **关于小游戏**：`Motions` 仓继续独立迭代既有小游戏；主线固定流程**只出现「专注力测试」**（纯吓人演出），其余小游戏不再塞进固定主线，统一绑定到中后期（约 18–21 分钟空椅静默后）提问箱的强制解锁门槛。
 
 ## 一、核心定位与坚决不做的事

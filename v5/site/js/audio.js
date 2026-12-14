@@ -1961,7 +1961,6 @@
     Object.assign(CALL, { inp, clean, drive, post });
     return inp;
   }
-  function callBuf() { return Promise.resolve(null); }
   function callVoice(id) {
     return Promise.resolve({ ok: false, id, why: 'disabled', ended: Promise.resolve(false), stop() {} });
   }

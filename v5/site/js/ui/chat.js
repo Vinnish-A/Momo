@@ -10,7 +10,6 @@
   const _ = ui._;
   const doc = root.document;
   const { el, esc, t, icon, emit } = _;
-  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
 
   const box = doc.getElementById('chat');
   const chat = (ui.chat = ui.chat || {});
@@ -36,7 +35,7 @@
     if (title !== undefined) self.title = title ? String(title) : null;
     if (name != null) self.name = String(name);
     if (avatar != null) self.avatar = avatar || 'default';
-    if (badge !== undefined) self.badge = badge ? norm(String(badge)) : null;
+    if (badge !== undefined) self.badge = badge ? String(badge) : null;
     let restyle = false;
     if (tag !== undefined && (tag || null) !== self.tag) { self.tag = tag ? String(tag) : null; restyle = true; }
     if (folded !== undefined && !!folded !== self.folded) { self.folded = !!folded; restyle = true; }
@@ -49,7 +48,7 @@
   function noteUser(m) {
     if (!m || m.self || m.kind === 'self' || !m.user) return;
     if (['system', 'notice', 'recall', 'gift', 'join'].includes(m.kind)) return;
-    const u = norm(m.user);
+    const u = m.user;
     seenUsers.delete(u);
     seenUsers.set(u, { avatar: m.avatar || null, at: Date.now(), anon: !!m.anon });
     if (seenUsers.size > 80) seenUsers.delete(seenUsers.keys().next().value);
@@ -73,7 +72,7 @@
   }
   _.emoPh = (name) => `<span class="emo-ph"><img src="${_.avatarUrl('her')}" alt="">${esc(name)}</span>`;
   _.richText = function (text, opts = {}) {
-    let s = esc(norm(text));
+    let s = esc(text);
     s = s.replace(/\[([^\[\]\s]{1,4})\]/g, (m, n) => emoteHtml(n) || m);
     const me = opts.selfName === undefined ? self.name : opts.selfName;
     const names = ['新来的'].concat(me && me.length ? [me] : []).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -113,7 +112,7 @@
   _.renderMsg = function (m, opts = {}) {
     const kind = m.kind || (m.self ? 'self' : 'viewer');
     const row = el('div', { class: 'msg k-' + kind });
-    const rawUser = m.user ? norm(m.user) : '';
+    const rawUser = m.user ? m.user : '';
     if (kind === 'fu' && m.fwd) {
       row.classList.add('is-fwd');
       const av = el('img', { src: _.avatarUrl(m.avatar || (m.self ? self.avatar : null), rawUser), alt: '' });
@@ -121,16 +120,16 @@
       return row;
     }
     if (kind === 'system' || kind === 'recall') {
-      const text = m.text != null && kind === 'system' ? norm(m.text) : kind === 'recall' ? norm(m.text || t('recall', { user: rawUser })) : '';
+      const text = m.text != null && kind === 'system' ? m.text : kind === 'recall' ? (m.text || t('recall', { user: rawUser })) : '';
       row.append(el('div', { class: 'm-body', text }));
       return row;
     }
     if (kind === 'notice') {
-      row.append(el('div', { class: 'm-body', html: icon('qmark') + `<span>${esc(norm(m.text))}</span>` }));
+      row.append(el('div', { class: 'm-body', html: icon('qmark') + `<span>${esc(m.text)}</span>` }));
       return row;
     }
     const isSelf = !!m.self || kind === 'self';
-    const isHer = kind === 'her' || ((kind === 'qbox' || kind === 'photo' || kind === 'clip' || kind === 'fu') && (rawUser === t('host') || m.user === '雾雾' || m.her));
+    const isHer = kind === 'her' || ((kind === 'qbox' || kind === 'photo' || kind === 'clip' || kind === 'fu') && (rawUser === t('host') || m.her));
     if (isSelf) row.classList.add('is-self');
     if (isHer) row.classList.add('is-her');
     row.append(el('span', { class: 'm-time', text: _.timeLabel(m.time) }));
@@ -147,15 +146,15 @@
     if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
     const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'photo', 'clip', 'deleted', 'fu'].includes(kind);
     if (kind === 'qbox') {
-      const q = norm(String(m.text || '')).replace(/^（提问箱）问：/, '');
+      const q = String(m.text || '').replace(/^（提问箱）问：/, '');
       body.innerHTML = (name ? head : '') + `<span class="m-qbox">${icon('mail')}<em>${esc(t('qboxAsk'))}</em>${esc(q)}</span>`;
     } else if (kind === 'gift') {
-      const txt = norm(m.text || t('giftLine', { user: name, gift: m.gift || t('cocoa'), n: m.count || 1 })).replace(/\s+×/, '×');
+      const txt = (m.text || t('giftLine', { user: name, gift: m.gift || t('cocoa'), n: m.count || 1 })).replace(/\s+×/, '×');
       body.innerHTML = (m.badge ? _.badgeHtml(m.badge) : '') + icon('cocoa') + `<span class="m-text">${esc(txt)}</span>`;
     } else if (kind === 'photo') {
       body.innerHTML = head + (m.caption || m.text ? `<span class="m-text">${_.richText(m.caption || m.text, opts)}</span>` : '');
       const btn = el('button', { class: 'm-photo', type: 'button', 'aria-label': t('photoOpen') }, el('img', { src: m.thumb || m.src, alt: m.caption || '', decoding: 'async' }));
-      btn.addEventListener('click', (e) => { e.stopPropagation(); const r = btn.closest('.msg'); if (ui.lightbox) ui.lightbox.open({ src: m.src, caption: norm(m.caption || m.text || ''), user: name, time: m.time, id: r ? r.dataset.id : null }); });
+      btn.addEventListener('click', (e) => { e.stopPropagation(); const r = btn.closest('.msg'); if (ui.lightbox) ui.lightbox.open({ src: m.src, caption: (m.caption || m.text || ''), user: name, time: m.time, id: r ? r.dataset.id : null }); });
       body.append(btn);
     } else if (kind === 'clip') {
       body.innerHTML = head + (m.text ? `<span class="m-text">${_.richText(m.text, opts)}</span>` : '');
@@ -164,14 +163,14 @@
       cv.insertAdjacentHTML('beforeend', `<span class="cl-pl">${icon('play')}</span>`);
       if (m.dur) cv.append(el('span', { class: 'cl-dur tnum', text: m.dur }));
       const card = el('button', { class: 'm-clip', type: 'button', 'data-clip': m.clipId || '' }, cv,
-        el('span', { class: 'cl-tx' }, el('span', { class: 'cl-t', text: norm(m.title || '') }), el('span', { class: 'cl-s', html: icon('play-circle') + esc(norm(m.sub || t('clipSub'))) })));
-      card.addEventListener('click', (e) => { e.stopPropagation(); emit('chat:clip', { clipId: m.clipId, title: norm(m.title || '') }); });
+        el('span', { class: 'cl-tx' }, el('span', { class: 'cl-t', text: (m.title || '') }), el('span', { class: 'cl-s', html: icon('play-circle') + esc((m.sub || t('clipSub'))) })));
+      card.addEventListener('click', (e) => { e.stopPropagation(); emit('chat:clip', { clipId: m.clipId, title: (m.title || '') }); });
       body.append(card);
     } else if (kind === 'fu') {
       body.innerHTML = head;
       body.append(fuCard(false));
     } else if (kind === 'deleted') {
-      body.innerHTML = head + `<span class="m-text is-deleted">${esc(norm(m.text || t('deleted')))}</span>`;
+      body.innerHTML = head + `<span class="m-text is-deleted">${esc((m.text || t('deleted')))}</span>`;
     } else if (fold) {
       row.classList.add('is-folded');
       body.innerHTML = head + `<span class="m-fold">${esc(t('chatFolded'))}</span><span class="m-fold-tx">${_.richText(m.text, opts)}</span>`;
@@ -427,10 +426,10 @@
       ghost.list = [];
       ghost.idx = 0;
     } else if (Array.isArray(textOrList)) {
-      ghost.list = textOrList.map((x) => norm(String(x || '')).trim()).filter(Boolean);
+      ghost.list = textOrList.map((x) => String(x || '').trim()).filter(Boolean);
       ghost.idx = 0;
     } else {
-      const s = norm(String(textOrList || '')).trim();
+      const s = String(textOrList || '').trim();
       const base = GHOST_POOLS[ghost.mode] || [];
       ghost.list = s ? [s].concat(base.filter((x) => x !== s)) : base.slice();
       ghost.idx = 0;
@@ -447,7 +446,7 @@
   _.on('mogents:ghost_hint', (p) => {
     if (!p) return;
     const raw = p.text || p.hint || '';
-    const clean = norm(String(raw)).replace(/\s*\(Tab\s*补全\)\s*$/i, '').trim();
+    const clean = String(raw).replace(/\s*\(Tab\s*补全\)\s*$/i, '').trim();
     if (clean) chat.setGhost(clean, p.mode || ghost.mode);
   });
   _.on('story:stage', (e) => {
@@ -478,7 +477,7 @@
   };
 
   function ensureThread(who) {
-    who = norm(String(who || '27'));
+    who = String(who || '27');
     if (!dmState.threads.has(who)) {
       const preset = DM_CORE_CONTACTS.find((c) => c.name === who);
       const isDead = ['橘子汽水', '阿柚', '小林', '原主播'].includes(who);
@@ -646,10 +645,10 @@
       id: msg.id || ('dmm' + (++dmState.seq)),
       from: msg.self ? (self.name || '我') : th.name,
       self: !!msg.self,
-      text: msg.text != null ? norm(String(msg.text)) : '',
+      text: msg.text != null ? String(msg.text) : '',
       img: msg.img || null,
       fallbackImg: msg.fallbackImg || null,
-      caption: msg.caption ? norm(msg.caption) : '',
+      caption: msg.caption ? msg.caption : '',
       kind: msg.kind || 'text',
       time: msg.time || Date.now(),
       avatar: msg.avatar || null,
@@ -782,8 +781,8 @@
 
   const dmApi = (ui.dm = ui.dm || {});
   dmApi._workspaceShow = function (from, text, o = {}) {
-    from = norm(String(from || '27'));
-    const cleanText = norm(String(text || ''));
+    from = String(from || '27');
+    const cleanText = String(text || '');
     const id = 'dm' + (++dmState.seq);
     appendDmMessage(from, {
       id,
@@ -829,7 +828,7 @@
     name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
   }));
   dmApi.send = function (to, text, dmOpts = {}) {
-    const target = norm(String(to || dmState.current || '27'));
+    const target = String(to || dmState.current || '27');
     const th = ensureThread(target);
     const val = String(text || '').trim();
     if (!val || th.status !== 'online') return false;
@@ -845,7 +844,7 @@
     return true;
   };
   dmApi.forwardLatestQbox = function (to, idxFromEnd = 0) {
-    const target = norm(String(to || dmState.current || '27'));
+    const target = String(to || dmState.current || '27');
     const board = (WW.director?.st?.qbox && Array.isArray(WW.director.st.qbox.board)) ? WW.director.st.qbox.board : [];
     if (!board.length) return false;
     const item = board[Math.max(0, board.length - 1 - Number(idxFromEnd || 0))];
@@ -855,7 +854,7 @@
   };
   // 回放已故账号私聊：显示 4.5s 真相 → 触发寞寞顿住盯镜头回调 → 原地抹除为 [该消息已被删除] 并标为已注销
   dmApi.triggerReplayDeadDm = function (who, vodId, secretText, onWipe) {
-    const name = norm(String(who || '橘子汽水'));
+    const name = String(who || '橘子汽水');
     const th = ensureThread(name);
     th.status = 'online';
     th.role = '历史回放观众 · 第 ' + String(vodId || '').replace(/^d0*/, '') + ' 天';
@@ -1145,9 +1144,9 @@
     const b = atBatch.splice(0); if (!b.length) return;
     atLast = performance.now();
     const { id, m } = b[b.length - 1];
-    const name = norm(m.user || (m.kind === 'her' ? t('host') : ''));
-    if (ui.inpageNotify) ui.inpageNotify({ from: name, avatar: m.avatar || (m.kind === 'her' ? 'her' : null), text: stripAt(norm(m.text || m.caption)), kind: 'mention', at: Date.now(), more: b.length - 1, onClick: () => chat.jumpTo(id) });
-    emit('chat:mention', { id, user: name, text: norm(m.text || '') });
+    const name = (m.user || (m.kind === 'her' ? t('host') : ''));
+    if (ui.inpageNotify) ui.inpageNotify({ from: name, avatar: m.avatar || (m.kind === 'her' ? 'her' : null), text: stripAt((m.text || m.caption)), kind: 'mention', at: Date.now(), more: b.length - 1, onClick: () => chat.jumpTo(id) });
+    emit('chat:mention', { id, user: name, text: (m.text || '') });
   }
   chat.jumpTo = function (id) {
     const c = byId.get(id);
@@ -1170,7 +1169,7 @@
   const firstRow = () => { let n = list.firstElementChild; while (n && !n.classList.contains('msg') && !n.classList.contains('chat-sep')) n = n.nextElementSibling; return n; };
   const lastRow = () => { let n = list.lastElementChild; while (n && !n.classList.contains('msg') && !n.classList.contains('chat-sep')) n = n.previousElementSibling; return n; };
   function sepEl(day, label) {
-    return el('div', { class: 'chat-sep', 'data-day': _.dayKey(day), role: 'separator' }, el('span', { text: _.dateLabel(day) + (label ? ' · ' + norm(label) : '') }));
+    return el('div', { class: 'chat-sep', 'data-day': _.dayKey(day), role: 'separator' }, el('span', { text: _.dateLabel(day) + (label ? ' · ' + label : '') }));
   }
   function msgDay(m) { return _.dateOf(m) || _.midnight(new Date()); }
 
@@ -1203,11 +1202,11 @@
   function miniSurface(id, cur) {
     if (!ui.mini || !ui.mini.isOn || !ui.mini.isOn()) return;
     const m = cur.msg, kind = m.kind || 'viewer';
-    const her = kind === 'her' || m.her || norm(m.user) === t('host');
+    const her = kind === 'her' || m.her || m.user === t('host');
     if (her && !['photo', 'qbox', 'clip'].includes(kind)) { if (ui.mini.say && m.text) ui.mini.say(String(m.text)); return; }
     if ((kind === 'photo' || kind === 'qbox') && !cur.mention && ui.inpageNotify) {
-      const name = norm(m.user || (her ? t('host') : ''));
-      const text = kind === 'photo' ? (t('ipnPhoto') + ' ' + norm(m.caption || m.text || '')).trim() : t('ipnQbox') + ' ' + norm(String(m.text || '')).replace(/^（提问箱）问：/, '');
+      const name = (m.user || (her ? t('host') : ''));
+      const text = kind === 'photo' ? (t('ipnPhoto') + ' ' + (m.caption || m.text || '')).trim() : t('ipnQbox') + ' ' + String(m.text || '').replace(/^（提问箱）问：/, '');
       ui.inpageNotify({ from: name, avatar: m.avatar || (her ? 'her' : null), text, kind: 'system', at: Date.now(), onClick: () => chat.jumpTo(id) });
     }
   }
@@ -1225,7 +1224,7 @@
     let items = [], timer = 0;
     const PG = Date.now().toString(36) + ':';
     try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { items = []; }
-    const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? norm(v) : v; return o; };
+    const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? v : v; return o; };
     const save = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } }, 400); };
     const ended = () => { try { return !!(root.WW && WW.director && WW.director.st && WW.director.st.ended); } catch (e) { return false; } };
     return {
@@ -1281,8 +1280,8 @@
   }
   chat.push = function (m, opts2 = {}) {
     if (!m) return null;
-    if (m.user) m = Object.assign({}, m, { user: norm(m.user) });
-    if (typeof m.text === 'string') m = Object.assign({}, m, { text: norm(m.text) });
+    if (m.user) m = Object.assign({}, m, { user: m.user });
+    if (typeof m.text === 'string') m = Object.assign({}, m, { text: m.text });
     if (opts2.quiet && opts2.noLog) {
       if (!restoredDay) {
         const last = lastRow();
@@ -1347,7 +1346,7 @@
     const cur = byId.get(id);
     if (!cur) return false;
     const merged = Object.assign({}, cur.msg, m);
-    if (typeof merged.text === 'string') merged.text = norm(merged.text);
+    if (typeof merged.text === 'string') merged.text = merged.text;
     if ('kind' in m && (m.kind === 'recall' || m.kind === 'deleted') && !('text' in m)) delete merged.text;
     const row = _.renderMsg(merged);
     row.dataset.id = id; row.dataset.day = cur.el.dataset.day;
@@ -1382,11 +1381,11 @@
     return node;
   };
   chat.clear = function () { list.innerHTML = ''; byId.clear(); hist.cursor = undefined; hist.done = false; empty.hidden = false; setUnseen(0); stick = true; };
-  chat.notice = (text) => chat.push({ kind: 'notice', text: norm(text) });
+  chat.notice = (text) => chat.push({ kind: 'notice', text: text });
   chat.system = function (text, o = {}) {
     const k = o.kind || 'system';
-    if (k === 'notice') return chat.push({ kind: 'notice', text: norm(text), time: o.time });
-    const id = chat.push({ kind: 'system', text: norm(text), time: o.time });
+    if (k === 'notice') return chat.push({ kind: 'notice', text: text, time: o.time });
+    const id = chat.push({ kind: 'system', text: text, time: o.time });
     const cur = byId.get(id);
     if (cur) cur.el.classList.add('sys-' + k);
     return id;
@@ -1396,7 +1395,7 @@
   const SC_COLORS = ['#955b6d', '#6b7e99', '#c99b32', '#c87c42', '#c94c4c'];
   chat.superchat = function (user, text, o = {}) {
     stimulus.mark('superchat');
-    user = norm(user); text = norm(text);
+    user = user; text = text;
     const id = 'sc' + (++seq);
     const ms = o.ms != null ? o.ms : 45000;
     const color = o.color || SC_COLORS[0];
@@ -1424,8 +1423,8 @@
     if (!m || !sc) return false;
     if (m.kind === 'deleted' || m.kind === 'recall') {
       sc.card.classList.add('is-deleted');
-      sc.bodyEl.textContent = norm(m.text || t('deleted'));
-    } else if (m.text != null) sc.bodyEl.textContent = norm(m.text);
+      sc.bodyEl.textContent = (m.text || t('deleted'));
+    } else if (m.text != null) sc.bodyEl.textContent = m.text;
     if (sc.rowId) chat.replace(sc.rowId, m);
     const r = byId.get(sc.rowId);
     if (r) r.el.classList.add('is-sc');
@@ -1451,7 +1450,7 @@
   ui.flames = { set() { return 3; }, get: () => 3, show() { return 3; }, hide() {} };
 
   chat.join = function (name, o = {}) {
-    name = norm(name);
+    name = name;
     const id = chat.system(t('joinLine', { name }), { kind: 'join' });
     const cur = byId.get(id);
     if (cur) cur.el.querySelector('.m-body').innerHTML = `<b class="m-jn">${esc(name)}</b> ${esc(t('joinTail'))}`;
@@ -1465,7 +1464,7 @@
   };
   chat.crowd = function (user, text) {
     if (Array.isArray(user)) return user.map((x) => chat.crowd(x.user, x.text));
-    const id = chat.push({ user: norm(user), text: norm(text), kind: 'viewer', avatar: 'default', anon: true, time: Date.now() });
+    const id = chat.push({ user: user, text: text, kind: 'viewer', avatar: 'default', anon: true, time: Date.now() });
     const cur = byId.get(id);
     if (cur) cur.el.classList.add('is-anon');
     return id;
@@ -1542,7 +1541,7 @@
     const ids = [];
     let prevDk = null;
     for (const rawM of msgs) {
-      const m = Object.assign({}, rawM, rawM.user ? { user: norm(rawM.user) } : null, typeof rawM.text === 'string' ? { text: norm(rawM.text) } : null);
+      const m = Object.assign({}, rawM, rawM.user ? { user: rawM.user } : null, typeof rawM.text === 'string' ? { text: rawM.text } : null);
       const day = msgDay(m), dk = _.dayKey(day);
       if (dk !== prevDk || m.label) { frag.append(sepEl(day, m.label)); prevDk = dk; }
       const id = 'm' + (++seq);
@@ -1597,7 +1596,7 @@
 
   chat.typing = function (on, who) {
     if (on) {
-      typingRow.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(t('typing', { who: norm(who || t('host')) }))}</span>`;
+      typingRow.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(t('typing', { who: (who || t('host')) }))}</span>`;
       typingRow.classList.add('is-on');
     } else typingRow.classList.remove('is-on');
   };
@@ -1776,7 +1775,7 @@
   chat.setOptions = function (listOpts) {
     if (optsLocked) listOpts = null;
     opts.innerHTML = '';
-    const items = (listOpts || []).map((o) => norm(typeof o === 'string' ? o : o && (o.text || o.label))).filter(Boolean).slice(0, 4);
+    const items = (listOpts || []).map((o) => (typeof o === 'string' ? o : o && (o.text || o.label))).filter(Boolean).slice(0, 4);
     opts.hidden = !items.length;
     for (const text of items) {
       const b = el('button', { class: 'ci-opt', type: 'button', title: text, text });
@@ -1799,7 +1798,7 @@
       if (!enabled) chat.setOptions(null);
     }
     if (placeholder != null) {
-      publicPhSaved = norm(placeholder);
+      publicPhSaved = placeholder;
       if (activeTab === 'public') {
         input.placeholder = publicPhSaved;
         input.setAttribute('aria-label', publicPhSaved);
@@ -1895,7 +1894,7 @@
   _.on('story:climax', () => updGift());
   _.on('perks:closed', () => updGift());
   function logGift(m) {
-    gift.log.unshift({ user: norm(m.user), gift: m.gift || t('cocoa'), n: m.count || 1, time: _.timeLabel(m.time) });
+    gift.log.unshift({ user: m.user, gift: m.gift || t('cocoa'), n: m.count || 1, time: _.timeLabel(m.time) });
     gift.log = gift.log.slice(0, 30);
     if (!giftPop.hidden) buildGift();
   }
@@ -1980,9 +1979,9 @@
 
   // ---------------------------------------------------------------- 在线观众名单
   let vList = [];
-  viewers.set = function (arr) { vList = (arr || []).map((v) => Object.assign({ state: 'watching' }, v, v.name ? { name: norm(v.name) } : null)); renderViewers(); };
+  viewers.set = function (arr) { vList = (arr || []).map((v) => Object.assign({ state: 'watching' }, v, v.name ? { name: v.name } : null)); renderViewers(); };
   viewers.setState = function (name, state) { const v = vList.find((x) => x.name === name); if (v) { v.state = state; renderViewers(); } emit('ui:viewerState', { name, state }); };
-  viewers.add = function (v) { vList.push(Object.assign({ state: 'watching' }, v, v.name ? { name: norm(v.name) } : null)); renderViewers(); };
+  viewers.add = function (v) { vList.push(Object.assign({ state: 'watching' }, v, v.name ? { name: v.name } : null)); renderViewers(); };
   viewers.remove = function (name) { vList = vList.filter((x) => x.name !== name); renderViewers(); };
   viewers.list = () => vList.map((v) => Object.assign({}, v));
   let headCount = null;

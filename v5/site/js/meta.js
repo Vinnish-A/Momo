@@ -258,7 +258,7 @@
   function inpageNotify(body, o) {
     const f = WW.ui && WW.ui.inpageNotify;
     if (typeof f !== 'function') return false;
-    const text = o.text || String(body).replace(/^(?:寞寞|雾雾)[：:]\s*/, '');     // 卡片上已经写了是她发的
+    const text = o.text || String(body).replace(/^寞寞[：:]\s*/, '');     // 卡片上已经写了是她发的
     let card = null;
     const onClick = () => {
       try { card && card.close && card.close(); } catch (e) { /* ignore */ }

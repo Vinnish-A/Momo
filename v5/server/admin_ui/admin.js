@@ -257,7 +257,7 @@
     $('sd-title').textContent = `会话 ${s.sid}`;
     const kw = Object.entries(d.kick_why || {}).map(([k, v]) => `${k}×${v}`).join('、');
     $('sd-meta').textContent = `${s.date} ${s.time} · 昵称 ${s.name || '（没取）'} · 玩家 ${s.pid}… · 时长 ${s.dur_s} · 最远 ${s.stage} · 结局 ${s.ending || '–'} · 移出 ${s.kicks}${kw ? '（' + kw + '）' : ''} · 发言 ${s.msgs} · ${s.dev || '设备未知'} · ${s.n} 条记录`;
-    const whoCls = (w) => ((w.startsWith('寞寞') || w.startsWith('雾雾')) ? 'who-her' : w === '后端' ? 'who-srv' : w === '·' ? 'who-ev' : w.startsWith(name) ? 'who-me' : null);
+    const whoCls = (w) => (w.startsWith('寞寞') ? 'who-her' : w === '后端' ? 'who-srv' : w === '·' ? 'who-ev' : w.startsWith(name) ? 'who-me' : null);
     table($('sd-rows'), [{ t: '时间' }, { t: '进度' }, { t: '段' }, { t: '谁' }, { t: '内容' }],
       d.rows.map((r) => ({ cls: [null, 'dim', null, whoCls(r.who), 't'], cells: [r.time, r.off, r.stage, r.who === '·' ? '事件' : r.who, r.text] })), { empty: '这个会话没有记录' });
     $('s-detail').hidden = false;

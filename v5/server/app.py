@@ -705,10 +705,6 @@ for name in MOTION_IMAGE_DIRS:
     app.mount(f'/img/{name}', StaticFiles(directory=MOTION_IMAGES / name), name=f'motions-{name}')
 if (MOTION_VIDEOS / 'phone').is_dir():
     app.mount('/video/phone', StaticFiles(directory=MOTION_VIDEOS / 'phone'), name='motions-video-phone')
-if (MOTIONS / 'site/orchestration').is_dir():
-    app.mount('/motions-orchestration', StaticFiles(directory=MOTIONS / 'site/orchestration'), name='motions-orchestration')
-if (MOTIONS / 'site').is_dir():
-    app.mount('/motions-site', StaticFiles(directory=MOTIONS / 'site'), name='motions-site')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':

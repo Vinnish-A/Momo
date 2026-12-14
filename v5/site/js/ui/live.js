@@ -13,7 +13,6 @@
   if (!P) return;
   const pad = _.pad;
   const fmtDur = (s) => (WW.clock ? WW.clock.fmtDur(s) : String(s));
-  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
 
   // ---------------------------------------------------------------- 搭骨架
   const $ = {};
@@ -102,7 +101,7 @@
       const plain = ln.checked == null;
       const row = el('div', { class: 'ln' + (plain ? ' plain' : '') + (ln.checked ? ' is-done' : '') });
       if (!plain) row.append(el('span', { class: 'bx', html: ln.checked ? TICK : BOX }));
-      row.append(el('span', { class: 'tx', text: norm(ln.text) }));
+      row.append(el('span', { class: 'tx', text: ln.text }));
       $.sticky.append(row);
     }
     $.sticky.hidden = false;
@@ -114,8 +113,8 @@
     let text;
     if (m.ended) text = t('musicEnded');
     else {
-      text = t('musicNow') + norm(m.title || '');
-      if (m.total) text += ' · ' + norm(m.list || t('musicList')) + ' ' + (m.idx || 1) + '/' + m.total;
+      text = t('musicNow') + (m.title || '');
+      if (m.total) text += ' · ' + (m.list || t('musicList')) + ' ' + (m.idx || 1) + '/' + m.total;
     }
     $.music.innerHTML = icon('music') + `<span class="mt">${esc(text)}</span>` + `<span class="lp${m.loop ? ' is-on' : ''}" title="loop">${icon('loop')}</span>`;
     $.music.hidden = false;
@@ -160,10 +159,10 @@
     return a;
   }
   live.offline = function ({ title, sub } = {}) {
-    if (typeof sub === 'string') sub = norm(sub);
-    if (sub && /主播[：:]\s*(?!寞寞|雾雾)/.test(sub)) sub = null;
+    if (typeof sub === 'string') sub = sub;
+    if (sub && /主播[：:]\s*(?!寞寞)/.test(sub)) sub = null;
     $.offline.innerHTML = '';
-    $.offline.append(el('div', { class: 'ec-in' }, el('h3', { text: norm(title || t('offlineTitle')) }), el('p', { text: sub || t('offlineSub') }), clearLink()));
+    $.offline.append(el('div', { class: 'ec-in' }, el('h3', { text: (title || t('offlineTitle')) }), el('p', { text: sub || t('offlineSub') }), clearLink()));
     if (ui.mascot && ui.mascot.state() === 'offline') $.offline.append(el('div', { class: 'off-mascot' }, ui.mascot.el(200)));
   };
   _.on('ui:mascot', (e) => { if (e && e.state === 'offline' && live.coverKind && live.coverKind() === 'offline' && !$.offline.querySelector('.off-mascot')) $.offline.append(el('div', { class: 'off-mascot' }, ui.mascot.el(200))); });
@@ -174,7 +173,7 @@
     clearTimeout(gbT);
     const b = el('div', { class: 'ov ov-gift', 'aria-hidden': 'true' },
       el('img', { class: 'gb-av', src: _.avatarUrl(avatar || null, user), alt: '' }),
-      el('div', { class: 'gb-t' }, el('b', { text: norm(user || '') }), el('span', { text: t('giftBanner', { gift, n }) })),
+      el('div', { class: 'gb-t' }, el('b', { text: (user || '') }), el('span', { text: t('giftBanner', { gift, n }) })),
       el('img', { class: 'gb-ic', src: _.asset('img/ui/av-cocoa.svg'), alt: '' }),
       el('em', { class: 'gb-n', text: '×' + n }));
     P.append(b);
@@ -194,10 +193,10 @@
         const s = t('endcardNext', { when: late ? t('ecTomorrow') : t('ecTonight') });
         return /今晚|明晚|今天|明天/.test(s) ? s : s.replace(/^(晚上|每晚)?/, late ? '明晚' : '今晚');
       };
-      let nx = typeof next === 'string' ? norm(next) : next;
+      let nx = typeof next === 'string' ? next : next;
       if (nx === true || (nx && typeof nx === 'object')) nx = nextLine();
       else if (nx && !/[·：:]/.test(nx) && !/21:00|九点/.test(nx)) nx = nextLine();
-      if (typeof nx === 'string' && /主播[：:]\s*(?!寞寞|雾雾)/.test(nx)) nx = nextLine();
+      if (typeof nx === 'string' && /主播[：:]\s*(?!寞寞)/.test(nx)) nx = nextLine();
       $.endcard.innerHTML = '';
       $.endcard.append(el('img', { class: 'ec-sigil', src: _.asset('img/ui/sigil_64.png'), alt: '', 'aria-hidden': 'true' }));
       const box = el('div', { class: 'ec-in' }, el('h3', { text: line }));
@@ -207,16 +206,16 @@
         if (top && top.length) {
           au.append(el('div', { class: 'ec-aud-s', text: t('ecTop') }));
           const g = el('div', { class: 'ec-top' });
-          for (const a of top) g.append(el('b', { text: norm(a.name || '') }), el('span', { class: 'ec-dur tnum', text: a.dur || '' }), el('span', { class: 'ec-note', text: norm(a.note || '') }));
+          for (const a of top) g.append(el('b', { text: (a.name || '') }), el('span', { class: 'ec-dur tnum', text: a.dur || '' }), el('span', { class: 'ec-note', text: (a.note || '') }));
           au.append(g);
         }
         box.append(au);
       } else if (audience && audience.length) {
         const au = el('div', { class: 'ec-aud' }, el('div', { class: 'ec-aud-h', text: t('ecAudienceHead', { n: audience.length }) }));
         for (const a of audience) {
-          const r = el('div', { class: 'ec-aud-r' }, el('b', { text: norm(a.name || '') }));
+          const r = el('div', { class: 'ec-aud-r' }, el('b', { text: (a.name || '') }));
           if (a.dur) r.append(el('span', { text: ' · ' + (/^观看/.test(a.dur) ? a.dur : t('ecWatched', { dur: a.dur })) }));
-          if (a.note) r.append(el('span', { class: 'ec-note', text: ' · ' + norm(a.note) }));
+          if (a.note) r.append(el('span', { class: 'ec-note', text: ' · ' + a.note }));
           au.append(r);
         }
         box.append(au);
@@ -238,7 +237,7 @@
       if (credits && credits.length) {
         const roll = el('div', { class: 'ec-roll', 'aria-hidden': 'true' });
         const col = el('div', { class: 'ec-roll-in' });
-        for (const n of credits) col.append(el('span', { text: norm(n), class: /未登录用户/.test(n) ? 'fx-unl' : null }));
+        for (const n of credits) col.append(el('span', { text: n, class: /未登录用户/.test(n) ? 'fx-unl' : null }));
         roll.append(col);
         $.endcard.append(roll);
         const dur = Math.max(8000, Math.min(40000, credits.length * 60));
@@ -262,7 +261,7 @@
       okB.addEventListener('click', () => { live.banner.hide(); emit('banner:ok'); });
       noB.addEventListener('click', () => { live.banner.hide(); emit('banner:no'); });
       $.banner.append(el('div', { class: 'bn-ic', html: icon('bell') }),
-        el('div', { class: 'bn-t', html: `<b>${esc(norm(title || t('bell')))}</b>${esc(norm(text || ''))}` }),
+        el('div', { class: 'bn-t', html: `<b>${esc((title || t('bell')))}</b>${esc((text || ''))}` }),
         el('div', { class: 'bn-a' }, noB, okB));
       $.banner.classList.add('is-on');
       emit('banner:show');
@@ -574,9 +573,9 @@
   });
   live.gate = function (o = {}) {
     if (gate.open) return gate.p;
-    gateEl.querySelector('.gt-t').textContent = norm(o.text || t('gateBtn'));
+    gateEl.querySelector('.gt-t').textContent = (o.text || t('gateBtn'));
     const sub = gateEl.querySelector('.gt-sub');
-    sub.textContent = norm(o.sub != null ? o.sub : t('gateSub'));
+    sub.textContent = (o.sub != null ? o.sub : t('gateSub'));
     sub.hidden = !sub.textContent;
     gateTips.innerHTML = '';
     if (o.headphones !== false) gateTips.append(el('div', { class: 'nt-row gt-hp', html: `<span class="nt-ic">${icon('headphones')}</span><span class="nt-t">${esc(t('gateHeadphones'))}</span>` }));
@@ -779,7 +778,7 @@
     clearTimeout(capT); clearInterval(capTick);
     const box = $.caption, tx = box.querySelector('.cap-t');
     if (text == null || text === '') { box.classList.add('is-out'); capT = setTimeout(() => { box.hidden = true; box.classList.remove('is-out'); }, 260); emit('ui:caption', { text: null }); return; }
-    const chars = [...String(norm(text))];
+    const chars = [...String(text)];
     box.hidden = false; box.classList.remove('is-out');
     tx.textContent = '';
     let i = 0;
@@ -840,7 +839,7 @@
   function dmPlace(o, force) {
     const scale = typeof o.size === 'number' ? o.size : SIZE[o.size] || 1;
     const m = dmMetrics(scale);
-    const node = el('span', { class: 'dm', text: norm(o.text) });
+    const node = el('span', { class: 'dm', text: o.text });
     node.style.fontSize = m.fs + 'px';
     if (o.color) node.style.color = o.color;
     node.style.visibility = 'hidden';
@@ -950,7 +949,7 @@
     const D = o.ms || 7000;
     const w0 = { nodes: [], anims: [] };
     for (let i = 0; i < lanes; i++) {
-      const node = el('span', { class: 'dm dm-wall', text: norm(text) });
+      const node = el('span', { class: 'dm dm-wall', text: text });
       node.style.fontSize = m.fs + 'px';
       node.style.top = i * m.lh + Math.round(m.lh * 0.08) + 'px';
       $.dm.append(node);
@@ -962,7 +961,7 @@
     if (!o.loop) w0.anims[0].onfinish = () => { w0.nodes.forEach((n) => n.remove()); DM.walls.delete(w0); };
     $.dm.classList.add('is-forced');
     return {
-      set(tx) { for (const n of w0.nodes) n.textContent = norm(tx); },
+      set(tx) { for (const n of w0.nodes) n.textContent = tx; },
       stop() { w0.anims.forEach((a) => a.pause()); },
       remove() { w0.anims.forEach((a) => a.cancel()); w0.nodes.forEach((n) => n.remove()); DM.walls.delete(w0); },
     };
@@ -1127,7 +1126,7 @@
   }
   function chatLines() {
     const rows = (ui.chat && ui.chat.recent ? ui.chat.recent(8) : []).filter((m) => m.kind !== 'notice' && m.kind !== 'recall');
-    const all = rows.map((m) => ({ user: norm(m.user || (m.kind === 'her' ? t('host') : m.self ? (ui.chat.self().name || '') : '')), text: m.kind === 'photo' ? '[图片]' : m.kind === 'clip' ? '[切片] ' + norm(m.title || '') : m.kind === 'deleted' ? t('deleted') : norm(String(m.text || '')), her: m.kind === 'her' || m.her, sys: m.kind === 'system', self: !!m.self || m.kind === 'self', color: m.color }));
+    const all = rows.map((m) => ({ user: (m.user || (m.kind === 'her' ? t('host') : m.self ? (ui.chat.self().name || '') : '')), text: m.kind === 'photo' ? '[图片]' : m.kind === 'clip' ? '[切片] ' + (m.title || '') : m.kind === 'deleted' ? t('deleted') : String(m.text || ''), her: m.kind === 'her' || m.her, sys: m.kind === 'system', self: !!m.self || m.kind === 'self', color: m.color }));
     return all.concat(MR.extra).slice(-6);
   }
   function drawChatList(c, x, y, w, h, fs, gap) {
@@ -1205,7 +1204,7 @@
     avatar(c, _.avatarUrl('her'), vx, vy + vh + 16, 48);
     c.fillStyle = '#221e20'; c.font = `700 22px ${f}`;
     const info = ui.info && ui.info.state ? ui.info.state() : { day: 1031 };
-    c.fillText(norm(info.title || t('streamTitle', { day: info.day || 1031 })), vx + 62, vy + vh + 36);
+    c.fillText((info.title || t('streamTitle', { day: info.day || 1031 })), vx + 62, vy + vh + 36);
     c.font = `15px ${f}`; c.fillStyle = '#5a5155'; c.fillText([t('host')].concat(Array.isArray(info.tags) ? info.tags : []).join('  ·  '), vx + 62, vy + vh + 60);
     c.fillStyle = '#f1eaed'; rr(c, vx, vy + vh + 84, vw, 34, 6); c.fill();
     const cx = 904, cw = W - cx - 24, cy = 80, ch = H - cy - 24;
@@ -1267,7 +1266,7 @@
     return MR.cv;
   };
   mirror.stop = function () { MR.on = false; cancelAnimationFrame(MR.raf); MR.raf = 0; emit('ui:mirror', { on: false }); };
-  mirror.push = function (m) { if (m) { MR.extra.push({ user: norm(m.user || ''), text: norm(String(m.text || '')), her: !!m.her || m.user === t('host') || m.user === '雾雾' }); MR.extra = MR.extra.slice(-6); } };
+  mirror.push = function (m) { if (m) { MR.extra.push({ user: (m.user || ''), text: String(m.text || ''), her: !!m.her || m.user === t('host') }); MR.extra = MR.extra.slice(-6); } };
   mirror.canvas = () => MR.cv;
   mirror.version = () => MR.ver;
   mirror.isOn = () => MR.on;

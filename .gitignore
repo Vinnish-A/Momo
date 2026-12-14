@@ -9,7 +9,6 @@ art/private_ref/
 /art/
 /archive/
 /site/
-research/datasets/
 
 # 运行时状态（玩家会话、榜单、用量、日志）
 v5/server/state/

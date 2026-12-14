@@ -20,7 +20,7 @@
   }
 
   ui.applyStrings = function (obj) {
-    const clean = _.normMomo ? _.normMomo(obj || {}) : (obj || {});
+    const clean = (obj || {});
     const merge = (dst, src) => {
       for (const k in src) {
         if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') merge(dst[k], src[k]);
@@ -36,14 +36,13 @@
       const r = await fetch(_.asset(path), { cache: 'no-cache' });
       if (!r.ok) return null;
       const raw = await r.json();
-      return _.normMomo ? _.normMomo(raw) : raw;
+      return raw;
     } catch (e) { return null; }
   }
 
   const NICK_KEYS = { title: 'nickTitle', sub: 'nickSub', avatar: 'nickAvatar', checking: 'nickChecking', ok: 'nickOk', later: 'nickLater', yourName: 'nickYourName', placeholders: 'nickPlaceholders' };
   ui.useSiteData = function (site) {
     if (!site) return;
-    site = _.normMomo ? _.normMomo(site) : site;
     const S = WW.uiStrings;
     if (site.ui && typeof site.ui === 'object') { ui.applyStrings(site.ui); applyDataS(doc); }
     if (site.nick) for (const k in NICK_KEYS) if (site.nick[k] != null && typeof site.nick[k] !== 'object' || (k === 'placeholders' && Array.isArray(site.nick[k]))) S[NICK_KEYS[k]] = site.nick[k];
@@ -65,7 +64,7 @@
     const name = site.siteName || (site.ui && site.ui.siteName);
     if (name) ui.setSiteName(name);
     if (site.fanart && ui.fanart) ui.fanart.set(site.fanart);
-    if (site.redeem && ui.points) ui.points.setItems(site.redeem.map((r) => ({ id: r.id || r.key, key: r.key || r.id, label: _.normMomo(r.label || r.name), cost: r.cost })));
+    if (site.redeem && ui.points) ui.points.setItems(site.redeem.map((r) => ({ id: r.id || r.key, key: r.key || r.id, label: (r.label || r.name), cost: r.cost })));
     if (site.noise && ui.points) ui.points.noise = site.noise;
     if (site.emotes) S.emotes = site.emotes;
     if (site.nowListening && ui.profile) ui.profile.setListening(site.nowListening);

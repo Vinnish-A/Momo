@@ -1,5 +1,5 @@
 // stage.js: the stream picture. Room drawing + window rain + transparent 3D girl + foreground glow/steam.
-// export createStage(host, {lighting, background, mode, speed, ...}) -> Promise<stage>. API per docs/v5-build.md §4.
+// export createStage(host, {lighting, background, mode, speed, ...}) -> Promise<stage>. API: the object returned at the end of createStage().
 import * as THREE from 'three';
 import { loadRig, makeRng, copyPose, makePose, ease } from './rig.js';
 import { Performer, ACTIONS, ALIASES, FACES, handHang, AMB_EXTRA, NEW_CLIPS } from './actions.js';
@@ -2732,18 +2732,6 @@ export async function createStage(host, opts = {}) {
     if (bo.handAdj.length() > 0.16) bo.handAdj.setLength(0.16);
   }
   // everything but rect r (she is behind it), with a notch for the hand that holds its edge
-  function holeClip(r, hb, edge) {
-    const W = innerWidth, H = innerHeight, L = r.left, T = r.top, R = r.right ?? r.left + r.width, B = r.bottom ?? r.top + r.height;
-    let hole = [[L, T], [R, T], [R, B], [L, B]];
-    if (hb) {
-      const pad = 5, x0 = hb.x0 - pad, x1 = hb.x1 + pad, y0 = hb.y0 - pad, y1 = hb.y1 + pad;
-      if (edge === 'top') hole = [[L, T], [x0, T], [x0, y1], [x1, y1], [x1, T], [R, T], [R, B], [L, B]];
-      else if (edge === 'right') hole = [[L, T], [R, T], [R, y0], [x0, y0], [x0, y1], [R, y1], [R, B], [L, B]];
-      else hole = [[L, T], [R, T], [R, B], [L, B], [L, y1], [x1, y1], [x1, y0], [L, y0]];
-    }
-    const pts = [[0, 0], [W, 0], [W, H], [0, H], [0, 0], ...hole, hole[0], [0, 0]];
-    return 'polygon(evenodd, ' + pts.map(([x, y]) => `${Math.round(x)}px ${Math.round(y)}px`).join(', ') + ')';
-  }
   const boProj = (p) => { const v = p.clone().project(bo.cam); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; };
   function boHandBox(side) {
     const pre = side === 'L' ? 'left' : 'right', pts = [];
@@ -4936,6 +4924,8 @@ vec3 wwBangs(vec3 p) {
     on(evt, fn) { (listeners[evt] ||= new Set()).add(fn); return () => listeners[evt]?.delete(fn); },
     off(evt, fn) { listeners[evt]?.delete(fn); },
     actions: () => ACTIONS.map((a) => ({ ...a, aka: [...a.aka] })),
+    // can play(name) run it? (a real clip, an alias, or one of the special cases play() handles itself)
+    has: (name) => perf.has(name) || ['peek', 'freeze', 'slump', 'snap_close', 'real_eye', 'cursor_glance', 'cup2_give'].includes(ALIASES[name] || name),
     faces: () => Object.keys(FACES),
     play(name, popt = {}) {
       name = ALIASES[name] || name;

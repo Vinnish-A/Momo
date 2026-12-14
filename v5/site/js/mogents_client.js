@@ -1,5 +1,5 @@
 // Mogents + Monet 客户端具身动作、15 鬼脸与 18 项一语成谶执行器桥接模块 (v5/site/js/mogents_client.js)
-// 连接后端 /api/mogents/*、直播主舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
+// 连接后端 /api/mogents/*、直播主舞台 WW.stage、
 // 提问箱铅笔圈字 WW.qbox、阴气异变 WW.yinqi、弹幕输入框共执一笔灰字与统一命名审查。
 (function (root) {
   'use strict';
@@ -147,14 +147,11 @@
   }
 
   function collectProprioceptiveFrame(overrides = {}) {
-    const labProp =
-      root.motionLab && typeof root.motionLab.mogentsProprioception === 'function'
-        ? root.motionLab.mogentsProprioception() || {}
-        : {};
+    // 主舞台（WW.stage）还没有对外暴露身体状态（当前动作、手里有没有笔等），这些字段暂时都发默认值
+    const labProp = {};
     const st = WW.director?.st || {};
     const live = typeof WW.director?.liveState === 'function' ? WW.director.liveState() || {} : {};
     const cocoaCold = Boolean(
-      labProp.cocoa_cold ||
       live.cocoa === 'cold' ||
       (st.stage && Number(st.stage) >= 2) ||
       sensorState.suppressedIdleGroups.has('drink'),
@@ -420,11 +417,6 @@
 
     playMappedSound(rec.soundId);
 
-    // Forward 3D room & body effectors directly to Motions runtime controller if mounted
-    if (root.motionLab && typeof root.motionLab.triggerMogentsEffector === 'function') {
-      try { root.motionLab.triggerMogentsEffector(effectorId, opts); } catch (_) { /* continue to WW.stage */ }
-    }
-
     const S = WW.stage;
     switch (effectorId) {
       case 'lamp_cold_out': {
@@ -557,7 +549,7 @@
     if (v2 && Array.isArray(v2.exclude_idle_groups)) {
       for (const g of v2.exclude_idle_groups) {
         sensorState.suppressedIdleGroups.add(g);
-        try { WW.stage?.exclude?.(g, true); } catch (_) { /* optional stage hook */ }
+        try { WW.stage?.idleExclude?.([g], { add: true }); } catch (_) { /* stage not ready */ }
       }
     }
 
@@ -591,14 +583,7 @@
       });
     }
 
-    if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
-      try {
-        root.motionLab.applyMogentsTurn(
-          { motions_v2_plan: res.motions_v2_plan, scheduled_effectors: [] },
-          { autoPlay: true, contextText },
-        );
-      } catch (_) { /* fallback to WW.stage */ }
-    } else if (WW.stage) {
+    if (WW.stage) {
       const playedMotion = res.motions_v2_plan ? playStageMotionFromPlan(res.motions_v2_plan) : false;
       if (!playedMotion && res.beat) {
         const b = res.beat;

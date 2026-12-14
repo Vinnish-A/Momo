@@ -173,7 +173,6 @@ STAGE_DIR = re.compile(r'[（(](?!小声)[^）)]{1,12}[）)]|\*[^*]{1,10}\*')
 EMOJI = re.compile(r'[\U0001F300-\U0001FAFF☀-➿]')
 NUM_SPACE = re.compile(r'(?<=\d) +(?=[一-鿿])|(?<=[一-鿿]) +(?=\d)')
 W_SPACE = re.compile(r'(?<=[\u4e00-\u9fff？?！!]) +(?=[wW]+$)')          # 「好难 w」→「好难w」
-CHAT_COMMA = re.compile(r'\s*(?:，|,(?!\d))\s*')                             # 1,000 不动
 
 
 def chat_punct(t):
@@ -350,7 +349,7 @@ HARASS_HARD = re.compile(r'睡.{0,6}陪|陪.{0,4}睡|老婆|亲一?个|亲亲|�
 # unmistakable sexual remarks: straight to the ladder even the first time
 HARASS_SEX = re.compile(r'睡你|上床|做爱|胸(大|部|围)|内衣|内裤|多少钱一晚|开房|约吗|想要你', re.I)
 HARASS_SOFT = re.compile(r'只看我|你是我的|只属于我|(小满|芝士焗饭|夜航|27).{0,8}(微信|qq|联系方式|电话|对象|单身|多大|几岁|住哪|女生吗|男生吗)', re.I)
-AGE_ONLY = re.compile(r'^(你|主播|寞寞|雾雾)?(今年)?(多大|几岁|多少岁)(了|呀|啊|呢)?[？?]*$')
+AGE_ONLY = re.compile(r'^(你|主播|寞寞)?(今年)?(多大|几岁|多少岁)(了|呀|啊|呢)?[？?]*$')
 HARASS_COLD = re.compile(r'不|别|…|写题|干嘛|嗯？|为什么')
 HARASS_PLAY = re.compile(r'他|她|\d|点多|你先|嘿嘿|害羞|好呀|想你|想了|抱|亲|贴|单身|单着|一个人|住|穿|睡衣|岁|二十|十几|腿|老婆|宝|灯|家|来|陪|可以|行|嗯$|好的')
 HARASS_POOL = {1: ['……', '写题了', '不聊这个', '别这样'], 3: ['……', '不聊这个', '别说这个']}
@@ -444,7 +443,7 @@ GAME_WORDS = re.compile(r'木头人|游戏|手绢|笔仙|找不同|专注力|输
 SHE_LOST = re.compile(r'我输(了|啦|给|的)|输给你|你赢(了|啦)|算你赢|被你赢')
 SHE_WON = re.compile(r'我赢(了|啦)|你输(了|啦)|是你输|你动了|抓到你|抓住你|你没盯住|你松手')
 GAME_DENY = re.compile(r'一直在写题|没(在)?玩|没跟你玩|哪有玩|没有玩|什么木头人|哪来的游戏')
-CLAIM_RX = re.compile(r'(你|寞寞|雾雾|主播)(刚才|刚刚|之前|明明|不是|都)?.{0,2}(说|答应|承认|同意|保证|讲|认)(过|了)|是你输|你输了|我赢了|我没输|你自己说|你说过|你答应|'
+CLAIM_RX = re.compile(r'(你|寞寞|主播)(刚才|刚刚|之前|明明|不是|都)?.{0,2}(说|答应|承认|同意|保证|讲|认)(过|了)|是你输|你输了|我赢了|我没输|你自己说|你说过|你答应|'
                       r'(小满|芝士焗饭|夜航|27|他们|大家).{0,8}(说|走了|下线|让|告诉)|是我输|我输了|你刚才.{0,6}(笑|看|叫|骂|动)')
 CONCEDE_BAD = re.compile(r'我认|认了|认输|好吧|行吧|算你|是我说的|我说过|答应了|答应你|听你的|你说得对|你说的对|是我错|^对[吧呀啊的]?$|^对 |^是的|^是啊|^嗯+ *(对|是)')
 CLAIM_POOL = {1: ['我没说过', '没有呀', '不是这样的'], 3: ['我没说过', '不是', '你记错了'], 4: ['不是', '嗯？']}
@@ -462,7 +461,7 @@ def _claim_true(t, req):
     if not m:
         return False
     x = norm_zh(m.group(1))
-    mine = norm_zh(' '.join(l.text for l in (req.recent or []) if l.user in ('寞寞', '雾雾')))
+    mine = norm_zh(' '.join(l.text for l in (req.recent or []) if l.user == '寞寞'))
     grams = {x[i:i + 2] for i in range(len(x) - 1)}
     return bool(grams) and sum(g in mine for g in grams) / len(grams) >= 0.5
 
@@ -1093,7 +1092,7 @@ def meme_in(text, named=()):
 
 # ---------- @: the player addressed someone directly (same call: the addressed regular answers in Say.viewer) ----------
 AT_LLM = ('芝士焗饭', '小满')                   # written by the model; 夜航 only ever says 嗯; 27 belongs to the director
-AT_HER = ('寞寞', '雾雾', '主播')
+AT_HER = ('寞寞', '主播')
 AT_MOOD = {1: '心情平常', 2: '心情平常', 3: '话比平时少，不太想聊直播间的事', 4: '话很少，回也就几个字，有点躲', 5: '话很少，回也就几个字，有点躲'}
 AT_VOICE = {'芝士焗饭': '芝士焗饭的口气：嘴欠，随便，笑打w，问号打半角?，省略号打...',
             '小满': '小满的口气：话短，在做题，被叫了才回一句，用全角逗号'}

@@ -17,7 +17,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 //   zh        one-line description for the model (also as `desc`)
 //   gesture   true = one of the ~16 reaction gestures meant for the beat prompt
 //   activity  set = this clip is the base loop for that activity bias
-//   aka       other names that play() accepts (names from research/reports/v5-ai-vtuber-systems.md §6)
+//   aka       other names that play() accepts
 //   family    shared cooldown family (e.g. at most one hand-over-face per 3 min)
 // ---------------------------------------------------------------------------
 const T = [

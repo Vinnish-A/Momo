@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Review the recorded player sessions of 雾雾的自习室 (v5/server/state/sessions, written by v5/server/sessionlog.py).
+"""Review the recorded player sessions of 寞寞的自习室 (v5/server/state/sessions, written by v5/server/sessionlog.py).
 
 Read-only. Usage:
   python tools/sessions.py list [--date 2026-12-09] [--md]
@@ -130,12 +130,12 @@ def rows_of(recs, name, srv=True):
         elif k == 'qbox':
             rows.append((t, sg, me + '·提问箱', d.get('text', '')))
         elif k == 'line':
-            who = '雾雾' if d.get('her') else d.get('user', '?')
+            who = '寞寞' if d.get('her') else d.get('user', '?')
             rows.append((t, sg, who, d.get('text') if 'text' in d else f"<{d.get('kind', '?')}>"))
         elif k == 'superchat':
             rows.append((t, sg, (d.get('user') or '?') + '·SC', d.get('text', '')))
         elif k == 'voice':
-            rows.append((t, sg, '雾雾·语音', d.get('text') or f"<{d.get('clip', '')}>" + ('' if d.get('audible') else ' (没声音)')))
+            rows.append((t, sg, '寞寞·语音', d.get('text') or f"<{d.get('clip', '')}>" + ('' if d.get('audible') else ' (没声音)')))
         elif k.startswith('srv:'):
             if not srv:
                 continue

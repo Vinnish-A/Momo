@@ -30,10 +30,10 @@
   };
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) ui.titleMention(false); });
   ui.setOnAirTitle = (on) => { onAirTitle = !!on; applyTitle(); };
-  // 站名只会是寞寞的（兼容旧数据传入「雾雾」，统一归一为「寞寞」）
+  // 站名只会是寞寞的
   ui.setSiteName = function (s) {
-    if (s && !/寞寞|雾雾/.test(String(s))) s = null;
-    siteName = String(s ? String(s).replace(/雾雾/g, '寞寞') : t('siteName'));
+    if (s && !/寞寞/.test(String(s))) s = null;
+    siteName = String(s || t('siteName'));
     for (const id of ['site-name', 'foot-name']) { const n = doc.getElementById(id); if (n) n.textContent = siteName; }
     const b = _.$('.brand'); if (b) b.setAttribute('aria-label', siteName);
     applyTitle();
@@ -65,7 +65,7 @@
   ui.toast = function (text, ms = 2400) {
     const box = doc.getElementById('toasts');
     if (!box || !text) return;
-    text = _.normMomo ? _.normMomo(String(text)) : String(text);
+    text = String(text);
     const n = el('div', { class: 'toast', role: 'status', text });
     if (root.innerWidth < 760) {
       box.classList.add('is-phone');
@@ -179,7 +179,7 @@
       const okB = el('button', { class: 'btn btn-primary', type: 'button', text: o.ok || t('bellHintOk') });
       const noB = el('button', { class: 'btn', type: 'button', text: o.no || t('bellHintNo') });
       hintEl = el('div', { class: 'bell-hint', role: 'dialog', 'aria-label': t('bell') },
-        el('p', { text: o.text && !inpageOnly() ? _.normMomo(o.text) : t(inpageOnly() ? 'bellHintTextInpage' : 'bellHintText') }), el('div', { class: 'bh-a' }, noB, okB));
+        el('p', { text: o.text && !inpageOnly() ? o.text : t(inpageOnly() ? 'bellHintTextInpage' : 'bellHintText') }), el('div', { class: 'bh-a' }, noB, okB));
       okB.addEventListener('click', () => { closeHint('ok'); if (!ui.bell.isOn()) toggleBell(true); });
       noB.addEventListener('click', () => closeHint('no'));
       doc.body.append(hintEl);
@@ -298,7 +298,7 @@
     if (text == null || text === '') { if (capEl) { capEl.classList.remove('is-in'); const c = capEl; capT = setTimeout(() => { c.hidden = true; }, 260); } return; }
     if (!dock) return;
     if (!capEl || !dock.contains(capEl)) { capEl = el('div', { class: 'mini-cap', hidden: true, 'aria-live': 'polite' }, el('span')); dock.append(capEl); }
-    const span = capEl.firstChild, chars = [...String(_.normMomo ? _.normMomo(text) : text)];
+    const span = capEl.firstChild, chars = [...String(text)];
     span.textContent = '';
     capEl.hidden = false;
     requestAnimationFrame(() => capEl.classList.add('is-in'));
@@ -583,7 +583,7 @@
 
   // ---------------------------------------------------------------- 页面内容
   ui.pages = {
-    setData(d) { siteData = d ? (_.normMomo ? _.normMomo(d) : d) : null; if (siteData && siteData.strings && ui.applyStrings) ui.applyStrings(siteData.strings); if (route) renderPage(route); _.emit('ui:siteData', siteData); },
+    setData(d) { siteData = d || null; if (siteData && siteData.strings && ui.applyStrings) ui.applyStrings(siteData.strings); if (route) renderPage(route); _.emit('ui:siteData', siteData); },
     data: () => siteData,
     rerender() { if (route) renderPage(route); },
   };
@@ -598,7 +598,7 @@
   }
   function paras(list, cls) {
     const box = el('div', { class: cls || 'prose' });
-    for (const p of [].concat(list || [])) box.append(el('p', { text: _.normMomo ? _.normMomo(p) : p }));
+    for (const p of [].concat(list || [])) box.append(el('p', { text: p }));
     return box;
   }
   function kvList(list) {
@@ -607,7 +607,7 @@
       const k = Array.isArray(row) ? row[0] : row.k || row.key || row.label;
       const v = Array.isArray(row) ? row[1] : row.v || row.value;
       if (/语音包/.test(k)) continue;
-      dl.append(el('dt', { text: _.normMomo(k) }), el('dd', { text: _.normMomo(v) }));
+      dl.append(el('dt', { text: k }), el('dd', { text: v }));
     }
     return dl;
   }
@@ -624,29 +624,29 @@
       const hero = el('div', { class: 'card page-card' });
       const head = el('div', { class: 'about-hero' },
         el('img', { src: _.avatarUrl('her'), alt: '' }),
-        el('div', null, el('h2', { text: _.normMomo(a.name || t('host')) }), paras(a.intro || [])));
+        el('div', null, el('h2', { text: (a.name || t('host')) }), paras(a.intro || [])));
       hero.append(head, el('p', { class: 'hid-text', text: t('hidSees') }));
       w.append(hero);
       if (ui.anniv) w.append(ui.anniv.card());
       if (a.facts) { const c = el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutFacts'))}` }), kvList(a.facts)); w.append(c); }
       if (a.gear) {
         const c = el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutGear'))}` }), kvList(a.gear));
-        if (a.note) c.append(el('p', { class: 'about-note', text: _.normMomo(a.note) }));
+        if (a.note) c.append(el('p', { class: 'about-note', text: a.note }));
         w.append(c);
-      } else if (a.note) w.append(el('div', { class: 'card page-card' }, el('p', { class: 'about-note', text: _.normMomo(a.note) })));
+      } else if (a.note) w.append(el('div', { class: 'card page-card' }, el('p', { class: 'about-note', text: a.note })));
       if (a.notes && a.notes.length) {
         const ul = el('ul', { class: 'about-notes' });
-        for (const n of a.notes) ul.append(el('li', { text: _.normMomo(n) }));
+        for (const n of a.notes) ul.append(el('li', { text: n }));
         w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutNotes'))}` }), ul, el('p', { class: 'hid-text', text: t('hidDont') })));
       }
       const contact = a.contact || S().contact;
-      if (contact) w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('contact'))}` }), el('p', { text: _.normMomo(contact) })));
+      if (contact) w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('contact'))}` }), el('p', { text: contact })));
       return w;
     },
     faq() {
       const w = pageShell('faq');
       const c = el('div', { class: 'card page-card' });
-      for (const f of S().faq || []) c.append(el('div', { class: 'faq-item' }, el('h4', { text: _.normMomo(f.q) }), el('p', { text: _.normMomo(f.a) })));
+      for (const f of S().faq || []) c.append(el('div', { class: 'faq-item' }, el('h4', { text: f.q }), el('p', { text: f.a })));
       if (!(S().faq || []).length) c.append(el('p', { class: 'empty', text: '…' }));
       c.append(el('p', { class: 'hid-text', text: t('hidRule') }));
       w.append(c);

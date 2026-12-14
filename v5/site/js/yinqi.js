@@ -186,10 +186,10 @@
   const FU_TEXT = (url) => `【转发保平安】${(U().siteName && U().siteName()) || '寞寞的自习室'} ${url}\n看到的人转发给三个人 不然她今晚来找你`;
   const pageUrl = () => root.location.origin + root.location.pathname;
   const alive = (u) => { const C = WW.chat; return !!(C && C.silent && !C.silent.has(u)); };
-  // 一条转发。who: '寞寞'（原帖，整张符；兼容旧 '雾雾'）| 常驻名字 | 'self'
+  // 一条转发。who: '寞寞'（原帖，整张符）| 常驻名字 | 'self'
   function forward(who) {
     const C = U().chat; if (!C || !C.push) return null;
-    const isHer = who === '寞寞' || who === '雾雾';
+    const isHer = who === '寞寞';
     let m;
     if (isHer) m = { kind: 'fu', user: '寞寞', her: true, avatar: 'her', time: new Date() };
     else if (who === 'self') { const me = (C.self && C.self()) || {}; m = { kind: 'fu', fwd: true, self: true, user: me.name || st().name || '', avatar: me.avatar || st().avatar, time: new Date() }; }

@@ -4,10 +4,9 @@
 - [Test harness masks globals](test-harness-masks-globals.md) — fast-mode init script defines window.PR; always smoke-test with no init script
 - [Heredoc trips safety check](heredoc-trips-safety-check.md) — write patch scripts with Write and run them; inline heredoc Python gets refused
 - [Agent scores inflated](agent-scores-inflated.md) — agents scored 85–93 when the user scored 50; agent scores aren't proof of quality
-- [v4 content rework](v4-content-rework.md) — user chose a rework over polish (2026-12-07); add a haunted-computer layer for players who leave
 - [No padding waits](no-padding-waits.md) — no timer gating, but v5 was too fast: hold anomalies ≥8 s, lead-ins, slow burn, explore breathers after big beats
 - [LLM backend direction](llm-backend-direction.md) — original VTuber stream (docs/v5-design.md + v5-horror.md); DeepSeek via tools/_keys.load_llm(); haunting background-only
-- [Secrets location](project-secrets-location.md) — every API key/base URL goes in /mnt/f/monika/config/secrets.toml, read by tools/_keys.py; never under site/
+- [Secrets location](project-secrets-location.md) — every API key/base URL goes in config/secrets.toml (repo root), read by tools/_keys.py; never under site/
 - [Design every detail](design-every-detail.md) — even the nickname field is designed: junk names rejected, escalating to a bleeding eye
 - [Asset sourcing](asset-sourcing.md) — server paused; APIs first (H3 image, MiniMax TTS), music composed by Claude + found CC, SFX found or synthesized
 - [Real player, not story](real-player-not-story.md) — scares land on the real person at the screen; no absorbed/replaced endings

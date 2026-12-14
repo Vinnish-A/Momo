@@ -15,7 +15,6 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const chars = (s) => [...String(s || '')].length;
-  const norm = (s) => (typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
   const noHover = () => { try { return root.matchMedia('(hover: none)').matches; } catch (e) { return false; } };
   const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -295,14 +294,14 @@
 
   // ---------------------------------------------------------------- 历史
   function fmtA(a, n) {
-    let s = norm(String(a || ''));
+    let s = String(a || '');
     if (/^\d+$/.test(s)) s = [...s].map(numeral).join('');
     return n ? `${s} ×${n}` : s;
   }
   function boardHistory() {
     const q = WW.ui?.qbox; if (!q) return;
-    const mine = (st().qbox?.board || []).slice(-12).reverse().map((x) => ({ q: norm(x.q), a: fmtA(x.a), at: x.at }));
-    const old = (DATA.board?.history || []).map((x) => ({ q: norm(x.q), a: fmtA(x.a, x.n), daysAgo: x.daysAgo }));
+    const mine = (st().qbox?.board || []).slice(-12).reverse().map((x) => ({ q: x.q, a: fmtA(x.a), at: x.at }));
+    const old = (DATA.board?.history || []).map((x) => ({ q: x.q, a: fmtA(x.a, x.n), daysAgo: x.daysAgo }));
     q.setHistory(mine.concat(old));
   }
   function restoreHistory() {
@@ -333,7 +332,7 @@
     return String(n);
   }
   function shape(raw) {
-    let t = norm(String(raw || '').trim());
+    let t = String(raw || '').trim();
     t = t.replace(/[\s　"“”'‘’「」『』《》（）()【】\[\]…~～.。,，!！?？:：;；、·\-—]/g, '');
     t = t.replace(/^(嗯+|啊|哦|唔)(?=.)/, '').replace(/(呀|啊|吧|哦|呢|嘛|啦|哈|嗯|的呀|喔)+$/, '');
     if (!t) return null;
@@ -353,7 +352,7 @@
     const pool = (F[ty] && F[ty][sk]) || (F.other && F.other[sk]) || ['在'];
     return shape(pick(pool)) || { kind: 'word', text: '在' };
   }
-  const SENDOFF_RX = () => Dr().SENDOFF || /(请回|你可以走了|送你走|送走你|你走吧|寞寞再见|雾雾再见|笔仙请回|请你走|离开吧)/;
+  const SENDOFF_RX = () => Dr().SENDOFF || /(请回|你可以走了|送你走|送走你|你走吧|寞寞再见|笔仙请回|请你走|离开吧)/;
   const PIN_QUERY_RX = /(一楼|1楼|1F|楼下|大门|铁门|防盗门|门禁|密码锁|四位).*(密码|几号|多少|怎么开|是什么)|(密码).*(多少|几|是什么|一楼|1楼|1F|楼下|铁门|大门|防盗门)/i;
   const INNOCENT_ROOM_CURIOSITY_RX = /(亮灯的房间是什么|晚上有人住吗|房间大不大|宿管|多少钱|隔音)/i;
   const ROOM_SOLUTION_RX = /(真门|生路|正确的门|哪扇门能走|(你|主播|寞寞|原主播).{0,6}住.{0,6}(哪一?间|几零几|几楼|几号|房号|门牌)|第0天.{0,6}(几零几|哪间|门牌|房号)|(门牌号|房间号|几零几|几楼几号).{0,6}(真|安全|能走|出口|你.{0,4}住|主播))/i;
@@ -416,7 +415,7 @@
       return bc.boardAns;
     }
     if (/^小林(在哪|在哪儿|还在吗|在不在)[?？。!！]*$/.test(t)) return { kind: 'word', text: '在', why: 'xiaolin' };
-    if (/^(你|寞寞|雾雾|主播)?(在哪|在哪儿|在哪里|在什么地方)[?？]*$|^\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
+    if (/^(你|寞寞|主播)?(在哪|在哪儿|在哪里|在什么地方)[?？]*$|^\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
     if (/^(现在)?(几点|什么时间|现在时间)(了)?[?？]*$|\bwhat time\b/i.test(t)) {
       const d = new Date(); const s = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
       return { kind: 'digits', text: s, why: 'time' };
@@ -681,7 +680,7 @@
         while (!done && now() - t0 < 9000) { if (!(await circle(S, cx, cy, Math.min(26, sr.height * 0.22), 1, 2100))) return false; }
         t = done ? v : null;
       }
-      const chArr = [...norm(String(t || '').trim())].slice(0, 10);
+      const chArr = [...String(t || '').trim()].slice(0, 10);
       if (!chArr.length) return false;
       const wd = await writeWord(S, B, chArr);
       if (!wd) return false;
@@ -694,7 +693,7 @@
         try { au()?.sfx?.('erase', { bus: 'fx', gain: -6 }); } catch (e) { /* ignore */ }
         B.strip.classList.add('rub'); await sleep(900); B.strip.innerHTML = ''; B.strip.classList.remove('rub');
         if (!alive(S)) return false;
-        if (!(await writeWord(S, B, [...norm(String(o.answer))].slice(0, 8)))) return false;
+        if (!(await writeWord(S, B, [...String(o.answer)].slice(0, 8)))) return false;
       }
       if (!(await hold(S, o.holdMs || rand(2200, 2800)))) return false;
       ok = true;

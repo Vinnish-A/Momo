@@ -9,7 +9,6 @@
   const _ = ui._;
   const doc = root.document;
   const { el, esc, t, icon, emit } = _;
-  const norm = (s) => (_.normMomo ? _.normMomo(s) : typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
 
   // ================================================================ 信息栏（手机端单行可折叠，桌面端外框零偏移）
   const bar = doc.getElementById('info-bar');
@@ -74,8 +73,8 @@
   paintTrend(tRank);
 
   function renderInfo() {
-    titleEl.textContent = norm(ist.title || t('streamTitle', { day: _.fmtNum(ist.day) }));
-    tagsEl.innerHTML = `<span class="host">${esc(t('host'))}</span>` + (ist.tags || []).map((x) => `<span class="tag">${esc(norm(x))}</span>`).join('');
+    titleEl.textContent = (ist.title || t('streamTitle', { day: _.fmtNum(ist.day) }));
+    tagsEl.innerHTML = `<span class="host">${esc(t('host'))}</span>` + (ist.tags || []).map((x) => `<span class="tag">${esc(x)}</span>`).join('');
     tagsEl.append(trendEl);
     followersEl.textContent = t('followers', { n: _.fmtCount(ist.followers) });
     followersEl.title = _.fmtNum(ist.followers);
@@ -85,11 +84,11 @@
     bellBtn.hidden = !ist.following;
   }
   info.setDay = (d) => { ist.day = d; renderInfo(); };
-  info.setTitle = (s) => { ist.title = s ? norm(s) : null; renderInfo(); };
+  info.setTitle = (s) => { ist.title = s ? s : null; renderInfo(); };
   info.set = function (o = {}) {
     if (o.day != null) ist.day = o.day;
-    if (o.title !== undefined) ist.title = o.title ? norm(o.title) : o.title;
-    if (o.tags) ist.tags = o.tags.map((x) => norm(x));
+    if (o.title !== undefined) ist.title = o.title ? o.title : o.title;
+    if (o.tags) ist.tags = o.tags.map((x) => x);
     if (o.followers != null) ist.followers = o.followers;
     if (o.following != null) ist.following = !!o.following;
     if (o.likes != null && ui.likes) ui.likes.set(o.likes);
@@ -163,18 +162,18 @@
     ptsMenu.innerHTML = '';
     const back = el('button', { class: 'menu-back', type: 'button', html: icon('chev-l') + esc(t('noiseBack')) });
     back.addEventListener('click', (e) => { e.stopPropagation(); buildPts(); const f = ptsMenu.querySelector('.menu-item'); if (f) f.focus(); });
-    const head = song ? t('songPick') : t('noisePick'), nm = norm(it.label || it.name);
+    const head = song ? t('songPick') : t('noisePick'), nm = (it.label || it.name);
     ptsMenu.append(el('h4', { html: `${esc(head)}<small>${esc(nm === head ? costText(it.cost) : nm + ' · ' + costText(it.cost))}</small>` }), back);
     for (const n of list) {
-      const b = el('button', { class: 'menu-item', type: 'button', role: 'menuitem' }, song ? el('span', { class: 'song-n', html: icon('music') + `<span>${esc(norm(n.name))}</span>` }) : el('span', { text: norm(n.name || n.label || n.key) }));
-      b.addEventListener('click', () => redeem(it, song ? { song: n.idx, title: norm(n.name) } : { noise: n.key }));
+      const b = el('button', { class: 'menu-item', type: 'button', role: 'menuitem' }, song ? el('span', { class: 'song-n', html: icon('music') + `<span>${esc(n.name)}</span>` }) : el('span', { text: (n.name || n.label || n.key) }));
+      b.addEventListener('click', () => redeem(it, song ? { song: n.idx, title: n.name } : { noise: n.key }));
       ptsMenu.append(b);
     }
     const f = ptsMenu.querySelector('.menu-item'); if (f) f.focus();
   }
   function redeem(it, extra) {
     if (points.n < it.cost) return;
-    const PK = WW.perks, key = it.key || it.id, name = norm(it.label || it.name);
+    const PK = WW.perks, key = it.key || it.id, name = (it.label || it.name);
     if (PK && PK.canRedeem && !PK.canRedeem()) { closePts(); ui.toast(t('redeemClosed')); return; }
     points.set(points.n - it.cost);
     closePts();
@@ -188,11 +187,11 @@
     const PK = WW.perks, closed = !!(PK && PK.canRedeem && !PK.canRedeem());
     ptsMenu.append(el('h4', { html: `${esc(t('redeemTitle'))}<small>${esc(closed ? t('redeemClosed') : t('redeemHint'))}</small>` }));
     const q = PK && PK.queue ? PK.queue() : [];
-    if (q.length) ptsMenu.append(el('div', { class: 'menu-queue', html: icon('clock') + `<span>${esc(t('redeemQueueHead', { n: q.length }))}</span><em>${esc(q.map((x) => norm(x.label)).join('、'))}</em>` }));
+    if (q.length) ptsMenu.append(el('div', { class: 'menu-queue', html: icon('clock') + `<span>${esc(t('redeemQueueHead', { n: q.length }))}</span><em>${esc(q.map((x) => x.label).join('、'))}</em>` }));
     for (const it of itemsNow()) {
       const short = points.n < it.cost;
       const b = el('button', { class: 'menu-item', type: 'button', role: 'menuitem', disabled: short || closed ? true : null },
-        el('span', { text: norm(it.label || it.name) }),
+        el('span', { text: (it.label || it.name) }),
         el('span', { class: 'cost', text: short ? t('redeemShort', { n: it.cost - points.n }) : costText(it.cost) }));
       b.addEventListener('click', (e) => {
         if (points.n < it.cost || closed) return;
@@ -283,11 +282,11 @@
   _.on('crosspen:spawned', () => vods.unlock('d0001', { silent: true }));
 
   vods.set = function (list) {
-    vList = (list || []).map((v) => Object.assign({}, v, v.title ? { title: norm(v.title) } : null, v.desc ? { desc: norm(v.desc) } : null));
+    vList = (list || []).map((v) => Object.assign({}, v, v.title ? { title: v.title } : null, v.desc ? { desc: v.desc } : null));
     render();
   };
   vods.add = function (vod, opts = {}) {
-    const v = Object.assign({}, vod, vod && vod.title ? { title: norm(vod.title) } : null, opts.badge ? { badge: opts.badge } : null);
+    const v = Object.assign({}, vod, vod && vod.title ? { title: vod.title } : null, opts.badge ? { badge: opts.badge } : null);
     if (HIDDEN_VOD_IDS.has(v.id)) unlockedSet.add(v.id);
     vList = vList.filter((x) => x.id !== v.id);
     if (opts.top) vList.unshift(v); else vList.push(v);
@@ -374,7 +373,7 @@
       class: 'vod-card' + (isPinnedHidden ? ' is-unlocked-hidden' : '') + (v.id === 'd0001' ? ' is-day0-card' : ''),
       href: '#/vods',
       'data-id': v.id,
-      'aria-label': norm(v.title),
+      'aria-label': v.title,
     });
     const img = el('img', { src: vods.thumbUrl(v), alt: '', loading: 'lazy', decoding: 'async' });
     img.addEventListener('error', () => { img.src = vods.thumbPh(v); }, { once: true });
@@ -387,7 +386,7 @@
     const plays = el('span', { class: 'vod-plays', html: icon('play-circle') + `<b class="tnum">${esc(_.fmtCount(seen != null && seen < (v.plays || 0) ? seen : v.plays || 0))}</b>` + esc(t('vodPlaysTail')) });
     const meta = el('div', { class: 'vod-meta' });
     const by = v.by || v.uploader;
-    if (by) meta.append(el('span', { class: 'vod-by', text: t('vodBy', { name: norm(by) }) }));
+    if (by) meta.append(el('span', { class: 'vod-by', text: t('vodBy', { name: by }) }));
     else if (v.today && v.endAt && WW.clock) {
       const from = v.durSec ? v.endAt - v.durSec * 1000 : WW.clock.streamStart;
       meta.append(el('span', { class: 'vod-span tnum', text: t('vodTodaySpan', { from: WW.clock.fmtTime(new Date(from)), to: WW.clock.fmtTime(new Date(v.endAt)) }) }));
@@ -396,7 +395,7 @@
     else meta.append(el('span', { text: _.dateLabel(vods.dateOf(v)) }));
     meta.append(plays);
     if (by) a.classList.add('is-clip');
-    a.append(th, el('h3', { class: 'vod-title', text: norm(v.title) }), meta);
+    a.append(th, el('h3', { class: 'vod-title', text: v.title }), meta);
     if (seen != null && seen < (v.plays || 0)) climbPlays(plays.querySelector('b'), seen, v.plays, a);
     if (playsSeen[v.id] !== (v.plays || 0)) { playsSeen[v.id] = v.plays || 0; savePlays(); }
     a.addEventListener('click', (e) => { e.preventDefault(); openVod(v.id); });
@@ -671,8 +670,8 @@
   let mList = [];
   const MEMBERS_LIVE_MAX = 24;
   const watchExtra = new Map();
-  members.set = function (list) { mList = (list || []).map((m) => Object.assign({}, m, m.name ? { name: norm(m.name) } : null, m.last ? { last: norm(m.last) } : null)); renderMembers(); };
-  members.add = function (m) { mList = mList.filter((x) => x.name !== m.name); mList.push(Object.assign({}, m, m.name ? { name: norm(m.name) } : null)); renderMembers(); };
+  members.set = function (list) { mList = (list || []).map((m) => Object.assign({}, m, m.name ? { name: m.name } : null, m.last ? { last: m.last } : null)); renderMembers(); };
+  members.add = function (m) { mList = mList.filter((x) => x.name !== m.name); mList.push(Object.assign({}, m, m.name ? { name: m.name } : null)); renderMembers(); };
   members.update = function (name, patch) { const m = mList.find((x) => x.name === name); if (m) { Object.assign(m, patch); renderMembers(); } };
   members.setState = (name, state) => members.update(name, state && typeof state === 'object' ? Object.assign({}, state) : { state });
   members.remove = function (name) { mList = mList.filter((x) => x.name !== name); renderMembers(); };
@@ -779,7 +778,7 @@
     const mn = el('div', { class: 'mn' }, el('span', { text: m.name }));
     if (s !== 'deleted' && (m.level || m.badge)) mn.insertAdjacentHTML('beforeend', _.badgeHtml(m.badge || m.level));
     const on = s === 'watching' || s === 'grey';
-    const md = on ? el('div', { class: 'md', 'data-watch': m.name, text: watchedText(m) }) : el('div', { class: 'md', text: norm(m.seenText || (j ? t('joined', { date: _.dateLabel(j, true) }) : '')) });
+    const md = on ? el('div', { class: 'md', 'data-watch': m.name, text: watchedText(m) }) : el('div', { class: 'md', text: (m.seenText || (j ? t('joined', { date: _.dateLabel(j, true) }) : '')) });
     mi.append(mn, md);
     li.append(mi, el('span', { class: 'ms' + (s === 'watching' ? ' is-watching' : ''), text: stateText(s) }));
     bindMember(li, m.name);
@@ -803,10 +802,10 @@
   function lastCell(m, ld) {
     if (liveLast(m.name)) {
       const td = el('td', { class: 'last hide-sm' });
-      td.append(el('span', { 'data-live-last': '1', 'data-fallback': norm(m.last || ''), text: (ui.chat && ui.chat.inputEl && ui.chat.inputEl.value) || norm(m.last || '') }));
+      td.append(el('span', { 'data-live-last': '1', 'data-fallback': (m.last || ''), text: (ui.chat && ui.chat.inputEl && ui.chat.inputEl.value) || (m.last || '') }));
       return td;
     }
-    return el('td', { class: 'last hide-sm', text: m.last ? norm(m.last) + (ld ? '　' + _.dateLabel(ld) : '') : '' });
+    return el('td', { class: 'last hide-sm', text: m.last ? m.last + (ld ? '　' + _.dateLabel(ld) : '') : '' });
   }
   members.table = function () {
     const tb = el('table', { class: 'members-table' });
@@ -820,7 +819,7 @@
       tr.append(who,
         el('td', { class: 'dim hide-sm', text: j ? _.dateLabel(j, false) : '' }),
         lastCell(m, ld),
-        el('td', { class: 'st-cell', html: `<span class="mrow" style="padding:0;cursor:inherit"><span class="ms${s === 'watching' ? ' is-watching' : ''}">${esc(stateText(s))}</span></span>` + (s === 'watching' || s === 'grey' ? `<small class="pres tnum" data-watch="${esc(m.name)}">${esc(watchedText(m))}</small>` : m.seenText ? `<small class="pres">${esc(norm(m.seenText))}</small>` : '') }));
+        el('td', { class: 'st-cell', html: `<span class="mrow" style="padding:0;cursor:inherit"><span class="ms${s === 'watching' ? ' is-watching' : ''}">${esc(stateText(s))}</span></span>` + (s === 'watching' || s === 'grey' ? `<small class="pres tnum" data-watch="${esc(m.name)}">${esc(watchedText(m))}</small>` : m.seenText ? `<small class="pres">${esc(m.seenText)}</small>` : '') }));
       bindMember(tr, m.name);
       body.append(tr);
     }
@@ -842,7 +841,7 @@
   let cardTimer = 0, closeCard = () => {}, cardName = null;
   ui.memberCard = {
     open(who, anchor, extra) {
-      const name = norm(typeof who === 'string' ? who : who && who.name);
+      const name = (typeof who === 'string' ? who : who && who.name);
       const m = Object.assign({}, extra || {}, members.get(name) || {}, typeof who === 'object' ? who : {}, { name });
       if (!name) return;
       if (!members.get(name) && name === selfName()) {
@@ -862,7 +861,7 @@
       const tw = el('div', null, h);
       if (s !== 'deleted' && (m.level || m.badge)) tw.insertAdjacentHTML('beforeend', _.badgeHtml(m.badge || m.level));
       if (s === 'deleted') top.classList.add('is-deleted');
-      if (m.note) tw.append(el('div', { class: 'mc-note', text: norm(m.note) }));
+      if (m.note) tw.append(el('div', { class: 'mc-note', text: m.note }));
       top.append(tw);
       const dl = el('dl');
       if (j) dl.append(el('dt', { text: t('cardJoined') }), el('dd', { text: _.dateLabel(j, false) }));
@@ -891,11 +890,11 @@
       }
       if (ticks.length) cardTimer = setInterval(() => ticks.forEach((f) => f()), 1000);
       const lastDd = el('dd');
-      if (liveLast(name)) lastDd.append(el('span', { 'data-live-last': '1', 'data-fallback': norm(m.last || ''), text: (ui.chat && ui.chat.inputEl && ui.chat.inputEl.value) || norm(m.last || '') }));
-      else if (m.last) { lastDd.append(el('span', { text: norm(m.last) })); if (ld) lastDd.append(el('small', { text: _.dateLabel(ld) })); }
+      if (liveLast(name)) lastDd.append(el('span', { 'data-live-last': '1', 'data-fallback': (m.last || ''), text: (ui.chat && ui.chat.inputEl && ui.chat.inputEl.value) || (m.last || '') }));
+      else if (m.last) { lastDd.append(el('span', { text: m.last })); if (ld) lastDd.append(el('small', { text: _.dateLabel(ld) })); }
       else lastDd.append(el('span', { style: { color: 'var(--ink-3)' }, text: t('cardNone') }));
       dl.append(el('dt', { text: t('cardLast') }), lastDd);
-      if (m.first) dl.append(el('dt', { text: t('cardFirst') }), el('dd', { text: norm(m.first) }));
+      if (m.first) dl.append(el('dt', { text: t('cardFirst') }), el('dd', { text: m.first }));
       if (m.homepage && homepageOpen()) {
         const a = el('a', { class: 'mc-home', href: _.asset(m.homepage), target: '_blank', rel: 'noopener', text: t('cardHomeLink') });
         a.addEventListener('click', () => emit('ui:homepage', { from: name }));
@@ -952,11 +951,11 @@
       el('div', null, el('h3', { text: t('profileTitle') }), el('p', { text: t('profileLine') }))));
     const rows = el('div', { class: 'pf-rows' });
     rows.append(el('div', { html: icon('calendar') + `<span><b>21:00</b> ${esc(t('schedNight'))} · ${esc(t('schedOther'))}${esc(t('schedCompany'))}</span>` }));
-    if (profile.listening) rows.append(el('div', { html: icon('music') + `<span>${esc(t('nowListening'))}<b>${esc(norm(profile.listening))}</b></span>` }));
+    if (profile.listening) rows.append(el('div', { html: icon('music') + `<span>${esc(t('nowListening'))}<b>${esc(profile.listening)}</b></span>` }));
     prof.append(rows, el('a', { class: 'pf-more', href: '#/about', html: esc(t('profileMore')) + icon('chev-r') }));
     if (prof && !prof.querySelector('.hid-text')) prof.append(el('p', { class: 'hid-text', text: t('hidSees') }));
   }
-  profile.setListening = (s) => { profile.listening = s ? norm(s) : null; renderProfile(); };
+  profile.setListening = (s) => { profile.listening = s ? s : null; renderProfile(); };
   renderProfile();
 
   // ================================================================ 粉丝作品
@@ -968,7 +967,7 @@
     const file = f.file || f.src;
     const src = file ? (/[\/:]/.test(file) ? file : 'img/fanart/' + file) : f.id ? 'img/fanart/' + f.id + '.jpg' : null;
     const ph = () => el('div', { class: 'fa-ph', html: icon('brush') });
-    const title = norm(f.title || f.caption || '');
+    const title = (f.title || f.caption || '');
     if (src) {
       const img = el('img', { src: /^(https?:|\.|\/)/.test(src) ? src : _.asset(src), alt: title, loading: 'lazy', decoding: 'async' });
       img.addEventListener('error', () => img.replaceWith(ph()), { once: true });
@@ -976,7 +975,7 @@
     } else fig.append(ph());
     const cap = el('figcaption');
     if (title) cap.append(el('span', { class: 'fa-t', text: title }));
-    if (f.by) cap.append(el('small', { class: 'fa-by', text: t('fanartBy', { name: norm(f.by) }) }));
+    if (f.by) cap.append(el('small', { class: 'fa-by', text: t('fanartBy', { name: f.by }) }));
     fig.append(cap);
     a.append(fig);
     return a;

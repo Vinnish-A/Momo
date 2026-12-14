@@ -239,7 +239,7 @@
         const offT = bus.on('vod:time', ({ t }) => {
           while (k < rep.length && rep[k].t <= t) {
             const l = rep[k++];
-            const m = l.user === '寞寞' || l.user === '雾雾' || l.kind === 'her' ? { user: '寞寞', text: l.text, kind: 'her' } : msgFor(l.user, l.text);
+            const m = l.user === '寞寞' || l.kind === 'her' ? { user: '寞寞', text: l.text, kind: 'her' } : msgFor(l.user, l.text);
             m.time = new Date(base + l.t * 1000);
             ui.vodPlayer.pushChat(m);
           }

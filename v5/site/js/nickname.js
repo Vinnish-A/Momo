@@ -88,7 +88,7 @@
 
     const { C } = compiled;
     for (const k of ['host', 'viewers', 'zaima']) if (C.cast[k].has(n)) return { ok: false, category: k, group: GROUP[k] };
-    // 名字里带着她的名字或「在吗」（「雾雾在吗」「在吗在吗」）：不是名字，是在冒充
+    // 名字里带着她的名字或「在吗」（「寞寞在吗」「在吗在吗」）：不是名字，是在冒充
     for (const k of ['host', 'zaima']) for (const w of C.cast[k]) if (w.length >= 2 && n.includes(w)) return { ok: false, category: k, group: GROUP[k] };
     // 一句话不是名字：问句（「你在吗」「在干嘛呢」）、带问号的
     if (/[?？]/.test(raw) || /(吗|呢|么|嘛)$/.test(n) || /(在不在|在干嘛|干嘛呢|是谁|你好|晚上好|早上好)/.test(n)) return { ok: false, category: 'junk', group: 'fake', why: 'sentence' };

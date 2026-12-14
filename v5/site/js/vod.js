@@ -7,7 +7,6 @@
   const ui = () => WW.ui, bus = () => WW.bus, chat = () => WW.chat;
   const now = () => Date.now();
   const doc = root.document;
-  const norm = (s) => (typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
 
   const V = { list: [], clips: {}, cur: null, stage: null, D: null, wired: false, pendingSeek: null };
   // ---------- v5 Seeded Run State (#20 Intimacy Board 1-9 PIN + E10-E20 + 6 Save Slots) ----------
@@ -491,7 +490,7 @@
   const REG_INFO = () => WW.director?.REG_INFO || {};
   const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588', 原主播: '#7d7578' };
   const DECEASED_BY_VOD = { d0412: '橘子汽水', d0655: '阿柚', d0868: '小林' };
-  const isHerUser = (u) => u === '寞寞' || u === '雾雾';
+  const isHerUser = (u) => u === '寞寞';
 
   const lightAt = (ms) => { const h = new Date(ms).getHours(); return h >= 7 && h < 17 ? 'day' : 'night'; };
   const dayTitle = (n) => '陪你自习 · 第' + n + '天';
@@ -505,12 +504,12 @@
   function memberOf(name) { return (V.D?.data.members || []).find((m) => m.name === name); }
   function lineMsg(vod, l, base) {
     const her = isHerUser(l.user) || l.kind === 'her';
-    const uName = her ? '寞寞' : norm(l.user || '');
+    const uName = her ? '寞寞' : (l.user || '');
     const info = REG_INFO()[uName] || REG_INFO()[l.user] || {};
     const m = memberOf(uName) || memberOf(l.user);
     const kind = her ? 'her' : (l.kind === 'system' || l.kind === 'deleted' || l.kind === 'recall' ? l.kind : (l.self ? 'self' : 'viewer'));
     return {
-      user: uName, text: norm(l.text), kind,
+      user: uName, text: l.text, kind,
       self: !!l.self, time: new Date(base + (l.t || 0) * 1000),
       color: info.color || OLD_COLORS[uName], avatar: her ? 'her' : (l.avatar || info.avatar || m?.avatar || 'default'),
       badge: info.level ? '寞里 Lv.' + info.level : undefined,
@@ -528,9 +527,9 @@
 
   function normalizeVodItem(v, rs) {
     const copy = Object.assign({}, v);
-    if (copy.title) copy.title = norm(copy.title);
-    if (copy.desc) copy.desc = norm(copy.desc);
-    if (Array.isArray(copy.comments)) copy.comments = copy.comments.map((c) => Object.assign({}, c, { user: norm(c.user), text: norm(c.text) }));
+    if (copy.title) copy.title = copy.title;
+    if (copy.desc) copy.desc = copy.desc;
+    if (Array.isArray(copy.comments)) copy.comments = copy.comments.map((c) => Object.assign({}, c, { user: c.user, text: c.text }));
     if (copy.id === 'd0001' || copy.day === 0) {
       const durSec = rs.trueRoom.vodDurSec;
       const penAt = Math.max(24, Math.min(durSec - 14, Math.round(durSec * 0.72)));
@@ -629,7 +628,7 @@
     if (opts.left || S.left) list.unshift(buildAfterLeft(S));
     V.list = list;
     V.clips = {};
-    for (const c of (D.data.vods && D.data.vods.clips) || []) V.clips[c.id] = Object.assign({}, c, { title: norm(c.title), desc: norm(c.desc) });
+    for (const c of (D.data.vods && D.data.vods.clips) || []) V.clips[c.id] = Object.assign({}, c, { title: c.title, desc: c.desc });
     ui().vods?.set?.(list);
     for (const v of list) if (v.generated && !v.screen) dayThumb(v);
     const al = list.find((v) => v.screen);
@@ -689,7 +688,7 @@
     const p0 = {};
     for (const k of Object.keys(rawP0)) {
       const nk = isHerUser(k) ? '寞寞' : k;
-      p0[nk] = (rawP0[k] || []).map((item) => (typeof item === 'string' ? norm(item) : Object.assign({}, item, { text: norm(item.text) })));
+      p0[nk] = (rawP0[k] || []).map((item) => (typeof item === 'string' ? item : Object.assign({}, item, { text: item.text })));
     }
     const users = Object.keys(p0).filter((u) => p0[u] && p0[u].length);
     if (vod.clip || !users.length) return out;
@@ -704,9 +703,9 @@
     const isHum = (x) => HUM.test(normT(x).replace(/[~～！!？?]+$/, ''));
     const count = (x) => { const k = normT(x); said.set(k, (said.get(k) || 0) + 1); if (isHum(k)) hums++; };
     const ok = (x) => { const k = normT(x); return (said.get(k) || 0) < 2 && !(isHum(k) && hums >= 3); };
-    for (const l of vod.replay || []) count(norm(l.text));
-    for (const l of vod.later || []) count(norm(l.text));
-    for (const m of vod.moments || []) for (const l of m.lines || []) count(norm(l.text));
+    for (const l of vod.replay || []) count(l.text);
+    for (const l of vod.later || []) count(l.text);
+    for (const m of vod.moments || []) for (const l of m.lines || []) count(l.text);
     const txt = (x) => (typeof x === 'string' ? x : x.text);
     const leftUses = () => {
       let n = 0; const seen = new Set();
@@ -719,8 +718,8 @@
     for (let t = t0; t < dur - 4; t += step(t)) {
       if (inMoment(vod, t)) continue;
       const after = afters.filter((m) => t > m.at).pop();
-      const herAfter = after && (after.after['寞寞'] || after.after['雾雾']);
-      const p = herAfter ? Object.assign({}, p0, { 寞寞: herAfter.map((x) => (typeof x === 'string' ? norm(x) : x)) }) : p0;
+      const herAfter = after && after.after['寞寞'];
+      const p = herAfter ? Object.assign({}, p0, { 寞寞: herAfter.map((x) => (typeof x === 'string' ? x : x)) }) : p0;
       const us = users.filter((u) => !(cut[u] != null && t > cut[u]) && p[u] && p[u].length);
       if (!us.length) continue;
       const others = us.filter((x) => x !== '寞寞');
@@ -752,7 +751,7 @@
     for (const l of vod.replay || []) ev.push({ t: l.t, line: l });
     for (const l of vod.later || []) ev.push({ t: l.t, line: l });
     for (const m of vod.moments || []) {
-      for (const l of m.lines || []) ev.push({ t: m.at + l.dt, line: { t: m.at + l.dt, user: isHerUser(l.user) ? '寞寞' : l.user, text: norm(l.text), kind: l.kind || (isHerUser(l.user) ? 'her' : 'viewer') }, m });
+      for (const l of m.lines || []) ev.push({ t: m.at + l.dt, line: { t: m.at + l.dt, user: isHerUser(l.user) ? '寞寞' : l.user, text: l.text, kind: l.kind || (isHerUser(l.user) ? 'her' : 'viewer') }, m });
       for (const a of m.acts || []) if (!STATE_ACTS.has(a.do)) ev.push({ t: m.at + a.dt, act: a, m });
       ev.push({ t: m.at + (m.emitAt || 0), found: m });
     }
@@ -1351,9 +1350,9 @@
       const li = lis[0] ? lis[0].cloneNode(true) : null;
       if (!li) return;
       const img = li.querySelector('img'); if (img) img.src = ui()._?.avatarUrl?.('default', o.user) || img.src;
-      const who = li.querySelector('.who'); if (who) who.textContent = norm(o.user);
+      const who = li.querySelector('.who'); if (who) who.textContent = o.user;
       const at = li.querySelector('.at'); if (at) { at.textContent = tpl('comment_now', '刚刚'); at.disabled = true; }
-      const sp = li.querySelector('span'); if (sp) { sp.textContent = norm(o.text); sp.style.textDecoration = ''; sp.style.opacity = ''; }
+      const sp = li.querySelector('span'); if (sp) { sp.textContent = o.text; sp.style.textDecoration = ''; sp.style.opacity = ''; }
       li.querySelector('small')?.remove();
       li.style.background = 'rgba(244, 232, 236, .65)';
       li.style.transition = 'background 1.6s';
@@ -1516,7 +1515,7 @@
     const m = (v.moments || []).find((x) => Math.abs(x.at - 4 - t) <= win);
     if (cur && cur.note) {
       cur.note.hidden = !m;
-      cur.note.textContent = m ? norm(m.hook || '') : '';
+      cur.note.textContent = m ? (m.hook || '') : '';
     }
     const hit = (v.preview || []).find((p) => Math.abs(p.at - t) <= Math.max(45, dur * 0.006));
     if ((hit && hit.img === 'empty') || (m && m.img === 'empty')) { P?.setPreview?.(`./img/room/room_${v.lighting || 'night'}.jpg`); return; }
@@ -1534,8 +1533,8 @@
     const off = m.at + c.from;
     const shiftM = Object.assign({}, m, { at: -c.from });
     const vod = {
-      id: 'clip_' + id, clip: true, from: full.id, title: norm(c.title), day: full.day, lighting: full.lighting, durSec: c.durSec || 41,
-      plays: plays('clip_' + id, c.plays), desc: norm(c.desc || ''), era: full.era, music: full.music, comments: (c.comments || []).map((x) => Object.assign({}, x, { user: norm(x.user), text: norm(x.text) })),
+      id: 'clip_' + id, clip: true, from: full.id, title: c.title, day: full.day, lighting: full.lighting, durSec: c.durSec || 41,
+      plays: plays('clip_' + id, c.plays), desc: (c.desc || ''), era: full.era, music: full.music, comments: (c.comments || []).map((x) => Object.assign({}, x, { user: x.user, text: x.text })),
       replay: [], pool: {}, moments: [shiftM], allowSameName: false, startAt: baseTime(full) + off * 1000, generated: true,
       thumb: c.cover || ui().vods?.thumbUrl?.(full), related: c.related || [full.id], fullAt: Math.max(0, off - 20),
       viewers: full.viewers, audio: c.audio, reverse: !!c.reverse, download: c.download, onOpen: c.onOpen,
@@ -1630,7 +1629,7 @@
   function spread(lines, from, to, seed) {
     const R = rng(String(seed || 'spread') + lines.join('|'));
     const n = lines.length; const out = [];
-    for (let i = 0; i < n; i++) out.push({ t: Math.round(from + ((to - from) * (i + R() * 0.6)) / n), user: '寞寞', text: norm(lines[i]), kind: 'her' });
+    for (let i = 0; i < n; i++) out.push({ t: Math.round(from + ((to - from) * (i + R() * 0.6)) / n), user: '寞寞', text: lines[i], kind: 'her' });
     return out;
   }
   function yourWords(S, until) {
@@ -1654,7 +1653,7 @@
     const out = [];
     for (const l of track) {
       let miss = false;
-      const text = norm(String(l.text)).replace(/\{(w|first|catch|name|away)\}/g, (_, k) => {
+      const text = String(l.text).replace(/\{(w|first|catch|name|away)\}/g, (_, k) => {
         let v = '';
         if (k === 'w') { while (wi < words.length && used.has(words[wi])) wi++; v = words[wi++] || ''; }
         else if (k === 'first') v = first && !used.has(first) ? first : '';
@@ -1669,7 +1668,7 @@
     }
     return out;
   }
-  function tpl(key, def) { const raw = (V.D?.data.vods?.templates || {})[key]; return raw != null ? norm(raw) : def; }
+  function tpl(key, def) { const raw = (V.D?.data.vods?.templates || {})[key]; return raw != null ? raw : def; }
 
   function buildExtra(x) {
     const light = lightAt(x.at || now());
@@ -1691,13 +1690,13 @@
     const name = S.name || '';
     const day = S.endDay || (WW.clock ? WW.clock.dayNumber() : 1031);
     const c0 = new Date(start + 5000);
-    const fill = (x) => norm(String(x || '')).replace('{name}', name).replace('{day}', day).replace('{clock}', String(c0.getHours()).padStart(2, '0') + ':' + String(c0.getMinutes()).padStart(2, '0'));
+    const fill = (x) => String(x || '').replace('{name}', name).replace('{day}', day).replace('{clock}', String(c0.getHours()).padStart(2, '0') + ':' + String(c0.getMinutes()).padStart(2, '0'));
     const replay = [{ t: 3, user: '', text: (ui()._?.t?.('enterName', { name }) || name + ' 进入了直播间'), kind: 'system' }]
       .concat(msgs.map((m) => ({ t: Math.max(4, Math.round((m.at - start) / 100) / 10), user: name, text: m.text, self: true, avatar: S.avatar })));
     const mmss = (t) => { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
     const firstT = replay[1] ? replay[1].t : dur * 0.2;
     const rawCmts = (V.D?.data.vods?.templates?.today_comments) || [];
-    const comments = rawCmts.map((c) => Object.assign({ at: mmss(c.p === 'first' ? firstT + 3 : c.p * dur), user: norm(c.user), text: norm(c.text) }, c.img ? { img: c.img } : {}))
+    const comments = rawCmts.map((c) => Object.assign({ at: mmss(c.p === 'first' ? firstT + 3 : c.p * dur), user: c.user, text: c.text }, c.img ? { img: c.img } : {}))
       .sort((a, b) => a.at.split(':').reduce((x, y) => x * 60 + +y, 0) - b.at.split(':').reduce((x, y) => x * 60 + +y, 0));
     const visits = Math.max(1, S.visits || 1);
     const base = 900 + visits * 2600 + (hashStr(name + day) % 700);
@@ -1770,7 +1769,7 @@
   }
   function drawRec(c, v, t, W, H) {
     const R = v.rec, _ = ui()._;
-    const T = (k, o, d) => { const x = _?.t?.(k, o); return x && x !== k ? norm(x) : d; };
+    const T = (k, o, d) => { const x = _?.t?.(k, o); return x && x !== k ? x : d; };
     const f = getComputedStyle(doc.body).fontFamily || 'sans-serif';
     const clock = new Date((v.startAt || now()) + t * 1000);
     const typed = t >= R.typeAt + 0.9 ? '我在' : t >= R.typeAt ? '我' : '';
@@ -1830,7 +1829,7 @@
       c.font = `${fs}px ${f}`;
       if (L.kind === 'system') {
         yy -= lineH + gap;
-        c.fillStyle = '#908489'; c.textAlign = 'center'; c.fillText(fitText(c, norm(L.text), cw - 60), cx + cw / 2, yy + fs); c.textAlign = 'left';
+        c.fillStyle = '#908489'; c.textAlign = 'center'; c.fillText(fitText(c, L.text, cw - 60), cx + cw / 2, yy + fs); c.textAlign = 'left';
         continue;
       }
       const at = new Date((v.startAt || now()) + L.t * 1000);
@@ -1838,11 +1837,11 @@
       c.font = `13px ${f}`;
       const tw = c.measureText(tm).width + 10;
       c.font = `600 ${fs}px ${f}`;
-      const nm = norm(L.user || R.name) + '：';
+      const nm = (L.user || R.name) + '：';
       const nw = c.measureText(nm).width;
       c.font = `${fs}px ${f}`;
       const d = 24, x0 = cx + 20;
-      const body = wrapText(c, norm(L.text), cw - 40 - tw - d - 8 - nw, 2);
+      const body = wrapText(c, L.text, cw - 40 - tw - d - 8 - nw, 2);
       const hh = Math.max(d, body.length * lineH);
       yy -= hh + gap;
       c.fillStyle = '#f4e8ec'; rr(c, x0 - 6, yy - 3, cw - 28, hh + 6, 6); c.fill();
