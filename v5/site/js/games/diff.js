@@ -32,8 +32,9 @@
   G._def('diff', async function (g) {
     const o = g.opts;
     const light = o.light || G.light();
+    const assetLight = light === 'day' ? 'day' : 'night';
     const meta = await fetch(G.asset('img/games/games.json')).then((r) => r.json()).catch(() => null);
-    const [imA, imB, imH] = await Promise.all(['A', 'B', 'Bher'].map((k) => G.loadImg(G.asset(`img/games/diff_${k}_${light}.jpg`))));
+    const [imA, imB, imH] = await Promise.all(['A', 'B', 'Bher'].map((k) => G.loadImg(G.asset(`img/games/diff_${k}_${assetLight}.jpg`))));
     if (!meta || !imA || !imB) return { result: 'quit', detail: { error: 'assets', silent: true } };
     const W = imA.naturalWidth, H = imA.naturalHeight;
     const st = G.st();
@@ -52,7 +53,7 @@
           if (im2) return im2;
         } catch (e) { /* ignore */ }
       }
-      return G.loadImg(G.asset(`img/games/face_${light}.jpg`));
+      return G.loadImg(G.asset(`img/games/face_${assetLight}.jpg`));
     })();
     await Promise.race([scareP, new Promise((r) => setTimeout(r, 2500))]);
     // 面板盖住画面以后她就不在椅子上了；关掉 2 秒后回来
@@ -308,7 +309,7 @@
       setAway(true);
       await g.sleep(6400);
       const name = G.myName();
-      try { WW.ui?.chat?.system?.(`雾雾 拍了拍 ${name}`, { kind: 'pat' }); } catch (e) { /* ignore */ }
+      try { WW.ui?.chat?.system?.(`寞寞 拍了拍 ${name}`, { kind: 'pat' }); } catch (e) { /* ignore */ }
       A.synth.tap().then((b) => A.play(b, { close: true, pan: Math.random() < 0.5 ? -0.85 : 0.85, gain: 2 }));
       A.vibrate(40);
       await g.sleep(1800);

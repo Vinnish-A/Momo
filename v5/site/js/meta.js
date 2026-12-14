@@ -250,7 +250,7 @@
   function sysNotify(body, o) {
     if (!M.sysNotify()) return false;
     try {
-      const n = new root.Notification(o.title || '雾雾的自习室', { body, icon: notifIcon, tag: o.tag || 'ww5', silent: false });
+      const n = new root.Notification(o.title || '寞寞的自习室', { body, icon: notifIcon, tag: o.tag || 'ww5', silent: false });
       n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };
       return true;
     } catch (e) { return false; }     // 安卓 Chrome 只能用 service worker 发：改用页面里的卡片
@@ -258,13 +258,13 @@
   function inpageNotify(body, o) {
     const f = WW.ui && WW.ui.inpageNotify;
     if (typeof f !== 'function') return false;
-    const text = o.text || String(body).replace(/^雾雾[：:]\s*/, '');     // 卡片上已经写了是她发的
+    const text = o.text || String(body).replace(/^(?:寞寞|雾雾)[：:]\s*/, '');     // 卡片上已经写了是她发的
     let card = null;
     const onClick = () => {
       try { card && card.close && card.close(); } catch (e) { /* ignore */ }
       emit('meta:notifyclick', { text, after: !!o.after });
     };
-    try { card = f({ from: o.from || '雾雾', avatar: o.avatar || './img/ui/av-her.svg', text, kind: o.kind || 'dm', at: Date.now(), ms: o.ms || 9000, onClick }); } catch (e) { return false; }
+    try { card = f({ from: o.from || '寞寞', avatar: o.avatar || './img/ui/av-her.svg', text, kind: o.kind || 'dm', at: Date.now(), ms: o.ms || 9000, onClick }); } catch (e) { return false; }
     return true;
   }
   M.notify = function (body, o = {}) {
@@ -290,7 +290,7 @@
     const art = sigilImg
       ? [{ src: './img/ui/sigil.png', sizes: `${sigilImg.naturalWidth}x${sigilImg.naturalHeight}`, type: 'image/png' }]
       : [96, 256, 512].map((s) => ({ src: M.sigil(s), sizes: `${s}x${s}`, type: 'image/png' })).filter((a) => a.src);
-    try { nav.mediaSession.metadata = new root.MediaMetadata({ title: '你还在听吗', artist: '雾雾的自习室', album: '', artwork: art }); M.mediaSet = true; } catch (e) { /* ignore */ }
+    try { nav.mediaSession.metadata = new root.MediaMetadata({ title: '你还在听吗', artist: '寞寞的自习室', album: '', artwork: art }); M.mediaSet = true; } catch (e) { /* ignore */ }
   }
 
   // ---------------------------------------------------------------- 控制台（开发者工具）：只说一次，不做检测
@@ -1190,7 +1190,7 @@
   }
   M.stareArt = () => stareArt;
 
-  // 锁屏 / 通知栏 / 电脑上全局媒体控件里的那张卡片：你走开 20 秒，曲名变成「{名字}？」，艺人「雾雾」，封面是她看着你的脸；
+  // 锁屏 / 通知栏 / 电脑上全局媒体控件里的那张卡片：你走开 20 秒，曲名变成「{名字}？」，艺人「寞寞」，封面是她看着你的脸；
   // 50 秒「回来」，90 秒「我在你后面」（第四段 10 / 30 / 50 秒）。回来就变回去。只在第三段起、页面还开着、歌在放、没开小窗的时候；关了页面什么都不留。
   // iOS 会很快冻住后台页面，定时器不走：一切出去就换。
   let cardT = [], cardOn = false;
@@ -1212,7 +1212,7 @@
     const due = stageN() >= 4 ? [10000, 30000, 50000] : [20000, 50000, 90000];
     const swap = (i) => {
       if (!doc.hidden || held() || climax() || !musicOn()) return;
-      if (setCard(titles[i], '雾雾', stareArt ? [{ src: stareArt, sizes: '512x512', type: 'image/jpeg' }] : sigilArt())) { cardOn = true; emit('meta:card', { title: titles[i] }); }
+      if (setCard(titles[i], '寞寞', stareArt ? [{ src: stareArt, sizes: '512x512', type: 'image/jpeg' }] : sigilArt())) { cardOn = true; emit('meta:card', { title: titles[i] }); }
     };
     if (isIOS) swap(0); else cardT.push(setTimeout(() => swap(0), due[0]));
     cardT.push(setTimeout(() => swap(1), due[1]));

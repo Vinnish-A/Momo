@@ -1,5 +1,5 @@
-// Mogents 客户端与 16 项一语成谶具身/网页执行器桥接模块 (v5/site/js/mogents_client.js)
-// 连接后端 /api/mogents/*、直播舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
+// Mogents + Monet 客户端具身动作、15 鬼脸与 18 项一语成谶执行器桥接模块 (v5/site/js/mogents_client.js)
+// 连接后端 /api/mogents/*、直播主舞台 WW.stage（及 Motions 3D 控制器 window.motionLab）、
 // 提问箱铅笔圈字 WW.qbox、阴气异变 WW.yinqi、弹幕输入框共执一笔灰字与统一命名审查。
 (function (root) {
   'use strict';
@@ -9,6 +9,34 @@
   const timers = new Set();
   const history = [];
 
+  // Cross-screen sensorimotor draft & focus trackers (60Hz proprioception fusion)
+  const sensorState = {
+    draftBackspaces: 0,
+    deletedDraftSnippet: '',
+    lastDraftValue: '',
+    tabAwayCount: 0,
+    cursorFocus: 'none',
+    composerAdoptedThisTurn: false,
+    suppressedIdleGroups: new Set(),
+  };
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.hidden) sensorState.tabAwayCount += 1;
+    });
+    doc.addEventListener('keydown', (ev) => {
+      const input = findChatInput();
+      if (!input || ev.target !== input) return;
+      if (ev.key === 'Backspace') {
+        sensorState.draftBackspaces += 1;
+        if (sensorState.lastDraftValue && sensorState.lastDraftValue.length >= 3) {
+          sensorState.deletedDraftSnippet = sensorState.lastDraftValue.slice(0, 18);
+        }
+      }
+      sensorState.lastDraftValue = String(input.value || '');
+    }, true);
+  }
+
   const SOUND_MAP = {
     bulb_click_low: 'lamp_hum',
     hum_elec: 'lamp_hum',
@@ -17,11 +45,48 @@
     cd_tick: 'cd_tick',
     yq_hiss: 'yq_hiss',
     yq_rustle: 'yq_rustle',
+    yq_burn: 'yq_burn',
+    flame: 'flame',
     pen_tap: 'pen_tap_1',
     glitch_short: 'glitch_stut_1',
     pencil_glide: 'pencil_glide_1',
     knock_ear_right: 'knock_hit_1',
     eraser_wipe: 'erase_1',
+  };
+
+  // Direct M01..M70 seated/gesture mapping onto native WW.stage clips (M71..M109 & novel decompositions run mogents_choreo)
+  const STAGE_ACTION_MAP = {
+    M21: 'finger_heart', M22: 'hands_together', M23: 'wave_small', M24: 'nod_double',
+    M25: 'clap_silent', M26: 'shh_finger', M27: 'pout', M28: 'cover_mouth_laugh',
+    M29: 'tilt_head', M30: 'fist_pump_small', M31: 'thumbs_up', M32: 'thumbs_up',
+    M33: 'facepalm_soft', M34: 'shrug', M35: 'hands_together', M36: 'hair_tuck',
+    M37: 'rub_eyes', M38: 'wave_small', M39: 'stretch', M40: 'stretch_side',
+    M41: 'neck_roll_full', M42: 'shoulder_roll', M43: 'rub_hands', M44: 'shake_head',
+    M45: 'yawn_cover', M46: 'sleepy_sway', M47: 'cough_cover', M48: 'wave_small',
+    M49: 'point_monitor', M50: 'glance_camera', M51: 'glance_offscreen', M52: 'look_window',
+    M53: 'lean_in', M54: 'sit_back', M55: 'sip', M56: 'blow_cocoa',
+    M57: 'hold_mug', M58: 'page_turn', M59: 'pen_twirl', M60: 'erase_pen_end',
+    M61: 'tap_timer', M62: 'look_phone', M63: 'sleeve_adjust', M64: 'shake_head',
+    M65: 'nailoong_belly_laugh', M66: 'small_laugh', M67: 'tilt_head', M68: 'pout',
+    M69: 'fist_pump_small', M70: 'sit_back',
+  };
+
+  const VISAGE_STAGE_MAP = {
+    V01: { expr: 'soft_smile', eyes: false },
+    V02: { expr: 'shy', eyes: false },
+    V03: { expr: 'neutral_focus', gaze: true },
+    V04: { expr: 'soft_smile', realEyeMs: 520, gaze: true },
+    V05: { expr: 'neutral', realEyes: true, sfx: 'pen_tap_1', gaze: true },
+    V06: { expr: 'blank', gaze: true, glitch: 'tear' },
+    V07: { expr: 'neutral', realEyes: true, blood: 1, gaze: true },
+    V08: { expr: 'surprised_small', realEyeMs: 680, sfx: 'croak_1' },
+    V09: { expr: 'soft_smile', realEyes: true, gaze: true },
+    V10: { expr: 'blank', realEyes: true, blood: 1, sfx: 'glitch_stut_1' },
+    V11: { expr: 'blank', gaze: true, sfx: 'door_crack_long_breath' },
+    V12: { expr: 'soft_smile', sfx: 'taunt_cold_chuckle_breath', gaze: true },
+    V13: { expr: 'neutral', realEyeMs: 750, sfx: 'ib_glass_palm_press', gaze: true },
+    V14: { expr: 'blank', realEyes: true, blood: 1, sfx: 'whisper_bed' },
+    V15: { expr: 'blank', glitch: 'tear', sfx: 'scream_hit' },
   };
 
   function schedule(ms, fn) {
@@ -39,6 +104,10 @@
   }
 
   async function resolveSid() {
+    if (WW.api && typeof WW.api.getSid === 'function') {
+      const fast = WW.api.getSid();
+      if (fast) return fast;
+    }
     if (WW.api && typeof WW.api.session === 'function') {
       const s = await WW.api.session();
       if (s) return s;
@@ -65,6 +134,60 @@
     }
   }
 
+  function collectProprioceptiveFrame(overrides = {}) {
+    const labProp =
+      root.motionLab && typeof root.motionLab.mogentsProprioception === 'function'
+        ? root.motionLab.mogentsProprioception() || {}
+        : {};
+    const st = WW.director?.st || {};
+    const live = typeof WW.director?.liveState === 'function' ? WW.director.liveState() || {} : {};
+    const cocoaCold = Boolean(
+      labProp.cocoa_cold ||
+      live.cocoa === 'cold' ||
+      (st.stage && Number(st.stage) >= 2) ||
+      sensorState.suppressedIdleGroups.has('drink'),
+    );
+    const mergedSuppressed = Array.from(
+      new Set([...(labProp.suppressed_idle_groups || []), ...sensorState.suppressedIdleGroups]),
+    );
+
+    const frame = Object.assign(
+      {
+        posture: labProp.posture || 'seated',
+        active_clip: labProp.active_clip || 'write',
+        activity_loop_sec: Number(labProp.activity_loop_sec || 0),
+        recent_idle_clips: Array.isArray(labProp.recent_idle_clips) ? labProp.recent_idle_clips : [],
+        pen_in_hand: labProp.pen_in_hand !== false,
+        notebook_line: Number(labProp.notebook_line || 0),
+        page_full: Boolean(labProp.page_full),
+        cocoa_cold: cocoaCold,
+        interrupted_clip: labProp.interrupted_clip || null,
+        interrupted_at_u: typeof labProp.interrupted_at_u === 'number' ? labProp.interrupted_at_u : null,
+        tapping_linked_target: labProp.tapping_linked_target || null,
+        hand_writing_while_looking: Boolean(labProp.hand_writing_while_looking),
+        audio_pen_desync: Boolean(labProp.audio_pen_desync),
+        smile_eye_detached: Boolean(labProp.smile_eye_detached),
+        twisted_perfunctory_active: Boolean(labProp.twisted_perfunctory_active),
+        eye_lag_ms: Number(labProp.eye_lag_ms || 0),
+        suppressed_idle_groups: mergedSuppressed,
+        performed_actions_count: labProp.performed_actions_count || {},
+        perceived_by_others: {},
+        cursor_focus: sensorState.cursorFocus || 'none',
+        panel_occluding_face: Boolean(live.occluded),
+        deleted_draft_snippet: sensorState.deletedDraftSnippet || String(WW.qbox?.deleted || '').slice(0, 18),
+        draft_backspace_count: sensorState.draftBackspaces || 0,
+        composer_adopted_this_turn: Boolean(sensorState.composerAdoptedThisTurn),
+        tab_away_count: sensorState.tabAwayCount || 0,
+      },
+      overrides || {},
+    );
+
+    sensorState.draftBackspaces = 0;
+    sensorState.deletedDraftSnippet = '';
+    sensorState.composerAdoptedThisTurn = false;
+    return frame;
+  }
+
   function playMappedSound(soundId) {
     if (!soundId || soundId === 'none') return;
     const mapped = SOUND_MAP[soundId] || soundId;
@@ -84,11 +207,11 @@
     c.fillStyle = '#e05652';
     c.font = '700 13px monospace';
     c.fillText('SYNC ECHO · #17', 18, 19);
-    const line = String(text || '我知道你在复制什么').slice(0, 32);
+    const line = String(text || '我知道你在复制什么').slice(0, 36);
     c.fillStyle = '#f2dede';
-    c.font = '700 22px sans-serif';
-    c.fillText(line.slice(0, 16), 28, 118);
-    if (line.length > 16) c.fillText(line.slice(16, 32), 28, 154);
+    c.font = '700 21px sans-serif';
+    c.fillText(line.slice(0, 18), 24, 118);
+    if (line.length > 18) c.fillText(line.slice(18, 36), 24, 154);
     return cv;
   }
 
@@ -174,6 +297,104 @@
       for (const el of inserted) el.remove();
       WW.bus?.emit?.('mogents:sync_parrot', { regulars, text: line, phase: 'retract' });
     });
+  }
+
+  function applyVisage(visageId) {
+    const v = VISAGE_STAGE_MAP[String(visageId || '').toUpperCase()];
+    const S = WW.stage;
+    if (!v || !S) return false;
+    if (v.sfx) playMappedSound(v.sfx);
+    if (v.expr) S.expression?.(v.expr, 0.55, 220, 2800);
+    if (v.gaze) S.gaze?.('camera', { hold: 3400, blink: false });
+    if (v.realEyeMs) S.realEye?.(v.realEyeMs);
+    if (v.realEyes) {
+      S.realEyes?.(true, { blood: v.blood || 0 });
+      schedule(3200, () => S.realEyes?.(false));
+    }
+    if (v.glitch) S.glitch?.(v.glitch, 380, { sound: false });
+    return true;
+  }
+
+  function playStageMotionFromPlan(v2Plan) {
+    const S = WW.stage;
+    if (!S || !v2Plan) return false;
+    const reqAct = v2Plan.requested_action
+      ? (typeof v2Plan.requested_action === 'string' ? { id: v2Plan.requested_action } : v2Plan.requested_action)
+      : null;
+    const decompAct = v2Plan.decomposed_action || null;
+    const learnSpec = decompAct || reqAct;
+
+    const shouldLearn = Boolean(learnSpec && learnSpec.learn_first && !v2Plan.skip_monitor_learn);
+    if (shouldLearn && S.monitorScreen) {
+      const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
+      const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
+      if (cv) {
+        S.monitorScreen(cv);
+        schedule(2600, () => S.monitorScreen(null));
+      }
+    }
+
+    const startChoreo = () => {
+      if (decompAct && Array.isArray(decompAct.breakdowns) && decompAct.breakdowns.length) {
+        const totDur = decompAct.breakdowns.reduce((a, b) => a + (Number(b.duration) || 1.0), 0);
+        S.play?.('mogents_choreo', {
+          now: true,
+          force: true,
+          durSec: Math.max(2.2, Math.min(7.5, totDur)),
+          leaveChair: Boolean(decompAct.leave_chair),
+          anomaly: decompAct.variant === 'anomaly' || v2Plan.eye_state === 'anomaly',
+          breakdowns: decompAct.breakdowns,
+        });
+        return true;
+      }
+      if (reqAct) {
+        const code = String(reqAct.code || '').toUpperCase();
+        const candNames = [
+          reqAct.clip_name,
+          reqAct.clipName,
+          reqAct.id,
+          STAGE_ACTION_MAP[code],
+          code,
+        ].filter(Boolean);
+        for (const nm of candNames) {
+          if (typeof S.has !== 'function' || S.has(nm)) {
+            S.play?.(nm, Object.assign({ now: true, force: true }, reqAct.args || {}));
+            return true;
+          }
+        }
+        // Full-body / multi-channel dances M01..M20, M71..M109 execute via mogents_choreo on WW.stage
+        const steps = Array.isArray(reqAct.breakdown_steps) ? reqAct.breakdown_steps : [];
+        const synthBds = (steps.length ? steps : ['① 起势律动', '② 主干节拍', '③ 定格收拍']).map((lbl, idx) => ({
+          id: 'B' + (idx + 1),
+          label: lbl,
+          duration: 1.05,
+          channels: {
+            lower_body: /tpose|立正/.test(lbl) ? 'fn_tpose_rigid_stand' : (/马步|摆胯|顶胯|扭/.test(lbl) ? 'mengnan_wide_horse_sway' : 'bounce_groove'),
+            torso_core: /波浪|甩肚|弯腰/.test(lbl) ? 'body_wave_s' : (/后仰|狂笑/.test(lbl) ? 'fn_laugh_throw_back' : 'waack_twist'),
+            arm_left: /T字|水平/.test(lbl) ? 'fn_tpose_horizontal_arm' : (/挠头|捂眼|揉眼|敬礼|掩额/.test(lbl) ? 'mengnan_baboon_head_scratch' : (/比心|抱臂|拍掌|画框/.test(lbl) ? 'mengnan_thankyou_heart' : 'twirl_roll')),
+            arm_right: /T字|水平/.test(lbl) ? 'fn_tpose_horizontal_arm' : (/指|刺苍穹|第一名/.test(lbl) ? 'mengnan_xianren_sky_point' : (/敬礼/.test(lbl) ? 'fn_tactical_salute' : (/比耶|心/.test(lbl) ? 'peace_v' : 'fn_floss_arm_sweep'))),
+            head_gaze: /死盯|零眨眼|冷/.test(lbl) ? 'mengnan_soul_deadpan_stare' : (/移颈|歪头/.test(lbl) ? 'neck_slide_iso' : 'joy_groove_nod'),
+          },
+        }));
+        S.play?.('mogents_choreo', {
+          now: true,
+          force: true,
+          durSec: Math.max(2.4, Math.min(6.4, synthBds.length * 1.1)),
+          leaveChair: Boolean(reqAct.leave_chair),
+          anomaly: reqAct.variant === 'anomaly' || Boolean(reqAct.twisted_perfunctory),
+          breakdowns: synthBds,
+        });
+        return true;
+      }
+      return false;
+    };
+
+    if (shouldLearn) {
+      S.gaze?.('monitor', { hold: 750 });
+      schedule(620, startChoreo);
+      return true;
+    }
+    return startChoreo();
   }
 
   function triggerEffector(effectorId, opts = {}) {
@@ -283,6 +504,14 @@
         applyGhostHint(opts.ghostHint || opts.text || '我知道你什么意思');
         break;
       }
+      case 'yinqi_page_burn': {
+        try { WW.yinqi?.burn?.(); } catch (_) { /* ignore */ }
+        break;
+      }
+      case 'yinqi_talisman_copy': {
+        try { WW.yinqi?.fuChain?.(); } catch (_) { /* ignore */ }
+        break;
+      }
       default:
         break;
     }
@@ -294,8 +523,16 @@
   function applyOutcome(res, contextText = '') {
     if (!res || !res.ok) return res;
 
-    const reqAct = res.motions_v2_plan && res.motions_v2_plan.requested_action
-      ? res.motions_v2_plan.requested_action
+    const v2 = res.motions_v2_plan || null;
+    if (v2 && Array.isArray(v2.exclude_idle_groups)) {
+      for (const g of v2.exclude_idle_groups) {
+        sensorState.suppressedIdleGroups.add(g);
+        try { WW.stage?.exclude?.(g, true); } catch (_) { /* optional stage hook */ }
+      }
+    }
+
+    const reqAct = v2 && v2.requested_action
+      ? v2.requested_action
       : null;
     const decompAct = res.motions_v2_plan && res.motions_v2_plan.decomposed_action
       ? res.motions_v2_plan.decomposed_action
@@ -306,6 +543,9 @@
     if (decompAct) {
       WW.bus?.emit?.('mogents:decomposed_action', decompAct);
     }
+    if (res.monet_visage_id) {
+      applyVisage(res.monet_visage_id);
+    }
 
     if (root.motionLab && typeof root.motionLab.applyMogentsTurn === 'function' && res.motions_v2_plan) {
       try {
@@ -314,26 +554,20 @@
           { autoPlay: true, contextText },
         );
       } catch (_) { /* fallback to WW.stage */ }
-    } else if (WW.stage && res.beat) {
-      const learnSpec = decompAct || reqAct;
-      if (learnSpec && learnSpec.learn_first && WW.stage.monitorScreen) {
-        const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
-        const cv = buildOmenMonitorCanvas('中割分解 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
-        if (cv) {
-          WW.stage.monitorScreen(cv);
-          schedule(2400, () => WW.stage.monitorScreen(null));
+    } else if (WW.stage) {
+      const playedMotion = res.motions_v2_plan ? playStageMotionFromPlan(res.motions_v2_plan) : false;
+      if (!playedMotion && res.beat) {
+        const b = res.beat;
+        if (b.uncanny === 'pen_stop') {
+          WW.stage.penRest?.(true, { look: 'camera' });
+          schedule(1800, () => WW.stage.penRest?.(false));
+        } else if (b.uncanny === 'stare') {
+          WW.stage.realEye?.(650);
         }
-      }
-      const b = res.beat;
-      if (b.uncanny === 'pen_stop') {
-        WW.stage.penRest?.(true, { look: 'camera' });
-        schedule(1800, () => WW.stage.penRest?.(false));
-      } else if (b.uncanny === 'stare') {
-        WW.stage.realEye?.(650);
       }
     }
 
-    const ghosts = res.ghost_suggestions || [];
+    const ghosts = res.ghost_suggestions || (res.ghost_pen_next ? [res.ghost_pen_next] : []);
     if (ghosts.length > 0 && ghosts[0]) {
       applyGhostHint(ghosts[0]);
     }
@@ -369,9 +603,11 @@
         stage: st.stage || 1,
         chair_empty: Boolean(WW.stage?.herHidden),
         refresh_ghost_pen: opts.refreshGhostPen !== false,
+        proprioception: collectProprioceptiveFrame(base.proprioception),
       },
       base,
     );
+    if (!body.proprioception) body.proprioception = collectProprioceptiveFrame();
     const res = await postMogents('turn', body, opts.timeoutMs || 8500);
     if (res && opts.autoApply !== false) {
       applyOutcome(res, body.text || '');
@@ -384,11 +620,65 @@
     const st = WW.director?.st || {};
     const res = await postMogents(
       'qbox',
-      { sid, question: String(question || '').slice(0, 120), stage: st.stage || 2 },
+      {
+        sid,
+        question: String(question || '').slice(0, 120),
+        stage: st.stage || 2,
+        proprioception: collectProprioceptiveFrame(),
+      },
       opts.timeoutMs || 8500,
     );
     if (res && opts.autoApply !== false) {
       applyOutcome(res, question);
+    }
+    return res;
+  }
+
+  async function classifyChoice(nodeId, text = '', channelOrOpts = 'public_chat', extra = {}) {
+    const sid = await resolveSid();
+    const isObj = channelOrOpts && typeof channelOrOpts === 'object';
+    const opts = isObj ? channelOrOpts : Object.assign({ channel: channelOrOpts }, extra || {});
+    return postMogents(
+      'classify-choice',
+      Object.assign(
+        {
+          sid,
+          node_id: String(nodeId || ''),
+          text: String(text || '').slice(0, 160),
+          channel: opts.channel || 'public',
+          candidates: opts.candidates || undefined,
+          recent_context: opts.recentContext || opts.recent_context || [],
+        },
+        isObj ? {} : (extra || {}),
+      ),
+      opts.timeoutMs || 6500,
+    );
+  }
+
+  async function executeNode(choiceIdOrBody, textOrOpts = '', maybeOpts = {}) {
+    const sid = await resolveSid();
+    let base;
+    let opts;
+    if (typeof choiceIdOrBody === 'string') {
+      const textIsObj = textOrOpts && typeof textOrOpts === 'object';
+      opts = textIsObj ? textOrOpts : (maybeOpts || {});
+      const txt = textIsObj ? (opts.text || '') : String(textOrOpts || '');
+      base = Object.assign({ choice_id: choiceIdOrBody, text: txt.slice(0, 160) }, opts.body || {});
+    } else {
+      opts = (textOrOpts && typeof textOrOpts === 'object' ? textOrOpts : maybeOpts) || {};
+      base = Object.assign({}, choiceIdOrBody || {});
+    }
+    const body = Object.assign(
+      {
+        sid,
+        proprioception: collectProprioceptiveFrame(base.proprioception),
+      },
+      base,
+    );
+    if (!body.proprioception) body.proprioception = collectProprioceptiveFrame();
+    const res = await postMogents('execute-node', body, opts.timeoutMs || 8500);
+    if (res && opts.autoApply !== false) {
+      applyOutcome(res, body.text || '');
     }
     return res;
   }
@@ -437,7 +727,7 @@
   async function getSessionState() {
     const sid = await resolveSid();
     try {
-      const r = await fetch(`/api/mogents/session-state?sid=${encodeURIComponent(sid)}`, { credentials: 'same-origin' });
+      const r = await fetch(`./api/mogents/session-state?sid=${encodeURIComponent(sid)}`, { credentials: 'same-origin' });
       if (!r.ok) return null;
       return await r.json();
     } catch (_) {
@@ -445,19 +735,47 @@
     }
   }
 
+  async function ledger(opts = {}) {
+    const sid = await resolveSid();
+    if (opts && opts.flags && Array.isArray(opts.flags.exited_actors)) {
+      await syncSessionState({ exited_actors: opts.flags.exited_actors });
+    }
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), opts.timeoutMs || 2500) : null;
+    try {
+      const r = await fetch(`./api/mogents/ledger?sid=${encodeURIComponent(sid)}`, {
+        credentials: 'same-origin',
+        signal: ctl ? ctl.signal : undefined,
+      });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   const api = {
     turn,
     qbox,
+    classifyChoice,
+    executeNode,
     nickname,
     ghostPen,
     checkpoint,
     verifyDoor,
     syncSessionState,
     getSessionState,
+    ledger,
+    collectProprioceptiveFrame,
     triggerEffector,
+    applyVisage,
     applyOutcome,
     applyGhostHint,
     clearScheduled,
+    markComposerAdopted: () => { sensorState.composerAdoptedThisTurn = true; },
+    setCursorFocus: (focus) => { sensorState.cursorFocus = String(focus || 'none'); },
     history: () => [...history],
   };
 

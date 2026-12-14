@@ -92,11 +92,11 @@
   <h2>弹幕 chat.*</h2>
   <div class="g">
     <button data-u="last = ui.chat.push({user:'芝士焗饭', text:'主播今天在写啥w', color:'#d9822b', avatar:'zhishi', badge:'雾里 Lv.5'})">viewer</button>
-    <button data-u="last = ui.chat.push({user:'雾雾', kind:'her', text:'数学 第 3 套（小声）'})">her</button>
+    <button data-u="last = ui.chat.push({user:'寞寞', kind:'her', text:'数学 第 3 套（小声）'})">her</button>
     <button data-u="ui.chat.setSelf({name:'晚风吹', avatar:'cat'}); last = ui.chat.push({user:'晚风吹', kind:'self', self:true, text:'大家晚上好'})">self</button>
-    <button data-u="last = ui.chat.push({user:'雾雾', kind:'her', text:'@晚风吹 欢迎～'})">@我</button>
+    <button data-u="last = ui.chat.push({user:'寞寞', kind:'her', text:'@晚风吹 欢迎～'})">@我</button>
     <button data-u="last = ui.chat.push({kind:'system', text:'一位新观众进入了直播间'})">system</button>
-    <button data-u="last = ui.chat.push({kind:'qbox', user:'雾雾', text:'你平时用什么笔'})">qbox</button>
+    <button data-u="last = ui.chat.push({kind:'qbox', user:'寞寞', text:'你平时用什么笔'})">qbox</button>
     <button data-u="last = ui.chat.push({kind:'gift', user:'小满', gift:'热可可', count:1, badge:'雾里 Lv.3'})">gift</button>
     <button data-u="last = ui.chat.push({kind:'recall', user:'芝士焗饭'})">recall</button>
     <button data-u="last = ui.chat.push({user:'小满', kind:'deleted', color:'#5f9a4c', avatar:'xiaoman'})">deleted</button>
@@ -108,7 +108,7 @@
     <button data-u="burst(500)">push 500 + 测帧率</button>
     <button data-u="ui.chat.prependHistory([{user:'南风', text:'晚上好', day:1019, time:'22:10', label:'陪你自习 · 第 1,019 天'},{user:'南风', text:'？', day:1019, time:'23:58'}])">prependHistory</button>
     <button data-u="ui.chat.loadHistory()">loadHistory（演示数据）</button>
-    <button data-u="ui.chat.typing(true, '雾雾')">typing on</button>
+    <button data-u="ui.chat.typing(true, '寞寞')">typing on</button>
     <button data-u="ui.chat.typing(false)">typing off</button>
     <button data-u="ui.chat.notice('发言太快了，休息一下吧')">notice</button>
     <button data-u="ui.chat.setInput({enabled:false, placeholder:'直播已结束'})">输入框 禁用</button>
@@ -176,7 +176,7 @@
     <button data-u="ui.qbox.setQueue(2)">setQueue(2)</button>
     <button data-u="ui.qbox.hint('好好问嘛')">hint 好好问嘛</button>
     <button data-u="ui.qbox.close()">qbox.close</button>
-    <button data-u="ui.confirm({text:'确定不再关注雾雾吗？'}).then(v => log('confirm →', v))">confirm</button>
+    <button data-u="ui.confirm({text:'确定不再关注寞寞吗？'}).then(v => log('confirm →', v))">confirm</button>
     <button data-u="showGap()">modalGapRect（画框）</button>
   </div>
 
@@ -184,10 +184,10 @@
   <div class="g">
     <button data-u="ui.toast('谢谢关注～')">toast</button>
     <button data-u="ui.setSiteName('晚风吹的自习室')">setSiteName</button>
-    <button data-u="ui.setSiteName('雾雾的自习室')">站名复原</button>
+    <button data-u="ui.setSiteName('寞寞的自习室')">站名复原</button>
     <button data-u="ui.setFavicon(ui._.asset('img/ui/favicon-eye.svg'))">favicon 眼睛</button>
     <button data-u="ui.setFavicon(null)">favicon 复原</button>
-    <button data-u="ui.setTitle('（1）雾雾的自习室')">setTitle（1）</button>
+    <button data-u="ui.setTitle('（1）寞寞的自习室')">setTitle（1）</button>
     <button data-u="ui.setTitle(null)">setTitle(null)</button>
     <button data-u="log('title', doc.title)">看标题</button>
     <button data-u="log('playerRect', ui.playerRect())">playerRect</button>

@@ -59,6 +59,7 @@
     dragging: false,
     mode: 'act1',          // 'act1' | 'act5'
     allowPortal: false,
+    allowCatch: true,
     signalSent: false,
     portalArmed: false,
     entering: false,
@@ -182,6 +183,7 @@
   }
 
   function getCatchRect() {
+    if (!st.allowCatch || WW.stage?.herHidden) return null;
     const sRect = WW.stage?.cupCatchClientRect?.();
     if (sRect && sRect.right > sRect.left) return sRect;
     const pl = doc.getElementById('player') || doc.getElementById('stage-host');
@@ -252,7 +254,12 @@
     const slot = (rs && rs.activeSlot) || 1;
     const exited = (rs && Array.isArray(rs.exitedActors) ? rs.exitedActors : []).join(',');
     const player = (WW.director && WW.director.st && WW.director.st.name) || (WW.ui && WW.ui.chat && WW.ui.chat.self && WW.ui.chat.self().name) || '同桌';
+    let sid = (WW.api && typeof WW.api.getSid === 'function' && WW.api.getSid()) || '';
+    if (!sid) {
+      try { sid = (root.sessionStorage && root.sessionStorage.getItem('ww5_sid')) || ''; } catch (e) { /* ignore */ }
+    }
     const params = new URLSearchParams();
+    if (sid) params.set('sid', sid);
     params.set('seed', String(seed));
     params.set('slot', String(slot));
     params.set('room', room);
@@ -296,8 +303,22 @@
     if (typeof st.onPortalArmed === 'function') {
       try { st.onPortalArmed({ enterPortal, buildPortalUrl, card }); } catch (e) { /* ignore */ }
     }
-    // If player ALREADY sent `救我` signal before dragging pen to Day 0 card, launch seamlessly right away!
-    if (st.signalSent) {
+    // Sync run state to backend and enter Day 0 portal seamlessly in one drag (both silent pure route and post-signal route)!
+    try {
+      const rs = WW.runState ? WW.runState.get() : null;
+      if (rs && WW.mogents?.syncSessionState) {
+        WW.mogents.syncSessionState({
+          seed: rs.seed,
+          active_slot: rs.activeSlot || 1,
+          door_pin: rs.doorPin,
+          door_pin_ranks: rs.doorPinRanks,
+          true_room: rs.trueRoom?.code || '0411',
+          exited_actors: rs.exitedActors || [],
+          qbox_solution_not_asked: rs.taints?.qboxSolutionNotAsked,
+        }).catch(() => {});
+      }
+    } catch (e) { /* ignore */ }
+    if (st.autoEnterOnDrop !== false) {
       setTimeout(() => enterPortal(), 380);
     }
   }
@@ -407,6 +428,8 @@
     configure(opts = {}) {
       if (opts.mode) st.mode = opts.mode;
       if (opts.allowPortal != null) st.allowPortal = !!opts.allowPortal;
+      if (opts.allowCatch != null) st.allowCatch = !!opts.allowCatch;
+      if (opts.autoEnterOnDrop != null) st.autoEnterOnDrop = !!opts.autoEnterOnDrop;
       if (opts.signalSent != null) st.signalSent = !!opts.signalSent;
       if (opts.preventNavigate != null) st.preventNavigate = !!opts.preventNavigate;
       if ('onCatch' in opts) st.onCatch = opts.onCatch;
@@ -416,6 +439,10 @@
     setSignalSent(sent = true) {
       st.signalSent = !!sent;
       return st.signalSent;
+    },
+    setCatchEnabled(enabled = true) {
+      st.allowCatch = !!enabled;
+      return st.allowCatch;
     },
     drop(opts = {}) {
       ensureDom();
@@ -461,6 +488,8 @@
       st.portalArmed = false;
       st.signalSent = false;
       st.allowPortal = false;
+      st.allowCatch = true;
+      st.autoEnterOnDrop = true;
       st.entering = false;
       st.onCatch = null;
       st.onPortalArmed = null;
