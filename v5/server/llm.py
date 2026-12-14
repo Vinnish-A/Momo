@@ -177,11 +177,16 @@ CHAT_COMMA = re.compile(r'\s*(?:，|,(?!\d))\s*')                             # 
 
 
 def chat_punct(t):
-    """直播间里打字不用逗号：逗号换成空格；句末的句号去掉（单发一个「。」的不动）。只管弹幕，不管 TTS"""
-    t = re.sub(r' {2,}', ' ', CHAT_COMMA.sub(' ', t or '')).strip()
-    if re.sub(r'[。.…\s]', '', t):
-        t = re.sub(r'。+$', '', t).strip()
-    return t
+    """中文口语文法：保留自然中文逗号，把汉字间半角逗号或伪空格断句修复为中文逗号，句末句号去掉（单发「。」不动）。"""
+    s = (t or '').strip()
+    if not s or s == '。':
+        return s
+    s = re.sub(r'(?<=[\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])', '，', s)
+    s = re.sub(r'(?<=[\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])', '，', s)
+    s = re.sub(r' {2,}', ' ', s).strip()
+    if re.sub(r'[。.…\s]', '', s):
+        s = re.sub(r'。+$', '', s).strip()
+    return s
 
 
 # ---------- time of day / data-report voice / 小林 (all speakers) ----------
@@ -336,7 +341,7 @@ ORDER_RX = re.compile(r'(唱|学.{0,3}叫|转.{0,2}圈|跳.{0,2}舞|笑一个|�
 ORDER_BAD = re.compile(r'喵|汪|主人|老公|老婆|哥哥|爱你|^好[的呀吧啊嘞]?$|^好 |^行[吧呀]?$|^可以|^嗯+$|^嗯 好|我试试|我想想|那我(讲|唱|背|学|说|就)|给你(讲|唱|背|学|比|笑)|'
                        r'床前明月光|♪|啦啦|看着(呢|你)|^嗯+ |^我就是|使唤|小点|调小|调低|关小')
 ORDER_VERBS = ('站起来', '站', '关', '看', '笑', '挥', '点', '眨', '转', '喝', '回头', '比', '唱', '跳', '背', '讲', '摇', '举', '开', '写', '歇', '休息', '聊', '陪', '骂', '叫')
-ORDER_POOL = {1: ['不要', '写题呢', '才不', '17题还没出来', '你今天不想学了吗'],
+ORDER_POOL = {1: ['不要', '我不弄这个', '才不', '别闹了'],
               3: ['你先', '为什么', '你为什么想要这个', '你那边几点了'],
               4: ['不', '不要', '嗯？']}
 HARASS_HARD = re.compile(r'睡.{0,6}陪|陪.{0,4}睡|老婆|亲一?个|亲亲|贴贴|想要你|睡你|上床|做爱|胸(大|部|围|小)|内衣|内裤|色色|涩涩|瑟瑟|ghs|搞黄|lsp|老色批|多少钱一晚|陪我睡|约吗|开房|💦|🍆|🥵', re.I)
@@ -736,7 +741,7 @@ def _state_line(st):
     bits = []
     if st.get('problem'): bits.append(f"她在写数学，{st.get('set', '第3套')}第{st['problem']}题")
     if st.get('cocoa'): bits.append(f"热可可{st['cocoa']}")
-    if st.get('pomodoro'): bits.append(f"番茄钟{st['pomodoro']}")
+    if st.get('pomodoro') and ('响' in str(st['pomodoro']) or '休' in str(st['pomodoro'])): bits.append(f"番茄钟{st['pomodoro']}")
     if st.get('rain'): bits.append(f"雨{st['rain']}")
     if st.get('night'): bits.append(f"现在是{st['night']}")
     if st.get('time'):

@@ -58,8 +58,21 @@
     const m = C.data.members.find((x) => x.name === user);
     return m ? m.avatar : 'default';
   }
-  // 聊天里的人打字不用逗号（用户 2026-12-09：「正常中文不会这种表达，尤其是口语化的」）：她和观众的话里的全角逗号换成空格
-  function chatty(t) { return String(t || '').replace(/\s*，\s*/g, ' ').replace(/ {2,}/g, ' ').trim(); }
+  // 中文口语文法（2026-12-13 修正）：保留自然中文逗号与问号，修复汉字之间伪空格断句（保留开头的 @昵称 与回放 raw2 阿柚线索），句末去句号（单发「。」除外）
+  function chatty(t, extra = {}) {
+    let s = String(t || '').trim();
+    if (!s || s === '。' || extra?.kind === 'sys') return s;
+    let atPrefix = '';
+    const m = s.match(/^(@\S+\s+)(.*)$/);
+    if (m) { atPrefix = m[1]; s = m[2]; }
+    s = s.replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1，')
+         .replace(/([\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})/g, '$1，')
+         .replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff]{3})/g, '$1，')
+         .replace(/。+$/g, '')
+         .replace(/ {2,}/g, ' ')
+         .trim();
+    return (atPrefix + s).trim();
+  }
   C.chatty = chatty;
   // 观众的话一条一条来（用户 2026-12-09：「弹幕出现的太快了」）：两条观众发言之间隔 1.5–3 秒，排不上的往后推；
   // 推出去 9 秒还排不上的就不要了。她、你自己、平台、照片、高潮、刷屏（C.burstUntil / extra.now）不排。
@@ -74,7 +87,7 @@
     return at - t;
   }
   function show(user, text, extra = {}) {
-    if (!extra.self && typeof text === 'string' && !extra.raw2) text = chatty(text);
+    if (!extra.self && typeof text === 'string' && !extra.raw2) text = chatty(text, extra);
     const d = paceDelay(user, extra);
     if (d < 0) return null;
     if (d > 120) { const ep = C.epoch; later(d, () => { if (ep !== C.epoch || WW.climax?.running || WW.director?.st?.ended || C.silent.has(user)) return; show(user, text, Object.assign({}, extra, { now: true })); }); return null; }
@@ -288,7 +301,7 @@
 
   const LINK = /(https?:\/\/|www\.|\.com|\.cn|\.net|\.top|\.xyz)/i;
   function validate(text) {
-    const t = text.trim();
+    const t = String(text || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
     if (!t) return { ok: false };
     if ([...t].length > 40) return { ok: false, notice: '最多40个字' };
     // 冷却由输入框发之前问 C.gate()（字留在框里）；这里不再拦
@@ -515,29 +528,29 @@
   // ---------- 后端没回来（或者写的不能用）时，她按话题回的那一句（和 server/prompts/setting.md 对得上）----------
   // [话题, 第一二段, 第三段, 第四段（可选）]
   const LOCAL = [
-    [/截图|截屏|截个图|录屏|拍照|拍一下|拍下来|别拍|不让拍/, ['别拍呀 我不上镜', '拍了也是糊的'], ['拍不到的', '你拍的是你自己']],
+    [/截图|截屏|截个图|录屏|拍照|拍一下|拍下来|别拍|不让拍/, ['别拍呀我不上镜', '拍了也是糊的'], ['拍不到的', '你拍的是你自己']],
     [/拜拜|再见|886|下次见/, ['说明天见就好了', '明天还来嘛'], ['明天还来嘛', '说明天见就好了']],
     [/在吗.{0,2}(是谁|谁)|叫在吗/, ['一个老观众'], ['一个老观众']],
-    [/在吗/, ['大家进来都打个招呼呀', '问一句嘛 又不累'], ['你问了 我就在了', '你已经问过了呀']],
+    [/在吗/, ['大家进来都打个招呼呀', '问一句又不累'], ['你问了我就在了', '你已经问过了呀']],
     [/名字/, ['你进来的时候填了呀', '弹幕上挂着呢'], ['你告诉我的呀']],
-    [/鬼|机器人|人工智能|真人|活人|不是人|是人吗|\bai\b|ai吗/i, ['嗯？我是寞寞呀', '鬼会被17题卡这么久吗'], ['嗯？', '你觉得呢']],
-    [/小林|868/, ['他考上了 不来了'], ['他还在呀 就是不说话了']],
+    [/鬼|机器人|人工智能|真人|活人|不是人|是人吗|\bai\b|ai吗/i, ['我打字慢而已', '嗯？我是寞寞呀'], ['嗯？', '你觉得呢']],
+    [/小林|868/, ['他考上研之后就不来了'], ['他还在列表里呀，就是不说话了']],
     [/27/, ['他老发一些吓人的', '别理他'], ['他老发一些吓人的']],
     [/橘子汽水/, ['好久没来了'], ['好久没来了']],
     [/(芝士焗饭|小满|夜航|他们|大家).{0,6}(去哪|哪去|不说话|走了|下线)/, ['睡了吧'], ['他们一直都在呀']],
-    [/黑屏|黑了|卡了|卡住|定住|追踪|面捕|掉线/, ['网卡了吧', '面捕又掉了 老毛病'], ['你没在看嘛', '黑一下而已']],
-    [/17|这题|什么题|啥题|哪题|哪道题|定积分|换元/, ['定积分 换元那步老算不对', '一道定积分 上下限老忘了改'], ['一道定积分 写了好久了', '从第一天就在写这题']],
+    [/黑屏|黑了|卡了|卡住|定住|追踪|面捕|掉线/, ['网卡了吧', '面捕又掉了，老毛病'], ['你没在看嘛', '黑一下而已']],
+    [/17|这题|什么题|啥题|哪题|哪道题|定积分|换元/, ['在做一套数学卷子后面那道积分大题', '一道积分题，上下限老算错'], ['一道积分题写了好久了', '从第一天就在写这题']],
     [/p的|p图|p过|ps的|这图|那张图|截的图|那张照片/i, ['又有人p我椅子', 'p得还挺像'], ['哪张', '我没看到']],
-    [/椅子|身后|背后|后面|人影|黑影|墙角|门缝|窗户|站着|谁在/, ['灯开着呢 后面就一堵墙', '那是衣架挂着外套', '窗户反光吧'], ['后面没有人呀', '你也看见了啊', '别看那边']],
+    [/椅子|身后|背后|后面|人影|黑影|墙角|门缝|窗户|站着|谁在/, ['灯开着呢，后面就一堵墙', '那是衣架挂着外套', '窗户反光吧'], ['后面没有人呀', '你也看见了啊', '别看那边']],
     [/声音|什么声|怪声|喉咙|呼吸|脚步|敲门/, ['雨声吧', '楼上吧'], ['你听见了啊']],
-    [/别过来|不要过来|过来了|靠近|楼下|到我这|在我后面/, ['我在写题啊 过不去'], ['你也在看我呀'], ['我已经过来了', '快到了']],
-    [/盯着|盯我|看我|看着我|眼睛/, ['我在看题啦'], ['你也在看我呀']],
-    [/弹窗|青少年|护眼/, ['平台老弹这个 我也关不掉'], ['平台老弹这个']],
-    [/同桌/, ['同桌就是一起写呀'], ['同桌就是一起写呀']],
+    [/别过来|不要过来|过来了|靠近|楼下|到我这|在我后面/, ['我坐在这儿哪过得去'], ['你也在看我呀'], ['我已经过来了', '快到了']],
+    [/盯着|盯我|看我|看着我|眼睛/, ['我没盯你呀'], ['你也在看我呀']],
+    [/弹窗|青少年|护眼/, ['平台老弹这个，我也关不掉'], ['平台老弹这个']],
+    [/同桌/, ['同桌就是一起自习呀'], ['同桌就是一直陪着呀']],
     [/铁锈/, ['水管老了吧'], ['这次好喝']],
     [/麦/, ['不小心碰到麦了'], ['不小心碰到的']],
-    [/考研|考什么|什么考试/, ['开播那会儿是准备考研的', '现在就每天写题'], ['一直在写题呀']],
-    [/在干嘛|在写什么|写啥|干啥|在做什么|在学什么/, ['数学第3套 卡在17题', '还是17题'], ['还是17题'], ['在等你']],
+    [/考研|考什么|什么考试/, ['开播那会儿准备过考研', '现在就晚上坐着自习'], ['一直在这儿坐着呀']],
+    [/在干嘛|在写什么|写啥|干啥|在做什么|在学什么/, ['在做一套数学卷子', '还在看第17题'], ['还在看第17题'], ['在等你']],
   ];
   function localReply(text) {
     const t = String(text || ''), stg = WW.director?.st?.stage || 1;
@@ -547,8 +560,8 @@
   function genericReply(ask) {
     const stg = WW.director?.st?.stage || 1;
     if (stg >= 4) return pick(['嗯', '我知道', '嗯嗯']);
-    if (stg >= 3) return pick(['嗯', '是吗', '嗯 你说']);
-    return ask ? pick(['嗯？', '说不上来诶', '这个我也不知道']) : pick(['嗯嗯', '这样啊', '诶 是吗', '嗯嗯看到了']);
+    if (stg >= 3) return pick(['嗯', '是吗', '你说']);
+    return ask ? pick(['嗯？', '说不上来诶', '这个我也不知道']) : pick(['嗯嗯', '这样啊', '是吗', '嗯嗯看到了']);
   }
 
   // ---------- 她回你 ----------
@@ -640,55 +653,67 @@
       return;
     }
     const tmo = key === 'qbox' ? 11000 : 7500;
-    const runMogents = Boolean(
-      kind === 'chat' && player && !atOther && lastText && WW.mogents && typeof WW.mogents.turn === 'function'
+    const useUnifiedV6 = Boolean(
+      kind === 'chat' && player && !atOther && lastText && WW.mogents && typeof WW.mogents.v6Step === 'function'
     );
-    const mogentsP = runMogents
-      ? WW.mogents.turn(
+    const activeWinTag = d?.eggWindow?.active
+      ? 'egg_window'
+      : d?.cheeseRescueWindow?.active
+      ? 'tapping_crisis'
+      : (WW.climax?.running && WW.climax?.phase === 'tablemate')
+      ? 'tablemate_climax'
+      : (WW.climax?.running && WW.climax?.phase === 'reconnect')
+      ? 'reconnect_pen_window'
+      : '';
+    mark(es, 'api0');
+    const turnP = WW.api.turn(kind, reqKey, mk(), tmo).catch(() => null);
+    const v6P = useUnifiedV6
+      ? WW.mogents.v6Step(
           {
+            act: d?.st?.stage || 1,
+            channel: 'public',
             text: lastText,
-            to: toViewer,
-            alive: aliveList(),
-            facts: store().get('facts', []),
-            state: Object.assign({}, d?.liveState?.() || {}, sceneState()),
+            window_tag: activeWinTag,
+            player_name: d?.st?.name || '',
           },
-          { autoApply: false, timeoutMs: 6200 },
+          { autoApply: false, timeoutMs: 7000 },
         ).catch(() => null)
       : Promise.resolve(null);
-    mark(es, 'api0');
-    let j = await WW.api.turn(kind, reqKey, mk(), tmo);
-    const mg = runMogents ? await Promise.race([mogentsP, sleep(650).then(() => null)]) : null;
-    mark(es, 'api1');
-    if (mg && mg.ok) {
-      const hasActionOrOmen = Boolean(
-        mg.motions_v2_plan?.requested_action ||
-        mg.motions_v2_plan?.decomposed_action ||
-        (Array.isArray(mg.scheduled_effectors) && mg.scheduled_effectors.length > 0) ||
-        (Array.isArray(mg.ghost_suggestions) && mg.ghost_suggestions.length > 0)
+    let [j, v6] = await Promise.all([turnP, v6P]);
+    if (v6 && v6.ok) {
+      const blockedByTurnLadder = Boolean(
+        j && (j.safety || (j.insult && j.insult_conf >= 0.8) || j.harass === 'clear' || (j.meme && j.meme_conf >= 0.75))
       );
-      if (hasActionOrOmen) {
-        try { WW.mogents.applyOutcome(mg, lastText); } catch (_) { /* ignore */ }
-      }
-      // When player explicitly requested one of the 155 embodied actions/dances (or /api/turn failed/suppressed), merge Momo's action reply!
-      if ((mg.motions_v2_plan?.requested_action || mg.motions_v2_plan?.decomposed_action) && mg.beat && Array.isArray(mg.beat.reply) && mg.beat.reply.length) {
-        if (!j || !j.ok || !j.beat || !Array.isArray(j.beat.reply) || !j.beat.reply.length) {
-          j = Object.assign({}, j || {}, { ok: true, beat: Object.assign({}, (j && j.beat) || {}, mg.beat) });
+      if (!blockedByTurnLadder) {
+        try { WW.mogents.applyOutcome(v6, lastText); } catch (_) { /* ignore */ }
+        const isSilentStare = v6.decision === 'silent_stare' || v6.decision === 'tapping_uninterrupted_by_free_chat' || v6.decision === 'betrayal_27_muted';
+        const baseBeat = (j && j.ok && j.beat) ? Object.assign({}, j.beat) : { viewers: [] };
+        j = Object.assign({}, j || {}, {
+          ok: true,
+          ms: Math.max((j && j.ms) || 0, v6.ms || 0),
+          v6_decision: v6.decision,
+          beat: Object.assign(baseBeat, {
+            reply: Array.isArray(v6.reply) ? v6.reply : [],
+            react: isSilentStare ? 'none' : (baseBeat.react && baseBeat.react !== 'none' ? baseBeat.react : 'glance'),
+            uncanny: v6.decision === 'silent_stare' ? 'stare' : (baseBeat.uncanny || 'none'),
+            viewers: isSilentStare ? [] : (Array.isArray(baseBeat.viewers) ? baseBeat.viewers : []),
+          }),
+        });
+        if (v6.decision === 'tapping_interrupted_rescue' && d?.cheeseRescueWindow?.active) {
+          try { d.cheeseRescueWindow.rescue('hand_action'); } catch (_) { /* ignore */ }
         }
-      }
-    } else if (runMogents) {
-      // Late-arriving effectors/choreo still apply asynchronously if within same epoch
-      mogentsP.then((lateMg) => {
-        if (lateMg && lateMg.ok && ep === C.epoch && !C.muted) {
-          if (
-            lateMg.motions_v2_plan?.requested_action ||
-            lateMg.motions_v2_plan?.decomposed_action ||
-            (Array.isArray(lateMg.scheduled_effectors) && lateMg.scheduled_effectors.length > 0)
-          ) {
-            try { WW.mogents.applyOutcome(lateMg, lastText); } catch (_) { /* ignore */ }
+        if (activeWinTag === 'egg_window' && d?.eggWindow?.active && typeof d.eggWindow.onActionCompleted === 'function') {
+          if (/^(perform_action:|fallback_M65:)/.test(String(v6.decision || ''))) {
+            d.eggWindow.onActionCompleted(v6.motion_code || 'M65');
           }
         }
-      });
+        if (v6.decision === 'betrayal_27_muted' && d?.st?.said) {
+          d.st.said['27:muted'] = true;
+          try { ui()?.dm?.setStatus?.('27', 'blocked'); } catch (_) { /* ignore */ }
+        }
+      }
     }
+    mark(es, 'api1');
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
     // 模型写的时候来了吓人的一下：它写的不知道这件事。等过去，再问一次
     if (WW.director?.peakOn || SCN.peakAt > t0) {
@@ -762,6 +787,7 @@
       if (bodyOf) Object.assign(b, { react: bodyOf.react, gesture: bodyOf.gesture || b.gesture, expression: bodyOf.expression || b.expression, uncanny: bodyOf.uncanny === 'echo' ? 'none' : bodyOf.uncanny });
     }
     let lines = Array.isArray(b.reply) ? b.reply.filter(Boolean) : (b.reply ? [b.reply] : []);
+    const v6IntentionalSilence = Boolean(j && (j.v6_decision === 'tapping_uninterrupted_by_free_chat' || j.v6_decision === 'betrayal_27_muted'));
     // 克制管不到玩家的话：他说了就有人接（blind3 #1）。只有被 @ 的常驻已经回过了，她才多半不插嘴
     if (key === 'qbox' && !lines.length) lines = [qboxAnswer(last?.text || data.question || '')];
     if (atOther) { lines = []; b.viewers = []; b.uncanny = 'none'; }   // 不是跟她说的：她不回（用户 2026-12-09「我这里艾特的是别人」）
@@ -769,7 +795,7 @@
     if (!direct) lines = lines.slice(0, 1);
     let unc = uncannyKind(b);
     const bodyOnly = !!unc && unc !== 'echo';                   // 第三段起：盯着你、笑太久、笔停住，本身就是回答
-    if (player && !atOther && !lines.length && !atSaid && !bodyOnly) { lines = [plainReply(last?.text, direct)]; for (const e of es) e.note = e.note || 'model gave no line'; }
+    if (player && !atOther && !lines.length && !atSaid && !bodyOnly && !v6IntentionalSilence) { lines = [plainReply(last?.text, direct)]; for (const e of es) e.note = e.note || 'model gave no line'; }
     if (es.length && es.every((e) => e.fb)) lines = [];         // 兜底已经回过了
     if (j && j.meme_used && lines.length) roomMeme(j.meme_used, lines.join(' '));   // 只记她真打出来的那句里的梗
     if (unc === 'echo' && !lines.length) unc = null;           // 话被克制掉了，就没有可学的了
@@ -823,7 +849,7 @@
   // 他@了谁，谁先回：常驻观众用后端写的那句（没有就用写好的），夜航只会「嗯」，27 归导演管，路人四成回一个字。
   // 返回有没有人真的回了（排队的弹幕 show 会先返回 null，这里用 now 直接出，不被节奏吃掉）
   // 不会回话的人：回来的那个路人（导演的 st.said.precName）、「在吗」这个老号；小林、橘子汽水只是名字还挂着
-  const GONE = ['小林', '橘子汽水'];
+  const GONE = ['小林', '橘子汽水', '阿柚', '原主播'];
   function ghostNames() { const s = WW.director?.st?.said || {}; return ['在吗'].concat(s.precName ? [s.precName] : []); }
   function isGhost(to) { return !!to && (ghostNames().includes(to) || GONE.includes(to)); }
   function ghostEcho(to) {
@@ -1128,7 +1154,7 @@
       if ((nm && String(text).includes(nm)) || TO_PLAYER.test(text)) return null;      // 写好的台词里带着他：不发
       if (/^(…+|\.{3,})$/.test(String(text).trim())) { if (now() - (C.shunDotAt || -1e9) < 180000) return null; C.shunDotAt = now(); }   // 警觉的「…」三分钟最多一次
     }
-    if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1 ').replace(/([\u4e00-\u9fff])\s*\?/g, '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');   // 弹幕不用英文标点，逗号当空格
+    if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1，').replace(/([\u4e00-\u9fff])\s*\?/g, user === '芝士焗饭' ? '$1?' : '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');
     const reg = C.regulars.includes(user) && !extra?.kind;
     if (reg && (!arcOk(user, text) || regSeen(text))) return null;
     if (reg) regMark(text); else if (!isHerName(user)) crowdMark(text);

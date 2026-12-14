@@ -287,7 +287,7 @@
     render();
   };
   vods.add = function (vod, opts = {}) {
-    const v = Object.assign({}, vod, v.title ? { title: norm(v.title) } : null, opts.badge ? { badge: opts.badge } : null);
+    const v = Object.assign({}, vod, vod && vod.title ? { title: norm(vod.title) } : null, opts.badge ? { badge: opts.badge } : null);
     if (HIDDEN_VOD_IDS.has(v.id)) unlockedSet.add(v.id);
     vList = vList.filter((x) => x.id !== v.id);
     if (opts.top) vList.unshift(v); else vList.push(v);
