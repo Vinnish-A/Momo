@@ -246,6 +246,56 @@ export class Rig {
 
   _initMaterials() {
     this.mats = {};
+    // Align live 3D momo-aloof.vrm hair, brow, and iris textures to canonical sleek ink-black Momo
+    const seenTex = new Set();
+    const recolorTex = (tex, mode) => {
+      if (!tex || !tex.image || seenTex.has(tex) || typeof document === 'undefined') return;
+      const im = tex.image;
+      const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight;
+      if (!w || !h) return;
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d');
+        ctx.drawImage(im, 0, 0);
+        const id = ctx.getImageData(0, 0, w, h);
+        const d = id.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const luma = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          if (mode === 'iris') {
+            if (luma > 210) continue;
+            const n = Math.pow(Math.min(1, luma / 145), 1.15);
+            d[i] = Math.round(16 + n * 44);
+            d[i + 1] = Math.round(16 + n * 42);
+            d[i + 2] = Math.round(20 + n * 48);
+          } else {
+            const n = Math.pow(Math.min(1, luma / 138), 1.04);
+            d[i] = Math.round(18 + n * 34);
+            d[i + 1] = Math.round(19 + n * 36);
+            d[i + 2] = Math.round(25 + n * 44);
+          }
+        }
+        ctx.putImageData(id, 0, 0);
+        tex.image = cv;
+        tex.needsUpdate = true;
+        seenTex.add(tex);
+      } catch (e) { /* ignore cross-origin/offscreen */ }
+    };
+    this.vrm.scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const nm = m?.name || '';
+        if (/Hair_00_HAIR|HairBack_00_HAIR|FaceBrow_00_FACE/.test(nm)) {
+          if (m.map) recolorTex(m.map, 'hair');
+          if (m.shadeMultiplyTexture) recolorTex(m.shadeMultiplyTexture, 'hair');
+          if (m.uniforms?.shadeColorFactor) m.uniforms.shadeColorFactor.value.setRGB(0.62, 0.64, 0.72);
+          m.needsUpdate = true;
+        } else if (/EyeIris_00_EYE/.test(nm)) {
+          if (m.map) recolorTex(m.map, 'iris');
+          m.needsUpdate = true;
+        }
+      }
+    });
     this.vrm.scene.traverse((o) => {
       if (!o.isMesh) return;
       const ms = Array.isArray(o.material) ? o.material : [o.material];

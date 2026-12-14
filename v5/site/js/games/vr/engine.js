@@ -913,6 +913,36 @@ export async function loadVRM(W, url, o = {}) {
   vrm.scene.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; } });
   // MToon 的描边是一层反面外壳：顶点抖动以后它会从头发、脸里一个个黑点戳出来（看着像渲染坏了）。PS1 本来也没描边：关掉
   if (!o.outline) vrm.scene.traverse((m) => { if (m.isMesh) [].concat(m.material).forEach((x) => { if (x && x.isOutline) x.visible = false; }); });
+  if (!/wraith/i.test(String(url || '')) && typeof document !== 'undefined') {
+    const seen = new Set();
+    const tint = (tex) => {
+      if (!tex || !tex.image || seen.has(tex)) return;
+      const im = tex.image, w = im.width || im.naturalWidth, h = im.height || im.naturalHeight;
+      if (!w || !h) return;
+      try {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        const c = cv.getContext('2d'); c.drawImage(im, 0, 0);
+        const id = c.getImageData(0, 0, w, h), d = id.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const n = Math.pow(Math.min(1, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 138), 1.04);
+          d[i] = Math.round(18 + n * 34); d[i + 1] = Math.round(19 + n * 36); d[i + 2] = Math.round(25 + n * 44);
+        }
+        c.putImageData(id, 0, 0); tex.image = cv; tex.needsUpdate = true; seen.add(tex);
+      } catch (e) { /* ignore */ }
+    };
+    vrm.scene.traverse((m) => {
+      if (!m.isMesh || !m.material) return;
+      for (const mat of [].concat(m.material)) {
+        if (/Hair_00_HAIR|HairBack_00_HAIR|FaceBrow_00_FACE/.test(mat?.name || '')) {
+          if (mat.map) tint(mat.map);
+          if (mat.shadeMultiplyTexture) tint(mat.shadeMultiplyTexture);
+          if (mat.uniforms?.shadeColorFactor) mat.uniforms.shadeColorFactor.value.setRGB(0.62, 0.64, 0.72);
+          mat.needsUpdate = true;
+        }
+      }
+    });
+  }
+
   if (o.pbr && W.hd) {
     vrm.scene.traverse((m) => {
       if (!m.isMesh) return;

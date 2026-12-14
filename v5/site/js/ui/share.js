@@ -1,17 +1,4 @@
-// 同桌的屏幕共享（WW.ui.share）：平台「同桌模式」里的共享屏幕。对方把屏幕共享给你，一个画中画窗口盖在直播画面上，
-// 直播间里的人也看得到（平台条上写着）。高潮里她把自己的电脑给你看：一个文件夹一个同桌，最后一个是你的名字。
-//
-// share.toast(o?) → Promise<'view'|'auto'>：平台提示「同桌 雾雾 向你共享了她的屏幕」[忽略][查看]；手一伸向「忽略」它就被划掉改成「查看」，
-//   8 秒没点也会自己打开。o 里带了 folders 就顺手 share.open(o)。发 ui:shareToast {action:'show'|'turn'|'view'|'auto'}
-// share.open({folders:[{name, items:[{src, title, kind:'img'}]}], onOpen(folder, item)})：打开共享窗口（她的桌面）。
-//   点开文件夹 / 文件都会调 onOpen(folder, item|null)，并发 ui:share {folder, item, src}（导演让人群起反应）。
-//   键盘：方向键选、Enter 打开、Esc / Backspace 返回；手机上点。
-// share.livePhoto({base, figure, quad, at, title}) → Promise：在看图窗口里整张显示 base，把你此刻这一页（live.mirror 的画面，
-//   有你的名字、弹幕、你正在打的字、你真实的鼠标）实时贴到照片里那块屏幕上（quad：TL TR BR BL 四个角，0–1，按图算）。
-//   角上有一行跟着真实时间走的时间戳。at：时间戳在哪个角（'br' 默认 | 'bl' | 'tr' | 'tl'），或者 {x, y, zoom}：放大看照片的哪里
-//   （手机上屏幕太小，默认铺满并稍微放大到那块屏幕附近）。
-// share.refresh() → Promise：底图 base 硬切成 figure（不淡入，同一帧），贴上去的实时画面不动。换上的那一帧发 ui:shareRefresh。
-// share.close()；share.isOpen()
+// 同桌的屏幕共享（WW.ui.share）与信息栏「分享」复制链接。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -26,8 +13,7 @@
   const stamp = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const playerEl = () => doc.getElementById('player');
-  function ping() { try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('ping', { gain: -4 }); } catch (e) { /* 没声音也照样 */ } }
-  // 播放器在小窗里就放回去，滚到看得见（共享窗口盖在直播画面那块地方）
+  function ping() { try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('ping', { gain: -4 }); } catch (e) { /* ignore */ } }
   function bringPlayer() {
     if (ui.mini && ui.mini.dockBack) ui.mini.dockBack();
     const p = playerEl();
@@ -40,18 +26,17 @@
   const FOLDER_SVG = '<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M3 9a4 4 0 0 1 4-4h15l5 5h30a4 4 0 0 1 4 4v3H3z" fill="#d9a64a"/><path d="M3 15h58v30a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="#f1c56a"/><path d="M3 15h58v4H3z" fill="#fff" opacity=".18"/></svg>';
   const IMG_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="7.2" cy="8" r="1.5" fill="currentColor"/><path d="M3.5 15l4.5-4.5 3 3 2-2 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 
-  // ================================================================ 提示：同桌 雾雾 向你共享了她的屏幕
+  // ================================================================ 提示：同桌 寞寞 向你共享了她的屏幕
   let toastCur = null;
   share.toast = function (o = {}) {
     if (toastCur) toastCur.done('replaced');
     bringPlayer();
     const box = el('div', { class: 'sh-toast', role: 'alertdialog', 'aria-labelledby': 'sh-toast-t', 'aria-describedby': 'sh-toast-k' });
     const head = el('div', { class: 'sh-toast-k', id: 'sh-toast-k', html: icon('eye') + `<span>${esc(t('shareKicker'))}</span>` });
+    const rawText = o.text ? (_.normMomo ? _.normMomo(o.text) : o.text) : t('shareToast', { host: t('host') });
     const row = el('div', { class: 'sh-toast-row' },
       el('img', { class: 'sh-toast-av', src: _.avatarUrl('her'), alt: '' }),
-      el('p', { class: 'sh-toast-t', id: 'sh-toast-t', text: o.text || t('shareToast', { host: t('host') }) }));
-    // 「忽略」「查看」：和同桌弹窗的两个「我知道了」同一个意思，没得选。手一伸向「忽略」（指针进去、按下、键盘移过去），
-    // 同一帧一道铅笔线把它划掉，擦纸声；紧接着它就写成了「查看」。点哪个都是查看
+      el('p', { class: 'sh-toast-t', id: 'sh-toast-t', text: rawText }));
     const b1 = el('button', { class: 'btn sh-no', type: 'button', text: t('shareIgnore') });
     const b2 = el('button', { class: 'btn btn-primary', type: 'button', text: t('shareView') });
     const bar = el('i', { class: 'sh-toast-bar' });
@@ -93,12 +78,11 @@
     const turn = () => {
       if (turned || cur.off) return; turned = true;
       b1.classList.add('is-strike');
-      try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('erase', { gain: -2 }); } catch (e) { /* 没声音也照样 */ }
+      try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('erase', { gain: -2 }); } catch (e) { /* ignore */ }
       setTimeout(() => { rewritten = true; b1.classList.remove('is-strike', 'sh-no'); b1.classList.add('btn-primary'); b1.textContent = t('shareView'); }, 260);
       emit('ui:shareToast', { action: 'turn' });
     };
     for (const ev of ['pointerenter', 'pointerdown', 'focus']) b1.addEventListener(ev, turn);
-    // 手机上一点就是按下 + 点击，前后不到 0.1 秒：等它写成「查看」、让人看清了再打开
     b1.addEventListener('click', () => { turn(); if (rewritten) cur.done('view'); else setTimeout(() => cur.done('view'), 700); });
     b2.addEventListener('click', () => cur.done('view'));
     emit('ui:shareToast', { action: 'show' });
@@ -122,8 +106,6 @@
     fitIcons();
     S.raf = requestAnimationFrame(placeBox);
   }
-  // 桌面壁纸：她空着的椅子，窗玻璃上有个倒影（x 3–11%，y 22–50%）。壁纸靠左铺满（倒影不会被裁掉），
-  // 文件夹图标排成一行；那一行要是压到倒影，就从倒影右边开始排
   const WALL = { src: 'img/lib/share_wallpaper.jpg', w: 1920, h: 1080, keep: [0.03, 0.22, 0.11, 0.50] };
   function fitIcons() {
     const sc = S.screen, ic = S.icons;
@@ -132,7 +114,7 @@
     if (S.fitKey === key || sw < 10) return;
     S.fitKey = key;
     const k = Math.max(sw / WALL.w, sh / WALL.h), iw = WALL.w * k, ih = WALL.h * k, oy = (sh - ih) / 2;
-    const rx0 = WALL.keep[0] * iw - 10, rx1 = WALL.keep[2] * iw + 10, ry0 = oy + WALL.keep[1] * ih - 8, ry1 = oy + WALL.keep[3] * ih + 8;
+    const rx1 = WALL.keep[2] * iw + 10, ry0 = oy + WALL.keep[1] * ih - 8, ry1 = oy + WALL.keep[3] * ih + 8;
     ic.style.left = '';
     const L = ic.offsetLeft, T = ic.offsetTop, H = ic.offsetHeight;
     const hits = T < ry1 && T + H > ry0 && L < rx1;
@@ -206,7 +188,6 @@
     });
     win.append(grid);
     setWin(win, 'folder');
-    // 这个文件夹里的图（「现在.jpg」的两张也算）现在就开始载、解码：点开的那一下图和声音同一帧
     const urls = items.flatMap((it) => (it.kind === 'live' ? [it.base, it.figure] : [it.src])).filter(Boolean);
     if (WW.fx && WW.fx.preload) WW.fx.preload(urls); else urls.forEach((u) => loadImg(u));
     const first = win.querySelector('.sh-file') || win.querySelector('.sh-back');
@@ -223,10 +204,7 @@
   function openItem(fi, k) {
     const f = S.folders[fi], it = f && (f.items || [])[k];
     if (!it) return;
-    // kind:'live'（「现在.jpg」）：直接是实时照片 {base, figure, quad, at}
-    //   照片真的出来了才算打开（人群的反应、之后的刷新都从这一刻算）；还在载的时候看图窗口黑着
     if (it.kind === 'live') { share.livePhoto(Object.assign({ title: it.title }, it)).then((ok) => { if (ok || !it.base) fire(f, it); }); return; }
-    // 看图窗口先黑着打开；图解码好了，同一帧放上去 + fire（导演那一下卡顿声就在这一帧）
     const { win, body } = viewerWin(it.title || '', () => goBack());
     const pic = el('img', { class: 'sh-pic', src: it.src, alt: it.title || '' });
     setWin(win, 'item');
@@ -245,7 +223,6 @@
     }
   }
   function focusFirst() { const b = S.icons && S.icons.querySelector('.sh-ico'); try { b && b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
-  // 键盘：方向键在当前这一层的图标之间走，Enter / 空格是按钮自己的，Esc / Backspace 返回。正在输入框里打字时不管
   function onKey(e) {
     if (!S.box) return;
     const a = doc.activeElement;
@@ -258,7 +235,6 @@
     if (!list.length) return;
     e.preventDefault();
     if (!list.includes(a)) { try { list[0].focus({ preventScroll: true }); } catch (err) { /* ignore */ } return; }
-    // 往那个方向最近的一个（桌面图标竖着排、文件夹里横着排，都按位置找）
     const c = (n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     const [ax, ay] = c(a);
     let best = null, bd = Infinity;
@@ -287,14 +263,11 @@
     if (!quiet) emit('ui:shareClose', {});
   };
 
-  // ================================================================ 「现在.jpg」：照片里的屏幕上是你此刻的页面
-  // 四个点 → CSS matrix3d（把 w×h 的元素贴到任意四边形上）
   function adj(m) { return [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4], m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5], m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]]; }
   function mm(a, b) { const c = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let s = 0; for (let k = 0; k < 3; k++) s += a[3 * i + k] * b[3 * k + j]; c[3 * i + j] = s; } return c; }
   function mv(m, v) { return [0, 1, 2].map((i) => m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2]); }
   function basis(x1, y1, x2, y2, x3, y3, x4, y4) { const m = [x1, x2, x3, y1, y2, y3, 1, 1, 1]; const v = mv(adj(m), [x4, y4, 1]); return mm(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]); }
   function quadMatrix(w, h, q) {
-    // q: [[x,y] TL, TR, BR, BL]（像素）
     const s = basis(0, 0, w, 0, 0, h, w, h);
     const d = basis(q[0][0], q[0][1], q[1][0], q[1][1], q[3][0], q[3][1], q[2][0], q[2][1]);
     const tr = mm(d, adj(s));
@@ -332,15 +305,12 @@
     if (S.win !== win || !bi) return false;
     baseImg.src = o.base;
     if (fi) figImg.src = o.figure;
-    // 要画的就是这两个元素：在它们自己身上解码（换上 figure 的那一帧不用现解码）
     const dec = (im) => (im.decode ? im.decode().catch(() => {}) : Promise.resolve());
     const figReady = fi ? dec(figImg) : Promise.resolve();
     await dec(baseImg);
     if (S.win !== win) return false;
     const iw = bi.naturalWidth, ih = bi.naturalHeight;
-    // 照片里的屏幕是竖的（手机）→ 镜像用手机版的页面
     const phoneQuad = quad.length === 4 && Math.hypot((quad[3][0] - quad[0][0]) * iw, (quad[3][1] - quad[0][1]) * ih) > Math.hypot((quad[1][0] - quad[0][0]) * iw, (quad[1][1] - quad[0][1]) * ih);
-    // 实时画面：live.mirror 已经在画（高潮里她显示器上那块）就直接用，没有就自己开一个，关的时候关掉
     const M = ui.live && ui.live.mirror;
     let ownMirror = false, src = null;
     if (M) { if (!M.isOn()) { M.start({ phone: phoneQuad }); ownMirror = true; } src = M.canvas(); }
@@ -352,7 +322,6 @@
       if (!bw || !bh) return;
       const qc = quad.length === 4 ? [(quad[0][0] + quad[1][0] + quad[2][0] + quad[3][0]) / 4, (quad[0][1] + quad[1][1] + quad[2][1] + quad[3][1]) / 4] : [0.5, 0.5];
       const contain = Math.min(bw / iw, bh / ih), coverS = Math.max(bw / iw, bh / ih);
-      // 电脑：整张；手机：屏幕那块太小，铺满再放大一点，对着那块屏幕
       const z = focus && focus.zoom ? focus.zoom : isPhone() ? (coverS / contain) * 1.25 : 1;
       const s = contain * z, W = iw * s, H = ih * s;
       const fx = focus && focus.x != null ? focus.x : isPhone() ? qc[0] : 0.5, fy = focus && focus.y != null ? focus.y : isPhone() ? qc[1] : 0.5;
@@ -364,7 +333,6 @@
         const tf = quadMatrix(src.width, src.height, quad.map((p) => [p[0] * W, p[1] * H]));
         for (const n of [live, glare]) Object.assign(n.style, { width: src.width + 'px', height: src.height + 'px', transform: tf });
       }
-      // 时间戳：贴在看得见的那块照片的角上
       const vx1 = Math.max(0, ox), vy1 = Math.max(0, oy), vx2 = Math.min(bw, ox + W), vy2 = Math.min(bh, oy + H);
       Object.assign(ts.style, { left: corner.includes('l') ? (vx1 + 12) + 'px' : 'auto', right: corner.includes('r') ? (bw - vx2 + 12) + 'px' : 'auto', top: corner.includes('t') ? (vy1 + 10) + 'px' : 'auto', bottom: corner.includes('b') ? (bh - vy2 + 10) + 'px' : 'auto' });
     }
@@ -378,7 +346,6 @@
       if (!src || !M) return;
       const v = M.version();
       if (v !== P.ver) { P.ver = v; if (live.width !== src.width || live.height !== src.height) { live.width = src.width; live.height = src.height; layout(); } ctx.drawImage(src, 0, 0); }
-      // 盒子大小变了（窗口、手机键盘）
       const k = body.clientWidth + 'x' + body.clientHeight;
       if (k !== P.size) { P.size = k; layout(); }
     };
@@ -391,9 +358,6 @@
     return true;
   };
 
-  // ================================================================ 信息栏「分享」：复制直播间链接
-  // http 站点没有 navigator.clipboard：在你这一下点击里 execCommand('copy')，自己的 copy 监听写进去（只在这一下，别的复制不管）。
-  // 第二段起 WW.yinqi.shareText() 给的是转发符的话 + 链接，弹幕里多一条「你 转发了这条消息」（js/yinqi.js）。不发任何东西出去
   const SHARE_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l6 5.5-6 5.5M20 10.5h-7.5C8 10.5 5 13 4.5 19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function copyText(text) {
     let ok = false;
@@ -428,7 +392,6 @@
     const P = S.photo;
     if (!P || !P.hasFig) return Promise.resolve(false);
     return Promise.resolve(P.figReady).then(() => new Promise((res) => {
-      // 两张叠着，figure 已经在它自己的元素上解码好：同一个 rAF 里换 visibility + 发 ui:shareRefresh（脚步声在这一帧起），没有淡入
       requestAnimationFrame(() => {
         if (S.photo !== P) { res(false); return; }
         P.fig.classList.add('is-on');

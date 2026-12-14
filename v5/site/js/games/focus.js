@@ -1,7 +1,7 @@
 // 专注力训练（2026-12-08 新加，之后按用户意见调轻）。自习平台自己的小游戏：
-// 沿着路线把鼠标（手指）从起点走到她那儿（终点是她的头像，「雾雾」），碰到边就重来。三关：第一关宽，第二关窄，第三关又宽又短（喘口气）。
+// 沿着路线把鼠标（手指）从起点走到她那儿（终点是她的头像，「寞寞」），碰到边就重来。三关：第一关宽，第二关窄，第三关又宽又短（喘口气）。
 // （2026-12-09 盲测：迷宫很机械、跟她没关系。所以终点是她：你一路往她那儿走，她探出头看你走过来，快到的时候她先冲过来；
-//   第三关终点空了，只剩一个灰圈和「雾雾」两个字。）
+//   第三关终点空了，只剩一个灰圈和「寞寞」两个字。）
 // 面板右边留一条直播画面（peekStrip）。第二关你专心走了一会儿以后（在线里 2 秒以上、动得慢、走过三成）：
 //   直播里的她从面板边后面慢慢探出头和眼睛，盯着你的指针（WW.stage.peekAround；没有就用旧的探头）。
 //   同一帧：闷闷的一下 + 一口气。你停下或者碰到边，她一下缩回去（同一帧短短一下卡顿声）；碰边的话小字「她看见你了」，这一关重来。
@@ -64,8 +64,8 @@
     P.body.append(cv);
     const c = cv.getContext('2d');
     const lvEl = el('span', { class: 'wwg-fc-lv' }, el('i'), el('i'), el('i'));
-    const tip = el('span', { html: '从 <b>起点</b> 沿着路线走到 <b>雾雾</b> 那儿，别碰到边' });
-    const herImg = new Image(); herImg.onload = () => { try { draw(); } catch (e) { /* ignore */ } }; herImg.src = G.avatarOf('雾雾', 'her');
+    const tip = el('span', { html: '从 <b>起点</b> 沿着路线走到 <b>寞寞</b> 那儿，别碰到边' });
+    const herImg = new Image(); herImg.onload = () => { try { draw(); } catch (e) { /* ignore */ } }; herImg.src = G.avatarOf('寞寞', 'her');
     P.setFoot(el('div', { style: { display: 'contents' } }, lvEl, tip));
     // 她的头（兜底用的图）
     // 兜底的图（面板外面没地方、或者没有舞台时，在面板里面从边上探进来）：
@@ -149,7 +149,7 @@
       const fs = Math.max(13, 15 * view.k * 1.2);
       c.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = '#fff'; c.fillText(state === 'trace' ? '' : '起点', s0[0], s0[1]);
-      c.fillStyle = gone ? '#a7b1bb' : '#3c6e91'; c.fillText('雾雾', s1[0], s1[1] + R + fs * 0.9);
+      c.fillStyle = gone ? '#a7b1bb' : '#3c6e91'; c.fillText('寞寞', s1[0], s1[1] + R + fs * 0.9);
       if (resume && state === 'trace') { const q = toScreen(path.p[at]); c.strokeStyle = '#3d9a6a'; c.lineWidth = Math.max(2, 3 * view.k); c.beginPath(); c.arc(q[0], q[1], Math.max(14, 22 * view.k), 0, Math.PI * 2); c.stroke(); }
     }
     layout();
@@ -375,7 +375,7 @@
       const r = resolveLv; resolveLv = null; r?.();
     }
 
-    await g.intro({ title: '专注力训练', rules: `从 <b>起点</b> 出发，沿着路线走到<b>雾雾</b>那儿。<br>碰到边就要重来，一共三关，限时${o.seconds || 90}秒。`, go: '开始', sub: '手机上用手指按住拖' });
+    await g.intro({ title: '专注力训练', rules: `从 <b>起点</b> 出发，沿着路线走到<b>寞寞</b>那儿。<br>碰到边就要重来，一共三关，限时${o.seconds || 90}秒。`, go: '开始', sub: '手机上用手指按住拖' });
     // 限时（游戏时间，切走不算）：o.seconds，默认 90 秒；最后 15 秒在标题栏倒数
     tEnd = g.now() + (o.seconds || 90) * 1000;
     let timedOut = false;

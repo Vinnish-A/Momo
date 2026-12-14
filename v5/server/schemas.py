@@ -525,7 +525,7 @@ class BoardProgress(BaseModel):
     @classmethod
     def _av(cls, v):
         v = str(v or '')
-        return v if re.fullmatch(r'[a-z0-9_]{1,16}', v) and v not in ('zaima', 'her', 'host', 'wuwu', 'yehang', 'zhishi', 'xiaoman', 'n27', 'emptydoor') else ''
+        return v if re.fullmatch(r'[a-z0-9_]{1,16}', v) and v not in ('zaima', 'her', 'host', 'momo', 'wuwu', 'yehang', 'zhishi', 'xiaoman', 'n27', 'emptydoor') else ''
     watch_add: float = 0.0          # visible minutes since the last report (the server caps it by elapsed time)
     stage: int = 0
     ending: str = ''
@@ -558,7 +558,7 @@ class BoardProgress(BaseModel):
 
     @field_validator('ending', mode='before')
     @classmethod
-    def _e(cls, v): return v if v in ('A', 'B', 'C') else ''   # C：后端还要对过 regs 才认（board.progress）
+    def _e(cls, v): return v if v in ('A', 'B', 'C', 'OMEGA') else ''   # C：后端还要对过 regs 才认（board.progress）
 
     @field_validator('kicks', 'bujing', mode='before')
     @classmethod
