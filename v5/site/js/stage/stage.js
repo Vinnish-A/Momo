@@ -310,6 +310,7 @@ export async function createStage(host, opts = {}) {
     on: false,
     mix: 0,
     dollyK: 0,
+    blackoutFlash: false,
     aftermath: false,
     phase: 'idle',
     bezelGripped: false,
@@ -317,9 +318,14 @@ export async function createStage(host, opts = {}) {
     frameOverflow: false,
     offscreen: false,
     gripSide: 'right',
-    gripY: 0.58,
+    gripY: 0.56,
     dom: null,
   };
+  const ibCutEl = document.createElement('div');
+  ibCutEl.className = 'ib-stage-blackout-cut';
+  Object.assign(ibCutEl.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', background: '#000000', pointerEvents: 'none', display: 'none', zIndex: '9' });
+  root.appendChild(ibCutEl);
+
   function ensureIbDom() {
     if (o.mode === 'vod' || ib.dom) return ib.dom;
     const playerEl = host.closest('#player') || host.parentElement;
@@ -359,19 +365,31 @@ export async function createStage(host, opts = {}) {
       frost.setAttribute('aria-hidden', 'true');
       playerEl.appendChild(frost);
     }
-    ib.dom = { playerEl, slotEl, ov, frost };
+    let blackoutCut = playerEl.querySelector('.ib-blackout-cut');
+    if (!blackoutCut) {
+      blackoutCut = document.createElement('div');
+      blackoutCut.className = 'ib-blackout-cut';
+      blackoutCut.setAttribute('aria-hidden', 'true');
+      playerEl.appendChild(blackoutCut);
+    }
+    ib.dom = { playerEl, slotEl, ov, frost, blackoutCut };
     return ib.dom;
   }
   function syncIbDom() {
+    const isFlash = !!(ib.on && ib.blackoutFlash);
+    ibCutEl.style.display = isFlash ? '' : 'none';
     const d0 = ensureIbDom();
     if (!d0) return;
-    const { playerEl, slotEl } = d0;
+    const { playerEl, slotEl, blackoutCut } = d0;
     playerEl.classList.toggle('ib-crawl-active', ib.on);
     slotEl.classList.toggle('ib-crawl-active', ib.on);
-    slotEl.classList.toggle('ib-frame-overflow-on', ib.on && ib.frameOverflow);
-    playerEl.classList.toggle('ib-glass-pressed', ib.on && ib.glassPressed);
-    slotEl.classList.toggle('ib-bezel-gripped', ib.on && ib.bezelGripped);
-    playerEl.classList.toggle('ib-bezel-gripped', ib.on && ib.bezelGripped);
+    playerEl.classList.toggle('ib-blackout-flash', isFlash);
+    slotEl.classList.toggle('ib-blackout-flash', isFlash);
+    if (blackoutCut) blackoutCut.classList.toggle('is-on', isFlash);
+    slotEl.classList.toggle('ib-frame-overflow-on', ib.on && !isFlash && ib.frameOverflow);
+    playerEl.classList.toggle('ib-glass-pressed', ib.on && !isFlash && ib.glassPressed);
+    slotEl.classList.toggle('ib-bezel-gripped', ib.on && !isFlash && ib.bezelGripped);
+    playerEl.classList.toggle('ib-bezel-gripped', ib.on && !isFlash && ib.bezelGripped);
     slotEl.dataset.ibGripSide = ib.gripSide || 'right';
     slotEl.style.setProperty('--ib-grip-y', `${(clamp(ib.gripY, 0.18, 0.85) * 100).toFixed(1)}%`);
   }
@@ -381,16 +399,25 @@ export async function createStage(host, opts = {}) {
     if (!next) {
       ib.mix = iopt.instant ? 0 : ib.mix;
       if (iopt.instant) ib.dollyK = 0;
+      ib.blackoutFlash = false;
       ib.aftermath = false;
       ib.phase = 'idle';
       ib.bezelGripped = false;
       ib.glassPressed = false;
       ib.frameOverflow = false;
       ib.offscreen = false;
-      if (perf.ibHold) {
-        perf.ibHold = null;
-        if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      perf._ibStaticFreeze = false;
+      rig?.nb?.('hips')?.quaternion.identity();
+      rig?.nb?.('leftUpperLeg')?.quaternion.identity();
+      rig?.nb?.('rightUpperLeg')?.quaternion.identity();
+      if (perf.layers?.body && /^ib_/.test(perf.layers.body.name)) {
+        perf._stop('body', false);
       }
+      perf.ibHold = null;
+      if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      rig?.resetPhysics?.();
+      applyLights();
+      if (camState.shot === 'stream' && !dolly.anim) applyCamera();
     } else {
       if (ib.phase === 'idle') ib.phase = 'blackout';
       if (iopt.instant) ib.mix = 1;
@@ -410,10 +437,42 @@ export async function createStage(host, opts = {}) {
     if (p?.phase === 'crawl_start') { ib.aftermath = false; ib.offscreen = false; if (rig?.vrm?.scene) rig.vrm.scene.visible = true; }
     syncIbDom();
   });
+  perf.on('ib_blackout_state', (p) => {
+    if (!ib.on && p?.on !== false) setIbCrawlMode(true, { instant: true, sizzle: p?.sizzle === true });
+    const prevFlash = ib.blackoutFlash;
+    if ('blackoutFlash' in p) ib.blackoutFlash = !!p.blackoutFlash;
+    if ('mix' in p && typeof p.mix === 'number') ib.mix = clamp(p.mix, 0, 1);
+    if ('phase' in p && p.phase) ib.phase = p.phase;
+    if ('glassPressed' in p) ib.glassPressed = !!p.glassPressed;
+    if ('frameOverflow' in p) ib.frameOverflow = !!p.frameOverflow;
+    if ('bezelGripped' in p) ib.bezelGripped = !!p.bezelGripped;
+    if (p?.gripSide) ib.gripSide = p.gripSide;
+    if ('offscreen' in p) {
+      ib.offscreen = !!p.offscreen;
+      ib.aftermath = ib.offscreen;
+    }
+    if ('dollyK' in p && typeof p.dollyK === 'number') {
+      ib.dollyK = clamp(p.dollyK, 0, 1.2);
+      if (camState.shot === 'stream' && !dolly.anim) applyCamera();
+    }
+    if (p?.anchor) {
+      try {
+        camera.updateMatrixWorld();
+        const pr = p.anchor.clone().project(camera);
+        ib.gripY = clamp((1 - pr.y) / 2, 0.20, 0.84);
+      } catch (e) { ib.gripY = 0.56; }
+    }
+    syncIbDom();
+    applyLights();
+    if (prevFlash !== ib.blackoutFlash) {
+      emit('ibBlackoutFlash', { blackoutFlash: ib.blackoutFlash, phase: ib.phase, dollyK: ib.dollyK });
+      if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibBlackoutFlash', { blackoutFlash: ib.blackoutFlash, phase: ib.phase, dollyK: ib.dollyK }); } catch (e) { /* ignore */ }
+    }
+  });
   perf.on('ib_frame_overflow', (p) => {
     ib.frameOverflow = !!p?.on;
     syncIbDom();
-    if (o.mode !== 'vod' && ib.frameOverflow) {
+    if (o.mode !== 'vod' && ib.frameOverflow && !ib.blackoutFlash) {
       try { brc?.fingers?.(2400, { x: 0.56, hand: 'L', n: 3 }); } catch (e) { /* ignore */ }
     }
   });
@@ -429,8 +488,8 @@ export async function createStage(host, opts = {}) {
       try {
         camera.updateMatrixWorld();
         const pr = p.anchor.clone().project(camera);
-        ib.gripY = clamp((1 - pr.y) / 2, 0.22, 0.82);
-      } catch (e) { ib.gripY = 0.61; }
+        ib.gripY = clamp((1 - pr.y) / 2, 0.20, 0.84);
+      } catch (e) { ib.gripY = 0.56; }
     }
     if (ib.bezelGripped) {
       ib.glassPressed = false;
@@ -441,6 +500,7 @@ export async function createStage(host, opts = {}) {
     if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:ibBezelGrip', { on: ib.bezelGripped, side: ib.gripSide, y: ib.gripY }); } catch (e) { /* ignore */ }
   });
   perf.on('ib_walkout_complete', (p) => {
+    ib.blackoutFlash = false;
     ib.bezelGripped = false;
     ib.glassPressed = false;
     ib.offscreen = !!p?.stayOffscreen;
@@ -540,10 +600,10 @@ export async function createStage(host, opts = {}) {
     const effLook = camState.look.clone();
     if (ibZoom > 1e-4 || Math.abs(joltY) > 1e-6 || Math.abs(joltX) > 1e-6) {
       effPos.x += joltX;
-      effPos.y += -0.036 * ibZoom + joltY;
-      effPos.z += -0.20 * ibZoom;
+      effPos.y += -0.044 * ibZoom + joltY;
+      effPos.z += -0.28 * ibZoom;
       effLook.x += joltX * 0.7;
-      effLook.y += -0.018 * ibZoom - joltY * 0.65;
+      effLook.y += -0.022 * ibZoom - joltY * 0.65;
       effLook.z += 0.08 * ibZoom;
     }
     camera.position.copy(effPos); camera.lookAt(effLook);
@@ -792,7 +852,7 @@ export async function createStage(host, opts = {}) {
     for (const el of root.children) {
       if (el === room) { composeInto(c, W, H, { her: false, fx: false }); c.setTransform(1, 0, 0, 1, 0, 0); continue; }
       if (!vis(el)) continue;
-      if (el === cutEl) { c.globalAlpha = 1; c.filter = 'none'; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); continue; }
+      if (el === cutEl || el === ibCutEl) { c.globalAlpha = 1; c.filter = 'none'; c.fillStyle = '#000000'; c.fillRect(0, 0, W, H); continue; }
       if (el.tagName !== 'CANVAS' || !el.width || !el.height) continue;
       c.globalAlpha = el.style.opacity === '' ? 1 : +el.style.opacity; c.filter = el.style.filter || 'none';
       try { c.drawImage(el, 0, 0, W, H); } catch (e) { /* a canvas mid-resize */ }
@@ -815,25 +875,37 @@ export async function createStage(host, opts = {}) {
       if (Math.abs(tgt - ib.mix) < 0.002) ib.mix = tgt;
       applyLights();
     }
-    const wantIbDolly = (ib.on && (ib.phase === 'crawl_start' || ib.phase === 'crawl_demand' || ib.phase === 'blackout')) ? ib.mix : 0;
     let camDirty = false;
-    if (Math.abs(wantIbDolly - ib.dollyK) > 0.0008) {
-      ib.dollyK += (wantIbDolly - ib.dollyK) * (1 - Math.exp(-dt / (wantIbDolly > ib.dollyK ? 0.52 : 0.38)));
-      if (Math.abs(wantIbDolly - ib.dollyK) <= 0.0008) ib.dollyK = wantIbDolly;
+    // Note: while ib.on is true, ib.dollyK is snapped discretely ONLY inside pitch-black blackout cuts!
+    if (!ib.on && ib.dollyK > 0.0008) {
+      ib.dollyK += (0 - ib.dollyK) * (1 - Math.exp(-dt / 0.32));
+      if (ib.dollyK <= 0.0008) ib.dollyK = 0;
       camDirty = true;
     }
     if (deskJolt.t >= 0) {
       deskJolt.t += dt;
       camDirty = true;
-      if (deskJolt.t >= 0.54) { deskJolt.t = -1; deskJolt.amp = 0; }
+      if (deskJolt.t >= 0.54) {
+        deskJolt.t = -1;
+        deskJolt.amp = 0;
+        if (rig?.mug && rig.mugOnDesk) { rig.mug.position.copy(rig.mugRest.pos); rig.mug.quaternion.copy(rig.mugRest.q); }
+        if (rig?.phone && rig.phoneState === 'rest') { rig.phone.position.copy(rig.phoneRest.pos); rig.phone.quaternion.copy(rig.phoneRest.q); }
+      }
     }
     if (camDirty && camState.shot === 'stream' && !dolly.anim) applyCamera();
     if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
-    if (deskJolt.t >= 0 && deskJolt.t < 0.45 && rig) {
-      const pEnv = Math.exp(-deskJolt.t * 9.0) * deskJolt.amp;
-      const pShake = Math.sin(deskJolt.t * 64) * 0.0028 * pEnv;
-      if (rig.mug && rig.mugOnDesk) rig.mug.position.x = rig.mugRest.pos.x + pShake;
-      if (rig.phone && rig.phoneState === 'rest') rig.phone.position.z = rig.phoneRest.pos.z - pShake * 0.8;
+    if (deskJolt.t >= 0 && deskJolt.t < 0.48 && rig) {
+      const pEnv = Math.exp(-deskJolt.t * 8.4) * deskJolt.amp;
+      const pShake = Math.sin(deskJolt.t * 68) * 0.0038 * pEnv;
+      if (rig.mug && rig.mugOnDesk) {
+        rig.mug.position.x = rig.mugRest.pos.x + pShake;
+        rig.mug.position.z = rig.mugRest.pos.z + pShake * 0.45;
+        rig.mug.rotation.z = pShake * 8.5;
+      }
+      if (rig.phone && rig.phoneState === 'rest') {
+        rig.phone.position.z = rig.phoneRest.pos.z - pShake * 1.1;
+        rig.phone.position.x = rig.phoneRest.pos.x + pShake * 0.65;
+      }
     }
     if (ib.bezelGripped && rig) {
       try {
@@ -862,7 +934,8 @@ export async function createStage(host, opts = {}) {
     L.mon.intensity = (L.mon.userData.base ?? 1) * monK;
     fxState.phone = Math.max(0, fxState.phone - dt / 6);
     rig.phoneFlare = ease.out2(Math.min(1, fxState.phone * 3));
-    const phAway = rig.phoneState !== 'rest', phDrawn = !!(cfg.phone.rect && bgInfo && bg.style.display !== 'none');
+    const joltRattle = deskJolt.t >= 0 && deskJolt.t < 0.42;
+    const phAway = rig.phoneState !== 'rest' || joltRattle, phDrawn = !!(cfg.phone.rect && bgInfo && bg.style.display !== 'none');
     rig.phone.visible = (phAway || !phDrawn) && !(absent.on && rig.phoneState === 'held');
     phPatch.style.opacity = phAway && phDrawn && camState.shot === 'stream' ? '1' : '0';
     phPatchOut.style.opacity = phPatch.style.opacity === '1' ? outImg.style.opacity : '0';
@@ -882,7 +955,7 @@ export async function createStage(host, opts = {}) {
     drawFx(dt);
     // lights out: the lamp-off drawing has no mug in it, so the 3D mug stands in
     const drawn = !!(cfg.drawnMug && cfg.drawnMug.rect && bgInfo && bg.style.display !== 'none') && !(outInfo.ok && lstate.mix.out >= 0.5);
-    const mugDown = rig.mugOnDesk || absent.on || bo.on;
+    const mugDown = (rig.mugOnDesk && !joltRattle) || absent.on || bo.on;
     rig.mug.visible = !drawn || !mugDown;
     patch.style.opacity = drawn && !mugDown && camState.shot === 'stream' ? '1' : '0';
   }
@@ -972,6 +1045,14 @@ export async function createStage(host, opts = {}) {
           c.stroke();
         }
       }
+    }
+    if (ib.on && ib.blackoutFlash) {
+      c.save();
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.fillStyle = '#000000';
+      c.fillRect(0, 0, fx.width, fx.height);
+      c.restore();
     }
   }
 
@@ -4511,6 +4592,15 @@ vec3 wwBangs(vec3 p) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (sopt.her !== false) { c.drawImage(gl, 0, 0, W, Hh); if (hang.drawn && hang.cv) c.drawImage(hang.cv, 0, 0, W, Hh); if (crn.drawn && crn.cv) c.drawImage(crn.cv, 0, 0, W, Hh); if (teye.drawn && teye.cv) c.drawImage(teye.cv, 0, 0, W, Hh); if (cur.cv && cur.k > 0.01) c.drawImage(cur.cv, 0, 0, W, Hh); } // (the photo eye and the curtain hair are page canvases over the GL one: in every composed frame too, PiP, snapshot)
     if (sopt.fx !== false) c.drawImage(fx, 0, 0, W, Hh);
+    if (ib.on && ib.blackoutFlash) {
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.filter = 'none';
+      c.fillStyle = '#000000';
+      c.fillRect(0, 0, W, Hh);
+      c.restore();
+    }
   }
 
   // ---------- lights(): modes, fades, flicker ----------
@@ -5206,9 +5296,33 @@ vec3 wwBangs(vec3 p) {
       setHeroOffscreen: (off) => { rig.penHolder?.setHeroOffscreen(off); render(); },
       state: () => rig.penHolder ? ({
         cupTilt: +rig.penHolder.cupTilt.toFixed(3),
+        cupPos: [+rig.penHolder.cupPos.x.toFixed(4), +rig.penHolder.cupPos.y.toFixed(4), +rig.penHolder.cupPos.z.toFixed(4)],
         heroOffscreen: !!rig.penHolder.heroOffscreen,
-        pens: rig.penHolder.pens.map((p) => ({ id: p.id, mode: p.mode, y: +p.pos.y.toFixed(3), z: +p.pos.z.toFixed(3) })),
+        pens: rig.penHolder.pens.map((p) => ({ id: p.id, mode: p.mode, x: +p.pos.x.toFixed(4), y: +p.pos.y.toFixed(4), z: +p.pos.z.toFixed(4) })),
       }) : null,
+    },
+    bonePositions: () => {
+      const fmt = (v) => [+v.x.toFixed(5), +v.y.toFixed(5), +v.z.toFixed(5)];
+      const bp = (n) => { const b = rig.nb(n); return b ? fmt(b.getWorldPosition(new V3())) : null; };
+      const eyeDir = (n) => { const b = rig.nb(n); return b ? fmt(new V3(0, 0, 1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()))) : null; };
+      return {
+        hips: bp('hips'),
+        spine: bp('spine'),
+        chest: bp('chest'),
+        upperChest: bp('upperChest'),
+        head: bp('head'),
+        leftShoulder: bp('leftUpperArm'),
+        rightShoulder: bp('rightUpperArm'),
+        leftElbow: bp('leftLowerArm'),
+        rightElbow: bp('rightLowerArm'),
+        leftHand: bp('leftHand'),
+        rightHand: bp('rightHand'),
+        leftPalm: fmt(rig.effectorWorld('L', 'palm', new V3())),
+        rightPalm: fmt(rig.effectorWorld('R', 'palm', new V3())),
+        leftEyeDir: eyeDir('leftEye'),
+        rightEyeDir: eyeDir('rightEye'),
+        vrmVisible: !!rig?.vrm?.scene?.visible,
+      };
     },
     jointMetrics: () => rig.jointMetrics(),
     setPenTrackClient(clientX, clientY) {
@@ -5317,25 +5431,28 @@ vec3 wwBangs(vec3 p) {
     _advance(sec, dt = 1 / 30) { for (let i = 0, n = Math.round(sec / dt); i < n; i++) step(dt); render(); },
     setIbCrawlMode: (on, iopt = {}) => setIbCrawlMode(on, iopt),
     playIbCrawlDemand(iopt = {}) {
-      setIbCrawlMode(true, { instant: !!iopt.instant, sizzle: iopt.sizzle !== false });
+      setIbCrawlMode(true, { instant: true, sizzle: iopt.sizzle !== false });
       ib.phase = 'crawl_demand';
+      ib.blackoutFlash = true;
+      ib.dollyK = 0;
       ib.aftermath = false;
       ib.offscreen = false;
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      if (camState.shot === 'stream' && !dolly.anim) applyCamera();
       syncIbDom();
       return perf.play('ib_blackout_crawl_demand_pen', { now: true, force: true, clearIbHold: true, ...iopt });
     },
     playIbFrameBraceExit(iopt = {}) {
-      setIbCrawlMode(true, { instant: !!iopt.instant, sizzle: false });
+      setIbCrawlMode(true, { instant: true, sizzle: false });
       ib.phase = 'brace_exit';
       ib.aftermath = false;
       ib.offscreen = false;
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
       syncIbDom();
       if (o.mode !== 'vod') {
-        // Stereo-panned footsteps behind desk during Beat B (1.2..2.0s) & Beat D walk-out (3.6..5.1s)
+        // Stereo-panned footsteps strictly inside Hard Blackout Cut A (0.38–0.84s) & Cut B (2.55–2.95s)
         const sgn = iopt.exitSide === 'left' ? -1 : 1;
-        [[1.22, 0.16, -3.0], [1.84, 0.34, -2.5], [3.68, 0.52, -2.2], [4.28, 0.74, -4.2], [4.88, 0.94, -6.5]].forEach(([sec, panAbs, g], idx) => {
+        [[0.46, 0.22, -2.6], [0.70, 0.44, -2.3], [2.58, 0.62, -2.2], [2.74, 0.80, -4.2], [2.90, 0.95, -6.5]].forEach(([sec, panAbs, g], idx) => {
           setTimeout(() => {
             if (!ib.on) return;
             try {
@@ -5350,6 +5467,8 @@ vec3 wwBangs(vec3 p) {
     ibState: () => ({
       active: ib.on,
       mix: +ib.mix.toFixed(3),
+      dollyK: +ib.dollyK.toFixed(3),
+      blackoutFlash: !!ib.blackoutFlash,
       phase: ib.phase,
       aftermath: ib.aftermath,
       bezelGripped: ib.bezelGripped,
