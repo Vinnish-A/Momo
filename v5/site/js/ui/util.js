@@ -1,4 +1,4 @@
-// UI 公用：小工具、头像、时间格式、弹窗管理（焦点、Esc、滚动锁、modalGapRect）。
+// UI 公用：小工具、细线图标（含内联扩展图标）、头像、时间格式、弹窗管理（焦点、Esc、滚动锁、modalGapRect、isVodGapVisible）。
 // 其他 js/ui/*.js 都挂在 WW.ui 上，内部工具放在 WW.ui._。
 (function (root) {
   'use strict';
@@ -12,6 +12,21 @@
   _.base = me ? new URL('../../', me).href : './';
   _.asset = (p) => _.base + p.replace(/^\.\//, '');
 
+  // 将 data/*.json 或旧调用里的「雾雾」统一归一为「寞寞」
+  _.normMomo = function (val) {
+    if (typeof val === 'string') return val.replace(/雾雾/g, '寞寞');
+    if (Array.isArray(val)) return val.map((x) => _.normMomo(x));
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const k of Object.keys(val)) {
+        const nk = k.replace(/雾雾/g, '寞寞');
+        out[nk] = _.normMomo(val[k]);
+      }
+      return out;
+    }
+    return val;
+  };
+
   _.S = () => WW.uiStrings || {};
   _.t = (k, vars) => {
     const v = k.split('.').reduce((o, p) => (o == null ? o : o[p]), _.S());
@@ -19,14 +34,12 @@
   };
   _.emit = (evt, p) => { if (WW.bus) WW.bus.emit(evt, p); };
   _.on = (evt, fn) => (WW.bus ? WW.bus.on(evt, fn) : () => {});
-  // 小游戏开着（含结束后全屏还没退完那一下）：站里自己的弹窗（取名、青少年模式、平台问答）先等着，游戏完了再弹，别弹进游戏画面里
   _.gameBusy = () => !!(WW.games && (WW.games.running || WW.games.fsOwned));
   _.afterGame = () => new Promise((res) => { const tick = () => (_.gameBusy() ? setTimeout(tick, 400) : setTimeout(res, 900)); tick(); });
 
   _.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   _.$ = (sel, r) => (r || doc).querySelector(sel);
   _.$$ = (sel, r) => Array.from((r || doc).querySelectorAll(sel));
-  // el('div', {class:'a', onclick: fn, html:'<b>x</b>'}, child, 'text')
   _.el = function (tag, attrs, ...kids) {
     const n = doc.createElement(tag);
     if (attrs) for (const k in attrs) {
@@ -42,35 +55,64 @@
     for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : doc.createTextNode(String(c)));
     return n;
   };
-  _.icon = (name, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true" focusable="false"><use href="${_.asset('img/ui/icons.svg')}#i-${name}"/></svg>`;
 
-  // UI 自己的本地存储，统一加 ui. 前缀，免得和 lead 的 key 撞上。
+  // 内联扩展细线 SVG 图标（stroke-width="1.7"，与 icons.svg 完全一致；若当前页面如 dev/ 尚未挂载则自动注入）
+  const EXTRA_ICONS = new Set(['save', 'lock', 'unlock', 'search', 'dm', 'rank', 'shield', 'home', 'refresh', 'camera-off', 'key', 'download']);
+  const EXTRA_SVG_MARKUP = [
+    '<svg id="ui-extra-icons" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">',
+    '<symbol id="i-save" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 4.5h11.2L19.5 7.8V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V6A1.5 1.5 0 0 1 6 4.5z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 4.5v5h7v-5M7.5 20.5v-6.5h9v6.5"/></symbol>',
+    '<symbol id="i-lock" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" x="5" y="10.5" width="14" height="10" rx="2"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle fill="currentColor" cx="12" cy="15.5" r="1.2"/></symbol>',
+    '<symbol id="i-unlock" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" x="5" y="10.5" width="14" height="10" rx="2"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 10.5V7.5a4 4 0 0 1 7.5-1.8"/></symbol>',
+    '<symbol id="i-search" viewBox="0 0 24 24"><circle fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" cx="11" cy="11" r="6.5"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M16 16l4.2 4.2"/></symbol>',
+    '<symbol id="i-dm" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5A2 2 0 0 1 6 4.5h12a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H9.5L5 19.5V16A1.5 1.5 0 0 1 4 14.5z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 9.2h8M8 12.2h5"/></symbol>',
+    '<symbol id="i-rank" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5h15M6.5 19.5v-6h3v6M10.5 19.5V6.5h3v13M14.5 19.5v-9h3v9"/></symbol>',
+    '<symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3.5l7.2 2.6v5.7c0 4.6-3 7.9-7.2 9.4-4.2-1.5-7.2-4.8-7.2-9.4V6.1z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9.2 12.2l2 2 3.8-4"/></symbol>',
+    '<symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 11l8-6.5L20 11"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M6.5 9.5V19.5h11V9.5"/></symbol>',
+    '<symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M19.5 12a7.5 7.5 0 1 1-2.1-5.2L19.5 9M19.5 4.5V9H15"/></symbol>',
+    '<symbol id="i-camera-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v8.5A1.5 1.5 0 0 1 20 19H6.5M4 7.5A1.5 1.5 0 0 0 2.5 9v8.5A1.5 1.5 0 0 0 4 19h1.5"/><circle fill="none" stroke="currentColor" stroke-width="1.7" cx="12" cy="13" r="3.2"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 4l16 16"/></symbol>',
+    '<symbol id="i-key" viewBox="0 0 24 24"><circle fill="none" stroke="currentColor" stroke-width="1.7" cx="8.5" cy="12" r="4"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12.5 12H20.5M17.5 12v3M20 12v2.5"/></symbol>',
+    '<symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v11M7.5 11.5L12 16l4.5-4.5M5 19.5h14"/></symbol>',
+    '</svg>',
+  ].join('');
+  function ensureExtraIcons() {
+    if (!doc.body || doc.getElementById('ui-extra-icons')) return;
+    doc.body.insertAdjacentHTML('afterbegin', EXTRA_SVG_MARKUP);
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ensureExtraIcons, { once: true });
+  else ensureExtraIcons();
+
+  _.icon = function (name, cls) {
+    if (EXTRA_ICONS.has(name)) {
+      ensureExtraIcons();
+      return `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
+    }
+    return `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true" focusable="false"><use href="${_.asset('img/ui/icons.svg')}#i-${name}"/></svg>`;
+  };
+
   _.get = (k, d) => (WW.store ? WW.store.get('ui.' + k, d) : d);
   _.set = (k, v) => { if (WW.store) WW.store.set('ui.' + k, v); };
 
   // ---------------------------------------------------------------- 头像
-  // 头像可以传 key（'yehang'）、名字（'夜航'）或者图片地址。
-  // 常客三位用照片头像（img/ui/av-*.jpg）；以前来过的人只用默认头像或预设头像（美术报告，2026-12-08）
   const AV_BY_NAME = {
     '夜航': 'yehang', '芝士焗饭': 'zhishi', '小满': 'xiaoman', '27': 'default', '在吗': 'zaima',
     '橘子汽水': 'cocoa', '一颗柠檬': 'default', '北北': 'star', '阿柚': 'umbrella', 'Kiki': 'cat',
     '豆浆油条': 'default', '小林': 'lamp', '七月': 'cat', '陈同学': 'default', '一只鹅': 'umbrella', '南风': 'star',
-    '未登录用户': 'default', '雾雾': 'her',
+    '未登录用户': 'default', '原主播': 'emptydoor', '寞寞': 'her', '雾雾': 'her',
   };
   const AV_KEYS = new Set(['default', 'zaima', 'yehang', 'zhishi', 'xiaoman', 'cat', 'umbrella', 'lamp', 'cocoa', 'star', 'chair', 'her', 'emptydoor']);
-  // emptydoor：没人的暗房间、门开着（不是她的房间）。美术的图直接覆盖 img/ui/av-emptydoor.jpg（现在是一张暗的占位）
   const AV_FILE = { yehang: 'av-yehang.jpg', zhishi: 'av-zhishi.jpg', xiaoman: 'av-xiaoman.jpg', emptydoor: 'av-emptydoor.jpg' };
-  // 内容里用过的旧 key 都落到上面这几个（和 director.js 的 AV 表对齐；旧的单人 svg 不再用）
   const AV_ALIAS = {
     'plane': 'yehang', 'gratin': 'zhishi', 'wheat': 'xiaoman',
     '27': 'default', 'n27': 'default', 'soda': 'cocoa', 'orange': 'cocoa', 'juzi': 'cocoa', 'lemon': 'default', 'ningmeng': 'default',
     'bear': 'star', 'beibei': 'star', 'pomelo': 'umbrella', 'ayou': 'umbrella', 'kiki': 'cat', 'youtiao': 'default', 'doujiang': 'default',
     'leaf': 'lamp', 'xiaolin': 'lamp', 'july': 'cat', 'qiyue': 'cat', 'pencil': 'default', 'chen': 'default', 'goose': 'umbrella',
-    'wind': 'star', 'nanfeng': 'star', 'grey': 'default', 'gray': 'default', 'person': 'default', 'wuwu': 'her', 'host': 'her' };
-  _.herAvatar = null; // 有了渲染图以后 lead 可以设成图片地址
+    'wind': 'star', 'nanfeng': 'star', 'grey': 'default', 'gray': 'default', 'person': 'default',
+    'momo': 'her', 'wuwu': 'her', 'host': 'her',
+  };
+  _.herAvatar = null;
   _.avatarUrl = function (av, name) {
     let k = av;
-    if (k && /[./:]/.test(k)) return k; // 已经是地址
+    if (k && /[./:]/.test(k)) return k;
     if (k && AV_ALIAS[k]) k = AV_ALIAS[k];
     if (!k || !AV_KEYS.has(k)) k = AV_BY_NAME[name] || (k && AV_BY_NAME[k]) || 'default';
     if (k === 'her' && _.herAvatar) return _.herAvatar;
@@ -80,7 +122,6 @@
   // ---------------------------------------------------------------- 数字和时间
   const pad = (n) => String(n).padStart(2, '0');
   _.pad = pad;
-  // 数字：中文站不用千位逗号。fmtNum 原样输出整数；fmtCount 一万以上写「1.2万」（不加空格）
   _.fmtNum = (n) => String(Math.round(Number(n) || 0));
   _.fmtCount = function (n) {
     n = Number(n || 0);
@@ -88,7 +129,6 @@
     return _.fmtNum(n);
   };
   _.hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
-  // 弹幕时间：数字（毫秒）/ Date / 'HH:MM' 字符串，都按玩家电脑的时间显示。
   _.timeLabel = function (t) {
     if (t == null) return _.hm(new Date());
     if (typeof t === 'string') return t;
@@ -96,7 +136,6 @@
     return isNaN(d) ? '' : _.hm(d);
   };
   _.midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  // 从消息或会员数据里取日期：date / at / day（第几天）/ daysAgo。
   _.dateOf = function (o) {
     if (!o) return null;
     if (o.date != null) { const d = o.date instanceof Date ? o.date : new Date(o.date); if (!isNaN(d)) return _.midnight(d); }
@@ -118,7 +157,6 @@
     const y = d.getFullYear() !== today.getFullYear();
     return (y ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日';
   };
-  // 「2 年 41 天 03:12:55」
   _.watchDur = function (ms) {
     let s = Math.max(0, Math.floor(ms / 1000));
     const days = Math.floor(s / 86400); s -= days * 86400;
@@ -127,21 +165,18 @@
     return (y ? _.t('durY', { n: y }) : '') + (y || d ? _.t('durD', { n: d }) : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
   };
 
-  // 粉丝牌：'雾里 Lv.7' / {name, level} / 7
-  // badge：'雾里 Lv.3' | 3 | {name, level} | {name:'粉丝', kind:'follow'}（关注标，一个小描边标签）| 这些的数组
   _.badgeHtml = function (b) {
     if (Array.isArray(b)) return b.map((x) => _.badgeHtml(x)).join('');
     if (b == null || b === false || b === '') return '';
     if (typeof b === 'object' && b.kind === 'follow') return `<span class="fan-badge is-follow">${_.esc(b.name || '粉丝')}</span>`;
     let name = _.t('fanBadge'), lv = null;
     if (typeof b === 'number') lv = b;
-    else if (typeof b === 'string') { const m = b.match(/^(.*?)\s*Lv\.?\s*(\d+)/i); if (m) { name = m[1] || name; lv = +m[2]; } else name = b; }
-    else if (typeof b === 'object') { name = b.name || name; lv = b.level != null ? +b.level : null; }
+    else if (typeof b === 'string') { const m = b.match(/^(.*?)\s*Lv\.?\s*(\d+)/i); if (m) { name = (m[1] || name).replace(/^雾里$/, '寞里'); lv = +m[2]; } else name = b.replace(/^雾里$/, '寞里'); }
+    else if (typeof b === 'object') { name = (b.name || name).replace(/^雾里$/, '寞里'); lv = b.level != null ? +b.level : null; }
     const tier = lv == null ? 1 : lv >= 10 ? 3 : lv >= 5 ? 2 : 1;
     return `<span class="fan-badge t${tier}">${_.esc(name)}${lv != null ? `<b>Lv.${lv}</b>` : ''}</span>`;
   };
 
-  // 元素在视口里看得见的部分（DOMRect）；完全看不见时宽或高为 0。
   _.visibleRect = function (el) {
     const r = el.getBoundingClientRect();
     const vw = root.innerWidth, vh = root.innerHeight;
@@ -153,7 +188,6 @@
   _.focusables = (r) => _.$$('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])', r)
     .filter((n) => n.offsetParent !== null || n === doc.activeElement);
 
-  // 点击外面就关的小浮层（菜单、卡片）。返回关闭函数。
   _.popover = function (pop, anchor, onClose) {
     let off = false;
     const close = () => {
@@ -169,28 +203,24 @@
   };
 
   // ---------------------------------------------------------------- 弹窗
-  // 大弹窗（回放、提问箱、看大图）：手机上盖住直播画面，左边留一条 44px 的缝；电脑上弹窗只有 720–880 宽、靠右，
-  // 左边露出一大条直播画面（包括她的头）。modal.gapRect() 给出露出来的最大那块。
+  // 注意：只有 VOD 回放弹窗（及宽屏照片）带 { gap: true } 露出左侧探头缝；提问箱（qbox）为居中对称弹窗，无左侧探头缝！
   const modal = (_.modal = { stack: [] });
   const html = doc.documentElement;
   function playerEl() { return doc.getElementById('player'); }
   _.gapW = () => (root.innerWidth < 760 ? 44 : 56);
-  // 手机上 toast / 页面里的通知放的位置：播放器（吸在顶上）下边往下 8px；播放器不在屏幕上就贴着顶。
-  // 输入框、快捷回复、礼物那一排都在底下，浮层从上面出来就永远压不到它们，也不压画面里的便利贴
   _.phoneTop = function () {
     const s = doc.getElementById('player-slot');
     const r = s && s.offsetParent ? s.getBoundingClientRect() : null;
     if (r && r.bottom > 40 && r.top < root.innerHeight * 0.5) return Math.round(r.bottom + 8);
     return 10;
   };
-  // 回放弹窗留给她的缝（v5-ending-v2 §6.1：她歪着头、整张脸挤在缝里盯着你，一直到你关掉回放）
-  //   电脑：直播画面左边一条，画面宽的 7%（至少 64px，只露一只眼）；手机：直播画面顶上一条，画面高的 25%。
-  //   _.vodSlot() → { side:'left'|'top', strip, pr, hole:{left, top, right, bottom} }（视口像素）| null（小窗里、没有画面）
   _.vodSlot = function () {
     const p = playerEl();
-    if (!p || p.closest('#mini-dock')) return null;
+    if (!p || p.closest('#mini-dock') || !p.offsetParent) return null;
     const pr = p.getBoundingClientRect();
     if (pr.width < 40 || pr.height < 30) return null;
+    const vis = _.visibleRect(p);
+    if (vis.width < 32 || vis.height < 24) return null;
     if (root.innerWidth < 760) {
       const s = Math.round(pr.height * 0.25);
       return { side: 'top', strip: s, pr, hole: { left: pr.left, top: pr.top, right: pr.right, bottom: pr.top + s } };
@@ -198,7 +228,16 @@
     const s = Math.round(Math.max(64, pr.width * 0.07));
     return { side: 'left', strip: s, pr, hole: { left: pr.left, top: pr.top, right: pr.left + s, bottom: pr.bottom } };
   };
-  // 遮罩上开的洞（视口像素）：缝里那一条直播画面不变暗、不模糊
+
+  // 仅当桌面端打开 VOD 回放弹窗且 #player 真实可见时，左侧探头缝才有效
+  ui.isVodGapVisible = function () {
+    if (root.innerWidth < 761) return false;
+    const top = modal.stack[modal.stack.length - 1];
+    if (!top || top.kind !== 'vod' || !top.opts.gap) return false;
+    const vs = _.vodSlot();
+    return !!(vs && vs.side === 'left' && vs.strip >= 40);
+  };
+
   function setHole(m, h) {
     const w = m.wrap;
     if (!h) { for (const k of ['--hl', '--ht', '--hr', '--hb']) w.style.removeProperty(k); return; }
@@ -215,32 +254,30 @@
     if (!p) return;
     const pr = p.getBoundingClientRect();
     const gap = _.gapW();
-    const mini = p.closest('#mini-dock') != null;
+    const mini = p.closest('#mini-dock') != null || !p.offsetParent || pr.width < 40;
     const margin = vw < 760 ? 0 : 20;
     let left, right, top, bottom;
     if (!mini && vw < 760) {
       left = Math.max(8, pr.left + gap); right = vw;
     } else if (!mini) {
-      // 电脑：弹窗 720–880 宽，靠右（右边和聊天栏对齐），左边缘尽量让过直播画面中间她的头，
-      // 左边留一大条直播画面（第四段她会从这条缝里探头看你）
       const wrap = doc.querySelector('.wrap');
       const wr = wrap ? wrap.getBoundingClientRect().right - (parseFloat(root.getComputedStyle(wrap).paddingRight) || 0) : vw - margin;
       right = Math.min(vw - 12, wr);
       const w = Math.max(720, Math.min(880, right - (pr.left + pr.width * 0.58)));
       left = Math.max(8, right - w);
-      if (m.opts.full) right = doc.documentElement.clientWidth || vw; // 看大图：从这条线一直到屏幕右边（不压滚动条）
+      if (m.opts.full) right = doc.documentElement.clientWidth || vw;
     } else {
-      right = pr.right - gap;
-      left = Math.max(20, right - 880);
+      // 当不在直播页或播放器在小窗中时（如 #/vods 页打开回放），回放弹窗优雅居中，不露空白缝
+      const w = Math.min(960, vw - (vw < 760 ? 16 : 48));
+      left = Math.round((vw - w) / 2);
+      right = left + w;
     }
-    const ptop = Math.max(0, pr.top), pbot = Math.min(vh, pr.bottom);
-    top = vw < 760 ? Math.min(ptop, 0) : Math.min(ptop, 20);
-    bottom = Math.max(vh - (vw < 760 ? 0 : 20), pbot);
+    const ptop = mini ? 24 : Math.max(0, pr.top), pbot = mini ? vh - 24 : Math.min(vh, pr.bottom);
+    top = vw < 760 ? (mini ? 12 : Math.min(ptop, 0)) : Math.min(ptop, 20);
+    bottom = Math.max(vh - (vw < 760 ? (mini ? 12 : 0) : 20), pbot);
     top = Math.max(0, top); bottom = Math.min(vh, bottom);
-    // fit：电脑上不拉到屏幕底，和直播画面差不多高（提问箱）；手机上照样整屏
     if (m.opts.fit && vw >= 760 && !mini) { top = Math.max(top, Math.min(ptop, vh - 560)); bottom = Math.min(bottom, top + Math.max(pr.height, 540)); }
     if (m.opts.full && vw >= 760) { top = 0; bottom = vh; }
-    // 回放：盖住直播画面，只留那条缝（电脑左边界 = 画面左边 + 缝，往右照旧铺；手机从下往上盖，顶上留一条）
     const vs = m.kind === 'vod' && !mini ? _.vodSlot() : null;
     if (vs && vs.side === 'top') { left = 0; right = vw; top = Math.max(0, Math.round(vs.hole.bottom)); bottom = vh; }
     else if (vs) left = Math.round(vs.hole.right);
@@ -252,36 +289,36 @@
   modal.gapRect = function () {
     const top = modal.stack[modal.stack.length - 1];
     const p = playerEl();
-    if (!top || !p) return null;
-    // 看得见的那块直播画面减掉最上面的弹窗，剩下的左/右/上/下四条里取面积最大的一条
+    // 只有显式开启 gap 的弹窗（回放 / 宽屏照片）且 #player 可见时才返回探头缝；提问箱居中打开返回 null
+    if (!top || !p || !top.opts.gap) return null;
+    if (top.kind === 'vod' && root.innerWidth >= 761 && !ui.isVodGapVisible()) return null;
     const v = _.visibleRect(p);
+    if (v.width < 8 || v.height < 8) return null;
     const dr = top.dlg.getBoundingClientRect();
     const ix1 = Math.max(v.left, dr.left), ix2 = Math.min(v.right, dr.right);
     const iy1 = Math.max(v.top, dr.top), iy2 = Math.min(v.bottom, dr.bottom);
-    if (ix1 >= ix2 || iy1 >= iy2) return new DOMRect(v.left, v.top, v.width, v.height); // 弹窗没盖到画面
-    let best = new DOMRect(v.left, v.top, 0, v.height); // 整个被盖住
+    if (ix1 >= ix2 || iy1 >= iy2) return new DOMRect(v.left, v.top, v.width, v.height);
+    let best = new DOMRect(v.left, v.top, 0, v.height);
     for (const [x, y, w, h] of [[v.left, v.top, ix1 - v.left, v.height], [ix2, v.top, v.right - ix2, v.height], [v.left, v.top, v.width, iy1 - v.top], [v.left, iy2, v.width, v.bottom - iy2]]) {
       if (w > 0 && h > 0 && w * h > best.width * best.height) best = new DOMRect(x, y, w, h);
     }
     return best;
   };
 
-  // 带缝的弹窗打开时，直播画面如果有一部分滚出了屏幕，就（在遮罩后面）瞬间滚回去，让左边那条缝里是完整的一条画面；
-  // 最后一个弹窗关掉时滚回原来的位置。
   let savedScroll = null;
   function bringPlayer() {
     const p = playerEl();
-    if (!p || p.closest('#mini-dock') || doc.body.classList.contains('webfull')) return;
+    if (!p || p.closest('#mini-dock') || !p.offsetParent || doc.body.classList.contains('webfull')) return;
     const pr = p.getBoundingClientRect(), vh = root.innerHeight;
     const vis = Math.max(0, Math.min(vh, pr.bottom) - Math.max(0, pr.top));
-    if (vis >= Math.min(pr.height, vh) - 1) return; // 整块都看得见就不动
+    if (vis >= Math.min(pr.height, vh) - 1) return;
     if (savedScroll == null) savedScroll = root.scrollY;
     const y = root.scrollY + pr.top - (root.innerWidth < 760 ? 0 : 70);
     root.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
   }
   modal.open = function (kind, dlg, opts = {}) {
-    _.emit('ui:stimulus', { kind: 'modal', modal: kind }); // 弹幕的反应不会在弹窗出来后一秒内就到（chat.js 的反应下限）
-    if (opts.gap) { if (ui.mini && ui.mini.dockBack) ui.mini.dockBack(); bringPlayer(); } // 滚动小窗先放回原位，再把画面滚进来
+    _.emit('ui:stimulus', { kind: 'modal', modal: kind });
+    if (opts.gap) { if (ui.mini && ui.mini.dockBack) ui.mini.dockBack(); bringPlayer(); }
     const wrap = _.el('div', { class: 'mwrap mw-' + kind + (opts.gap ? ' mw-gap' : '') });
     const back = _.el('div', { class: 'mback' });
     wrap.append(back, dlg);
@@ -332,20 +369,17 @@
   modal.isOpen = (kind) => modal.stack.some((x) => !kind || x.kind === kind);
 
   root.addEventListener('resize', () => { for (const m of modal.stack) modal.layout(m); });
-  // 回放开着时画面挪了（布局变了）：缝和洞跟着
   setInterval(() => { for (const m of modal.stack) if (m.kind === 'vod') modal.layout(m); }, 500);
 
-  // 公开：当前弹窗露出来的那条 #player（DOMRect）；没有弹窗时返回 null。
   ui.modalGapRect = () => modal.gapRect();
 
-  // 小确认框：WW.ui.confirm({text, ok, cancel}) → Promise<boolean>
   ui.confirm = function ({ text, ok, cancel, kind } = {}) {
     return new Promise((resolve) => {
       let done = false;
       const fin = (v) => { if (done) return; done = true; modal.close(m, v ? 'ok' : 'cancel'); resolve(v); };
       const id = 'cf-' + Math.random().toString(36).slice(2, 7);
       const dlg = _.el('div', { class: 'dlg-confirm', 'aria-labelledby': id },
-        _.el('p', { class: 'cf-text', id, text: text || '' }),
+        _.el('p', { class: 'cf-text', id, text: _.normMomo(text || '') }),
         _.el('div', { class: 'cf-actions' },
           _.el('button', { class: 'btn btn-ghost', type: 'button', text: cancel || _.t('unfollowNo'), onclick: () => fin(false) }),
           _.el('button', { class: 'btn btn-primary', type: 'button', text: ok || _.t('unfollowOk'), onclick: () => fin(true) })));

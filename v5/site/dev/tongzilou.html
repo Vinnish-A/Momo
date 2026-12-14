@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>寞寞 (Momo) · 阴间筒子楼</title>
-  <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+  <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
   <style>
     :root {
       --bg-void: #020305;
@@ -245,8 +245,30 @@
       background: radial-gradient(circle at 50% 34%, rgba(248, 246, 240, 0.95) 0%, rgba(232, 229, 220, 0.97) 100%);
       color: #182028;
     }
+    #bright-constellation-wrap {
+      display: none;
+      width: 100%;
+      height: 58vh;
+      min-height: 360px;
+      margin-bottom: 16px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(36, 46, 56, 0.22);
+      background: #faf8f2;
+    }
+    #bright-constellation-wrap.open { display: block; }
+    #bright-constellation-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    #ending-modal.evolution-bright.constellation-expanded #ending-inner {
+      max-width: min(94vw, 1180px);
+      width: min(94vw, 1180px);
+    }
     #ending-modal.evolution-bright #ending-inner {
-      max-width: 720px;
+      max-width: 740px;
       background: rgba(255, 254, 250, 0.92);
       border: 1px solid rgba(36, 46, 56, 0.18);
       border-radius: 6px;
@@ -374,7 +396,7 @@
   <div class="overlay-backdrop" id="keypad-modal" role="dialog" aria-modal="true" aria-label="门禁密码盘">
     <div id="keypad-box">
       <div id="kp-photo-wrap">
-        <img id="kp-ref-img" alt="一楼防盗门电控密码锁" src="">
+        <img id="kp-ref-img" alt="一楼防盗门电控密码锁" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
         <div id="kp-lcd-readout">----</div>
         <div id="kp-grid">
           <button type="button" class="kp-hit" data-kp="1" aria-label="1">1</button>
@@ -412,7 +434,11 @@
       <div id="ending-status-badge">直播已结束</div>
       <h2 id="ending-title">《意义的荒原》</h2>
       <p id="ending-desc"></p>
+      <div id="bright-constellation-wrap">
+        <iframe id="bright-constellation-frame" title="明亮空间 40 节点 126 分支全景编排星图"></iframe>
+      </div>
       <div class="ending-actions">
+        <button type="button" class="ghost-link-btn" id="ending-constellation-btn" style="display:none">展开 126 分支全景编排星图</button>
         <button type="button" class="ghost-link-btn" id="ending-continue-btn">留在屋内</button>
         <button type="button" class="ghost-link-btn" id="ending-restart-btn">从节点重试</button>
       </div>
@@ -426,6 +452,8 @@
       mulberry32,
       loadTongzilouPbrLibrary,
       RealRecordedFoleyEngine,
+      normalizeDoorPinRanks,
+      syncTongzilouBackend,
       parseAct5RunConfig,
       persistAct5SessionTaint,
       persistAct5EndingC,
@@ -3300,10 +3328,16 @@
       }
     });
 
-    function markNonTrueRoomTaint(reasonTag) {
+    function markNonTrueRoomTaint(reasonTag, roomCodeOpt) {
       state.nonTrueRoomsEntered = (state.nonTrueRoomsEntered || 0) + 1;
       state.lastTaintReason = reasonTag || 'non_true_room';
       persistAct5SessionTaint(runConfig, state);
+      if (runConfig && runConfig.sid) {
+        syncTongzilouBackend(runConfig.sid, 'verify-door', {
+          entered_room: roomCodeOpt || '0314',
+          exited_actors: runConfig.initialExited || []
+        });
+      }
     }
 
     function relocateWraithFrom314AntiCamp(silentTest) {
@@ -3428,6 +3462,14 @@
         );
         if (planAQualified && state.trueTargetRoom) {
           state.screamRuntime.frozen = true;
+          if (runConfig && runConfig.sid) {
+            state._brightSpaceVerifyP = syncTongzilouBackend(runConfig.sid, 'verify-door', {
+              code: state.keypadCode,
+              used_key: false,
+              entered_room: state.trueTargetRoom.code,
+              exited_actors: runConfig.initialExited || []
+            });
+          }
           evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom, monsterRig, runConfig, state);
           return 'plan_a';
         }
@@ -3458,6 +3500,12 @@
           if (method !== 'keypad') {
             state.door1fFirstTry = false;
             state.door1fTainted = true;
+            if (runConfig && runConfig.sid) {
+              syncTongzilouBackend(runConfig.sid, 'verify-door', {
+                used_key: true,
+                exited_actors: runConfig.initialExited || []
+              });
+            }
           }
           unlock1FSecurityDoor(method);
           persistAct5SessionTaint(runConfig, state);
@@ -3573,16 +3621,18 @@
       chosen.voidPlane.visible = false;
       state.trueTargetRoom = chosen;
 
-      // Parallel `0 / 4 / 6 / 8` Keypad PIN
+      // Seeded 1..9 Intimacy-Rank 4-Digit Keypad PIN
       if (keepRunOverrides && runConfig.pin) {
         state.keypadCode = runConfig.pin;
       } else {
-        const d0468 = ['0', '4', '6', '8'];
-        for (let i = 3; i > 0; i--) {
+        const pool19 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        for (let i = pool19.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
-          const t = d0468[i]; d0468[i] = d0468[j]; d0468[j] = t;
+          const t = pool19[i]; pool19[i] = pool19[j]; pool19[j] = t;
         }
-        state.keypadCode = d0468.join('');
+        state.keypadCode = pool19.slice(0, 4).join('');
+        runConfig.pin = state.keypadCode;
+        runConfig.doorPinRanks = normalizeDoorPinRanks(null, state.keypadCode);
       }
       updateKeypadWornHighlights(state.keypadCode);
       rebuildPorchMailboxes();
@@ -4496,12 +4546,18 @@
       const descEl = document.getElementById('ending-desc');
       const contBtn = document.getElementById('ending-continue-btn');
       const restartBtn = document.getElementById('ending-restart-btn');
-      modal.classList.remove('ending-c-dawn', 'evolution-bright');
+      const constBtn = document.getElementById('ending-constellation-btn');
+      const constWrap = document.getElementById('bright-constellation-wrap');
+      const constFrame = document.getElementById('bright-constellation-frame');
+      modal.classList.remove('ending-c-dawn', 'evolution-bright', 'constellation-expanded');
+      if (constWrap) constWrap.classList.remove('open');
+      if (constBtn) { constBtn.style.display = 'none'; constBtn.textContent = '展开 126 分支全景编排星图'; }
+      descEl.style.display = 'block';
 
       if (kind === 'PLAN_A') {
         modal.classList.add('evolution-bright');
         const tel = extraPayload || evolutionSystem.rt.telemetry;
-        const rk = tel.doorPinRanks;
+        const rk = normalizeDoorPinRanks(tel.doorPinRanks, tel.pin);
         const sliceLines = tel.viewerSlices
           .map((v) => `  · ${v.viewer} [${v.kind}] : ${v.projection} (${v.arcState})`)
           .join('\n');
@@ -4520,6 +4576,51 @@
           `  · 第 0 天试播总时长 → 真门门牌 : ${tel.day0Duration} ⟹ ${tel.trueRoomCode} 室\n\n` +
           `【所有观众 1-to-1 投影状态切片】\n${sliceLines}\n\n` +
           `【5 层信息归属谱系】\n${linLines}`;
+        if (constBtn && constWrap && constFrame) {
+          const effSid = (runConfig && runConfig.sid) || 'bright_standalone_' + String(tel.seed);
+          const ensureReadyP = (runConfig && runConfig.sid)
+            ? (state._brightSpaceVerifyP || Promise.resolve())
+            : (async () => {
+                await syncTongzilouBackend(effSid, 'session-state', {
+                  seed: tel.seed,
+                  door_pin: tel.pin,
+                  door_pin_ranks: { host0: rk.host0, juzi412: rk.juzi412, ayou655: rk.ayou655, xiaolin868: rk.xiaolin868 },
+                  true_room: tel.trueRoomCode,
+                  exited_actors: [],
+                  qbox_solution_not_asked: true,
+                  door_1f_first_try: true,
+                  non_true_rooms_entered: 0,
+                  reset_taints: true
+                });
+                await syncTongzilouBackend(effSid, 'verify-door', {
+                  code: tel.pin,
+                  used_key: false,
+                  entered_room: tel.trueRoomCode,
+                  exited_actors: []
+                });
+              })();
+          constBtn.style.display = 'inline-block';
+          constBtn.onclick = async () => {
+            const opening = !constWrap.classList.contains('open');
+            if (opening) {
+              await ensureReadyP;
+              const targetSrc = `../api/mogents/bright-space/view?sid=${encodeURIComponent(effSid)}`;
+              if (constFrame.getAttribute('data-loaded-src') !== targetSrc) {
+                constFrame.src = targetSrc;
+                constFrame.setAttribute('data-loaded-src', targetSrc);
+              }
+              constWrap.classList.add('open');
+              modal.classList.add('constellation-expanded');
+              descEl.style.display = 'none';
+              constBtn.textContent = '返回四门槛核验账本';
+            } else {
+              constWrap.classList.remove('open');
+              modal.classList.remove('constellation-expanded');
+              descEl.style.display = 'block';
+              constBtn.textContent = '展开 126 分支全景编排星图';
+            }
+          };
+        }
         contBtn.textContent = '留在明亮空间自由审视';
         contBtn.style.display = 'inline-block';
         restartBtn.textContent = '重新开始';
@@ -4737,6 +4838,13 @@
       triggerFpvAction('keypad_press', 0.42);
       state.keypadAttempts = (state.keypadAttempts || 0) + 1;
       const hasPorchKey = Boolean(porchSystem && porchSystem.porchState.hasPorchKey);
+      if (runConfig && runConfig.sid && code) {
+        syncTongzilouBackend(runConfig.sid, 'verify-door', {
+          code,
+          used_key: false,
+          exited_actors: runConfig.initialExited || []
+        });
+      }
       if (code && code === state.keypadCode) {
         kpInput = '';
         audio.playKeypadTick(true);

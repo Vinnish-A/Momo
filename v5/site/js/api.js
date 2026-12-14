@@ -2,7 +2,13 @@
 // 任何失败都返回 null，调用方用预写台词。
 (function (root) {
   const WW = (root.WW = root.WW || {});
+  const SID_KEY = 'ww5_sid';
   let sid = null, sidPromise = null, healthy = true, failStreak = 0;
+  try {
+    const saved = root.sessionStorage && root.sessionStorage.getItem(SID_KEY);
+    if (saved && /^[A-Za-z0-9_-]{8,48}$/.test(saved)) sid = saved;
+  } catch (_) { /* ignore */ }
+  let sidHydrated = false;
 
   async function post(path, body, timeoutMs) {
     const ctl = new AbortController();
@@ -15,9 +21,32 @@
   }
 
   async function session() {
-    if (sid) return sid;
-    if (!sidPromise) sidPromise = post('session', {}, 3000).then((r) => r.json()).then((j) => (sid = j.sid)).catch(() => { sidPromise = null; return null; });
+    if (sid && sidHydrated) return sid;
+    if (!sidPromise) {
+      const reqBody = sid ? { sid } : {};
+      sidPromise = post('session', reqBody, 3000)
+        .then((r) => r.json())
+        .then((j) => {
+          sid = j.sid || sid;
+          sidHydrated = true;
+          try { if (sid && root.sessionStorage) root.sessionStorage.setItem(SID_KEY, sid); } catch (_) { /* ignore */ }
+          return sid;
+        })
+        .catch(() => {
+          sidPromise = null;
+          return sid || null;
+        });
+    }
     return sidPromise;
+  }
+
+  function getSid() {
+    if (sid) return sid;
+    try {
+      const saved = root.sessionStorage && root.sessionStorage.getItem(SID_KEY);
+      if (saved) { sid = saved; return sid; }
+    } catch (_) { /* ignore */ }
+    return '';
   }
 
   // 一拍：kind = chat | qbox | npc | gift | extra | ambient
@@ -49,5 +78,5 @@
     } catch (e) { return null; }
   }
 
-  WW.api = { turn, tts, session, get healthy() { return healthy; } };
+  WW.api = { turn, tts, session, getSid, get healthy() { return healthy; } };
 })(window);

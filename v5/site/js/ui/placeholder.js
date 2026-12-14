@@ -1,17 +1,11 @@
 // ============================================================================
 //  演示数据（DEMO ONLY）——只用来在导演和内容还没接上时看看页面长什么样。
-//  index.html 不加载这个文件；只有 dev/demo.html 会加载它（地址带 ?demo 或 ?bench）。跑的时候把导演关掉（WW.director.start 换成空函数），
-//  舞台和声音照常启动，所以画面里还是她。
-//  正式接好以后整个文件删掉，index.html 里那一行 <script> 也删掉。
-//  这里的中文都是临时占位，不是定稿文案；定稿在 data/*.json（内容 agent）。
 // ============================================================================
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
-  const doc = root.document;
   const demo = (WW.uiDemo = { running: false });
 
-  // ---------------------------------------------------------------- 演示数据
   const REG = [
     { name: '夜航', avatar: 'yehang', color: '#3f8f8a', level: 7, joinedDay: 1, first: '嗯', last: '嗯嗯', lastDay: 1031, state: 'watching' },
     { name: '芝士焗饭', avatar: 'zhishi', color: '#d9822b', level: 5, joinedDay: 1, first: '新来的 主播好w', last: '又是热可可w', lastDay: 1031, state: 'watching' },
@@ -47,22 +41,26 @@
     V('d0001', '陪你自习 · 第0天', 0, 'night', '0:04:11', 89, '试播。'),
   ];
   demo.fanart = [
-    { id: 'fa1', by: '小满', caption: '蜡笔画的雾雾' }, { id: 'fa2', by: '芝士焗饭', caption: '贴纸版' }, { id: 'fa3', by: '阿柚', caption: '水彩' },
+    { id: 'fa1', by: '小满', caption: '蜡笔画的寞寞' }, { id: 'fa2', by: '芝士焗饭', caption: '贴纸版' }, { id: 'fa3', by: '阿柚', caption: '水彩' },
     { id: 'fa4', by: '七月', caption: '像素风' }, { id: 'fa5', by: '夜航', caption: '' }, { id: 'fa6', by: '南风', caption: '下雨天' },
   ];
   demo.qa = [
-    { q: '平时几点睡？', a: '两三点吧', daysAgo: 2 }, { q: '你那边现在几点？', a: '和你一样', daysAgo: 5 },
-    { q: '热可可是什么牌子的？', a: '超市随便买的 冲浓一点就好喝', daysAgo: 9 }, { q: '会露脸吗？', a: '不会哦', daysAgo: 14 },
-    { q: '在准备什么考试呀', a: '数学（小声）', daysAgo: 20 }, { q: '为什么不开麦？', a: '嗓子不太好', daysAgo: 31 },
-    { q: '推荐一下文具', a: '0.5 的黑笔 用习惯了', daysAgo: 40 }, { q: '你一直在播，什么时候睡觉？', a: '困了就趴一会儿', daysAgo: 66 },
+    { q: '有没有被隐藏的视频？', a: '有的哦', daysAgo: 1 },
+    { q: '平时几点睡？', a: '两三点吧', daysAgo: 2 },
+    { q: '你那边现在几点？', a: '和你一样', daysAgo: 5 },
+    { q: '868天之后他还会来吗', a: '一直都在', daysAgo: 8 },
+    { q: '热可可是什么牌子的？', a: '超市随便买的 冲浓一点就好喝', daysAgo: 9 },
+    { q: '会露脸吗？', a: '不会哦', daysAgo: 14 },
+    { q: '在准备什么考试呀', a: '数学（小声）', daysAgo: 20 },
+    { q: '为什么不开麦？', a: '嗓子不太好', daysAgo: 31 },
   ];
   demo.site = {
     about: {
-      name: '雾雾',
+      name: '寞寞',
       intro: ['一直开着，晚上九点晚自习，不开麦，有事打字就好', '一个人写不下去的时候，开着直播会好一点（小声）'],
       facts: [['生日', '11 月 3 日'], ['身高', '156'], ['喜欢', '雨天、热可可、错题本'], ['不喜欢', '打雷']],
       gear: [['面部捕捉', '手机前置摄像头'], ['摄像头画面', '不公开']],
-      note: '“雾雾”这个名字是第一位观众起的。',
+      note: '“寞寞”这个名字是第一位观众起的。',
       contact: '商务合作请私信',
     },
     faq: [
@@ -74,16 +72,15 @@
     nowListening: '下雨的周二',
   };
 
-  // 今天进来之前的弹幕（t：开播后第几秒）
   const TODAY = [
-    [4300, '芝士焗饭', '来了来了'], [4312, '芝士焗饭', '主播今天在写啥w'], [4343, '雾雾', '数学 第 3 套（小声）', 'her'], [4350, '小满', '我也在第 3 套'],
+    [4300, '芝士焗饭', '来了来了'], [4312, '芝士焗饭', '主播今天在写啥w'], [4343, '寞寞', '数学 第 3 套（小声）', 'her'], [4350, '小满', '我也在第 3 套'],
     [4386, '小满', '第 17 题好难'], [4393, '芝士焗饭', '你俩进度同步了w'], [4424, '夜航', '嗯'], [4479, '27', '。'],
-    [4498, '芝士焗饭', '27 今天也只发一个句号'], [4535, '雾雾', '嗯嗯 17 题我也卡住了', 'her'], [4543, '小满', '冲'],
+    [4498, '芝士焗饭', '27 今天也只发一个句号'], [4535, '寞寞', '嗯嗯 17 题我也卡住了', 'her'], [4543, '小满', '冲'],
     [4597, '芝士焗饭', '我点了个外卖 半夜饿得不行'], [4616, '芝士焗饭', '', 'recall'], [4623, '芝士焗饭', '刚刚发错群了w'],
-    [4690, '小满', '歇会儿'], [4727, '夜航', '嗯嗯'], [4783, '雾雾', '刚去倒水了', 'her'], [4833, '芝士焗饭', '外卖到了 我先去吃'],
-    [4864, null, '番茄钟结束，休息 5 分钟', 'system'], [4907, '小满', '第 3 套做完了'], [4920, '雾雾', '好耶', 'her'],
-    [4963, '芝士焗饭', '吃完了'], [4969, '芝士焗饭', '主播杯子里是什么'], [4988, '雾雾', '热可可', 'her'],
-    [4994, '芝士焗饭', '又是热可可w'], [4982, '芝士焗饭', '热可可', 'gift'], [5006, '雾雾', '谢谢芝士焗饭的热可可', 'her'],
+    [4690, '小满', '歇会儿'], [4727, '夜航', '嗯嗯'], [4783, '寞寞', '刚去倒水了', 'her'], [4833, '芝士焗饭', '外卖到了 我先去吃'],
+    [4864, null, '番茄钟结束，休息 5 分钟', 'system'], [4907, '小满', '第 3 套做完了'], [4920, '寞寞', '好耶', 'her'],
+    [4963, '芝士焗饭', '吃完了'], [4969, '芝士焗饭', '主播杯子里是什么'], [4988, '寞寞', '热可可', 'her'],
+    [4994, '芝士焗饭', '又是热可可w'], [4982, '芝士焗饭', '热可可', 'gift'], [5006, '寞寞', '谢谢芝士焗饭的热可可', 'her'],
     [5031, '小满', '第 4 套开始'], [5044, '夜航', '嗯'], [5093, '芝士焗饭', '外面雨好大'], [5099, '27', '。'],
   ];
   const POOL = {
@@ -93,31 +90,29 @@
     '27': ['。'],
   };
   const HER = ['嗯嗯', '好耶', '（小声）加油', '刚去倒水了', '17 题还是不会', '雨好大', '我也有点困了', '嗯嗯 一起写'];
-  // 往上翻能看到的旧弹幕（从新到旧）
   const PAST = [
-    { day: 1030, lines: [['23:02', '芝士焗饭', '刚刚是打雷吗'], ['23:02', '雾雾', '吓我一跳', 'her'], ['23:03', '小满', '主播不喜欢打雷'], ['23:04', '夜航', '嗯']] },
-    { day: 1019, lines: [['22:10', '南风', '晚上好'], ['22:11', '芝士焗饭', '新面孔w'], ['22:11', '雾雾', '晚上好呀', 'her'], ['22:40', '南风', '主播在写什么'], ['22:41', '雾雾', '数学（小声）', 'her'], ['23:58', '南风', '？']] },
-    { day: 997, lines: [['21:30', '一只鹅', '主播好'], ['21:31', '雾雾', '你好呀', 'her'], ['22:15', '一只鹅', '我关了']] },
+    { day: 1030, lines: [['23:02', '芝士焗饭', '刚刚是打雷吗'], ['23:02', '寞寞', '吓我一跳', 'her'], ['23:03', '小满', '主播不喜欢打雷'], ['23:04', '夜航', '嗯']] },
+    { day: 1019, lines: [['22:10', '南风', '晚上好'], ['22:11', '芝士焗饭', '新面孔w'], ['22:11', '寞寞', '晚上好呀', 'her'], ['22:40', '南风', '主播在写什么'], ['22:41', '寞寞', '数学（小声）', 'her'], ['23:58', '南风', '？']] },
+    { day: 997, lines: [['21:30', '一只鹅', '主播好'], ['21:31', '寞寞', '你好呀', 'her'], ['22:15', '一只鹅', '我关了']] },
     { day: 951, lines: [['21:05', '陈同学', '主播好'], ['21:40', '陈同学', '怎么回事']] },
     { day: 903, lines: [['21:12', '七月', '来了来了'], ['21:50', '七月', '这是什么']] },
-    { day: 868, lines: [['22:01', '小林', '嗯嗯'], ['22:02', '雾雾', '在写数学 第三套', 'her'], ['22:30', '小林', '好耶'], ['23:40', '小林', '我先走了']] },
+    { day: 868, lines: [['22:01', '小林', '嗯嗯'], ['22:02', '寞寞', '在写数学 第三套', 'her'], ['22:30', '小林', '好耶'], ['23:40', '小林', '我先走了']] },
     { day: 702, lines: [['21:20', 'Kiki', 'hello'], ['21:58', 'Kiki', '？？']] },
-    { day: 655, lines: [['21:44', '阿柚', '今天也来了'], ['21:45', '雾雾', '写数学捏', 'her'], ['22:30', '阿柚', '我关了']] },
-    { day: 412, lines: [['21:10', '橘子汽水', '主播好'], ['21:11', '雾雾', '好。', 'her'], ['22:50', '橘子汽水', '？']] },
+    { day: 655, lines: [['21:44', '阿柚', '今天也来了'], ['21:45', '寞寞', '写数学捏', 'her'], ['22:30', '阿柚', '我关了']] },
+    { day: 412, lines: [['21:10', '橘子汽水', '主播好'], ['21:11', '寞寞', '好。', 'her'], ['22:50', '橘子汽水', '？']] },
     { day: 260, lines: [['21:00', '在吗', '在吗']] },
   ];
 
-  // ---------------------------------------------------------------- 演示用的“导演”
   const U = () => WW.ui;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const reg = (n) => REG.find((r) => r.name === n);
   function msgFor(name, text, kind, time) {
-    if (kind === 'her') return { user: '雾雾', text, kind: 'her', time };
+    if (kind === 'her') return { user: '寞寞', text, kind: 'her', time };
     if (kind === 'system') return { kind: 'system', text, time };
     if (kind === 'recall') return { kind: 'recall', user: name, time };
     if (kind === 'gift') return { kind: 'gift', user: name, gift: '热可可', count: 1, time, badge: { level: (reg(name) || {}).level } };
     const r = reg(name) || {};
-    return { user: name, text, kind: 'viewer', time, color: r.color, avatar: r.avatar, badge: r.level ? { name: '雾里', level: r.level } : null };
+    return { user: name, text, kind: 'viewer', time, color: r.color, avatar: r.avatar, badge: r.level ? { name: '寞里', level: r.level } : null };
   }
 
   demo.fill = function () {
@@ -132,7 +127,6 @@
     ui.live.setMusic({ title: '下雨的周二', idx: 3, total: 8, loop: false });
     ui.vods.set(demo.vods);
     ui.members.set(demo.members);
-    // 内容 agent 的数据到了就用真的（回放、会员）
     const get = (f) => fetch(WW.ui._.asset(f), { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     get('data/vods.json').then((j) => { if (j && j.vods && j.vods.length) { demo.vods = j.vods.slice().sort((a, b) => b.day - a.day); ui.vods.set(demo.vods); } });
     get('data/members.json').then((j) => { if (Array.isArray(j) && j.length) { demo.members = REG.concat(j.filter((m) => !reg(m.name))); ui.members.set(demo.members); } });
@@ -143,14 +137,12 @@
     const rows = TODAY.slice().sort((a, b) => a[0] - b[0]);
     for (const [s, n, text, kind] of rows) ui.chat.push(msgFor(n, text, kind, start + s * 1000), { quiet: true });
     ui.chat.push({ kind: 'system', text: '一位新观众进入了直播间' }, { quiet: true });
-    let seg = 0;
     ui.chat.historyProvider = async (cursor) => {
       await new Promise((r) => setTimeout(r, 450));
       const i = cursor == null ? 0 : cursor;
       if (i >= PAST.length) return { msgs: [], cursor: null };
       const p = PAST[i];
       const msgs = p.lines.map(([time, n, text, kind], j) => Object.assign(msgFor(n, text, kind, time), { day: p.day }, j === 0 ? { label: '陪你自习 · 第' + p.day + '天' } : null));
-      seg++;
       return { msgs, cursor: i + 1 < PAST.length ? i + 1 : null };
     };
   };
@@ -174,12 +166,11 @@
   function herSay(text, delay = 900) {
     const ui = U();
     setTimeout(() => {
-      ui.chat.typing(true, '雾雾');
-      setTimeout(() => { ui.chat.typing(false); ui.chat.push({ user: '雾雾', text, kind: 'her' }); }, 1200 + text.length * 160);
+      ui.chat.typing(true, '寞寞');
+      setTimeout(() => { ui.chat.typing(false); ui.chat.push({ user: '寞寞', text, kind: 'her' }); }, 1200 + text.length * 160);
     }, delay);
   }
 
-  // 取名：用 lead 的 nickname.js 规则在本地判断（演示里不调后端，被拒次数也只记在内存里）
   let rules = null;
   const memStore = { d: {}, getItem(k) { return k in this.d ? this.d[k] : null; }, setItem(k, v) { this.d[k] = String(v); } };
   async function loadRules() {
@@ -233,7 +224,7 @@
       setTimeout(() => ui.qbox.setQueue(1), 8000);
       setTimeout(() => {
         ui.qbox.setQueue(0);
-        ui.chat.push({ kind: 'qbox', user: '雾雾', text });
+        ui.chat.push({ kind: 'qbox', user: '寞寞', text });
         herSay('嗯… 我想想（小声）', 600);
       }, 15000);
     });
@@ -248,7 +239,7 @@
         const offT = bus.on('vod:time', ({ t }) => {
           while (k < rep.length && rep[k].t <= t) {
             const l = rep[k++];
-            const m = l.user === '雾雾' || l.kind === 'her' ? { user: '雾雾', text: l.text, kind: 'her' } : msgFor(l.user, l.text);
+            const m = l.user === '寞寞' || l.user === '雾雾' || l.kind === 'her' ? { user: '寞寞', text: l.text, kind: 'her' } : msgFor(l.user, l.text);
             m.time = new Date(base + l.t * 1000);
             ui.vodPlayer.pushChat(m);
           }
@@ -257,14 +248,14 @@
         demo._vodOff = () => { offT(); offS(); };
         return;
       }
-      const lines = era <= 412 ? [['橘子汽水', '主播好'], ['雾雾', '好。'], ['橘子汽水', '在写什么']] : era <= 655 ? [['阿柚', '主播好呀'], ['雾雾', '写数学捏']] : era <= 868 ? [['小林', '嗯嗯'], ['雾雾', '在写数学 第三套 有点难']] : [['芝士焗饭', '来了w'], ['小满', '第 2 套开始'], ['雾雾', '嗯嗯 一起写'], ['夜航', '嗯']];
+      const lines = era <= 412 ? [['橘子汽水', '主播好'], ['寞寞', '好。'], ['橘子汽水', '在写什么']] : era <= 655 ? [['阿柚', '主播好呀'], ['寞寞', '写数学捏']] : era <= 868 ? [['小林', '嗯嗯'], ['寞寞', '在写数学 第三套 有点难']] : [['芝士焗饭', '来了w'], ['小满', '第 2 套开始'], ['寞寞', '嗯嗯 一起写'], ['夜航', '嗯']];
       let i = 0;
       demo._vodOff && demo._vodOff();
       demo._vodOff = bus.on('vod:time', ({ t, playing }) => {
         if (!playing || i >= 40) return;
         if (Math.random() < 0.45) {
           const [n, text] = lines[i % lines.length]; i++;
-          ui.vodPlayer.pushChat(n === '雾雾' ? { user: n, text, kind: 'her', time: '21:' + String(10 + (i % 50)).padStart(2, '0') } : Object.assign(msgFor(n, text), { time: '21:' + String(10 + (i % 50)).padStart(2, '0') }));
+          ui.vodPlayer.pushChat(n === '寞寞' ? { user: n, text, kind: 'her', time: '21:' + String(10 + (i % 50)).padStart(2, '0') } : Object.assign(msgFor(n, text), { time: '21:' + String(10 + (i % 50)).padStart(2, '0') }));
         }
       });
     });
@@ -294,7 +285,6 @@
 
   const q = new URLSearchParams(location.search);
   const on = q.has('demo') && q.get('demo') !== '0';
-  // ?bench：dev/ui-test.html 用，导演关掉、不填数据，页面是空的，按钮一个个调接口
   if (on || q.has('bench')) {
     if (WW.director) WW.director.start = async () => { console.info('[demo] director off'); };
     if (on) demo.start();

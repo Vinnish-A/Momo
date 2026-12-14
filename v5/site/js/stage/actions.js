@@ -153,6 +153,20 @@ const T = [
   ['tablemate_evasion_3tier', 'director', 3.2, 0, 'dir', '三段渐进俯身逼近镜头，第三轮伸指替你按下发送键', { interruptible: false, hands: 'both' }],
   ['ib_blackout_crawl_demand_pen', 'director', 5.6, 0, 'dir', '直播间骤入深渊黑屏，她撑着桌面一点点爬向屏幕玻璃摊手要笔', { interruptible: false, hands: 'both' }],
   ['ib_spot_escape_brace_frame_exit', 'director', 5.4, 0, 'dir', '猛然扭头盯向右侧熄灭的在线名单，单手扶住直播框边缘跨步走出画面', { interruptible: false, hands: 'both' }],
+  ['ib_crawl_lunge_snatch_blackout', 'director', 2.4, 0, 'dir', '黑屏索笔超时俯身猛扑抓走旧笔', { interruptible: false, hands: 'both', aka: ['d09b_ib_crawl_lunge_snatch_blackout'] }],
+  ['startle_knock_holder_scramble', 'director', 3.0, 0, 'dir', '惊颤碰晃笔筒双掌按桌拦笔缩肩', { interruptible: false, hands: 'both', aka: ['a05_startle_knock_holder_scramble'] }],
+  ['rooster_jolt_locked_iris', 'director', 2.2, 0, 'dir', '鸡鸣肩手惊颤而双瞳死锁镜头', { interruptible: false, hands: 'both', aka: ['c01_rooster_jolt_locked_iris'] }],
+  ['twisted_perfunctory_demo', 'director', 2.6, 0, 'dir', '半幅僵腕假笑零眨眼敷衍营业', { interruptible: false, hands: 'L', aka: ['c04_twisted_perfunctory_demo'] }],
+  ['stance_contract_stillness', 'director', 3.8, 0, 'dir', '契约死寂定格零呼吸穿透凝视', { interruptible: false, hands: 'none', aka: ['c05_stance_contract_stillness'] }],
+  ['stance_alien_curiosity_tilt', 'director', 3.2, 0, 'dir', '非人好奇匀速偏头22度零眨眼审视', { interruptible: false, layer: 'head', aka: ['c06_stance_alien_curiosity_tilt'] }],
+  ['stance_shell_rejection_glitch', 'director', 1.8, 0, 'dir', '躯壳排异三帧骨骼抽动瞬间归零', { interruptible: false, hands: 'both', aka: ['c07_stance_shell_rejection_glitch'] }],
+  ['curtain_glance_double_take', 'director', 3.2, 0, 'dir', '余光瞥向身后窗帘猛回头二次确认', { interruptible: false, layer: 'head', aka: ['c10_curtain_glance_double_take'] }],
+  ['pen_hover_phantom_trace', 'director', 3.6, 0, 'dir', '笔尖悬空4毫米无声空转画圈假笑死盯镜头', { interruptible: false, hands: 'R', aka: ['c11_pen_hover_phantom_trace'] }],
+  ['asymmetric_eye_lag_stare', 'director', 3.0, 0, 'dir', '双瞳异步追踪横向扫视锁死镜头', { interruptible: false, layer: 'head', aka: ['c12_asymmetric_eye_lag_stare'] }],
+  ['lamp_flicker_frozen_listening', 'director', 3.4, 0, 'dir', '台灯闪烁屏息侧耳倾听后眼珠滑向镜头锁死', { interruptible: false, layer: 'head', aka: ['c13_lamp_flicker_frozen_listening'] }],
+  ['fourth_wall_lean_close_whisper', 'director', 3.8, 0, 'dir', '俯身撑桌打破第四面墙贴近镜头无声低语', { interruptible: false, hands: 'both', aka: ['c14_fourth_wall_lean_close_whisper'] }],
+  ['horror_wraith_stalk', 'director', 4.6, 0, 'dir', '白衣女鬼四拍非对称抽帧迫近', { interruptible: false, hands: 'both', aka: ['w01_horror_wraith_stalk_4beat'] }],
+  ['mogents_choreo', 'chat', 3.4, 0, 'code', '看副屏中割分解后执行五通道并行律动与手势编排', { interruptible: true, hands: 'both' }],
 ];
 export const ACTIONS = T.map(([name, group, dur, cooldown, who, zh, x = {}]) => ({
   name, group, dur, cooldown, who, llm: who === 'llm' || who === 'both', zh, desc: zh,
@@ -160,7 +174,43 @@ export const ACTIONS = T.map(([name, group, dur, cooldown, who, zh, x = {}]) => 
   gesture: !!x.gesture, activity: x.activity || null, aka: x.aka || [], family: x.family || null,
 }));
 const META = Object.fromEntries(ACTIONS.map((a) => [a.name, a]));
-export const ALIASES = { hands_to_keyboard: 'pen_put', hands_to_pen: 'pen_take', push_cup2: 'cup2_give' };
+export const ALIASES = {
+  hands_to_keyboard: 'pen_put', hands_to_pen: 'pen_take', push_cup2: 'cup2_give',
+  tablemate_closeup_push_cup2: 'cup2_give', c08_tablemate_closeup_push_cup2: 'cup2_give',
+  a01_act1_return_knock_holder_spill: 'act1_return_knock_holder_spill',
+  a02_hold_hands_out_wait_and_catch: 'hold_hands_out_wait_and_catch',
+  a03_upright_holder_pick_one_by_one: 'upright_holder_pick_one_by_one',
+  a04_uncaught_pen_fade_to_blackout: 'uncaught_pen_fade_to_blackout',
+  a06_tease_tip_pen_holder: 'tease_tip_pen_holder',
+  a07_reconnect_cold_snatch_insert: 'reconnect_cold_snatch_insert',
+  a08_provoke_fake_drop_pen_refuse: 'provoke_fake_drop_pen_refuse',
+  welcome_pause_tuck_wave: 'wave_small', b01_welcome_pause_tuck_wave: 'wave_small',
+  pen_spin_fumble_cute_save: 'pen_twirl', b02_pen_spin_fumble_cute_save: 'pen_twirl',
+  erase_blow_sweep_crumbs: 'erase_pen_end', b03_erase_blow_sweep_crumbs: 'erase_pen_end',
+  sip_cocoa_cup_both_hands: 'hold_mug', b04_sip_cocoa_cup_both_hands: 'hold_mug',
+  chin_rest_lip_tap_ponder: 'pen_lip_tap', b05_chin_rest_lip_tap_ponder: 'pen_lip_tap',
+  tuck_hair_pearl_pin: 'hair_tuck', b06_tuck_hair_pearl_pin: 'hair_tuck',
+  phone_touch_peek_mute: 'look_phone', b07_phone_touch_peek_mute: 'look_phone',
+  stifle_yawn_pat_cheeks: 'yawn_stifle', b08_stifle_yawn_pat_cheeks: 'yawn_stifle',
+  danmaku_glance_shy_nod: 'nod_double', b09_danmaku_glance_shy_nod: 'nod_double',
+  notebook_page_turn_smooth: 'page_turn', b10_notebook_page_turn_smooth: 'page_turn',
+  wrist_roll_relief_sigh: 'shake_hand', b11_wrist_roll_relief_sigh: 'shake_hand',
+  adjust_collar_focus_settle: 'settle_in', b12_adjust_collar_focus_settle: 'settle_in',
+  c02_neck_snap_hand_keeps_writing: 'neck_snap_hand_keeps_writing',
+  c03_tap_fingers_desk_2tier: 'tap_fingers_desk_2tier',
+  c09_day1031_hard_freeze_12s_stare: 'day1031_hard_freeze_12s_stare',
+  d01_taunt_lonely_chuckle: 'taunt_lonely_chuckle',
+  d02_smirk_freeze_iris_lock: 'smirk_freeze_iris_lock',
+  d03_patronizing_retrieve_pen: 'patronizing_retrieve_pen',
+  d04_qbox_casual_brush_off: 'qbox_casual_brush_off',
+  d05_qbox_boundary_lean_bite: 'qbox_boundary_lean_bite',
+  d06_vod_dm_intercept_erase: 'vod_dm_intercept_erase',
+  d07_soft_call_out_regular: 'soft_call_out_regular',
+  d08_tablemate_evasion_3tier: 'tablemate_evasion_3tier',
+  d09_ib_blackout_crawl_demand_pen: 'ib_blackout_crawl_demand_pen',
+  d10_ib_spot_escape_brace_frame_exit: 'ib_spot_escape_brace_frame_exit',
+  m65_nailoong_belly_laugh: 'nailoong_belly_laugh',
+};
 for (const a of ACTIONS) for (const k of a.aka) ALIASES[k] = a.name;
 export const ACTIVITIES = { writing: 'write', problem: 'write_think', reading: 'read_book', memorise: 'read_finger', typing: 'type_notes', break: null };
 
@@ -2727,6 +2777,208 @@ def('ib_spot_escape_brace_frame_exit', { pen: 'any', dur: (r, o) => (o?.ms ? o.m
     c.perf.ibHold = 'offscreen';
     c.perf.emit('ib_walkout_complete', { stayOffscreen: true });
   }
+} });
+
+// ---- Extended Monet/Mogents Horror Storyline, Branch & 5-Channel Choreography Clips ----
+def('startle_knock_holder_scramble', { pen: 'free', dur: () => 3.0, run(c) {
+  const P = c.P, t = c.t, k = c.env4(0, 0.14, 2.2, 3.0, ease.out2, ease.io);
+  const j = t < 0.25 ? Math.sin(t * 36) * (1 - t / 0.25) : 0;
+  P.shL.y += 0.08 * k; P.shR.y += 0.08 * k; P.lean.x += 0.10 * k + 0.03 * j;
+  P.expr.surprised = Math.max(P.expr.surprised, 0.28 * k);
+  const top = c.env.cfg.desk.top;
+  handFlat(P.L, new V3(-0.14, top + 0.018, 0.44), 'L'); P.L.grip = 'splay';
+  handFlat(P.R, new V3(0.20, top + 0.018, 0.46), 'R'); P.R.grip = 'splay';
+  P.gaze.set(0.26, top + 0.04, 0.48); P.headFollow = 0.82;
+} });
+
+def('rooster_jolt_locked_iris', { pen: 'any', dur: () => 2.2, run(c) {
+  const P = c.P, t = c.t, s = t < 0.11 ? ease.out2(t / 0.11) : Math.max(0, 1 - (t - 0.11) / 1.4);
+  P.shL.y += 0.11 * s; P.shR.y += 0.10 * s; P.lean.x -= 0.04 * s;
+  P.gaze.copy(c.env.camPos()); P.headFollow = 0.96; P.fixate = 'lock'; P.blink = false; P.eyesWide = true;
+} });
+
+def('twisted_perfunctory_demo', { pen: 'any', dur: () => 2.6, run(c) {
+  const P = c.P, t = c.t, k = c.env4(0, 0.4, 2.1, 2.6, ease.io, ease.io);
+  const w = Math.sin(t * 5.2) * 0.035 * k;
+  blendHand(P.L, k * 0.52, new V3(-0.18 + w, 1.18, 0.28), new V3(0, 0.85, 0.52), new V3(0, 0, 1), 'wave', 'palm', new V3(0.5, -0.8, -0.2));
+  P.expr.happy = 0.28 * k; P.gaze.copy(c.env.camPos()); P.headFollow = 0.95; P.fixate = 'lock'; P.blink = false; P.still = 0.85;
+} });
+
+def('stance_contract_stillness', { pen: 'any', dur: (r, o) => (o.ms ? o.ms / 1000 : 3.8), run(c) {
+  const P = c.P;
+  P.still = 1; P.breath = 0; P.noise = 0; P.blink = false; P.eyesWide = true; P.fixate = 'lock';
+  P.gaze.copy(c.env.camPos()); P.headFollow = 1; c.perf.writePause = true;
+} });
+
+def('stance_alien_curiosity_tilt', { pen: 'any', dur: () => 3.2, run(c) {
+  const P = c.P, k = c.env4(0, 0.75, 2.5, 3.2, ease.io, ease.io);
+  P.head.z += 0.38 * k; P.gaze.copy(c.env.camPos()); P.headFollow = 0.96;
+  P.blink = false; P.fixate = 'lock'; P.still = 0.8 * k;
+} });
+
+def('stance_shell_rejection_glitch', { pen: 'any', dur: () => 1.8, run(c) {
+  const P = c.P, t = c.t;
+  if (t < 0.22) {
+    const s = (Math.floor(t * 30) % 2 === 0) ? 1 : -1;
+    P.head.z += 0.16 * s; P.shL.y += 0.07 * Math.abs(s); P.shR.y += 0.04;
+    P.L.grip = 'splay'; P.R.grip = 'splay'; P.hl.head = 0.01; P.hl.body = 0.01;
+  }
+  P.gaze.copy(c.env.camPos()); P.headFollow = 0.95; P.blink = false; P.fixate = 'lock';
+} });
+
+def('curtain_glance_double_take', { pen: 'any', dur: () => 3.2, run(c) {
+  const P = c.P, t = c.t, back = new V3(-0.72, 1.46, -1.18);
+  const k1 = c.env4(0, 0.28, 0.85, 1.15, ease.out2, ease.io);
+  const k2 = c.env4(1.32, 1.54, 2.35, 2.85, ease.out2, ease.io);
+  const k = Math.max(k1 * 0.65, k2);
+  P.gaze.lerpVectors(c.env.camPos(), back, k);
+  P.lean.y -= 0.26 * k; P.headFollow = 0.94;
+  if (t > 2.45) { P.fixate = 'lock'; P.blink = false; }
+} });
+
+def('pen_hover_phantom_trace', { pen: 'need', dur: () => 3.6, run(c) {
+  const P = c.P, t = c.t, W = c.W;
+  const ang = t * TAU * 0.85;
+  const p = W.toWorld({ s: W.cur.s + Math.cos(ang) * 0.018, t: W.cur.t + Math.sin(ang) * 0.014, h: 0.0045 });
+  handPen(P.R, p); P.R.hl = 0.03; c.perf.writePause = true; c.perf.penMuted = true;
+  P.expr.happy = 0.26; P.gaze.copy(c.env.camPos()); P.headFollow = 0.96; P.blink = false; P.fixate = 'lock';
+} });
+
+def('asymmetric_eye_lag_stare', { pen: 'any', dur: () => 3.0, run(c) {
+  const P = c.P, t = c.t;
+  const sweep = Math.sin(t * 2.4) * 0.32;
+  P.gaze.set(sweep, 1.44, 1.45); P.headFollow = 0.52;
+  P.blink = false; P.fixate = 'lock'; P.still = 0.82;
+} });
+
+def('lamp_flicker_frozen_listening', { pen: 'any', dur: () => 3.4, run(c) {
+  const P = c.P, t = c.t;
+  c.perf.writePause = true; P.still = 0.95; P.breath = 0.15; P.blink = false;
+  if (t < 2.0) {
+    P.head.y += 0.18 * ease.io(Math.min(1, t / 0.45));
+    P.gaze.set(0.85, 1.42, 0.25); P.headFollow = 0.78;
+  } else {
+    const k = ease.io(Math.min(1, (t - 2.0) / 0.35));
+    P.head.y += 0.18 * (1 - k * 0.35);
+    P.gaze.lerpVectors(new V3(0.85, 1.42, 0.25), c.env.camPos(), k);
+    P.headFollow = 0.35 + 0.55 * k; P.fixate = 'lock'; P.eyesWide = true;
+  }
+} });
+
+def('fourth_wall_lean_close_whisper', { pen: 'free', dur: () => 3.8, run(c) {
+  const P = c.P, t = c.t, k = c.env4(0, 0.85, 3.0, 3.8, ease.io, ease.io);
+  const top = c.env.cfg.desk.top;
+  P.hip.z += 0.18 * k; P.hip.y += 0.03 * k; P.lean.x += 0.34 * k; P.head.x -= 0.22 * k;
+  handFlat(P.L, new V3(-0.18, top + 0.016, 0.56), 'L');
+  handFlat(P.R, new V3(0.18, top + 0.016, 0.56), 'R');
+  P.gaze.copy(c.env.camPos()); P.headFollow = 0.98; P.blink = false; P.fixate = 'lock';
+  c.perf.mouthShape = 'aa'; c.perf.mouthW = (t > 0.9 && t < 2.9) ? (0.06 + 0.05 * Math.abs(Math.sin(t * 8.5))) : 0;
+} });
+
+def('ib_crawl_lunge_snatch_blackout', { pen: 'free', dur: () => 2.4, run(c) {
+  const P = c.P, t = c.t, top = c.env.cfg.desk.top;
+  const k = ease.out2(clamp(t / 0.55, 0, 1));
+  P.hip.set(0, 0.08 * k, 0.24 * k); P.lean.set(0.52 * k, 0, 0); P.head.set(-0.34 * k, 0, 0);
+  blendHand(P.R, k, new V3(0.05, top + 0.14, 0.72), new V3(0, -0.35, 0.93), new V3(-0.3, -0.9, -0.2), 'hook', 'palm', new V3(-0.4, -0.8, -0.2));
+  handFlat(P.L, new V3(-0.20, top + 0.02, 0.56), 'L');
+  P.gaze.copy(c.env.camPos()); P.headFollow = 1; P.blink = false; P.eyesWide = true; P.fixate = 'lock';
+} });
+
+def('horror_wraith_stalk', { pen: 'free', dur: () => 4.6, run(c) {
+  const P = c.P, t = c.t;
+  const qT = Math.floor(t * 12) / 12;
+  const lurch = Math.sin(qT * 3.2) * 0.06;
+  const sp = (t > 2.2 && t < 3.4) ? Math.sin(t * 58) * 0.025 : 0;
+  P.hip.set(lurch, 0.12 * ease.io(clamp(t / 1.2, 0, 1)), -0.02 + clamp((t - 3.4) / 1.0, 0, 1) * 0.24);
+  P.lean.set(0.28 + sp, lurch * 0.8, -0.14 + sp * 1.5);
+  P.head.set(-0.18, sp * 1.4, 0.24 + sp);
+  P.gaze.copy(c.env.camPos()); P.headFollow = 0.98; P.blink = false; P.eyesWide = true; P.fixate = 'lock';
+  blendHand(P.R, 0.85, new V3(-0.16, 1.18, 0.52), new V3(-0.1, -0.2, 0.97), new V3(-0.2, -0.95, -0.2), 'splay', 'palm', new V3(-0.4, -0.8, -0.2));
+} });
+
+def('mogents_choreo', { pen: 'free', dur: (r, o) => Math.max(1.8, Math.min(8.5, Number(o.durSec) || 3.4)), run(c) {
+  const P = c.P, t = c.t, d = c.dur;
+  const bds = Array.isArray(c.opts.breakdowns) && c.opts.breakdowns.length
+    ? c.opts.breakdowns
+    : [
+        { duration: d * 0.5, channels: { lower_body: 'bounce_groove', torso_core: 'upright_groove', arm_left: 'twirl_roll', arm_right: 'peace_v', head_gaze: 'joy_groove_nod' } },
+        { duration: d * 0.5, channels: { lower_body: 'hip_sway_8', torso_core: 'body_wave_s', arm_left: 'akimbo', arm_right: 'point_camera', head_gaze: 'spot_camera' } },
+      ];
+  const anomaly = Boolean(c.opts.anomaly);
+  const amp = anomaly ? 0.52 : 1.0;
+  const env = c.env4(0, 0.28, Math.max(0.4, d - 0.32), d, ease.io, ease.io);
+
+  let acc = 0, cur = bds[bds.length - 1], localT = 0;
+  const totRaw = bds.reduce((s, b) => s + (Number(b.duration) || 1.0), 0) || 1;
+  const scaleT = d / totRaw;
+  for (const b of bds) {
+    const segD = (Number(b.duration) || 1.0) * scaleT;
+    if (t <= acc + segD) { cur = b; localT = t - acc; break; }
+    acc += segD;
+  }
+  const ch = cur.channels || {};
+  const mv = (v) => (v && typeof v === 'object' ? (v.move || '') : String(v || ''));
+  const lo = mv(ch.lower_body), to = mv(ch.torso_core), al = mv(ch.arm_left), ar = mv(ch.arm_right), hg = mv(ch.head_gaze);
+  const beat = t * TAU * 2.1;
+
+  // Seated / standing-above-desk groove without clipping desk front (z <= 0.12)
+  const standLift = c.opts.leaveChair ? 0.13 * env : 0.03 * env;
+  const swayX = /sway|floss|carlton|horse|diamond|baboon/.test(lo) ? Math.sin(beat * 0.5) * 0.055 * amp : Math.sin(beat * 0.5) * 0.022 * amp;
+  const bounceY = /tpose|rigid/.test(lo) ? 0 : Math.abs(Math.sin(beat)) * 0.028 * amp;
+  P.hip.set(swayX * env, standLift + bounceY * env, c.opts.leaveChair ? -0.03 * env : 0.01 * env);
+
+  const waveX = /wave|belly|laugh_wheeze|crouch/.test(to) ? (0.12 + Math.sin(beat) * 0.09) : (/throw_back|arch/.test(to) ? -0.10 : 0.06);
+  const twistY = /twist|waack|qinwang|floss/.test(to) ? Math.sin(beat * 0.5) * 0.24 : swayX * 1.8;
+  P.lean.set(waveX * amp * env, twistY * amp * env, -swayX * 0.9 * env);
+
+  const armPose = (side, moveName) => {
+    const sgn = side === 'L' ? 1 : -1;
+    const H = side === 'L' ? P.L : P.R;
+    let px = 0.20 * sgn, py = 1.24, pz = 0.28, grip = 'relaxed';
+    if (/tpose_horizontal/.test(moveName)) { px = 0.48 * sgn; py = 1.27; pz = 0.06; grip = 'flat'; }
+    else if (/sky|high|crown|jubilation|xianren|lasso|overhead|windmill/.test(moveName)) {
+      px = (0.18 + Math.sin(beat) * 0.06) * sgn; py = 1.48 + Math.cos(beat) * 0.05 * amp; pz = 0.20;
+      grip = /point|xianren|one_finger/.test(moveName) ? 'point' : 'wave';
+    } else if (/scratch|baboon|shy_head|take_l|salute|brow_guard|goggles|wipe_tears/.test(moveName)) {
+      px = 0.11 * sgn; py = 1.43 + Math.sin(beat * 1.8) * 0.035 * amp; pz = 0.22;
+      grip = /point|take_l/.test(moveName) ? 'point' : 'hook';
+    } else if (/peace|heart|clap|frame|speedbag|cross_arms|pillow/.test(moveName)) {
+      px = 0.09 * sgn; py = 1.26 + Math.sin(beat) * 0.03 * amp; pz = 0.33;
+      grip = /peace/.test(moveName) ? 'peace' : 'wave';
+    } else if (/point|punch|flick|whip|swing|floss|rainbow/.test(moveName)) {
+      px = (0.24 + Math.sin(beat) * 0.11 * amp) * sgn; py = 1.25 + Math.cos(beat) * 0.05 * amp; pz = 0.36;
+      grip = /point|mock/.test(moveName) ? 'point' : 'fist';
+    } else if (/akimbo|belly_hold|waist/.test(moveName)) {
+      px = 0.19 * sgn; py = 1.11; pz = 0.16; grip = 'hook';
+    } else {
+      px = (0.20 + Math.sin(beat) * 0.05 * amp) * sgn; py = 1.22 + Math.abs(Math.cos(beat)) * 0.05 * amp; pz = 0.28;
+      grip = 'wave';
+    }
+    blendHand(
+      H, env,
+      new V3(px, py, pz),
+      new V3(0.15 * sgn, 0.55, 0.82).normalize(),
+      new V3(-0.35 * sgn, -0.25, 0.90).normalize(),
+      grip, 'palm',
+      new V3(0.45 * sgn, -0.78, -0.24),
+    );
+    H.hl = 0.055;
+  };
+  armPose('L', al);
+  armPose('R', ar);
+
+  if (/neck_slide/.test(hg)) P.head.z += Math.sin(beat) * 0.16 * amp * env;
+  else if (/nod|groove|laugh/.test(hg)) P.head.x += Math.sin(beat) * 0.08 * amp * env;
+  else if (/tilt|swan/.test(hg)) P.head.z += 0.14 * env;
+
+  if (anomaly || /deadpan|sarcastic/.test(hg)) {
+    P.expr.happy = anomaly ? 0.26 * env : 0;
+    P.blink = false; P.fixate = 'lock';
+  } else if (/grin|joy|smug|laugh/.test(hg)) {
+    P.expr.happy = 0.30 * env;
+  }
+  P.gaze.copy(/side_screen/.test(hg) ? c.env.points.monitor : c.env.camPos());
+  P.headFollow = 0.88;
 } });
 
 class Brain {

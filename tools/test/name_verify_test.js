@@ -1,6 +1,7 @@
 const fs = require('fs');
-const N = require('/mnt/f/monika/v5/site/js/nickname.js');
-const C = N.compile(JSON.parse(fs.readFileSync('/mnt/f/monika/v5/site/data/name-rules.json', 'utf8')));
+const path = require('path');
+const N = require(path.join(__dirname, '../../v5/site/js/nickname.js'));
+const C = N.compile(JSON.parse(fs.readFileSync(path.join(__dirname, '../../v5/site/data/name-rules.json'), 'utf8')));
 const fake = reply => async () => ({ json: async () => reply });
 const slow = async (u, o) => new Promise((res, rej) => o.signal.addEventListener('abort', () => rej(new Error('abort'))));
 (async () => {
@@ -9,11 +10,14 @@ const slow = async (u, o) => new Promise((res, rej) => o.signal.addEventListener
   const c = await N.verify(C, '沙碧', { fetch: fake({ verdict: 'reject', category: 'profanity', confidence: 0.5 }) });
   const d = await N.verify(C, '林小鹿', { fetch: slow, timeoutMs: 300 });
   const e = await N.verify(C, 'asdf', { fetch: () => { throw new Error('should not call'); } });
+  const f = await N.verify(C, '寞寞', { fetch: () => { throw new Error('should not call'); } });
+  const g = await N.verify(C, '雾雾', { fetch: () => { throw new Error('should not call'); } });
   console.log('model rejects homophone :', a.ok, a.category, a.why);
   console.log('model ok + reading      :', b.ok, b.reading, b.looksReal);
   console.log('low confidence -> pass  :', c.ok);
   console.log('timeout -> pass         :', d.ok);
   console.log('local reject, no call   :', e.ok, e.category);
-  const pass = !a.ok && a.category === 'celebrity' && b.ok && b.reading && c.ok && d.ok && !e.ok;
+  console.log('host reject (寞寞/雾雾)  :', f.ok, f.category, g.ok, g.category);
+  const pass = !a.ok && a.category === 'celebrity' && b.ok && b.reading && c.ok && d.ok && !e.ok && !f.ok && f.category === 'host' && !g.ok && g.category === 'host';
   console.log(pass ? 'verify: all pass' : 'verify: FAIL'); process.exit(pass ? 0 : 1);
 })();

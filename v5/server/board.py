@@ -34,7 +34,7 @@ ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890', 'abcdefghijklmnopqrs
         'qazwsxedcrfvtgbyhnujmikolp', '1qaz2wsx3edc4rfv5tgb', '147258369', '159357', '0987654321']
 ROWS_ALL = ROWS + [r[::-1] for r in ROWS]
 INTERJ = re.compile(r'^[哈嘿呵嘻啊嗯哦呀噢额呃嘤]+$')
-CAST_EXTRA = ('雾雾', 'wuwu', '小满', '夜航', '27', '芝士焗饭', '小林', '在吗', '主播', '房管', '管理员', '系统', '官方')
+CAST_EXTRA = ('寞寞', 'momo', '雾雾', 'wuwu', '小满', '夜航', '27', '芝士焗饭', '小林', '在吗', '主播', '房管', '管理员', '系统', '官方')
 URLISH = re.compile(r'(https?:|www\.|\.(com|cn|net|org|top|xyz|io|me|cc|vip|club|site|link)\b|[a-z0-9._%+-]+@[a-z0-9.-]+|<|>|qq群|vx|v信|微信|wechat|加我|私聊|tg@)', re.I)
 
 
@@ -66,7 +66,7 @@ def _compile():
     C['placeholder'] = ([], {norm(x) for x in L.get('placeholder', {}).get('exact', [])})
     cast = rules.get('cast', {})
     C['cast'] = {norm(x) for g in ('host', 'viewers', 'zaima') for x in cast.get(g, [])} | {norm(x) for x in CAST_EXTRA}
-    C['cast_in'] = [n for n in (norm(x) for x in list(cast.get('host', [])) + list(cast.get('zaima', [])) + ['雾雾', '在吗']) if len(n) >= 2]
+    C['cast_in'] = [n for n in (norm(x) for x in list(cast.get('host', [])) + list(cast.get('zaima', [])) + ['寞寞', '雾雾', '在吗']) if len(n) >= 2]
     prof = _load('profanity.json', {})
     C['prof'] = [w.lower() for g in prof.get('groups', []) if g.get('category') != 'mild' for w in g.get('words', []) if len(w) >= 2]
     C['prof_not'] = list(prof.get('not', []))
@@ -242,9 +242,11 @@ def progress(req):
     p['m'] = round(p.get('m', 0) + max(0.0, min(req.watch_add, cap)), 2)
     p['r'] = now
     p['s'] = max(p.get('s', 0), req.stage)
-    if req.ending == 'C' and _c_ok(req.pid):
+    if req.ending == 'OMEGA':
+        p['e'] = 'OMEGA'
+    elif req.ending == 'C' and _c_ok(req.pid) and p.get('e') != 'OMEGA':
         p['e'] = 'C'                              # 结局 C（隐藏）：后端判过的那一局才算；最稀有，认了就不变
-    elif req.ending in ('A', 'B') and p.get('e') not in ('B', 'C'):
+    elif req.ending in ('A', 'B') and p.get('e') not in ('B', 'C', 'OMEGA'):
         p['e'] = req.ending                       # B is the rarer one; once reached it stays
     if req.cocoa_add:
         p['c'] = min(p.get('c', 0) + req.cocoa_add, int(p['m'] / 2) + 3)
