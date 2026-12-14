@@ -358,15 +358,13 @@ The earlier v1 review also flagged:
 - **Regulars acting as tutorial NPCs.** Four or five welcomes inside 6 seconds, 小满 greeting twice, 芝士焗饭 pushing the question box three times, and 「回放里有个跟你同名的w」 before the player had opened any replay. That announces the plot. At most one or two welcomes, and at most one gentle nudge per feature, late, without the reveal.
 - **Novel punctuation in danmaku.** 「她是不是——」: nobody types an em dash in chat. Also 「*满」 for a typo fix is an English convention; Chinese chatters resend the word or let it go.
 - **The same person, different punctuation.** 芝士焗饭 used full-width commas in one file and half-width in another, and six of his VOD comments opened with the same 「考古,」. Pick one style per person and vary repeated openers.
-- **Commas in chat lines (user, 2026-12-08: 「新加的很多话里面用了太多逗号，正常中文不会这种表达，尤其是口语化的」).**
+- **Over-comma'd prose chains in chat lines (user, 2026-12-08: 「新加的很多话里面用了太多逗号，正常中文不会这种表达，尤其是口语化的」; refined 2026-12-13, see §14).**
   - Flagged lines: 「17题，换元换完上下限老忘了改，算了三遍三遍都不一样」, 「回来了，在楼道里站了一会儿，雨好大」, 「我出门了，楼道的灯又坏了」.
-  - People in a 直播间 don't type 「，」 between clauses. Use one of these instead:
-    - run the clauses on, which is how people type: 「回来了雨好大」「17题换元总忘了改上下限」;
-    - send two messages (an array of lines, where the format allows);
-    - rephrase it as one clause, or drop the weaker clause;
-    - use the person's own pause mark: 芝士焗饭's 「...」, era-B ～.
-  - Don't fix it with a space. A space between clauses is the era-C tic (days 656–868, the 阿柚 clue in v5-bible.md). In her current lines, or from the regulars, it points at the wrong era and breaks the clue. Spaces are fine only in era-C VOD text, and in math such as 「f(x) 在 [0,+∞) 上连续」.
-  - No 「，」 in danmaku, her chat lines, regulars' lines, VOD comments or replay chat.
+  - People in a livestream chat don't string three or four clauses together with commas like written essays. Prefer:
+    - one natural continuous spoken breath: 「刚在楼道站了一会儿」「我不跳这个」;
+    - two separate short messages (an array of lines, where the format allows);
+    - a single normal Chinese comma 「，」 when one sentence genuinely needs an internal pause (「我这边也在下，窗户没关严」), or the person's own pause mark (芝士焗饭's 「...」, era-B ～).
+  - Never fix commas by turning them into ASCII spaces (「题卡着呢 不跳」「行 就比划两下」「太空步 我试试」 break Chinese grammar and collide with 阿柚's Day-655 Era-C space tic). Spaces between clauses belong only in Era-C VOD text, and in math expressions such as 「f(x) 在 [0,+∞) 上连续」.
   - No 「。」 at the end of ordinary chat lines. 27's lone 「。」 is a character tic, not punctuation.
   - Longer lines are still fine (the "always short" complaint still stands), but they get their length from content, not from comma-chained clauses.
 - **Words with a commercial or sexual second meaning in her mouth (user play log, 2026-12-08).** She greeted a returning viewer with 「来过？那算熟客了」 and the player answered 「你是妓女吗? 我就是熟客?」; then she said nothing. Never 熟客, 客人, 老板, 接客, 服务, 包夜, 上钟 from her; a returning viewer is 「老观众了」「你又来啦」. Her replies with these words are blocked in code (llm.HER_DOUBLE). An insult or harassment line must never get silence either: the reply call returns an insult verdict and the page runs the offence ladder.
@@ -444,3 +442,17 @@ The earlier v1 review also flagged:
 - **Something the player didn't do was put under his name.** 「{名字} 送出热可可×1」 appeared without the player doing anything. Nothing is ever attributed to the player that he didn't do. The S4 phantom gift now comes from the 在吗 account.
 - **One name signed every crowd line,** and two crowd lines were only one character apart (「二十秒还没动」/「二十秒还不动」). When few real names exist, generated nicknames are mixed in, and the same name never signs two lines in a row. Lines one edit apart count as duplicates.
 - **Voice with nothing to see.** 「阿青 是你呀」 was voice only. A voiced line still needs a visual: as she says it, 「是你」 is pencilled on the paper.
+
+## 14. Chinese spoken grammar and anti-prop-clinging / 去着相 (user, 2026-12-13, v5/v6)
+
+- **Swapping commas for spaces does not make spoken Chinese** (user screenshot, 2026-12-13: 「这些其实把逗号换成了空格, 仍然不符合中文文法」 — flagged 「数一先啃真题 别贪多」「题卡着呢 不跳」「行 就比划两下」「太空步 我试试」).
+  - Mechanically replacing `，` with an ASCII space leaves the stiff written two-clause AI skeleton (`[复述词头/铺垫] + [结论/说教]`) intact while breaking modern Chinese grammar and colliding with 阿柚's Day-655 Era-C historical space clue.
+  - Real Chinese chat works in three grammatical ways:
+    1. **One continuous spoken breath** for 85%+ of turns (`我不跳这个`, `那我起来随便比划两下啊`, `我起来试试看滑得像不像`, `数一真题确实磨人`);
+    2. **Two separate short bubbles** (`replies: ["他考上研之后就没来过了", "号还一直挂在列表里"]`) when two distinct thoughts are sent;
+    3. **One normal Chinese comma `，`** inside a single sentence when Chinese grammar genuinely requires a pause (`我这边也在下，窗户没关严`, `早八不用去了，留下来陪我`), with trailing period `。` omitted (except 27's lone `。`).
+  - Never echo the viewer's noun before answering (`太空步，我试试` / `科目三，行吧`). Both backend (`clean_v6_line`, `ChineseSurfaceLinter`, `llm.chat_punct`) and frontend (`chat.chatty`, `perks.tidy`) preserve grammatical `，` and repair stray mid-Chinese spaces instead of turning commas into spaces.
+- **Prop-clinging (`着相`) and preachy study-coach AI flavor** (user, 2026-12-13: 「有些地方有些着相, 比如"题卡着呢", "换元", 很 AI 味」).
+  - Putting specific props (`第3套第17题`, `定积分换元`, `热可可`, `等外卖`) into default stage persona cards makes the model recite props on unrelated turns (`题卡着呢`) to prove its persona, and makes it lecture viewers like a study tutor (`数一先啃真题，别贪多`).
+  - **Information hiding (`按需注入去着相`)**: default stage cards omit specific math-problem keywords (`第17题`, `定积分`, `换元`) and forbid using homework as an excuse when refusing commands (`跳个极乐净土` → `我不跳这个`; `加个微信呗` → `不加私人的`). Problem-17 details are injected on demand **only** when the player explicitly asks what problem she is working on.
+  - **Peer-level equality (`同辈平视`)**: she is an ordinary peer quietly studying late at night, never a tutor or study-guide blogger. Preachy advice (`先啃真题`, `别贪多`, `打牢基础`, `慢慢拆开算`) is forbidden in prompts and blocked in code.

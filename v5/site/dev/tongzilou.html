@@ -4563,19 +4563,19 @@
           .join('\n');
         const linLines = tel.fiveLayerLineage.map((l) => '  ' + l).join('\n');
 
-        badgeEl.textContent = `明亮空间 · 本局真实运行记录核验通过 (SEED ${tel.seed})`;
-        titleEl.textContent = `结局 ${APEX_GLYPH} · 《光荣的进化》`;
+        badgeEl.textContent = `明亮空间 · 本局真实记录核验通过（种子 ${tel.seed}）`;
+        titleEl.textContent = `${APEX_GLYPH} · 《光荣的进化》`;
         descEl.textContent =
-          `【四条客观硬门槛核验】\n` +
-          `  1. 零真门求助 (qbox_solution_not_asked = ${tel.gates.qbox_solution_not_asked})\n` +
-          `  2. 零活人掩护 (exited_actors = [] · 落地直面追逐)\n` +
-          `  3. 一楼一次秒开 (door_1f_first_try = ${tel.gates.door_1f_first_try} · 第 ${tel.keypadAttempts} 次输入直开 · 未碰信报箱钥匙)\n` +
-          `  4. 零误入非真门 (non_true_rooms_entered = ${tel.gates.non_true_rooms_entered} · 抗 2F+ 反看破感官污染)\n\n` +
-          `【本局双系统确定性映射】\n` +
-          `  · 亲密度榜名次 → 1F 门禁密码 : #${rk.day0_host}(第0天原主播) → #${rk.day412_orange}(第412天橘子汽水) → #${rk.day655_ayou}(第655天阿柚) → #${rk.day868_xiaolin}(第868天小林) ⟹ ${tel.pin}\n` +
-          `  · 第 0 天试播总时长 → 真门门牌 : ${tel.day0Duration} ⟹ ${tel.trueRoomCode} 室\n\n` +
-          `【所有观众 1-to-1 投影状态切片】\n${sliceLines}\n\n` +
-          `【5 层信息归属谱系】\n${linLines}`;
+          `【四项纯粹通关核验】\n` +
+          `  1. 提问箱未索取房号线索：已核验通过\n` +
+          `  2. 零常驻观众断网替死：独自直面走廊追逐\n` +
+          `  3. 一楼铁门一次解锁：第 ${tel.keypadAttempts} 次输入直开，未动用信报箱铜钥匙\n` +
+          `  4. 零误闯假门与安全屋：顶住二楼以上反向听觉干扰，直推真门\n\n` +
+          `【本局密码与房号对照】\n` +
+          `  · 亲密度榜名次 → 一楼门禁密码：#${rk.day0_host}（第0天原主播）→ #${rk.day412_orange}（第412天橘子汽水）→ #${rk.day655_ayou}（第655天阿柚）→ #${rk.day868_xiaolin}（第868天小林）⟹ ${tel.pin}\n` +
+          `  · 第0天试播总时长 → 真门门牌：${tel.day0Duration} ⟹ ${tel.trueRoomCode} 室\n\n` +
+          `【各观众当晚画面与结局】\n${sliceLines}\n\n` +
+          `【五层因果记录】\n${linLines}`;
         if (constBtn && constWrap && constFrame) {
           const effSid = (runConfig && runConfig.sid) || 'bright_standalone_' + String(tel.seed);
           const ensureReadyP = (runConfig && runConfig.sid)
@@ -4882,7 +4882,7 @@
         audio.playKeypadTick(false);
         updateKpScreen();
       } else if (k === 'OK') {
-        submitKeypadCode(kpInput);
+        if (kpInput.length === 4) submitKeypadCode(kpInput);
       } else if (kpInput.length < 4) {
         kpInput += k;
         audio.playKeypadTick(false);
@@ -5054,11 +5054,45 @@
     }
     document.getElementById('btn-audio-toggle').addEventListener('click', toggleAudio);
 
+    const isDevInspectorAllowed = new URLSearchParams(window.location.search).has('dev');
+    if (!isDevInspectorAllowed) {
+      const inspBtn = document.getElementById('btn-inspector-toggle');
+      if (inspBtn) inspBtn.style.display = 'none';
+    }
+    let safe314HudBtn = document.getElementById('btn-safe314-next-dance');
+    if (!safe314HudBtn) {
+      safe314HudBtn = document.createElement('button');
+      safe314HudBtn.id = 'btn-safe314-next-dance';
+      safe314HudBtn.type = 'button';
+      safe314HudBtn.textContent = '[R] 切下一支舞';
+      Object.assign(safe314HudBtn.style, {
+        position: 'fixed', right: '20px', bottom: '22px', zIndex: '45',
+        display: 'none', padding: '8px 14px', borderRadius: '6px',
+        background: 'rgba(24,20,18,0.86)', color: '#f5e6c8',
+        border: '1px solid rgba(235,196,120,0.55)', fontSize: '13px', cursor: 'pointer',
+      });
+      safe314HudBtn.addEventListener('click', function () {
+        if (safe314System) {
+          const cur = safe314System.getSummary();
+          const nxt = safe314System.setCarouselIndex((cur.carouselIndex + 1) % cur.carouselTotal, 0);
+          safe314HudBtn.textContent = `[R] 切下一支舞 · ${nxt.danceTitle}`;
+        }
+      });
+      document.body.appendChild(safe314HudBtn);
+    }
+
     window.addEventListener('keydown', function (e) {
       audio.init();
       if (e.code === 'Tab') {
+        if (!isDevInspectorAllowed) return;
         e.preventDefault();
         document.getElementById('inspector-drawer').classList.toggle('open');
+        return;
+      }
+      if (e.code === 'KeyR' && !e.repeat && state.zone === 'easter_0314' && safe314System) {
+        const cur = safe314System.getSummary();
+        const nxt = safe314System.setCarouselIndex((cur.carouselIndex + 1) % cur.carouselTotal, 0);
+        if (safe314HudBtn) safe314HudBtn.textContent = `[R] 切下一支舞 · ${nxt.danceTitle}`;
         return;
       }
       if (e.code === 'KeyM' && !e.repeat) {
@@ -5547,6 +5581,10 @@
       // Update `0314` Luxury Safe Room (3D Momo mechanical dance carousel, stage lights & crossfaded multi-genre tracks)
       if (safe314System) {
         safe314System.updateSafeRoom314(dt, nowSec, state, computeStereoPanTo);
+        if (safe314HudBtn) {
+          const showBtn = state.zone === 'easter_0314' && !state.modalOpen;
+          safe314HudBtn.style.display = showBtn ? 'block' : 'none';
+        }
       }
 
       // Update Plan A Bright Architectural Evolution Space & Crystalline Wraith Shatter Motes

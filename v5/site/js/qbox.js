@@ -355,42 +355,48 @@
   }
   const SENDOFF_RX = () => Dr().SENDOFF || /(请回|你可以走了|送你走|送走你|你走吧|寞寞再见|雾雾再见|笔仙请回|请你走|离开吧)/;
   const PIN_QUERY_RX = /(一楼|1楼|1F|楼下|大门|铁门|防盗门|门禁|密码锁|四位).*(密码|几号|多少|怎么开|是什么)|(密码).*(多少|几|是什么|一楼|1楼|1F|楼下|铁门|大门|防盗门)/i;
-  const ROOM_SOLUTION_RX = /(真门|哪一间|哪个房间|哪间房|几零几|几楼几号|藏在哪间|第0天.*房间|三楼|四楼|五楼|六楼|3楼|4楼|5楼|6楼).*(哪间|几号|门牌|房间|能走|出口|真门)|(门牌号|房间号|生路|正确的门).*(多少|哪)/i;
+  const INNOCENT_ROOM_CURIOSITY_RX = /(亮灯的房间是什么|晚上有人住吗|房间大不大|宿管|多少钱|隔音)/i;
+  const ROOM_SOLUTION_RX = /(真门|生路|正确的门|哪扇门能走|(你|主播|寞寞|原主播).{0,6}住.{0,6}(哪一?间|几零几|几楼|几号|房号|门牌)|第0天.{0,6}(几零几|哪间|门牌|房号)|(门牌号|房间号|几零几|几楼几号).{0,6}(真|安全|能走|出口|你.{0,4}住|主播))/i;
   const OUT_OF_FRAME_RX = /(报警|警察|110|医院|新闻|热搜|股票|国家|政府|现实世界|外面的世界|大模型|提示词|prompt|deepseek|chatgpt|claude|源代码|服务器)/i;
 
   function classifyBoundaryOrClue(q) {
     const t = String(q || '').trim();
     if (!t) return null;
-    // #20: QBox STRICTLY NEVER leaks the 1F door PIN!
+    const s = st();
+    const rs = WW.runState?.get?.() || {};
+    // #20: 1F PIN on Bixian board — never leaks unless returning from underworld retreat
     if (PIN_QUERY_RX.test(t)) {
-      const early = stage() <= 2;
+      const visited = Boolean(s.visitedUnderworld || s.saw1fNotice || rs.saw1fInnerNotice);
+      if (visited && rs.doorPin) {
+        return {
+          type: 'pin_retreat',
+          motion: 'stare_silent',
+          boardAns: { kind: 'digits', text: String(rs.doorPin), why: 'pin_retreat' },
+        };
+      }
+      const isYn = /(是不是|对不对|吗|嘛)\s*[?？]*$/.test(t);
       return {
         type: 'pin_refuse',
-        motion: early ? 'qbox_casual_brush_off' : 'qbox_boundary_lean_bite',
-        line: early ? '外面的事我哪知道 写题呢' : '纸上没有的写不出来',
-        boardAns: { kind: 'no', text: '否', why: 'pin_refuse' },
+        motion: stage() <= 2 ? 'qbox_casual_brush_off' : 'qbox_boundary_lean_bite',
+        boardAns: isYn ? { kind: 'no', text: '否', why: 'pin_refuse' } : (shape('不用下楼') || { kind: 'no', text: '否', why: 'pin_refuse' }),
       };
     }
-    // #20: Asking QBox for 3-6F true-door room clues irreversibly taints qboxSolutionNotAsked = false for the session
-    if (ROOM_SOLUTION_RX.test(t)) {
-      const rs = WW.runState?.get?.();
+    // #20: Asking QBox explicitly for the true-door room number honors 'has to answer' on the board while tainting qboxSolutionNotAsked = false
+    if (!INNOCENT_ROOM_CURIOSITY_RX.test(t) && ROOM_SOLUTION_RX.test(t)) {
       WW.runState?.taint?.({ qboxSolutionNotAsked: false });
-      const roomDigits = rs?.trueRoom?.label || '411';
+      const roomDigits = String(rs?.trueRoom?.label || '411').replace(/^0+/, '') || '411';
       return {
         type: 'room_solution_taint',
         motion: 'stare_silent',
-        line: roomDigits,
-        boardAns: { kind: 'digits', text: String(roomDigits), why: 'room_clue' },
+        boardAns: { kind: 'digits', text: roomDigits, why: 'room_clue' },
       };
     }
-    // E17: Out-of-frame real-world / meta boundary questions
+    // E17: Out-of-frame real-world / meta boundary questions circle '在' on the board without typing in public chat
     if (OUT_OF_FRAME_RX.test(t)) {
-      const early = stage() <= 2;
       return {
         type: 'out_of_frame',
-        motion: early ? 'qbox_casual_brush_off' : 'qbox_boundary_lean_bite',
-        line: early ? '外面的事我哪知道 写题呢' : '外面的事不归我管',
-        boardAns: { kind: 'no', text: '否', why: 'out_of_frame' },
+        motion: stage() <= 2 ? 'qbox_casual_brush_off' : 'qbox_boundary_lean_bite',
+        boardAns: { kind: 'word', text: '在', why: 'out_of_frame' },
       };
     }
     return null;
@@ -402,32 +408,37 @@
     if (bc) {
       try { WW.stage?.play?.(bc.motion, { now: true, force: true }); } catch (e) { /* ignore */ }
       if (bc.type === 'room_solution_taint') {
-        try {
-          WW.mogents?.syncSessionState?.({ qbox_solution_not_asked: false });
-          WW.mogents?.executeNode?.('s2.qbox.ask_room_or_cipher_solution', t, { autoApply: false });
-        } catch (e) { /* ignore */ }
-      } else if (bc.type === 'pin_refuse') {
-        try { WW.mogents?.executeNode?.('s2.qbox.ask_1f_pin_zero_leak_bite', t, { autoApply: false }); } catch (e) { /* ignore */ }
+        try { WW.mogents?.syncSessionState?.({ qbox_solution_not_asked: false }); } catch (e) { /* ignore */ }
       }
-      try { WW.mogents?.qbox?.(t, { autoApply: false }); } catch (e) { /* ignore */ }
-      if (bc.type === 'pin_refuse' || bc.type === 'out_of_frame') {
-        setTimeout(() => { try { WW.chat?.herType?.(bc.line, { raw: true, force: true }); } catch (e) { /* ignore */ } }, 650);
-      }
+      try {
+        WW.mogents?.v6Step?.({ act: stage(), channel: 'qbox', text: t }, { autoApply: true });
+      } catch (e) { /* ignore */ }
       return bc.boardAns;
     }
-    if (/小林/.test(t)) return { kind: 'word', text: '在', why: 'xiaolin' };
-    if (/(你|寞寞|雾雾|主播|笔仙)?(在哪|在哪儿|在哪里|在什么地方)|\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
-    if (/几点|什么时间|现在时间|\bwhat time\b/i.test(t)) {
+    if (/^小林(在哪|在哪儿|还在吗|在不在)[?？。!！]*$/.test(t)) return { kind: 'word', text: '在', why: 'xiaolin' };
+    if (/^(你|寞寞|雾雾|主播)?(在哪|在哪儿|在哪里|在什么地方)[?？]*$|^\bwhere\b/i.test(t)) return { kind: 'out', why: 'where' };
+    if (/^(现在)?(几点|什么时间|现在时间)(了)?[?？]*$|\bwhat time\b/i.test(t)) {
       const d = new Date(); const s = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
       return { kind: 'digits', text: s, why: 'time' };
     }
-    if (/你是谁|你谁|你到底是谁|你是什么东西|\bwho are you\b/i.test(t)) return { kind: 'who', why: 'who' };
-    if (/^(你)?在(吗|么|嘛|不在)[?？。!！]*$|^你还在吗/.test(t)) return { kind: 'word', text: '在', why: 'zaima' };
+    if (/^(你是谁|你谁|你到底是谁|你是什么东西)[?？]*$|\bwho are you\b/i.test(t)) return { kind: 'who', why: 'who' };
+    if (/^(你)?在(吗|么|嘛|不在)[?？。!！]*$|^你还在吗[?？]*$/.test(t)) return { kind: 'word', text: '在', why: 'zaima' };
     return null;
   }
   async function fromBackend(q) {
     const s = st();
-    const mgP = WW.mogents?.qbox ? WW.mogents.qbox(q, { autoApply: true, timeoutMs: 8500 }).catch(() => null) : Promise.resolve(null);
+    if (WW.mogents && typeof WW.mogents.v6Step === 'function') {
+      const v6 = await WW.mogents.v6Step(
+        { act: s.stage || 2, channel: 'qbox', text: q, player_name: s.name || '' },
+        { autoApply: true, timeoutMs: 7500 },
+      ).catch(() => null);
+      if (v6 && v6.ok) {
+        const vLine = Array.isArray(v6.reply) && v6.reply[0] ? String(v6.reply[0]).trim() : '';
+        if (vLine) {
+          return shape(vLine) || { kind: 'word', text: '在' };
+        }
+      }
+    }
     try {
       const j = await WW.api?.turn?.('qbox', 'qbox_bixian', {
         name: s.name || '', reading: s.reading || '',
@@ -437,11 +448,7 @@
         state: Object.assign({}, Dr().liveState?.() || {}), last_openers: [],
       }, 11000);
       if (j && j.safety) { bus()?.emit('safety'); return { kind: 'none' }; }
-      let line = j && j.ok && j.beat && Array.isArray(j.beat.reply) ? j.beat.reply.filter(Boolean)[0] : '';
-      if (!line) {
-        const mg = await mgP;
-        line = mg && mg.ok && mg.beat && Array.isArray(mg.beat.reply) ? mg.beat.reply.filter(Boolean)[0] : '';
-      }
+      const line = j && j.ok && j.beat && Array.isArray(j.beat.reply) ? j.beat.reply.filter(Boolean)[0] : '';
       return shape(line);
     } catch (e) { return null; }
   }
@@ -805,6 +812,7 @@
 
   WW.qbox = {
     boardOn: () => !!(cur && cur.board && cur.dlg.isConnected),
+    history: () => ((st().qbox && Array.isArray(st().qbox.board)) ? st().qbox.board.slice() : []),
     ask,
     inscribe,
     busy: () => !!(sess && !sess.dead),
