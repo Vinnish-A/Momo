@@ -232,8 +232,8 @@ export const FOLEY_FILES = {
   safe314_track_electro:         'safe314_track_electro.mp3',
   safe314_track_fortnite:        'safe314_track_fortnite.mp3',
   decoy_door_muffled_pound:      'decoy_door_muffled_pound.mp3',
-  apex_wraith_shatter:           ['o', 'm', 'e', 'g', 'a', '_wraith_shatter.mp3'].join(''),
-  apex_bright_room_tone:         ['o', 'm', 'e', 'g', 'a', '_bright_room_tone.mp3'].join('')
+  apex_wraith_shatter:           'apex_wraith_shatter.mp3',
+  apex_bright_room_tone:         'apex_bright_room_tone.mp3'
 };
 
 export class RealRecordedFoleyEngine {
@@ -673,6 +673,49 @@ export class RealRecordedFoleyEngine {
 // ============================================================================
 // 3. URL & `localStorage('momo_v5_run_state')` ACT 5 CONFIG + SCREAM SCHEDULER
 // ============================================================================
+export function normalizeDoorPinRanks(rawRanks, pinStr) {
+  const p = String(pinStr || '1379');
+  const r = (rawRanks && typeof rawRanks === 'object') ? rawRanks : {};
+  const d0 = Number(r.host0 ?? r.day0_host ?? p[0]) || 1;
+  const d1 = Number(r.juzi412 ?? r.day412_orange ?? p[1]) || 3;
+  const d2 = Number(r.ayou655 ?? r.day655_ayou ?? p[2]) || 7;
+  const d3 = Number(r.xiaolin868 ?? r.day868_xiaolin ?? p[3]) || 9;
+  return {
+    host0: d0,
+    juzi412: d1,
+    ayou655: d2,
+    xiaolin868: d3,
+    day0_host: d0,
+    day412_orange: d1,
+    day655_ayou: d2,
+    day868_xiaolin: d3
+  };
+}
+
+export function syncTongzilouBackend(sid, endpoint, payload = {}) {
+  const effSid = String(sid || '').trim();
+  if (!effSid || typeof fetch !== 'function') return Promise.resolve(null);
+  return fetch('../api/mogents/' + endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ sid: effSid }, payload))
+  }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+
+export function writeBackMainSiteEnding(endingCode, extra = {}) {
+  try {
+    const raw = localStorage.getItem('ww5:st');
+    const st = (raw && JSON.parse(raw)) || {};
+    st.ended = true;
+    st.endedAt = Date.now();
+    st.ending = endingCode;
+    st.endingC = (endingCode === 'C');
+    st.left = false;
+    Object.assign(st, extra);
+    localStorage.setItem('ww5:st', JSON.stringify(st));
+  } catch (_) {}
+}
+
 export function parseAct5RunConfig(defaultSeed = 20261213) {
   let lsObj = {};
   try {
@@ -680,8 +723,23 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     if (raw) lsObj = JSON.parse(raw) || {};
   } catch (_) {}
 
+  let sessTaints = {};
+  let savedSid = '';
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      savedSid = sessionStorage.getItem('ww5_sid') || '';
+      const rawSt = sessionStorage.getItem('momo_v5_session_taints');
+      if (rawSt) sessTaints = JSON.parse(rawSt) || {};
+    }
+  } catch (_) {}
+
   let params = new URLSearchParams('');
   try { params = new URLSearchParams(window.location.search || ''); } catch (_) {}
+
+  const sid = (params.get('sid') || savedSid || lsObj.sid || '').trim();
+  if (sid) {
+    try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('ww5_sid', sid); } catch (_) {}
+  }
 
   const seedParam = params.get('seed') || lsObj.seed;
   const seed = seedParam != null && String(seedParam).trim() !== ''
@@ -689,37 +747,29 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     : defaultSeed;
   const rng = mulberry32(seed ^ 0xA5C391);
 
-  // 1) PR #20 Dynamic `1–9` Intimacy Rank Keypad PIN (supports any 4-digit PIN of 4 unique digits `'1'..'9'`
-  //    from `?pin=`, `lsObj.doorPin`, `lsObj.door_pin`, `lsObj.pin`, `lsObj.keypadCode`, plus `'0468'` standalone fallback!)
+  // 1) PR #20 Dynamic `1–9` Intimacy Rank Keypad PIN (4 unique digits `'1'..'9'`, with legacy `'0468'` only when `?legacy_pin=1`)
   let pin = '';
   const rawPin = params.get('pin') || lsObj.doorPin || lsObj.door_pin || lsObj.pin || lsObj.keypadCode || '';
   if (/^[0-9]{4}$/.test(String(rawPin).trim())) {
     pin = String(rawPin).trim();
-  } else if (params.get('rank_pin') === '1') {
-    const pool19 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    for (let i = pool19.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      const tmp = pool19[i]; pool19[i] = pool19[j]; pool19[j] = tmp;
-    }
-    pin = pool19.slice(0, 4).join('');
-  } else {
+  } else if (params.get('legacy_pin') === '1') {
     const digits = ['0', '4', '6', '8'];
     for (let i = digits.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       const tmp = digits[i]; digits[i] = digits[j]; digits[j] = tmp;
     }
     pin = digits.join('');
+  } else {
+    const pool19 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    for (let i = pool19.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pool19[i]; pool19[i] = pool19[j]; pool19[j] = tmp;
+    }
+    pin = pool19.slice(0, 4).join('');
   }
 
   const rawRanks = lsObj.doorPinRanks || lsObj.door_pin_ranks || null;
-  const doorPinRanks = (rawRanks && typeof rawRanks === 'object')
-    ? rawRanks
-    : {
-        day0_host: Number(pin[0]),
-        day412_orange: Number(pin[1]),
-        day655_ayou: Number(pin[2]),
-        day868_xiaolin: Number(pin[3])
-      };
+  const doorPinRanks = normalizeDoorPinRanks(rawRanks, pin);
 
   // 2) Target `0F:RR` Room (`0303`..`0614`, excluding `0314`; supports `lsObj.trueRoom.code` object or string)
   const lsRoomVal = (lsObj.trueRoom && typeof lsObj.trueRoom === 'object')
@@ -732,7 +782,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     requestedRoom = (seed === defaultSeed && !params.has('seed')) ? '0411' : '';
   }
 
-  // 3) Exited Regulars (`0–4` names for Blind-Counting Scream Queue; supports `exitedActors` / `exited_actors`)
+  // 3) Exited Regulars (`0–4` names for Blind-Counting Scream Queue)
   let exited = null;
   if (params.has('exited')) {
     const exStr = params.get('exited').trim();
@@ -748,7 +798,6 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
   } else if (Array.isArray(lsObj.exited)) {
     exited = lsObj.exited.map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
   } else {
-    // Standalone default: 2 regulars exited to cover player (`27`, `小满`)
     exited = ['27', '小满'];
   }
 
@@ -760,27 +809,62 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
   }
   const intervals = shuffledQueue.map(() => Number((60.0 + rng() * 50.0).toFixed(2)));
 
-  // 4) PR #20 Objective Session Taint & Gate Flags
-  const qboxSolutionNotAsked = params.get('qbox_asked') === '1'
-    ? false
-    : (lsObj.qbox_solution_not_asked !== undefined
-        ? Boolean(lsObj.qbox_solution_not_asked)
-        : (lsObj.qboxSolutionNotAsked !== undefined ? Boolean(lsObj.qboxSolutionNotAsked) : true));
+  // 4) PR #20 Monotonic Objective Session Taints (immune to F5 reloads; only `?fresh=1` resets!)
+  const isFreshReset = params.get('fresh') === '1';
+  const lsTaints = (lsObj.taints && typeof lsObj.taints === 'object') ? lsObj.taints : {};
+  const qboxTaintedInStorage = !isFreshReset && (
+    lsObj.qbox_solution_not_asked === false ||
+    lsObj.qboxSolutionNotAsked === false ||
+    lsTaints.qboxSolutionNotAsked === false ||
+    sessTaints.qboxSolutionNotAsked === false
+  );
+  const qboxSolutionNotAsked = params.get('qbox_asked') === '1' ? false : !qboxTaintedInStorage;
 
-  const hasUrlRunOverride = params.has('pin') || params.has('room') || params.has('exited') || params.get('fresh') === '1';
   const sameSavedSeed = (lsObj.seed != null && (Number(lsObj.seed) >>> 0) === seed);
-  const inheritTaint = sameSavedSeed && !hasUrlRunOverride;
+  const inheritTaint = !isFreshReset && (sameSavedSeed || Object.keys(sessTaints).length > 0);
 
+  const savedNonTrue = Math.max(
+    Number(lsObj.non_true_rooms_entered || 0) || 0,
+    Number(lsTaints.nonTrueRoomsEntered || 0) || 0,
+    Number(sessTaints.nonTrueRoomsEntered || 0) || 0
+  );
   const initialNonTrueRoomsEntered = params.has('taint')
     ? (Number(params.get('taint')) || 0)
-    : (inheritTaint ? (Number(lsObj.non_true_rooms_entered || 0) || 0) : 0);
+    : (inheritTaint ? savedNonTrue : 0);
 
   const initialKeypadAttempts = inheritTaint ? (Number(lsObj.door_attempts || 0) || 0) : 0;
-  const initialDoor1fTainted = inheritTaint ? Boolean(lsObj.door_1f_tainted) : false;
-  const initialDoor1fFirstTry = inheritTaint ? Boolean(lsObj.door_1f_first_try) : false;
-  const initialSaw1fNotice = inheritTaint ? Boolean(lsObj.saw_1f_inner_notice) : false;
+  const initialDoor1fTainted = inheritTaint
+    ? Boolean(lsObj.door_1f_tainted || lsTaints.door1fFirstTry === false || sessTaints.door1fFirstTry === false)
+    : false;
+  const initialDoor1fFirstTry = inheritTaint && !initialDoor1fTainted
+    ? Boolean(lsObj.door_1f_first_try)
+    : false;
+  const initialSaw1fNotice = inheritTaint
+    ? Boolean(lsObj.saw_1f_inner_notice || lsTaints.saw1fInnerNotice || sessTaints.saw1fInnerNotice)
+    : false;
+
+  if (sid) {
+    syncTongzilouBackend(sid, 'session-state', {
+      seed,
+      door_pin: pin,
+      door_pin_ranks: {
+        host0: doorPinRanks.host0,
+        juzi412: doorPinRanks.juzi412,
+        ayou655: doorPinRanks.ayou655,
+        xiaolin868: doorPinRanks.xiaolin868
+      },
+      true_room: requestedRoom || '0411',
+      exited_actors: exited.slice(),
+      qbox_solution_not_asked: qboxSolutionNotAsked,
+      door_1f_first_try: !initialDoor1fTainted,
+      non_true_rooms_entered: initialNonTrueRoomsEntered,
+      saw_1f_inner_notice: initialSaw1fNotice,
+      reset_taints: isFreshReset
+    });
+  }
 
   return {
+    sid,
     seed,
     pin,
     doorPinRanks,
@@ -800,33 +884,70 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
 }
 
 export function persistAct5SessionTaint(runConfig, state) {
+  const normRanks = normalizeDoorPinRanks(runConfig ? runConfig.doorPinRanks : null, state.keypadCode);
+  if (runConfig) runConfig.doorPinRanks = normRanks;
+  const door1fClean = !state.door1fTainted;
+  const mergedTaints = {
+    qboxSolutionNotAsked: Boolean(state.qboxSolutionNotAsked),
+    door1fFirstTry: door1fClean,
+    nonTrueRoomsEntered: Number(state.nonTrueRoomsEntered || 0),
+    saw1fInnerNotice: Boolean(state.saw1fInnerNotice)
+  };
   const nextState = Object.assign({}, (runConfig && runConfig.rawStorage) || {}, {
+    sid: runConfig ? runConfig.sid : '',
     seed: state.seed,
     pin: state.keypadCode,
-    door_pin_ranks: runConfig ? runConfig.doorPinRanks : undefined,
+    doorPin: state.keypadCode,
+    doorPinRanks: normRanks,
+    door_pin_ranks: normRanks,
     qbox_solution_not_asked: Boolean(state.qboxSolutionNotAsked),
+    exitedActors: runConfig ? runConfig.initialExited : [],
     exited_actors: runConfig ? runConfig.initialExited : [],
     door_attempts: Number(state.keypadAttempts || 0),
     door_1f_tainted: Boolean(state.door1fTainted),
     door_1f_first_try: Boolean(state.door1fFirstTry),
     saw_1f_inner_notice: Boolean(state.saw1fInnerNotice),
     non_true_rooms_entered: Number(state.nonTrueRoomsEntered || 0),
-    reverse_sense_active: Boolean(state.reverseSenseActive)
+    reverse_sense_active: Boolean(state.reverseSenseActive),
+    taints: mergedTaints
   });
   if (runConfig) runConfig.rawStorage = nextState;
   try {
     localStorage.setItem('momo_v5_run_state', JSON.stringify(nextState));
   } catch (_) {}
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('momo_v5_session_taints', JSON.stringify(mergedTaints));
+    }
+  } catch (_) {}
+  if (runConfig && runConfig.sid) {
+    syncTongzilouBackend(runConfig.sid, 'session-state', {
+      seed: state.seed,
+      door_pin: state.keypadCode,
+      true_room: (state.trueTargetRoom && state.trueTargetRoom.code) || (runConfig && runConfig.requestedRoom) || '0411',
+      exited_actors: runConfig.initialExited || [],
+      qbox_solution_not_asked: Boolean(state.qboxSolutionNotAsked),
+      door_1f_first_try: door1fClean,
+      non_true_rooms_entered: Number(state.nonTrueRoomsEntered || 0),
+      saw_1f_inner_notice: Boolean(state.saw1fInnerNotice)
+    });
+  }
   return nextState;
 }
 
 export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
   const surviving = screamRuntime.queue.slice();
   const harvested = screamRuntime.harvested.slice();
+  const normRanks = normalizeDoorPinRanks(runConfig ? runConfig.doorPinRanks : null, runConfig ? runConfig.pin : '');
   const nextState = Object.assign({}, runConfig.rawStorage || {}, {
+    sid: runConfig.sid || '',
     seed: runConfig.seed,
     pin: runConfig.pin,
+    doorPin: runConfig.pin,
+    doorPinRanks: normRanks,
+    door_pin_ranks: normRanks,
     room: trueRoomCode,
+    exitedActors: runConfig.initialExited,
     exited_actors: runConfig.initialExited,
     surviving_actors: surviving,
     harvested_actors: harvested,
@@ -839,6 +960,7 @@ export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
   try {
     localStorage.setItem('momo_v5_run_state', JSON.stringify(nextState));
   } catch (_) {}
+  writeBackMainSiteEnding('C', { survivingActors: surviving, harvestedActors: harvested });
   return nextState;
 }
 

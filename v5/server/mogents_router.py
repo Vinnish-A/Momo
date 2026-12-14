@@ -204,6 +204,19 @@ def get_manager() -> MogentsSessionManager:
         return _manager
 
 
+
+def is_registered_action_request(text: str) -> bool:
+    """Returns True when player text matches one of the 155 registered Motions primitives or composable 5-channel action demands."""
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    from mogents.systems.action_requests import is_unmapped_action_demand, match_player_action_request
+    return bool(
+        match_player_action_request(raw, allow_generic_fallback=False) is not None
+        or is_unmapped_action_demand(raw)
+    )
+
+
 def forget(pid_or_sid: str) -> bool:
     """Clears in-memory Mogents session state when `/api/forget` or `/api/board/forget` runs."""
     removed_auth = False
@@ -348,10 +361,11 @@ async def mogents_sync_session_state(req: SessionStateSyncReq) -> dict[str, Any]
             if all(ch != "0" for ch in pin) and len(set(pin)) == 4:
                 rec["door_pin"] = pin
         if req.door_pin_ranks and isinstance(req.door_pin_ranks, dict):
+            _rk_map = {"host0": "host0", "day0_host": "host0", "juzi412": "juzi412", "day412_juzi": "juzi412", "ayou655": "ayou655", "day655_ayou": "ayou655", "xiaolin868": "xiaolin868", "day868_xiaolin": "xiaolin868"}
             cleaned = {
-                k: int(v)
+                _rk_map[k]: int(v)
                 for k, v in req.door_pin_ranks.items()
-                if k in ("host0", "juzi412", "ayou655", "xiaolin868") and isinstance(v, (int, float)) and 1 <= int(v) <= 9
+                if k in _rk_map and isinstance(v, (int, float)) and 1 <= int(v) <= 9
             }
             if len(cleaned) == 4 and len(set(cleaned.values())) == 4:
                 rec["door_pin_ranks"] = cleaned
@@ -638,6 +652,33 @@ async def mogents_bright_space_html(sid: str = Query(...)) -> HTMLResponse:
     html = await asyncio.to_thread(_render)
     sessionlog.srv(sid, "srv:mogents:bright_space_view", 5, ok=True)
     return HTMLResponse(content=html, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/ledger")
+@router.get("/state")
+async def mogents_ledger_alias(sid: str = Query("default_session")) -> dict[str, Any]:
+    rec = _get_or_init_auth(sid)
+    view = _public_auth_view(rec)
+    t = view.get("taints") or {}
+    exited = list(view.get("exitedActors") or [])
+    omega_ok = bool(
+        t.get("qboxSolutionNotAsked", True)
+        and t.get("door1fFirstTry", True)
+        and int(t.get("nonTrueRoomsEntered", 0)) == 0
+        and len(exited) == 0
+    )
+    return {
+        "ok": True,
+        "sid": view.get("sid", sid),
+        "qbox_solution_not_asked": bool(t.get("qboxSolutionNotAsked", True)),
+        "door_1f_first_try": bool(t.get("door1fFirstTry", True)),
+        "non_true_rooms_entered": int(t.get("nonTrueRoomsEntered", 0)),
+        "saw_1f_inner_notice": bool(t.get("saw1fInnerNotice", False)),
+        "exited_actors": exited,
+        "door_pin_ranks": view.get("doorPinRanks", {}),
+        "true_room": view.get("trueRoom", "0411"),
+        "omega_eligible": omega_ok,
+    }
 
 
 @router.post("/forget")

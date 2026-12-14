@@ -40,9 +40,11 @@
     typoAt: 0,
   };
 
+  const isHerName = (u) => u === '寞寞' || u === '雾雾';
+
   // ---------- 显示 ----------
   function msgOf(user, text, extra = {}) {
-    const her = user === '雾雾';
+    const her = isHerName(user);
     return Object.assign({
       user, text, time: new Date(),
       kind: her ? 'her' : 'viewer',
@@ -52,7 +54,7 @@
     }, extra);
   }
   function avatarKey(user) {
-    if (user === '雾雾') return 'her';
+    if (isHerName(user)) return 'her';
     const m = C.data.members.find((x) => x.name === user);
     return m ? m.avatar : 'default';
   }
@@ -63,7 +65,7 @@
   // 推出去 9 秒还排不上的就不要了。她、你自己、平台、照片、高潮、刷屏（C.burstUntil / extra.now）不排。
   C.paceAt = 0; C.burstUntil = 0;
   function paceDelay(user, extra) {
-    if (extra.self || extra.now || user === '雾雾') return 0;
+    if (extra.self || extra.now || isHerName(user)) return 0;
     if (extra.kind && extra.kind !== 'viewer') return 0;
     if (WW.climax?.running || C.burstUntil > now()) return 0;
     const t = now(), at = Math.max(t, C.paceAt);
@@ -78,14 +80,14 @@
     if (d > 120) { const ep = C.epoch; later(d, () => { if (ep !== C.epoch || WW.climax?.running || WW.director?.st?.ended || C.silent.has(user)) return; show(user, text, Object.assign({}, extra, { now: true })); }); return null; }
     if (extra.now) { extra = Object.assign({}, extra); delete extra.now; }
     // 她打出你以前说过的一句（便利贴、电脑念的、高潮里）：要让人看出是在学你，不是乱说（blind3 #5）
-    const echoSrc = user === '雾雾' && !extra.self && typeof text === 'string' ? echoOf(text) : null;
+    const echoSrc = isHerName(user) && !extra.self && typeof text === 'string' ? echoOf(text) : null;
     if (echoSrc && (WW.director?.st?.stage || 0) >= 4 && !extra.time && echoSrc.at) extra = Object.assign({}, extra, { time: new Date(echoSrc.at) });   // 第四段：时间也是你说那句的时间
     const m = msgOf(user, text, extra);
     const id = ui()?.chat?.push(m);
     // 平时也偶尔有弹幕飘过画面（用户：「别的地方偶尔也要出现弹幕」）：观众的话三成左右同时飘一条，最密 4 秒一条
-    if (id != null && user !== '雾雾' && !extra.self && m.kind === 'viewer' && !WW.climax?.running && !WW.director?.st?.ended
+    if (id != null && !isHerName(user) && !extra.self && m.kind === 'viewer' && !WW.climax?.running && !WW.director?.st?.ended
         && now() - (C.dmAt || 0) > 4000 && Math.random() < 0.32) { C.dmAt = now(); try { ui()?.live?.danmaku?.push?.(text, {}); } catch (e) { /* ignore */ } }
-    const rec = { id, user, text, self: !!extra.self, her: user === '雾雾', at: now() };
+    const rec = { id, user, text, self: !!extra.self, her: isHerName(user), at: now() };
     C.recent.push(rec); if (C.recent.length > 40) C.recent.shift();
     if (!rec.self) { shownPush(text); WW.memes?.note?.(text); }   // 谁刷了梗（她、常驻观众、人群）：梗百科记下，接下来 90 秒有人接梗认得出
     if (rec.her) C.herLog.push(rec.at);
@@ -144,20 +146,20 @@
     const m = t.match(/[@＠]\s*([^\s@＠：:，,。！？!?]{1,16})/);
     if (m) {
       const nm = m[1];
-      if (/^(雾雾|主播)/.test(nm)) return '雾雾';
+      if (/^(寞寞|雾雾|主播)/.test(nm)) return '寞寞';
       const known = [...new Set(C.recent.filter((r) => !r.self).map((r) => r.user))].concat(C.regulars || [], ghostNames(), GONE);
       const hit = known.filter((u) => u && nm.startsWith(u)).sort((a, b) => b.length - a.length)[0];
       if (hit) return hit;
       return nm;                // @了一个不在弹幕记录里的人（导演直接推上去的路人、会员名单里的人）：也是别人，不是她
     }
-    if (/雾雾|主播/.test(t)) return '雾雾';
+    if (/寞寞|雾雾|主播/.test(t)) return '寞寞';
     // 常驻刚问过你（45 秒内）、你回得很短、不是在问直播间的事：多半是在回他（「宿舍」回小满的「宿舍还是家里」，「对 你呢」回「你也考研？」）。
     // 你自己在问问题（「17题是啥题呀」）就不是在回他：那是问她的。他已经不说话了也不算
     const a = C.atMe;
     if (a && !a.her && a.q && now() - a.at < 45000 && !C.silent.has(a.user) && [...t].length <= 16
         && (!ASK_RX.test(t) || (/你呢|你也|你是不是也/.test(t) && !SITE_TOPIC.test(t)))) return a.user;
     // 「你……？」是在问她（用户 2026-12-09：@她、问她的话都要她来回）
-    if (/你/.test(t) && ASK_RX.test(t)) return '雾雾';
+    if (/你/.test(t) && ASK_RX.test(t)) return '寞寞';
     return '';
   }
   const ASK_RX = /[？?]|[吗呢嘛么]$|吗[^一-鿿]*$|什么|啥|怎么|咋|为啥|为什么|几点|多久|哪(里|儿|个|天|去)|谁|是不是|有没有|能不能|会不会|要不要/;
@@ -256,9 +258,9 @@
     if (!opts.raw && !C.mimic && C.herCount > 3 && now() - C.typoAt > 60000 && Math.random() < 0.13) {
       const t = typoOf(out); if (t) { out = t.bad; fix = t.fix; C.typoAt = now(); }
     }
-    const id = show('雾雾', out, opts.extra || {});
+    const id = show('寞寞', out, opts.extra || {});
     if (body) WW.audio?.key?.({ gain: 2 });    // 回车
-    if (fix) { await sleep(rand(1800, 3200)); show('雾雾', fix); }
+    if (fix) { await sleep(rand(1800, 3200)); show('寞寞', fix); }
     return id;
   }
 
@@ -320,8 +322,8 @@
     const id = show(name, v.text, { self: true, kind: 'viewer' });
     const rec = C.recent[C.recent.length - 1];
     const to = addressee(v.text);
-    if (to && to !== '雾雾') { rec.to = to; C.atMe = null; }       // 回过了：下一句不再默认是回他
-    if (to === '雾雾') rec.toHer = true;
+    if (to && !isHerName(to)) { rec.to = to; C.atMe = null; }       // 回过了：下一句不再默认是回他
+    if (isHerName(to)) rec.toHer = true;
     // 点的是快捷回复（回答她或常驻的问题）：导演不拿它当梗去猜
     if (OPT.text === v.text && now() - OPT.at < 3000) rec.option = true;
     ledgerOpen(rec);
@@ -357,7 +359,7 @@
   const mark = (es, k) => { for (const e of es) { e.t = e.t || {}; if (!(k in e.t)) e.t[k] = now() - e.at; } };
   // 屏幕上出现了她或常驻的话：没交给 beat 的那几条（导演按剧本回的）算回过了；交给 beat 的只认 @ 了你的常驻
   function ledgerSeen(user, text) {
-    const her = user === '雾雾', reg = C.regulars.includes(user);
+    const her = isHerName(user), reg = C.regulars.includes(user);
     if (!her && !reg) return;
     const t = now();
     for (const e of LEDGER) {
@@ -384,7 +386,7 @@
     const l = LADDER.get(String(e.text || '').trim());
     if (l && l.at >= e.at - 500) return l.k + ' rung';
     if (e.rec?.to === '27') return '@27: 27 belongs to the director';
-    if (e.rec?.to && e.rec.to !== '雾雾') return '@' + e.rec.to + ': not hers to answer';
+    if (e.rec?.to && !isHerName(e.rec.to)) return '@' + e.rec.to + ': not hers to answer';
     if (WW.games?.running && WW.games.isQuitText?.(e.text)) return 'game handles quit';
     return '';
   }
@@ -518,7 +520,7 @@
     [/在吗.{0,2}(是谁|谁)|叫在吗/, ['一个老观众'], ['一个老观众']],
     [/在吗/, ['大家进来都打个招呼呀', '问一句嘛 又不累'], ['你问了 我就在了', '你已经问过了呀']],
     [/名字/, ['你进来的时候填了呀', '弹幕上挂着呢'], ['你告诉我的呀']],
-    [/鬼|机器人|人工智能|真人|活人|不是人|是人吗|\bai\b|ai吗/i, ['嗯？我是雾雾呀', '鬼会被17题卡这么久吗'], ['嗯？', '你觉得呢']],
+    [/鬼|机器人|人工智能|真人|活人|不是人|是人吗|\bai\b|ai吗/i, ['嗯？我是寞寞呀', '鬼会被17题卡这么久吗'], ['嗯？', '你觉得呢']],
     [/小林|868/, ['他考上了 不来了'], ['他还在呀 就是不说话了']],
     [/27/, ['他老发一些吓人的', '别理他'], ['他老发一些吓人的']],
     [/橘子汽水/, ['好久没来了'], ['好久没来了']],
@@ -583,7 +585,7 @@
     let toViewer = (recs[recs.length - 1] || {}).to || '';
     // @ 的人已经不说话了（小满、夜航走了以后）：她接
     if (toViewer && toViewer !== '27' && C.regulars.includes(toViewer) && C.silent.has(toViewer)) toViewer = '';
-    const atOther = !!toViewer && toViewer !== '雾雾' && toViewer !== '主播';   // @了别人：被@的人回（常驻、路人），她不接
+    const atOther = !!toViewer && !isHerName(toViewer) && toViewer !== '主播';   // @了别人：被@的人回（常驻、路人），她不接
     // @ 回来的那个路人、「在吗」、小林、橘子汽水：谁都不接，她也不接。回来的号和「在吗」隔很久只回一个「在吗」，一局一次
     if (atOther && isGhost(toViewer)) {
       for (const e of es) { e.done = true; why(e, '@' + toViewer + ': nobody answers'); }
@@ -602,9 +604,9 @@
       if (id != null) ledgerDone(es, 'sticker (flat)');
       return;
     }
-    const aboutHer = atOther && recs.some((r) => /雾雾|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
+    const aboutHer = atOther && recs.some((r) => /寞寞|雾雾|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
     const player = PLAYER_KEYS.has(key);
-    const direct = key === 'first' || key === 'must' || key === 'goodbye' || key === 'qbox' || (!toViewer && recs.some((r) => r.toHer || /雾雾|主播|@/.test(r.text) || ASK_RX.test(r.text)));
+    const direct = key === 'first' || key === 'must' || key === 'goodbye' || key === 'qbox' || (!toViewer && recs.some((r) => r.toHer || /寞寞|雾雾|主播|@/.test(r.text) || ASK_RX.test(r.text)));
     const reqKey = key === 'chat' ? (atOther ? 'chat' : direct ? 'must' : 'reply') : key;
     // 吓人的那一下进行中：先等它过去再问（回的话得知道刚才发生了什么）
     await peakWait(ep, es);
@@ -638,9 +640,55 @@
       return;
     }
     const tmo = key === 'qbox' ? 11000 : 7500;
+    const runMogents = Boolean(
+      kind === 'chat' && player && !atOther && lastText && WW.mogents && typeof WW.mogents.turn === 'function'
+    );
+    const mogentsP = runMogents
+      ? WW.mogents.turn(
+          {
+            text: lastText,
+            to: toViewer,
+            alive: aliveList(),
+            facts: store().get('facts', []),
+            state: Object.assign({}, d?.liveState?.() || {}, sceneState()),
+          },
+          { autoApply: false, timeoutMs: 6200 },
+        ).catch(() => null)
+      : Promise.resolve(null);
     mark(es, 'api0');
     let j = await WW.api.turn(kind, reqKey, mk(), tmo);
+    const mg = runMogents ? await Promise.race([mogentsP, sleep(650).then(() => null)]) : null;
     mark(es, 'api1');
+    if (mg && mg.ok) {
+      const hasActionOrOmen = Boolean(
+        mg.motions_v2_plan?.requested_action ||
+        mg.motions_v2_plan?.decomposed_action ||
+        (Array.isArray(mg.scheduled_effectors) && mg.scheduled_effectors.length > 0) ||
+        (Array.isArray(mg.ghost_suggestions) && mg.ghost_suggestions.length > 0)
+      );
+      if (hasActionOrOmen) {
+        try { WW.mogents.applyOutcome(mg, lastText); } catch (_) { /* ignore */ }
+      }
+      // When player explicitly requested one of the 155 embodied actions/dances (or /api/turn failed/suppressed), merge Momo's action reply!
+      if ((mg.motions_v2_plan?.requested_action || mg.motions_v2_plan?.decomposed_action) && mg.beat && Array.isArray(mg.beat.reply) && mg.beat.reply.length) {
+        if (!j || !j.ok || !j.beat || !Array.isArray(j.beat.reply) || !j.beat.reply.length) {
+          j = Object.assign({}, j || {}, { ok: true, beat: Object.assign({}, (j && j.beat) || {}, mg.beat) });
+        }
+      }
+    } else if (runMogents) {
+      // Late-arriving effectors/choreo still apply asynchronously if within same epoch
+      mogentsP.then((lateMg) => {
+        if (lateMg && lateMg.ok && ep === C.epoch && !C.muted) {
+          if (
+            lateMg.motions_v2_plan?.requested_action ||
+            lateMg.motions_v2_plan?.decomposed_action ||
+            (Array.isArray(lateMg.scheduled_effectors) && lateMg.scheduled_effectors.length > 0)
+          ) {
+            try { WW.mogents.applyOutcome(lateMg, lastText); } catch (_) { /* ignore */ }
+          }
+        }
+      });
+    }
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
     // 模型写的时候来了吓人的一下：它写的不知道这件事。等过去，再问一次
     if (WW.director?.peakOn || SCN.peakAt > t0) {
@@ -1083,7 +1131,7 @@
     if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1 ').replace(/([\u4e00-\u9fff])\s*\?/g, '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');   // 弹幕不用英文标点，逗号当空格
     const reg = C.regulars.includes(user) && !extra?.kind;
     if (reg && (!arcOk(user, text) || regSeen(text))) return null;
-    if (reg) regMark(text); else if (user !== '雾雾') crowdMark(text);
+    if (reg) regMark(text); else if (!isHerName(user)) crowdMark(text);
     if (!extra?.kind && WW.director?.driftViewer) text = WW.director.driftViewer(user, text);
     C.lastSaid[user] = now();
     return show(user, text, extra);
@@ -1133,7 +1181,7 @@
   // 他说过的事（发出去的弹幕、他在哪）：人群里同一件事 3 分钟内最多提一次，一场最多两次
   const FACT = new Map();
   const STOP_CH = new Set([...'他我你她它的了在是不吗呢吧啊么就也还都说去来有没这那个一人们和跟呀哦嗯啦哈会要能看想得过把被给让对好太很真又再才哪谁啥怎样点下上里多少大小些吧别快慢刚才已经呢吗w？']);
-  const STOP_BI = new Set(['他说', '说他', '一个', '还在', '在吗', '什么', '怎么', '不是', '这个', '那个', '你们', '他们', '我们', '没有', '就是', '真的', '主播', '雾雾']);
+  const STOP_BI = new Set(['他说', '说他', '一个', '还在', '在吗', '什么', '怎么', '不是', '这个', '那个', '你们', '他们', '我们', '没有', '就是', '真的', '主播', '寞寞', '雾雾']);
   function factsOf(line) {
     const st = WW.director?.st || {}, L = normLine(line), keys = [];
     const Lc = new Set([...L].filter((c) => /[\u4e00-\u9fff]/.test(c) && !STOP_CH.has(c))), Lb = bigrams(L);
@@ -1425,7 +1473,7 @@
   }
   function localCallback(msgs) {
     const score = (t) => (/我/.test(t) ? 2 : 0) + (/宿舍|寝室|家里|房间|一个人|室友|妈|爸|对象/.test(t) ? 3 : 0) + (/怕|吓|累|困|难过|烦|慌|冷|饿|哭|睡不着/.test(t) ? 3 : 0)
-      + (/考研|期末|高数|英语|作业|挂科|论文|上班|加班/.test(t) ? 2 : 0) - (/[？?]$|主播|雾雾/.test(t) ? 3 : 0);
+      + (/考研|期末|高数|英语|作业|挂科|论文|上班|加班/.test(t) ? 2 : 0) - (/[？?]$|主播|寞寞|雾雾/.test(t) ? 3 : 0);
     const c = msgs.map((t) => t.trim().replace(/[。.!！~～…，,\s]+$/, '')).filter((t) => [...t].length >= 2 && [...t].length <= 12);
     c.sort((a, b) => score(b) - score(a));
     return c.length && score(c[0]) > 0 ? c[0] : null;
@@ -1441,7 +1489,7 @@
   function histMsg(l, time) {
     if (l.kind === 'recall') return { kind: 'recall', user: l.user, text: `${l.user} 撤回了一条消息`, time };
     if (l.kind === 'system') return { kind: 'system', text: l.text, time };
-    return msgOf(l.user, l.text, { time, kind: l.kind === 'her' || l.user === '雾雾' ? 'her' : 'viewer' });
+    return msgOf(l.user, l.text, { time, kind: l.kind === 'her' || isHerName(l.user) ? 'her' : 'viewer' });
   }
   // 历史分页：先是今天进来之前的，然后一段段往前（每段一个日期分隔）
   function historyProvider() {

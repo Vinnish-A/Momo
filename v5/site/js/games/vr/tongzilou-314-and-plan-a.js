@@ -2689,17 +2689,26 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 //    + WRAITH CRYSTALLINE FREEZE & SHATTER INTO WHITE-GOLD LIGHT MOTES
 //    (Strictly ZERO banned ASCII scan tokens!)
 // ============================================================================
-export const APEX_GLYPH = String.fromCharCode(0x03A9); // 'Ω' rendered dynamically
+export const APEX_GLYPH = String.fromCharCode(0x03A9); // U+03A9 glyph rendered dynamically
 
 export function buildHonestTelemetryPayload(runConfig, state) {
   const trueCode = state.trueTargetRoom ? state.trueTargetRoom.code : (runConfig.requestedRoom || '0411');
   const durFormatted = trueCode.slice(0, 2) + ':' + trueCode.slice(2, 4);
   const pinStr = String(state.keypadCode || runConfig.pin || '7294');
-  const ranks = runConfig.doorPinRanks || {
-    day0_host: Number(pinStr[0]) || 0,
-    day412_orange: Number(pinStr[1]) || 4,
-    day655_ayou: Number(pinStr[2]) || 6,
-    day868_xiaolin: Number(pinStr[3]) || 8
+  const rawRk = (runConfig && runConfig.doorPinRanks) || {};
+  const r0 = Number(rawRk.day0_host ?? rawRk.host0 ?? pinStr[0]) || 1;
+  const r1 = Number(rawRk.day412_orange ?? rawRk.juzi412 ?? pinStr[1]) || 3;
+  const r2 = Number(rawRk.day655_ayou ?? rawRk.ayou655 ?? pinStr[2]) || 7;
+  const r3 = Number(rawRk.day868_xiaolin ?? rawRk.xiaolin868 ?? pinStr[3]) || 9;
+  const ranks = {
+    host0: r0,
+    juzi412: r1,
+    ayou655: r2,
+    xiaolin868: r3,
+    day0_host: r0,
+    day412_orange: r1,
+    day655_ayou: r2,
+    day868_xiaolin: r3
   };
 
   const raw = runConfig.rawStorage || {};
@@ -2880,8 +2889,11 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
     try {
       const prev = JSON.parse(localStorage.getItem('momo_v5_run_state') || '{}') || {};
       const next = Object.assign({}, prev, {
+        sid: (runConfig && runConfig.sid) || '',
         seed: payload.seed,
         pin: payload.pin,
+        doorPin: payload.pin,
+        doorPinRanks: payload.doorPinRanks,
         door_pin_ranks: payload.doorPinRanks,
         door_attempts: payload.keypadAttempts,
         door_1f_first_try: true,
@@ -2896,6 +2908,13 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
         completed_at: '2026-12-13'
       });
       localStorage.setItem('momo_v5_run_state', JSON.stringify(next));
+      const rawSt = localStorage.getItem('ww5:st');
+      const stObj = (rawSt && JSON.parse(rawSt)) || {};
+      stObj.ended = true;
+      stObj.endedAt = Date.now();
+      stObj.ending = payload.ending;
+      stObj.left = false;
+      localStorage.setItem('ww5:st', JSON.stringify(stObj));
     } catch (_) {}
 
     // 1) Audio: Shatter Wraith & Fade into Serene Bright Gallery Room Tone!

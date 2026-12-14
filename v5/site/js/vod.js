@@ -1,18 +1,29 @@
-// 回放：列表、播放器里的第二个舞台、弹幕回放、进度条预览、同名观众、能翻到的地方（moments：高能进度条、悬停提示、
-// 那一刻的弹幕和舞台动作）、切片（openClip），以及代码生成的两场（加更、你走以后）。
-// 回放全是确定的：弹幕都在 data/vods.json 里写好了，闲聊按场次 id 定种子排好；加更和你走以后那场，用写好的句子，
-// 空位填你自己说过的话（只用 director.usableLine 过得了的）。这里不调任何模型。
+// 回放：列表、播放器里的第二个舞台、弹幕回放、进度条预览、同名观众、高能进度条、切片（openClip）、
+// 第 0 天 360p 原始试播界面（动态 0F:RR 时长 + 21:44 黄圆珠笔特写 + 仅「在吗」在线）、
+// 第 412 / 655 / 868 天已故观众回放私聊触发（4.5s 真相透露 → 寞寞顿住盯镜头 → 原地抹除为 [该消息已被删除]）、
+// 1030 天全量归档确定性合成播放，以及 momo_v5_run_state（真门 0F:RR + 亲密度榜 1–9 名四位已故账号名次派生 1F 密码）。
 (function (root) {
   const WW = (root.WW = root.WW || {});
   const ui = () => WW.ui, bus = () => WW.bus, chat = () => WW.chat;
   const now = () => Date.now();
   const doc = root.document;
+  const norm = (s) => (typeof s === 'string' ? s.replace(/雾雾/g, '寞寞') : s);
 
   const V = { list: [], clips: {}, cur: null, stage: null, D: null, wired: false, pendingSeek: null };
   // ---------- v5 Seeded Run State (#20 Intimacy Board 1-9 PIN + E10-E20 + 6 Save Slots) ----------
   const RUN_STATE_KEY = 'momo_v5_run_state';
   const SAVE_SLOTS_KEY = 'momo_v5_save_slots_v1';
   const SESSION_TAINTS_KEY = 'momo_v5_session_taints';
+
+  function seedRng(seedStr) {
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || 'momo_v5');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return mulberry32(h || 20261213);
+  }
 
   function mulberry32(a) {
     let t = (a >>> 0) || 20261213;
@@ -65,6 +76,12 @@
     return cur;
   }
 
+  const DECEASED_CHRONO = [
+    { name: '原主播', day: 0, vodId: 'd0001', deceased: true, isOldHost: true, legacyHost: true, avatar: 'emptydoor', level: 0, hours: 24744, note: '初代房主 · 第 0 天' },
+    { name: '橘子汽水', day: 412, vodId: 'd0412', deceased: true, avatar: 'cocoa', level: 16, hours: 14856, note: '第 412 天后静默挂机' },
+    { name: '阿柚', day: 655, vodId: 'd0655', deceased: true, avatar: 'umbrella', level: 19, hours: 9024, note: '第 655 天后静默挂机' },
+    { name: '小林', day: 868, vodId: 'd0868', deceased: true, avatar: 'lamp', level: 22, hours: 3912, note: '第 868 天连麦中断' },
+  ];
   // Build 9-entry Intimacy Board (ranks 1..9) mixing 5 live regulars + 4 deceased accounts at their exact seeded ranks
   const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411, 286];
   const LIVE_BOARD_ACTORS = [
@@ -87,12 +104,25 @@
       const j = Math.floor(prng() * (i + 1));
       const tmp = livePool[i]; livePool[i] = livePool[j]; livePool[j] = tmp;
     }
+    const HOURS_BY_NAME = {
+      '原主播': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024,
+      '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912,
+    };
+    const AV_BY_NAME = {
+      '原主播': 'emptydoor', '在吗': 'zaima', '橘子汽水': 'cocoa', '阿柚': 'umbrella',
+      '小林': 'lamp', '夜航': 'yehang', '27': 'default', '芝士焗饭': 'zhishi', '小满': 'xiaoman',
+    };
     let li = 0;
     const out = [];
     for (let rk = 1; rk <= 9; rk++) {
       const entry = byRank[rk] || Object.assign({ rank: rk }, livePool[li++]);
       entry.rank = rk;
       entry.days = RANK_DAYS_TABLE[rk - 1];
+      entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '原主播');
+      entry.level = entry.legacyHost ? 0 : (entry.level != null ? entry.level : (entry.lv || 18));
+      entry.avatar = AV_BY_NAME[entry.name] || entry.avatar || entry.av || 'default';
+      entry.hours = HOURS_BY_NAME[entry.name] || (entry.days * 8);
+      entry.score = Math.max(18000, 106800 - rk * 7320);
       out.push(entry);
     }
     return out;
@@ -131,10 +161,14 @@
       seed,
       activeSlot: Math.min(6, Math.max(1, +slotOpt || 1)),
       createdAt: now(),
+      apexTainted: false,
       trueRoom: { floor: F, room: RR, label, code, vodDurSec, durText: '0' + F + ':' + rrStr },
       doorPinRanks,
       doorPin,
       intimacyBoard,
+      pin1F: doorPin,
+      intimacyRanks: intimacyBoard,
+      runSeed: String(seed),
       beat5_completed: false,
       cheeseAlive: false,
       agreedActors: [],
@@ -170,6 +204,9 @@
     s.trueRoom = { floor: F, room: RR, label: String(F) + rrStr, code: '0' + F + rrStr, vodDurSec: F * 60 + RR, durText: '0' + F + ':' + rrStr };
     if (!Array.isArray(s.intimacyBoard) || s.intimacyBoard.length !== 9) {
       s.intimacyBoard = buildIntimacyBoardFromRanks(s.doorPinRanks, s.seed);
+    s.intimacyRanks = s.intimacyBoard;
+    s.pin1F = s.doorPin;
+    if (!s.runSeed) s.runSeed = String(s.seed);
     }
     if (!Array.isArray(s.agreedActors)) s.agreedActors = [];
     if (!s.agreedSignalWords || typeof s.agreedSignalWords !== 'object') s.agreedSignalWords = {};
@@ -217,6 +254,7 @@
 
   const runStateApi = {
     KEY: RUN_STATE_KEY,
+    DECEASED_CHRONO,
     get() { return loadRunState(); },
     patch(p) {
       const cur = loadRunState();
@@ -232,7 +270,10 @@
       }
       cur.taints = loadSessionTaints();
       try { root.localStorage.setItem(RUN_STATE_KEY, JSON.stringify(cur)); } catch (e) { /* ignore */ }
+      cur.pin1F = cur.doorPin;
+      cur.intimacyRanks = cur.intimacyBoard;
       syncRunStateToBackend(cur);
+      try { bus()?.emit('runstate:changed', cur); } catch (e) { /* ignore */ }
       return cur;
     },
     getTaints() { return loadSessionTaints(); },
@@ -252,8 +293,10 @@
       syncRunStateToBackend(fresh);
       if (V.D) { try { V.refreshDay0(); } catch (e) { /* ignore */ } }
       try { WW.board?.paint?.(); } catch (e) { /* ignore */ }
+      try { bus()?.emit('runstate:changed', fresh); } catch (e) { /* ignore */ }
       return fresh;
     },
+    resetForSeed(seed) { return this.reset(seed, { resetTaints: true }); },
     syncBackend() { syncRunStateToBackend(loadRunState()); },
   };
   WW.runState = runStateApi;
@@ -446,40 +489,133 @@
   else setTimeout(mountSavesEntry, 150);
 
   const REG_INFO = () => WW.director?.REG_INFO || {};
-  const OLD_COLORS = { 橘子汽水: '#e08a3c', 阿柚: '#c9a227', 小林: '#6a8fbf', 南风: '#7d8f9e', 一颗柠檬: '#b8a92a', 北北: '#9a7b5f', Kiki: '#c06a9a', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#9a9a9a' };
-  // 和直播一样：07:00–17:00 是白天，其他是夜里
+  const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588', 原主播: '#7d7578' };
+  const DECEASED_BY_VOD = { d0412: '橘子汽水', d0655: '阿柚', d0868: '小林' };
+  const isHerUser = (u) => u === '寞寞' || u === '雾雾';
+
   const lightAt = (ms) => { const h = new Date(ms).getHours(); return h >= 7 && h < 17 ? 'day' : 'night'; };
   const dayTitle = (n) => '陪你自习 · 第' + n + '天';
 
-  // 有没有这张图（缩略图白天版、真实房间那张有人影的图）：没有就用手上有的
   const probed = {}, probedOk = new Set(), probedIm = {};
   function probe(url) {
-    // 载完还要解码好（Image 留着），换上去的那一帧不用现解码：和撕裂声同一帧
     if (!probed[url]) probed[url] = new Promise((res) => { const im = new Image(); im.decoding = 'async'; probedIm[url] = im; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { probedOk.add(url); res(true); }); im.onerror = () => res(false); im.src = url; });
     return probed[url];
   }
 
   function memberOf(name) { return (V.D?.data.members || []).find((m) => m.name === name); }
   function lineMsg(vod, l, base) {
-    const her = l.user === '雾雾' || l.kind === 'her';
-    const info = REG_INFO()[l.user] || {};
-    const m = memberOf(l.user);
+    const her = isHerUser(l.user) || l.kind === 'her';
+    const uName = her ? '寞寞' : norm(l.user || '');
+    const info = REG_INFO()[uName] || REG_INFO()[l.user] || {};
+    const m = memberOf(uName) || memberOf(l.user);
     const kind = her ? 'her' : (l.kind === 'system' || l.kind === 'deleted' || l.kind === 'recall' ? l.kind : (l.self ? 'self' : 'viewer'));
     return {
-      user: l.user, text: l.text, kind,
+      user: uName, text: norm(l.text), kind,
       self: !!l.self, time: new Date(base + (l.t || 0) * 1000),
-      color: info.color || OLD_COLORS[l.user], avatar: her ? 'her' : (l.avatar || info.avatar || m?.avatar || 'default'),
-      badge: info.level ? '雾里 Lv.' + info.level : undefined,
+      color: info.color || OLD_COLORS[uName], avatar: her ? 'her' : (l.avatar || info.avatar || m?.avatar || 'default'),
+      badge: info.level ? '寞里 Lv.' + info.level : undefined,
+      deadTarget: DECEASED_BY_VOD[vod.id] === uName ? uName : null,
     };
   }
   function baseTime(vod) {
     if (vod.startAt) return vod.startAt;
-    const d = WW.clock.dayDate(typeof vod.day === 'number' ? vod.day : WW.clock.dayNumber());
+    const d = WW.clock ? WW.clock.dayDate(typeof vod.day === 'number' ? vod.day : WW.clock.dayNumber()) : new Date();
     const [hh, mm] = String(vod.start || '21:00').split(':').map(Number);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 21, mm || 0).getTime();
   }
-  const st = () => V.D.st;
+  const st = () => (V.D && V.D.st) || {};
   function plays(id, base) { const p = (st().vodPlays || {})[id] || 0; return (base || 0) + p; }
+
+  function normalizeVodItem(v, rs) {
+    const copy = Object.assign({}, v);
+    if (copy.title) copy.title = norm(copy.title);
+    if (copy.desc) copy.desc = norm(copy.desc);
+    if (Array.isArray(copy.comments)) copy.comments = copy.comments.map((c) => Object.assign({}, c, { user: norm(c.user), text: norm(c.text) }));
+    if (copy.id === 'd0001' || copy.day === 0) {
+      const durSec = rs.trueRoom.vodDurSec;
+      const penAt = Math.max(24, Math.min(durSec - 14, Math.round(durSec * 0.72)));
+      return Object.assign(copy, {
+        id: 'd0001',
+        day: 0,
+        title: '陪你自习 · 第0天',
+        desc: '试播 · 无背景音乐 · 原始 360p 采集流',
+        music: null,
+        viewers: 1,
+        durSec,
+        durText: rs.trueRoom.durText,
+        penCloseAt: penAt,
+        replay: [
+          { t: 2, user: '', text: '在吗 进入了直播间', kind: 'system' },
+          { t: 16, user: '在吗', text: '在吗' },
+          { t: penAt, user: '在吗', text: '那支黄色的笔……还在桌角。' },
+        ],
+        pool: {},
+        moments: [
+          {
+            id: 'day0_pen',
+            at: penAt,
+            heat: 0.85,
+            hook: '21:44 · 黄色圆珠笔特写',
+            lines: [],
+            acts: [{ dt: 0, do: 'stop' }],
+          },
+        ],
+      });
+    }
+    return copy;
+  }
+
+  // ---------- 1030 天全量归档确定性合成场次（供 #/vods 点击任意一天播放） ----------
+  const ARCHIVE_THUMBS_NIGHT = ['./img/thumbs/d1030.jpg', './img/thumbs/d1029.jpg', './img/thumbs/d1019.jpg', './img/thumbs/d1001.jpg', './img/thumbs/d0869.jpg', './img/thumbs/d0671.jpg', './img/thumbs/d0656.jpg', './img/thumbs/d0413.jpg'];
+  const ARCHIVE_THUMBS_DAY = ['./img/thumbs/d1024.jpg', './img/room/room_day.jpg'];
+  function buildSyntheticVod(dayNum) {
+    const d = Math.max(1, Math.min(1030, Math.round(+dayNum || 1)));
+    const id = 'd' + String(d).padStart(4, '0');
+    const R = seedRng('arch_' + id);
+    const isWeekendMatinee = d % 11 === 0;
+    const lighting = isWeekendMatinee ? 'day' : 'night';
+    const durSec = 10800 + Math.floor(R() * 5400); // 3h00m ~ 4h30m
+    const basePlays = Math.round(180 + (d / 1030) * 1900 + R() * 420);
+    const thumbPool = lighting === 'day' ? ARCHIVE_THUMBS_DAY : ARCHIVE_THUMBS_NIGHT;
+    const thumb = thumbPool[d % thumbPool.length];
+    const peers = ['在吗', '夜航', '27', '芝士焗饭', '小满'];
+    if (d < 412) peers.push('橘子汽水');
+    if (d < 655) peers.push('阿柚');
+    if (d < 868) peers.push('小林');
+    const p1 = peers[Math.floor(R() * peers.length)] || '夜航';
+    const p2 = peers[(peers.indexOf(p1) + 2) % peers.length] || '小满';
+    const descs = ['雨夜晚自习，安静写完手头这一页。', '今天窗外雨有点大，不开麦，大家自习加油。', '番茄钟四轮，写累了记得喝口热水。', '陪伴模式录播归档 · 无剪辑原片。'];
+    return {
+      id,
+      day: d,
+      synthetic: true,
+      title: dayTitle(d),
+      desc: descs[d % descs.length],
+      lighting,
+      start: isWeekendMatinee ? '14:00' : '21:00',
+      durSec,
+      plays: plays(id, basePlays),
+      viewers: 4 + (d % 5),
+      thumb,
+      comments: [
+        { at: '04:15', user: p1, text: '打卡第 ' + d + ' 天，今晚也准时到了。' },
+        { at: '42:10', user: p2, text: '雨声配写字声真的很安心。' },
+      ],
+      replay: [
+        { t: 3, user: '在吗', text: '晚上好' },
+        { t: 11, user: p1, text: '来了来了，摊开书本' },
+        { t: 22, user: '寞寞', text: '晚上好呀，今天也一起安静写一会儿吧', kind: 'her' },
+        { t: 39, user: p2, text: '第一轮番茄钟走起' },
+      ],
+      pool: {
+        [p1]: ['这章题量真不少', '喝口水继续', '雨声好催眠但还得撑住'],
+        [p2]: ['翻页声听着很踏实', '再写半小时收工'],
+        寞寞: ['累了就活动一下肩膀哦', '今天也辛苦啦'],
+      },
+      moments: [],
+    };
+  }
+  V.syntheticForDay = buildSyntheticVod;
 
   // ---------- 列表 ----------
   V.init = function (D, opts = {}) {
@@ -487,33 +623,20 @@
     const S = D.st;
     S.vodPlays = S.vodPlays || {};
     const rs = runStateApi.get();
-    const fixed = ((D.data.vods && D.data.vods.vods) || []).map((v) => {
-      if (v.id === 'd0001' || v.day === 0) {
-        return Object.assign({}, v, {
-          day: 0,
-          title: '陪你自习 · 第0天',
-          desc: '试播。',
-          music: null,
-          durSec: rs.trueRoom.vodDurSec,
-          durText: rs.trueRoom.durText,
-        });
-      }
-      return v;
-    }).sort((a, b) => b.day - a.day);
+    const fixed = ((D.data.vods && D.data.vods.vods) || []).map((v) => normalizeVodItem(v, rs)).sort((a, b) => b.day - a.day);
     const list = fixed.map((v) => Object.assign({}, v, { plays: plays(v.id, v.plays) }));
     if (S.extra) list.unshift(buildExtra(S.extra));
     if (opts.left || S.left) list.unshift(buildAfterLeft(S));
     V.list = list;
     V.clips = {};
-    for (const c of (D.data.vods && D.data.vods.clips) || []) V.clips[c.id] = c;
+    for (const c of (D.data.vods && D.data.vods.clips) || []) V.clips[c.id] = Object.assign({}, c, { title: norm(c.title), desc: norm(c.desc) });
     ui().vods?.set?.(list);
     for (const v of list) if (v.generated && !v.screen) dayThumb(v);
-    // 你那一场的切片：封面就是录像的最后一帧（输入框里打着「我在」，REC）
     const al = list.find((v) => v.screen);
     if (al) recThumb(al).then((url) => { if (url) { al.thumb = url; ui().vods?.update?.(al.id, { thumb: url }); } }).catch(() => {});
     if (!V.wired) wire();
   };
-  // 白天的那几场用白天的缩略图（有的话）
+
   async function dayThumb(v) {
     if (v.lighting !== 'day' || !v.thumb) return;
     const url = v.thumb.replace(/\.jpg$/, '_day.jpg');
@@ -523,6 +646,7 @@
   function wire() {
     V.wired = true;
     const B = bus();
+    if (!B) return;
     B.on('vod:open', ({ id }) => open(id));
     B.on('vod:time', ({ id, t, rate }) => tick(id, t, rate));
     B.on('vod:seek', ({ id, t }) => seek(id, t));
@@ -531,21 +655,42 @@
     B.on('vod:pause', () => { V.stage?.pause?.(true); WW.audio?.vodPause?.(true); });
     B.on('vod:close', close);
     B.on('vod:preview', ({ id, t }) => preview(id, t));
+    B.on('runstate:changed', (rs) => {
+      const d0 = V.list.find((x) => x.id === 'd0001');
+      if (d0 && rs && rs.trueRoom) {
+        Object.assign(d0, normalizeVodItem(d0, rs));
+        ui().vods?.update?.('d0001', { durSec: d0.durSec, durText: d0.durText, title: d0.title, desc: d0.desc });
+      }
+    });
   }
 
-  function find(id) { return V.list.find((v) => v.id === id) || (V.clipVod && V.clipVod.id === id ? V.clipVod : null); }
+  function find(id) {
+    const hit = V.list.find((v) => v.id === id) || (V.clipVod && V.clipVod.id === id ? V.clipVod : null);
+    if (hit) return hit;
+    const m = /^d(\d{4})$/.exec(String(id || ''));
+    if (m) {
+      const dayNum = +m[1];
+      if (dayNum === 0) return normalizeVodItem({ id: 'd0001', day: 0, thumb: './img/thumbs/d0001.jpg', lighting: 'night', empty: true }, runStateApi.get());
+      if (dayNum >= 1 && dayNum <= 1030) return buildSyntheticVod(dayNum);
+    }
+    return null;
+  }
+  V.find = find;
 
-  // 同一场回放每次打开、每次拖进度条，同一时间点的闲聊都一样：按场次 id 定种子
   function rng(str) {
     let a = 0; for (const c of str) a = (Math.imul(a ^ c.charCodeAt(0), 2654435761) + 1) >>> 0;
     return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  // 60 秒以后：那场的闲聊池慢慢出（开头 4–11 秒一条，越往后越稀）；那个人走了以后不再说话；过了「那一刻」，她换成那个人的口气。
-  // 一场回放里同一句最多出两次（连同写死的 replay / later / moments 里的），「嗯」「嗯嗯」这种合起来最多三次；池子说完了就安静
+
   const HUM = /^(嗯+|嗯嗯+|en+|。+|…+)$/i;
   function poolEvents(vod, cut) {
     const out = [];
-    const p0 = vod.pool || {};
+    const rawP0 = vod.pool || {};
+    const p0 = {};
+    for (const k of Object.keys(rawP0)) {
+      const nk = isHerUser(k) ? '寞寞' : k;
+      p0[nk] = (rawP0[k] || []).map((item) => (typeof item === 'string' ? norm(item) : Object.assign({}, item, { text: norm(item.text) })));
+    }
     const users = Object.keys(p0).filter((u) => p0[u] && p0[u].length);
     if (vod.clip || !users.length) return out;
     const R = rng(vod.id + ':pool');
@@ -555,18 +700,17 @@
     const dur = vod.durSec || 3600;
     const said = new Map();
     let hums = 0;
-    const norm = (x) => String(x || '').trim();
-    const isHum = (x) => HUM.test(norm(x).replace(/[~～！!？?]+$/, ''));
-    const count = (x) => { const k = norm(x); said.set(k, (said.get(k) || 0) + 1); if (isHum(k)) hums++; };
-    const ok = (x) => { const k = norm(x); return (said.get(k) || 0) < 2 && !(isHum(k) && hums >= 3); };
-    for (const l of vod.replay || []) count(l.text);
-    for (const l of vod.later || []) count(l.text);
-    for (const m of vod.moments || []) for (const l of m.lines || []) count(l.text);
+    const normT = (x) => String(x || '').trim();
+    const isHum = (x) => HUM.test(normT(x).replace(/[~～！!？?]+$/, ''));
+    const count = (x) => { const k = normT(x); said.set(k, (said.get(k) || 0) + 1); if (isHum(k)) hums++; };
+    const ok = (x) => { const k = normT(x); return (said.get(k) || 0) < 2 && !(isHum(k) && hums >= 3); };
+    for (const l of vod.replay || []) count(norm(l.text));
+    for (const l of vod.later || []) count(norm(l.text));
+    for (const m of vod.moments || []) for (const l of m.lines || []) count(norm(l.text));
     const txt = (x) => (typeof x === 'string' ? x : x.text);
-    // 还能说几句：开头十分钟密一点（最多用掉四成），剩下的平均摊到整场，拖到哪儿都还有人说话
     const leftUses = () => {
       let n = 0; const seen = new Set();
-      for (const u of users) for (const x of p0[u]) { const k = norm(txt(x)); if (seen.has(k) || isHum(k)) continue; seen.add(k); n += Math.max(0, 2 - (said.get(k) || 0)); }
+      for (const u of users) for (const x of p0[u]) { const k = normT(txt(x)); if (seen.has(k) || isHum(k)) continue; seen.add(k); n += Math.max(0, 2 - (said.get(k) || 0)); }
       return n + Math.max(0, 3 - hums);
     };
     const t0 = Math.max(60, lastRep) + 2 + R() * 4;
@@ -575,19 +719,18 @@
     for (let t = t0; t < dur - 4; t += step(t)) {
       if (inMoment(vod, t)) continue;
       const after = afters.filter((m) => t > m.at).pop();
-      const p = after ? Object.assign({}, p0, { 雾雾: after.after['雾雾'] }) : p0;
+      const herAfter = after && (after.after['寞寞'] || after.after['雾雾']);
+      const p = herAfter ? Object.assign({}, p0, { 寞寞: herAfter.map((x) => (typeof x === 'string' ? norm(x) : x)) }) : p0;
       const us = users.filter((u) => !(cut[u] != null && t > cut[u]) && p[u] && p[u].length);
       if (!us.length) continue;
-      const others = us.filter((x) => x !== '雾雾');
-      const herW = us.includes('雾雾') ? (others.length ? 0.22 : 1) : 0;
+      const others = us.filter((x) => x !== '寞寞');
+      const herW = us.includes('寞寞') ? (others.length ? 0.22 : 1) : 0;
       let u = us[0];
-      if (R() < herW) u = '雾雾';
+      if (R() < herW) u = '寞寞';
       else if (others.length) { const tot = others.reduce((a, x) => a + p[x].length, 0); let r = R() * tot; for (const x of others) { r -= p[x].length; if (r <= 0) { u = x; break; } } }
-      // 拜拜、晚安是晚自习快结束时跟要睡的人说的：只在最后一刻钟里出
       const late = t > dur - 900;
       let arr = (late ? p[u] : p[u].filter((x) => !BYE.test(txt(x)))).filter((x) => ok(txt(x)));
       if (!arr.length) {
-        // 这个人的话说完了：换一个还有话的人
         const alt = us.filter((x) => x !== u && p[x].some((y) => ok(txt(y)) && (late || !BYE.test(txt(y)))));
         if (!alt.length) continue;
         u = alt[Math.floor(R() * alt.length)];
@@ -599,24 +742,22 @@
       lastText[u] = text;
       count(txt(text));
       const tt = Math.round(t * 10) / 10;
-      out.push({ t: tt, line: { t: tt, user: u, text: txt(text), kind: u === '雾雾' ? 'her' : 'viewer' } });
+      out.push({ t: tt, line: { t: tt, user: u, text: txt(text), kind: u === '寞寞' ? 'her' : 'viewer' } });
     }
     return out;
   }
   const BYE = /明天见|晚安|拜拜|下次见/;
-  // 一场里按时间出的东西：开头 60 秒、later、闲聊、moments 的弹幕，和舞台上的一次性动作
   function eventsOf(vod, cut) {
     const ev = poolEvents(vod, cut || {});
     for (const l of vod.replay || []) ev.push({ t: l.t, line: l });
     for (const l of vod.later || []) ev.push({ t: l.t, line: l });
     for (const m of vod.moments || []) {
-      for (const l of m.lines || []) ev.push({ t: m.at + l.dt, line: { t: m.at + l.dt, user: l.user, text: l.text, kind: l.kind || (l.user === '雾雾' ? 'her' : 'viewer') }, m });
+      for (const l of m.lines || []) ev.push({ t: m.at + l.dt, line: { t: m.at + l.dt, user: isHerUser(l.user) ? '寞寞' : l.user, text: norm(l.text), kind: l.kind || (isHerUser(l.user) ? 'her' : 'viewer') }, m });
       for (const a of m.acts || []) if (!STATE_ACTS.has(a.do)) ev.push({ t: m.at + a.dt, act: a, m });
       ev.push({ t: m.at + (m.emitAt || 0), found: m });
     }
     return ev.sort((a, b) => a.t - b.t);
   }
-  // 画面上跟着时间走的状态（拖进度条也对）：小林的连麦小窗、在线人数、盖在画面上的一张图
   const STATE_ACTS = new Set(['tile', 'count', 'cover']);
   function tracksOf(vod) {
     const tr = { tile: [], count: [], cover: [] };
@@ -636,24 +777,97 @@
     return { tile: at(cur.tracks.tile), count: at(cur.tracks.count), cover: at(cur.tracks.cover) };
   }
 
+  // ---------- 已故老观众回放私聊触发（d0412 橘子汽水 / d0655 阿柚 / d0868 小林） ----------
+  function deadAccountSecret(who, vodId) {
+    const rs = runStateApi.get();
+    const pin = rs.pin1F || rs.doorPin || '4186';
+    if (vodId === 'd0412' || who === '橘子汽水') {
+      return '别在公屏拿真名应她……一楼防盗门锁死了，钥匙藏在走廊那排生锈铁皮信报箱里，先摸钥匙再找门牌——';
+    }
+    if (vodId === 'd0655' || who === '阿柚') {
+      return '快记下来！一楼防盗门密码按亲密度榜出事先后排，前两位是 ' + pin.slice(0, 2) + ' ——她低头看名单了，千万别信公屏——';
+    }
+    return '三楼 314 常年亮着灯没上锁，那是唯一能喘口气的空屋，但别碰桌上的脏东西……她就在镜头后面看着——';
+  }
+
+  function freezeMomoForDeadDm() {
+    for (const S of [V.stage, WW.stage]) {
+      if (!S) continue;
+      try {
+        S.typing?.(false);
+        S.idle?.(false);
+        S.gaze?.('camera', { hold: 6500, blink: false });
+        S.play?.('stare_silent', { now: true });
+      } catch (e) { /* ignore */ }
+    }
+    try { WW.audio?.glitch?.('tear', 360, { gain: -12 }); } catch (e) { /* ignore */ }
+  }
+
+  function triggerDeadReplayDm(cur, who) {
+    if (!cur || !who) return;
+    const vodId = cur.vod.id;
+    const secret = deadAccountSecret(who, vodId);
+    // 1. 同步写入右侧 #chat 私聊会话（4.5s 后原地抹除）
+    if (ui().dm && typeof ui().dm.triggerReplayDeadDm === 'function') {
+      ui().dm.triggerReplayDeadDm(who, vodId, secret, freezeMomoForDeadDm);
+    } else {
+      setTimeout(freezeMomoForDeadDm, 4500);
+    }
+    // 2. 在当前回放弹窗右侧弹幕区顶部同时浮出私聊回执卡，确保看回放时零遮挡直读那 4.5 秒真相
+    const dlg = doc.querySelector('.dlg-vod');
+    const chatCol = dlg && dlg.querySelector('.vod-chat');
+    if (!chatCol) return;
+    let card = chatCol.querySelector('.vod-dead-dm-card');
+    if (card) card.remove();
+    const _ = ui()._;
+    card = doc.createElement('div');
+    card.className = 'vod-dead-dm-card';
+    card.innerHTML = `<div class="vdd-head"><span class="vdd-tag">${_?.icon ? _.icon('dm') : ''}<span>回放私聊 · ${who}</span></span><span class="vdd-st tnum">4.5s</span></div>`
+      + `<p class="vdd-body"></p>`;
+    const bodyEl = card.querySelector('.vdd-body');
+    const stEl = card.querySelector('.vdd-st');
+    bodyEl.textContent = secret;
+    chatCol.insertBefore(card, chatCol.querySelector('.chat-body') || null);
+    const t0 = performance.now();
+    const cd = setInterval(() => {
+      if (!card.isConnected) { clearInterval(cd); return; }
+      const left = Math.max(0, (4500 - (performance.now() - t0)) / 1000);
+      if (stEl && !card.classList.contains('is-wiped')) stEl.textContent = left.toFixed(1) + 's';
+    }, 100);
+    later(cur, 4500, () => {
+      clearInterval(cd);
+      if (!card.isConnected) return;
+      card.classList.add('is-wiped');
+      if (stEl) stEl.textContent = '已注销';
+      bodyEl.textContent = '[该消息已被删除]';
+    });
+  }
+  V.triggerDeadReplayDm = (who, vodId) => {
+    const fakeCur = V.cur || { vod: { id: vodId || 'd0412' }, timers: [] };
+    triggerDeadReplayDm(fakeCur, who);
+  };
+
   async function open(id) {
-    const vod = find(id);
+    let vod = find(id);
     if (!vod) return;
+    if (vod.id === 'd0001' || vod.day === 0) vod = normalizeVodItem(vod, runStateApi.get());
     close();
     const S = st();
     const cut = cutoffs(vod);
-    const cur = (V.cur = { vod, id, lastT: -1, pt: -1, base: baseTime(vod), sameAt: null, cut,
+    const cur = (V.cur = { vod, id: vod.id, lastT: -1, pt: -1, base: baseTime(vod), sameAt: null, cut,
       ev: eventsOf(vod, cut), tracks: tracksOf(vod), shown: {}, ended: false });
-    // 同名观众：玩家发过至少一条弹幕以后，打开的第一场旧回放（第 1 天和代码生成的那几场除外），十几二十秒时出现
-    if (!S.sameName && S.firstMsg && S.name && vod.allowSameName !== false && /^d\d{4}$/.test(id) && id !== 'd0001' && !vod.generated) cur.sameAt = 12 + (hashStr(id + S.name) % 8);
-    // 画面上要硬切过去的图（小林的连麦、回头那一下、盖板）先载好：切的那一帧图和声音一起到，不先出渐变
+    if (!S.sameName && S.firstMsg && S.name && vod.allowSameName !== false && /^d\d{4}$/.test(vod.id) && vod.id !== 'd0001' && !vod.generated && !vod.synthetic) {
+      cur.sameAt = 12 + (hashStr(vod.id + S.name) % 8);
+    }
     for (const k of ['tile', 'cover']) for (const e of cur.tracks[k]) if (e.img) probe(e.img);
-    if (id === 'extra') { S.extraOpened = true; }
-    if (!vod.clip) { S.vodPlays[id] = (S.vodPlays[id] || 0) + 1; }
-    V.D.save();
+    if (vod.id === 'extra') { S.extraOpened = true; }
+    if (!vod.clip && V.D) {
+      S.vodPlays = S.vodPlays || {};
+      S.vodPlays[vod.id] = (S.vodPlays[vod.id] || 0) + 1;
+      V.D.save?.();
+    }
     mountUi(cur);
     cur.poll = setInterval(() => poll(cur), 100);
-    // 第二个舞台
     const host = ui().vodPlayer?.stageHost?.();
     if (host && WW.createStage && !vod.screen) {
       try {
@@ -661,22 +875,21 @@
         if (V.cur !== cur) { s.destroy?.(); return; }
         V.stage = s;
         s.idle?.(true);
-        s.setRain?.(true);                                   // 每一场都在下雨
-        if (vod.empty) { if (s.hideHer) s.hideHer(true); else s.shot?.('empty'); }   // 第1天：椅子是空的
+        s.setRain?.(true);
+        if (vod.empty) { if (s.hideHer) s.hideHer(true); else s.shot?.('empty'); }
         const s0 = ui().vodPlayer?.state?.();
-        if (s0 && s0.id === id) ongoing(cur, s0.t, s0.rate || 1);   // 模型加载的那几秒里错过的动作，接上
+        if (s0 && s0.id === vod.id) ongoing(cur, s0.t, s0.rate || 1);
       } catch (e) { console.warn('vod stage', e); }
     }
-    // 画面好了（舞台没起来也算，照样放）；切片还要等它那条音轨能放了，最多再等 8 秒。之前播放器停在 0 秒盖着封面（vp.buffer）
     if (vod.clip && vod.audio) await trackReady(cur, 8000);
     if (V.cur !== cur) return;
     ui().vodPlayer?.buffer?.(false);
     const vDay = typeof vod.day === 'number' ? vod.day : 1031;
-    WW.audio?.vod?.({ music: vod.music === null ? null : (vod.music || eraMusic(vod)), age: Math.max(0, (WW.clock.dayNumber() - vDay) / 365) });
-    if (V.pendingSeek && V.pendingSeek.id === id) { const t = V.pendingSeek.t; V.pendingSeek = null; ui().vodPlayer?.seek?.(t, true); }
-    if (cur.lastT < 0) tick(id, 0, 1);
+    WW.audio?.vod?.({ music: vod.music === null || vDay === 0 ? null : (vod.music || eraMusic(vod)), age: Math.max(0, ((WW.clock ? WW.clock.dayNumber() : 1031) - vDay) / 365) });
+    if (V.pendingSeek && V.pendingSeek.id === vod.id) { const t = V.pendingSeek.t; V.pendingSeek = null; ui().vodPlayer?.seek?.(t, true); }
+    if (cur.lastT < 0) tick(vod.id, 0, 1);
   }
-  // 切片的音轨（clipControls 建的 <audio>）缓冲到能接着放（HAVE_FUTURE_DATA）
+
   async function trackReady(cur, maxMs) {
     const t0 = Date.now();
     while (V.cur === cur && Date.now() - t0 < maxMs) {
@@ -694,6 +907,8 @@
     clearInterval(cur.poll);
     for (const t of cur.timers || []) clearTimeout(t);
     cur.layer?.remove(); cur.heat?.remove(); cur.note?.remove(); cur.slate?.remove();
+    cur.deadBtn?.remove();
+    doc.querySelector('.dlg-vod .vod-dead-dm-card')?.remove();
     for (const el of cur.ctlEls || []) el.remove();
     if (cur.rev) reverseOff(cur, false);
     cur.track?.pause(); cur.track = null;
@@ -705,7 +920,6 @@
     WW.audio?.vod?.(null);
   }
 
-  // 那天之后再没出现过的人，回放里说完最后一句就不再说话（时间取自往上翻的历史里那一天的最后一句）
   function cutoffs(vod) {
     const out = {};
     const seg = ((V.D?.data.scrollback?.past) || []).find((p) => p.day === vod.day);
@@ -724,9 +938,27 @@
     return out;
   }
 
-  // 弹幕回放跟着往下走；你自己往上翻了就不跟，翻回底部又接着跟
+  function decorateDeadRow(cur, row, msg) {
+    if (!row || !msg || !msg.deadTarget) return;
+    row.classList.add('is-dead-dmable');
+    const nm = row.querySelector('.m-name');
+    if (nm) nm.title = '点击私聊 ' + msg.deadTarget;
+    const chip = doc.createElement('button');
+    chip.type = 'button';
+    chip.className = 'vod-inline-dm';
+    chip.textContent = '私聊';
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerDeadReplayDm(cur, msg.deadTarget);
+    });
+    const body = row.querySelector('.m-body');
+    if (body) body.append(chip);
+  }
+
   function push(cur, l) {
-    ui().vodPlayer?.pushChat?.(lineMsg(cur.vod, l, cur.base));
+    const msg = lineMsg(cur.vod, l, cur.base);
+    const row = ui().vodPlayer?.pushChat?.(msg);
+    decorateDeadRow(cur, row, msg);
     follow(cur);
   }
   function follow(cur) {
@@ -735,39 +967,33 @@
     list.scrollTop = list.scrollHeight;
     if (!cur.raf) cur.raf = requestAnimationFrame(() => { cur.raf = 0; if (cur.follow !== false) list.scrollTop = list.scrollHeight; });
   }
-  // 这一刻是不是在某个 moment 的弹幕里（那段不出闲聊，读得清楚）
   function inMoment(vod, t) { return (vod.moments || []).some((m) => t > m.at - 35 && t < m.at + 55); }
 
-  // 每秒一次：同名观众
   function tick(id, t, rate) {
     const cur = V.cur;
     if (!cur || cur.id !== id) return;
     if (rate) V.stage?.setSpeed?.(rate);
     if (t <= cur.lastT) return;
-    // 同名观众，说的是你今天的第一条弹幕，一字不差，样式和你自己发的一样
     if (cur.sameAt != null && t >= cur.sameAt && !st().sameName) {
       const S = st();
       push(cur, { t: Math.min(t, cur.sameAt + 1), user: S.name, text: S.firstMsg, self: true, avatar: S.avatar });
-      S.sameName = true; S.sameNameVod = id; V.D.save();
+      S.sameName = true; S.sameNameVod = id; V.D?.save?.();
       cur.sameAt = null;
-      bus().emit('story:sameName', { id });
+      bus()?.emit('story:sameName', { id });
     }
     cur.lastT = t;
   }
 
-  // 每 0.1 秒：按时间出弹幕、舞台动作、追踪丢失那一套、找到了哪一刻、切片的结尾
   function poll(cur) {
     if (V.cur !== cur) return;
     const P = ui().vodPlayer;
     const s = P?.state?.();
     if (!s || s.id !== cur.id) return;
-    if (cur.rev) { if (!doc.querySelector('.dlg-vod .scrub.is-drag')) reverseTick(cur); return; }   // 倒放时拖进度条：先别把它拽回去，松手时 seek 从那儿接着倒
+    if (cur.rev) { if (!doc.querySelector('.dlg-vod .scrub.is-drag')) reverseTick(cur); return; }
     const t = s.t;
     if (cur.pt < 0) cur.pt = -0.01;
-    // 正在拖进度条：什么都不出，松手的时候 vod:seek 会把弹幕一次排好。没发 vod:seek 的跳转（超过 1.5 秒）也当成拖过去
     if (doc.querySelector('.dlg-vod .scrub.is-drag')) { cur.dragging = true; return; }
     if (cur.dragging) { cur.dragging = false; if (Math.abs(t - cur.pt) > 0.5) { seek(cur.id, t); return; } }
-    // 往前跳得比真实经过的时间还多、或者往回跳，才算拖过（页面卡了一下、时间一下子走了好几秒，不算）
     const wall = performance.now(), expect = cur.wall ? ((wall - cur.wall) / 1000) * (s.rate || 1) : 0;
     cur.wall = wall;
     if (cur.pt > 0 && (t < cur.pt - 0.6 || t - cur.pt > expect + 1.5)) { seek(cur.id, t); return; }
@@ -794,10 +1020,9 @@
     const key = vodId + ':' + m.id;
     S.vodMoments = S.vodMoments || [];
     if (S.vodMoments.includes(key)) return;
-    S.vodMoments.push(key); V.D.save();
-    bus().emit('vod:moment', { vod: vodId, id: m.id, key: !!m.key });
+    S.vodMoments.push(key); V.D?.save?.();
+    bus()?.emit('vod:moment', { vod: vodId, id: m.id, key: !!m.key });
   }
-  // 拖进一段正在进行的动作里（她越过镜头往后看的那 30 秒、停笔盯着镜头的那段），从拖到的地方接着做完
   function ongoing(cur, t, rate) {
     if (!V.stage) return;
     let hold = null;
@@ -820,17 +1045,13 @@
       switch (a.do) {
         case 'hiccup':
           if (S?.glitch) S.glitch('hiccup', a.ms || 500); else S?.hiccup?.((a.ms || 500) / rate);
-          // 画面定住的那一下，录像的声音也断掉
           if (cur.track && !cur.track.paused) { cur.track.pause(); later(cur, (a.ms || 500) / rate, () => cur.track?.play?.().catch?.(() => null)); }
           break;
         case 'lightning': S?.lightning?.({ delay: 900 / rate, jolt: true }); WW.audio?.thunder?.({ delay: 0.9 / rate, gain: -4 }); break;
         case 'stare': S?.gaze?.('camera', { hold: a.ms || 6000, blink: false }); S?.play?.('stare', { now: true, ms: a.ms || 6000 }); break;
         case 'play': S?.play?.(a.name, { now: true }); break;
-        // 她停下笔，抬头看镜头
         case 'stop': S?.typing?.(false); S?.idle?.(false); S?.gaze?.('camera', { hold: 60000, blink: false }); S?.play?.('stare_silent', { now: true }); break;
-        // 接着写，像什么都没发生
         case 'write': S?.gaze?.(null); S?.idle?.(true); S?.play?.('read_monitor', { now: true }); break;
-        // 看的不是镜头，是镜头后面
         case 'lookPast':
           if (S?.lookPast) S.lookPast(a.side || 'r', a.ms || 8000);
           else { S?.idle?.(false); S?.gaze?.('camera', { hold: a.ms || 8000, blink: false }); later(cur, a.ms || 8000, () => S?.idle?.(true)); }
@@ -838,7 +1059,7 @@
         case 'sound': if (!cur.track) WW.audio?.thatSound?.({ gain: -6 }); break;
         case 'voice': WW.audio?.voice?.(a.url); break;
         case 'mech':
-          unsilence(cur);                      // 连麦断开以后的死寂，到机械声这里才回来
+          unsilence(cur);
           if (WW.voice?.mech) WW.voice.mech(a.text);
           else if (a.text === '我在') WW.audio?.voice?.('./audio/voice/xiaolin_here.mp3');
           break;
@@ -846,7 +1067,6 @@
     } catch (e) { console.warn('vod act', a.do, e); }
   }
 
-  // 连麦一断：整个房间（录像的声音也在同一道闸后面）切到数字零；只收自己切的
   function silence(cur) {
     try { const A = WW.audio; if (!A?.cut || cur.silenced || (A.state && A.state().cut !== 'restore')) return; A.cut('silence'); cur.silenced = true; } catch (e) { /* ignore */ }
   }
@@ -855,26 +1075,29 @@
     cur.silenced = false;
     try { const A = WW.audio; if (A?.state && A.state().cut === 'silence') A.cut('restore'); } catch (e) { /* ignore */ }
   }
-  // ---------- 画面上的状态：小林的连麦小窗、在线人数、盖在画面上的那张图（硬切，不淡入） ----------
+
   function applyState(cur, t) {
     const L = cur.layer;
     if (!L) return;
     if (cur.rec) drawRecAt(cur, t);
+    // Day 0 21:44 黄圆珠笔特写帧
+    if (cur.day0PenCard) {
+      const penAt = cur.vod.penCloseAt || 44;
+      cur.day0PenCard.hidden = !(t >= penAt - 0.5 && t <= penAt + 14);
+    }
     const w = stateAt(cur, t);
     const key = (e) => (e ? e.v + '|' + (e.img || '') + '|' + (e.label || '') : '');
     if (key(w.tile) !== cur.shown.tile) {
       cur.shown.tile = key(w.tile);
       const tile = L.querySelector('.vs-tile');
       const e = w.tile;
-      if (!e || e.v === 'none') { tile.hidden = true; unsilence(cur); }   // 拖回连麦之前：声音原样回来
+      if (!e || e.v === 'none') { tile.hidden = true; unsilence(cur); }
       else {
         tile.hidden = false;
-        // 连麦：真实平台那样左右分屏，小林占右半边（小窗太小，人影根本看不见）；他回头那一下整个画面硬切成他的镜头
         const full = e.v === 'turn';
         Object.assign(tile.style, full
           ? { right: '0', bottom: '0', top: '0', width: '100%', height: '100%', aspectRatio: 'auto', borderRadius: '0', outline: 'none' }
           : { right: '0', bottom: '0', top: '0', width: '50%', height: '100%', aspectRatio: 'auto', borderRadius: '0', outline: '1px solid rgba(255,255,255,.12)' });
-        // 他回头那一下：撕裂声跟着他的图（图还没解码好就等图换上的那一帧再响）
         const tear = () => { try { WW.audio?.glitch?.('tear', 420); } catch (er) { /* ignore */ } };
         if (full && (!e.img || probedOk.has(e.img))) tear();
         const off = e.v === 'off';
@@ -885,11 +1108,9 @@
         if (off) { msg.textContent = e.label || ''; pic.style.backgroundImage = 'none'; }
         else {
           name.textContent = e.label || '';
-          // 图还没到的时候：屏幕光照着的一张暗脸的样子（渐变），人影那一格多一块更黑的影子
           const fall = e.v === 'figure' || e.v === 'turn'
             ? 'radial-gradient(28% 44% at 76% 38%, rgba(0,0,0,.85), transparent 70%), radial-gradient(60% 70% at 45% 70%, #4a5a78, #10131b 75%)'
             : 'radial-gradient(60% 70% at 45% 70%, #4a5a78, #10131b 75%)';
-          // 图已经载好（打开时先载了）：同一帧换上，和撕裂声一起
           if (e.img && probedOk.has(e.img)) pic.style.backgroundImage = `url("${e.img}")`;
           else {
             pic.style.backgroundImage = fall;
@@ -919,12 +1140,11 @@
     }
   }
 
-  // ---------- 切片的声音：一条音轨跟着进度走；「倒放」把它倒过来放（雨声底下那句悄悄话） ----------
   function syncTrack(cur, s) {
     const a = cur.track;
     if (!a || cur.rev) return;
     if (!s.playing || s.buffering) { if (!a.paused) a.pause(); return; }
-    if (Math.abs(a.currentTime - s.t) > 0.35) { try { a.currentTime = s.t; } catch (e) { /* not loaded yet */ } }
+    if (Math.abs(a.currentTime - s.t) > 0.35) { try { a.currentTime = s.t; } catch (e) { /* ignore */ } }
     a.playbackRate = s.rate || 1;
     if (a.paused) a.play().catch(() => {});
   }
@@ -943,9 +1163,9 @@
       }
       if (V.cur !== cur) return;
       P.pause(); V.stage?.pause?.(true); cur.track?.pause();
-      dropSlate(cur);                                        // 倒放的时候「相关推荐」不能还盖在画面上
-      const s2 = P.state() || s;                            // 解码那一会儿播放器还在往前走：从现在的位置倒回去
-      const from = s2.t >= cur.vod.durSec - 0.2 || s2.t <= 0.2 ? cur.vod.durSec : s2.t;   // 从当前位置往回放；在头上或尾上就从尾放
+      dropSlate(cur);
+      const s2 = P.state() || s;
+      const from = s2.t >= cur.vod.durSec - 0.2 || s2.t <= 0.2 ? cur.vod.durSec : s2.t;
       const node = ctx.createBufferSource();
       node.buffer = cur.revBuf;
       node.connect(ctx.destination);
@@ -961,19 +1181,18 @@
   function reverseOff(cur, ended) {
     const r = cur.rev;
     cur.rev = null;
-    try { r?.node.stop(); } catch (e) { /* already stopped */ }
+    try { r?.node.stop(); } catch (e) { /* ignore */ }
     cur.revBtn?.classList.remove('is-on');
     if (cur.revBtn) cur.revBtn.lastChild.textContent = tpl('clip_reverse', '倒放');
-    if (ended) { const P = ui().vodPlayer; P?.seek?.(0, true); P?.pause?.(); }   // 倒到头了：停在开头
+    if (ended) { const P = ui().vodPlayer; P?.seek?.(0, true); P?.pause?.(); }
   }
   function reverseTick(cur) {
     const r = cur.rev;
     const t = Math.max(0, r.from - (cur.actx.currentTime - r.at));
-    ui().vodPlayer?.seek?.(t, false);                    // 进度条往回走，画面上的小窗跟着倒回去；弹幕不动
+    ui().vodPlayer?.seek?.(t, false);
     applyState(cur, t);
   }
 
-  // 进度条上的高能进度条、悬停提示，播放器上的追踪丢失提示和真实房间那一层
   function mountUi(cur) {
     const dlg = doc.querySelector('.dlg-vod');
     if (!dlg) return;
@@ -992,18 +1211,50 @@
     if (list) {
       const check = () => setTimeout(() => { cur.follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40; }, 60);
       for (const ev of ['wheel', 'touchmove', 'keydown', 'pointerup']) list.addEventListener(ev, check, { passive: true });
+      // 点击回放弹幕中已故观众（橘子汽水 / 阿柚 / 小林）的头像或昵称即可发起回放私聊
+      const deadWho = DECEASED_BY_VOD[vod.id];
+      if (deadWho) {
+        list.addEventListener('click', (e) => {
+          const row = e.target.closest && e.target.closest('.msg.is-dead-dmable');
+          if (!row) return;
+          if (e.target.closest('.m-name, .m-av')) {
+            e.preventDefault();
+            e.stopPropagation();
+            triggerDeadReplayDm(cur, deadWho);
+          }
+        });
+      }
+    }
+    // 已故观众回放（d0412 / d0655 / d0868）：弹幕回放标题栏右侧挂「私聊 XXX」按钮
+    const deadWho = DECEASED_BY_VOD[vod.id];
+    if (deadWho) {
+      const chatHead = dlg.querySelector('.vod-chat > h3');
+      if (chatHead) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vod-dead-dm-btn';
+        btn.innerHTML = (_?.icon ? _.icon('dm') : '') + `<span>私聊 ${deadWho}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          triggerDeadReplayDm(cur, deadWho);
+        });
+        chatHead.append(btn);
+        cur.deadBtn = btn;
+      }
     }
     const tip = dlg.querySelector('.scrub-tip');
     if (tip) {
       cur.note = doc.createElement('div');
-      Object.assign(cur.note.style, { maxWidth: '168px', margin: '0 auto 3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '12px', color: '#f6d8b8' });
+      Object.assign(cur.note.style, { maxWidth: '176px', margin: '0 auto 3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '12px', color: '#f6d8b8' });
       cur.note.className = 'pv-note';
       cur.note.hidden = true;
       tip.insertBefore(cur.note, tip.lastChild);
     }
     if (video) {
+      const isDay0 = vod.id === 'd0001' || vod.day === 0;
+      if (isDay0) dlg.classList.add('is-day0-vod');
       const L = (cur.layer = doc.createElement('div'));
-      L.className = 'vod-scene';
+      L.className = 'vod-scene' + (isDay0 ? ' is-day0-raw' : '');
       Object.assign(L.style, { position: 'absolute', inset: '0', zIndex: '2', pointerEvents: 'none' });
       const cover = doc.createElement('div');
       cover.className = 'vs-cover';
@@ -1015,7 +1266,6 @@
       Object.assign(clabel.style, { position: 'absolute', left: '2.2cqw', top: '2cqw', color: 'rgba(240,240,236,.9)', font: '500 max(10px, 1.5cqw)/1 ui-monospace, Menlo, Consolas, monospace', letterSpacing: '.04em', textShadow: '0 1px 2px rgba(0,0,0,.7)' });
       cover.append(grain, clabel);
       cover.hidden = true;
-      // 小林的连麦：右半边分屏（render 时按 v 定大小）
       const tile = doc.createElement('div');
       tile.className = 'vs-tile';
       Object.assign(tile.style, { position: 'absolute', right: '2cqw', bottom: '2cqw', width: '24%', aspectRatio: '4 / 3', borderRadius: '.7cqw', overflow: 'hidden', background: '#000', boxShadow: '0 .4cqw 1.6cqw rgba(0,0,0,.45)', outline: '1px solid rgba(255,255,255,.22)' });
@@ -1031,18 +1281,46 @@
       toff.hidden = true;
       tile.append(pic, tname, toff);
       tile.hidden = true;
-      // 在线人数：和直播间右上角那个一样
       const count = doc.createElement('span');
       count.className = 'ov-chip ov-count vs-count';
       Object.assign(count.style, { position: 'absolute', top: '2cqw', right: '2cqw', fontSize: 'max(9px, 1.15cqw)', lineHeight: '1' });
       count.innerHTML = (_?.icon ? _.icon('user') : '') + '<b></b>';
       count.hidden = true;
       L.append(cover, tile, count);
+
+      // 第 0 天专属 360p 原始试播采集 HUD（试播 · 无背景音乐 · 动态 0F:RR 时长 · 21:44 黄圆珠笔特写 · 仅「在吗」在线）
+      if (isDay0) {
+        const rs = runStateApi.get();
+        const hud = doc.createElement('div');
+        hud.className = 'day0-raw-hud';
+        hud.innerHTML = `<div class="d0-top"><span class="d0-pill">360P RAW · 试播</span><span class="d0-meta">无背景音乐 · 仅「在吗」在线</span></div>`
+          + `<div class="d0-bot"><span class="d0-clock tnum">1999 / DAY 0 · 21:00</span><span class="d0-dur tnum">总时长 ${rs.trueRoom.durText}</span></div>`;
+        const penCard = doc.createElement('div');
+        penCard.className = 'day0-pen-closeup';
+        penCard.hidden = true;
+        penCard.innerHTML = `<div class="d0-pen-tag tnum">21:44 · 桌面近景特写</div>`
+          + `<svg viewBox="0 0 220 34" width="188" height="28" aria-hidden="true"><rect x="12" y="11" width="16" height="11" rx="2.4" fill="#d9c487" stroke="#6c5622" stroke-width="1"/><polygon points="26,10 176,10.4 182,12 182,21 176,22.6 26,23" fill="#e5b935" fill-opacity=".86" stroke="#6a4e11" stroke-width="1"/><rect x="64" y="14.8" width="110" height="3.2" rx="1" fill="#241a12" opacity=".9"/><polygon points="182,12 204,15.2 204,17.8 182,21" fill="#c9a54a" stroke="#5f4716" stroke-width=".9"/><circle cx="206" cy="16.5" r="1.2" fill="#1e1b18"/></svg>`
+          + `<div class="d0-pen-cap">半透明旧黄色圆珠笔停在桌沿（0.7 · 94）</div>`;
+        cur.day0PenCard = penCard;
+        L.append(hud, penCard);
+        if (scrub && vod.penCloseAt && vod.durSec) {
+          const mk = doc.createElement('button');
+          mk.type = 'button';
+          mk.className = 'day0-scrub-mark';
+          mk.title = '21:44 · 黄色圆珠笔特写';
+          mk.style.left = Math.min(96, Math.max(4, (vod.penCloseAt / vod.durSec) * 100)) + '%';
+          mk.addEventListener('pointerdown', (e) => e.stopPropagation());
+          mk.addEventListener('click', (e) => { e.stopPropagation(); ui().vodPlayer?.seek?.(vod.penCloseAt, true); });
+          const tr = scrub.querySelector('.tr');
+          if (tr) tr.append(mk);
+        }
+      }
+
       if (vod.screen) {
         const cv = doc.createElement('canvas');
         cv.className = 'vs-rec';
         cv.width = 1440; cv.height = 810;
-        Object.assign(cv.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', background: '#f4f5f7' });
+        Object.assign(cv.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', background: '#f7f3f5' });
         L.insertBefore(cv, L.firstChild);
         cur.rec = { cv, ctx: cv.getContext('2d'), key: '' };
         recImages(vod);
@@ -1052,6 +1330,7 @@
     if (vod.clip && vod.audio) clipControls(cur, dlg);
     commentTweaks(cur, dlg);
   }
+
   function commentTweaks(cur, dlg) {
     const ul = dlg.querySelector('.vod-cmts');
     if (!ul) return;
@@ -1064,20 +1343,19 @@
       if (span) { span.style.textDecoration = 'line-through'; span.style.opacity = '.45'; }
       const tag = doc.createElement('small');
       tag.textContent = ' ' + tpl('comment_deleted', '该评论已被删除');
-      tag.style.color = 'var(--ink-3, #999)';
+      tag.style.color = 'var(--ink-3, #908489)';
       span?.after(tag);
     });
     const o = vod.onOpen;
     if (o && o.text) {
-      // 你点开的这一下，也算一次
       const li = lis[0] ? lis[0].cloneNode(true) : null;
       if (!li) return;
       const img = li.querySelector('img'); if (img) img.src = ui()._?.avatarUrl?.('default', o.user) || img.src;
-      const who = li.querySelector('.who'); if (who) who.textContent = o.user;
+      const who = li.querySelector('.who'); if (who) who.textContent = norm(o.user);
       const at = li.querySelector('.at'); if (at) { at.textContent = tpl('comment_now', '刚刚'); at.disabled = true; }
-      const sp = li.querySelector('span'); if (sp) { sp.textContent = o.text; sp.style.textDecoration = ''; sp.style.opacity = ''; }
+      const sp = li.querySelector('span'); if (sp) { sp.textContent = norm(o.text); sp.style.textDecoration = ''; sp.style.opacity = ''; }
       li.querySelector('small')?.remove();
-      li.style.background = 'rgba(226, 235, 242, .55)';
+      li.style.background = 'rgba(244, 232, 236, .65)';
       li.style.transition = 'background 1.6s';
       ul.insertBefore(li, ul.firstChild);
       setTimeout(() => { li.style.background = ''; }, 900);
@@ -1085,6 +1363,7 @@
       if (h) h.textContent = h.textContent.replace(/(\d+)\s*$/, (m0, n) => String(Number(n) + 1));
     }
   }
+
   function commentImg(li, src) {
     const span = li.querySelector('span');
     if (!span) return;
@@ -1093,7 +1372,7 @@
       if (!ok) {
         const tag = doc.createElement('small');
         tag.textContent = ' ' + tpl('comment_img_missing', '[图片]');
-        tag.style.color = 'var(--ink-3, #999)';
+        tag.style.color = 'var(--ink-3, #908489)';
         span.after(tag);
         return;
       }
@@ -1105,7 +1384,6 @@
       im.src = src; im.alt = ''; im.loading = 'lazy';
       Object.assign(im.style, { display: 'block', maxWidth: '148px', maxHeight: '108px', borderRadius: '4px', objectFit: 'cover', boxShadow: '0 0 0 1px rgba(0,0,0,.08)' });
       b.append(im);
-      // 点一下放大，再点一下收回去（帖子里看图的样子）
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         const big = b.dataset.big !== '1';
@@ -1116,7 +1394,7 @@
       (span.parentNode || li).append(b);
     });
   }
-  // 只有这个切片有：倒放、下载音频
+
   async function clipControls(cur, dlg) {
     const ok = await fetch(cur.vod.audio, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
     if (!ok || V.cur !== cur) return;
@@ -1137,7 +1415,7 @@
     };
     const rev = (cur.revBtn = mk('button', 'vod-rev', null, tpl('clip_reverse', '倒放')));
     rev.type = 'button';
-    rev.addEventListener('click', (e) => { e.stopPropagation(); if (cur.rev) { reverseOff(cur, false); ui().vodPlayer?.play?.(); } else reverseOn(cur); });   // 「正放」：从倒到的地方接着往前放
+    rev.addEventListener('click', (e) => { e.stopPropagation(); if (cur.rev) { reverseOff(cur, false); ui().vodPlayer?.play?.(); } else reverseOn(cur); });
     const dl = mk('a', 'vod-dl', 'download', tpl('clip_download', '下载音频'));
     dl.href = cur.vod.audio;
     dl.setAttribute('download', cur.vod.download || 'clip.wav');
@@ -1145,7 +1423,7 @@
     if (before) { ctl.insertBefore(rev, before); ctl.insertBefore(dl, before); } else ctl.append(rev, dl);
     cur.ctlEls = [rev, dl];
   }
-  // 高能进度条：弹幕多的地方高。开头、有人留评论的时间点、moments 都会冒起来；其他时间几乎是平的，可以直接跳过
+
   function heatSvg(vod) {
     const N = 500, dur = vod.durSec || 3600;
     let seed = 0; for (const c of vod.id) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
@@ -1177,9 +1455,9 @@
     Object.assign(svg.style, { position: 'absolute', left: '0', right: '0', top: '-14px', width: '100%', height: '26px', pointerEvents: 'none', opacity: '.62', transition: 'opacity .15s' });
     const path = doc.createElementNS(ns, 'path');
     path.setAttribute('d', d);
-    path.setAttribute('fill', 'var(--accent, #c8785a)');
+    path.setAttribute('fill', 'var(--accent, #955b6d)');
     path.setAttribute('fill-opacity', '.28');
-    path.setAttribute('stroke', 'var(--accent, #c8785a)');
+    path.setAttribute('stroke', 'var(--accent, #955b6d)');
     path.setAttribute('stroke-opacity', '.55');
     path.setAttribute('stroke-width', '1.2');
     path.setAttribute('vector-effect', 'non-scaling-stroke');
@@ -1190,7 +1468,6 @@
   function seek(id, t) {
     const cur = V.cur;
     if (!cur || cur.id !== id) return;
-    // 拖到哪儿，弹幕回放就是那一刻以前的全部（列表最多留 300 条，只放最后这些），滚到最底下
     const P = ui().vodPlayer;
     P?.clearChat?.();
     const lines = [];
@@ -1199,25 +1476,29 @@
       if (e.line) lines.push(e.line);
       if (e.found && t - e.t < 60) found(cur, e.found);
     }
-    for (const l of lines.slice(-280)) ui().vodPlayer?.pushChat?.(lineMsg(cur.vod, l, cur.base))?.classList.remove('is-new');
+    for (const l of lines.slice(-280)) {
+      const msg = lineMsg(cur.vod, l, cur.base);
+      const row = ui().vodPlayer?.pushChat?.(msg);
+      row?.classList.remove('is-new');
+      decorateDeadRow(cur, row, msg);
+    }
     cur.follow = true;
     follow(cur);
-    // 拖到前面去了，同名观众就出现在你跳到的地方
     if (cur.sameAt != null && t > cur.sameAt) cur.sameAt = t + 5;
     cur.lastT = t;
     cur.pt = t;
     applyState(cur, t);
     ongoing(cur, t, P?.state?.()?.rate || 1);
-    if (cur.track) { try { cur.track.currentTime = t; } catch (e) { /* not loaded yet */ } }
+    if (cur.track) { try { cur.track.currentTime = t; } catch (e) { /* ignore */ } }
     if (cur.vod.clip && t < cur.vod.durSec - 0.5) { cur.ended = false; cur.slate?.remove(); cur.slate = null; }
     if (cur.rev) revSeek(cur, t);
   }
-  // 倒放中拖了进度条：从拖到的地方接着往回放
+
   function revSeek(cur, t) {
     const r = cur.rev, ctx = cur.actx;
     if (!r || !ctx || !cur.revBuf) return;
     if (t <= 0.1) { reverseOff(cur, true); return; }
-    try { r.node.onended = null; r.node.stop(); } catch (e) { /* already stopped */ }
+    try { r.node.onended = null; r.node.stop(); } catch (e) { /* ignore */ }
     const node = ctx.createBufferSource();
     node.buffer = cur.revBuf; node.connect(ctx.destination);
     node.start(0, Math.max(0, cur.revBuf.duration - t));
@@ -1225,18 +1506,17 @@
     node.onended = () => { if (cur.rev && cur.rev.node === node) reverseOff(cur, true); };
   }
 
-  // 进度条悬停预览：那一刻有东西的地方，小图下面出一句那时候的弹幕
   function preview(id, t) {
     const v = find(id);
     if (!v) return;
     const P = ui().vodPlayer;
     const cur = V.cur;
     const dur = v.durSec || 3600;
-    const win = Math.max(45, dur * 0.012);
-    const m = (v.moments || []).find((x) => Math.abs(x.at - 6 - t) <= win);
+    const win = Math.max(16, dur * 0.015);
+    const m = (v.moments || []).find((x) => Math.abs(x.at - 4 - t) <= win);
     if (cur && cur.note) {
       cur.note.hidden = !m;
-      cur.note.textContent = m ? m.hook || '' : '';
+      cur.note.textContent = m ? norm(m.hook || '') : '';
     }
     const hit = (v.preview || []).find((p) => Math.abs(p.at - t) <= Math.max(45, dur * 0.006));
     if ((hit && hit.img === 'empty') || (m && m.img === 'empty')) { P?.setPreview?.(`./img/room/room_${v.lighting || 'night'}.jpg`); return; }
@@ -1245,36 +1525,36 @@
     P?.setPreview?.(ui().vods?.thumbUrl?.(v) || null);
   }
 
-  // ---------- 切片：聊天里芝士焗饭发的那条，点开只放那几十秒 ----------
   V.openClip = function (id, opts = {}) {
     const c = V.clips[id];
     const full = c && V.list.find((v) => v.id === c.vod);
     if (!c || !full) return false;
     const m = (full.moments || []).find((x) => x.id === c.moment);
     if (!m) return false;
-    const off = m.at + c.from;                      // 切片开头在整场里的秒数
+    const off = m.at + c.from;
     const shiftM = Object.assign({}, m, { at: -c.from });
     const vod = {
-      id: 'clip_' + id, clip: true, from: full.id, title: c.title, day: full.day, lighting: full.lighting, durSec: c.durSec || 41,
-      plays: plays('clip_' + id, c.plays), desc: c.desc || '', era: full.era, music: full.music, comments: c.comments || [],
+      id: 'clip_' + id, clip: true, from: full.id, title: norm(c.title), day: full.day, lighting: full.lighting, durSec: c.durSec || 41,
+      plays: plays('clip_' + id, c.plays), desc: norm(c.desc || ''), era: full.era, music: full.music, comments: (c.comments || []).map((x) => Object.assign({}, x, { user: norm(x.user), text: norm(x.text) })),
       replay: [], pool: {}, moments: [shiftM], allowSameName: false, startAt: baseTime(full) + off * 1000, generated: true,
       thumb: c.cover || ui().vods?.thumbUrl?.(full), related: c.related || [full.id], fullAt: Math.max(0, off - 20),
       viewers: full.viewers, audio: c.audio, reverse: !!c.reverse, download: c.download, onOpen: c.onOpen,
     };
     V.clipVod = vod;
     const S = st();
-    S.vodPlays['clip_' + id] = (S.vodPlays['clip_' + id] || 0) + 1; V.D.save();
+    S.vodPlays = S.vodPlays || {};
+    S.vodPlays['clip_' + id] = (S.vodPlays['clip_' + id] || 0) + 1; V.D?.save?.();
     vod.plays = plays('clip_' + id, c.plays);
     ui().vodPlayer?.open?.(vod);
-    bus().emit('vod:clipOpen', { id, from: opts.from || null, plays: vod.plays });
+    bus()?.emit('vod:clipOpen', { id, from: opts.from || null, plays: vod.plays });
     return true;
   };
+
   function clipEnd(cur) {
     const vod = cur.vod;
-    bus().emit('vod:clipEnd', { id: vod.id.replace(/^clip_/, ''), vod: vod.from });
+    bus()?.emit('vod:clipEnd', { id: vod.id.replace(/^clip_/, ''), vod: vod.from });
     const video = doc.querySelector('.dlg-vod .vod-video');
     if (!video) return;
-    const tpl = (k, d) => (V.D?.data.vods?.templates || {})[k] || d;
     const _ = ui()._;
     const box = (cur.slate = doc.createElement('div'));
     box.className = 'vod-slate';
@@ -1292,7 +1572,7 @@
       Object.assign(a.style, { flex: '1 1 0', maxWidth: '30%', padding: '0', border: '0', background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', pointerEvents: 'auto' });
       const img = doc.createElement('div');
       Object.assign(img.style, { aspectRatio: '16 / 9', borderRadius: '.8cqw', background: `#2a221c center / cover url("${ui().vods?.thumbUrl?.(v) || ''}")`, position: 'relative' });
-      if (v.badge) { const b = doc.createElement('span'); b.textContent = v.badge; Object.assign(b.style, { position: 'absolute', left: '.6cqw', top: '.6cqw', padding: '1px 6px', borderRadius: '4px', background: 'var(--accent, #c8785a)', color: '#fff', fontSize: 'max(10px, 1.1cqw)', fontWeight: '600' }); img.append(b); }
+      if (v.badge) { const b = doc.createElement('span'); b.textContent = v.badge; Object.assign(b.style, { position: 'absolute', left: '.6cqw', top: '.6cqw', padding: '1px 6px', borderRadius: '4px', background: 'var(--accent, #955b6d)', color: '#fff', fontSize: 'max(10px, 1.1cqw)', fontWeight: '600' }); img.append(b); }
       const dur = doc.createElement('span');
       dur.textContent = ui().vods?.durText?.(v) || '';
       Object.assign(dur.style, { position: 'absolute', right: '.6cqw', bottom: '.6cqw', padding: '0 5px', borderRadius: '4px', background: 'rgba(0,0,0,.6)', fontSize: 'max(10px, 1.1cqw)' });
@@ -1328,7 +1608,6 @@
     video.append(box);
   }
 
-  // ---------- 加更：第四段出现在最上面 ----------
   V.makeExtra = function () {
     const D = V.D, S = D.st;
     if (S.extra) return;
@@ -1341,7 +1620,6 @@
     insertWhenFree(vod, 0);
     dayThumb(vod);
   };
-  // 你的鼠标正停在回放那一排上、或者正开着回放的时候不插：不然你点下去的那张就变成了加更
   function insertWhenFree(vod, n) {
     const busy = doc.querySelector('#vod-grid:hover, #vod-grid-page:hover') || ui().vodPlayer?.isOpen?.();
     if (busy && n < 60) { setTimeout(() => insertWhenFree(vod, n + 1), 1500); return; }
@@ -1352,22 +1630,19 @@
   function spread(lines, from, to, seed) {
     const R = rng(String(seed || 'spread') + lines.join('|'));
     const n = lines.length; const out = [];
-    for (let i = 0; i < n; i++) out.push({ t: Math.round(from + ((to - from) * (i + R() * 0.6)) / n), user: '雾雾', text: lines[i], kind: 'her' });
+    for (let i = 0; i < n; i++) out.push({ t: Math.round(from + ((to - from) * (i + R() * 0.6)) / n), user: '寞寞', text: norm(lines[i]), kind: 'her' });
     return out;
   }
-  // 你说过的话（director.usableLine 过得了的、2–20 个字、不重复），最近的在前
   function yourWords(S, until) {
     const ok = WW.director?.usableLine || ((x) => !!x);
     const out = [];
     for (const m of (S.msgs || []).slice().reverse()) {
-      if (until && m.at && m.at > until) continue;          // 录像里只有那时候以前你说过的话
+      if (until && m.at && m.at > until) continue;
       const x = String(m.text || '').trim();
       if (x.length >= 2 && x.length <= 20 && ok(x) && !out.includes(x)) out.push(x);
     }
     return out;
   }
-  // 写好的句子，空位：{w} 你说过的一句（每次换一句）、{first} 你今天的第一条、{catch} 你的口头禅、{name}、{away} 你切走的钟点。
-  // 填不上的那句就不出
   function fillTrack(track, S, extra) {
     const words = yourWords(S, extra && extra.at ? extra.at + (extra.dur || 184) * 1000 : 0);
     const ok = WW.director?.usableLine || ((x) => !!x);
@@ -1379,35 +1654,34 @@
     const out = [];
     for (const l of track) {
       let miss = false;
-      const text = String(l.text).replace(/\{(w|first|catch|name|away)\}/g, (_, k) => {
+      const text = norm(String(l.text)).replace(/\{(w|first|catch|name|away)\}/g, (_, k) => {
         let v = '';
         if (k === 'w') { while (wi < words.length && used.has(words[wi])) wi++; v = words[wi++] || ''; }
         else if (k === 'first') v = first && !used.has(first) ? first : '';
         else if (k === 'catch') v = cat && !used.has(cat) ? cat : '';
         else if (k === 'name') v = S.name || '';
-        else if (k === 'away') v = extra && extra.away ? WW.clock.fmtTime(new Date(extra.away)) : '';
+        else if (k === 'away') v = extra && extra.away && WW.clock ? WW.clock.fmtTime(new Date(extra.away)) : '';
         if (!v) miss = true;
         if (k === 'w' || k === 'first' || k === 'catch') used.add(v);
         return v;
       });
-      if (!miss) out.push({ t: l.t, user: '雾雾', text, kind: 'her' });
+      if (!miss) out.push({ t: l.t, user: '寞寞', text, kind: 'her' });
     }
     return out;
   }
-  function tpl(key, def) { return (V.D?.data.vods?.templates || {})[key] || def; }
+  function tpl(key, def) { const raw = (V.D?.data.vods?.templates || {})[key]; return raw != null ? norm(raw) : def; }
 
   function buildExtra(x) {
     const light = lightAt(x.at || now());
     const track = tpl('extra_lines', [{ t: 6, text: '加更一小会儿（小声）' }, { t: 40, text: '{w}' }, { t: 90, text: '{w}' }, { t: 150, text: '等你回来（小声）' }]);
     const dur = x.dur || 184;
     return {
-      id: 'extra', generated: true, title: '陪你自习 · 加更', day: WW.clock.dayNumber(), lighting: light, durSec: dur, plays: plays('extra', 1),
+      id: 'extra', generated: true, title: '陪你自习 · 加更', day: WW.clock ? WW.clock.dayNumber() : 1031, lighting: light, durSec: dur, plays: plays('extra', 1),
       desc: tpl('extra_desc', '加更一小会儿'), era: 'P', music: 'piano', startAt: x.at, comments: [],
       replay: fillTrack(track, st(), x).filter((l) => l.t < dur - 4), pool: {}, allowSameName: false, thumb: './img/thumbs/extra.jpg',
     };
   }
-  // 余波：芝士焗饭把你这一场剪成了切片。内容是你那晚的屏幕录像：你的页面、她空着的椅子、你的弹幕按真实时间出现，
-  // 最后一帧停在你的输入框打出「我在」，角上 REC。不用背影图，也不画一个"你"
+
   function buildAfterLeft(S) {
     const end = S.endedAt || S.lastLeave || now();
     const ok = WW.director?.usableLine || ((x) => !!x);
@@ -1415,21 +1689,20 @@
     const start = Math.min(S.firstAt || end, msgs.length ? msgs[0].at - 30000 : end) - 5000;
     const dur = Math.max(90, Math.round((end - start) / 1000) + 12);
     const name = S.name || '';
-    const day = S.endDay || WW.clock.dayNumber();
+    const day = S.endDay || (WW.clock ? WW.clock.dayNumber() : 1031);
     const c0 = new Date(start + 5000);
-    const fill = (x) => String(x || '').replace('{name}', name).replace('{day}', day).replace('{clock}', String(c0.getHours()).padStart(2, '0') + ':' + String(c0.getMinutes()).padStart(2, '0'));
+    const fill = (x) => norm(String(x || '')).replace('{name}', name).replace('{day}', day).replace('{clock}', String(c0.getHours()).padStart(2, '0') + ':' + String(c0.getMinutes()).padStart(2, '0'));
     const replay = [{ t: 3, user: '', text: (ui()._?.t?.('enterName', { name }) || name + ' 进入了直播间'), kind: 'system' }]
       .concat(msgs.map((m) => ({ t: Math.max(4, Math.round((m.at - start) / 100) / 10), user: name, text: m.text, self: true, avatar: S.avatar })));
     const mmss = (t) => { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
     const firstT = replay[1] ? replay[1].t : dur * 0.2;
-    const comments = (tpl('today_comments', []) || []).map((c) => Object.assign({ at: mmss(c.p === 'first' ? firstT + 3 : c.p * dur), user: c.user, text: c.text }, c.img ? { img: c.img } : {}))
+    const rawCmts = (V.D?.data.vods?.templates?.today_comments) || [];
+    const comments = rawCmts.map((c) => Object.assign({ at: mmss(c.p === 'first' ? firstT + 3 : c.p * dur), user: norm(c.user), text: norm(c.text) }, c.img ? { img: c.img } : {}))
       .sort((a, b) => a.at.split(':').reduce((x, y) => x * 60 + +y, 0) - b.at.split(':').reduce((x, y) => x * 60 + +y, 0));
-    // 每回来看一次，播放又多了一截
     const visits = Math.max(1, S.visits || 1);
     const base = 900 + visits * 2600 + (hashStr(name + day) % 700);
     const light = lightAt(end);
     const typeAt = dur - 6;
-    // 人数：走到高潮的那一晚，录像里的人数也跟着涨上去；没走到的就一直是那几个人
     const counts = S.ended ? [[0, 5], [dur * 0.62, 12], [dur * 0.72, 47], [dur * 0.8, 213], [dur * 0.88, 1284]] : [[0, 5]];
     return {
       id: 'afterleft', generated: true, screen: true, clipOf: 'today', title: fill(tpl('today_title', '【切片】第{day}天 · {name}')), by: tpl('today_by', '芝士焗饭'),
@@ -1441,7 +1714,7 @@
     };
   }
 
-  // ---------- 屏幕录像：照着那晚的数据重画你的页面（和她显示器上的页面镜像同一个版式） ----------
+  // ---------- 屏幕录像（微粉素纸配色 & 寞寞命名） ----------
   const REC_IM = new Map();
   function recIm(src) {
     if (!src) return null;
@@ -1467,7 +1740,6 @@
   function drawRecAt(cur, t) {
     const R = cur.rec;
     const v = cur.vod;
-    // 一秒一帧就够了；打字和光标闪的那几秒画得勤一点
     const k = t >= v.rec.typeAt - 1 ? Math.floor(t * 4) : Math.floor(t * 2);
     const key = k + '|' + (cur.rev ? 1 : 0);
     if (key === R.key) return;
@@ -1493,12 +1765,12 @@
   }
   function circleImg(c, im, x, y, d, fill) {
     c.save(); c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.clip();
-    if (im) c.drawImage(im, x, y, d, d); else { c.fillStyle = fill || '#d9dee4'; c.fillRect(x, y, d, d); }
+    if (im) c.drawImage(im, x, y, d, d); else { c.fillStyle = fill || '#e6dce0'; c.fillRect(x, y, d, d); }
     c.restore();
   }
   function drawRec(c, v, t, W, H) {
     const R = v.rec, _ = ui()._;
-    const T = (k, o, d) => { const x = _?.t?.(k, o); return x && x !== k ? x : d; };
+    const T = (k, o, d) => { const x = _?.t?.(k, o); return x && x !== k ? norm(x) : d; };
     const f = getComputedStyle(doc.body).fontFamily || 'sans-serif';
     const clock = new Date((v.startAt || now()) + t * 1000);
     const typed = t >= R.typeAt + 0.9 ? '我在' : t >= R.typeAt ? '我' : '';
@@ -1506,17 +1778,15 @@
     let count = R.counts[0][1];
     for (const [at, n] of R.counts) if (t >= at) count = n;
     c.save();
-    c.fillStyle = '#f4f5f7'; c.fillRect(0, 0, W, H);
-    // 顶栏：站名、导航、你的名字
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, 60); c.fillStyle = '#e4e7eb'; c.fillRect(0, 60, W, 1);
+    c.fillStyle = '#f7f3f5'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, 60); c.fillStyle = '#eadfe3'; c.fillRect(0, 60, W, 1);
     circleImg(c, recIm(_?.avatarUrl?.('her')), 24, 14, 32);
-    c.fillStyle = '#1f2329'; c.font = `700 22px ${f}`; c.fillText(T('siteName', null, '雾雾的自习室'), 66, 38);
-    c.font = `17px ${f}`; c.fillStyle = '#545b66';
+    c.fillStyle = '#221e20'; c.font = `700 22px ${f}`; c.fillText(T('siteName', null, '寞寞的自习室'), 66, 38);
+    c.font = `17px ${f}`; c.fillStyle = '#5a5155';
     ['直播', '回放', '提问箱', '会员', '关于'].forEach((n, i) => c.fillText(n, 300 + i * 74, 37));
-    c.fillStyle = '#3c6e91'; c.fillRect(300, 57, 34, 3);
-    // 画面：她的椅子是空的
+    c.fillStyle = '#955b6d'; c.fillRect(300, 57, 34, 3);
     const vx = 24, vy = 80, vw = 860, vh = Math.round(vw * 9 / 16);
-    c.fillStyle = '#111317'; c.fillRect(vx, vy, vw, vh);
+    c.fillStyle = '#141113'; c.fillRect(vx, vy, vw, vh);
     const plate = recIm(R.plate);
     if (plate) {
       const sc = Math.max(vw / plate.naturalWidth, vh / plate.naturalHeight), sw = vw / sc, sh = vh / sc;
@@ -1527,31 +1797,29 @@
     const badge = `陪你自习 · 第${R.day}天 ${p2(clock.getHours())}:${p2(clock.getMinutes())}:${p2(clock.getSeconds())}`;
     c.font = `600 15px ${f}`;
     const bw = c.measureText(badge).width + 20;
-    c.fillStyle = 'rgba(20,22,26,.62)'; rr(c, vx + 78, vy + 14, bw, 26, 4); c.fill();
+    c.fillStyle = 'rgba(20,18,20,.62)'; rr(c, vx + 78, vy + 14, bw, 26, 4); c.fill();
     c.fillStyle = '#fff'; c.fillText(badge, vx + 88, vy + 32);
     const cs = String(count);
     c.font = `600 15px ${f}`;
     const cw0 = c.measureText(cs).width + 40;
-    c.fillStyle = 'rgba(20,22,26,.62)'; rr(c, vx + vw - 14 - cw0, vy + 14, cw0, 26, 4); c.fill();
+    c.fillStyle = 'rgba(20,18,20,.62)'; rr(c, vx + vw - 14 - cw0, vy + 14, cw0, 26, 4); c.fill();
     c.fillStyle = '#fff'; c.beginPath(); c.arc(vx + vw - cw0 + 2, vy + 23, 4, 0, Math.PI * 2); c.fill();
     c.beginPath(); c.arc(vx + vw - cw0 + 2, vy + 35, 7, Math.PI, 0); c.fill();
     c.fillText(cs, vx + vw - cw0 + 14, vy + 32);
-    // 信息栏
     circleImg(c, recIm(_?.avatarUrl?.('her')), vx, vy + vh + 16, 48);
-    c.fillStyle = '#1f2329'; c.font = `700 22px ${f}`;
+    c.fillStyle = '#221e20'; c.font = `700 22px ${f}`;
     c.fillText(T('streamTitle', { day: R.day }, `陪你自习 · 第${R.day}天`), vx + 62, vy + vh + 38);
-    c.font = `15px ${f}`; c.fillStyle = '#545b66'; c.fillText('雾雾  ·  学习  ·  陪伴  ·  不露脸', vx + 62, vy + vh + 62);
-    // 弹幕栏
+    c.font = `15px ${f}`; c.fillStyle = '#5a5155'; c.fillText('寞寞  ·  学习  ·  陪伴  ·  不露脸', vx + 62, vy + vh + 62);
     const cx = 904, cw = W - cx - 24, cy = 80, ch = H - cy - 24;
-    c.fillStyle = '#fff'; rr(c, cx, cy, cw, ch, 8); c.fill(); c.strokeStyle = '#e4e7eb'; c.lineWidth = 1; rr(c, cx, cy, cw, ch, 8); c.stroke();
-    c.fillStyle = '#1f2329'; c.font = `600 18px ${f}`; c.fillText('弹幕', cx + 18, cy + 32);
-    c.font = `15px ${f}`; c.fillStyle = '#8a919c';
+    c.fillStyle = '#fff'; rr(c, cx, cy, cw, ch, 8); c.fill(); c.strokeStyle = '#eadfe3'; c.lineWidth = 1; rr(c, cx, cy, cw, ch, 8); c.stroke();
+    c.fillStyle = '#221e20'; c.font = `600 18px ${f}`; c.fillText('公屏', cx + 18, cy + 32);
+    c.font = `15px ${f}`; c.fillStyle = '#908489';
     const vt = T('viewersHead', { n: count }, `在线观众（${count}）`); c.fillText(vt, cx + cw - c.measureText(vt).width - 18, cy + 32);
-    c.fillStyle = '#e4e7eb'; c.fillRect(cx, cy + 50, cw, 1);
-    c.fillStyle = '#eef3f8'; rr(c, cx + 14, cy + 62, cw - 28, 34, 6); c.fill();
-    c.fillStyle = '#3c6e91'; c.font = `15px ${f}`; c.fillText(T('pinned', null, '主播不开麦，有事打字就好'), cx + 28, cy + 84);
+    c.fillStyle = '#eadfe3'; c.fillRect(cx, cy + 50, cw, 1);
+    c.fillStyle = '#faf2f5'; rr(c, cx + 14, cy + 62, cw - 28, 34, 6); c.fill();
+    c.fillStyle = '#784354'; c.font = `15px ${f}`; c.fillText(T('pinned', null, '主播不开麦，有事打字就好'), cx + 28, cy + 84);
     const ih = 64, iy = cy + ch - ih - 16;
-    const ly = cy + 108, lh = iy - 50 - ly;              // 输入框上面留出你名字那一行
+    const ly = cy + 108, lh = iy - 50 - ly;
     const lines = (v.replay || []).filter((l) => l.t <= t);
     c.save(); c.beginPath(); c.rect(cx + 10, ly, cw - 20, lh); c.clip();
     let yy = ly + lh;
@@ -1562,7 +1830,7 @@
       c.font = `${fs}px ${f}`;
       if (L.kind === 'system') {
         yy -= lineH + gap;
-        c.fillStyle = '#8a919c'; c.textAlign = 'center'; c.fillText(fitText(c, L.text, cw - 60), cx + cw / 2, yy + fs); c.textAlign = 'left';
+        c.fillStyle = '#908489'; c.textAlign = 'center'; c.fillText(fitText(c, norm(L.text), cw - 60), cx + cw / 2, yy + fs); c.textAlign = 'left';
         continue;
       }
       const at = new Date((v.startAt || now()) + L.t * 1000);
@@ -1570,36 +1838,33 @@
       c.font = `13px ${f}`;
       const tw = c.measureText(tm).width + 10;
       c.font = `600 ${fs}px ${f}`;
-      const nm = (L.user || R.name) + '：';
+      const nm = norm(L.user || R.name) + '：';
       const nw = c.measureText(nm).width;
       c.font = `${fs}px ${f}`;
       const d = 24, x0 = cx + 20;
-      const body = wrapText(c, L.text, cw - 40 - tw - d - 8 - nw, 2);
+      const body = wrapText(c, norm(L.text), cw - 40 - tw - d - 8 - nw, 2);
       const hh = Math.max(d, body.length * lineH);
       yy -= hh + gap;
-      c.fillStyle = '#e8f0f7'; rr(c, x0 - 6, yy - 3, cw - 28, hh + 6, 6); c.fill();
-      c.fillStyle = '#9aa1ab'; c.font = `13px ${f}`; c.fillText(tm, x0, yy + fs);
+      c.fillStyle = '#f4e8ec'; rr(c, x0 - 6, yy - 3, cw - 28, hh + 6, 6); c.fill();
+      c.fillStyle = '#908489'; c.font = `13px ${f}`; c.fillText(tm, x0, yy + fs);
       circleImg(c, meIm, x0 + tw, yy + 1, d);
       const xx = x0 + tw + d + 8;
-      c.font = `600 ${fs}px ${f}`; c.fillStyle = _?.nameColor ? _.nameColor(R.name) : '#3c6e91'; c.fillText(nm, xx, yy + fs * 1.05);
-      c.font = `${fs}px ${f}`; c.fillStyle = '#1f2329';
+      c.font = `600 ${fs}px ${f}`; c.fillStyle = _?.nameColor ? _.nameColor(R.name) : '#955b6d'; c.fillText(nm, xx, yy + fs * 1.05);
+      c.font = `${fs}px ${f}`; c.fillStyle = '#221e20';
       body.forEach((b, k2) => c.fillText(b, xx + nw, yy + fs * 1.05 + k2 * lineH));
     }
     c.restore();
-    // 输入框：最后几秒自己打出「我在」，停在那里
     const ix = cx + 14, iw = cw - 28;
     c.fillStyle = '#fff'; rr(c, ix, iy, iw, ih, 8); c.fill();
-    c.lineWidth = 2; c.strokeStyle = typed ? '#3c6e91' : '#d5dae0'; rr(c, ix, iy, iw, ih, 8); c.stroke();
+    c.lineWidth = 2; c.strokeStyle = typed ? '#955b6d' : '#dbcdd2'; rr(c, ix, iy, iw, ih, 8); c.stroke();
     c.font = `24px ${f}`;
-    if (!typed) { c.fillStyle = '#9aa1ab'; c.fillText(T('inputPh', null, '说点什么吧'), ix + 16, iy + ih / 2 + 9); }
-    else { c.fillStyle = '#1f2329'; c.fillText(typed, ix + 16, iy + ih / 2 + 9); }
-    if (done || Math.floor(t * 2) % 2 === 0) { const kx = ix + 16 + (typed ? c.measureText(typed).width + 2 : 0); c.fillStyle = '#1f2329'; c.fillRect(kx, iy + ih / 2 - 15, 2, 30); }
+    if (!typed) { c.fillStyle = '#908489'; c.fillText(T('inputPh', null, '说点什么吧'), ix + 16, iy + ih / 2 + 9); }
+    else { c.fillStyle = '#221e20'; c.fillText(typed, ix + 16, iy + ih / 2 + 9); }
+    if (done || Math.floor(t * 2) % 2 === 0) { const kx = ix + 16 + (typed ? c.measureText(typed).width + 2 : 0); c.fillStyle = '#221e20'; c.fillRect(kx, iy + ih / 2 - 15, 2, 30); }
     const sb = ih - 14;
-    c.fillStyle = typed ? '#3c6e91' : '#e3e6ea'; rr(c, ix + iw - sb - 7, iy + 7, sb, sb, 6); c.fill();
-    // 你的名字（输入框上面那一行）
+    c.fillStyle = typed ? '#955b6d' : '#f1eaed'; rr(c, ix + iw - sb - 7, iy + 7, sb, sb, 6); c.fill();
     circleImg(c, meIm, cx + 16, iy - 36, 24);
-    c.fillStyle = '#545b66'; c.font = `15px ${f}`; c.fillText(R.name, cx + 48, iy - 18);
-    // 鼠标：慢慢地挪，最后几秒不动了
+    c.fillStyle = '#5a5155'; c.font = `15px ${f}`; c.fillText(R.name, cx + 48, iy - 18);
     const tt = Math.min(t, R.typeAt - 2);
     const sd = (R.seed % 1000) / 1000;
     const mx = 640 + 300 * Math.sin(tt * 0.031 + sd * 6) + 140 * Math.sin(tt * 0.083 + sd * 11);
@@ -1608,7 +1873,6 @@
     c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 16.2); c.lineTo(3.9, 12.5); c.lineTo(6.6, 18.9); c.lineTo(8.9, 17.9); c.lineTo(6.3, 11.7); c.lineTo(11.6, 11.7); c.closePath();
     c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.1; c.strokeStyle = '#000'; c.stroke();
     c.restore();
-    // 录屏的角标
     const sec = Math.max(0, Math.floor(t));
     const rec = `REC ${p2(Math.floor(sec / 3600))}:${p2(Math.floor(sec / 60) % 60)}:${p2(sec % 60)}`;
     c.font = `700 18px ui-monospace, Menlo, Consolas, monospace`;

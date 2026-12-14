@@ -798,7 +798,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     // 弹幕
     g.her = (text, o = {}) => {
       if (WW.chat?.herType) return WW.chat.herType(text, Object.assign({ force: true, raw: true }, o));
-      return ui().chat?.push?.({ user: '雾雾', kind: 'her', text, avatar: 'her', time: Date.now() });
+      return ui().chat?.push?.({ user: '寞寞', kind: 'her', text, avatar: 'her', time: Date.now() });
     };
     g.viewer = (user, text) => {
       if (WW.chat?.viewerSays) return WW.chat.viewerSays(user, text);
@@ -807,7 +807,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     g.present = (user) => !(WW.chat?.silent && WW.chat.silent.has(user));
     g.system = (text, o) => ui().chat?.system?.(text, o);
     g.pat = async (side) => {
-      g.system(`雾雾 拍了拍 ${G.myName()}`, { kind: 'pat' });
+      g.system(`寞寞 拍了拍 ${G.myName()}`, { kind: 'pat' });
       const b = await A.synth.tap();
       A.play(b, { close: true, pan: side || (Math.random() < 0.5 ? -0.85 : 0.85), gain: 2 });
       A.vibrate(40);

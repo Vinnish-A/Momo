@@ -27,6 +27,7 @@
   const chars = (s) => [...String(s || '')].length;
 
   const REGULARS = ['夜航', '芝士焗饭', '小满', '27'];
+  const isHerName = (u) => u === '寞寞' || u === '雾雾';
   const REG_INFO = {
     夜航: { avatar: 'yehang', color: '#3f8f8a', level: 7 },
     芝士焗饭: { avatar: 'zhishi', color: '#d9822b', level: 5 },
@@ -174,7 +175,7 @@
     WW.vod?.init(D);
     if (kickN() && st.kickAt) afterKickVod();
     WW.haunt?.init(D);
-    setTimeout(() => stage()?.breakoutPrepare?.(), 25000);
+    if (!/[?&]nowarm=1\b/i.test(location.search)) setTimeout(() => stage()?.breakoutPrepare?.(), 25000);
     const go = () => {
       D.enteredAt = vnow(); enter(Math.min(st.stage || 1, 4), { resume: true }); if (revisit) revisitTouches();
       if (D.kickFresh) at(1200, () => whenWatching(kickedStare, 6, 1500));
@@ -227,7 +228,7 @@
       const C = chat();
       if (Array.isArray(C.recent) && !C.recent.length) {
         for (const m of log.filter((x) => x.text && !['system', 'notice', 'pat', 'recall', 'deleted'].includes(x.kind)).slice(-30)) {
-          C.recent.push({ id: null, user: m.self ? st.name : m.user, text: m.text, self: !!(m.self || m.kind === 'self'), her: m.user === '雾雾' || m.kind === 'her', at: +m.time });
+          C.recent.push({ id: null, user: m.self ? st.name : m.user, text: m.text, self: !!(m.self || m.kind === 'self'), her: isHerName(m.user) || m.kind === 'her', at: +m.time });
         }
       }
       if (st.name && !revisit) chat().system(`${st.name} 重新进入了直播间`);   // 回访的「进入了直播间」上面已经发过
@@ -496,7 +497,7 @@
       chain(4, [
         { ms: 2500, key: 'faUi', fn: () => falseAlarm('ui') },
         { ms: 3500, key: 'mate', fn: tablemateBeat },
-        // 她看见「同桌：雾雾」：换人了。小满第一个走（「终于能睡了」），芝士焗饭「你敢关？」，没人回
+        // 第四段空椅与博弈：小满心虚先歇，芝士焗饭「你敢关？」，没人回（同桌收割统一在第五幕 climax.js）
         { ms: 9000, key: '小满:last', fn: () => untilWatching(xiaomanLeave) },
         { ms: 6000, key: 'game:hanky', fn: () => { setTimeout(() => { if (WW.games?.running === 'hanky') hairOnPanel(); }, 26000); return playWhenWatching('hanky', G.hanky_pre); } },
         { ms: 9000, key: 'fingers', fn: () => untilWatching(fingersBeat) },
@@ -637,11 +638,7 @@
   }
   async function openingBeats() {
     const C = chat(), H = D.data.her?.intro || {};
-    if (!st.said.youth && st.visits <= 1) {
-      st.said.youth = true; save();
-      await sleep(1200);
-      await Promise.race([ui().sys?.youth?.() || Promise.resolve(), sleep(40000)]);
-    }
+    if (!st.said.youth) { st.said.youth = true; save(); }
     if (st.stage !== 1 || st.said.zaima) return;
     if (!st.name) { await sleep(800); await askName(); }
     if (st.stage !== 1 || st.said.zaima) return;
@@ -1002,7 +999,7 @@
   function sysLine(text, kind) { const U = ui(); if (U.chat?.system) U.chat.system(text, { kind }); else chat().system(text); }
   function patBeat() {
     if (st.said.pat) return; st.said.pat = true; save();
-    sysLine(fillX(D.data.beats?.pat || '雾雾 拍了拍 {name}'), 'pat');
+    sysLine(fillX(D.data.beats?.pat || '寞寞 拍了拍 {name}'), 'pat');
     if (audio()?.pat) audio().pat({ close: false }); else audio()?.sfx?.('pat');
   }
   // ---------- Act 1 Beat 5: Cross-Screen Pen Drop, Drag-to-Catch & 1-by-1 Pickup / 10s Blackout ----------
@@ -1207,7 +1204,7 @@
   }
   async function chickenRun() {
     st.said.chicken = true; save();
-    try { WW.fx?.preload?.([CHICK_HIT, CHICK_EYE, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream']); } catch (e) { /* ignore */ }
+    try { WW.fx?.preload?.([CHICK_HIT, CHICK_EYE, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream_hit', 'scream_tail']); } catch (e) { /* ignore */ }
     const S = stage(), C = chat(), A = audio(), U = ui(), B = D.data.beats?.chicken || {};
     const dm = U.live?.danmaku, SP = S?.phone, PC = await ensurePhonecast();
     const feed = B.feed || [];
@@ -1223,7 +1220,7 @@
     await C.herType(B.share || '等下刷到个好笑的', { raw: true });
     await sleep(1600);
     // 2 投屏（第 1 张：同人图）
-    PC?.open?.({ items: feed, title: B.cast_title || '雾雾的手机' });
+    PC?.open?.({ items: feed, title: B.cast_title || '寞寞的手机' });
     if (B.cast) chat().later(1400, () => say(B.cast.user, B.cast.text));
     if (feed[0]?.react) chat().later(2100, () => (feed[0].react.user === 'her' ? C.herType(feed[0].react.text, { raw: true }) : say(feed[0].react.user, feed[0].react.text)));
     await sleep(feed[0]?.stay || 2800);
@@ -1629,7 +1626,7 @@
       [rand(32000, 36000), () => S?.play?.('sip')],
       [rand(44000, 48000), her('her1', '第12题算出来了')],
       [rand(56000, 60000), () => sayLines(B.chat_food, [3800, 6000])],
-      [rand(72000, 76000), () => { sysLine(fillX(D.data.beats?.pat || '雾雾 拍了拍 {name}'), 'pat'); audio()?.pat?.({ close: false }); }],
+      [rand(72000, 76000), () => { sysLine(fillX(D.data.beats?.pat || '寞寞 拍了拍 {name}'), 'pat'); audio()?.pat?.({ close: false }); }],
       [rand(78000, 82000), her('her_pat', '陪我把这页写完嘛')],
       [rand(90000, 94000), () => S?.play?.('neck_stretch')],
       [rand(100000, 104000), her('her2', '还有六道')],
@@ -1663,31 +1660,14 @@
   }
 
   // ---------- 第四段 ----------
+  // v5 Act 4->5 Unification: deprecated Stage-4 `mw-quiz` study-partner quiz popup & shared desktop screen are retired;
+  // Tablemate closeup & camera-boundary ritual execute cleanly in Act 5 (`WW.climax`). Stub kept safe if called directly.
   async function tablemateBeat() {
-    setTimeout(() => { const m = document.querySelector('.dlg-youth'); if (m) peekAt(m, { hold: 3600, kind: 'tablemate' }); }, rand(2200, 3200));
-    if (st.said.mate) return; st.said.mate = true; save();
-    const U = ui(), B = D.data.beats?.tablemate || {};
-    U.mascot?.set?.('eyes');
-    if (U.sys?.youth) { const r = await Promise.race([U.sys.youth({ beat: true, tablemate: true, text: B.mate_text || '为呵护你的健康，本直播间推出「同桌模式」。该模式下，雾雾会一直陪着你。同桌之间可以看到彼此的屏幕，一起专注。', items: B.mate_items || [{ label: '共享屏幕', disabled: true }] }), sleep(30000).then(() => 'timeout')]); if (r === 'timeout') document.querySelector('.dlg-youth .yt-ok')?.click(); }
-    const place = st.place === '家里' ? '家里' : st.place === '宿舍' ? '宿舍' : '房间里';
-    const steps = (B.quiz || []).map((s) => ({ q: s.q.replace('{place}', place), options: s.options }));
-    if (U.sys?.quiz && steps.length) {
-      let last = vnow(); const poke = () => { last = vnow(); };
-      ['pointerdown', 'keydown', 'touchstart'].forEach((e) => addEventListener(e, poke, true));
-      const idle = (async () => { while (vnow() - last < 40000) await sleep(1000); return 'timeout'; })();
-      const a = await Promise.race([U.sys.quiz(Object.assign(steps, { beat: true }), { beat: true, title: B.title || '同桌模式' }), idle]);
-      ['pointerdown', 'keydown', 'touchstart'].forEach((e) => removeEventListener(e, poke, true));
-      if (a === 'timeout') document.querySelector('.qz-x')?.click();
-      st.quiz = Array.isArray(a) ? a.slice() : [];
-      st.quizSkipped = !Array.isArray(a) || a.length < steps.length;   // 关掉也一样开启同桌；高潮里有人记得
-      save();
-    }
-    if (audio()?.whisper) audio().whisper('quiz'); else audio()?.sfx?.('whisper_quiz');
-    await sleep(2000);
-    sysLine(B.done || '双人自习已开启 · 同桌：雾雾', 'notice');
-    U.mascot?.set?.('watch');
-    // 直播间里所有人都看得见的那一条（小满因为看见了才走）
-    setTimeout(() => { if (!st.said.matePublic) { st.said.matePublic = true; save(); chat().system(fillX(B.public || '{name} 和 雾雾 成了同桌')); } }, rand(1800, 2600));
+    if (st.said.mate) return;
+    st.said.mate = true;
+    st.quiz = [];
+    st.quizSkipped = false;
+    save();
   }
   // 一个常驻不再说话：名字变灰，资料卡写「观看中」
   function herGone(on) {
@@ -2401,7 +2381,7 @@
   async function xiaomanLeave() {
     const C = chat(), u = '小满'; if (C.silent.has(u)) return;
     if (WW.endc?.keeps?.(u)) { WW.endc.stay(u); return; }   // 结局 C：答应了帮你的不走
-    if (!st.said.matePublic) { st.said.matePublic = true; save(); chat().system(fillX(D.data.beats?.tablemate?.public || '{name} 和 雾雾 成了同桌')); await sleep(rand(5000, 7000)); }
+    // Tablemate announcement deferred to Act 5 (climax.js Beat 1.1)
     say(u, D.data.beats?.xiaoman_leave || '终于能睡了');
     await sleep(rand(2400, 3200));
     say('芝士焗饭', D.data.beats?.xiaoman_dare || '你敢关？');
@@ -2441,7 +2421,7 @@
     await sleep(3200);
     if (st.said.cam2) camTile('./img/lib/A13/A13_e1_x.jpg', { ms: 7000 });
     for (const line of (W.dms || ['我出门了', '我到楼下了']).filter((x) => !/门口/.test(x))) {
-      U.dm?.show?.(W.dm_from || '雾雾', line, { avatar: 'her', ms: 5200 });
+      U.dm?.show?.(W.dm_from || '寞寞', line, { avatar: 'her', ms: 5200 });
       WW.meta?.buzz?.(60);
       await sleep(rand(4200, 5400));
     }
@@ -2500,7 +2480,7 @@
         setViewers(1031, 600);
         const p = A?.mech ? A.mech(line, { wait: 2600 }) : (WW.voice?.mech?.(line) || Promise.resolve());
         await sleep(700);
-        C.show('雾雾', line, { kind: 'her' });
+        C.show('寞寞', line, { kind: 'her' });
         await Promise.race([p, sleep(9000)]);
       }
       await sleep(rand(6000, 7400));
@@ -2510,7 +2490,7 @@
       await sleep(3400);
       await voice('behind_you', { behind: true, close: true });
       await sleep(2400);
-      sysLine(fillX(D.data.beats?.pat_shoulder || '雾雾 拍了拍 {name} 的肩膀'), 'pat');
+      sysLine(fillX(D.data.beats?.pat_shoulder || '寞寞 拍了拍 {name} 的肩膀'), 'pat');
       if (A?.pat) A.pat({ side: 'right' }); else A?.sfx?.('pat');
       WW.meta?.buzz?.(120);
       await sleep(3200);
@@ -2579,7 +2559,7 @@
   // 27 不走（他是唯一的良心）：高潮前一条醒目留言「别回头」，被删；接着「27 已被主播禁言」。资料卡上他还是「观看中」
   async function n27Leave() {
     const C = chat(); if (C.silent.has('27')) return;
-    sc('27', D.data.beats?.sc27_last_one || '别回头', { del: 2600 });
+    sc('27', D.data.beats?.sc27_last_one || '别答应她', { del: 2600 });
     await sleep(3600);
     audio()?.music?.distort?.('drop', { ms: 520, after: -8 });
     sysLine(D.data.beats?.muted27 || '27 已被主播禁言', 'notice');
@@ -2676,7 +2656,7 @@
     el.textContent = text || D.data.beats?.label?.script || '内容为剧情演绎';
   }
   D.scriptLabel = scriptLabel;
-  // 心愿单（用户：原来那句太直白）：S1 起就是普通主播的「今日心愿 · 陪雾雾写完第3套 · 热可可 n/20」，你和常驻偶尔送的
+  // 心愿单（用户：原来那句太直白）：S1 起就是普通主播的「今日心愿 · 陪寞寞写完第3套 · 热可可 n/20」，你和常驻偶尔送的
   // 热可可真的会加上去。S4 人群来的时候它一声不响换成「今日心愿 · {名字}」，0/5，人群把它送满：「心愿已达成」，你身后一声布料落地。
   // 高潮的共享画面里同一块写着「{名字}的同桌」，你每点开一个就满一格。周围的人从不说回头、看一眼、身后
   function giftGoal(resume) {
@@ -2690,7 +2670,7 @@
     el.querySelector('b').textContent = B.tag || '今日心愿';
     host.append(el);
     D.goal = { el, n: 0, max: 20, gift: B.gift || '热可可', phase: 'wish' };
-    if (st.said.crowd) wishYou(true); else { st.wishN = st.wishN ?? (11 + Math.floor(Math.random() * 4)); save(); wishText(B.text || '陪雾雾写完第3套'); D.goal.n = Math.min(st.wishN, 20); goalPaint(); regularCocoa(); }
+    if (st.said.crowd) wishYou(true); else { st.wishN = st.wishN ?? (11 + Math.floor(Math.random() * 4)); save(); wishText(B.text || '陪寞寞写完第3套'); D.goal.n = Math.min(st.wishN, 20); goalPaint(); regularCocoa(); }
     void resume;
   }
   function wishText(t) { const G = D.goal; if (G) G.el.querySelector('.g-t').textContent = fillX(t); }
@@ -2699,7 +2679,7 @@
     G.el.querySelector('.g-n').textContent = G.doneText ? '' : `${G.gift}${G.n}/${G.max}`;
     G.el.querySelector('.g-bar').style.width = Math.round((Math.min(G.n, G.max) / G.max) * 100) + '%';
   }
-  // 前三段：你送的热可可和常驻偶尔送的都算进「陪雾雾写完第3套」
+  // 前三段：你送的热可可和常驻偶尔送的都算进「陪寞寞写完第3套」
   function wishCocoa(user) {
     const G = D.goal; if (!G || G.phase !== 'wish') return;
     // 用户：我送热可可右上角没加——你送的每杯都要看得见地加上（可以送满 20/20），常驻送的最多到 18
@@ -2855,7 +2835,7 @@
 
 
   // 送她走（§17）：S3 起、27 说过规矩以后，你说「请回」「送你走」之类
-  const SENDOFF = /(请回|你可以走了|送你走|送走你|你走吧|雾雾再见|笔仙请回|请你走|离开吧)/;
+  const SENDOFF = /(请回|你可以走了|送你走|送走你|你走吧|(?:寞寞|雾雾)再见|笔仙请回|请你走|离开吧)/;
   D.SENDOFF = SENDOFF;   // qbox.js（笔仙板）也认同一套话
   async function sendoff() {
     if (st.said.sendoff || st.stage < 3 || WW.climax?.running) return false;
@@ -3133,14 +3113,14 @@
     st.pats = st.pats || {}; const k = (st.pats[user] = (st.pats[user] || 0) + 1); save();
     bus().emit('story:pat', { user, n: k });
     const S = stage(), C = chat(), nm = st.name || '新来的';
-    if (kind === 'her' || user === '雾雾') {
+    if (kind === 'her' || isHerName(user)) {
       // 第一下：头不动，眼睛还在本子上，打一个「嗯？」。都等她「注意到」（2.5 秒以后）
       if (k === 1) at(rand(2600, 4200), () => C.herType('嗯？', { raw: true, force: true, glance: false }));
       else if (k === 2) at(rand(2800, 4600), () => C.herType(st.stage >= 3 ? '你拍的是哪一个我' : '别拍啦在写题', { raw: true, force: true }));
       else if (st.stage >= 3 && k === 3) {
         // 她不说话，看着你；然后从你后面拍回来
         at(rand(2600, 3400), () => { cutTo('camera', { hold: 8100 }); stare(2, 8000); });
-        at(rand(8200, 9200), () => { sysLine(fillX(D.data.beats?.pat_shoulder || '雾雾 拍了拍 {name} 的肩膀'), 'pat'); const A = audio(); if (A?.pat) A.pat({ side: 'right' }); else A?.sfx?.('pat'); WW.meta?.buzz?.(120); });
+        at(rand(8200, 9200), () => { sysLine(fillX(D.data.beats?.pat_shoulder || '寞寞 拍了拍 {name} 的肩膀'), 'pat'); const A = audio(); if (A?.pat) A.pat({ side: 'right' }); else A?.sfx?.('pat'); WW.meta?.buzz?.(120); });
       } else at(rand(2600, 4400), () => C.herType(pick(st.stage >= 3 ? ['……', '嗯。', '你的手好凉'] : ['嗯嗯', '干嘛呀', '……']), { raw: true }));
       return;
     }
@@ -3336,7 +3316,7 @@
     st.said.rejectedName = true; save();
     const id = await chat().herType(it.name + '？', { raw: true, force: true });
     if (id == null) return;
-    setTimeout(() => ui().chat?.replace?.(id, { kind: 'recall', text: '雾雾 撤回了一条消息' }), rand(2200, 3400));
+    setTimeout(() => ui().chat?.replace?.(id, { kind: 'recall', text: '寞寞 撤回了一条消息' }), rand(2200, 3400));
   }
 
   // 你说过的话会被她拿去用（便利贴、歌名、她的声音、通知）：骂人的、串子话、问她是不是 AI 的不要，会变成笑话
@@ -3358,7 +3338,7 @@
     if (ECHO_BLAND.test(t) || RX.memeTalk.test(t) || WW.memes?.match?.(t)) return -1;
     if (/^我是|^我(大专|本科|专科|高中|初中|研究生|男|女)|(大专|本科|专科|985|211|几岁|多大了|男的|女的|性别)/.test(t)) return -1;
     if (/[a-z]{4,}/i.test(t) || /\d{3,}/.test(t) || /[@＠]/.test(t)) return -1;
-    if (/(梗|玩梗|主播|雾雾|小满|焗饭|夜航|27)/.test(t)) return -1;
+    if (/(梗|玩梗|主播|寞寞|雾雾|小满|焗饭|夜航|27)/.test(t)) return -1;
     let sc = 1;
     if (ECHO_HIT.test(t)) sc += 3;
     if (/我/.test(t)) sc += 1;
@@ -3717,7 +3697,7 @@
     if (D.returnedOn || hushN > 0) return;
     // 玩梗先走梗的阶梯，哪一段都算：第一句就是梗（不打招呼、不热情回）、「在吗」之前、她盯着你的时候都算
     // （用户 2026-12-09：「一直刷原神…就让我退散」「一开始说烂梗，主播就立刻回复我了，这明显不对」「他是要把人吓倒并且把人踢出去的」）
-    if (st.stage < 5 && !st.ended && !(rec && rec.to && rec.to !== '雾雾') && !rec?.option && !answerOf(text)) {
+    if (st.stage < 5 && !st.ended && !(rec && rec.to && !isHerName(rec.to)) && !rec?.option && !answerOf(text)) {
       const mh = WW.memes?.match?.(text) || null;
       if ((mh || RX.memeTalk.test(text)) && !st.beat5_completed) {
         stage()?.play?.('nailoong_belly_laugh', { now: true, force: true });
@@ -3770,7 +3750,7 @@
       onChuan(id, text, isMeme); return;
     }
     // 你在 @ 别人：她不替别人回答（再见 / 问人去哪了 / 「你是真人吗」都不归她接）
-    const toOther = !!(rec && rec.to && rec.to !== '雾雾');
+    const toOther = !!(rec && rec.to && !isHerName(rec.to));
     if (!toOther && RX.bye.test(text)) { st.byeLine = text; save(); onIntent('goodbye', rec, null, true); return; }
     if (!toOther && RX.missing.test(text) && st.stage >= 4) { onIntent('ask_missing', rec, null, true); return; }
     if (!toOther && RX.ai.test(text) && !st.said.ai && !first) { onIntent('meta_ai', rec, null, true); return; }
@@ -3810,7 +3790,7 @@
   const BYE_WORD = /拜拜|再见|886|(?<!\d)88(?!\d)|bye|下次见|^拜[~～!！。.\s]*$/i;
   function byeOk(text, rec) {
     const t = String(text || '');
-    return BYE_WORD.test(t) && !(rec && rec.to && rec.to !== '雾雾') && st.stage < 5 && !st.ended && !st.s5 && !WW.climax?.running && !D.climaxQueued
+    return BYE_WORD.test(t) && !(rec && rec.to && !isHerName(rec.to)) && st.stage < 5 && !st.ended && !st.s5 && !WW.climax?.running && !D.climaxQueued
       && !Z.on && !D.kicking && !D.pendingAnswer && !st.said.sendoff && !st.sendoffYes && !gameBusy() && !(st.stage >= 3 && SENDOFF.test(t));
   }
   async function byeFreeze(rec) {
@@ -3992,7 +3972,7 @@
       case 'ai': {
         if (st.said.ai) return false;
         st.said.ai = true; save();
-        C.herType(pick(H.ai) || '嗯？我是雾雾呀', { raw: false });
+        C.herType(pick(H.ai) || '嗯？我是寞寞呀', { raw: false });
         if (!shunned()) C.later(rand(2500, 4000), () => C.viewerSays('芝士焗饭', C.line('reactions.meta_ai', '每个新人都问这个w')));
         return true;
       }
@@ -4164,7 +4144,7 @@
     occT = setTimeout(() => {
       occT = 0;
       const q = D.occLast;
-      if (!D.occluded || !q || PEEK_SKIP.test(q.source || '') || S.peekState?.on || !peekOk()) return;
+      if (!D.occluded || !q || PEEK_SKIP.test(q.source || '') || q.kind === 'qbox' || miniDockActive() || document.querySelector('.mwrap.mw-qbox, .dlg-qbox') || S.peekState?.on || !peekOk()) return;
       const first = st.stage >= 3 && !st.said.occPeek3;
       if (!first && Math.random() >= o.chance) { D.occPeekAt = vnow() - cd * 0.6; return; }
       if (peekAt(q.rect, { side: q.freeSide, source: q.source || q.kind || 'overlay' }) && first) { st.said.occPeek3 = true; save(); }
@@ -4276,7 +4256,7 @@
     //   拖进度条会清掉重放，所以放下以后看一眼：被清掉了就再放一次（最多三次）
     const push = (n) => {
       if (!WW.vod?.cur || WW.vod.cur.id !== id || st.said[k] || n > 3) return;
-      const row = ui().vodPlayer?.pushChat?.({ user: '雾雾', text: D.data.beats?.vod_zaima || '在吗', kind: 'her', avatar: 'her', time: new Date() });
+      const row = ui().vodPlayer?.pushChat?.({ user: '寞寞', text: D.data.beats?.vod_zaima || '在吗', kind: 'her', avatar: 'her', time: new Date() });
       if (!row) return;
       root.setTimeout(() => { if (row.isConnected) { st.said[k] = true; save(); } else push(n + 1); }, 2500);
     };
@@ -4335,8 +4315,28 @@
   // §6.1 回放弹窗：S1 起每次打开，回放开始播放后满 3 秒，她从弹窗左边那条缝里歪头探出来（动画，约 1.3 秒，看得见她在探），
   //   一直看着你，弹窗关掉的那一帧硬切回去。重新打开重新数 3 秒；暂停、拖进度条都不管她。不掷骰子、没有冷却
   //   哪一次探：这个浏览器里第一次打开回放一定探（记在进度里，刷新不重来）；之后每次约 35%，不连着两次
+  function miniDockActive() {
+    const U = ui();
+    if (U?.miniOn?.() || U?.mini?.isOn?.() || D.mini) return true;
+    const dock = document.getElementById('mini-dock');
+    return !!(dock && !dock.hidden && dock.offsetWidth > 0);
+  }
+  function validVodGapRect() {
+    if (miniDockActive()) return null;
+    if (document.querySelector('.mwrap.mw-qbox, .dlg-qbox')) return null;
+    const vodWrap = document.querySelector('.mwrap.mw-vod');
+    const vodDlg = vodWrap ? vodWrap.querySelector('.dlg-vod, .dlg') : document.querySelector('.dlg-vod');
+    if (!vodDlg || !vodDlg.isConnected) return null;
+    const wraps = document.querySelectorAll('.mwrap');
+    if (wraps.length && vodWrap && wraps[wraps.length - 1] !== vodWrap) return null;
+    const gap = ui()?.modalGapRect?.();
+    if (!gap || !(gap.width >= 48)) return null;
+    return gap;
+  }
   function replayPeek({ id } = {}) {
-    if (!st.beat5_completed) return;
+    // BUG-001 guard: ONLY run when (+st.stage >= 2) after Act 1 Beat 5 gate, #mini-dock is hidden,
+    // and WW.ui.modalGapRect() has width >= 48px on the vod modal (never on qbox!).
+    if (!st.beat5_completed || !(+st.stage >= 2) || !validVodGapRect()) { D.vodPeek = null; return; }
     // 第868天小林那条切片（用户：必定触发）：每次打开都探，不掷骰子、不算进「不连着两次」，也不改别的回放的记录
     const always = String(id || '') === 'clip_xiaolin';
     if (!always && /^clip_/.test(String(id || ''))) return;
@@ -4346,8 +4346,8 @@
     if (!go) { D.vodPeek = null; return; }
     const tok = (D.vodPeek = { id, on: false });
     let t0 = 0, tBase = null;
-    const host = () => document.querySelector('.dlg-vod');
-    const gone = () => D.vodPeek !== tok || !WW.vod?.cur || !host()?.isConnected;
+    const host = () => document.querySelector('.mwrap.mw-vod .dlg-vod, .dlg-vod');
+    const gone = () => D.vodPeek !== tok || !WW.vod?.cur || !host()?.isConnected || !(+st.stage >= 2) || !validVodGapRect();
     const back = () => {
       if (!tok.on) return; tok.on = false;
       const S = stage();
@@ -4360,7 +4360,7 @@
         // 「真的开始放」：state().playing 一打开就是 true，不算；要看到进度 t 真的往前走了才开始数 3 秒
         if (!t0 && ps && ps.playing && typeof ps.t === 'number') { if (tBase == null) tBase = ps.t; else if (ps.t > tBase + 0.05) t0 = performance.now() - Math.min(1000, (ps.t - tBase) * 1000 / (ps.rate || 1)); }
         const S = stage();
-        const free = S?.peekAround && !st.s5 && !st.ended && !WW.climax?.running && !D.herStaring && !D.herAway && !S.herHidden && !D.peakOn && !D.rungOn() && !gameBusy();
+        const free = S?.peekAround && (+st.stage >= 2) && !!validVodGapRect() && !st.s5 && !st.ended && !WW.climax?.running && !D.herStaring && !D.herAway && !S.herHidden && !D.peakOn && !D.rungOn() && !gameBusy();
         if (t0 && performance.now() - t0 >= 3000 && free) {
           const el = host(), pr = document.getElementById('player')?.getBoundingClientRect(), mr = el.getBoundingClientRect();
           // 手机的底部弹层（盖住播放器下半截、左右顶满）：她从上沿那一条里起来；电脑：弹窗左边那条缝
@@ -4918,7 +4918,7 @@
       { const pv = chars(D.lastInput || ''), nv = chars(value); if (nv < pv) D.draftDel = true; else if (nv > pv && D.draftDel) D.draftBack = true; D.lastInput = value; }   // 删了又打
       if (D.prereplyArmed && !st.said.prereply && chars(value) >= 3 && D.draftBack) { clearTimeout(D.preT); D.preT = setTimeout(() => { if (D.inputValue && chars(D.inputValue) >= 3) prereply(); }, 2200); }
       trackDraft(value);
-      // 第四段起：你打字，「雾雾正在输入…」跟着亮；你停，它灭
+      // 第四段起：你打字，「寞寞正在输入…」跟着亮；你停，它灭
       if (st.stage >= 4 && !WW.climax?.running && !chat().busy) {
         ui().chat?.typing?.(!!value);
         clearTimeout(D.typeEcho);
@@ -5026,7 +5026,7 @@
       D.qboxBusyUntil = now() + 22000;                  // 念了问题就等她答完，别让游戏邀请插进来
       const bc = WW.qbox?.classifyQuestion?.(q) || null;
       if (bc && (bc.type === 'pin_refuse' || bc.type === 'out_of_frame')) {
-        C.show('雾雾', '（提问箱）问：' + q, { kind: 'qbox', her: true, silentPing: false });
+        C.show('寞寞', '（提问箱）问：' + q, { kind: 'qbox', her: true, silentPing: false });
         stage()?.play?.(bc.motion, { now: true, force: true });
         await sleep(950);
         await C.herType(bc.line, { raw: true, force: true });
@@ -5034,14 +5034,14 @@
         D.qboxBusyUntil = now() + 3000;
         return;
       }
-      C.show('雾雾', '（提问箱）问：' + q, { kind: 'qbox', her: true, silentPing: false });
+      C.show('寞寞', '（提问箱）问：' + q, { kind: 'qbox', her: true, silentPing: false });
       await sleep(rand(1500, 2500));
       if (deleted) {
         const ty = qType(deleted);
         const QD = C.data.her?.qbox_deleted || {};
         // 先按关键词（qa.json 的 deleted.keyed）：问「在吗」就是「我在」，问「身后」就是「没有呀」
         const keyed = (D.data.qa?.deleted?.keyed || []).find((e) => { try { return new RegExp(e.k, 'i').test(deleted); } catch (x) { return false; } });
-        const pool = keyed?.a?.length ? keyed.a : ty === 'ai' ? (C.data.her?.ai || ['嗯？我是雾雾呀']) : QD[ty] || QD.other || ['嗯嗯看到了'];
+        const pool = keyed?.a?.length ? keyed.a : ty === 'ai' ? (C.data.her?.ai || ['嗯？我是寞寞呀']) : QD[ty] || QD.other || ['嗯嗯看到了'];
         await C.herType(pick(pool), { force: true });
         bus().emit('story:qboxAnswered', { deleted: true });
       } else {
@@ -5068,12 +5068,12 @@
     while (modalLog.length && now() - modalLog[0].at > 10000) modalLog.shift();
     if (modalLog.filter((m) => m.kind === kind).length > 2) D.peekBanned = true;    // 你在试它
     if (!st.beat5_completed || st.stage !== 4 || D.peekBanned || st.peeks.modal >= 2 || WW.climax?.running) return;
-    if (kind === 'nick' || kind === 'safety') return;
+    if (kind === 'nick' || kind === 'safety' || kind === 'qbox') return;
     clearTimeout(D.peekT);
     D.peekT = setTimeout(() => {
-      if (!D.modalOpen || document.hidden) return;
+      if (!D.modalOpen || document.hidden || miniDockActive() || document.querySelector('.mwrap.mw-qbox, .dlg-qbox')) return;
       const r = ui().modalGapRect?.();
-      if (!r || r.width < 8 || r.height < 8) return;
+      if (!r || r.width < 48 || r.height < 8) return;
       st.peeks.modal++; save();
       D.peeking = 'modal';
       stage()?.peek?.(r, { ms: 1000 }); audio()?.peek?.();
@@ -5298,7 +5298,7 @@
   D.crowdIds = () => [...(D._seen || [])].slice(-40);
   // ?dev 才有：跳段、单跑一拍、直接进高潮、强制某个结局（配 &pace=0.2 缩短等待）
   if (DEV) {
-    const BEATS = { penDropBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
+    const BEATS = { penDropBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, tablemateBeat, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
       climbBack, waterGo, cheeseLeave, crowdArrive, giftTip, day1Unlock, camTile, chapterCard, dolls, n27Leave, eyecareBeat, rustPayoff, stopMotionLoop,
       memeRound: (t) => memeRound(null, t || '鸡你太美'), memeHorror, memeWarn, snapStare, freezeBeat, chickenBeat, captionName,
       fingersBeat, hairOnPanel, peekAt, screamHit, onInsult, precedentHello, precedentBeat, returnedBeat, kickedEntry, afterKickVod,
