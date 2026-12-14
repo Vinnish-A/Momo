@@ -344,6 +344,112 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
   let gripL = 'cascade', gripR = 'cascade';
   let smileMorph = 0.30;
 
+  // Authentic 4K `猛男舞团IconX` 《猛男版新宝岛》 (`00:38.5–00:41.0`)「仙人指路 / 狒狒挠头 / 猩猩摸头」:
+  // Super-wide 70cm sumo side-lunge split (`footL.x = +0.35, footR.x = -0.35`, toes out `0.30 rad`),
+  // 4 crisp alternating side-lunges (`Side A -> Side B -> Side A -> Side B`) with double-pulse bounce:
+  // One arm stretches straight out laterally ~12° above horizontal (仙人指路) while the opposite arm forms
+  // a big smooth rounded overhead C-arc hovering 2.5–3.5cm flat over her crown patting twice (猩猩摸头),
+  // sweeping high over the head during transitions so hands never clip her face or skull.
+  const applyIconXShinTakarajimaLunge = (phaseU, fromOverheadEntry = false) => {
+    smileMorph = 0.0;
+    gripL = 'cascade';
+    gripR = 'cascade';
+    toeYawL = 0.30;
+    toeYawR = -0.30;
+    kneePoleL = [0.58, 0.16, 0.80];
+    kneePoleR = [-0.58, 0.16, 0.80];
+    footL = [0.35, 0.0, 0.02];
+    footR = [-0.35, 0.0, 0.02];
+
+    const stg = clamp01(phaseU) * 4.0;
+    const segIdx = Math.min(3, Math.floor(stg));
+    const segFrac = stg - segIdx;
+    const targetSide = (segIdx % 2 === 0) ? -1 : 1; // -1 = Side A (lunge R knee / extend L arm), +1 = Side B (lunge L knee / extend R arm)
+    const prevSide = (segIdx === 0) ? (fromOverheadEntry ? 0 : 1) : -targetSide;
+    const trK = s5(segFrac / 0.24);
+    const sBlend = lerp(prevSide, targetSide, trK);
+
+    // Double-pulse sumo lunge bounce & gentle 2-stroke crown pat during each lunge hold
+    const pulseU = clamp01((segFrac - 0.16) / 0.84);
+    const doublePulse = (segFrac >= 0.16) ? Math.pow(Math.sin(pulseU * Math.PI * 2.0), 2) : 0.0;
+    const pat = (segFrac >= 0.16) ? Math.sin(pulseU * Math.PI * 4.0) * 0.5 : 0.0;
+
+    // Deep lateral weight shift (±0.185m) bending lunging knee deeply while stretching opposite leg long & straight,
+    // with dynamic ribcage reach toward the extended pointing arm (仙人指路) and level deadpan head!
+    hipDx = 0.165 * sBlend;
+    hipDy = -0.17 - 0.045 * doublePulse;
+    hipsRz = 0.13 * sBlend;
+    spineRz = 0.25 * sBlend; // Side A (sBlend=-1) -> dynamic torso reach toward extended L arm (+X)!
+    chestRz = 0.16 * sBlend;
+    // Counter-level neck & deadpan poker-face staring straight at viewer (0 world roll)
+    neckRz = -0.21 * sBlend;
+    headRz = -0.32 * sBlend;
+    headRx = 0.03;
+
+    // tSide: 0 = Side A (L straight lateral ~12° above horizontal, R crown C-arc), 1 = Side B (mirror)
+    const tSide = (sBlend + 1.0) * 0.5;
+    const entryOverhead = (fromOverheadEntry && segIdx === 0) ? (1.0 - trK) : 0.0;
+    const swapArc = Math.max(4.0 * tSide * (1.0 - tSide), entryOverhead);
+
+    shLRz = lerp(0.06, 0.22, tSide) + 0.08 * swapArc;
+    shRRz = lerp(-0.22, -0.06, tSide) - 0.08 * swapArc;
+
+    // Extended lateral targets (~12° above posed shoulder height: sin(12°)*0.435 ≈ +0.09m above shoulder)
+    // & rounded crown C-arc targets (hovering 2.5–3.5cm flat over top center of crown, patting twice)
+    const extY = 1.15 - 0.042 * doublePulse;
+    headRelL = (hp) => {
+      const extL = [hp.x + 0.56, extY, 0.06];
+      const crnL = [hp.x + 0.02 - 0.03 * pat, hp.y + 0.205 - 0.012 * doublePulse, hp.z + 0.03];
+      return [
+        lerp(extL[0], crnL[0], tSide) + 0.08 * swapArc,
+        lerp(extL[1], crnL[1], tSide) + 0.16 * swapArc,
+        lerp(extL[2], crnL[2], tSide) + 0.04 * swapArc
+      ];
+    };
+    headRelR = (hp) => {
+      const crnR = [hp.x - 0.02 + 0.03 * pat, hp.y + 0.205 - 0.012 * doublePulse, hp.z + 0.03];
+      const extR = [hp.x - 0.56, extY, 0.06];
+      return [
+        lerp(crnR[0], extR[0], tSide) - 0.08 * swapArc,
+        lerp(crnR[1], extR[1], tSide) + 0.16 * swapArc,
+        lerp(crnR[2], extR[2], tSide) + 0.04 * swapArc
+      ];
+    };
+
+    // Smoothly blend palm, finger & wide C-arc elbow poles across Side A <-> Side B
+    palmL = [
+      lerp(0.0, -0.14, tSide),
+      lerp(-0.82, -0.97, tSide),
+      lerp(0.57, 0.16, tSide)
+    ];
+    fingerL = [
+      lerp(0.98, -0.96, tSide),
+      lerp(0.21 + 0.65 * swapArc, -0.20, tSide),
+      lerp(0.06, 0.14, tSide)
+    ];
+    poleL = [
+      lerp(0.55, 0.95, tSide),
+      lerp(-0.45, 0.25, tSide) + 0.25 * swapArc,
+      lerp(-0.55, 0.12, tSide)
+    ];
+
+    palmR = [
+      lerp(0.14, 0.0, tSide),
+      lerp(-0.97, -0.82, tSide),
+      lerp(0.16, 0.57, tSide)
+    ];
+    fingerR = [
+      lerp(0.96, -0.98, tSide),
+      lerp(-0.20, 0.21 + 0.65 * swapArc, tSide),
+      lerp(0.14, 0.06, tSide)
+    ];
+    poleR = [
+      lerp(-0.95, -0.55, tSide),
+      lerp(0.25, -0.45, tSide) + 0.25 * swapArc,
+      lerp(0.12, -0.55, tSide)
+    ];
+  };
+
   switch (item.id) {
     // =========================================================================
     // SUITE 1: RETRO DISCO / SHIN TAKARAJIMA / VIRAL FUNK (7 Dances)
@@ -403,57 +509,10 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
     }
 
     case 'ape_scratch_head_groove': {
-      // APE / M109 猩猩挠头: Wide 46cm toes-out deep horse-stance squat, ±16cm pelvis pump, deadpan stare,
-      // rounded monkey O-arc vigorously scratching crown (3.5 Hz) + opposite claw raking lower ribs, then swaps sides!
-      smileMorph = 0.02;
-      gripL = 'claw'; gripR = 'claw';
-      const pump = Math.sin(beatPh);
-      const scr = Math.sin(localT * 3.5 * Math.PI * 2);
-      const scrCos = Math.cos(localT * 3.5 * Math.PI * 2);
-      const swap = s5((u - 0.46) / 0.10);
-
-      hipDx = pump * 0.16;
-      hipDy = -0.15 - 0.05 * bounce;
-      hipsRz = -pump * 0.14;
-      spineRz = pump * 0.16;
-      chestRz = pump * 0.10;
-      toeYawL = 0.36; toeYawR = -0.36;
-      kneePoleL = [0.58, 0.12, 0.80];
-      kneePoleR = [-0.58, 0.12, 0.80];
-
-      // Heavy gorilla horse-stance alternating foot-stomps (wide 46cm base + 14cm stomp lifts!)
-      const stompL = Math.max(0, -pump);
-      const stompR = Math.max(0, pump);
-      footL = [0.23 + 0.04 * stompL, 0.14 * Math.pow(stompL, 1.4), 0.06 * stompL];
-      footR = [-0.23 - 0.04 * stompR, 0.14 * Math.pow(stompR, 1.4), 0.06 * stompR];
-
-      if (swap < 0.5) {
-        // Right claw vigorously raking crown 4.5cm above skull + Left claw raking left lower ribs!
-        headRz = 0.14 + 0.04 * scr;
-        headRx = 0.05;
-        shRRz = -0.18; shLRz = 0.06;
-        headRelR = (hp) => [hp.x - 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrCos), hp.z + 0.02 + 0.045 * scrCos];
-        palmR = [0.15, -0.96, 0.18];
-        fingerR = [0.92, -0.35, 0.12];
-        poleR = [-0.92, 0.36, 0.18]; // Flared high monkey O-arc!
-
-        handL = [0.22 + hipDx * 0.75 + 0.02 * scr, 1.05 + hipDy + 0.065 * scr, 0.13 + 0.03 * scrCos];
-        palmL = [-0.92, 0.15, -0.25];
-        poleL = [0.78, -0.45, -0.32];
-      } else {
-        // Swaps sides! Left claw vigorously raking crown + Right claw raking right lower ribs!
-        headRz = -0.14 + 0.04 * scr;
-        headRx = 0.05;
-        shLRz = 0.18; shRRz = -0.06;
-        headRelL = (hp) => [hp.x + 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrCos), hp.z + 0.02 + 0.045 * scrCos];
-        palmL = [-0.15, -0.96, 0.18];
-        fingerL = [-0.92, -0.35, 0.12];
-        poleL = [0.92, 0.36, 0.18];
-
-        handR = [-0.22 + hipDx * 0.75 - 0.02 * scr, 1.05 + hipDy - 0.065 * scr, 0.13 + 0.03 * scrCos];
-        palmR = [0.92, 0.15, -0.25];
-        poleR = [-0.78, -0.45, -0.32];
-      }
+      // APE / M109 猩猩摸头 (Authentic 4K `猛男舞团IconX` 《猛男版新宝岛》 00:38.5–00:41.0):
+      // Super-wide 70cm sumo side-lunge split + 4 crisp alternating Side A <-> Side B lunges
+      // with lateral straight-arm extension (仙人指路) + rounded overhead crown-patting C-arc (猩猩摸头)!
+      applyIconXShinTakarajimaLunge(u, false);
       break;
     }
 
@@ -541,55 +600,50 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
     }
 
     case 'xianren_baboon': {
-      // M88 新宝岛 · 仙人指路与狒狒挠头:
-      // First half: Deep wide horse-stance pelvis pump + left fist on hip + right arm straight vertically skyward (+0.56m above shoulder)!
-      // Second half: Vigorous baboon crown-scratching + rib-raking!
-      smileMorph = 0.04;
-      const pump = Math.sin(beatPh);
-      hipDx = pump * 0.16;
-      hipDy = -0.15 - 0.045 * bounce;
-      hipsRz = -pump * 0.14;
-      spineRz = pump * 0.15;
-      toeYawL = 0.34; toeYawR = -0.34;
-      kneePoleL = [0.55, 0.12, 0.82]; kneePoleR = [-0.55, 0.12, 0.82];
+      // M88 新宝岛 · 仙人指路与狒狒挠头 (Official 4K `猛男舞团IconX` 00:35.500–00:41.000):
+      // Phrase 1 (u in [0.00, 0.32], 00:35.5–00:38.0): Wide bouncy stance, BOTH arms raised high overhead
+      //   in parallel soft curves swaying left-and-right in unison (双臂高举随风摇摆) with deadpan eyes locked on viewer!
+      // Phrase 2 (u in [0.32, 1.00], 00:38.5–00:41.0): Super-wide 70cm sumo side-lunge split with 4 crisp
+      //   alternating Side A -> Side B -> Side A -> Side B straight-lateral-arm + rounded-crown-C-arc lunges!
+      if (u < 0.32) {
+        smileMorph = 0.02;
+        gripL = 'cascade';
+        gripR = 'cascade';
+        const pu = u / 0.32;
+        const sway = Math.sin(pu * Math.PI * 4.0); // 2 smooth left-right wind-sway cycles
+        const pulse = Math.abs(Math.sin(pu * Math.PI * 4.0));
 
-      const liftL = Math.max(0, -pump);
-      const liftR = Math.max(0, pump);
-      footL = [0.23, 0.14 * liftL, 0.05 * liftL];
-      footR = [-0.23, 0.14 * liftR, 0.05 * liftR];
+        footL = [0.22, 0.0, 0.01];
+        footR = [-0.22, 0.0, 0.01];
+        toeYawL = 0.22;
+        toeYawR = -0.22;
+        kneePoleL = [0.38, 0.16, 0.90];
+        kneePoleR = [-0.38, 0.16, 0.90];
 
-      if (u < 0.48) {
-        // 仙人指路: Left fist locked on hip, right arm shooting straight vertically skyward (+0.56m above shoulder)!
-        gripL = 'fist'; gripR = 'point';
-        shRRz = -0.22;
-        headRz = -0.08 * pump;
-        handL = [0.21 + hipDx * 0.8, 0.96 + hipDy, 0.06];
-        poleL = [0.78, -0.40, -0.35];
-        handR = [-0.13 + hipDx * 0.45, 1.86 + hipDy * 0.4, 0.06];
-        palmR = [0, 0, 1];
-        fingerR = [0, 1, 0.06];
-        poleR = [-0.65, -0.25, -0.45];
+        // Rhythmic pelvis & ribcage sway while deadpan gaze locks straight ahead
+        hipDx = -0.10 * sway;
+        hipDy = -0.06 - 0.035 * pulse;
+        hipsRz = 0.10 * sway;
+        spineRz = -0.13 * sway;
+        chestRz = -0.09 * sway;
+        neckRz = 0.05 * sway;
+        headRz = 0.07 * sway;
+        shLRz = 0.20;
+        shRRz = -0.20;
+
+        // Both arms raised high overhead in parallel soft curves swaying left-and-right in unison, wrists soft
+        const swayX = 0.21 * sway + hipDx * 0.35;
+        const arcDrop = 0.045 * Math.abs(sway);
+        handL = [0.18 + swayX, 1.61 - arcDrop, 0.10];
+        handR = [-0.18 + swayX, 1.61 - arcDrop, 0.10];
+        palmL = [0.0, -0.15, 0.98];
+        palmR = [0.0, -0.15, 0.98];
+        fingerL = [0.28 * sway, 0.95, 0.10];
+        fingerR = [0.28 * sway, 0.95, 0.10];
+        poleL = [0.74, -0.24, -0.32];
+        poleR = [-0.74, -0.24, -0.32];
       } else {
-        // 狒狒挠头: Rounded monkey O-arc vigorously scratching crown + opposite claw raking lower ribs!
-        gripL = 'claw'; gripR = 'claw';
-        const scr = Math.sin(localT * 3.6 * Math.PI * 2);
-        const scrC = Math.cos(localT * 3.6 * Math.PI * 2);
-        const subSwap = u > 0.75;
-        if (!subSwap) {
-          headRz = 0.14 + 0.04 * scr;
-          shRRz = -0.18;
-          headRelR = (hp) => [hp.x - 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrC), hp.z + 0.02 + 0.045 * scrC];
-          palmR = [0.15, -0.96, 0.18]; fingerR = [0.92, -0.35, 0.12]; poleR = [-0.92, 0.36, 0.18];
-          handL = [0.22 + hipDx * 0.75, 1.05 + hipDy + 0.065 * scr, 0.13 + 0.03 * scrC];
-          palmL = [-0.92, 0.15, -0.25]; poleL = [0.78, -0.45, -0.32];
-        } else {
-          headRz = -0.14 + 0.04 * scr;
-          shLRz = 0.18;
-          headRelL = (hp) => [hp.x + 0.02 + 0.06 * scr, hp.y + 0.215 + 0.022 * Math.abs(scrC), hp.z + 0.02 + 0.045 * scrC];
-          palmL = [-0.15, -0.96, 0.18]; fingerL = [-0.92, -0.35, 0.12]; poleL = [0.92, 0.36, 0.18];
-          handR = [-0.22 + hipDx * 0.75, 1.05 + hipDy - 0.065 * scr, 0.13 + 0.03 * scrC];
-          palmR = [0.92, 0.15, -0.25]; poleR = [-0.78, -0.45, -0.32];
-        }
+        applyIconXShinTakarajimaLunge((u - 0.32) / 0.68, true);
       }
       break;
     }
@@ -630,26 +684,11 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
     }
 
     case 'grand_medley': {
-      // M90 王牌大串烧比心: (1) Sky point -> (2) Monkey crown scratch -> (3) 360° spin -> (4) Deep bow & double heart hands forward!
+      // M90 王牌大串烧比心: (1-2) Authentic 新宝岛 Side A <-> Side B sumo lunge (仙人指路 + 猩猩摸头) -> (3) 360° spin -> (4) Deep bow & double heart hands!
       smileMorph = 0.65;
-      if (u < 0.25) {
-        gripL = 'fist'; gripR = 'point';
-        hipDy = -0.12; hipDx = 0.12;
-        footL = [0.24, 0, 0.04]; footR = [-0.20, 0.12, 0.06];
-        shRRz = -0.20;
-        handL = [0.22, 0.94, 0.06];
-        handR = [-0.14, 1.82, 0.08];
-        palmR = [0, 0, 1]; fingerR = [0, 1, 0.08];
-      } else if (u < 0.50) {
-        gripL = 'claw'; gripR = 'claw';
-        const scr = Math.sin(beatPh * 2.5);
-        hipDy = -0.15; hipDx = -0.14;
-        footL = [0.22, 0.13, 0.05]; footR = [-0.24, 0, 0.02];
-        headRz = 0.14; shRRz = -0.18;
-        headRelR = (hp) => [hp.x + 0.05 * scr, hp.y + 0.21, hp.z + 0.03];
-        palmR = [0, -1, 0.2]; poleR = [-0.90, 0.35, 0.18];
-        handL = [0.20, 0.96 + 0.06 * scr, 0.14];
-        poleL = [0.75, -0.45, -0.30];
+      if (u < 0.50) {
+        applyIconXShinTakarajimaLunge((u / 0.50) * 0.50, false);
+        smileMorph = 0.12;
       } else if (u < 0.76) {
         gripL = 'fan'; gripR = 'fan';
         const su = (u - 0.50) / 0.26;
@@ -2051,12 +2090,14 @@ function wrapBuiltInMomoRig(THREE, inst, baseFaceYaw) {
         leftKnee,
         rightKnee,
         joints: {
-          handL: fmt(getStagePos('handL', _pA)),
-          handR: fmt(getStagePos('handR', _pA)),
-          footL: fmt(getStagePos('footL', _pA)),
-          footR: fmt(getStagePos('footR', _pA)),
-          hips:  fmt(getStagePos('hips', _pA)),
-          head:  fmt(getStagePos('head', _pA))
+          handL:  fmt(getStagePos('handL', _pA)),
+          handR:  fmt(getStagePos('handR', _pA)),
+          elbowL: fmt(getStagePos('lowerArmL', _pA)),
+          elbowR: fmt(getStagePos('lowerArmR', _pA)),
+          footL:  fmt(getStagePos('footL', _pA)),
+          footR:  fmt(getStagePos('footR', _pA)),
+          hips:   fmt(getStagePos('hips', _pA)),
+          head:   fmt(getStagePos('head', _pA))
         }
       };
     }
@@ -2228,12 +2269,14 @@ function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
         leftKnee,
         rightKnee,
         joints: {
-          handL: fmt(getStagePos('handL', _pA)),
-          handR: fmt(getStagePos('handR', _pA)),
-          footL: fmt(getStagePos('footL', _pA)),
-          footR: fmt(getStagePos('footR', _pA)),
-          hips:  fmt(getStagePos('hips', _pA)),
-          head:  fmt(getStagePos('head', _pA))
+          handL:  fmt(getStagePos('handL', _pA)),
+          handR:  fmt(getStagePos('handR', _pA)),
+          elbowL: fmt(getStagePos('lowerArmL', _pA)),
+          elbowR: fmt(getStagePos('lowerArmR', _pA)),
+          footL:  fmt(getStagePos('footL', _pA)),
+          footR:  fmt(getStagePos('footR', _pA)),
+          hips:   fmt(getStagePos('hips', _pA)),
+          head:   fmt(getStagePos('head', _pA))
         }
       };
     }
