@@ -139,69 +139,69 @@ def verify_integration():
         mogents_router.set_manager(MogentsSessionManager(llm=_StubLLM(), enable_live_probe=False))
         act_sid = client.post("/api/mogents/session", json={"seed": 1030}).json()["sid"]
 
-        r_dodge = mogents_router.get_manager().run_turn(sid=act_sid, player_text="寞寞来个闪身步看看", stage=1)
+        r_dodge = mogents_router.get_manager().plan_action(sid=act_sid, player_text="寞寞来个闪身步看看", stage=1)
         assert r_dodge["ok"] is True
         assert r_dodge["motions_v2_plan"]["requested_action"]["code"] == "M01"
         assert r_dodge["motions_v2_plan"]["requested_action"]["learn_first"] is True
         assert r_dodge["motions_v2_plan"]["fixture"] == "study_room"
 
-        r_kick_s3 = mogents_router.get_manager().run_turn(sid=act_sid, player_text="表演一个浪子踢球", stage=3)
+        r_kick_s3 = mogents_router.get_manager().plan_action(sid=act_sid, player_text="表演一个浪子踢球", stage=3)
         assert r_kick_s3["motions_v2_plan"]["requested_action"]["code"] == "M02"
         assert r_kick_s3["motions_v2_plan"]["requested_action"]["variant"] == "anomaly"
         assert r_kick_s3["motions_v2_plan"]["eye_state"] == "anomaly"
 
-        r_bye = mogents_router.get_manager().run_turn(sid=act_sid, player_text="我要睡了 拜拜挥个手", stage=1)
+        r_bye = mogents_router.get_manager().plan_action(sid=act_sid, player_text="我要睡了 拜拜挥个手", stage=1)
         assert r_bye["motions_v2_plan"]["requested_action"]["code"] == "M38"
         assert r_bye["motions_v2_plan"]["requested_action"]["args"]["context"] == "goodbye"
         assert "拜拜" not in r_bye["beat"]["reply"][0]
-        r_nl = mogents_router.get_manager().run_turn(sid=act_sid, player_text="叉腰表演我是奶龙我才是奶龙", stage=1)
+        r_nl = mogents_router.get_manager().plan_action(sid=act_sid, player_text="叉腰表演我是奶龙我才是奶龙", stage=1)
         assert r_nl["motions_v2_plan"]["requested_action"]["code"] == "M66"
         assert r_nl["motions_v2_plan"]["requested_action"]["high_frequency"] is True
 
-        r_fb = mogents_router.get_manager().run_turn(sid=act_sid, player_text="给我们整一个新活看看", stage=1)
+        r_fb = mogents_router.get_manager().plan_action(sid=act_sid, player_text="给我们整一个新活看看", stage=1)
         assert r_fb["motions_v2_plan"]["requested_action"]["id"] == "m65_nailoong_belly_laugh"
         assert r_fb["motions_v2_plan"]["requested_action"]["is_fallback"] is True
 
-        r_flare = mogents_router.get_manager().run_turn(sid=act_sid, player_text="来个托马斯大回旋试试", stage=1)
+        r_flare = mogents_router.get_manager().plan_action(sid=act_sid, player_text="来个托马斯大回旋试试", stage=1)
         assert r_flare["motions_v2_plan"]["requested_action"]["code"] == "M71"
         assert r_flare["motions_v2_plan"]["requested_action"]["learn_first"] is True
         assert r_flare["motions_v2_plan"]["requested_action"]["parallel_channels"] == 2
         assert len(r_flare["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 3
 
-        r_xj = mogents_router.get_manager().run_turn(sid=act_sid, player_text="跳一段新疆舞动脖子看看", stage=1)
+        r_xj = mogents_router.get_manager().plan_action(sid=act_sid, player_text="跳一段新疆舞动脖子看看", stage=1)
         assert r_xj["motions_v2_plan"]["requested_action"]["code"] == "M80"
         assert r_xj["motions_v2_plan"]["requested_action"]["parallel_channels"] == 5
 
-        r_sm = mogents_router.get_manager().run_turn(sid=act_sid, player_text="给我们表演先扭胯绕腕再左手叉腰右手指镜头同时动脖子", stage=1)
+        r_sm = mogents_router.get_manager().plan_action(sid=act_sid, player_text="给我们表演先扭胯绕腕再左手叉腰右手指镜头同时动脖子", stage=1)
         assert r_sm["motions_v2_plan"]["decomposed_action"]["parallel_channel_count"] == 5
         assert r_sm["motions_v2_plan"]["decomposed_action"]["learn_first"] is True
 
-        r_dorm = mogents_router.get_manager().run_turn(sid=act_sid, player_text="来一段宿舍快乐舞盯屏跟跳", stage=1)
+        r_dorm = mogents_router.get_manager().plan_action(sid=act_sid, player_text="来一段宿舍快乐舞盯屏跟跳", stage=1)
         assert r_dorm["motions_v2_plan"]["requested_action"]["code"] == "M85"
         assert len(r_dorm["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 6
         assert r_dorm["motions_v2_plan"]["requested_action"]["parallel_channels"] == 5
 
-        r_tk_baboon = mogents_router.get_manager().run_turn(sid=act_sid, player_text="给我们表演仙人指路和狒狒挠头", stage=1)
+        r_tk_baboon = mogents_router.get_manager().plan_action(sid=act_sid, player_text="给我们表演仙人指路和狒狒挠头", stage=1)
         assert r_tk_baboon["motions_v2_plan"]["requested_action"]["code"] == "M88"
 
-        r_tk_medley = mogents_router.get_manager().run_turn(sid=act_sid, player_text="寞寞跳一段新宝岛全套看看", stage=1)
+        r_tk_medley = mogents_router.get_manager().plan_action(sid=act_sid, player_text="寞寞跳一段新宝岛全套看看", stage=1)
         assert r_tk_medley["motions_v2_plan"]["requested_action"]["code"] == "M90"
         assert len(r_tk_medley["motions_v2_plan"]["requested_action"]["breakdown_steps"]) == 4
 
-        r_floss = mogents_router.get_manager().run_turn(sid=act_sid, player_text="来一段牙线舞floss看看", stage=1)
+        r_floss = mogents_router.get_manager().plan_action(sid=act_sid, player_text="来一段牙线舞floss看看", stage=1)
         assert r_floss["motions_v2_plan"]["requested_action"]["code"] == "M92"
         assert r_floss["motions_v2_plan"]["requested_action"]["parallel_channels"] == 5
 
-        r_takel = mogents_router.get_manager().run_turn(sid=act_sid, player_text="来个额头比L嘲讽L舞", stage=1)
+        r_takel = mogents_router.get_manager().plan_action(sid=act_sid, player_text="来个额头比L嘲讽L舞", stage=1)
         assert r_takel["motions_v2_plan"]["requested_action"]["code"] == "M94"
 
-        r_griddy = mogents_router.get_manager().run_turn(sid=act_sid, player_text="跳一段getgriddy眼镜步", stage=1)
+        r_griddy = mogents_router.get_manager().plan_action(sid=act_sid, player_text="跳一段getgriddy眼镜步", stage=1)
         assert r_griddy["motions_v2_plan"]["requested_action"]["code"] == "M95"
 
-        r_tpose = mogents_router.get_manager().run_turn(sid=act_sid, player_text="站起来摆个t-pose统治t字定格", stage=1)
+        r_tpose = mogents_router.get_manager().plan_action(sid=act_sid, player_text="站起来摆个t-pose统治t字定格", stage=1)
         assert r_tpose["motions_v2_plan"]["requested_action"]["code"] == "M104"
 
-        r_ape = mogents_router.get_manager().run_turn(sid=act_sid, player_text="来一段猩猩挠头舞看看", stage=1)
+        r_ape = mogents_router.get_manager().plan_action(sid=act_sid, player_text="来一段猩猩挠头舞看看", stage=1)
         assert r_ape["motions_v2_plan"]["requested_action"]["code"] == "M109"
 
         # 2b'. /v6-step point-action path (paid point redemption)

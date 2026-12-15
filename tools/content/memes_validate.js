@@ -17,7 +17,7 @@ const read = (p) => JSON.parse(fs.readFileSync(path.join(SITE, p), 'utf8'));
 const data = read('data/memes.json');
 // 运行时一样：拼音表、脏话词表也载入（谐音、profane 都要测）
 const hasPy = fs.existsSync(path.join(SITE, 'data/pinyin_map.json')) && M.loadPinyin(read('data/pinyin_map.json'));
-const hasPf = fs.existsSync(path.join(SITE, 'data/profanity.json')) && M.loadProfanity(read('data/profanity.json'));
+const hasPf = M.loadProfanity(read('../Mogents/mogents/data/profanity.json'));
 const TESTS = fs.existsSync(path.join(__dirname, 'memes_tests.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'memes_tests.json'), 'utf8')) : {};
 const errors = [], warns = [], infos = [];
 const err = (m) => errors.push(m), warn = (m) => warns.push(m), info = (m) => infos.push(m);

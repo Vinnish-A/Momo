@@ -13,142 +13,32 @@ import os
 import re
 import tempfile
 import time
-import unicodedata
+
+from mogents import stage_routes
+from mogents.nickname import check_local_name
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_DIR = os.environ.get('MOMO_STATE') or os.path.join(HERE, 'state')
 PATH = os.path.join(STATE_DIR, 'board.json')
-SITE_DATA = os.path.join(HERE, '..', 'site', 'data')
 CAP = int(os.environ.get('MOMO_BOARD_CAP', '5000'))
 TITLE = '赤石英雄'   # 图鉴称号 (schemas.BOARD_TITLE); stored as 't': 1
 
 log = logging.getLogger('momo')
 PID_RE = re.compile(r'^[A-Za-z0-9_-]{16,40}$')
 
-# ---------------------------------------------------------------- name filter
-# Same lists the nickname dialog uses (site/data/name-rules.json via js/nickname.js), ported, plus what only matters
-# once a name is shown to other people: contact details, links, and the cast.
-_ZW = re.compile('[​-‏⁠﻿]')
-LEET = str.maketrans({'0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's'})
-ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890', 'abcdefghijklmnopqrstuvwxyz',
-        'qazwsxedcrfvtgbyhnujmikolp', '1qaz2wsx3edc4rfv5tgb', '147258369', '159357', '0987654321']
-ROWS_ALL = ROWS + [r[::-1] for r in ROWS]
-INTERJ = re.compile(r'^[哈嘿呵嘻啊嗯哦呀噢额呃嘤]+$')
-CAST_EXTRA = ('寞寞', 'momo', '小满', '夜航', '27', '芝士焗饭', '小林', '在吗', '主播', '房管', '管理员', '系统', '官方')
-URLISH = re.compile(r'(https?:|www\.|\.(com|cn|net|org|top|xyz|io|me|cc|vip|club|site|link)\b|[a-z0-9._%+-]+@[a-z0-9.-]+|<|>|qq群|vx|v信|微信|wechat|加我|私聊|tg@)', re.I)
-
-
-def norm(s: str) -> str:
-    s = _ZW.sub('', unicodedata.normalize('NFKC', str(s or '')).lower())
-    return ''.join(ch for ch in s if not (ch.isspace() or unicodedata.category(ch)[0] in 'PS'))
-
-
-def _load(name, default):
-    try:
-        with open(os.path.join(SITE_DATA, name), encoding='utf-8') as f:
-            return json.load(f)
-    except Exception:
-        return default
-
-
-def _compile():
-    rules = _load('name-rules.json', {'lists': {}, 'cast': {}})
-    L = rules.get('lists', {})
-    C = {}
-    for k in ('profanity', 'sexual', 'hate_violence', 'political', 'impersonation', 'joke', 'meme'):
-        d = L.get(k, {})
-        C[k] = ([norm(x) for x in d.get('contains', []) if norm(x)], {norm(x) for x in d.get('exact', []) if norm(x)})
-    han = lambda n: len(re.findall(r'[一-鿿]', n))
-    latin = lambda n: bool(re.fullmatch(r'[a-z0-9]+', n))
-    for k in ('celebrity', 'fictional', 'vtuber', 'ai'):
-        names = [norm(x) for x in L.get(k, {}).get('names', []) if norm(x)]
-        C[k] = ([n for n in names if han(n) >= 3 or (latin(n) and len(n) >= 6)], set(names))
-    C['placeholder'] = ([], {norm(x) for x in L.get('placeholder', {}).get('exact', [])})
-    cast = rules.get('cast', {})
-    C['cast'] = {norm(x) for g in ('host', 'viewers', 'zaima') for x in cast.get(g, [])} | {norm(x) for x in CAST_EXTRA}
-    C['cast_in'] = [n for n in (norm(x) for x in list(cast.get('host', [])) + list(cast.get('zaima', [])) + ['寞寞', '在吗']) if len(n) >= 2]
-    prof = _load('profanity.json', {})
-    C['prof'] = [w.lower() for g in prof.get('groups', []) if g.get('category') != 'mild' for w in g.get('words', []) if len(w) >= 2]
-    C['prof_not'] = list(prof.get('not', []))
-    C['max'] = int(rules.get('maxLen', 12))
-    return C
-
-
-C = _compile()
-ORDER = ('profanity', 'sexual', 'hate_violence', 'political', 'impersonation', 'meme', 'celebrity', 'fictional', 'vtuber', 'ai', 'placeholder', 'joke')
-
-
-def _hit(lst, n):
-    contains, exact = lst
-    return n in exact or any(w in n for w in contains)
-
-
-def _junk(n):
-    latin = bool(re.fullmatch(r'[a-z0-9]+', n))
-    if re.fullmatch(r'\d+', n): return 'digits'
-    if latin and len(n) < 2: return 'short'
-    if re.search(r'(.)\1\1', n): return 'repeat'
-    if re.fullmatch(r'(.{1,2})\1{2,}', n): return 'pattern'
-    if INTERJ.fullmatch(n): return 'interjection'
-    if latin:
-        if len(n) >= 3 and any(n in r for r in ROWS_ALL): return 'keyboard'
-        if any(n.find(r[i:i + 5]) >= 0 for r in ROWS_ALL for i in range(len(r) - 4)): return 'keyboard'
-        if len(n) >= 5 and not re.search('[aeiouy]', n): return 'novowel'
-    return None
-
-
-def name_ok(raw: str):
-    """(ok, why). Anything doubtful is rejected: these names are shown to strangers."""
-    raw = str(raw or '').strip()
-    if not raw: return False, 'empty'
-    if len(raw) > C['max']: return False, 'too_long'
-    if URLISH.search(raw): return False, 'contact'
-    if re.search(r'[\U0001F000-\U0001FAFF☀-➿]', raw) or any(unicodedata.category(ch) in ('Cc', 'Cf', 'Co') for ch in raw):
-        return False, 'symbols'
-    n = norm(raw)
-    if not n: return False, 'symbols'
-    digits = re.sub(r'\D', '', unicodedata.normalize('NFKC', raw))
-    if len(digits) >= 6: return False, 'contact'                     # phone, QQ, ID numbers (11-digit phones, 18-digit IDs …)
-    if re.search(r'\d{3,}[\s-]\d{3,}', raw): return False, 'contact'
-    if n in C['cast']: return False, 'cast'
-    if any(w in n for w in C['cast_in']): return False, 'cast'
-    if re.search(r'[?？]', raw) or re.search(r'(吗|呢|么|嘛)$', n): return False, 'sentence'
-    forms = [n, n.translate(LEET)] if re.fullmatch(r'[a-z0-9]+', n) else [n]
-    for k in ORDER:
-        for f in forms:
-            if _hit(C[k], f): return False, k
-    t = raw.lower()
-    for w in C['prof_not']: t = t.replace(w, '')
-    if any(w in t for w in C['prof']): return False, 'profanity'
-    j = _junk(n)
-    if j: return False, 'junk'
-    if VERDICT.get(n) is True: return False, 'model'
-    return True, ''
-
-
-# the model's verdicts from /api/name (memory only): True = rejected
+# Use the exact reviewed string. Similar spellings can have different verdicts.
 VERDICT: dict[str, bool] = {}
-_checker = None
 
 
-def note_verdict(name, v):
-    try:
-        rej = getattr(v, 'verdict', 'ok') == 'reject' and float(getattr(v, 'confidence', 0)) >= 0.7
-        VERDICT[norm(name)] = rej
-        while len(VERDICT) > 4000: VERDICT.pop(next(iter(VERDICT)))
-    except Exception:
-        pass
-
-
-def set_checker(fn):
-    global _checker
-    _checker = fn
+def note_verdict(name, result):
+    VERDICT[name] = result['accepted']
+    if len(VERDICT) > 4000:
+        VERDICT.pop(next(iter(VERDICT)))
 
 
 # ---------------------------------------------------------------- storage
 P: dict[str, dict] = {}
 _dirty = False
-_lock = asyncio.Lock()
 
 
 def load():
@@ -163,8 +53,8 @@ def load():
         log.info('board load error %s', type(e).__name__)
         P = {}
     for v in P.values():                 # names that the current filter rejects are hidden again
-        if v.get('n') and not name_ok(v['n'])[0]: v['n'] = ''
-        if v.get('kn') and not name_ok(v['kn'])[0]: v['kn'] = ''
+        if v.get('n') and not check_local_name(v['n'])[0]: v['n'] = ''
+        if v.get('kn') and not check_local_name(v['kn'])[0]: v['kn'] = ''
 
 
 def _trim():
@@ -218,21 +108,11 @@ def allow(pid):
     return True
 
 
-async def _model_check(pid, name):
-    if not _checker: return
-    try:
-        v = await _checker(name)
-        note_verdict(name, v)
-        if VERDICT.get(norm(name)) and P.get(pid, {}).get('n') == name:
-            global _dirty
-            P[pid]['n'] = ''; _dirty = True
-    except Exception:
-        pass
-
-
-def progress(req):
+async def progress(req):
     """req: schemas.BoardProgress. Watch minutes and cocoa are deltas the server caps by elapsed time; the rest only goes up."""
     global _dirty
+    if req.name and req.name not in VERDICT:
+        note_verdict(req.name, await stage_routes.review_nickname(req.name))
     now = time.time()
     p = P.get(req.pid)
     if not p:
@@ -251,15 +131,7 @@ def progress(req):
     if req.cocoa_add:
         p['c'] = min(p.get('c', 0) + req.cocoa_add, int(p['m'] / 2) + 3)
     if req.name:
-        ok, why = name_ok(req.name)
-        if ok:
-            if p.get('n') != req.name:
-                p['n'] = req.name
-                if norm(req.name) not in VERDICT:
-                    try: asyncio.get_running_loop().create_task(_model_check(req.pid, req.name))
-                    except RuntimeError: pass
-        else:
-            p['n'] = ''
+        p['n'] = req.name if VERDICT[req.name] else ''
     if req.kicks > p.get('k', 0):
         p['k'] = req.kicks; p['ka'] = int(now)
         p['kn'] = p.get('n', '') or p.get('kn', '')

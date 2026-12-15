@@ -2,12 +2,14 @@
 
 一个伪装成「陪伴学习直播间」的网页心理恐怖作品。主播寞寞是一个 3D 学习主播，弹幕区里有老观众、路人和你。设定根基是「网页笔仙 × 咒怨」：网页是纸，鼠标是笔；问了「在吗」的人，走之前得送她走。
 
+开发前先看[四仓开发规范](docs/development.md)和[剧情依据](docs/storyline/README.md)。
+
 ## 代码和素材
 
 | 位置 | 内容 |
 |---|---|
 | `site/` | 无构建的直播间。入口是 `index.html` 和 `js/main.js`。剧情仍由 `js/director.js` 与 `data/beats.json` 推进。 |
-| `site/js/world/` | 环境、身体状态、动作执行与积分点播。`js/stage/` 负责现场演出和 Momo 专用片段。 |
+| `site/js/world/` | 环境、身体状态、动作执行与积分点播。`js/stage/` 负责现场演出。35 个剧情片段和唯一的笔筒均由 Motions 提供。 |
 | `server/` | FastAPI 静态站、Mogents 路由挂载、会话记录、榜单、梗存储、管理后台与 TTS。 |
 | `Monet/` | 人物、场景卡、剧情图、分支、会话与合约。[剧情依据与分幕主线](docs/storyline/README.md)列出规则来源，分支矩阵仍有待定项。 |
 | `Mogents/` | 在进程内读取 Monet 合约，处理对话、审核、私聊、提问箱、动作请求和模型调用。 |
@@ -26,7 +28,7 @@ MOMO_PORT=8970 MOMO_STATE="$(mktemp -d)" ./server/run.sh
 
 打开 http://127.0.0.1:8970/?dev 。调试时可以在控制台调用 `WW.director.dev.stage(2, {name:"阿青"})`。本地语音服务使用 8971 端口，见 [TTS](server/tts/README.md)。
 
-`MOMO_STATE` 保存会话记录、用户榜单和用量。上面的命令使用临时目录。剧情图的六槽存档随服务进程结束而清空。接口、验证命令与迁移边界见 [后端交接](docs/backend-architecture-handoff.md)。
+`MOMO_STATE` 保存会话记录、用户榜单和用量。上面的命令使用临时目录。剧情图的六槽存档在 `MOMO_STATE/story/`。重启时复用同一目录、会话 ID 和槽号即可恢复。接口、验证命令与迁移边界见 [后端交接](docs/backend-architecture-handoff.md)。
 
 ## 历史进度记录（2026-12-09）
 

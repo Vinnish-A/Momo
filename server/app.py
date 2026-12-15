@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / name) for name in ('Mogents', 'Monet', 'tools')]
 os.environ.setdefault('MOMO_STATE', str(ROOT / 'server/state'))
 
-from mogents import dialogue, regs, router, stage_routes, usage
+from mogents import regs, router, stage_routes, usage
+from story_store import StoryStore
 import admin
 import board
 import memelearn
@@ -41,7 +42,6 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(mess
 @asynccontextmanager
 async def lifespan(app):
     board.load()
-    board.set_checker(dialogue.check_name)
     tasks = [asyncio.create_task(job()) for job in
              (router.reap_sessions, board.flusher, usage.flusher, memelearn.flusher)]
     try:
@@ -56,7 +56,13 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+stage_routes.stories.store = StoryStore(Path(os.environ['MOMO_STATE']))
 app.include_router(router.create_router(record=sessionlog.srv, memes=memelearn, on_name=board.note_verdict))
+
+
+@app.api_route('/data/profanity.json', methods=['GET', 'HEAD'])
+def profanity_data():
+    return FileResponse(ROOT / 'Mogents/mogents/data/profanity.json', media_type='application/json')
 
 
 @app.get('/api/health')
@@ -103,7 +109,7 @@ async def memes_hit(request: Request):
 async def board_progress(req: BoardProgress):
     if not board.allow(req.pid):
         return {'ok': False, 'why': 'rate'}
-    return board.progress(req)
+    return await board.progress(req)
 
 
 @app.get('/api/board')
