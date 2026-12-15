@@ -299,7 +299,8 @@ html.safe-mode .wwg-hk-grain{display:none}
       geo = { w, h, cx: w / 2, cy, rx, ry, av, H, tok, wrx, wry, dip, lyH, portrait };
       B.style.setProperty('--av', av + 'px');
       B.style.setProperty('--nmf', (portrait ? 12.5 : 14) + 'px');
-      B.style.setProperty('--tb', (portrait ? 104 : 124) + 'px');
+      B.style.setProperty('--tb', Math.max(62, Math.min(portrait ? 90 : 116, ry * 1.1)) + 'px');
+      B.style.setProperty('--turn-y', (cy - av * 0.47) + 'px');
       for (const el2 of floor.querySelectorAll('ellipse')) { el2.setAttribute('cx', geo.cx); el2.setAttribute('cy', geo.cy); }
       const c1 = floor.querySelector('.c1'), c2 = floor.querySelector('.c2');
       c1.setAttribute('rx', rx); c1.setAttribute('ry', ry); c2.setAttribute('rx', rx + 3); c2.setAttribute('ry', ry + 2.2);
@@ -584,7 +585,7 @@ html.safe-mode .wwg-hk-grain{display:none}
       return new Promise((res) => {
         const C = 2 * Math.PI * 70;
         const btn = el('button', { class: 'wwg-hk-turn', type: 'button', html: `<svg viewBox="0 0 148 148"><circle cx="74" cy="74" r="70" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>回头` });
-        btn.style.top = (geo.cy - geo.ry * 0.15) + 'px';
+        btn.style.top = 'var(--turn-y)';
         B.append(btn);
         const circ = btn.querySelector('circle');
         const t0 = g.now();
@@ -836,7 +837,7 @@ html.safe-mode .wwg-hk-grain{display:none}
     stopBreath = () => { g.clear(br); try { brH?.stop?.(); } catch (e) { /* ignore */ } brH = null; };
     // 「回头」出来的同一刻：大字说现在该干什么（3 秒的窗口照旧，从按钮出来开始算）
     const pr2 = g.prompt(TX.round[2]);
-    const turned2 = await turnButton(o.turnMs || 3000);
+    const turned2 = await turnButton(o.turnMs || (o.assist ? 4300 : 2650));
     pr2?.remove(); P.setFoot('');
     g.clear(br);
     let turned = 0, caught = false;
@@ -948,7 +949,7 @@ html.safe-mode .wwg-hk-grain{display:none}
     let lastT = g.now();
     const tokFrame = () => {
       const t = g.now(), dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
-      if (keyDir) tk.tgt = tk.ang + keyDir * 0.6;
+      if (!auto && keyDir) tk.tgt = tk.ang + keyDir * 0.6;
       let d = norm(tk.tgt - tk.ang); if (d > Math.PI) d -= Math.PI * 2;
       const sp = auto ? 0.7 : 1.5;
       moving = Math.abs(d) > 0.01;
@@ -959,10 +960,10 @@ html.safe-mode .wwg-hk-grain{display:none}
       const dx = tk.x - blank.x, dy = tk.y - blank.y;
       blank.avEl.style.transform = `rotate(${(Math.atan2(dy, dx) * 180 / Math.PI + 90).toFixed(1)}deg)`;
       // 不催；只是好久不动的话，常客说一句；再好久（真走开了），你的头像自己走到空白的那个身后
-      if (!auto && r3In === 0) {
+      if (!auto) {
         const idle = g.now() - r3T0;
-        if (!nudged && idle > 25000) { nudged = true; say('小满', '丢我丢我'); say('芝士焗饭', '快丢啊等着呢', 2600); }
-        if (idle > 55000) { auto = true; tk.tgt = blank.ang; tk.node.classList.remove('grab'); }
+        if (!r3In && !nudged && idle > 18000) { nudged = true; say('小满', '丢我丢我'); say('芝士焗饭', '快丢啊等着呢', 2600); }
+        if (idle > 40000) { auto = true; tk.tgt = blank.ang; tk.node.classList.remove('grab'); }
       }
       if (auto && !moving && target === blank && dropRes) { const r = dropRes; dropRes = null; r(blank); }
     };

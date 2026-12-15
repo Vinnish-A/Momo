@@ -15,17 +15,17 @@
 .wwg-panel.wwg-bixian{background:radial-gradient(ellipse at 40% 50%, rgba(24,18,13,0.48) 0%, rgba(5,6,8,0.94) 72%, rgba(2,3,4,0.99) 100%), url("${deskTexUrl}") center/380px repeat #050608;color:#cfc8ba;border:0;box-shadow:none}
 .wwg-bixian .wwg-tag{display:none}
 .wwg-bixian .wwg-head{background:transparent;border:0;color:rgba(196,188,174,.42);min-height:42px;padding:10px 18px 0}
-.wwg-bixian .wwg-title{font-size:14px;font-weight:400;letter-spacing:.22em;color:rgba(198,190,176,.38)}
-.wwg-bixian .wwg-foot{background:transparent;border:0;color:rgba(168,160,148,.48);min-height:38px;padding:0 16px 10px;font-size:14.5px;letter-spacing:.12em}
+.wwg-bixian .wwg-title{font-size:14px;font-weight:400;letter-spacing:.22em;color:rgba(198,190,176,.78)}
+.wwg-bixian .wwg-foot{background:transparent;border:0;color:rgba(185,176,164,.82);min-height:38px;padding:0 16px 10px;font-size:14.5px;letter-spacing:.12em}
 .wwg-bixian .wwg-foot b{color:rgba(216,196,184,.76);font-weight:500}
-.wwg-bixian .wwg-quit{background:transparent;border:0;border-radius:0;color:rgba(190,184,174,.38);font-size:13.5px;letter-spacing:.12em;height:30px;padding:0 6px}
+.wwg-bixian .wwg-quit{background:transparent;border:0;border-radius:0;color:rgba(190,184,174,.82);font-size:13.5px;letter-spacing:.12em;height:30px;padding:0 6px}
 .wwg-bixian .wwg-quit:hover{color:rgba(228,222,212,.82);background:transparent}
 .wwg-bixian .wwg-body{display:flex;gap:28px;padding:8px 24px 12px;background:transparent}
-.wwg-bx-board{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+.wwg-bx-board{position:relative;flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
 .wwg-bx-board canvas{display:block;max-width:100%;max-height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;border-radius:1px;box-shadow:0 3px 10px rgba(0,0,0,.72),0 26px 64px rgba(0,0,0,.92);touch-action:none;cursor:grab}
 .wwg-bx-board canvas.held{cursor:grabbing}
 .wwg-bx-board canvas.wwg-bx-gl{position:absolute;pointer-events:none;box-shadow:none;background:transparent;z-index:2;cursor:default}
-.wwg-bixian.is-holding .wwg-quit{opacity:.18;pointer-events:none;cursor:default}
+.wwg-bixian.is-holding:not(.can-quit) .wwg-quit{opacity:.18;pointer-events:none;cursor:default}
 .wwg-bx-side{flex:none;width:236px;display:flex;flex-direction:column;gap:4px;justify-content:center;font-family:"Noto Serif CJK SC","Songti SC","Kaiti SC",serif}
 .wwg-bx-chip{display:block;width:100%;min-height:40px;padding:7px 4px 7px 22px;border:0;border-radius:0;background:transparent;color:rgba(208,200,186,.62);font-family:inherit;font-size:clamp(16.5px,1.45vw,19px);font-weight:400;letter-spacing:.1em;text-align:left;cursor:pointer;position:relative;overflow:hidden;touch-action:manipulation;transition:color .16s ease}
 .wwg-bx-chip:hover:not([disabled]),.wwg-bx-chip.is-dwell{color:#ece4d4;background:transparent}
@@ -44,7 +44,8 @@
 .wwg-bx-ask button:hover:not([disabled]){color:#eae2d2}
 .wwg-bx-say{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:0;background:none;border:0;box-shadow:none;font-family:"Kaiti SC","Noto Serif CJK SC",serif;font-size:clamp(20px,2.1vw,25px);font-weight:500;letter-spacing:.18em;color:rgba(30,36,88,.84);text-shadow:0 0 14px rgba(232,224,204,.75);white-space:nowrap;pointer-events:none;z-index:4}
 .wwg-bx-big{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:0;background:none;border:0;box-shadow:none;color:rgba(42,38,34,.78);text-shadow:0 0 12px rgba(232,224,204,.7);font-family:"Noto Serif CJK SC","Songti SC",serif;font-size:clamp(16px,1.7vw,20px);font-weight:500;letter-spacing:.16em;white-space:nowrap;pointer-events:none;z-index:4}
-.wwg-bx-hint{font-size:12.5px;color:rgba(154,148,138,.38);line-height:1.75;letter-spacing:.06em;padding-left:22px;margin-top:8px}
+.wwg-bx-say,.wwg-bx-big{width:max-content;max-width:94%;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.45;padding:3px 10px;color:#e5dcc8;background:rgba(20,16,14,.9);text-shadow:none;letter-spacing:.06em}
+.wwg-bx-hint{font-size:12.5px;color:rgba(189,184,172,.83);line-height:1.75;letter-spacing:.06em;padding-left:22px;margin-top:8px}
 @media (max-width:759px){.wwg-bixian .wwg-body{flex-direction:column;padding:6px 10px;gap:8px}.wwg-bx-side{width:auto;flex-direction:row;flex-wrap:wrap;gap:4px 12px}.wwg-bx-chip{width:calc(50% - 6px);min-height:36px;font-size:16px}.wwg-bx-ask{width:100%;padding-left:0}.wwg-bx-hint{width:100%;padding-left:0}}
 `);
 
@@ -81,6 +82,7 @@
       ? import(G.asset('js/games/vr/bixian-hand.js')).then((m) => { if (g.alive) bx3d = m.createBixian3DOverlay(boardWrap, cv); }).catch(() => { bx3d = null; })
       : Promise.resolve();
     try { await Promise.race([Promise.all([document.fonts?.load?.('40px "WW Hand"') || 0, p3d]), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { /* ignore */ }
+    g.check();
     g.onEnd(() => { if (bx3d) { bx3d.dispose(); bx3d = null; } });
 
     // ---- 纸（泛黄起皱的旧作业本纸 + 被抢笔时留下的深浅圆珠笔划痕）
@@ -578,7 +580,7 @@
       inp = el('input', { type: 'text', placeholder: '自己问…', maxlength: '20', enterkeyhint: 'send' });
       const btn = askBtn = el('button', { class: 'wwg-btn ghost', type: 'button', text: '问' });
       const row = el('div', { class: 'wwg-bx-ask' }, inp, btn);
-      side.append(row, el('div', { class: 'wwg-bx-hint', html: coarse ? '一只手按住笔 另一只手点问题' : '按住笔别放 拖到问题上停一下<br>按数字键提问' }));
+      side.append(row, el('div', { class: 'wwg-bx-hint', html: coarse ? '一只手按住笔，另一只手点问题。' : '按住笔，拖到问题上停一下。<br>也可以按数字键提问。' }));
       go = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; ask(kindOf(t), t); };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } e.stopPropagation(); });
       btn.addEventListener('pointerdown', (e) => { if (holdId != null && e.pointerId !== holdId) { e.preventDefault(); go(); } });
@@ -698,7 +700,7 @@
       if (started && !over) letGo();
     };
     g.on(document, 'pointerup', release, true);
-    g.on(document, 'pointercancel', release, true);
+    g.on(document, 'pointercancel', e => { if (holdId === e.pointerId) lostHold(); }, true);
     g.on(cv, 'lostpointercapture', (e) => { if (e.pointerId === holdId) release(e); });
     // 切走 / 窗口失焦：不算松手，整局停住；回来以后 6 秒内重新按住笔，不然才算松手
     let regrab = false, regrabT = null;
@@ -711,6 +713,7 @@
       if (!document.hidden) armRegrab();
     };
     const armRegrab = () => { g.clear(regrabT); regrabT = g.later(6000, () => { if (regrab && !over) { regrab = false; letGo(); } }); };
+    g.onPause(lostHold);
     g.on(root, 'blur', lostHold);
     g.on(document, 'visibilitychange', () => { if (document.hidden) lostHold(); });
     g.onResume(() => { if (regrab) armRegrab(); });
@@ -759,14 +762,14 @@
       const saidIt = (() => { try { return (document.querySelector('#chat')?.innerText || '').slice(-500).includes('心诚则灵'); } catch (e) { return false; } })();
       if (!saidIt) { g.caption('心诚则灵哦', 2600); await g.sleep(1800); } else await g.sleep(600);
       // 「笔仙笔仙，你在吗」
-      const line = '笔仙笔仙，你在吗';
+      const line = '笔仙笔仙，你在吗？';
       for (let i = 1; i <= line.length; i++) { if (over) break; say(line.slice(0, i)); await g.sleep(170); }
       if (!over) await g.sleep(900);
       // 开场里松手：笔的动作只在按住时走，永远走不完，所以跟 ended 赛跑（不去强行结束动作：正在答的那一题不该接着演下去）
       if (!over) { presence = 0.20; A.play(G.asset('audio/sfx/pencil_glide_1.mp3'), { gain: -10, raw: true }).catch(() => null); await Promise.race([to('在', 2200), ended]); await g.sleep(800); }
       if (!over) await Promise.race([back(1000), ended]);
       if (!over) { mkChips(); setChips(true); }
-      const tEnd = (o.seconds || 58) * 1000;
+      const tEnd = (o.seconds || (o.assist ? 27 : 41)) * 1000;
       const tStart = g.now();
       if (g.present('小满')) g.later(16000, () => { if (!over) g.viewer('小满', '别松手啊'); });
       // 时间到了：不算赢。没人跟你一起送，它不走。笔自己滑到「在」，在那儿画一个圈（整局第一次：记下了），

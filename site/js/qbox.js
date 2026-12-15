@@ -10,7 +10,16 @@
     if (box.closed || ui.isLocked() || ui.pending()) return;
     ui.setPending(true);
     try {
-      const outcome = await WW.api.v6Step({ channel: 'qbox', text }, { autoApply: false });
+      let outcome;
+      try {
+        outcome = await WW.api.v6Step({ channel: 'qbox', text }, { autoApply: false });
+      } catch (error) {
+        if (state() === box && !director.st.ended) {
+          ui.restoreDraft(text);
+          ui.hint('没连上，等一下再发吧。');
+        }
+        return;
+      }
       if (state() !== box || director.st.ended) return;
       if (outcome.safety) { WW.bus.emit('safety'); return; }
       if (!outcome.ok) { ui.hint('没有收到回复'); return; }
@@ -20,11 +29,15 @@
       }
       if (outcome.qbox_closed) {
         box.closed = true;
+        box.quota = 0;
+        ui.setLocked(true, { autoRelock: director.st.stage === 4 });
         director.save();
         ui.close();
         ui.challenge();
         return;
       }
+      ui.consume(outcome.qbox_quota);
+      director.save();
       WW.api.applyOutcome(outcome, text);
       const answer = outcome.reply.join(' ');
       if (!answer) return;
@@ -38,15 +51,43 @@
     }
   }
 
-  async function reopen() {
+  // 上锁和吞题共用轮换顺序。尝试次数跟着本次锁走，退出不会自动再弹一局。
+  async function challenge() {
     const box = state();
-    const result = await WW.api.reopenQbox();
-    if (!result.ok || state() !== box) return false;
-    box.closed = false;
+    const stage = director.st.stage;
+    const current = () => state() === box && !director.st.ended && stage === director.st.stage;
+    if (!box.completed) {
+      const pool = ['diff', 'muto', 'hanky', 'bixian'].filter(k => k !== 'bixian' || WW.games?.available(k));
+      const kind = pool[(pool.indexOf(box.lastGame) + 1) % pool.length];
+      const r = await director.playGame(kind, box.closed ? 'password' : 'darkroom', !!box.attempts);
+      if (!current() || r.reason === 'busy') return;
+      box.lastGame = kind;
+      if (r.result === 'quit' && !r.detail?.error && r.reason !== 'timeout') {
+        director.save();
+        return;
+      }
+      box.attempts = (box.attempts || 0) + 1;
+      box.completed = r.result === 'win' || r.result === 'stay' || box.attempts >= 2;
+      director.save();
+      if (!box.completed) return;
+    }
+    // 断线后只重试开锁。被吞掉的问题不会再发一次。
+    let response;
+    try {
+      response = await WW.api.reopenQbox();
+    } catch (error) {
+      console.warn('[qbox] reopen', error);
+      return;
+    }
+    if (!current() || !response?.ok) return;
+    box.closed = box.completed = false;
+    box.attempts = 0;
+    box.quota = stage === 4 ? (response.qbox_quota || 3) : 0;
     director.save();
-    return true;
+    ui.setLocked(false, { autoRelock: stage === 4, quota: box.quota });
+    WW.bus.emit('qbox:unlocked', { quota: box.quota });
   }
 
   WW.bus.on('qbox:submit', ask);
-  WW.qbox = { history, reopen };
+  WW.qbox = { history, challenge };
 })(window);

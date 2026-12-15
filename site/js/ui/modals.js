@@ -1,4 +1,4 @@
-// 回放播放器、匿名提问箱、暗房对焦与大图灯箱。
+// 回放播放器、匿名提问箱、暗室小游戏与大图灯箱。
 // 注意：只有 VOD 回放（及桌面端大图）带 { gap: true } 露出左侧探头缝；提问箱严格居中对称打开，无左侧探头缝！
 (function (root) {
   'use strict';
@@ -519,85 +519,25 @@
     }
   }
 
-  // 构建第四幕暗房显影对焦小游戏门禁（校准焦距误差 <= 4 即可显影解锁 1 次提问权限）
-  function buildDarkroomGate(challenge = false) {
-    const target = 24 + Math.floor(Math.random() * 54); // 24..77
-    const startVal = target > 50 ? 12 : 88;
-    const gate = el('div', { class: 'qb-darkroom-gate', hidden: !challenge && !Q.locked });
-    const head = el('div', { class: 'qbd-head' },
-      el('span', { class: 'qbd-tag', html: icon('lock') + '<span>暗房显影</span>' }),
-      el('span', { class: 'qbd-quota tnum', text: challenge ? '校准后解锁提问箱' : '校准后解锁 1 次提问' }));
-    const stage = el('div', { class: 'qbd-lens' });
-    const ghostA = el('div', { class: 'qbd-frame is-a' }, el('span', { text: '提问箱 · 显影底片' }));
-    const ghostB = el('div', { class: 'qbd-frame is-b' }, el('span', { text: '提问箱 · 显影底片' }));
-    const cross = el('div', { class: 'qbd-cross' });
-    const readout = el('span', { class: 'qbd-readout tnum', text: '失焦偏移 --' });
-    stage.append(ghostA, ghostB, cross, readout);
-
-    const slider = el('input', {
-      type: 'range',
-      class: 'qbd-slider',
-      min: '0',
-      max: '100',
-      step: '1',
-      value: String(startVal),
-      'aria-label': '调节暗房显影焦距',
-    });
-    const unlockBtn = el('button', {
-      type: 'button',
-      class: 'btn btn-primary qbd-btn',
-      disabled: true,
-      html: icon('unlock') + '<span>定影</span>',
-    });
-
-    function updateFocus() {
-      const v = +slider.value;
-      const diff = v - target;
-      const abs = Math.abs(diff);
-      const blurPx = (abs * 0.14).toFixed(2);
-      ghostA.style.transform = `translateX(${(diff * 0.65).toFixed(1)}px)`;
-      ghostB.style.transform = `translateX(${(-diff * 0.65).toFixed(1)}px)`;
-      ghostA.style.filter = `blur(${blurPx}px)`;
-      ghostB.style.filter = `blur(${blurPx}px)`;
-      const aligned = abs <= 4;
-      stage.classList.toggle('is-aligned', aligned);
-      readout.textContent = aligned ? '焦平面已合焦 · 可定影' : `失焦偏移 ${abs}mm`;
-      unlockBtn.disabled = !aligned;
-    }
-    slider.addEventListener('input', updateFocus);
-    unlockBtn.addEventListener('click', async () => {
-      if (!stage.classList.contains('is-aligned')) return;
-      if (challenge) {
-        unlockBtn.disabled = slider.disabled = true;
-        if (await WW.qbox.reopen()) {
-          if (Q.autoRelock) qb.setLocked(false, { autoRelock: true, quota: 1 });
-          _.modal.close('darkroom');
-          qb.open();
-        }
-        return;
-      }
-      Q.locked = false;
-      Q.unlockQuota = 1;
-      Q.quotaBadge.hidden = false;
-      Q.quotaBadge.textContent = '已显影许可 ×1';
-      syncQboxVisualState();
-      if (Q.area) { try { Q.area.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
-      emit('qbox:unlocked', { quota: Q.unlockQuota });
-    });
-    updateFocus();
-    gate.append(head, stage, el('p', { class: 'qbd-tip', text: '拖动滑块，让两张底片重合。' }), el('div', { class: 'qbd-controls' }, slider, unlockBtn));
-    return gate;
+  function buildDarkroomGate() {
+    const box = WW.director.st.qbox;
+    const button = el('button', { type: 'button', class: 'btn btn-primary qbd-btn',
+      text: box.completed ? '重新开锁' : box.attempts ? '换一个游戏' : '进暗室' });
+    button.addEventListener('click', () => qb.challenge());
+    return el('div', { class: 'qb-darkroom-gate', hidden: !Q.locked },
+      el('p', { class: 'qbd-tip', text: box.completed ? '刚才没连上，接着开锁就行。' :
+        box.attempts ? '再陪我玩一局，就让你问。' : '陪我玩一局再问吧。' }), button);
   }
 
   qb.open = function () {
-    if (Q.modal || _.modal.isOpen('darkroom')) return;
-    if (WW.director.st.qbox.closed) return qb.challenge();
+    if (Q.modal || WW.games?.running || WW.director.gameOn || Q.playing) return;
+    if (WW.director.st.qbox.closed) Q.locked = true;
     qb.setUnread(false);
     const dlg = el('div', { class: 'dlg-qbox', 'aria-labelledby': 'qb-h' });
     const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
     xBtn.addEventListener('click', () => qb.close());
 
-    const quotaBadge = el('span', { class: 'qb-quota-chip tnum', hidden: Q.unlockQuota <= 0, text: `已显影许可 ×${Q.unlockQuota}` });
+    const quotaBadge = el('span', { class: 'qb-quota-chip tnum', hidden: Q.unlockQuota <= 0, text: `还能问 ${Q.unlockQuota} 次` });
     dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'qb-h', text: t('qboxTitle') }), quotaBadge, xBtn));
 
     const rejectBanner = el('div', { class: 'qb-reject-banner', hidden: true, role: 'alert' });
@@ -629,12 +569,6 @@
       hint.textContent = '';
       emit('qbox:submit', { text });
       if (hint.textContent) return;
-      if (Q.unlockQuota > 0) {
-        Q.unlockQuota = Math.max(0, Q.unlockQuota - 1);
-        quotaBadge.hidden = Q.unlockQuota <= 0;
-        quotaBadge.textContent = `已显影许可 ×${Q.unlockQuota}`;
-        if (Q.unlockQuota === 0 && Q.autoRelock) qb.setLocked(true, { autoRelock: true });
-      }
       area.value = ''; Q.draft = ''; sync();
       sent.innerHTML = icon('check') + `<div><b>${esc(t('qboxSent'))}</b><span class="qb-q"></span></div>`;
       sent.querySelector('.qb-q').textContent = text;
@@ -661,7 +595,7 @@
     // 严格居中双栏弹窗（不传 gap: true，绝不露出左侧探头缝）
     Q.modal = _.modal.open('qbox', dlg, {
       backdropClose: true,
-      focus: Q.locked ? (gateBox.querySelector('.qbd-slider') || xBtn) : area,
+      focus: Q.locked ? (gateBox.querySelector('.qbd-btn') || xBtn) : area,
       onClose: () => {
         Q.modal = null;
         Q.dlg = null;
@@ -676,6 +610,7 @@
   qb.isOpen = () => !!Q.modal;
   qb.setQueue = (n) => { Q.queue = n; renderQueue(); };
   qb.hint = (text) => { if (Q.hint) Q.hint.textContent = (text || ''); if (Q.sentEl && text) Q.sentEl.hidden = true; };
+  qb.restoreDraft = (text) => { if (!Q.draft) qb.setDraft(text); };
   qb.setDraft = (s) => { Q.draft = String(s || ''); if (Q.area) { Q.area.value = Q.draft; Q.area.dispatchEvent(new Event('input')); } };
   qb.setHistory = (list) => { Q.history = (list || []).map((it) => it); renderHistory(); };
   qb.setUnread = function (on) {
@@ -686,13 +621,27 @@
     return Q.unread;
   };
   qb.unread = () => !!Q.unread;
-  qb.challenge = function () {
-    if (_.modal.isOpen('darkroom')) return;
-    const gate = buildDarkroomGate(true);
-    const close = el('button', { type: 'button', class: 'icon-btn x', 'aria-label': t('close'), html: icon('close') });
-    close.addEventListener('click', () => _.modal.close('darkroom'));
-    const dlg = el('div', { class: 'dlg-darkroom', 'aria-label': '暗房显影' }, close, gate);
-    _.modal.open('darkroom', dlg, { backdropClose: true, focus: '.qbd-slider' });
+  qb.challenge = async function () {
+    if (Q.playing || WW.games?.running || WW.director.gameOn) return;
+    Q.playing = true;
+    const box = WW.director.st.qbox;
+    qb.close();
+    try {
+      await WW.qbox.challenge();
+    } finally {
+      Q.playing = false;
+      if (box === WW.director.st.qbox && !WW.director.st.ended) qb.open();
+    }
+  };
+  qb.consume = function (remaining) {
+    if (!Q.autoRelock) return;
+    Q.unlockQuota = Number.isInteger(remaining) ? Math.max(0, remaining) : Math.max(0, Q.unlockQuota - 1);
+    WW.director.st.qbox.quota = Q.unlockQuota;
+    if (Q.quotaBadge) {
+      Q.quotaBadge.hidden = !Q.unlockQuota;
+      Q.quotaBadge.textContent = `还能问 ${Q.unlockQuota} 次`;
+    }
+    if (!Q.unlockQuota) qb.setLocked(true, { autoRelock: true });
   };
   qb.refreshHistory = renderHistory;
   qb.pending = () => Q.pending;
@@ -791,7 +740,9 @@
   _.on('qbox:lock', (p) => { qb.setLocked(!p || p.locked !== false, p || {}); });
   _.on('qbox:reject', (p) => { qb.triggerRejection((p && p.sec) || 12, p && p.reason); });
   _.on('story:stage', ({ stage }) => {
-    qb.setLocked(stage === 4, { autoRelock: stage === 4 });
+    const box = WW.director.st.qbox;
+    const quota = stage === 4 ? box.quota || 0 : 0;
+    qb.setLocked(box.closed || (stage === 4 && !quota), { autoRelock: stage === 4, quota });
   });
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => { ensureOrb(); ensureNavDot(); }, { once: true });

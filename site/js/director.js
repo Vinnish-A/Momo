@@ -399,14 +399,13 @@
       if (st.said.zaima) afterZaima(true);
       else openingBeats(opt);
     },
-    // 第二段 小林：木头人、0.0km 广告、草稿纸照片、「你敢答应吗」、切片；第一次喉音（只在你左肩后面）、水有铁锈味；
+    // 第二段 小林：0.0km 广告、草稿纸照片、「你敢答应吗」、切片；第一次喉音（只在你左肩后面）、水有铁锈味；
     // 芝士焗饭「截到」的图（是他 p 的）→ 不打招呼的闪电空椅子（角落 → 椅子后面）→ 她的假警报（打了个哈欠）
     2() {
       runTl(2);
       // 闪电椅子那一拍的雷、雨关掉时顶替它的地板声：提前解码，第一声不晚
       try { audio()?.preload?.(['thunder', 'creak_real']); } catch (e) { /* ignore */ }
       chain(2, [
-        { ms: 5000, key: 'game:muto', fn: () => playWhenWatching('muto', null, { popup: true }) },
         { breathe: [22000, 56000] },
         { ms: 2200, key: 'neckSnap', fn: () => untilWatching(neckSnapBeat) },
         { ms: 3000, key: 'ad', fn: adNear },
@@ -435,10 +434,9 @@
         { ms: 2000, fn: () => enter(3) },
       ]);
     },
-    // 第三段 她在看你：头发落在你屏幕上、专注力训练（跳脸）、全剧最长的平静、字幕里的名字、笔仙、她看你身后
+    // 第三段 她在看你：头发落在你屏幕上、全剧最长的平静、字幕里的名字、她看你身后、敲桌、专注力测试
     3() {
       runTl(3);
-      const G = D.data.beats?.games || {};
       s3Ambient();
       chapterCard();
       D.prereplyArmed = true;
@@ -448,8 +446,6 @@
       chain(3, [
         { ms: 6000, key: 'hair', fn: () => untilWatching(hairStrand) },
         { ms: 8000, key: 'handName', fn: () => muteClear().then(() => untilWatching(() => handGlimpse(false))) },
-        { ms: 12000, key: 'game:focus', fn: () => playWhenWatching('focus', G.focus_pre).then(() => bumpViewers(9)) },
-        // 专注力跳脸之后马上平静：全剧最长的诡异平静（约两分半，用户 2026-12-09）
         { ms: 1500, key: 'calm', fn: () => calm(140000, 220000, { sweet: true }) },
         { ms: 3000, key: 'capName', fn: () => untilWatching(captionName) },
         { ms: 9000, key: 'bus2', fn: () => untilWatching(() => busStop(2)) },
@@ -458,21 +454,18 @@
         { breathe: [30000, 55000], plain: true },
         { ms: 14000, key: 'cam2', fn: () => untilWatching(() => camTile('./img/lib/A13/A13_c1.jpg', { ms: 10500, sys: true })) },
         { ms: 6000, key: 'rule27', fn: () => untilWatching(rule27Beat) },
-        // 笔仙只在深夜（18:00–06:00）。白天这一格是找不同：她直接邀请（后面的游戏不再装不知情），开局卡出来时她隔着屏幕看你
-        { ms: 9000, key: 'game:bixian', fn: () => (WW.games?.available?.('bixian') ?? night()
-          ? playWhenWatching('bixian', G.bixian_pre)
-          : playWhenWatching('diff', G.diff_pre, { look: true })) },
-        // 笔仙收尾那一下：她看向你肩膀后面，静默 9 秒（不响的大点）
         { ms: 2500, key: 'lookPast', fn: () => untilWatching(() => peak(lookPastBeat, { pre: 3000, post: 8000, key: 'lookPast', music: 'cut' })) },
         { ms: 4500, key: '芝士焗饭:last', fn: () => untilWatching(cheeseLeave) },
-        { breathe: [12000, 32000] },
-        { ms: 3000, fn: () => enter(4) },
+        { ms: 3000, key: 'game:focus', fn: focusFinale },
+        // 读档时若已记下测试结果，直接接回第四幕。
+        { ms: 0, fn: () => { if (!WW.crossPen?.portalArmed && !st.ended) enter(4); } },
       ]);
     },
-    // 第四段 大家不要告诉他：签到（假警报）、同桌模式、丢手绢、人群涌进来（越来越吵）、桌下的脸、
+    // 第四段 大家不要告诉他：签到（假警报）、同桌模式、人群涌进来（越来越吵）、桌下的脸、
     // 小满/夜航走、她去倒水（灯灭、弱光增强）、人群最吵的时候一下全静 → 电脑念你删掉的那句 → 敲门、身后的脚步（两下连着）→
     // 她从下面爬回画面 → 27 走（最后一个）→ 第一天的回放自己开了 → 高潮
     4(opt) {
+      if (st.said['game:focus'] && !st.said.chairReturned) emptyChair();
       WW.style?.setActive?.(true);
       stage()?.idleExclude?.(['look_window', 'look_window_long']);   // 她不再看窗外了
       stage()?.keepFaceSize?.(true);
@@ -491,7 +484,6 @@
         if (st.said.crowd) { D.crowdOn = !st.said.hushed; setViewers(st.said.hushed ? 1031 : 486); if (D.crowdOn) crowdLoop(); scriptLabel(true); giftGoal(true); stage()?.hairTop?.(true, { snap: true }); }
         if (st.said.underDesk) armInputShape();
       }
-      const G = D.data.beats?.games || {};
       armIdleZaima();
       if (!D.musicGlitching) { D.musicGlitching = true; musicGlitches(); }
       chain(4, [
@@ -499,7 +491,6 @@
         { ms: 3500, key: 'mate', fn: tablemateBeat },
         // 第四段空椅与博弈：小满心虚先歇，芝士焗饭「你敢关？」，没人回（同桌收割统一在第五幕 climax.js）
         { ms: 9000, key: '小满:last', fn: () => untilWatching(xiaomanLeave) },
-        { ms: 6000, key: 'game:hanky', fn: () => { setTimeout(() => { if (WW.games?.running === 'hanky') hairOnPanel(); }, 26000); return playWhenWatching('hanky', G.hanky_pre); } },
         { ms: 9000, key: 'fingers', fn: () => untilWatching(fingersBeat) },
         { ms: 6000, key: 'bus3', fn: () => untilWatching(() => busStop(3)) },
         { breathe: [13000, 42000] },
@@ -545,7 +536,6 @@
     while (D.holdInt || replayOpen()) await new Promise((r) => root.setTimeout(r, 400));
     D.intPending = null; bus().emit('director:interactiveHeld', { kind, on: false });
   }
-  const night = () => { const h = new Date().getHours(); return h >= 18 || h < 6; };
   // 等到看得见她的时候再演；返回 Promise，拍子串等它演完
   function untilWatching(fn, tries = 40, gap = 2500) {
     return new Promise((res) => {
@@ -564,64 +554,71 @@
   function loadScript(src) {
     return new Promise((res) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.append(s); });
   }
-  async function ensureGames() {
-    if (WW.games?.start) return WW.games;
-    if (!D._gamesP) D._gamesP = loadScript('./js/games/games.js');
-    await D._gamesP;
-    return WW.games || null;
+  // 敲桌的两种结果都汇入这里。进楼的玩家不再经过测试和空椅。
+  async function focusFinale() {
+    if (WW.crossPen?.portalArmed || st.ended || st.stage !== 3) return;
+    const run = st;
+    ui().qbox?.close?.();
+    const result = await D.playGame('focus', 'act3');
+    if (run !== st || st.ended || st.stage !== 3 || WW.crossPen?.portalArmed) return;
+    st.said['game:focus'] = result.result;
+    save();
+    enter(4);
   }
-  // 两种开局（用户定的）：第一个游戏（木头人）是弹窗自己弹出来的，她看起来不知情、接着写题，可她会探出画面看你，
-  // 开始以后回头数数的又是她；后面的游戏图穷匕见，她直接邀请你
-  async function runGame(kind, pre, o = {}) {
-    await handsFree('game');
-    const G = await ensureGames();
-    if (!G?.start || (G.available && !G.available(kind))) { st.said['game:' + kind] = 'skip'; save(); return null; }
-    if (o.ask && !chat().silent.has(o.ask.user)) { say(o.ask.user, o.ask.text); await sleep(rand(3200, 4200)); }
-    if (pre && !o.popup && !chat().busy) { await chat().herType(pre, { raw: true }); await sleep(1600); }
-    // 邀请完她抬头看着你，等你点开（找不同的图里她自己会再看你一次）
-    if (o.look && !o.popup) { stage()?.gaze?.('camera', { hold: 3400, blink: false }); await sleep(2600); }
-    // 她正盯着你（meta 的遮挡卡、梗的阶梯）：等她看完再开局
-    for (let k = 0; k < 40 && D.herStaring; k++) await sleep(500);
+
+  D.playGame = async (kind, source, assist = false) => {
+    if (D.gameOn || WW.games?.running) return { result: 'quit', reason: 'busy' };
+    const C = chat(), was = C.chatterOn;
     D.gameOn = true;
-    // 游戏里常驻的闲聊全停（游戏自己写好的台词照常）；完了恢复
-    const Cg = chat(), chatWasG = Cg.chatterOn; Cg.chatterOn = false;
-    if (o.popup) { audio()?.sfx?.('ping'); popupWatch(kind); }
-    let r = null;
-    // 没人玩也不能把故事卡住：超过上限就像点了「不玩了」一样收掉（她「……好吧」，看你一眼）
-    const MAXG = { muto: 150000, focus: 180000, diff: 100000, bixian: 110000, hanky: 180000 };   // focus：3D 版限时 150 秒（2D 90）
-    let seen = 0;
-    const dog = setInterval(() => { if (!document.hidden) seen += 1000; if (seen > (MAXG[kind] || 120000) + 90000 && WW.games?.running === kind) WW.games.stop?.(); }, 1000);
-    try { r = await G.start(kind, { name: st.name, place: st.place, popup: !!o.popup, introLabel: o.popup ? '你收到一个互动邀请' : undefined, introTimeout: 90000 }); } catch (e) { console.warn('game', kind, e); }
-    clearInterval(dog);
-    if (!Cg.chatterOn && !D.peakOn && !WW.climax?.running && !st.ended) Cg.chatterOn = chatWasG;
-    if (r && r.reason === 'ignored' && o.popup && (r.detail?.where || r.where || 'intro') === 'intro') chat().later(rand(1500, 2500), () => say('小满', '弹窗自己没了'));
-    D.gameOn = false; D.gameEndAt = vnow();
-    if (o.popup && !st.said.popupAsk) {
-      st.said.popupAsk = true; save();
-      const B = D.data.beats?.popup || {};
-      at(rand(3500, 5000), async () => {
-        if (!say(B.ask?.user || '芝士焗饭', B.ask?.text || '主播刚才看啥呢')) return;
-        await sleep(rand(2600, 3400));
-        chat().herType(B.her || '嗯？我一直在写题啊', { raw: true });
+    C.chatterOn = false;
+    let result;
+    try {
+      result = await WW.games.start(kind, {
+        name: st.name, freeQuit: true, storyFocus: source === 'act3',
+        darkroom: source !== 'act3', introLabel: source === 'act3' ? '自习室' : '暗室',
+        assist,
       });
+    } catch (error) {
+      console.error('[story:game]', error);
+      result = { result: 'quit', reason: 'error', detail: { error: String(error) } };
+    } finally {
+      D.gameOn = false;
+      D.gameEndAt = vnow();
+      if (!D.peakOn && !WW.climax?.running && !st.ended) C.chatterOn = was;
     }
-    st.said['game:' + kind] = (r && r.result) || 'quit'; save();
-    bus().emit('story:game', { kind, result: r && r.result });
-    return r;
-  }
-  function playWhenWatching(kind, pre, o) { return untilWatching(() => runGame(kind, pre, o), 40, 3000); }
-  // 弹窗出来了：弹幕先觉得怪（「我这没弹啊」）；她不知情，接着写；过两秒她从弹窗边上探出头，看着「开始」，看很久，缩回去接着写
-  async function popupWatch(kind) {
-    const B = D.data.beats?.popup || {};
-    chat().later(rand(1400, 2200), () => sayLines(B[kind], [2400, 3200]));
-    for (let i = 0; i < 24 && !document.querySelector('.wwg-intro'); i++) await sleep(250);
-    await sleep(2400);
-    const S = stage();
-    if (!document.querySelector('.wwg-intro')) return;
-    // 弹窗在直播画面里（左边），她在画面里转过来、凑近，隔着屏幕盯着弹窗里的「开始」：电脑和手机一样
-    if (S?.glassLook) S.glassLook('.wwg-pop .wwg-btn', { ms: 7000, lean: true });
-    else { S?.leanIn?.(true); S?.headTo?.('camera', { ms: 1600, hold: 6000 }); setTimeout(() => S?.leanIn?.(false), 6800); }
-    chat().later(2600, () => sayLines(B.lean, [2200, 2800]));
+    bus().emit('story:game', { ...result, kind, source });
+    return result;
+  };
+
+  function emptyChair() {
+    const start = vnow();
+    D.cancelEmptyChair?.();
+    D.herAway = true;
+    stage()?.hideHer?.(true, { ms: 0 });
+    audio()?.pen?.(true);
+    const off = bus().on('modal:close', ({ kind }) => {
+      if (kind === 'vod' || kind === 'qbox' || kind === 'dm') back();
+    });
+    const unstage = bus().on('story:stage', () => D.cancelEmptyChair?.());
+    D.cancelEmptyChair = () => {
+      off();
+      unstage();
+      D.cancelEmptyChair = null;
+    };
+    function back() {
+      D.cancelEmptyChair?.();
+      if (!D.herAway || st.stage !== 4 || st.said.chairReturned) return;
+      st.said.chairReturned = true;
+      D.herAway = false;
+      stage()?.hideHer?.(false, { ms: 0 });
+      save();
+    }
+    function check() {
+      if (st.said.chairReturned) return;
+      if (vnow() - start >= 150000) back();
+      else at(1000, check);
+    }
+    check();
   }
 
   // ---------- 第一段 ----------

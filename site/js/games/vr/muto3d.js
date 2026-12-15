@@ -23,7 +23,7 @@ const now = () => performance.now();
 const isTouch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
 // ---------------------------------------------------------------- 房间（米；-z 是窗户那面墙，+z 为进门幽黑玄关）
-// 精确标定三轮步程：门口玄关起点到窗前她全长 5.52 米（净可走 5.0 米），潜行步速 0.92 m/s，完整走满三轮才抵达她对面！
+// 精确标定三轮步程：门口玄关起点到窗前她全长 5.52 米（净可走 5.0 米），潜行步速 0.49 m/s，完整走满三轮才抵达她对面！
 const ROOM = { x0: -1.92, x1: 1.92, z0: -2.65, z1: 3.55, h: 2.62 };
 const WIN = { a0: -1.55, a1: -0.25, y0: 0.90, y1: 2.08 };
 const DOOR = { a0: 0.58, a1: 1.46, y1: 2.08 };
@@ -570,9 +570,9 @@ async function build(W, S) {
     S.corner.show(false);
   }
 
-  // ---- 无手电（保持 intensity: 0，全靠显示器惨白微光与窗外雨夜冷光，暗处死黑；潜行步速 0.92 m/s 匹配三轮 5.0m 纵深）
+  // ---- 无手电（保持 intensity: 0，全靠显示器惨白微光与窗外雨夜冷光，暗处死黑；潜行步速 0.49 m/s 匹配三轮 5.0m 纵深）
   W.flashlight({ intensity: 0, range: 0.1, angle: 0.2, penumbra: 0.5 });
-  W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, speed: 0.92, stride: 0.52, stepGain: -9, lookHint: '' });
+  W.player = createPlayer(W, { x: START.x, z: START.z, yaw: START.yaw, eye: 1.56, speed: 0.49, stride: 0.38, stepGain: -9, lookHint: '' });
   // ---- 她（启用物理 PBR 光影：消除二次元平面亮白漫反射，让她大半身沉入浓黑剪影）
   const vrm = await loadVRM(W, MOMO_MODEL_URL, { pbr: true });
   S.her = makeHer(W, vrm);
@@ -771,8 +771,22 @@ export async function play(g) {
   });
 
   // ---- 冻住的时候：任何操作都算动（走、转身、拖动看）
+  // 她每次转身前只让出一段路。长录音、按住不放都不能提前走到窗前。
+  let minDistance = 0;
+  const collide = pl.collide;
+  pl.collide = (x, z) => {
+    const p = collide(x, z);
+    if (minDistance && Math.hypot(p[0] - HER0.x, p[1] - HER0.z) < minDistance) return [pl.pos.x, pl.pos.z];
+    return p;
+  };
   let movedNow = false, frozenAt = 0, grace = 320;
-  W.onTick(() => { if (_phase === 'freeze' && !movedNow && pl.inputAt > frozenAt + grace) movedNow = true; });
+  W.onTick(() => {
+    if (_phase !== 'freeze') return;
+    if (pl.inputAt > frozenAt + grace) movedNow = true;
+    if (her.pose === 'stand' && her.lookCam && now() > frozenAt + 480) {
+      her.root.rotation.y = her.face(pl.pos.x, pl.pos.z);
+    }
+  });
 
   // ---- 她的声音（跟 2D 同一套：时长和每个字的起点从文件里量）
   const VO = 'audio/voice/games/';
@@ -800,12 +814,12 @@ export async function play(g) {
   async function sayVO(name, onMark, fallbackMs) {
     const v = await vo(name);
     if (!g.alive) return;
-    if (!v) { const n = WANT[name] || 1; for (let i = 0; i < n; i++) { onMark?.(i); await g.sleep(fallbackMs || 700); } return; }
+    if (!v) { const n = WANT[name] || 1; for (let i = 0; i < n; i++) { onMark?.(i); if (name !== 'count' || i < n - 1) await g.sleep(fallbackMs || 700); } return; }
     g.detail.vo[name] = { dur: +v.dur.toFixed(2), marks: v.marks.map((x) => +x.toFixed(2)), measured: v.measured };
     const h = await g.track(v.buf, {});
     const t0 = g.now();
     for (let i = 0; i < v.marks.length; i++) { await g.sleep(Math.max(0, v.marks[i] * 1000 - (g.now() - t0))); if (!g.alive) return; onMark?.(i, v); }
-    await g.sleep(Math.max(0, v.dur * 1000 - (g.now() - t0)));
+    if (name !== 'count') await g.sleep(Math.max(0, v.dur * 1000 - (g.now() - t0)));
     return h;
   }
   const clockTick = () => A.play(G.asset('audio/sfx/cd_tick.mp3'), { gain: -5, raw: true }).catch(() => null);
@@ -896,7 +910,7 @@ export async function play(g) {
   clockTick();
   let turnedAlready = true;
   const moved = [false, false, false];
-  foot('她数数的时候往前走 她回头你就别动');
+  foot('她数数的时候往前走，她回头你就别动');
 
   // 她转回窗户（每一轮开头，你看着她转）
   const turnAway = async () => { her.look(false); her.expr('happy', 0); her.set('stand'); await her.turn(Math.PI, 650); };
@@ -918,25 +932,32 @@ export async function play(g) {
     if (!turnedAlready) await g.wait(turnAway(), 2600);
     turnedAlready = false;
     const d0 = herDist();
+    minDistance = [0, 3.75, 2.18, 0.92][n];
     setPhase('count');
     pl.locked = false;
     W.prompt('她背过身去了', '往她那边走');
     await g.sleep(n === 3 ? rnd(600, 1050) : rnd(340, 680));
     if (n < 3) {
       const txt = ['一', '一、二', '一、二、三'];
-      await sayVO('count', (i) => { if (i < 3) W.prompt(txt[i], '快走', { ms: 0 }); else W.prompt('一、二、三', '', { ms: 0 }); }, 750);
-      setPhase('freeze'); frozenAt = now(); grace = 320;
+      await sayVO('count', (i) => { if (i < 3) W.prompt(txt[i], '快走', { ms: 0 }); else {
+        setPhase('freeze'); frozenAt = now(); grace = g.opts.assist ? 680 : 370;
+        W.prompt('木头人', '别动', { red: true });
+      } }, 750);
       if (n === 1) {
         // 第一轮：正常回头，还有点得意
         const back = her.turn(her.face(pl.pos.x, pl.pos.z), 480);
         her.look(true);
         await g.wait(back, 900);
+        her.root.rotation.y = her.face(pl.pos.x, pl.pos.z);
         her.expr('happy', 0.55);
         W.prompt('木头人', '别动', { red: true });
         await g.sleep(2700);
       } else {
         // 第二轮：一下就转过来了：身子还对着窗户，头拧到背后看你。同一帧：骨头响 + 音乐被拖住走调 + 手电闪一下
-        her.set('over', { deg: 168, side: 1 }); her.look(true);
+        // 身体仍朝窗，头转向玩家实际站位，补偿脊柱反向旋转。
+        const delta = her.face(pl.pos.x, pl.pos.z) - her.root.rotation.y;
+        const yaw = Math.atan2(Math.sin(delta), Math.cos(delta));
+        her.set('over', { deg: Math.abs(yaw) * 180 / Math.PI + 3.44, side: Math.sign(yaw) || 1 }); her.look(true);
         try { AU()?.corrupt?.('overturn', { ms: 4600 }); } catch (e) { /* ignore */ }
         W.sfx('creak_real', new THREE.Vector3(her.root.position.x, 1.35, her.root.position.z), { gain: g.safe() ? -12 : -2, rate: 0.78 });
         monStrobeUntil = performance.now() + 340;
@@ -948,6 +969,7 @@ export async function play(g) {
           pl.shakeUntil = now() + 190;
           W.sfx('step_real', new THREE.Vector3(pl.pos.x, 0.05, pl.pos.z), { gain: -2, rate: 0.92 });
           W.sfx('creak_real', new THREE.Vector3(pl.pos.x, 0.04, pl.pos.z), { gain: -8, delay: 0.08 });
+          minDistance = 1.7;
           pl.push(f.x * toHer, f.z * toHer, 360);
           g.later(380, () => { prog = Math.max(prog, progNow()); S.monState.prog = prog; S.monT.redraw(); });
           g.detail.selfStep = true;
@@ -969,7 +991,7 @@ export async function play(g) {
           g.detail.windowFig = true;
         } else {
           W.prompt('三', '', { ms: 0, red: true });
-          setPhase('freeze'); frozenAt = now(); grace = 140;
+          setPhase('freeze'); frozenAt = now(); grace = g.opts.assist ? 680 : 370;
           // 同一帧：她贴在你脸前（真眼睛），刺耳的一下，然后 8 秒死寂；硬切回来你已经在她桌子跟前
           hitP = bigHit(8200, () => {
             const f = pl.forward();
@@ -992,6 +1014,7 @@ export async function play(g) {
       her.root.rotation.y = her.face(AT_DESK.x, AT_DESK.z);
       W.render();
     }
+    minDistance = 0;
     setPhase('idle');
     pl.locked = true;
     if (movedNow) detected();
@@ -1035,10 +1058,10 @@ export async function play(g) {
     const r = await round(n);
     if (n === 3) { moved[2] = r.moved; played++; break; }
     if (!r.acted) {
-      stuck = r.moved ? 0 : stuck + 1;
+      stuck++;
       if (stuck >= 4) return ignored('stuck', '你一步也没走');
       if (r.moved) { W.prompt('动了', '退回去一点', { red: true }); await pushBack(); }
-      else W.prompt('没走？', stuck >= 2 ? (touch ? '她背过身的时候 用左下的摇杆往前推' : '她背过身的时候 按住↑往前走') : '她背过身的时候往前走', { ms: 3200 });
+      else W.prompt('没走？', stuck >= 2 ? (touch ? '她背过身时，把左下的摇杆往前推' : '她背过身时，按住 ↑ 往前走') : '她背过身的时候往前走', { ms: 3200 });
       await g.sleep(1800);
       continue;
     }
@@ -1068,8 +1091,8 @@ export async function play(g) {
   await sayVO((await vo('your_turn')) ? 'your_turn' : 'turn', (i) => { if (i === 0) W.prompt('该你了', ''); }, 700);
   g.caption('该你来数了呀。', 2000);
   await g.sleep(900);
-  W.prompt('换你当木头人', '背对着她数到三 再转回来看她', { ms: 3200 });
-  foot(touch ? '背对着她数到三 再转回来 · 按住「闭眼」也行' : '背对着她数到三 再转回来 · 按住空格是闭眼');
+  W.prompt('换你当木头人', '背对着她数到三，再转回来看她', { ms: 3200 });
+  foot(touch ? '背对着她数到三，再转回来 · 按住「闭眼」也行' : '背对着她数到三，再转回来 · 按住空格是闭眼');
   pl.locked = false;
   setPhase('eyes');
   g.lastInput = g.now();
@@ -1081,17 +1104,18 @@ export async function play(g) {
     eyesShut = on;
     W.fade(on ? 0.97 : 0, on ? 120 : 0);
     eyeBtn?.classList.toggle('is-held', on);
-    if (!on && _phase === 'eyes' && counted) { counted = false; onReveal().catch(() => null); }
+    if (g.alive && !on && _phase === 'eyes' && counted) { counted = false; onReveal().catch(() => null); }
   };
   let eyeBtn = null;
   if (touch) {
-    eyeBtn = el('button', { class: 'wwvr-btn', type: 'button', text: '按住 闭眼' });
+    eyeBtn = el('button', { class: 'wwvr-btn', type: 'button', text: '按住闭眼' });
     W.hud.append(eyeBtn);
     eyeBtn.addEventListener('pointerdown', (e) => { if (_phase === 'eyes') { shut(true); try { eyeBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } } e.preventDefault(); });
     for (const t of ['pointerup', 'pointercancel']) eyeBtn.addEventListener(t, () => shut(false));
   }
   g.on(document, 'keydown', (e) => { if (e.key === ' ' && _phase === 'eyes' && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) { e.preventDefault(); if (!e.repeat) shut(true); } }, true);
   g.on(document, 'keyup', (e) => { if (e.key === ' ') shut(false); }, true);
+  g.onPause(() => { counted = false; shut(false); });
   g.onEnd(() => { shut(false); eyeBtn?.remove(); });
 
   // 无手电暗室下：只要没闭眼、她在视野内且未被家具完全遮挡，转头即立刻捕捉到她逆光剪影（杜绝中央暗区转头不触发 reveal 死锁）
@@ -1164,7 +1188,7 @@ export async function play(g) {
     if (!counting) return;
     counting = false;
     for (const t of cnt.timers) g.clear(t);
-    if (!counted) W.prompt('还没数到三', '背对着她数到三 再转回来', { ms: 2600 });
+    if (!counted) W.prompt('还没数到三', '背对着她数到三，再转回来', { ms: 2600 });
   }
   // 你转回来看见她：同一帧她定在新的地方 + 一声「咯」；离得越近停得越久；第三次真眼睛 8 秒
   async function onReveal() {
@@ -1190,7 +1214,7 @@ export async function play(g) {
         try { if (AU()?.state?.()?.cut === 'silence') AU().cut('restore'); } catch (e) { /* ignore */ }
       }
       g.detail.reveals = k + 1; g.detail.big = (g.detail.big || 0) + 1;
-      if (k < 2) W.prompt('', '再背过身去 再数一次', { ms: 2600 });
+      if (k < 2) W.prompt('', '再背过身去，数一次。', { ms: 2600 });
     } else {
       W.prompt('', '');
       peSwitch(false);
@@ -1268,7 +1292,7 @@ export async function play(g) {
   });
   g.detail = Object.assign(g.detail, { moved, progress: +prog.toFixed(3), fps: Math.round(W.fps), q: W.q.level });
   const lost = !!moved[2];
-  await g.endCard(lost ? '你输了' : '你赢了', lost ? '最后一轮她看见你动了' : '她回头的时候你一次也没动', { tone: lost ? 'lose' : '', ms: 2200 });
+  await g.endCard(lost ? '你输了' : '你赢了', lost ? '最后一轮她看见你动了' : '最后一轮你没动', { tone: lost ? 'lose' : '', ms: 2200 });
   W.stop();
   g.closePanel();
   g.declare(lost ? 'lose' : 'win', lost ? 'moved' : 'still');

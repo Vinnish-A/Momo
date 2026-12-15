@@ -9,7 +9,7 @@
   const doc = root.document;
   const me = doc.currentScript && doc.currentScript.src;
   const BASE = me ? new URL('../../', me).href : new URL('./', root.location.href).href;
-  const VER = '2';
+  const VER = '3';
   const asset = (p) => BASE + String(p).replace(/^\.?\//, '');
   const bus = () => WW.bus;
   const emit = (e, p) => { try { bus()?.emit(e, p); } catch (err) { /* ignore */ } };
@@ -34,24 +34,24 @@
     },
   };
   WW.games = G;
-  // 玩法的说明文字（2D 和 3D 版共用）：只讲怎么玩，怪事一个字都不解释。短句里不用逗号，要停顿就空一格
+  // 玩法的说明文字（2D 和 3D 版共用）：只讲怎么玩，怪事一个字都不解释。按操作顺序说明
   G.copy = {
     hanky: {
       title: '丢手绢',
-      steps: ['大家坐成一圈 一个人拿着手绢在圈外绕', '歌停了 手绢落在谁身后 谁就要回头去捡', '轮到你拿手绢时 绕一圈 丢在别人身后'],
+      steps: ['大家坐成一圈，一个人拿着手绢在外面绕。', '歌一停，谁身后有手绢，谁就回头捡。', '轮到你了，就把手绢丢在别人身后。'],
       // 每一轮开头的大字（2.5 秒后淡掉，留在底栏）。第 2 轮的只在手绢落下的那一刻出（3 秒的窗口里）
-      round: { 1: '听 歌停了看手绢落在谁身后', 2: '手绢落在你身后 就点回头', 3: '轮到你了 拖着头像绕圈 停在谁身后就丢下' },
-      foot: { before: '丢手绢的时候 <b>别出声</b>', r2: '歌一停 就<b>听</b>', r3: '拖着头像绕圈 停在谁身后就<b>丢下</b>', r3keys: '也可以点人 或者按 ← →' },
+      round: { 1: '歌停了，看看手绢在谁身后。', 2: '在你身后，快点「回头」。', 3: '拖动头像，停在谁身后就丢给谁。' },
+      foot: { before: '丢手绢的时候，<b>别出声</b>', r2: '歌一停，就<b>听</b>', r3: '拖动头像，停下再<b>丢下</b>', r3keys: '也可以点人，或按 ← →' },
       turn: '回头', drop: '丢下',
       // 3D 版（js/games/vr/hanky3d.js）：规则一样，操作不一样。*Phone 是手机上的写法，没有就用上面那份
       vr: {
-        steps: ['大家坐成一圈 一个人拿着手绢在圈外绕', '歌停了 手绢落在谁身后 谁就要回头去捡', '轮到你拿手绢时 绕一圈 丢在别人身后'],
-        round: { 1: '听 歌停了看手绢落在谁身后', 2: '手绢落在你身后 按↓回头', 3: '轮到你了 按←→绕圈 按空格丢下' },
-        roundPhone: { 2: '手绢落在你身后 就点回头', 3: '轮到你了 点◀▶绕圈 停在谁身后就丢下' },
-        foot: { before: '丢手绢的时候 <b>别出声</b>', r2: '歌一停 就<b>听</b>', r3: '按←→绕圈走 停在谁身后 按空格<b>丢下</b>' },
-        footPhone: { r3: '点◀▶绕圈走 停在谁身后就<b>丢下</b>' },
-        look: '拖一拖或者按←→ 可以看看四周',
-        lookPhone: '手指拖一拖 可以看看四周',
+        steps: ['大家坐成一圈，一个人拿着手绢在外面绕。', '歌一停，谁身后有手绢，谁就回头捡。', '轮到你了，就把手绢丢在别人身后。'],
+        round: { 1: '歌停了，看看手绢在谁身后。', 2: '在你身后，按 ↓ 回头。', 3: '按 ← → 绕圈，按空格丢下。' },
+        roundPhone: { 2: '在你身后，快点「回头」。', 3: '点 ◀ ▶ 绕圈，停下再丢。' },
+        foot: { before: '丢手绢的时候，<b>别出声</b>', r2: '歌一停，就<b>听</b>', r3: '按←→绕圈，停下后按空格<b>丢下</b>' },
+        footPhone: { r3: '点◀▶绕圈，停下再<b>丢下</b>' },
+        look: '拖一拖或者按←→，可以看看四周',
+        lookPhone: '手指拖一拖，可以看看四周',
       },
     },
   };
@@ -107,8 +107,14 @@
     if (loading[kind]) return loading[kind];
     loading[kind] = new Promise((res) => {
       const s = el('script', { src: asset('js/games/' + kind + '.js?v=' + VER) });
-      s.onload = () => res(!!G._defs[kind]);
-      s.onerror = () => { delete loading[kind]; res(false); };
+      const timer = setTimeout(() => { s.remove(); finish(false); }, 15000);
+      function finish(ok) {
+        clearTimeout(timer);
+        if (!ok) delete loading[kind];
+        res(ok);
+      }
+      s.onload = () => finish(!!G._defs[kind]);
+      s.onerror = () => finish(false);
       doc.head.append(s);
     });
     return loading[kind];
@@ -179,7 +185,7 @@
 .wwg-btn:hover{background:#2f5b7c}
 .wwg-btn.ghost{background:var(--card,#fff);color:var(--ink,#1f2329);border-color:var(--line-2,#d3d8de)}
 .wwg-btn[disabled]{opacity:.5;cursor:default}
-.wwg-intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px 24px;background:rgba(248,249,250,.96);text-align:center;z-index:20}
+.wwg-intro{overflow:auto;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px 24px;background:rgba(248,249,250,.96);text-align:center;z-index:20}
 .wwg-intro .k{font-size:14px;color:var(--ink-3,#8a919c);letter-spacing:.06em}
 .wwg-intro h3{margin:0;font-size:clamp(24px,2.6vw,32px);font-weight:700;letter-spacing:.04em;color:var(--ink,#1f2329)}
 .wwg-intro p{margin:0;max-width:34em;font-size:clamp(16px,1.5vw,19px);line-height:1.65;color:var(--ink-2,#545b66)}
@@ -221,9 +227,9 @@ html.wwg-fs-stage #player{box-shadow:none}
 @keyframes wwgPrIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translateX(-50%)}}
 @keyframes wwgPrOut{to{opacity:0;transform:translate(-50%,-6px)}}
 @media (max-width:759px){.wwg-prompt{font-size:20px;top:9%;letter-spacing:.04em}.wwg-steps li{font-size:15px}}
-/* 只在空格处换行（短句里拿空格当停顿）：字幕、底栏、提示、结束卡、开局卡、醒目留言都不在词中间断开，实在放不下才硬断。
+/* 允许中文自然换行。
    字幕和提示框是 left:50% + translate 摆的：不写 max-content 的话只有半个面板宽，手机上四个字一行（2026-12-09 试玩） */
-.wwg-cap,.wwg-foot,.wwg-toast,.wwg-end,.wwg-intro,.wwg-sc .b,.wwg-prompt{word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
+.wwg-cap,.wwg-foot,.wwg-toast,.wwg-end,.wwg-intro,.wwg-sc .b,.wwg-prompt{word-break:normal;overflow-wrap:anywhere;text-wrap:balance}
 .wwg-cap{width:max-content}
 .wwg-toast{white-space:normal;width:max-content;max-width:92%}
 /* 很窄的手机上标题栏放不下：「互动玩法」那个标签让给标题（邀请的「邀请」留着） */
@@ -859,6 +865,7 @@ html.wwg-fs-stage #player{box-shadow:none}
       const shim = phone() && o.peekStrip ? el('div', { class: 'wwg-shim', 'aria-hidden': 'true' }) : null;
       if (shim) { rootEl.classList.add('has-notch'); doc.body.append(shim); }
       if (g.quitGone) quitBtn.hidden = true;
+      if (g.opts.freeQuit) rootEl.classList.add('can-quit');
       quitBtn.addEventListener('click', (e) => { e.stopPropagation(); g.tryQuit('button'); });
       // Esc 在我们的全屏里（或者刚退出来）：只是退出全屏，游戏接着玩，不算「不玩了」
       const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); if ((FS.entered && FS.isOn()) || (g._fs && FS.settling(600))) return; g.tryQuit('esc'); } };
@@ -930,7 +937,7 @@ html.wwg-fs-stage #player{box-shadow:none}
         g.restoreScroll();
       });
       g._title = o.title || '';
-      if (!g.opts.popup) { try { ui().chat?.system?.('主播发起了互动：' + (o.title || '')); g._announced = true; } catch (e) { /* ignore */ } }
+      if (!g.opts.popup && !g.opts.storyFocus && !g.opts.darkroom) { try { ui().chat?.system?.('主播发起了互动：' + (o.title || '')); g._announced = true; } catch (e) { /* ignore */ } }
       return g.panel;
     };
     // ---- 全屏的那一层（见 G.fs）。g.fsOn() 要在用户手势里调（开局卡的「开始」会调）；g.fsOff() 收掉、退出我们进的全屏
@@ -1069,11 +1076,21 @@ html.wwg-fs-stage #player{box-shadow:none}
     if (G.running) return { result: 'quit', detail: { busy: G.running } };
     if (!G._defs[kind] && !['muto', 'diff', 'hanky', 'focus', 'bixian'].includes(kind)) return { result: 'quit', detail: { unknown: kind } };
     if (!opts.force && !G.available(kind)) return { result: 'quit', detail: { unavailable: true } };
+    opts = { introTimeout: 45000, ...opts };
     G.running = kind; G._stopPending = false;
-    const ok = await load(kind);
-    if (!ok) { G.running = null; return { result: 'quit', detail: { error: 'load' } }; }
+    let ok;
+    try { ok = await load(kind); }
+    catch (error) { console.error('[games] load', kind, error); delete loading[kind]; }
+    if (!ok) {
+      G.running = null;
+      const failure = { kind, result: 'quit', reason: 'load', detail: { error: 'load' } };
+      emit('games:end', failure);
+      return failure;
+    }
     const g = makeCtx(kind, opts);
     G._cur = g;
+    // 资源、音轨或输入事件不再返回时也要把控制权交还剧情。
+    g.later(210000, () => g.quit('timeout'));
     if (G._stopPending) { G._stopPending = false; g.quit('stop'); } // G.stop() 来的时候脚本还在加载
     emit('games:start', { kind, opts });
     // 切走就暂停（document.hidden；pagehide 也算），回来接着玩
@@ -1096,7 +1113,7 @@ html.wwg-fs-stage #player{box-shadow:none}
       // 叫停以后玩法本身还会接着跑完它那一段（然后在 g.open / g.sleep 那儿抛 QUIT）：那个结果没人要了，接住别报错
       const defP = Promise.resolve().then(() => G._defs[kind](g)); defP.catch(() => null);
       res = await Promise.race([defP, g.quitP]);
-      if (!res || !res.result) res = { result: 'win', detail: g.detail };
+      if (!res?.result) throw new Error('missing game result');
     } catch (e) {
       if (e !== QUIT) console.error('[games]', kind, e);
       res = { result: 'quit', detail: Object.assign({}, g.detail, e === QUIT ? { why: g.quitting || 'quit' } : { error: String(e && e.message || e) }) };
@@ -1106,9 +1123,10 @@ html.wwg-fs-stage #player{box-shadow:none}
     res.reason = res.reason || g.declared?.reason || res.detail?.why || res.result;
     res.kind = kind;
     // 游戏自己没来得及收（导演的看门狗、出错）：面板还在就先放一张结束卡，不让它一声不响地消失
-    if (!g._endShown && !g.declared && g.panel?.root?.isConnected && res.result === 'quit' && (g.quitting === 'stop' || res.detail?.error)) {
+    if (!opts.storyFocus && !g._endShown && !g.declared && g.panel?.root?.isConnected && res.result === 'quit' && (g.quitting === 'stop' || res.detail?.error)) {
       try { await g.endCard(g.quitting === 'stop' ? '时间到了' : '这局没玩完', g.quitting === 'stop' ? '这一局先到这里' : '', { ms: 1700 }); } catch (e) { /* ignore */ }
     }
+    if (opts.storyFocus) g.S('hideHer', true, { ms: 0 });
     g.finish();
     for (const t of [...g.timers]) t.cancel();
     g.timers.clear();
@@ -1119,7 +1137,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     G.running = null; G._cur = null;
     if (G._fsCtx === g) { try { g.fsOff(); } catch (e) { /* ignore */ } }
     if (FS.owned && !G._fsCtx) FS.release();
-    if (res.result === 'quit' && res.reason !== 'ignored' && !(res.detail && (res.detail.error || res.detail.silent))) quitReaction(g);
+    if (!opts.storyFocus && !opts.darkroom && res.result === 'quit' && res.reason !== 'ignored' && !(res.detail && (res.detail.error || res.detail.silent))) quitReaction(g);
     // 弹幕区里一行结果（开局有「主播发起了互动」的才有）：每一种结束都看得见结果
     if (g._announced) {
       const lab = res.result === 'win' ? '你赢了' : res.result === 'lose' ? '你输了' : res.reason === 'ignored' ? '没有玩完' : g.quitting === 'stop' ? '超时结束' : /^(button|esc|chat)$/.test(res.reason) ? '已退出' : '已结束';

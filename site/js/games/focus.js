@@ -1,4 +1,4 @@
-// 专注力训练（2026-12-08 新加，之后按用户意见调轻）。自习平台自己的小游戏：
+// 专注力测试（2026-12-08 新加，之后按用户意见调轻）。自习平台自己的小游戏：
 // 沿着路线把鼠标（手指）从起点走到她那儿（终点是她的头像，「寞寞」），碰到边就重来。三关：第一关宽，第二关窄，第三关又宽又短（喘口气）。
 // （2026-12-09 盲测：迷宫很机械、跟她没关系。所以终点是她：你一路往她那儿走，她探出头看你走过来，快到的时候她先冲过来；
 //   第三关终点空了，只剩一个灰圈和「寞寞」两个字。）
@@ -30,7 +30,7 @@
   // 路线（1000×600 的虚拟画布），宽度是虚拟单位
   const LEVELS = [
     { pts: [[70, 300], [230, 170], [400, 420], [580, 170], [760, 420], [930, 300]], w: () => 62 },
-    { pts: [[70, 470], [180, 140], [300, 460], [420, 140], [540, 460], [660, 140], [780, 460], [930, 300]], w: () => 36, peekAt: [0.3, 0.78] },
+    { pts: [[70, 470], [180, 140], [300, 460], [420, 140], [540, 460], [660, 140], [780, 460], [930, 300]], w: () => 37.5, peekAt: [0.3, 0.78] },
     // 第三关：喘口气。和第一关一样粗，路也短
     { pts: [[70, 330], [330, 220], [620, 380], [930, 300]], w: () => 62 },
   ];
@@ -55,16 +55,16 @@
   G.vrImport = G.vrImport || ((p) => import(G.asset(p) + '?v=1').catch((e) => { console.warn('[vr]', e); return null; }));
   G._def('focus', async function (g) {
     const want3d = Boolean(g.opts.force3d || (typeof location !== 'undefined' && /[?&]focus3d=1\b/.test(location.search)));
-    if (want3d && !g.opts.flat) { const m = await G.vrImport('js/games/vr/focus3d.js'); const r = m && (await m.play(g)); if (r) return r; }
+    if (want3d && !g.opts.flat && !g.opts.storyFocus) { const m = await G.vrImport('js/games/vr/focus3d.js'); const r = m && (await m.play(g)); if (r) return r; }
     const o = g.opts;
     const light = o.light || G.light();
     const assetLight = light === 'day' ? 'day' : 'night';
-    const P = g.open({ title: '专注力训练', minW: 1000, minH: 600, phoneH: 0.86, peekStrip: o.peekStrip ?? 0.2 });
+    const P = g.open({ title: '专注力测试', minW: 1000, minH: 600, phoneH: 0.86, peekStrip: o.peekStrip ?? (innerWidth < 760 ? 0 : 0.2) });
     const cv = el('canvas', { class: 'wwg-fc-cv' });
     P.body.append(cv);
     const c = cv.getContext('2d');
     const lvEl = el('span', { class: 'wwg-fc-lv' }, el('i'), el('i'), el('i'));
-    const tip = el('span', { html: '从 <b>起点</b> 沿着路线走到 <b>寞寞</b> 那儿，别碰到边' });
+    const tip = el('span', { html: '沿白线走，别碰到边。' });
     const herImg = new Image(); herImg.onload = () => { try { draw(); } catch (e) { /* ignore */ } }; herImg.src = G.avatarOf('寞寞', 'her');
     P.setFoot(el('div', { style: { display: 'contents' } }, lvEl, tip));
     // 她的头（兜底用的图）
@@ -85,7 +85,7 @@
     // ---- 坐标：虚拟 1000×600 → 画布；竖屏时转 90°
     let view = { k: 1, ox: 0, oy: 0, rot: false, w: 0, h: 0, dpr: 1 };
     function layout() {
-      const r = P.body.getBoundingClientRect();
+      const r = { width: P.body.clientWidth, height: P.body.clientHeight };
       const dpr = Math.min(2, root.devicePixelRatio || 1);
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
       const rot = r.height > r.width * 1.15;
@@ -190,7 +190,7 @@
       const edge = nearestEdge(px, py, useStage);
       // 直播画面里，她从面板边后面探出来（面板相对 #player 的位置给舞台）
       const pl = document.getElementById('player'), plr = pl && pl.getBoundingClientRect(), pr0 = P.root.getBoundingClientRect();
-      if (g.has('peekAround') && plr && plr.width) {
+      if (g.has('peekAround') && innerWidth >= 760 && plr && plr.width) {
         // 面板相对 #player 的位置，用 player 的比例给（舞台把大于 2 的数当成屏幕像素）
         // 只给盖住画面的那一部分（手机上面板比画面高得多）
         const fx = (v) => Math.max(0, Math.min(1, (v - plr.left) / plr.width)), fy = (v) => Math.max(0, Math.min(1, (v - plr.top) / plr.height));
@@ -218,14 +218,18 @@
         peek.mode = 'img';
         const art = await peekImgs;
         let e2 = edge;
+        if (o.storyFocus && innerWidth < 760) e2 = 'bottom';
         if (e2 !== 'bottom' && !art.side) e2 = 'bottom';
-        const [im, imv] = e2 === 'bottom' ? art.bottom : art.side;
-        if (!im || !peek) { peek = null; return; }
+        const [im, imv] = (e2 === 'bottom' ? art.bottom : art.side) || [];
+        if (!im || !peek || !g.alive) { peek = null; return; }
         peek.edge = e2;
         const br = P.body.getBoundingClientRect();
         const ar = im.naturalHeight / im.naturalWidth;
         let w, h, T;
-        if (e2 === 'bottom') {
+        if (o.storyFocus && br.height > br.width) {
+          w = Math.min(130, br.width * 0.35); h = w * ar;
+          T = [`translateY(${-h}px)`, `translateY(${-h * 0.65}px)`];
+        } else if (e2 === 'bottom') {
           w = Math.max(160, Math.min(320, br.width * 0.36)); h = w * ar;
           const x = Math.max(0, Math.min(br.width - w, px - br.left - w / 2));
           T = [`translate(${x}px,${br.height}px)`, `translate(${x}px,${br.height - h}px)`];
@@ -272,7 +276,7 @@
       return { face, eye: await G.loadImg(G.asset('img/eye/eye_stare_small_tear.png')) };
     })();
     function jumpDue() {
-      if (jumped || state !== 'trace' || !path) return false;
+      if (o.storyFocus || jumped || state !== 'trace' || !path) return false;
       const s = path.s[at] || 0;
       if (lv === 1) return s > 0.8 && ((peekDone && g.now() - peekDone > 2500) || s > 0.93);   // 探头是引子：她出来至少 2.5 秒以后
       if (lv === 2) return s > 0.85;     // 只在第二关没吓到的时候（jumped 还是 false）
@@ -309,7 +313,7 @@
     function onPt(e) {
       if (!g.alive || done) return;
       const r = cv.getBoundingClientRect();
-      const sx = e.clientX - r.left, sy = e.clientY - r.top;
+      const sx = (e.clientX - r.left) * view.w / r.width, sy = (e.clientY - r.top) * view.h / r.height;
       const now = g.now();
       // 速度：最近 400 毫秒走过的路 / 时间（事件会被合并，逐个算不准）
       if (lastPt) trail.push([now, Math.hypot(e.clientX - lastPt.x, e.clientY - lastPt.y)]);
@@ -375,21 +379,31 @@
       const r = resolveLv; resolveLv = null; r?.();
     }
 
-    await g.intro({ title: '专注力训练', rules: `从 <b>起点</b> 出发，沿着路线走到<b>寞寞</b>那儿。<br>碰到边就要重来，一共三关，限时${o.seconds || 90}秒。`, go: '开始', sub: '手机上用手指按住拖' });
+    await g.intro({ title: '专注力测试', rules: `从 <b>起点</b> 出发，沿着路线走到<b>寞寞</b>那儿。<br>碰到边就要重来，一共三关，限时${o.seconds || 90}秒。`, go: '开始', sub: '手机上用手指按住拖' });
     // 限时（游戏时间，切走不算）：o.seconds，默认 90 秒；最后 15 秒在标题栏倒数
     tEnd = g.now() + (o.seconds || 90) * 1000;
     let timedOut = false;
+    let lastTick;
     const timeUp = new Promise((r) => g.every(250, () => {
       if (done || timedOut) return;
       const left = Math.ceil((tEnd - g.now()) / 1000);
-      if (left <= 15) P.setInfo(`第${lv + 1}/3关 · 剩${Math.max(0, left)}秒`);
+      if (o.storyFocus) {
+        const elapsed = 1 - left / (o.seconds || 90);
+        cv.style.transform = 'scale(' + (1 + Math.max(elapsed, lv / 3) * 0.025) + ')';
+        if (left % (lv === 0 ? 3 : lv === 1 ? 2 : 1) === 0 && left !== lastTick) {
+          lastTick = left;
+          A.synth.soft('tick').then(b => { if (g.alive && !g.paused) A.play(b, { gain: -15 + lv * 2 }); });
+        }
+      }
+      if (o.storyFocus || left <= 15) P.setInfo(`第${lv + 1}/3关 · 剩${Math.max(0, left)}秒`);
       if (left <= 0) { timedOut = true; r(); }
     }));
     for (let i = Math.max(0, Math.min(2, o.level | 0)); i < 3; i++) {
       setLv(i);
       await g.wait(Promise.race([new Promise((r) => { resolveLv = r; }), timeUp]));
       if (peek) { peekOut(timedOut ? 'timeout' : 'done'); }
-      if (timedOut) { state = 'done'; g.toast('时间到', 'warn', 1400); await g.sleep(1400); break; }
+      if (timedOut) { state = 'done'; if (!o.storyFocus) { g.toast('时间到', 'warn', 1400); await g.sleep(1400); } break; }
+      if (o.storyFocus && i === 2) break;
       g.toast(i < 2 ? `第${i + 1}关完成` : '完成', 'ok', 900);
       await g.sleep(1000);
     }
@@ -398,6 +412,10 @@
     g.detail.level = lv + 1;
     const won = !timedOut, idle = timedOut && g.inputs === 0;   // 开始以后一下都没动过：算没理
     const result = won ? 'win' : idle ? 'quit' : 'lose', why = won ? 'done' : idle ? 'ignored' : 'timeout';
+    if (o.storyFocus) {
+      g.declare(result, why);
+      return { result, reason: why, detail: g.detail };
+    }
     const lp = lastPt;
     g.closePanel();
     g.declare(result, why);

@@ -27,6 +27,7 @@
 .wwg-mt-det i{width:10px;height:10px;border-radius:50%;background:#d14343;animation:wwgBlink .5s steps(1) infinite}
 @keyframes wwgBlink{50%{opacity:.2}}
 .wwg-mt-go{min-width:180px;height:50px;font-size:19px}
+.wwg-muto[data-phase="freeze"] .wwg-mt-go{background:#a9bccb;border-color:#a9bccb}
 .wwg-mt-go.is-held{background:#2f5b7c;transform:translateY(1px)}
 .wwg-mt-go[disabled]{background:#a9bccb;border-color:#a9bccb;opacity:1}
 .wwg-mt-eyes{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f8f9fa;z-index:15;text-align:center;padding:10px 18px}
@@ -65,11 +66,11 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     fig.append(el('img', { src: G.myAvatar(), alt: '' }));
     const stat = el('div', { class: 'wwg-mt-stat' });
     body.append(track, goal, fig, stat);
-    const go = el('button', { class: 'wwg-btn wwg-mt-go', type: 'button', text: '按住 前进' });
+    const go = el('button', { class: 'wwg-btn wwg-mt-go', type: 'button', text: '按住前进' });
     const hint = el('span', { text: '空格键也行', style: { fontSize: '15px', color: 'var(--ink-3,#8a919c)' } });
     P.setFoot(el('div', { style: { display: 'flex', alignItems: 'center', gap: '14px' } }, go, !matchMedia('(pointer: coarse)').matches ? hint : null));
 
-    let prog = 0, _phase = 'idle', held = false, keyHeld = false, lastPt = null, movedNow = false, frozenAt = 0, grace = 200;
+    let ceiling = 0, prog = 0, _phase = 'idle', held = false, keyHeld = false, lastPt = null, movedNow = false, frozenAt = 0, grace = 200;
     const moved = [false, false, false];
     // phase 也写在面板上（data-phase），方便测试和调试
     Object.defineProperty(g, 'phase', { get: () => _phase });
@@ -91,13 +92,13 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     };
     const down = (e) => {
       if (e.target === P.quitBtn) return;
-      if (_phase === 'freeze') detect();
+      if (_phase === 'freeze') { detect(); return; }
       if (e.target === go || go.contains(e.target)) {
         held = true; go.classList.add('is-held'); try { go.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } e.preventDefault();
-        if (_phase === 'count') { prog = Math.min(0.97, prog + 0.02); place(); }      // 点一下也走一小步（手机上很多人是点，不是按住）
+        if (_phase === 'count') { prog = Math.min(ceiling, prog + 0.02); place(); }      // 点一下也走一小步（手机上很多人是点，不是按住）
       }
     };
-    const up = () => { held = false; go.classList.remove('is-held'); };
+    const up = () => { if (held && _phase === 'freeze') detect(); held = false; go.classList.remove('is-held'); };
     const move = (e) => {
       const p = { x: e.clientX, y: e.clientY };
       if (shifting()) { lastPt = p; return; }
@@ -109,10 +110,11 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     };
     const key = (e) => {
       if (e.key === 'Escape') return;
-      if (_phase === 'freeze') detect();
+      if (_phase === 'freeze' && (e.type === 'keydown' || keyHeld)) detect();
       if (e.type === 'keydown' && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowUp')) { keyHeld = true; if (e.target === document.body || e.target === go) e.preventDefault(); }
       if (e.type === 'keyup') keyHeld = false;
     };
+    g.onPause(() => { held = keyHeld = false; lastPt = null; go.classList.remove('is-held'); });
     g.on(document, 'pointerdown', down, true);
     g.on(document, 'pointerup', up, true);
     g.on(document, 'pointercancel', up, true);
@@ -122,8 +124,9 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     g.on(document, 'keyup', key, true);
     let raf = 0, t0 = performance.now();
     const tick = (now) => {
+      if (_phase === 'freeze' && (held || keyHeld)) detect();
       const dt = Math.min(0.2, (now - t0) / 1000); t0 = now;      // 掉帧的手机上纸人也按真实时间走
-      if (_phase === 'count' && (held || keyHeld)) prog = Math.min(0.97, prog + dt * 0.11);
+      if (!g.paused && _phase === 'count' && (held || keyHeld)) prog = Math.min(ceiling, prog + dt * 0.085);
       place();
       raf = requestAnimationFrame(tick);
     };
@@ -244,7 +247,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       if (!g.alive) return;
       if (!v) { // 文件没有：只走字（每个字 fallbackMs）
         const n = WANT[name] || 1;
-        for (let i = 0; i < n; i++) { onMark?.(i); await g.sleep(fallbackMs || 700); }
+        for (let i = 0; i < n; i++) { onMark?.(i); if (name !== 'count' || i < n - 1) await g.sleep(fallbackMs || 700); }
         return;
       }
       g.detail.vo[name] = { dur: +v.dur.toFixed(2), marks: v.marks.map((x) => +x.toFixed(2)), measured: v.measured };
@@ -252,7 +255,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       try { WW.dex?.hear?.(VO + name + '.mp3'); } catch (e) { /* ignore */ }   // 图鉴：解码后的 buffer 不走 audio:voiceLine
       const t0 = g.now();
       for (let i = 0; i < v.marks.length; i++) { await g.sleep(Math.max(0, v.marks[i] * 1000 - (g.now() - t0))); if (!g.alive) return; onMark?.(i, v); }
-      await g.sleep(Math.max(0, v.dur * 1000 - (g.now() - t0)));
+      if (name !== 'count') await g.sleep(Math.max(0, v.dur * 1000 - (g.now() - t0)));
       return h;
     }
 
@@ -301,7 +304,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       setStat('……', '');
       if (!turnedAlready) await g.wait(turnAway(true), 2600);
       turnedAlready = false;
-      const p0 = prog;
+      const p0 = prog; ceiling = [0, 0.35, 0.68, 0.94][n];
       setPhase('count');
       go.disabled = false;
       setStat('她背过身去了', '按住「前进」');
@@ -309,20 +312,23 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       if (n < 3) {
         // 「一、二、三，木头人！」：字跟着她的声音出；「木头人」一出口就回头
         const txt = ['一', '一、二', '一、二、三'];
-        let turnAt = null;
+        const freeze = () => {
+          setPhase('freeze'); frozenAt = g.now(); grace = g.opts.assist ? 680 : 370;
+          go.classList.remove('is-held');
+          setStat('木头人', '别动', true);
+        };
         await sayVO('count', (i, v) => {
-          if (i < 3) setStat(txt[i], '快走！');
-          else { setStat('一、二、三——', ''); turnAt = g.now(); }
+          if (i < 3) setStat(txt[i], '快走');
+          else freeze();
         }, 750);
-        void turnAt;
-        setPhase('freeze'); frozenAt = g.now(); grace = 320; go.disabled = true; held = false; go.classList.remove('is-held');
+        if (_phase !== 'freeze') freeze();
         if (n === 1) {
           // 第一轮：正常回头，还有点得意
           const back = turnAway(false);
           g.S('headTo', 'camera', { ms: 240 });
           await g.wait(back, 900);
           g.S('expression', 'soft_smile', 0.55, 1800);
-          setStat('木头人！', '别动', true);
+          setStat('木头人', '别动', true);
           await g.sleep(2700);
         } else {
           // 第二轮：一下就转过来了，头拧过了脖子能拧的角度，眼睛钉在你身上。同一帧：骨头响 + 音乐被拖住走调
@@ -330,7 +336,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
           if (has('corrupt')) g.S('corrupt', 'overturn', { ms: 4600, deg: 74 });
           else { g.S('headTo', 'camera', { ms: 0, blink: false }); try { AU()?.corrupt?.('overturn', { ms: 4600 }); } catch (e) { /* ignore */ } }
           A.synth.creak().then((b) => A.play(b, { gain: g.safe() ? -12 : -2, pan: 0.0001 }));
-          setStat('木头人！', '', true);
+          setStat('木头人', '', true);
           // 你定着的时候，你的纸人自己往前挪了一步。谁也没说什么
           await g.sleep(1700);
           if (g.alive) {
@@ -345,8 +351,12 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       } else {
         // 第三轮：数得又慢又低，「二」变成机器的声音；条上的数字跳过去；没到「三」她就回头了——贴在镜头上，真眼睛，8 秒，一点声音也没有
         const name = (await vo('count_mech')) ? 'count_mech' : 'slow12';
-        await sayVO(name, (i) => { if (i === 0) setStat('一……', ''); else setStat('三', '', true); }, 1200);
-        setPhase('freeze'); frozenAt = g.now(); grace = 140; go.disabled = true; held = false; go.classList.remove('is-held');
+        await sayVO(name, (i) => {
+          if (i === 0) return setStat('一……', '');
+          setPhase('freeze'); frozenAt = g.now(); grace = g.opts.assist ? 680 : 370;
+          go.classList.remove('is-held');
+          setStat('三', '别动', true);
+        }, 1200);
         setStat('', '', true);
         // 同一帧：她回过头贴在镜头上（画面撑满屏幕）+ 一下死寂
         await bigHit(8200, () => {
@@ -411,7 +421,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       const r = await round(n);
       if (n === 3) { moved[2] = r.moved; played++; break; }
       if (!r.acted) {
-        stuck = r.moved ? 0 : stuck + 1;
+        stuck++;
         if (stuck >= 4) return ignored('stuck', '你一步也没走');
         if (r.moved) { setStat('动了', '退回去一点'); fig.classList.add('is-back'); prog = Math.max(0, prog - 0.22); g.later(600, () => fig.classList.remove('is-back')); }
         else setStat('没走？', stuck >= 2 ? '她背过身的时候，按住「前进」不要松手（点一下也能走一步）' : '她背过身的时候，按住「前进」');
@@ -447,8 +457,8 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     await sayVO((await vo('your_turn')) ? 'your_turn' : 'turn', (i) => { if (i === 0) setStat('该你了', ''); }, 700);
     g.caption('该你来数了呀。', 2000);
     await g.sleep(900);
-    go.textContent = '按住 闭眼数';
-    hint.textContent = '按住空格也行；松开就是睁眼';
+    go.textContent = '按住闭眼数';
+    hint.textContent = '也可以按住空格，松开就睁眼';
     setStat('换你当木头人', '按住按钮闭上眼睛数到三，再松开');
     setPhase('eyes');
     go.disabled = false;
@@ -536,6 +546,12 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     g.on(document, 'pointercancel', onUp, true);
     g.on(document, 'keydown', onKey, true);
     g.on(document, 'keyup', onKey, true);
+    g.onPause(() => {
+      if (!holding) return;
+      holding = false; clearHold(); eyesDark.remove();
+      g.coverPlayer(false);
+      AU()?.cut?.('restore');
+    });
     g.onEnd(() => { clearHold(); });
     // 等你一下一下地睁眼；只有 40 秒完全没动静才算你不在
     const t0e = g.now();
@@ -565,7 +581,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     await g.sleep(5200);
     g.detail = Object.assign(g.detail, { moved, progress: +prog.toFixed(3) });
     const lost = !!moved[2];
-    await g.endCard(lost ? '你输了' : '你赢了', lost ? '最后一轮她看见你动了' : '她回头的时候你一次也没动', { tone: lost ? 'lose' : '', ms: 2200 });
+    await g.endCard(lost ? '你输了' : '你赢了', lost ? '最后一轮她看见你动了' : '最后一轮你没动', { tone: lost ? 'lose' : '', ms: 2200 });
     g.closePanel();
     g.declare(lost ? 'lose' : 'win', lost ? 'moved' : 'still');
     await g.sleep(3400);

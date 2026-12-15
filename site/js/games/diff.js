@@ -42,7 +42,7 @@
     const P = g.open({ title: '找不同', minW: 1340, minH: 610 });
     P.setInfo('');
     // 吓人那一下用的脸：美术的静帧优先；没有就趁面板盖着画面，让舞台现渲一张（贴得太近、眼睛全黑、黑色眼泪）；再没有用自己渲好的
-    const scareP = (async () => {
+    const scareP = o.darkroom ? null : (async () => {
       const im = await G.firstImg(o.scare || G.config.scare);
       if (im) return im;
       if (g.has('renderStill')) {
@@ -55,17 +55,18 @@
       return G.loadImg(G.asset(`img/games/face_${assetLight}.jpg`));
     })();
     await Promise.race([scareP, new Promise((r) => setTimeout(r, 2500))]);
-    // 面板盖住画面以后她就不在椅子上了；关掉 2 秒后回来
+    g.check();
+    // 面板盖住画面以后她就不在椅子上了；结束后回来
     g.S('hideHer', true);
-    // 后手里她自己回到椅子上；中途不玩了 / 后手被打断：2 秒后回来
+    // 后手里她自己回到椅子上；中途退出时随面板一起恢复
     let herBack = false, figOn = false, away = false;
     // 椅子空着给人看见的那几秒：告诉导演她不在画面里（常驻静音），她回来就撤
     const setAway = (on) => { on = !!on; if (on === away) return; away = on; try { if (WW.director) WW.director.herAway = on; } catch (e) { /* ignore */ } };
-    g.onEnd((res) => {
+    g.onEnd(() => {
       setAway(false);
       if (figOn) WW.stage?.figures?.(0);
       if (herBack) return;
-      setTimeout(() => WW.stage?.hideHer?.(false), res && res.result === 'quit' ? 2000 : 0);
+      WW.stage?.hideHer?.(false);
     });
 
     // ---- 画布
@@ -81,7 +82,7 @@
 
     const dots = el('span', { class: 'wwg-df-dots' }, ...[0, 1, 2, 3, 4].map(() => el('i')));
     const tbar = el('span', { class: 'wwg-df-time' }, el('i', { style: { width: '100%' } }));
-    const label = el('span', { html: '找出<b>5</b>处不同' });
+    const label = el('span', { html: '哪儿不对劲？' });
     const hintEl = el('span', { class: 'wwg-df-hint', text: '提示：椅子', hidden: true });
     P.setFoot(el('div', { style: { display: 'contents' } }, label, dots, tbar, hintEl));
 
@@ -183,7 +184,7 @@
     }
 
     // ---- 计时、提示
-    const T = o.seconds || 60, HINT = o.hintAt || 40;
+    const T = o.seconds || (o.assist ? 72 : 56), HINT = o.hintAt || (o.assist ? 24 : 36);
     let t = 0, hinted = false, over = false;
     const tick = () => {
       if (over || !g.alive) return;
@@ -191,6 +192,12 @@
       tbar.firstChild.style.width = Math.max(0, (1 - t / T) * 100) + '%';
       tbar.classList.toggle('low', T - t <= 15);
       P.setInfo(`剩${Math.max(0, T - t)}秒`);
+      // 看另一张图时，空椅上多了一道轮廓。提示出现前就淡掉。
+      if (t === HINT - 8 && !g.safe() && imH && !pb.cv.matches(':hover')) {
+        bAlpha = 0.3;
+        draw();
+        g.later(1300, () => { if (!over) { bAlpha = 0; draw(); } });
+      }
       if (t === HINT && !found.has('chair')) { hinted = true; hintEl.hidden = false; g.round(2, { hint: 'chair' }); A.synth.soft('tick').then((b) => A.play(b, { gain: -6 })); }
       if (t >= T) timeout();
     };
@@ -229,7 +236,7 @@
       g.round(1, { found: k, n: found.size });
       if (k === 'chair') { chair(hinted ? 'scare' : 'quiet', 'click'); return; }
       draw();
-      if (found.size === 1) g.later(1500, () => { if (g.present('芝士焗饭')) g.viewer('芝士焗饭', '找不同 这个我熟w'); });
+      if (found.size === 1) g.later(1500, () => { if (g.present('芝士焗饭')) g.viewer('芝士焗饭', '找不同，这个我熟'); });
     };
     pa.cv.addEventListener('click', onClick(pa, false));
     pb.cv.addEventListener('click', onClick(pb, true));
@@ -253,12 +260,18 @@
 
     // ---- 三种结局
     async function chair(path, how) {
-      if (over) return; over = true;
+      if (over) return; over = true; bAlpha = 0;
       loupe.hidden = true;
       const scareImg = path === 'scare' ? scareP : null;
       if (path === 'quiet' || how === 'click') g.toast('找到了：椅子上没有人', 'ok', 1700, pb.box);
       draw();
-      if (path === 'scare') {
+      if (path === 'scare' && o.darkroom) {
+        // 安静两秒，刚刚圈出的空椅上已经坐了人。
+        await g.sleep(1800);
+        bAlpha = 1; draw();
+        A.synth.tap().then(b => { if (g.alive) A.play(b, { gain: -12 }); });
+        await g.sleep(1100);
+      } else if (path === 'scare') {
         // 点了：B 慢慢往椅子推近（你在盯着它看），然后一下变成她的脸
         if (how === 'click') {
           const t0 = g.now();
@@ -276,7 +289,7 @@
       resolveEnd({ result: 'win', detail: { found: [...found], path, how } });
     }
     async function timeout() {
-      if (over) return; over = true;
+      if (over) return; over = true; bAlpha = 0;
       loupe.hidden = true;
       label.innerHTML = '<b>时间到</b>';
       hintEl.hidden = true;
@@ -289,7 +302,7 @@
       resolveEnd({ result: idle ? 'quit' : 'lose', detail: { found: [...found], path: 'timeout', ignored: idle } });
     }
 
-    await g.intro({ title: '找不同', rules: '左右两张图里有<b>5</b>处不一样，点出来。限时60秒。', go: '开始' });
+    await g.intro({ title: '找不同', rules: `两张图有<b>5</b>处不同。点出最不对劲的那一处。限时${T}秒。`, go: '开始' });
     // 一秒一跳；切走时不跳（g.every 暂停时不跑）
     g.every(1000, tick);
     P.setInfo(`剩${T}秒`);

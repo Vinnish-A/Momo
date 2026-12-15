@@ -1545,7 +1545,7 @@ export async function play(g) {
   stopBreath = () => { g.clear(br); try { brH?.stop?.(); } catch (e) { /* ignore */ } brH = null; };
   const pr2 = g.prompt(pick('round', 2));
   S.phase = 'turn';
-  const turned2 = await turnButton(o.turnMs || 3000);
+  const turned2 = await turnButton(o.turnMs || (o.assist ? 4300 : 2650));
   pr2?.remove(); P.setFoot('');
   g.clear(br);
   let turned = 0, caught = false;
@@ -1698,13 +1698,13 @@ export async function play(g) {
   g.on(window, 'pointerup', endDrag, true); g.on(window, 'pointercancel', endDrag, true);
   const r3Frame = () => {
     if (!auto) walk3.v = keyDir || padDir;
-    else { const d = adiff(blank.ang, walk3.ang); walk3.v = Math.abs(d) > 0.02 ? Math.sign(d) : 0; }
+    else { const d = adiff(blank.ang, walk3.ang); walk3.v = Math.abs(d) > 0.12 ? Math.sign(d) : 0; }
     walk3.moving = !!walk3.v;
     setTarget(walk3.moving ? null : nearestSeat(walk3.ang));
-    if (!auto && r3In === 0) {
+    if (!auto) {
       const idle = g.now() - r3T0;
-      if (!nudged && idle > 25000) { nudged = true; say('小满', '丢我丢我'); say('芝士焗饭', '快丢啊等着呢', 2600); }
-      if (idle > 55000) { auto = true; walk3.auto = true; }
+      if (!r3In && !nudged && idle > 18000) { nudged = true; say('小满', '丢我丢我'); say('芝士焗饭', '快丢啊等着呢', 2600); }
+      if (idle > 40000) { auto = true; walk3.auto = true; }
     }
     if (auto && !walk3.moving && target === blank && dropRes) { const r = dropRes; dropRes = null; r(blank); }
   };
@@ -1758,7 +1758,7 @@ export async function play(g) {
     await g.sleep(1300);
     S.cloth.visible = false;
     // 你走回自己的位子：那儿坐着它（一直对着你）
-    await new Promise((res) => { const f = () => { const d = adiff(blank.ang, walk3.ang); if (Math.abs(d) < 0.02 || !g.alive) { walk3.v = 0; frameFns.delete(f); res(); return; } walk3.v = Math.sign(d); }; frameFns.add(f); });
+    await new Promise((res) => { const f = () => { const d = adiff(blank.ang, walk3.ang); if (Math.abs(d) < 0.06 || !g.alive) { walk3.v = 0; frameFns.delete(f); res(); return; } walk3.v = Math.sign(d); }; frameFns.add(f); });
     await g.sleep(1200);
     g.check();
     // 你坐下的同一帧：又一下全静了，蜡烛一抖。它就在你旁边，侧着脸；过一会儿地板响一声，它把头转过来对着你

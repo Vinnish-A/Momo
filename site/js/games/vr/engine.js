@@ -189,9 +189,9 @@ function css() {
 .wwg-vr .wwg-body{background:#030407}
 .wwg-vr .wwg-tag{display:none}
 .wwg-vr .wwg-head{background:transparent!important;border:0!important;padding:12px 18px 0}
-.wwg-vr .wwg-title{font-size:13.5px;font-weight:400;letter-spacing:.22em;color:rgba(210,214,220,.34)}
-.wwg-vr .wwg-info{font-size:13px;letter-spacing:.14em;color:rgba(205,210,218,.34)}
-.wwg-vr .wwg-quit{background:transparent!important;border:0!important;border-radius:0;color:rgba(205,210,218,.36);font-size:13.5px;letter-spacing:.12em;height:30px;padding:0 6px}
+.wwg-vr .wwg-title{font-size:13.5px;font-weight:400;letter-spacing:.22em;color:rgba(210,214,220,.74)}
+.wwg-vr .wwg-info{font-size:13px;letter-spacing:.14em;color:rgba(205,210,218,.74)}
+.wwg-vr .wwg-quit{background:transparent!important;border:0!important;border-radius:0;color:rgba(205,210,218,.78);font-size:13.5px;letter-spacing:.12em;height:30px;padding:0 6px}
 .wwg-vr .wwg-quit:hover{color:rgba(238,242,248,.85)}
 .wwg-vr .wwg-foot{background:transparent!important;border:0!important;color:rgba(216,220,226,.58);font-size:14.5px;letter-spacing:.12em;text-shadow:0 1px 6px #000}
 .wwg-vr .wwg-intro{inset:0;left:0;top:0;transform:none;width:100%;height:100%;border-radius:0;border:0;box-shadow:none;background:rgba(3,4,7,.86);color:#d6dce4;gap:18px}
@@ -869,7 +869,7 @@ export function createPlayer(W, o = {}) {
     const [cx, cz] = P.collide(nx, nz);
     const moved = Math.hypot(cx - P.pos.x, cz - P.pos.z);
     if (!forced) P.lastActivity.move = moved;
-    if (!forced && moved > 0.0005 && mag > 0) { P.moveAt = now(); mark(); }      // 按住不放一直走也算一直在动
+    if (!forced && mag > 0) { if (moved > 0.0005) P.moveAt = now(); mark(); }      // 按住不放一直走也算一直在动
     P.pos.x = cx; P.pos.z = cz;
     // 头晃 + 脚步：走 0.7 米一步
     const spd = moved / Math.max(dt, 1e-4);
@@ -990,6 +990,7 @@ export async function loadVRM(W, url, o = {}) {
 // mount(g, { title, build: async (world) => {}, player: {...}, bench: true, minFps }) → { world, P } 或 null（该走 2D）
 // 先离屏建场景、测速；过了才开面板（全屏层：g.open({fs:'full', overlay:true})），把画布放进 P.body
 export async function mount(g, o = {}) {
+  g.check();
   const pr = probe({ flat: g.opts.flat, force3d: g.opts.force3d });
   if (!pr.ok) { g.detail.vr = { off: pr.why }; return null; }
   const off = document.createElement('div');
@@ -999,6 +1000,9 @@ export async function mount(g, o = {}) {
   // 直播画面在后面（马上会被全屏层盖住）：先降到每秒几帧，测速才准，也省 GPU；走 2D 或者结束时放回来
   const stageCap = (n) => { try { WW.stage?.setFpsCap?.(n); } catch (e) { /* ignore */ } };
   stageCap(6);
+  g.onEnd(() => {
+    if (off.isConnected) { off.remove(); stageCap(60); W?.dispose(); }
+  });
   const fail = () => { stageCap(60); off.remove(); return null; };
   try {
     W = createWorld(Object.assign({ host: off, label: o.title || '' }, o.world || {}));
