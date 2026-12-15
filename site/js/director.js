@@ -3114,7 +3114,7 @@
   // 常驻观众也在被吸进去：「观看中」之前，说话已经像她了
   function driftViewer(user, text) {
     if (st.stage !== 4 || !text) return text;
-    if (user === '芝士焗饭') return String(text).replace(/w+$/i, '').replace(/,/g, ' ').replace(/\.\.\./g, '').trim() || text;
+    if (user === '芝士焗饭') return String(text).replace(/w+$/i, '').replace(/\.\.\.$/, '').trim() || text;
     return text;
   }
   D.driftViewer = driftViewer;

@@ -1,7 +1,6 @@
 // AI字幕：声音没开（还没点开声音、播放器静音、音量拉到 0）的时候，她嘴上说的那句在画面底部出一行平台样式的小字幕
 // （灰字，前面一个「AI字幕」小标签），说完淡掉。声音开着就不出：听得见的话不再写一遍。
 // 听 audio:voiceLine {url, phase:'start'|'end', audible, ms?, text?}（audio.js 发）。也可以直接 WW.ui.aicap.show(text, ms)。
-// 字幕是平台的语音识别出的：不加标点，停顿用空格。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -70,8 +69,7 @@
   _.on('audio:voiceLine', (p = {}) => {
     if (p.phase === 'end') { if (cur && cur === (p.url || cur)) { clearTimeout(hideT); hideT = setTimeout(hide, 900); } return; }
     if (p.audible === true || (p.audible !== false && audible())) return;   // 静音时她的声音照样出来（audio.js 的 vox）：听得见就不出字幕
-    // 合成的句子带着给 TTS 的标点（「大春，别拍了好不好呀。」）：字幕按识别的样子，标点换成空格
-    const text = p.text ? String(p.text).replace(/[，。？！、；：,.?!;:…]+/g, ' ').replace(/\s+/g, ' ').trim() : LINES[keyOf(p.url)];
+    const text = p.text ? String(p.text).trim() : LINES[keyOf(p.url)];
     if (!text) return;
     cur = p.url || text;
     show(text, p.ms);

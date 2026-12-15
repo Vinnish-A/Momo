@@ -219,7 +219,6 @@
     parts.forEach((part, i) => { if (i) r.push(reading); for (let k = han(part); k > 0; k--) r.push('_'); });
     return r.join(' ');
   }
-  const capOf = (t) => String(t || '').replace(/[，。？！、,.?!…]+/g, ' ').replace(/\s+/g, ' ').trim();   // 字幕：不加标点，停顿用空格
   const nowName = () => String((H.D && H.D.st && H.D.st.name) || '');
   const stageOf = () => Math.max(1, Math.min(4, +((H.D && H.D.st && H.D.st.stage) || 1)));
   const urlKey = (L, name) => L.k + '|' + (name && L.t && L.t.includes('{n}') ? name : '');
@@ -304,7 +303,7 @@
         const reading = name && L.t.includes('{n}') ? readingFor(L.t, st.reading || '') : '';
         const u = await WW.api.tts(text, reading, 'soft').catch(() => null);
         if (TT.run !== run) return;
-        if (u) { TT.urls[key] = u; try { WW.audio?.voiceText?.(u, capOf(text)); } catch (e) { /* ignore */ } }
+        if (u) { TT.urls[key] = u; try { WW.audio?.voiceText?.(u, text); } catch (e) { /* ignore */ } }
         else TT.fail[key] = (TT.fail[key] || 0) + 1;
         emit('meta:awayvoice', { phase: 'ready', k: L.k, ok: !!u, named: !!name && L.t.includes('{n}') });
         if (!u) { TT.busy = 0; maybePrepare(30000); return; }   // 服务器忙 / 挂了：不连着打，过一会儿再试
@@ -382,7 +381,7 @@
     const name = nowName();
     const url = lineUrl(L, name); if (!url) return null;
     const climaxNamed = !!(L.rec && /^climax:/.test(L.rec) && url !== L.fallback);
-    const text = L.rec ? (climaxNamed && name ? `${name} ${L.cap}` : L.cap) : capOf(lineText(L, name));
+    const text = L.rec ? (climaxNamed && name ? `${name} ${L.cap}` : L.cap) : lineText(L, name);
     const withName = climaxNamed || (!L.rec && !!name && L.t.includes('{n}'));
     const place = o.place || placeFor(W, L.tier), opt = Object.assign(PLACE[place](), { text });
     let h;
@@ -412,7 +411,7 @@
     // 贴着你后脑勺、放慢一点（音也低一点）：「{名字}……你还在吗」
     nameClose(W) {
       const L = mixLine('nameClose', W), name = nowName(), url = L && lineUrl(L, name); if (!url) return null;
-      const opt = Object.assign(PLACE.whisper(), { text: capOf(lineText(L, name)) });
+      const opt = Object.assign(PLACE.whisper(), { text: lineText(L, name) });
       const h = bufVoice(url, opt, W, (c, buf) => ({ buf: slowBuf(c, buf, 0.86) })) || voice(url, opt);
       if (!h) return null;
       if (name) namedCall(h);
@@ -422,7 +421,7 @@
     // 你身后很远，像在门外：「{名字}，你听得见吗」
     nameFar(W) {
       const L = mixLine('nameFar', W), name = nowName(), url = L && lineUrl(L, name); if (!url) return null;
-      const h = voice(url, Object.assign(PLACE.far(), { text: capOf(lineText(L, name)) }));
+      const h = voice(url, Object.assign(PLACE.far(), { text: lineText(L, name) }));
       if (!h) return null;
       if (name) namedCall(h);
       W.said.add(L.k); heard(L.k);

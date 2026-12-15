@@ -13,7 +13,7 @@
 // 第一幕落笔之后（beat5_completed）：看直播降到每分钟 5，发言不再给分（2026-12-14 定）。这样起哄时正好够一次 /200 自定义动作；
 // 花掉了，第三幕敲桌时只够兑便宜的固定项（/80 喝口热可可）救芝士，要到第四幕才再攒够 200；没花的，第三幕够 /200 把笔扔出来。
 // 回应只用她已有的接口：stage.play / gaze / headTo / lookPast / turnAway / freezeBody / prop('cup2') / steam、audio.music、
-// chat.herType、voice.name。每个回应要么出声、要么打字，不会两样都有。打出来的话不带「，」和「～」，数字和汉字之间不空格。
+// chat.herType、voice.name。每个回应要么出声、要么打字，不会两样都有。
 // 发给导演的事件照旧（points:redeem / gift:send / follow），都带 perks:true——导演只记账，回应由这里做。
 (function (root) {
   'use strict';
@@ -35,9 +35,8 @@
   const stageN = () => (D() && D().st && D().st.stage) || 1;
   const myName = () => (D() && D().st && D().st.name) || (ui().chat && ui().chat.self && ui().chat.self().name) || '你';
   const climax = () => !!(WW.climax && WW.climax.running) || !!(D() && D().st && (D().st.s5 || D().st.ended));
-  // 她打出来的话：不要「，」「～」，数字和汉字之间不空格
-  const tidy = (s) => String(s || '').replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1，').replace(/([\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})/g, '$1，').replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff]{3})/g, '$1，').replace(/[～~]/g, '').replace(/。+$/g, '').replace(/(\d)\s+(?=[一-鿿])/g, '$1').replace(/([一-鿿])\s+(?=\d)/g, '$1').replace(/\s{2,}/g, ' ').trim();
-  const fillName = (s) => tidy(String(s).replace(/\{name\}/g, myName()));
+  const tidy = (s) => C().chatty(s, { tightNumbers: true });
+  const fillName = (s) => String(s).replace(/\{name\}/g, myName());
   const her = () => (C() && C().data && C().data.her) || {};
   async function say(text, o = {}) {
     const c = C(); if (!c || !c.herType || !text) return;

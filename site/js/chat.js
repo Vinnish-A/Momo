@@ -65,8 +65,8 @@
     let atPrefix = '';
     const m = s.match(/^(@\S+\s+)(.*)$/);
     if (m) { atPrefix = m[1]; s = m[2]; }
-    s = s.replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1，')
-         .replace(/([\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})/g, '$1，')
+    if (extra.tightNumbers) s = s.replace(/(\d)\s+(?=[一-鿿])/g, '$1').replace(/([一-鿿])\s+(?=\d)/g, '$1');
+    s = s.replace(/([\u4e00-\u9fff]{2}) +(?=[\u4e00-\u9fff]{2})/g, '$1，')
          .replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff]{3})/g, '$1，')
          .replace(/。+$/g, '')
          .replace(/ {2,}/g, ' ')
@@ -1107,7 +1107,7 @@
       if ((nm && String(text).includes(nm)) || TO_PLAYER.test(text)) return null;      // 写好的台词里带着他：不发
       if (/^(…+|\.{3,})$/.test(String(text).trim())) { if (now() - (C.shunDotAt || -1e9) < 180000) return null; C.shunDotAt = now(); }   // 警觉的「…」三分钟最多一次
     }
-    if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*,\s*(?=[\u4e00-\u9fff])/g, '$1，').replace(/([\u4e00-\u9fff])\s*\?/g, user === '芝士焗饭' ? '$1?' : '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');
+    if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*\?/g, user === '芝士焗饭' ? '$1?' : '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');
     const reg = C.regulars.includes(user) && !extra?.kind;
     if (reg && (!arcOk(user, text) || regSeen(text))) return null;
     if (reg) regMark(text); else if (!isHerName(user)) crowdMark(text);

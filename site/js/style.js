@@ -1,6 +1,6 @@
 // 「她像你」引擎（design §六）。
 // 1. analyze(text)：每条玩家弹幕都记下来：句末标点、笑法、语气词、口头禅、句长、空格、表情、原文。
-// 2. like(text)：第四段起，把她的话改成玩家的口气：标点、笑、语气词、句长。内容不动。
+// 2. like(text)：第四段起，把她的话改成玩家的口气：句末标点、笑、语气词。内容不动。
 // 只存在本地（WW.store），不上传。
 (function (root) {
   const WW = (root.WW = root.WW || {});
@@ -115,7 +115,7 @@
     };
   }
 
-  const END_STR = { period: '。', bang: '！', tilde: '', dots: '……', dots3: '...', none: '' };
+  const END_STR = { period: '。', bang: '！', tilde: '～', dots: '……', dots3: '...', none: '' };
 
   // 把她的一句话改成玩家的口气。内容是模型或剧本给的，只改形式。
   function like(text, prof) {
@@ -123,31 +123,18 @@
     let s = String(text || '').trim();
     if (!P || !s) return s;
     const r = hash01(s);
-    // 2. 去掉她自己的句尾标点和「（小声）」
+    // 去掉她自己的句尾标点和「（小声）」
     s = s.replace(/（小声）/g, '').replace(/[。！!～~…\.]+$/g, '').trim();
-    // 1. 她的笑换成你的笑。w、233 这类放句尾；哈哈、hhh 留在原位
-    if (P.laugh && /(哈{2,}|h{3,}|嘿嘿|嘻嘻)/i.test(s)) {
-      if (/^(w+|233+|笑死|草)$/i.test(P.laugh)) s = s.replace(/(哈{2,}|h{3,}|嘿嘿|嘻嘻)[，,\s]*/gi, '').trim() + P.laugh;
-      else s = s.replace(/(哈{2,}|h{3,}|嘿嘿|嘻嘻)/gi, P.laugh);
-    }
+    // 原位替换笑声，保留后面的停顿和整句意思。
+    if (P.laugh) s = s.replace(/(哈{2,}|h{3,}|嘿嘿|嘻嘻)/gi, P.laugh);
     const isQ = /[？?]$/.test(s);
-    // 3. 句长：比你平时长太多，只在逗号处断，留前面的分句
-    const max = Math.max(P.avgLen + 5, Math.round(P.avgLen * 1.7));
-    if ([...s].length > max && /[，,]/.test(s) && !isQ) {
-      const parts = s.split(/[，,]/); let keep = parts[0];
-      for (let i = 1; i < parts.length && [...(keep + '，' + parts[i])].length <= max; i++) keep += '，' + parts[i];
-      if ([...keep].length >= 4) s = keep.trim();
-    }
-    // 4. 句尾语气词：按你用语气词的频率加，不是每句都加；句尾已经是笑声或问句就不加
+    // 句尾语气词：按你用语气词的频率加，不是每句都加；句尾已经是笑声或问句就不加
     const endsLaugh = P.laugh && s.endsWith(P.laugh);
     if (P.particle && !isQ && !endsLaugh && [...s].length >= 3 && r < Math.min(0.85, P.particleRate + 0.2)) {
       s = s.replace(/[呢啊吧哦嘛捏欸呀啦噢诶咯喔]$/, '');
       if (!/谢谢$|好的$|嗯+$|好耶$/.test(s)) s += P.particle;
     }
-    // 5. 逗号：你用空格，她也用空格（数字两边的空格不算）；你用半角逗号，她也用
-    if (P.spaces) s = s.replace(/[，,]\s*/g, ' ');
-    else if (P.halfComma) s = s.replace(/，/g, ',');
-    // 6. 句末标点
+    // 句末标点
     if (!isQ) { if (!(endsLaugh && P.end === 'none')) s += END_STR[P.end] ?? ''; }
     else if (P.end === 'none') s = s.replace(/[？?]$/, '？');
     return s;
