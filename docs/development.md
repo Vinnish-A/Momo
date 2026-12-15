@@ -8,11 +8,11 @@
 
 | 需要改变什么 | 唯一负责方 | 主要入口（相对各仓根目录） |
 |---|---|---|
-| 故事发生什么、何时允许发生、选择有什么后果 | **Monet** | `monet/catalog/momo/`、`monet/runtime.py` |
-| 人物动机、当幕认知、隐瞒、口吻、固定台词、可透露的线索 | **Monet** | `monet/catalog/momo/cast.py`、`monet/catalog/momo/actors.py`、`monet/catalog/momo/cards/`、`monet/stage_cards.py` |
-| 剧情节点、选择、状态变更、结局条件和剧情快照 | **Monet** | `monet/story.py`、`monet/agent_protocol.py`、`monet/checker.py` |
+| 故事发生什么、何时允许发生、选择有什么后果 | **Monet** | 剧本数据目录（`script.json` + `act-*.json`，真实剧情待迁入）、`monet/runtime.py`；见 Monet `docs/engine.md` |
+| 人物动机、当幕认知、隐瞒、口吻、固定台词、可透露的线索 | **Monet** | 剧本数据里的 `actors`、`facts`、各拍 `examples`；`monet/context.py`；见[Monet 设计](monet-design.md) |
+| 剧情节点、选择、状态变更、结局条件和剧情快照 | **Monet** | `monet/schema.py`、`monet/validate.py`、`monet/session.py`、`monet/checker.py` |
 | 玩家一句话想做什么、指的是谁、命中哪个动作或选项 | **Mogents** | `mogents/questions.py`、`mogents/judge.py`、`mogents/systems/action_requests.py` |
-| 即兴台词、私聊、常驻记忆、梗识别、昵称审核、模型输出清洗 | **Mogents** | `mogents/dialogue.py`、`mogents/v6_stage_engine.py`、`mogents/regs.py`、`mogents/linter.py` |
+| 即兴台词、私聊、常驻记忆、梗识别、昵称审核、模型输出清洗 | **Mogents** | `mogents/dialogue.py`、`mogents/v6_stage_engine.py`（只负责生成表达，其中的记分迁往 Monet）、`mogents/regs.py`、`mogents/linter.py` |
 | 模型调用、工具提示词、配置、用量和对话路由 | **Mogents** | `mogents/llm_client.py`、`mogents/config.py`、`mogents/data/`、`mogents/router.py`、`mogents/stage_routes.py` |
 | 角色身体怎么动、表情如何变化、手和道具如何接触、动作如何打断 | **Motions** | `site/motions/`、`site/stage/`、`site/plans/` |
 | 建模工程、模型、骨架、贴图、场景、小游戏美术、可复用音视频素材 | **Motions** | `site/models/`、`assets/momo-games/`、`site/fixtures/` |
@@ -67,7 +67,7 @@
 
 | 仓库 | 第三幕敲桌救援 | 逐位套问门禁或门牌 |
 |---|---|---|
-| Monet | 定义付费动作窗口、救援条件、芝士的存活分支 | 定义第一问回避、第二位吞题关箱、完成暗室后恢复，以及 Ω 资格差异 |
+| Monet | 定义付费动作窗口、救援条件、芝士的存活分支 | 定义第一问回避、第二位吞题关箱、完成暗室后恢复 |
 | Mogents | 识别点播、玩梗、私聊劝说，选取对应角色表达 | 识别“那下一位呢”所指对象，区分数学题、名次与谜底，核对可转发记录 |
 | Motions | 实现叩指、停手、拿杯等片段及接触标记 | 提供停笔、抬眼等可复用动作与暗室素材 |
 | Momo | 扣分、发起动作、同帧停敲桌声与砸门声、呈现结果 | 关闭提问箱、展示暗室、上报完成；吞掉的问题不写历史、不解锁回放 |
@@ -99,4 +99,4 @@
 
 - 直播间仍由 `site/js/director.js` 和 `site/data/beats.json` 推进部分剧情。Monet 已提供剧情图和会话接口，尚未全面接管。迁移一个节点时同步移除旧判定，Momo 保留演出。
 - P2 已合一。Motions 的 `site/fixtures/pen-holder-prop.js` 提供唯一的 `PenHolderProp`，`site/motions/live-room-suite.js` 负责 35 个剧情片段的目录、别名和 Ib 定格钩子。Momo 只接入舞台事件。
-- 部分剧情条件仍由 Mogents 的阶段引擎和 Momo 前端执行。Monet 的六槽剧情快照由 Momo 写入 `MOMO_STATE/story/`。浏览器存档、筒子楼检查点仍各自独立。
+- 部分剧情条件和记分仍由 Mogents 的阶段引擎和 Momo 前端执行，按 [Monet 设计](monet-design.md) 迁入 Monet 后删除。Monet 的六槽剧情快照由 Momo 写入 `MOMO_STATE/story/`。浏览器存档、筒子楼检查点仍各自独立。

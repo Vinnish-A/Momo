@@ -1,6 +1,6 @@
 # 后端架构整理：需求与现状
 
-> 2026-12-14。交给后端实现。**不碰剧情内容**：剧情、演出主线、分支以 `docs/v5-storyline/` 为准，另行拍板；本次只理顺「谁负责什么、数据从哪来」。
+> 2026-12-14。交给后端实现。**不碰剧情内容**：剧情、演出主线、分支以 `docs/storyline/` 为准，另行拍板；本次只理顺「谁负责什么、数据从哪来」。
 
 ## 一、目标
 
@@ -115,16 +115,16 @@
 
 `server/app.py` 在进程内挂载 `mogents.router.create_router`，传入会话记录、梗存储和昵称判定回调。静态站公开 `site/`、指定的 Motions 资源及共享词表。模型配置由 `mogents.config` 读取，Momo 没有独立的模型客户端。
 
-`Monet/monet/catalog/momo/` 保存剧情与人物卡。`mogents.monet_contract.load_monet_bundle()` 从冻结的注册表生成合约，并在进程内缓存。修改卡片后重启服务即可，不需要复制 JSON。工具提示词在 `Mogents/mogents/data/`。
+Monet 已于 2026-12-15 重建（Monet `bd2df76`，见 Monet `docs/engine.md`）：旧的 `catalog/momo/` 与注册表合约已删除，真实剧情待按分幕正文迁入。Mogents 的 `mogents.monet_contract.load_monet_bundle()` 仍引用旧接口，接入新引擎前 Mogents 无法导入 Monet。工具提示词在 `Mogents/mogents/data/`。
 
-浏览器通过 `site/js/api.js` 使用同一会话。普通公屏消息只提交一次。后端先由 SemanticJudge 结合词库、已学片段与搜索证据判断用法，再交当幕卡生成台词。明确冒犯从会话状态取级别并直接回应。客户端还有提前分流和独立计数，接管范围、实测取舍与后续问题见[玩家语言识别](player-language-recognition.md)。私聊、提问箱和积分点播走阶段接口。
+浏览器通过 `site/js/api.js` 使用同一会话。普通公屏消息只提交一次。后端先由 SemanticJudge 结合词库、已学片段与搜索证据判断用法，再交当幕卡生成台词。明确冒犯从会话状态取级别并直接回应。客户端还有提前分流和独立计数，按 [Monet 设计](monet-design.md) 记分迁入 Monet 后，前端计数删除。接管范围、实测取舍与后续问题见[玩家语言识别](player-language-recognition.md)。私聊、提问箱和积分点播走阶段接口。
 
 | HTTP | 路径 | 用途 |
 |---|---|---|
 | POST | `/api/session` | 创建或恢复浏览器会话 |
 | POST | `/api/mogents/turn` | 公屏、常驻弹幕、回调、赠礼、梗检查 |
 | POST | `/api/mogents/v6-step` | 私聊、提问箱、积分动作和剧情窗口 |
-| POST | `/api/mogents/qbox/reopen` | 暗室完成后恢复当前会话的提问箱，保留真门求助记录 |
+| POST | `/api/mogents/qbox/reopen` | 暗室完成后恢复当前会话的提问箱 |
 | POST | `/api/name` | 审核昵称并通知榜单 |
 | GET | `/api/mogents/story/graph` | 前端可读的节点、选择和边 |
 | GET | `/api/mogents/story/{sid}` | 当前节点及可用选择 |
