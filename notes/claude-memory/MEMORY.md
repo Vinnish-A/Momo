@@ -4,14 +4,14 @@
 - [Test harness masks globals](test-harness-masks-globals.md) — fast-mode init script defines window.PR; always smoke-test with no init script
 - [Heredoc trips safety check](heredoc-trips-safety-check.md) — write patch scripts with Write and run them; inline heredoc Python gets refused
 - [Agent scores inflated](agent-scores-inflated.md) — agents scored 85–93 when the user scored 50; agent scores aren't proof of quality
-- [No padding waits](no-padding-waits.md) — no timer gating, but v5 was too fast: hold anomalies ≥8 s, lead-ins, slow burn, explore breathers after big beats
-- [LLM backend direction](llm-backend-direction.md) — original VTuber stream (docs/v5-design.md + v5-horror.md); DeepSeek via tools/_keys.load_llm(); haunting background-only
-- [Secrets location](project-secrets-location.md) — every API key/base URL goes in config/secrets.toml (repo root), read by tools/_keys.py; never under site/
+- [No padding waits](no-padding-waits.md) — no timer gating, but Momo was too fast: hold anomalies ≥8 s, lead-ins, slow burn, explore breathers after big beats
+- [LLM backend direction](llm-backend-direction.md) — original VTuber stream (docs/design.md + horror.md); DeepSeek via mogents.config.load_llm_config(); haunting background-only
+- [Secrets location](project-secrets-location.md) — every API key/base URL goes in config/secrets.toml (repo root), read by Mogents/mogents/config.py; never under site/
 - [Design every detail](design-every-detail.md) — even the nickname field is designed: junk names rejected, escalating to a bleeding eye
 - [Asset sourcing](asset-sourcing.md) — server paused; APIs first (H3 image, MiniMax TTS), music composed by Claude + found CC, SFX found or synthesized
 - [Real player, not story](real-player-not-story.md) — scares land on the real person at the screen; no absorbed/replaced endings
 - [Browser features + folklore](browser-features-creative.md) — creative privacy-safe browser tricks, internet legends, memes, creepy audio
-- [Character motive required](character-motive-required.md) — every action follows from motive + rules; danger shows as vigilance; setups before payoffs (docs/v5-motives.md)
+- [Character motive required](character-motive-required.md) — every action follows from motive + rules; danger shows as vigilance; setups before payoffs (docs/motives.md)
 - [Replays deterministic](replays-deterministic.md) — VODs pre-written, no LLM calls
 - [Scares: anomaly not gore](scares-anomaly-not-gore.md) — frame-breaking first; black tears OK; a little blood OK, never gore (2026-12-09); also collage images + non-character eerie bits (mascot, dead homepage)
 - [在吗 escalation](zaima-escalation.md) — never asking 在吗 escalates: flood → popups → stare/flash → kick + close page (plan §6.0)
@@ -24,14 +24,14 @@
 - [Pacing varied, not formulaic](pacing-varied-not-formulaic.md) — mix peak shapes: multiple/unannounced peaks, eerie calm, false alarms
 - [Endings A/B](endings-a-b.md) — normal play = A (Ju-On approach); B cold, hidden triggers only; story pauses while tab hidden
 - [Peek around obstacles](peek-around-obstacles.md) — user insists: she leans around any panel covering the video to stare at you; brainstorm more UI-aware scares
-- [Public site snapshot](public-site-snapshot.md) — 8931 serves v5/site_live; changes reach the user only via tools/promote_live.py after checks
+- [Public site snapshot](public-site-snapshot.md) — 8931 serves site_live; changes reach the user only via tools/promote_live.py after checks
 - [Talk in Chinese](talk-in-chinese.md) — reply to the user in Chinese; restate + confirm visual effects before building
 - [Horror bar: real eye](horror-bar-real-eye.md) — replay-peek photo eye is the standard; rework anything cute/comic to it, push together
 - [Kick lore](kick-lore.md) — kick resets run; 笔仙 not sent off = curse follows you; passer-by precedent; unwelcome tiers by count
 - [Leaderboards + real names](leaderboard-real-names.md) — 陪伴榜/违规公示, real past nicknames as NPCs; store names+stats only, never chat text
 - [Session recording](session-recording.md) — full player sessions now recorded long-term (no IP) in server/state/sessions; review via tools/sessions.py
 - [TTS full phrases](tts-full-phrases.md) — voiced lines ≥~5 chars with name+particle (「大春 回来吧」), never 2–3 char fragments
-- [Lore canon](lore-canon.md) — docs/v5-lore.md (笔仙×咒怨, page=paper, mouse=pen) is root lore; every scare must fit it
+- [Lore canon](lore-canon.md) — docs/lore.md (笔仙×咒怨, page=paper, mouse=pen) is root lore; every scare must fit it
 - [Liked: doodle + real eye](liked-doodle-realeye.md) — emote_mouth_cry.png style (grey doodle, one real eye, red tear line) praised; reference for anomaly art
 - [Ending C: regulars help](ending-c-help.md) — true clear = 两个人一起送走 with a trusting regular; regulars are LLM agents w/ scene card + hidden trust; per-run server secret
 - [No tests on 8931](no-tests-on-public-backend.md) — 8931 state is real (board/sessions/usage); test on state_test; stop backend before clearing state

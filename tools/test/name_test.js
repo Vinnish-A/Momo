@@ -1,8 +1,8 @@
-// Table test for v5/site/js/nickname.js
+// Table test for site/js/nickname.js
 const fs = require('fs');
 const path = require('path');
-const N = require(path.join(__dirname, '../../v5/site/js/nickname.js'));
-const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '../../v5/site/data/name-rules.json'), 'utf8'));
+const N = require(path.join(__dirname, '../../site/js/nickname.js'));
+const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '../../site/data/name-rules.json'), 'utf8'));
 const C = N.compile(rules);
 
 // [input, expected category or 'ok']

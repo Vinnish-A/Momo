@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Promote the working site (v5/site) to the public snapshot (v5/site_live) only after a smoke check.
+"""Promote the working site (site) to the public snapshot (site_live) only after a smoke check.
 
-The public server (8931 -> http://110.42.96.64:18920) serves v5/site_live, so the user never sees a
-half-edited state while agents work in v5/site. The check runs against the test server on 8970, which
-serves v5/site directly:
-  1. every js file under v5/site/js passes a syntax check (node --check, module check for js/stage/*);
-  2. every json file under v5/site/data parses;
+The public server (8931 -> http://110.42.96.64:18920) serves site_live, so the user never sees a
+half-edited state while agents work in site. The check runs against the test server on 8970, which
+serves site directly:
+  1. every js file under site/js passes a syntax check (node --check, module check for js/stage/*);
+  2. every json file under site/data parses;
   3. the page loads in Chromium with no init script, with no page errors, and WW.stage, WW.director,
      WW.chat and WW.audio exist after 9 s.
-Only then is v5/site copied over v5/site_live (rsync --delete). Usage: python3 tools/promote_live.py [--force]
+Only then is site copied over site_live (rsync --delete). Usage: python3 tools/promote_live.py [--force]
 """
 import json, os, subprocess, sys, asyncio
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-SITE = os.path.join(ROOT, 'v5', 'site')
-LIVE = os.path.join(ROOT, 'v5', 'site_live')
+SITE = os.path.join(ROOT, 'site')
+LIVE = os.path.join(ROOT, 'site_live')
 URL = 'http://127.0.0.1:8970/'
 
 
@@ -77,7 +77,7 @@ def main():
     if r.returncode:
         print('rsync failed:', r.stderr.decode()[:300])
         return 1
-    print('PROMOTED v5/site -> v5/site_live')
+    print('PROMOTED site -> site_live')
     return 0
 
 

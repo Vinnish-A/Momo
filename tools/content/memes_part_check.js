@@ -10,7 +10,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SITE = path.resolve(__dirname, '../../v5/site');
+const SITE = path.resolve(__dirname, '../../site');
 const M = require(path.join(SITE, 'js/memes.js'));
 const read = (p) => JSON.parse(fs.readFileSync(path.join(SITE, p), 'utf8'));
 const files = process.argv.slice(2).filter((a) => !a.startsWith('-'));

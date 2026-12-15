@@ -13,7 +13,7 @@ The user has asked several times to keep one design: when anything covers the li
 **Why:** she treats the page's real interface as objects in her room. That breaks the frame and lands on the real player, which is the kind of scare the user finds most frightening.
 
 **How to apply:**
-- **Overlay geometry (asked a third time, 2026-12-09):** every overlay over the player (replay modal, photo viewer, cards, share, games) must cover her face and leave only a thin undimmed strip at the player's edge (desktop: left, 40–56px; phone: top, ~10%) so she peeks out of it. Never centre an overlay so she stays fully visible beside it. Spec: docs/v5-ending-v2.md §6.1–6.2.
+- **Overlay geometry (asked a third time, 2026-12-09):** every overlay over the player (replay modal, photo viewer, cards, share, games) must cover her face and leave only a thin undimmed strip at the player's edge (desktop: left, 40–56px; phone: top, ~10%) so she peeks out of it. Never centre an overlay so she stays fully visible beside it. Spec: docs/ending-v2.md §6.1–6.2.
 - Never let a refactor drop this. Check it in every play-through: the focus game's panel edge, the replay modal, the 同桌 popup, the share window, half-scrolled video.
 - When designing new beats, prefer UI-aware ones:
   - her eyes follow the typing caret or a hovered button;

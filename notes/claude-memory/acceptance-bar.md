@@ -15,7 +15,7 @@ The user's acceptance test for the Practice Room (set 2026-12-07, v3 build):
 
 **Why:** v1 and v2 both shipped on my own judgment of "done" (and passing tests), and the user found them shallow and not scary.
 
-**Added 2026-12-09 (v5):** the user rated the previous v5 build at about 50. Before handing a build over, I must play it through myself (Playwright, every stage, both endings, screenshots and timing) and honestly judge it ≥90 on both scariness and polish (「必须又吓人又精致」). The independent blind review still applies on top. Agent scores run inflated (see [[agent-scores-inflated]]), so judge harshly.
+**Added 2026-12-09 (Momo):** the user rated the previous Momo build at about 50. Before handing a build over, I must play it through myself (Playwright, every stage, both endings, screenshots and timing) and honestly judge it ≥90 on both scariness and polish (「必须又吓人又精致」). The independent blind review still applies on top. Agent scores run inflated (see [[agent-scores-inflated]]), so judge harshly.
 
 **How to apply:**
 - Never report the site as finished before an independent play-through review scores ≥95.

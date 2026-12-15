@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const N = require(path.join(__dirname, '../../v5/site/js/nickname.js'));
-const C = N.compile(JSON.parse(fs.readFileSync(path.join(__dirname, '../../v5/site/data/name-rules.json'), 'utf8')));
+const N = require(path.join(__dirname, '../../site/js/nickname.js'));
+const C = N.compile(JSON.parse(fs.readFileSync(path.join(__dirname, '../../site/data/name-rules.json'), 'utf8')));
 const fake = reply => async () => ({ json: async () => reply });
 const slow = async (u, o) => new Promise((res, rej) => o.signal.addEventListener('abort', () => rej(new Error('abort'))));
 (async () => {

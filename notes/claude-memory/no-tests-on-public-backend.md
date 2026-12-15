@@ -8,8 +8,8 @@ metadata:
   modified: 2026-12-09T15:56:09.967Z
 ---
 
-**Rule:** don't run dev or play tests (anything that names a player, sends gifts or chats) against the public backend on 8931. Its state lives in v5/server/state, which is the real leaderboard, the real session logs and the real usage data.
-- Test on 8970 or the agent ports, started with `WW5_STATE=v5/server/state_test`.
+**Rule:** don't run dev or play tests (anything that names a player, sends gifts or chats) against the public backend on 8931. Its state lives in server/state, which is the real leaderboard, the real session logs and the real usage data.
+- Test on 8970 or the agent ports, started with `MOMO_STATE=server/state_test`.
 - After a promote, the 8931 check is only `curl /api/health` plus a page load with no interaction.
 
 **Clearing state:** stop the backend first, then move the files out. board.py flushes its in-memory board on shutdown, so deleting first and stopping afterwards writes the test data straight back.

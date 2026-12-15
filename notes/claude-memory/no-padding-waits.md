@@ -1,6 +1,6 @@
 ---
 name: no-padding-waits
-description: "no forced waiting (padding), but every beat must stay long enough to notice: v5 went too fast"
+description: "no forced waiting (padding), but every beat must stay long enough to notice: Momo went too fast"
 metadata:
   node_type: memory
   type: feedback
@@ -16,7 +16,7 @@ On 2026-12-07 I replaced homework with a 90-second break countdown. The user rep
 
 Also from that message: "this barely feels any different from the previous version". Changes that only show when the player leaves the tab don't register as a rework. The visible content has to change.
 
-**The other side (2026-12-08, v5):** the user said v5 swung too far the other way: 「过去的问题是太拖沓，而现在每个东西停留时间太短」. They were still reading chat when an action had already finished, her stare lasted only seconds, and the chicken meme started before they had settled in. Also: 「没有拿起手机刷手机的动作就开始鸡叫了, 我们也没有手机屏幕视角」.
+**The other side (2026-12-08, Momo):** the user said Momo swung too far the other way: 「过去的问题是太拖沓，而现在每个东西停留时间太短」. They were still reading chat when an action had already finished, her stare lasted only seconds, and the chicken meme started before they had settled in. Also: 「没有拿起手机刷手机的动作就开始鸡叫了, 我们也没有手机屏幕视角」.
 - Every anomaly holds until chat has pointed at it, plus several seconds. Stares last 8 s or more.
 - Chat reactions land during the anomaly, not after it.
 - An action that sets up a scare needs a visible lead-in first, like picking up and scrolling the phone, before the payoff.

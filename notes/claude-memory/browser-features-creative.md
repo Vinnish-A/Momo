@@ -8,4 +8,4 @@ Use browser features creatively and heavily: clipboard, visibility and blur, sel
 
 **Why:** User (2026-12-08): 「充分利用浏览器的各种特性, 剪切板…但是不破坏用户隐私」; 「要深度融合网络上的都市传说、网络上的迷音、小众邪门的玩意。这样才配得上浏览器鬼故事」; 「只许自己玩梗，不许别人玩梗，也是一种恐怖」.
 
-**How to apply:** Each feature or legend must serve the plot's spine (docs/v5-plot3.md §3, §6, §17), not sit as a gimmick. Related: [[real-player-not-story]], [[character-motive-required]].
+**How to apply:** Each feature or legend must serve the plot's spine (docs/plot3.md §3, §6, §17), not sit as a gimmick. Related: [[real-player-not-story]], [[character-motive-required]].

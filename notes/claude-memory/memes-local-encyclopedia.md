@@ -9,7 +9,7 @@ metadata:
 ---
 
 **Detection**
-1. Local 梗百科 first: v5/site/data/memes.json, read by js/memes.js.
+1. Local 梗百科 first: site/data/memes.json, read by js/memes.js.
 2. No local hit → the backend searches the player's line. Baidu/360 suggestion lists, about 0.5 s, free.
 3. The snippets go to the same single DeepSeek turn call, which judges meme vs ordinary chat.
 4. 2026-12-09: that call must also return the meme span (which characters are the meme) and a rough meaning. A deeper search runs only for suspicious lines, with a daily cap.
@@ -36,7 +36,7 @@ This replaces the old 梗小鬼退散 / 恶心谁呢 ladder. The user rejected p
 - The player can warn them in time; the regulars' agent judges sincerity.
 - If the player joins in (+1), he is marked.
 
-**Who may meme:** she uses memes lightly, and the regulars and crowd may use 烂梗 freely. The player, and the passer-by who takes the punishment, are the targets. Nobody explains a meme.
+**Who may meme:** she can use a meme lightly. The regulars never join a joke at her expense. Follow the current cast and act cards in Monet. The player, and the passer-by who takes the punishment, are the targets. Nobody explains a meme.
 
 **How to apply:** route meme work through this pipeline. Agents pick who, when and how from a whitelisted action palette; code validates and plays every action with its paired sound.
 

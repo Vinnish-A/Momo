@@ -21,7 +21,7 @@ metadata:
   - a high kick count makes the player a 刺头, so the regulars are reluctant to help.
 - **Per-run secret:** decides which regular can help, when, and with which words. It is kept server-side, so memorising an earlier run fails.
 
-**Spec:** docs/v5-ending-c.md, written by the Ending-C agent.
+**Spec:** docs/ending-c.md, written by the Ending-C agent.
 
 **Why:** gameplay should come from cooperating with characters who react to you, not from replaying a script.
 

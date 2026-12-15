@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Review the recorded player sessions of 寞寞的自习室 (v5/server/state/sessions, written by v5/server/sessionlog.py).
+"""Review the recorded player sessions of 寞寞的自习室 (server/state/sessions, written by server/sessionlog.py).
 
 Read-only. Usage:
   python tools/sessions.py list [--date 2026-12-09] [--md]
   python tools/sessions.py show <sid | sid-prefix | pid-prefix | path> [--md] [--no-srv]
   python tools/sessions.py grep <regex> [--date ...] [--md]      # player messages, her lines, NPC lines, events
-Options: --root DIR (default: $WW5_STATE/sessions or v5/server/state/sessions)
+Options: --root DIR (default: $MOMO_STATE/sessions or server/state/sessions)
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEF_ROOT = os.path.join(os.environ.get('WW5_STATE') or os.path.join(HERE, '..', 'v5', 'server', 'state'), 'sessions')
+DEF_ROOT = os.path.join(os.environ.get('MOMO_STATE') or os.path.join(HERE, '..', 'server', 'state'), 'sessions')
 
 STAGE = {0: '-', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '完'}
 

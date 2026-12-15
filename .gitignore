@@ -8,19 +8,18 @@ art/private_ref/
 # 大体积原始素材 / 归档
 /art/
 /archive/
-/site/
 
 # 运行时状态（玩家会话、榜单、用量、日志）
-v5/server/state/
-v5/server/state_test/
-v5/server/tts/*.pid
+/server/state/
+/server/state_test/
+**/tts/*.pid
 **/*.log
 chrome.pid
 
-# 发布快照（与 v5/site 重复）与备份
-v5/site_live/
-v5/backups/
-v5/dev/
+# 发布快照（与 site 重复）与备份
+/site_live/
+/backups/
+/dev/
 
 # 杂项
 __pycache__/
@@ -29,3 +28,5 @@ node_modules/
 *.pre_*
 .DS_Store
 Thumbs.db
+
+/mds/

@@ -22,7 +22,7 @@ metadata:
 - anything outside the page.
 
 **Storage and access:**
-- Files live under v5/server/state/sessions/, never under site/.
+- Files live under server/state/sessions/, never under site/.
 - tools/sessions.py lists and reads sessions.
 - The 「清除本站观看记录」 button deletes that player's records.
 - The site discloses the recording in the nickname dialog and the about text.

@@ -1,6 +1,6 @@
 ---
 name: endings-a-b
-description: "v5 has two endings: normal play always gets A (Ju-On approach hit); B (cold, no scare) only via hidden events; the story pauses while the tab is hidden"
+description: "Momo has two endings: normal play always gets A (Ju-On approach hit); B (cold, no scare) only via hidden events; the story pauses while the tab is hidden"
 metadata:
   node_type: memory
   type: project
@@ -14,4 +14,4 @@ User decisions from 2026-12-09:
 - **Reference:** draw heavily on 咒怨 (Ju-On).
 - **Away from the tab:** if the player switches away, the story stops advancing until they return. Away calls still run, at most 4.
 
-The spec is /mnt/f/monika/docs/v5-ending-v2.md. Related: [[real-player-not-story]], [[pacing-varied-not-formulaic]].
+The spec is /mnt/f/monika/docs/ending-v2.md. Related: [[real-player-not-story]], [[pacing-varied-not-formulaic]].

@@ -27,4 +27,4 @@ They are not removing the existing scare faces, but the work must not rely on th
 - Add unexplained non-character eerie bits, each tied to a motif chain. Examples: the platform mascot turning wrong, the room owner's dead old-web homepage, a 0.0km ad, a buffering grid of found images, a pencil-eye sigil, a poem sticky note.
 - Pair every scare with a twist that lands on the real player.
 
-Plan: docs/v5-plan-final.md §8. Related: [[horror-quality-bar]], [[real-player-not-story]].
+Plan: docs/plan-final.md §8. Related: [[horror-quality-bar]], [[real-player-not-story]].

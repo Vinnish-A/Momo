@@ -8,7 +8,7 @@ metadata:
   modified: 2026-12-09T15:01:58.862Z
 ---
 
-The user said 「这种图片不错」 about `v5/site/img/collage/emote_mouth_cry.png`, which the 在吗 account posts in the 在吗 ladder (director.js zEmote('cry')).
+The user said 「这种图片不错」 about `site/img/collage/emote_mouth_cry.png`, which the 在吗 account posts in the 在吗 ladder (director.js zEmote('cry')).
 
 **The style:**
 - a crude, flat, grey pencil-doodle girl, a sticker-like drawing with scratchy hair;

@@ -10,4 +10,4 @@ Every scare must land on the real person in front of the screen right now: their
 
 Also no back view of a drawn "you": the user said 「背影这种东西其实很难…玩家不会觉得那个虚拟的人物是他自己」 (2026-12-08). Show the player's real page live (their text, cursor, time) and use their real dark-screen reflection plus sound behind them.
 
-**How to apply:** For every beat, ask what it does to the real player right now. Prefer 安栖-style platform pop-ups about the real room, browser features (privacy-safe), stereo sound placed beside or behind the listener, and a black screen as a mirror. See docs/v5-plot3.md. Related: [[horror-quality-bar]], [[browser-features-creative]].
+**How to apply:** For every beat, ask what it does to the real player right now. Prefer 安栖-style platform pop-ups about the real room, browser features (privacy-safe), stereo sound placed beside or behind the listener, and a black screen as a mirror. See docs/plot3.md. Related: [[horror-quality-bar]], [[browser-features-creative]].

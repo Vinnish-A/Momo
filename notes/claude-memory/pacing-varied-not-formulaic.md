@@ -18,4 +18,4 @@ Don't give every stage the same "one framed peak plus small anomalies" shape. Th
 - Use false alarms: a heavy build that pays off with nothing.
 - Intensity rises overall but undulates.
 
-The current spec is /mnt/f/monika/docs/v5-ending-v2.md §0–1. Related: [[no-padding-waits]], [[horror-quality-bar]].
+The current spec is /mnt/f/monika/docs/ending-v2.md §0–1. Related: [[no-padding-waits]], [[horror-quality-bar]].

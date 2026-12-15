@@ -1,6 +1,6 @@
 ---
 name: asset-sourcing
-description: "How v5 assets are sourced (2026-12-08): APIs first, then found CC material or Claude-made (composed/synthesized/drawn), local models only for what's left; lab server paused"
+description: "How Momo assets are sourced (2026-12-08): APIs first, then found CC material or Claude-made (composed/synthesized/drawn), local models only for what's left; lab server paused"
 metadata:
   node_type: memory
   type: feedback
@@ -19,6 +19,6 @@ On 2026-12-08, after the lab server's GPU 0 turned out to be hung, the user deci
 **How to apply:**
 - Images: MiniMax-H3-Image works on the China key (~13 s at 1K; turn prompt enhancement off, or it invents names and text) and so does GPT Image 2. Run a local model only when the APIs refuse or can't control the output, for example gore or depth-matched rooms.
 - Voice: MiniMax TTS speech-2.8 plus voice design (327 system voices, many Mandarin).
-- Music: the MiniMax music API returns 410 for new users. Claude composes the playlist itself in code and renders it through free sample libraries. A found-CC comparison set lives in art/v5/audio/candidates/music/.
-- SFX: real recordings found online for rain, pen, pages, chair, cup and keys (art/v5/audio/candidates/sfx/). Claude synthesizes room tone, the 50 Hz lamp hum, electrical buzz, chimes and pings.
+- Music: the MiniMax music API returns 410 for new users. Claude composes the playlist itself in code and renders it through free sample libraries. A found-CC comparison set lives in art/audio/candidates/music/.
+- SFX: real recordings found online for rain, pen, pages, chair, cup and keys (art/audio/candidates/sfx/). Claude synthesizes room tone, the 50 Hz lamp hum, electrical buzz, chimes and pings.
 - Every batch still goes through generate many, auto-filter, then the picker page. See [[no-padding-waits]] and [[design-every-detail]].

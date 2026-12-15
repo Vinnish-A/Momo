@@ -1,11 +1,11 @@
-// 行动层 / 寞寞自身状态 / 环境层的单元测试（v5/site/js/world/*.js）。node tools/test/world_action_test.js
+// 行动层 / 寞寞自身状态 / 环境层的单元测试（site/js/world/*.js）。node tools/test/world_action_test.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
 
-const SITE = path.join(__dirname, '..', '..', 'v5', 'site');
+const SITE = path.join(__dirname, '..', '..', 'site');
 
 function makeWorld({ clips = {}, plans = null, search = '', withClient = false } = {}) {
   const listeners = new Map();
@@ -53,7 +53,7 @@ function makeWorld({ clips = {}, plans = null, search = '', withClient = false }
   win.window = win;
   const ctx = vm.createContext(win);
   win.document = null;
-  for (const f of ['js/world/env.js', 'js/world/momo.js', 'js/world/action.js', 'js/world/command.js', ...(withClient ? ['js/mogents_client.js'] : [])]) {
+  for (const f of ['js/world/env.js', 'js/world/momo.js', 'js/world/action.js', 'js/world/command.js', ...(withClient ? ['js/api.js'] : [])]) {
     vm.runInContext(fs.readFileSync(path.join(SITE, f), 'utf8'), ctx, { filename: f });
   }
   win.WW.momo.bindStage(stage);
@@ -179,16 +179,16 @@ async function main() {
     assert.strictEqual(WW.momo.frame().hands_busy, null);
     console.log('  [PASS] proprioceptive frame carries task, writing progress, hands and interruption');
   }
-  // 7. 后端规划的动作（mogents_client.applyOutcome）交给行动层：有片段播片段，没有就是空位，不再拼「仿舞蹈」
+  // 7. 后端规划的动作（api.applyOutcome）交给行动层：有片段播片段，没有就是空位，不再拼「仿舞蹈」
   {
     const { WW, played } = makeWorld({ clips: { finger_heart: { ms: 30 } }, withClient: true });
     await WW.action.ready;
     WW.action.open('act1_hype', { allow: 1 });
-    WW.mogents.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm04_flower_hands', code: 'M04', title: '摇花手' } } }, '摇花手');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm04_flower_hands', code: 'M04', title: '摇花手' } } }, '摇花手');
     await sleep(5);
     assert.strictEqual(WW.action.current(), null, 'unpaid backend plan does not play in a window');
     WW.action.grant(2000);                                // 付过积分的点播（/200 描述）在等后端规划
-    WW.mogents.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm04_flower_hands', code: 'M04', title: '摇花手' } } }, '摇花手');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm04_flower_hands', code: 'M04', title: '摇花手' } } }, '摇花手');
     await sleep(5);
     const cur = WW.action.current();
     assert.ok(cur && cur.code === 'M04' && cur.slot === true, 'M04 is an empty slot in the action layer');
@@ -196,14 +196,14 @@ async function main() {
     WW.action.interrupt(); await WW.action.settled(); WW.action.close('act1_hype');
     WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
     WW.action.grant(2000);
-    WW.mogents.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm21', code: 'M21', title: '比心' } } }, '比心');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm21', code: 'M21', title: '比心' } } }, '比心');
     await sleep(5);
     assert.deepStrictEqual(played, ['finger_heart']);
     await WW.action.settled();
-    WW.mogents.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm21', code: 'M21' } } }, '比心');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm21', code: 'M21' } } }, '比心');
     await sleep(5);
     assert.deepStrictEqual(played, ['finger_heart'], 'outside a window nothing plays');
-    console.log('  [PASS] mogents_client routes planned actions through the action layer (slot / clip / no window)');
+    console.log('  [PASS] api routes planned actions through the action layer (slot / clip / no window)');
   }
   // 8. 奶龙大笑只是第一幕起哄的兜底：第三幕窗口、窗口外、撕破脸以后都不演
   {
@@ -211,7 +211,7 @@ async function main() {
     await WW.action.ready;
     WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
     assert.strictEqual(WW.action.request({ id: 'act1_hype_fallback' }).handled, false, 'not in act 3');
-    WW.mogents.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm65_nailoong_belly_laugh', code: 'M65' } } }, '翻个跟头');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm65_nailoong_belly_laugh', code: 'M65' } } }, '翻个跟头');
     await sleep(5);
     assert.strictEqual(WW.action.window('act3_tapping').used, 0, 'act-3 allowance untouched');
     WW.action.close('act3_tapping');
@@ -221,7 +221,7 @@ async function main() {
     assert.deepStrictEqual(played, []);
     WW.action.open('act1_hype', { allow: 1 });
     WW.action.grant(2000);
-    WW.mogents.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm65_nailoong_belly_laugh', code: 'M65' } } }, '翻个跟头');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm65_nailoong_belly_laugh', code: 'M65' } } }, '翻个跟头');
     await sleep(5); await WW.action.settled();
     assert.deepStrictEqual(played, ['nailoong_belly_laugh'], 'plays in the act-1 hype window');
     console.log('  [PASS] 奶龙 fallback only in the act-1 hype window');

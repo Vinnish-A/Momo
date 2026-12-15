@@ -15,7 +15,7 @@ The user wants some entertainment value. On 2026-12-09 they approved my proposal
 - **Real past nicknames** replace the generic random-viewer pools, including the kicked passer-by who later returns saying 在吗.
 
 **Privacy rules:**
-- The server stores only nickname + stats, never chat text. The store sits under v5/server/state/, not site/.
+- The server stores only nickname + stats, never chat text. The store sits under server/state/, not site/.
 - Names are filtered: profanity, phone numbers and IDs, and names of the regulars or her are rejected.
 - The nickname dialog discloses that names are shown to others.
 - 「清除本站观看记录」 also deletes the player from the boards.

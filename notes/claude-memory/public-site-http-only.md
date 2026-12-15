@@ -1,6 +1,6 @@
 ---
 name: public-site-http-only
-description: "The public v5 site is plain http (not a secure context): system notifications etc. don't work, so every alert needs an in-page version"
+description: "The public Momo site is plain http (not a secure context): system notifications etc. don't work, so every alert needs an in-page version"
 metadata:
   node_type: memory
   type: project
