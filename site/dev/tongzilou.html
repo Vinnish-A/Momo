@@ -3402,7 +3402,9 @@
       state.lastTaintReason = reasonTag || 'non_true_room';
       persistAct5SessionTaint(runConfig, state);
       if(runConfig.sid && view?.node==='stairs'){
-        pushRoom(roomCodeOpt||reasonTag.match(/\d{4}$/)?.[0]||'0314').then(async step=>{
+        const code=roomCodeOpt || reasonTag.match(/\d{4}$/)?.[0];
+        if(!code)throw Error('无法识别进入的房间');
+        pushRoom(code).then(async step=>{
           if(step.active)await settleStory(step.active[1]);
         });
       }
@@ -4246,7 +4248,9 @@
           ensure314ExitEscapePath();
         }
         if (state.zone === 'open_room' && prevPlayerZone !== 'open_room') {
-          markNonTrueRoomTaint('enter_open_non_true_room');
+          const room=[...roomsByCode.values()].find(r=>r.floor===state.floor &&
+            Math.sign(r.z)===Math.sign(state.pz) && Math.abs(r.x-state.px)<1.5);
+          markNonTrueRoomTaint('enter_open_non_true_room', room?.code);
         }
         if (state.zone === 'stair' && prevPlayerZone !== 'stair') {
           const side = state.px >= 0 ? 'east' : 'west';
