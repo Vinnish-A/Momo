@@ -57,6 +57,8 @@ def build(model):
         if model:
             return await original(system, data, *args, speech=speech, **kw)
         if not speech:
+            if isinstance(data, dict):
+                return {"choice": "none"}
             return {"same": data[0] == data[1]}
         text = data.get("要表达的意思")
         if not text:
@@ -103,6 +105,8 @@ def build(model):
                 scores={
                     a: s.state.values[s.script.actors[a].score] for a in rules.RESIDENTS
                 },
+                rooster_wait=max(0, 180 - (Clock.time_ns() - room.store.started) / 1e9),
+                offence=s.state.counts.get("offence", 0),
                 quota=s.state.values["quota"],
                 box=s.state.values["box"],
                 clock=int(Clock.monotonic() - room.since),

@@ -130,8 +130,12 @@ class Game:
         if not text:
             return
         line = f"{name}说「{text}」"
+        if ch == "public" and name != "你":
+            self.notes.append("公屏　" + line)
         if ch.startswith("dm:"):
             self.dms[ch[3:]].append(line)
+            if name != "你":
+                self.notes.append("私聊　" + line)
         elif ch == "public":
             self.chat.append(line)
         elif ch == "qbox":
@@ -139,8 +143,10 @@ class Game:
         elif ch == "tablemate":
             self.notes.append(f"同桌 · {line}")
         else:
-            self.notes.append(f"{ch} · {line}")
-        if name == "寞寞" and ch != "tablemate":
+            self.notes.append(
+                f"回放私聊 · {line}" if ch.startswith("replay:") else line
+            )
+        if name == "寞寞" and ch not in ("public", "tablemate"):
             self.notes.append(line)
 
     def options(self):
@@ -160,7 +166,7 @@ class Game:
         if s.get("grace"):
             opts += ["断线"]
         if s["act"] in ("II", "III", "IV"):
-            opts += ["回放私聊"]
+            opts += ["回放", "回放私聊"]
         if (self.info.get("box") == "locked" or s["act"] == "IV") and s["act"] != "V":
             opts += ["小游戏 赢/输"]
         if "paid_action" in keys:
@@ -209,7 +215,48 @@ class Game:
             elif s["act"] != "V" and self.info["quota"]:
                 self.notes.append(f"还可以提问 {self.info['quota']} 次")
         name = s["node"]
+        if self.local and self.info["offence"] != prev.get("offence", 0):
+            self.notes.append(f"冒犯累计 {self.info['offence']} 次")
+        clips = [
+            "0" if code == "d0001" else str(int(code[1:])) for code in s["unlocked"]
+        ]
+        if s["act"] in ("II", "III", "IV") and (
+            (name in ("archive", "replays") and new_beat)
+            or clips != getattr(self, "clips", [])
+        ):
+            self.notes.append(
+                "已解锁回放　" + ("、".join("第" + k + "天" for k in clips) or "暂无")
+            )
+        self.clips = clips
         if new_beat:
+            if s.get("post"):
+                self.notes.append(
+                    "匿名提问　" + s["post"][0] + "？　她答「" + s["post"][1] + "」"
+                )
+            if s.get("clip"):
+                self.notes.append(
+                    ("截图" if name == "screenshot" else "回放") + "　" + s["clip"]
+                )
+            if s.get("draft"):
+                self.notes.append(
+                    "输入框正在替你写「" + s["draft"] + "」，按退格删空。"
+                )
+            if name == "laugh":
+                self.notes.append("模拟演出　奶龙捧腹大笑")
+            if s.get("gray"):
+                self.notes.append(
+                    ("灰字自动发送　" if name == "automatic" else "灰字　") + s["gray"]
+                )
+            if s.get("tablemate_evasion_count"):
+                self.notes.append(
+                    "模拟演出　"
+                    + [
+                        "",
+                        "她靠近了一点，呼吸声重了",
+                        "她盯着你，脸又贴近了些",
+                        "她伸手替你按下了发送键",
+                    ][s["tablemate_evasion_count"]]
+                )
             for x in s.get("lines", []):
                 who = x["speaker"]
                 if who == "死号借用":
@@ -251,13 +298,26 @@ class Game:
             self.message(ch, "你", text)
         decision = out.get("decision", "未返回")
         self.intents[decision] += 1
-        self.notes.append(f"识别结果　{describe(decision)}（{decision}）")
+        self.notes.append(f"识别结果　{describe(decision)}")
         if out.get("fallback"):
             self.fallbacks += 1
-            self.notes.append("这次用了兜底回复")
+            reason = out.get("fallback_reason")
+            why = {
+                "no_card": "当拍无角色卡",
+                "validation": "校验未通过",
+                "unseen_quote": "没有见过这句原话",
+                "TimeoutError": "生成超时",
+            }.get(reason, "生成失败")
+            self.notes.append("这次用了兜底回复，" + why)
         self.retries += out.get("retries", 0)
         if out.get("action"):
             self.notes.append("她的动作决定　" + out["action"])
+            if out["action"] == "照做" and out["stage"]["node"] == "paid_action":
+                self.notes.append(
+                    "模拟演出　"
+                    + ("喝口热可可" if text == "sip" else text)
+                    + "，结束后输入“完成”"
+                )
         if out.get("react") and out["react"] != "none":
             self.notes.append(
                 ("对方的反应　" if ch.startswith("dm:") else "她的反应　")
@@ -267,10 +327,17 @@ class Game:
             self.candidates = out["departures"]
             self.notes.append("等待灭灯　" + "、".join(self.candidates))
         changed = node != out["stage"]["node"]
-        if not changed or not out["stage"].get("active"):
+        if out.get("notice"):
+            self.notes.append("系统提示　" + out["notice"])
+        if (
+            not changed
+            or decision == "laugh"
+            or not out["stage"].get("active")
+            and ch != "tablemate"
+        ):
             who = ch[3:] if ch.startswith("dm:") else "她" if ch == "qbox" else "寞寞"
             for line in out.get("reply", []):
-                self.message(ch, who, line)
+                self.message(ch, out.get("speaker") or who, line)
             for item in out.get("extra_lines", []):
                 self.message(item["channel"], item["speaker"], item["text"])
         if ch == "qbox" and out.get("reply"):
@@ -296,7 +363,12 @@ class Game:
                 raise ValueError("现在没有演出要完成")
             name = self.s["active"][1]
             if name == "rooster":
-                self.wait(max(0, math.ceil(181 - self.elapsed())))
+                remaining = (
+                    self.api.get(self.control).raise_for_status().json()["rooster_wait"]
+                    if self.local
+                    else self.s["not_before"]
+                )
+                self.wait(math.ceil(remaining))
             self.post(self.path + "/settle", ticket=self.s["ticket"], name=name)
             self.notes.append(
                 f"模拟演出完成　{BEATS.get(node, describe(name)) if self.s['active'][0] == 'action' else describe(name)}"
@@ -414,6 +486,20 @@ class Game:
                     self.api.get(self.path).raise_for_status().json()["node"],
                     None,
                 )
+        elif cmd == "回放":
+            clips = self.clips
+            if not arg:
+                self.notes.append(
+                    "已解锁回放　"
+                    + ("、".join("第" + k + "天" for k in clips) or "暂无")
+                )
+            elif arg not in clips:
+                self.notes.append("列表里没有这一天的回放")
+            else:
+                data = (
+                    self.api.get(self.path + "/replay/" + arg).raise_for_status().json()
+                )
+                self.notes.extend("第" + arg + "天　" + line for line in data["lines"])
         elif cmd == "查看":
             pass
         else:
@@ -428,8 +514,21 @@ class Game:
                 key = KEYS.get(cmd)
             if not key or key not in self.s["choices"]:
                 raise ValueError("当前不能这样操作，请看上一步的可用操作")
+            if key == "done" and arg != "确认":
+                self.write(
+                    "这一步会结束当前拍。还想提问、转发或商量暗号，就先继续操作。确定结束请输入“下一段 确认”。"
+                    if node != "negotiate"
+                    else "这一步会结束私聊，进入第五幕。约好的暗号要等重连后拿到笔再发。确定进入第五幕请输入“下一段 确认”。"
+                )
+                return
             if key == "cross":
+                touched = self.post(self.path + "/touch", ticket=self.s["ticket"])
+                if touched["node"] != node:
+                    self.notes.append("碰到笔之前已经超时")
+                    self.refresh(line)
+                    return
                 self.wait(3)
+                self.notes.append("模拟按住笔三秒，松手送走她")
             self.post(self.path + "/choose/" + key)
             self.notes.append(
                 "模拟" + ("按键" if cmd == "按键" else "前端操作") + "　" + line
@@ -466,8 +565,21 @@ class Game:
             ):
                 if state.get(key):
                     rows.append(label + "　" + "、".join(state[key]))
+            lamps = state.get("online") or {}
+            rows.append(
+                "结局在线列表　"
+                + "、".join(
+                    a
+                    + (
+                        "（亮）"
+                        if lamps.get(a, a not in state.get("departed", []))
+                        else "（灭）"
+                    )
+                    for a in ("27", "夜航", "小满", "芝士焗饭")
+                )
+            )
             for a, why in state.get("broken", {}).items():
-                rows.append(f"{a} 毁约，原因是 {why['reason']}")
+                rows.append(f"{a} 毁约留言　" + (why["message"]))
         self.write("  \n".join(rows + [f"记录文件　{self.file}"]))
 
 

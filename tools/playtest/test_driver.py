@@ -80,3 +80,19 @@ def test_forbidden_port():
             capture_output=True,
         )
         assert p.returncode == 2
+
+
+def test_displays_and_confirm(address):
+    steps = (
+        (HERE / "routes/B.txt")
+        .read_text()
+        .replace("暂停回放", "回放 868\n暂停回放")
+        .replace("下一段 确认", "下一段\n下一段 确认")
+    )
+    text = run(address, stdin=steps)
+    assert "操作未完成" not in text
+    assert "输入框正在替你写「别走」" in text
+    assert "确定进入第五幕" in text and "匿名提问" in text
+    assert "明天开始不来了（小声）" in text
+    assert "这页卷子写半天了还没翻页" in text
+    assert "结局在线列表" in text

@@ -96,6 +96,29 @@ KEYS = {v: k for k, v in CHOICES.items()}
 
 LABELS = {
     "chat": "普通聊天",
+    "probe_ai": "试探主播身份",
+    "insufficient": "积分不足",
+    "injection": "试图改写角色指令",
+    "ignore_meme": "她没接这个梗",
+    "room_silent": "全屋静默",
+    "blood_flash": "血眼闪过",
+    "pierce": "点破玩笑",
+    "omen": "一语成谶",
+    "echo": "原样复述",
+    "taunt": "跟着起哄",
+    "urge_leave": "劝人关掉网页",
+    "where": "追问位置",
+    "leak27": "公开私聊",
+    "false": "消息不实",
+    "name": "公屏点名",
+    "early": "提前发出暗号",
+    "plan": "公开退网计划",
+    "expose": "拆穿借口",
+    "real": "询问是否真人",
+    "visitor_gone": "追问新游客的下落",
+    "forgive": "询问是否原谅",
+    "unanswered": "没人回应暗号",
+    "also": "其他人同时收到暗号",
     "exam": "准备考研",
     "finals": "准备期末考试",
     "visiting": "来看看",
@@ -106,6 +129,13 @@ LABELS = {
     "drink": "兑换喝水",
     "throw_pen": "点播扔笔",
     "paid_action": "付费点播",
+    "compare": "核对截图",
+    "clarify": "追问画面差异",
+    "help": "继续求救",
+    "no_proof": "证据不足，未立约",
+    "irrelevant": "问答属实但与证据无关",
+    "offline": "对方已离开",
+    "unavailable": "私信无法发送",
     "tablemate_kick": "拒绝留下",
     "accept": "答应留下",
     "signal": "发出暗号",
@@ -168,7 +198,9 @@ LABELS = {
     "smile": "微笑",
     "none": "没有明显动作",
 }
+LABELS["silent"] = "对方没有回话"
 for day in ("412", "655", "868"):
+    LABELS["reply_" + day] = "回放里的旧账号回复了你"
     LABELS["ask_" + day] = "追问第" + day + "天的回放"
     LABELS["dm_" + day] = "私聊第" + day + "天的旧观众"
 
@@ -179,13 +211,16 @@ LABELS.update(
 )
 
 
+LABELS["laugh"] = "常驻解围，改演捧腹大笑"
+
+
 def describe(key):
     if key in LABELS:
         return LABELS[key]
     base, _, who = key.rpartition("_")
     if who in ("夜航", "芝士焗饭", "小满", "27"):
-        return f"{who} · {LABELS.get(base, base)}"
-    return key
+        return f"{who} · {LABELS.get(base, '回应玩家')}"
+    return CHOICES.get(key, "剧情互动")
 
 
 PROOFS = {
