@@ -150,7 +150,7 @@ async def progress(req):
 
 def _c_ok(pid):
     from mogents import regs
-    return any(r.get('done') == 'C' for r in regs._load(pid).values())
+    return regs.marker(pid).exists()
 
 
 def forget(pid):

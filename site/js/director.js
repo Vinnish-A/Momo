@@ -4591,7 +4591,7 @@
   async function onNickSubmit({ value, avatar }) {
     const C = D.nameRules;
     if (!C || !WW.nickname) { ui().nick?.result?.({ ok: true, name: value }); return; }
-    const res = await WW.nickname.verify(C, value, { endpoint: './api/name', timeoutMs: 4000 });
+    const res = await WW.nickname.verify(C, value, { endpoint: './api/name', timeoutMs: 8000 });
     if (res.ok) {
       D._reading = res.reading || '';
       ui().nick?.result?.({ ok: true, name: res.name || value, reading: res.reading || '' });

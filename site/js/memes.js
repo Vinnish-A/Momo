@@ -363,7 +363,7 @@
         msgs: [{ id: 'm', user: 'p', text: String(text).slice(0, 60), self: true }],
         recent: (ctx.recent || []).slice(-8).map((x, i) => ({ id: 'r' + i, user: x.user || '?', text: String(x.text || '').slice(0, 60), self: !!x.self })),
         prev: (ctx.prev || []).slice(-3).map((x) => String(x).slice(0, 40)), cands,
-      }, 2300)).catch(() => null));
+      }, 5000)).catch(() => null));
       if (CACHE.size > 300) CACHE.delete(CACHE.keys().next().value);
     }
     const j = await CACHE.get(key);

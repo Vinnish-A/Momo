@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / name) for name in ('Mogents', 'Monet', 'tools')]
 os.environ.setdefault('MOMO_STATE', str(ROOT / 'server/state'))
 
-from mogents import router, stage_routes, usage
+from mogents import regs, router, stage_routes, usage
 import admin
 import board
 import memelearn
@@ -119,6 +119,7 @@ async def board_get(pid: str = ''):
 @app.post('/api/board/forget')
 async def board_forget(req: BoardForget):
     sessionlog.forget(req.pid)                     # 会话记录(sessionlog.py)：清除本站观看记录 = 聊天记录也删掉（同步删完再回）
+    regs.forget(req.pid)
     await stage_routes.forget(req.pid)                 # Mogents 会话与存档点同步清除
     return board.forget(req.pid)
 
@@ -140,6 +141,7 @@ async def session_log(request: Request):
 @app.post('/api/forget')
 async def forget(req: BoardForget):
     n = sessionlog.forget(req.pid)
+    regs.forget(req.pid)
     await stage_routes.forget(req.pid)
     board.forget(req.pid)
     return {'ok': True, 'files': n}

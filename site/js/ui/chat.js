@@ -694,7 +694,6 @@
     const cleanTxt = String(userText || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
     if (!cleanTxt) return;
     const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(cleanTxt);
-    const curStage = Number(WW.director?.st?.stage || 1);
 
     const sendOpts = Object.assign({ autoApply: true, timeoutMs: 7500 }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
     const res = await WW.api.sendDm(to, cleanTxt, sendOpts);
@@ -724,8 +723,8 @@
     }
     const isShaky = arcVals.some((v) => v.includes('SHAKY'));
     const isSolid = arcVals.some((v) => v.includes('SOLID') || v.includes('WILLING_SACRIFICE'));
-    const joined = bubbles.join(' ');
-    if (isSolid || isShaky || (curStage >= 4 && joined.includes('救我'))) {
+
+    if (isSolid || isShaky) {
       markSignalAgreed(to);
       const marginVal = isShaky ? 0.42 : 0.92;
       if (WW.director?.st) {

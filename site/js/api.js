@@ -609,19 +609,9 @@
     return res;
   }
 
-  async function classifyChoice(payload, { timeoutMs = 6500 } = {}) {
-    return postMogents('classify-choice', { ...payload, sid: await session() }, timeoutMs);
-  }
-
-  async function executeNode(payload, { autoApply = true, timeoutMs = 8500 } = {}) {
-    const body = {
-      ...payload,
-      sid: await session(),
-      proprioception: collectProprioceptiveFrame(payload.proprioception),
-    };
-    const result = await postMogents('execute-node', body, timeoutMs);
-    if (autoApply) applyOutcome(result, body.text);
-    return result;
+  async function story(path = '', body) {
+    const route = 'story/' + encodeURIComponent(await session()) + path;
+    return path && path !== '/ring' ? postMogents(route, body || {}) : getMogents(route, 4500);
   }
 
   async function ghostPen(opts = {}) {
@@ -633,9 +623,12 @@
     return res;
   }
 
-  async function checkpoint(action = 'sync_flags', slot = 'before_underworld', flags = {}) {
-    const sid = await session();
-    return postMogents('checkpoint', { sid, action, slot, flags }, 4500);
+  function checkpoint(action, slot) {
+    return story('/' + action + '/' + slot).catch(error => {
+      console.error('剧情存档操作失败', error);
+      WW.ui?.chat?.system?.(action === 'save' ? '剧情存档失败' : '剧情读档失败');
+      return null;
+    });
   }
 
   async function verifyDoor(payload) {
@@ -701,8 +694,7 @@
     session,
     getSid: () => sid,
     tts,
-    classifyChoice,
-    executeNode,
+    story,
     ghostPen,
     checkpoint,
     verifyDoor,

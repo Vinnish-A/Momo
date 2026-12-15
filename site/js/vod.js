@@ -363,12 +363,7 @@
         directorState: curStory,
       };
       writeSlotsStore(storeObj);
-      WW.api?.checkpoint?.('save', 'slot_' + id, {
-        qbox_solution_not_asked: curRun.taints.qboxSolutionNotAsked,
-        door_1f_first_try: curRun.taints.door1fFirstTry,
-        non_true_rooms_entered: curRun.taints.nonTrueRoomsEntered,
-        saw_1f_inner_notice: curRun.taints.saw1fInnerNotice,
-      });
+      WW.api?.checkpoint?.('save', id);
       bus()?.emit?.('saves:saved', { slot: id, seed: curRun.seed });
       return this.list().find((x) => x.slot === id);
     },
@@ -406,12 +401,7 @@
       }
 
       syncRunStateToBackend(nextRun);
-      WW.api?.checkpoint?.('restore', 'slot_' + id, {
-        qbox_solution_not_asked: nextRun.taints.qboxSolutionNotAsked,
-        door_1f_first_try: nextRun.taints.door1fFirstTry,
-        non_true_rooms_entered: nextRun.taints.nonTrueRoomsEntered,
-        saw_1f_inner_notice: nextRun.taints.saw1fInnerNotice,
-      });
+      WW.api?.checkpoint?.('restore', id);
       try { V.refreshDay0?.(); } catch (e) { /* ignore */ }
       try { WW.board?.paint?.(); } catch (e) { /* ignore */ }
       bus()?.emit?.('saves:loaded', { slot: id, seed: nextRun.seed, taints: nextRun.taints });

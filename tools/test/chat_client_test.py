@@ -104,7 +104,11 @@ def main() -> None:
         assert calls[-1][1]['forwarded_qbox'] == {'q': '问题', 'a': '答案'}
         page.evaluate("WW.ui.qbox.open()")
         submit('门禁密码第一位是几')
-        assert page.evaluate('WW.qbox.history().at(-1).a') == '你说这个干嘛'
+        import json
+        from pathlib import Path
+        beats=json.loads((Path(__file__).resolve().parents[2] / 'Monet/scripts/momo/act-1.json').read_text())
+        expected=next(x['text'] for x in beats['welcome']['examples'] if x.get('intent')=='password')
+        assert page.evaluate('WW.qbox.history().at(-1).a') == expected
         count = page.evaluate('WW.qbox.history().length')
         submit('阿柚，第二位是几')
         assert not page.evaluate("WW.ui.vods.isUnlocked('d0655')")
