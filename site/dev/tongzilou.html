@@ -449,6 +449,8 @@
   <script src="../js/world/action.js"></script>
   <script src="../js/core/store.js"></script>
   <script type="module">
+    import * as corridorMotions from '/motions/motions/corridor.js';
+    import { ceremonySound, danceReprise } from '../js/room-reprises.js';
     import { doorVoices } from '../js/door-voices.js';
     import { driveWraith } from '/motions/motions/corridor.js';
     import * as THREE from 'three';
@@ -527,6 +529,8 @@
        ========================================================================= */
     const audio = new RealRecordedFoleyEngine('../audio/sfx/');
     const doorSpeech = doorVoices(audio);
+    const ceremony = ceremonySound(audio);
+    const reprise = danceReprise(WW.action, audio, SAFE314_DANCE_CAROUSEL, corridorMotions);
     let runConfig = parseAct5RunConfig(20261213);
 
     /* =========================================================================
@@ -3440,7 +3444,7 @@
       pbr,
       worldGroup,
       interactables,
-      audio,
+      audio: ceremony.room,
       instantiateHostCharacter: () => MOMO_VRM_RUNTIME.instantiateCharacter('original_host'),
       createDeformableWindowCurtain,
       wovenCurtainMat: curtainWovenMat,
@@ -5532,6 +5536,7 @@
       // Update `0314` Luxury Safe Room (3D Momo mechanical dance carousel, stage lights & crossfaded multi-genre tracks)
       if (safe314System) {
         safe314System.updateSafeRoom314(dt, nowSec, state, computeStereoPanTo);
+        reprise.pose(safe314System.rt, state, dt, easterEggRegistry.get('0314').group);
         if (safe314HudBtn) {
           const showBtn = state.zone === 'easter_0314' && !state.modalOpen;
           safe314HudBtn.style.display = showBtn ? 'block' : 'none';
@@ -5871,7 +5876,7 @@
        ========================================================================= */
     window.tongzilouLab = {
       version: 'act5-pbr-38mailboxes-dualhand-flashlight-livestream-backstage-ending-c',
-      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady(), doorSpeech.ready]),
+      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready]),
       setPaused: (flag) => {
         state.paused = Boolean(flag);
         if (state.paused && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
@@ -5897,7 +5902,8 @@
         wraithFrozen: evolutionSystem.rt.wraithFrozen,
         wraithShattered: evolutionSystem.rt.wraithShattered,
         shatterProgress: Number(evolutionSystem.rt.shatterProgress.toFixed(3)),
-        safe314: safe314System ? safe314System.getSummary() : null,
+        safe314: safe314System ? { ...safe314System.getSummary(),
+          rate: audio.activeLoops[safe314System.rt.activeTrack]?.src?.playbackRate.value } : null,
         directorAi: Object.assign({}, state.directorAi),
         hasPorchKey: porchSystem ? porchSystem.porchState.hasPorchKey : false,
         keySlotIndex: porchSystem ? porchSystem.porchState.keySlotIndex : -1,

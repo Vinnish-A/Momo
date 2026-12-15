@@ -1,12 +1,8 @@
 // 氛围：它只在你不看的时候动（docs/rethink.md §3、§4.1、§4.3）。WW.atmos
 //
-// 1 木头人：WW.atmos.step 0..8。玩家移开视线（切出去、画面被盖住一半以上 4 秒、往下滑出去六成或小窗、玩小游戏、黑帧、
-//   转场卡）满 3 秒，而且段落允许（S1 ≤1、S2 ≤3、S3 ≤5、S4 ≤7；8 是高潮的：椅子空了），就进一步。
-//   变化在没人看的时候做完：回来的时候它已经在那儿了，不响，没人说。整场最多一次，一个常驻观众在 20 秒后打一个「?」。
-//     1 窗帘靠窗那一边被拉开一条黑缝          2 窗帘像是有人站在后面，脸贴着布
-//     3 她连人带椅子离镜头近了一点（creepPose 0.3）  4 桌上多了一个杯子（prop cup2）
-//     5 黑窗户里多了一个人的头和肩膀            6 她换了只手写字（penHand L）
-//     7 她坐到镜头正前方（creepPose 0.7）       8 高潮：椅子空了（climax.js 的事；这里只记一笔）
+// 1 第二幕从缓冲后开始。离开标签或看回放满四秒，在私聊输入框满八秒，每次只动一处。
+//   1 她近了一点，2 窗帘裂开，3 椅背影子拖到窗帘，4 空椅、眼睛和笔声。
+//   后面各幕沿用同一间房。5 窗里的人，6 换手，7 坐到镜头前，8 高潮。
 //   房间的变化是和原图逐像素对齐的整张图（img/room/creep/，art/atmos/ 生成），用 S.setPlate 换上去。
 // 2 背景里的人：S2–S4 一共 2–4 次，你正看着的时候，窗帘缝、黑窗户、窗边的角落里，一个很暗的人形 1.5 秒淡出来，
 //   待 3–6 秒，一刀切掉。同一帧一声很轻的（她那边地板响一下；窗户那个是房间的声音掉一下）。不配刺耳声；
@@ -26,14 +22,15 @@
   const SRC = (doc.currentScript && doc.currentScript.src) || new URL('js/atmos.js', root.location.href).href;
   const CREEP = new URL('../img/room/creep/', SRC).href, ROOM = new URL('../img/room/', SRC).href;
 
-  const CAP = { 1: 0, 2: 3, 3: 5, 4: 7 };                // Strict Act 1 Horror Gate: 0 room/curtain steps in Stage 1!
-  const STATE = [0, 1, 2, 2, 2, 5, 5, 5, 5];              // 第几步用哪张房间图
+  const CAP = { 1: 0, 2: 4, 3: 5, 4: 7 };                // Strict Act 1 Horror Gate: 0 room/curtain steps in Stage 1!
+  const STATE = [0, 0, 1, 1, 1, 5, 5, 5, 5];              // 第几步用哪张房间图
   // 手机（播放器窄于 600 px）：所有变化都小得看不见，她挪得再多一点、窗户里那个头再重一点、背景里的人大一点往中间站
   const phone = () => { const p = doc.getElementById('player'); const w = p ? p.getBoundingClientRect().width : root.innerWidth; return w > 0 && w < 600; };
-  const POSE = (n) => (n >= 7 ? (phone() ? 0.8 : 0.7) : n >= 3 ? (phone() ? 0.4 : 0.3) : 0);
-  const T = { ep: 3000, occ: 4000, occK: 0.5, scrollOut: 0.6, gap: 30000, clean: 8000, figGap: 60000, afterStep: 25000, fadeIn: 1500 };
-  // 背景里的人：每段一次，进段以后多少可见秒（S4 有一半机会再来一次）
-  const FIG_AT = { 2: [45000, 95000], 3: [40000, 100000], 4: [30000, 80000] };
+  const POSE = (n) => (n >= 7 ? (phone() ? 0.8 : 0.7) : n >= 1 ? (phone() ? 0.25 : 0.17) : 0);
+  const T = { ep: 3000, occ: 4000, occK: 0.5, scrollOut: 0.6, gap: 40000, clean: 8000, figGap: 60000, afterStep: 25000, fadeIn: 1500 };
+  // 第三幕一次，第四幕两次。只有直播页可见才计时。
+  const FIG_AT = { 3: [75000, 110000], 4: [240000, 300000] };
+  let fourthStart;
 
   // ---------------------------------------------------------------- 存档（整场直播一份；清除观看记录就没了）
   const DEF = () => ({ step: 0, figs: [], q: false, lastStep: -1e9, lastFig: -1e9, rc: 0, floor: false });
@@ -163,8 +160,9 @@
   }
   const ready = new Set();
   // 下一步要换的图已经在内存里了吗（没有就先不走：换图得在你回来之前做完）
+  const nextStep = () => sv.step===3 && storyStage()!==2 ? 5 : sv.step+1;
   function nextReady() {
-    const n = sv.step + 1, L = lightOf();
+    const n = nextStep(), L = lightOf();
     if (STATE[n] === STATE[sv.step]) return true;
     const u = plateUrl(STATE[n], L); if (!u) return true;
     warm(u); return ready.has(u);
@@ -196,7 +194,8 @@
     else if (k !== applied.pose && !s.creepPose) { applied.pose = k; fallbackPose(k); }
     const hand = n >= 6 ? 'L' : 'R';
     if (hand !== applied.hand && s.penHand) { applied.hand = hand; try { s.penHand(hand); } catch (e) { /* ignore */ } }
-    const cup = n >= 4;
+    roomTrace(n);
+    const cup = n >= 5;
     if (cup !== applied.cup && s.prop) {
       applied.cup = cup;
       // 礼物给过她第二个杯子的话，那个杯子本来就在（perks）；这里只管自己放的
@@ -214,8 +213,44 @@
   const ended = () => { const st = D()?.st; return !!(st && (st.ended || st.s5)) || !!WW.climax?.running; };
   const storyStage = () => +(D()?.st?.stage) || 0;
   let ep = null;                        // 这一次「没在看」：{t0, applied, step}
+  const laps = new Map();
+  let changed = false, empty = false;
+  function roomTrace(n) {
+    const host = doc.querySelector('#stage-host');
+    let shadow = host.querySelector('.chair-shadow');
+    if (n >= 3 && n < 8 && !shadow) {
+      shadow = doc.createElement('div');
+      shadow.className = 'chair-shadow';
+      shadow.style.cssText = 'position:absolute;pointer-events:none;left:26%;top:27%;width:15%;height:35%;'+
+        'background:linear-gradient(110deg,#02020b33,#010108bd);border-radius:68% 24% 0 46%;'+
+        'transform:skewX(18deg) rotate(-27deg);filter:blur(9px);mask-image:linear-gradient(130deg,transparent,#000 35%,#000 67%,transparent 85%)';
+      host.append(shadow);
+    } else if (n<3 || n>=8) shadow?.remove();
+    const reveal = storyStage() === 2 && n === 4;
+    if (empty === reveal) return;
+    empty = reveal;
+    S().hideHer(empty,{ms:0});
+    WW.audio.pen(empty);
+    if (!empty) { host.querySelector('.edge-eye')?.remove(); return; }
+    const eye = doc.createElement('div');
+    eye.className = 'edge-eye';
+    eye.style.cssText = 'position:absolute;pointer-events:none;top:34%;left:0;width:6%;aspect-ratio:.66;'+
+      'background:url(/motions/assets/horror/curtain_peek_juon.png) 45% 34% / 255% auto;'+
+      'filter:brightness(.57);mask-image:radial-gradient(ellipse at left,#000 37%,transparent 73%)';
+    host.append(eye);
+  }
+  function distracted() {
+    if (changed || !laps.size || !S() || storyStage()!==2 || ended() || !D().st.beat5_completed) return;
+    if (WW.story?.current && !D().st.said['heard:desync']) return;
+    const now = Date.now();
+    const why = [...laps].find(([,due]) => now >= due);
+    if (!why || sv.step>=CAP[2] || now-sv.changedAt<40000 || fig.on || !J || !nextReady()) return;
+    changed = true;
+    sv.changedAt = now;
+    advance(why[0]);
+  }
   async function advance(why) {
-    const n = sv.step + 1;
+    const n = nextStep();
     sv.step = n; sv.lastStep = vclock(); save();
     A.step = n;
     await stage(n);
@@ -232,7 +267,7 @@
     if (vclock() - sv.lastStep < T.gap) return false;
     if (!has(lightOf())) return false;
     if (fig.on || !nextReady()) return false;
-    const reg = REG[sv.step + 1];
+    const reg = REG[nextStep()];
     if (reg && !doc.hidden && overlayOn(reg)) return false;                     // 那一块正被别的东西盖着：等它走了再动
     return true;
   }
@@ -240,6 +275,11 @@
     const now = performance.now(); vclock();
     if (!S()) return;
     if (applied.light && lightOf() !== applied.light) stage(sv.step, { force: true });   // 换了光：同一步换成这个光的图
+    if (storyStage()===2) {
+      distracted();
+      if (empty) WW.audio.pen(true);
+      return;
+    }
     const r = reasons(now);
     A._r = r;
     if (r.length && !fig.on && sv.step > 0 && sv.step < 8 && !ended() && POSE(sv.step) !== applied.pose) stage(sv.step);
@@ -248,7 +288,7 @@
     if (r.length) {
       if (!ep) ep = { t0: r.includes('occluded') && seen.occSince ? seen.occSince : now, applied: false, step: 0 };
       // 满 3 秒就在这时候换（setPlate 要先载入、解码；留在你回来之前做完，别在你看着的那一帧才换）
-      if (!ep.applied && now - ep.t0 >= T.ep && canAdvance()) { ep.applied = true; ep.step = sv.step + 1; advance(r.join('+')); }
+      if (!ep.applied && now - ep.t0 >= T.ep && canAdvance()) { ep.applied = true; ep.step = nextStep(); advance(r.join('+')); }
       if (!ep.rc && now - ep.t0 >= RCT.away && r.some((x) => RCT.why.has(x))) rcArm(ep);
       if (catchOn.on && catchOn.seen) catchCut('away');                         // 你又移开了眼睛：它悄悄回去，不响
       cleanSince = 0;
@@ -346,10 +386,12 @@
     if (!FIG_AT[n] || ended()) return;
     if (sv.figs.length >= 4) return;
     const done = sv.figs.filter((f) => f.stage === n).length;
-    const want = n === 4 ? (sv.figs.length <= 1 ? 2 : Math.random() < 0.5 ? 2 : 1) : 1;
+    const want = n === 4 ? 2 : 1;
     if (done >= want) { fig.plan = null; return; }
     const [a, b] = FIG_AT[n];
-    fig.plan = { stage: n, at: vclock() + (done ? rand(60000, 110000) : rand(a, b)) };
+    // 两次之间隔开取证段，第二次等协商时玩家从私聊抬头。
+    if (n===4) fourthStart ??= vclock();
+    fig.plan = { stage: n, at: done ? fourthStart + rand(1020000,1140000) : vclock()+rand(a,b) };
   }
   function pickWhere() {
     const used = new Set(sv.figs.map((f) => f.where)), st = STATE[sv.step];
@@ -360,6 +402,7 @@
   function figReady(now) {
     const d = D(), s = S();
     if (!D()?.st?.beat5_completed || !s || !J || !has(lightOf()) || ended() || WW.games?.running) return false;
+    if (doc.querySelector('.curtain-palm') || WW.ui.chat.tab()==='dm' || WW.ui.chat.inputValue()) return false;
     if (!cleanSince || now - cleanSince < T.clean) return false;          // 你已经安安静静看了一会儿
     if (slotOut() > 0.1 || occCover(seen.occ) > 0.15) return false;
     if (busy() || (d && (d.herStaring || d.herAway || d.hold || d.calm))) return false;
@@ -372,7 +415,7 @@
   const figClear = (where) => !overlayOn(figRect(where, lightOf()));
   function figTick(now) {
     if (fig.on || !fig.plan) return;
-    if (storyStage() !== fig.plan.stage && !(storyStage() > fig.plan.stage && storyStage() <= 4)) { fig.plan = null; return; }
+    if (storyStage() !== fig.plan.stage) { fig.plan = null; return; }
     const left = fig.plan.at - vclock();
     if (left < 20000) { const w = pickWhere(); if (w) prepare(w, lightOf()); }   // 先拼好（画布转图要一两秒），到点就能直接出
     if (left > 0 || !figReady(now)) return;
@@ -477,6 +520,19 @@
   function wire() {
     const B = bus(); if (!B) return;
     B.on('ui:occlude', (s) => { seen.occ = s && s.on ? s : null; });
+    B.on('attention:out', ({kind}) => {
+      if (storyStage()!==2 || kind==='close') return;
+      laps.set(kind,Date.now()+(kind==='dm'?8000:4000));
+    });
+    B.on('attention:in', ({kind}) => {
+      if (!laps.has(kind)) return;
+      distracted();
+      laps.delete(kind);
+      if (!laps.size) changed=false;
+    });
+    B.on('story:stage', ({stage:n}) => {
+      if (n!==2) { laps.clear(); changed=false; if (empty) roomTrace(sv.step); }
+    });
     B.on('ui:mini', onMini);
     B.on('ui:blackframe', (e) => { seen.black = Math.max(seen.black, performance.now() + (+e?.ms || 120)); });
     B.on('ui:monitor', (e) => { seen.monitor = !!(e && e.on); });

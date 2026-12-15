@@ -273,12 +273,16 @@
     const G = {};
     G.master = gainNode(want.volume, ctx.destination);
     G.gate = gainNode(1, G.master);
+    G.testBed = gainNode(1, G.gate);
+    G.testVoice = gainNode(1, ctx.destination);
+    G.testFx = gainNode(1, G.master);
+    G.closePen = gainNode(0, G.gate);
     // her voice has its own path to the output (volume.js: the player's mute silences the room, not her; see api.volume)
-    G.vox = gainNode(want.vox, ctx.destination);
+    G.vox = gainNode(want.vox, G.testVoice);
     G.voice = gainNode(db(MIX.voiceDb), G.vox);
     G.vfx = gainNode(1, G.vox);       // her close / behind / machine voice: placed like fx, on the voice path
-    G.fx = gainNode(1, G.master);        // 脚步、刺耳声：不走 gate，「全部安静」的时候也听得见
-    G.duck = gainNode(1, G.gate);
+    G.fx = gainNode(1, G.testFx);        // 脚步、刺耳声：不走 gate，「全部安静」的时候也听得见
+    G.duck = gainNode(1, G.testBed);
     G.muffleGain = gainNode(1, G.duck);
     G.muffle = ctx.createBiquadFilter(); G.muffle.type = 'lowpass'; G.muffle.frequency.value = 20000; G.muffle.Q.value = 0.5;
     G.muffle.connect(G.muffleGain);
@@ -572,6 +576,7 @@
     function startSession(r) {
       const s = { gate: gainNode(0, BUS('actions')), active: new Set(), next: 0, timer: null, r, first: true };
       setP(s.gate.gain, 1, 0.006);
+      if (sound === 'pen') s.gate.connect(graph.closePen);
       s.next = ctx.currentTime + 0.003;
       const fix = delayFix(r);
       const tick = () => {
@@ -2568,7 +2573,20 @@
   };
   const nearMinute = (sec) => { if (!wrong.clock) return false; const ms = Date.now() % 60000; return ms < sec * 1000 || ms > 60000 - sec * 1000; };
   // the pen: called for every stage 'pen' event / api.pen()
+  // 按测试自己的剩余秒数混音，暂停、提前过关都不会继续倒数。
+  let closeWriting = false;
+  function focusPen(left,chair = false) {
+    closeWriting = left != null;
+    if (!started) return;
+    const k = closeWriting ? clamp((6 - left) / 6, 0, 1) : 0;
+    setP(graph.testVoice.gain, chair ? 1 : Math.max(0, 1 - k * 2), .12);
+    setP(graph.testFx.gain, chair ? 1 : Math.max(0, 1 - k * 1.4), .16);
+    setP(graph.testBed.gain, 1 - k, .2);
+    setP(graph.closePen.gain, k * k * 1.6, .24);
+    pen.set(closeWriting);
+  }
   function penStage(on) {
+    if (closeWriting) return;
     WW.horror?.pen(on);
     on = !!on;
     if (on) { if (wrong.penHold) { clearTimeout(wrong.penHold); wrong.penHold = null; } pen.set(true); return; }
@@ -3374,6 +3392,7 @@
     },
     sfx: safe(sfx, 'sfx'),
     thunder: safe(thunder, 'thunder'),
+    focusPen,
     pen: safe((on) => penStage(on), 'pen'),
     typing: safe((on) => (on === 'tick' ? key({ room: true }) : typing.set(on)), 'typing'),
     key: safe(key, 'key'),

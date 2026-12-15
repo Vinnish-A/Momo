@@ -18,11 +18,15 @@
   const away = new Map();
   function attention(kind, start) {
     if (start) {
-      if (!away.has(kind)) away.set(kind, Date.now());
+      if (!away.has(kind)) {
+        away.set(kind, Date.now());
+        B.emit('attention:out',{kind});
+      }
       return;
     }
     const at = away.get(kind);
     away.delete(kind);
+    if (at) B.emit('attention:in',{kind});
     if (!at || D.st.ended) return;
     const ms = Date.now() - at;
     if (ms < (kind === 'dm' ? 8000 : kind === 'close' ? 0 : 4000)) return;

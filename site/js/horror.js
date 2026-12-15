@@ -57,6 +57,7 @@
   let entered;
   function chair() {
     entered = Date.now();
+    WW.frights.chair();
     const start = D.vnow(), until = 90000 + Math.random() * 20000;
     let next = start + 3000, open = true, away = false;
     const visible = () => open && !D.modalOpen && !document.hidden && ui.chat.tab() === 'public';
@@ -82,6 +83,7 @@
     };
   }
   function returned() {
+    WW.frights.back();
     const log = traces.data();
     const line = log.dm.findLast(m => m.away && m.at >= entered);
     if (!line) return;
@@ -158,7 +160,7 @@
   function pen(on) {
     if (on || D.st.stage !== 1 || D._penDropRunning || performance.now() < nextCap) return;
     nextCap = performance.now() + 40000 + Math.random() * 50000;
-    WW.audio.sfx('cap', { gain: -8, room: true });
+    WW.frights.clickCap();
   }
   function taken() {
     if (D.st.said.cheeseTakenAt) return;
@@ -189,6 +191,7 @@
         WW.fx.unhush(token);
       }
     } else if (node === 'borrowed') {
+      await WW.frights.borrowed();
       A.sfx('cap', { gain: -9 });
       await wait(520);
     } else {

@@ -683,6 +683,7 @@
     const outcome = j?.stage_outcome;
     const blocked = j?.safety || (j?.insult && j.insult_conf >= 0.8) || j?.harass === 'clear' || (j?.meme && j.meme_conf >= 0.75);
     const decision = !blocked && outcome?.ok ? outcome.decision : '';
+    if (decision === 'shell_rejection') WW.frights.tear();
     if (!blocked && outcome?.ok) {
       WW.api.applyOutcome(outcome, lastText);
       if (decision === 'betrayal_27_muted') {

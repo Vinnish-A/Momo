@@ -71,7 +71,7 @@
   };
   live.curtainReturn = () => {
     if (!WW.store.get('saw412Palm') || WW.store.get('returned412Palm')) return;
-    if (WW.director.st.stage !== 4 || document.hidden || WW.director.modalOpen) return;
+    if (WW.director.st.stage !== 4 || WW.director.herAway || document.hidden || WW.director.modalOpen) return;
     WW.store.set('returned412Palm', true);
     live.curtain(P, 1);
     const mark = P.querySelector('.curtain-palm');

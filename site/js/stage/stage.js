@@ -5832,6 +5832,7 @@ vec3 wwBangs(vec3 p) {
     get peekState() { return { on: pka.on, auto: pka.auto, p: pka.p, after: pka.after, side: pka.side || null, src: pka.src }; },
     // lookAtPage(x, y, {head, hold}): eyes to a point on the page (client px, inside the player or not: the chat
     // input, a hovered button, the corner the mini window is in), extrapolated past the frame. head: 0..1 head turn.
+    pagePoint,
     lookAtPage(x, y, lopt = {}) {
       if (x == null) { perf.gaze(null); return Promise.resolve({ name: 'look_page', done: true }); }
       const pt = pagePoint(x, y); if (!pt) return Promise.resolve({ name: 'look_page', done: false });

@@ -1165,7 +1165,7 @@
 
   // ---------- Act 2 Beat 1 & Beat 3: Neck Snap While Writing + 27 Live Desync Snapshot ----------
   async function neckSnapBeat() {
-    if (st.said.neckSnap) return;
+    if (st.said.neckSnap || stage()?.has('visitor_stair_turn')) return;
     st.said.neckSnap = true; save();
     const S = stage(), C = chat();
     await Promise.race([S?.play?.('neck_snap_hand_keeps_writing', { now: true, force: true }) || sleep(2200), sleep(2500)]);
@@ -1423,6 +1423,7 @@
   // 送她走要 27 讲过那一次；那一拍没演成（27 被禁言了、已经到第四段），第三段起照样能送
   const sendRuleOk = D.sendRuleOk = () => !!st.said.rule27 || st.stage >= 4 || chat().silent.has('27');
   function lightningChair() {
+    if (['shadow','empty_eye'].includes(WW.story?.current?.active?.[1])) return;
     if (st.said.lchair) return; st.said.lchair = true; save();
     const S = stage();
     // 不是「她不见了」，是「她在不该在的地方」：第一下闪电椅子空着，墙角站着一个她的形状；
@@ -1590,6 +1591,7 @@
   // 第二个鼠标指针从直播画面里出来，停在会员名单里你的名字上，然后消失
   // 笔仙收尾：她越过镜头看你肩膀后面，9 秒。不响的大点（回路式）：同一帧硬切到真正的全静，最后三秒是真人眼睛
   async function lookPastBeat() {
+    if (WW.story?.current?.active?.[1] === 'closer') return; // 切屏变化统一在 atmos 落画
     if (st.said.lookPast) return; st.said.lookPast = true; save();
     const S = stage(), A = audio();
     bumpViewers(14);
@@ -3549,7 +3551,9 @@
     await sleep(rand(2400, 3400));
     if (WW.climax?.running || st.ended) return;
     // 同一帧：系统那行、笔停、房间的底噪往下一沉（不是刺耳声）
+    await WW.frights.beforeKick();
     C.system(`${name} 已被移出直播间`);
+    await WW.frights.kicked();
     D.headCount = Math.max(3, (D.headCount || 5) - 1); setViewers(D.headCount);
     try { S?.typing?.(false); audio()?.pen?.(false); } catch (e) { /* ignore */ }
     try { A?.muffle?.(true); } catch (e) { /* ignore */ }
