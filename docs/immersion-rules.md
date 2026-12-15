@@ -1,6 +1,6 @@
 # Immersion rules: everything the user has flagged as breaking immersion
 
-Read this before writing any copy, art or interaction for The Practice Room. Every item here was raised by the user or found in review. Add new findings at the end of the section they belong to, with the date.
+Read this before writing any copy, art or interaction for Momo. Every item here was raised by the user or found in review. Add new findings at the end of the section they belong to, with the date.
 
 ---
 
