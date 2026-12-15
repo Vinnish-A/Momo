@@ -106,7 +106,7 @@
 | 目录和服务 | 使用根目录 `site/`、`server/` 和 `MOMO_*`。Momo 挂载 Mogents 路由，保留状态存储、榜单、管理后台和语音服务。 |
 | P2 舞台 | Motions 的 `PenHolderProp` 管理唯一笔筒。35 个剧情片段、别名和 Ib 定格钩子由 `site/motions/live-room-suite.js` 接入，Momo 只负责调度。 |
 | 剧情和提示词 | Monet 按说话人、幕次生成卡片。工具提示词归 Mogents。已确认剧情沿用，其他判断和对照例句见[审阅清单](dialogue-decisions-review.md)。 |
-| 公屏 | 只有阶段引擎生成本次角色回复。普通聊天、定型梗、@ 常驻共用入口。审核信号和定型梗演出计划随本次 JSON 输出。昵称、背景弹幕、礼物、回调等有各自结构化任务，不再竞争同一条公屏回复。 |
+| 公屏 | 只有阶段引擎生成本次角色回复。普通聊天、定型梗、@ 常驻共用入口。独立语境裁决只判断玩家用意，阶段引擎消费结论并生成回应。昵称、背景弹幕、礼物、回调等有各自结构化任务，不再竞争同一条公屏回复。 |
 | 昵称 | 表单与榜单同用 `review_nickname` 和 `NicknameGatekeeper`。榜单复用表单已审核的结果，独立复查不累计玩家违规。加载历史榜单时只执行同一套本地规则。 |
 | 词表 | `Mogents/mogents/data/profanity.json` 是唯一源。浏览器仍从 `/data/profanity.json` 取，Momo 仅提供这一个文件。安装 Monet 包后可脱离 Momo 目录测试 Mogents。 |
 | 剧情图存档 | Monet 定义快照和恢复语义，Momo 的 `server/story_store.py` 负责写入，按会话隔离并原子替换。 |
@@ -117,7 +117,7 @@
 
 `Monet/monet/catalog/momo/` 保存剧情与人物卡。`mogents.monet_contract.load_monet_bundle()` 从冻结的注册表生成合约，并在进程内缓存。修改卡片后重启服务即可，不需要复制 JSON。工具提示词在 `Mogents/mogents/data/`。
 
-浏览器通过 `site/js/api.js` 使用同一会话。普通公屏消息只提交一次，阶段引擎在同一次生成中返回台词和审核信号，客户端显示 `beat.reply`，按 `stage_outcome` 执行演出。梗候选只给阶段引擎提供语境，命中后可单独安排异象。私聊、提问箱和积分点播走阶段接口。
+浏览器通过 `site/js/api.js` 使用同一会话。普通公屏消息只提交一次。后端先由 SemanticJudge 结合词库、已学片段与搜索证据判断用法，再交当幕卡生成台词。明确冒犯从会话状态取级别并直接回应。客户端还有提前分流和独立计数，接管范围、实测取舍与后续问题见[玩家语言识别](player-language-recognition.md)。私聊、提问箱和积分点播走阶段接口。
 
 | HTTP | 路径 | 用途 |
 |---|---|---|

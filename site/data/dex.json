@@ -122,23 +122,6 @@
    "thumb": "img/dex/t_fig_window.jpg"
   },
   {
-   "id": "juhan",
-   "bit": 9,
-   "type": "image",
-   "group": "live",
-   "src": "img/scene/juhan_seq/C/f05.jpg",
-   "title": "楼梯",
-   "also": [
-    "img/scene/juhan_seq/C/f02.jpg",
-    "img/scene/juhan_seq/C/f03.jpg",
-    "img/scene/juhan_seq/C/f04.jpg",
-    "img/scene/juhan_seq/C/f06.jpg",
-    "img/scene/juhan_seq/C/f07.jpg",
-    "img/scene/juhan_walk_fig.jpg"
-   ],
-   "thumb": "img/dex/t_juhan.jpg"
-  },
-  {
    "id": "crowd_av",
    "bit": 10,
    "type": "image",
@@ -413,24 +396,6 @@
    "src": "img/collage/classphoto.jpg",
    "title": "毕业照",
    "thumb": "img/dex/t_classphoto.jpg"
-  },
-  {
-   "id": "xl_fig",
-   "bit": 34,
-   "type": "image",
-   "group": "vod",
-   "src": "img/scene/xiaolin_cam_figure.jpg",
-   "title": "连麦",
-   "thumb": "img/dex/t_xl_fig.jpg"
-  },
-  {
-   "id": "xl_turn",
-   "bit": 35,
-   "type": "image",
-   "group": "vod",
-   "src": "img/scene/xiaolin_cam_turn.jpg",
-   "title": "连麦 2",
-   "thumb": "img/dex/t_xl_turn.jpg"
   },
   {
    "id": "door",

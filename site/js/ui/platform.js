@@ -362,7 +362,7 @@
   if (recHost) recHost.prepend(recBox);
   let recItems = [], recLevel = 0, collage = null, recData = false, recTouched = false;
   const absUrl = (u) => (!u ? '' : /^(https?:|data:|\/)/.test(u) ? u : _.asset(String(u).replace(/^\.\//, '')));
-  const REC_PH = ['img/room/room_day.jpg', 'img/room/room_night.jpg', 'img/scene/brb.jpg', 'img/thumbs/d0001.jpg', 'img/scene/xiaolin_cam.jpg', 'img/real/realcam.jpg'];
+  const REC_PH = ['img/room/room_day.jpg', 'img/room/room_night.jpg', 'img/scene/brb.jpg', 'img/thumbs/d0001.jpg', 'img/thumbs/d0868.jpg', 'img/real/realcam.jpg'];
   async function loadCollage() {
     if (collage) return collage;
     let list = [];

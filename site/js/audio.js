@@ -1937,60 +1937,6 @@
     return false;
   }
 
-  // ------------------------------------------------------------ 芝士焗饭's 连麦 call (a viewer on the phone, walking back to his dorm)
-  // His voice is a CosyVoice clone of a CC0 male speech sample (CREDITS), processed as a phone call (300-3400 Hz, a light
-  // codec, stairwell reverb, his own steps and breathing under it: real recordings), audio/voice/cheese/<id>.mp3.
-  // callVoice(id, {who:'cheese', gain}) -> Promise of {ok:true, id, dur, ended, stop()} once it is playing, or {ok:false}
-  //   ids: hello (= start) light loop1 loop2 back safe home bye; 'breath' loops (his breathing on the stairs) until stop().
-  // callBed(on): the call's own background (stairwell tone, a distant hum), looped. callQuiet(on): the bed sinks away
-  // (only his breathing left). callPeak({clip, ms}): the swing frame, the call audio slams into clipping for ms (300).
-  // Everything goes through one call bus into her stream's voice bus (she is streaming the call), a little right.
-  const CALL_FILES = { start: 'start', hello: 'start', light: 'light', loop1: 'loop1', loop2: 'loop2', back: 'back', safe: 'safe', home: 'home', bye: 'bye', breath: 'breath', bed: 'bed' };
-  const CALL = { inp: null, clean: null, drive: null, bedG: null, bedSrc: null, bufs: {}, live: new Set(), peakT: null };
-  function callBus() {
-    if (CALL.inp) return CALL.inp;
-    const inp = gainNode(1), clean = gainNode(1), drive = gainNode(0), post = gainNode(1);
-    const sh = ctx.createWaveShaper(), n = 2048, cv = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; cv[i] = Math.max(-0.42, Math.min(0.42, Math.tanh(x * 2.2) * 0.6)); }
-    sh.curve = cv; sh.oversample = 'none';
-    const clipOut = gainNode(db(3));
-    inp.connect(clean); clean.connect(post); inp.connect(drive); drive.connect(sh); sh.connect(clipOut); clipOut.connect(post);
-    let tail = post;
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = 0.1; post.connect(p); tail = p; }
-    tail.connect(graph.voice);
-    Object.assign(CALL, { inp, clean, drive, post });
-    return inp;
-  }
-  function callVoice(id) {
-    return Promise.resolve({ ok: false, id, why: 'disabled', ended: Promise.resolve(false), stop() {} });
-  }
-  function callBed() { return false; }
-  function callQuiet(on) {
-    CALL.quiet = !!on;
-    if (started && CALL.bedG) setP(CALL.bedG.gain, on ? 0 : 1, on ? 1.5 : 0.6);
-    return CALL.quiet;
-  }
-  function callPeak(o = {}) {
-    if (!started) return false;
-    callBus();
-    const ms = clamp(+o.ms || 300, 60, 1200), t = ctx.currentTime + 0.003, clip = o.clip !== false;
-    const c = CALL.clean.gain, d = CALL.drive.gain;
-    try {
-      c.cancelScheduledValues(t); d.cancelScheduledValues(t);
-      c.setValueAtTime(clip ? 0 : db(8), t); d.setValueAtTime(clip ? db(18) : 0, t);
-      c.setValueAtTime(1, t + ms / 1000); d.setValueAtTime(0, t + ms / 1000);
-    } catch (e) { /* ignore */ }
-    // the phone's mic overloading: a burst of band-limited noise slammed into the clipper with whatever is on the line
-    if (clip) {
-      const nz = ctx.createBufferSource(); nz.buffer = noiseBuffer();
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6;
-      const ng = gainNode(db(-16)); nz.connect(bp); bp.connect(ng); ng.connect(CALL.drive);
-      nz.start(t, Math.random() * 2, ms / 1000); nz.onended = () => { try { ng.disconnect(); bp.disconnect(); } catch (e) { /* ignore */ } };
-    }
-    emit('audio:callPeak', { ms, clip });
-    return true;
-  }
-
   // ------------------------------------------------------------ chicken tail, knock, chime, the 在吗 flood, glitches
   // screamTail({behind, dist, side, gain, delay}): the rest of the chicken beat's burst scream (the part the phone drop cut
   // off), very quiet, from behind you in YOUR room: about 2 m back, at standing height, with your room around it. ~1 s.
@@ -3425,10 +3371,6 @@
     rageMix: safe(rageMix, 'rageMix'),
     oddity: safe(oddity, 'oddity'),
     wrong: safe(wrongDo, 'wrong'),
-    callVoice: safe(callVoice, 'callVoice'),
-    callBed: safe(callBed, 'callBed'),
-    callQuiet: safe(callQuiet, 'callQuiet'),
-    callPeak: safe(callPeak, 'callPeak'),
     _clockSteps: () => clockSteps(ctx.currentTime + 0.05),
     _tap() { const d = ctx.createMediaStreamDestination(); graph.master.connect(d); return d.stream; },
     scream: safe(scream, 'scream'),

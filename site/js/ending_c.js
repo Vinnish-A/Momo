@@ -224,11 +224,7 @@
     return B.size > 0 && n / B.size >= 0.85;
   }
   E.keeps = (u) => { const e = S0(); return !!(e.armed && e.helper === u && !e.withdrawn && !st().ended); };
-  E.stay = (u) => {
-    // 答应了帮你的人不下线（他说过「我跟着你」）。芝士焗饭走完楼道回到宿舍：只说一句到了
-    bus()?.emit('regs:stay', { name: u });
-    if (u === '芝士焗饭') setTimeout(() => { const C = chat(); if (C && !C.silent?.has(u)) C.viewerSays(u, '到了', { now: true }); }, rand(1800, 2600));
-  };
+  E.stay = (u) => bus().emit('regs:stay', { name: u });
   E.onSaid = (text, rec) => {
     const e = S0(), s = st(), d = D();
     if (!e.armed || e.withdrawn || !e.words || E.running || s.ended || s.s5 || WW.climax?.running) return false;

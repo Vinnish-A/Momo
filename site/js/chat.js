@@ -429,7 +429,8 @@
     const b = bus(); if (!b?.on || trackScene.on) return; trackScene.on = true;
     const add = (k) => { if (!k) return; SCN.ev = SCN.ev.filter((x) => x.k !== k); SCN.ev.push({ k, at: now() }); if (SCN.ev.length > 10) SCN.ev.shift(); };
     const act = (k, n) => { const a = SCN.acts.get(k) || { n: 0, at: 0 }; a.n = n || a.n + 1; a.at = now(); SCN.acts.set(k, a); };
-    b.on('story:beat', (p) => { if (p?.on && p.key) add(p.key); if (p?.key && p.key in SCRIPT_TAIL) SCR.set(p.key, p.on ? Infinity : now() + SCRIPT_TAIL[p.key]); });
+    b.on('story:beat', (p) => { if (p?.on && p.key) add(p.key === '芝士焗饭:last' ? '芝士焗饭:leave' : p.key); if (p?.key && p.key in SCRIPT_TAIL) SCR.set(p.key, p.on ? Infinity : now() + SCRIPT_TAIL[p.key]); });
+    b.on('story:cheeseHelp', () => add('芝士焗饭:last'));
     b.on('story:peak', (p) => { if (p?.on) { SCN.peakAt = now(); if (p.key) add(p.key); } SCR.set('peak:' + (p?.key || ''), p?.on ? Infinity : now() + 6000); });
     b.on('story:stare', () => add('stare'));
     b.on('voice:named', () => add('named'));
@@ -1296,14 +1297,13 @@
     return GAME_FACTS.map((x) => `${x.f}（${ago(t - x.at)}）`);
   }
   // 芝士焗饭的外卖、小满的进度：代码说到哪一步，模型就只能写到哪一步
-  const ARC = { cheese: 0, cheeseAt: now(), xm: 1, xmAt: now() - 6 * 60000, xmPool: 0, xmPoolAt: now(), xmGap: 60000 };
-  const CHEESE = ['外卖还没到，在等；在写实验报告，写不动', '外卖到楼下了，他下楼去拿，在连麦里', '外卖到楼下了，他下楼去拿，在连麦里'];   // 今晚他吃不上外卖（docs/motives.md §4）
+  const ARC = { xm: 1, xmAt: now() - 6 * 60000, xmPool: 0, xmPoolAt: now(), xmGap: 60000 };
   const XM = ['在做第3套，快做完了', '第3套刚做完，在歇会儿', '在做第4套，刚开始', '第4套做完了，在对答案，今天不写新的了'];
   function arcs() {
     const d = WW.director; if (!d) return;
     const t = now();
     if (ARC.xm === 1 && t - ARC.xmAt > 4 * 60000) { ARC.xm = 2; ARC.xmAt = t; }
-    d.cheeseNow = CHEESE[ARC.cheese]; d.xiaomanNow = XM[ARC.xm];
+    d.xiaomanNow = XM[ARC.xm];
   }
   // 27 隔很久才发一个句号，夜航也不会连着嗯
   const GAP = { '27': 150000, '夜航': 40000, '小满': 30000, '芝士焗饭': 12000 };
@@ -1326,13 +1326,9 @@
   function arcOk(name, tx) {
     tx = String(tx || '');
     if (name === '芝士焗饭') {
+      // 芝士借拿外卖离场的那句由第三幕导演发。聊天不提前报告外卖到了。
+      if (/吃完|吃饱|在吃|好吃|开吃|吃上了|外卖.{0,4}(到了|来了|到楼下)|取外卖|拿外卖|下楼拿/.test(tx)) return false;
       if (/就剩.{0,4}(结论|最后)|报告(快)?(写完|交)了|报告写完/.test(tx)) return false;
-      // 今晚的外卖线：一直在等，第四段才「到楼下了」→ 下楼 → 连麦（只有导演推进）；他今晚吃不上
-      if (/吃完|吃饱|在吃|好吃|开吃|吃上了/.test(tx)) return false;
-      if (/外卖.{0,4}(到了|来了|到楼下|到楼下了)|取外卖|拿外卖|下楼拿/.test(tx)) {
-        if (ARC.cheese >= 1 || (WW.director?.st?.stage || 0) < 4) return false;
-        ARC.cheese = 1; ARC.cheeseAt = now();
-      }
     }
     if (name === '小满') {
       const m = tx.match(/第\s*(\d)\s*套/);

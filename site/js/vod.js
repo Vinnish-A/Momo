@@ -79,7 +79,7 @@
     { name: '原主播', day: 0, vodId: 'd0001', deceased: true, isOldHost: true, legacyHost: true, avatar: 'emptydoor', level: 0, hours: 24744, note: '初代房主 · 第 0 天' },
     { name: '橘子汽水', day: 412, vodId: 'd0412', deceased: true, avatar: 'cocoa', level: 16, hours: 14856, note: '第 412 天后静默挂机' },
     { name: '阿柚', day: 655, vodId: 'd0655', deceased: true, avatar: 'umbrella', level: 19, hours: 9024, note: '第 655 天后静默挂机' },
-    { name: '小林', day: 868, vodId: 'd0868', deceased: true, avatar: 'lamp', level: 22, hours: 3912, note: '第 868 天连麦中断' },
+    { name: '小林', day: 868, vodId: 'd0868', deceased: true, avatar: 'lamp', level: 22, hours: 3912, note: '第 868 天后失联' },
   ];
   // Build 9-entry Intimacy Board (ranks 1..9) mixing 5 live regulars + 4 deceased accounts at their exact seeded ranks
   const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411, 286];
@@ -495,9 +495,9 @@
   const lightAt = (ms) => { const h = new Date(ms).getHours(); return h >= 7 && h < 17 ? 'day' : 'night'; };
   const dayTitle = (n) => '陪你自习 · 第' + n + '天';
 
-  const probed = {}, probedOk = new Set(), probedIm = {};
+  const probed = {}, probedIm = {};
   function probe(url) {
-    if (!probed[url]) probed[url] = new Promise((res) => { const im = new Image(); im.decoding = 'async'; probedIm[url] = im; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { probedOk.add(url); res(true); }); im.onerror = () => res(false); im.src = url; });
+    if (!probed[url]) probed[url] = new Promise((res) => { const im = new Image(); im.decoding = 'async'; probedIm[url] = im; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { res(true); }); im.onerror = () => res(false); im.src = url; });
     return probed[url];
   }
 
@@ -757,14 +757,13 @@
     }
     return ev.sort((a, b) => a.t - b.t);
   }
-  const STATE_ACTS = new Set(['tile', 'count', 'cover']);
+  const STATE_ACTS = new Set(['count', 'cover']);
   function tracksOf(vod) {
-    const tr = { tile: [], count: [], cover: [] };
+    const tr = { count: [], cover: [] };
     if (vod.viewers != null) tr.count.push({ t: -1, v: vod.viewers });
     for (const m of vod.moments || []) {
       for (const a of m.acts || []) {
-        if (a.do === 'tile') tr.tile.push({ t: m.at + a.dt, v: a.v, img: a.img, label: a.label });
-        else if (a.do === 'count') tr.count.push({ t: m.at + a.dt, v: a.n });
+        if (a.do === 'count') tr.count.push({ t: m.at + a.dt, v: a.n });
         else if (a.do === 'cover') tr.cover.push({ t: m.at + a.dt, v: a.v, img: a.img, label: a.label });
       }
     }
@@ -773,10 +772,9 @@
   }
   function stateAt(cur, t) {
     const at = (arr) => { let x = null; for (const e of arr) { if (e.t <= t) x = e; else break; } return x; };
-    return { tile: at(cur.tracks.tile), count: at(cur.tracks.count), cover: at(cur.tracks.cover) };
+    return { count: at(cur.tracks.count), cover: at(cur.tracks.cover) };
   }
 
-  // ---------- 已故老观众回放私聊触发（d0412 橘子汽水 / d0655 阿柚 / d0868 小林） ----------
   async function open(id) {
     let vod = find(id);
     if (!vod) return;
@@ -789,7 +787,7 @@
     if (!S.sameName && S.firstMsg && S.name && vod.allowSameName !== false && /^d\d{4}$/.test(vod.id) && vod.id !== 'd0001' && !vod.generated && !vod.synthetic) {
       cur.sameAt = 12 + (hashStr(vod.id + S.name) % 8);
     }
-    for (const k of ['tile', 'cover']) for (const e of cur.tracks[k]) if (e.img) probe(e.img);
+    for (const e of cur.tracks.cover) if (e.img) probe(e.img);
     if (vod.id === 'extra') { S.extraOpened = true; }
     if (!vod.clip && V.D) {
       S.vodPlays = S.vodPlays || {};
@@ -841,7 +839,6 @@
     for (const el of cur.ctlEls || []) el.remove();
     if (cur.rev) reverseOff(cur, false);
     cur.track?.pause(); cur.track = null;
-    unsilence(cur);
     cur.actx?.close?.().catch?.(() => {});
     V.cur = null;
     try { V.stage?.destroy?.(); } catch (e) { /* ignore */ }
@@ -988,21 +985,11 @@
         case 'sound': if (!cur.track) WW.audio?.thatSound?.({ gain: -6 }); break;
         case 'voice': WW.audio?.voice?.(a.url); break;
         case 'mech':
-          unsilence(cur);
           if (WW.voice?.mech) WW.voice.mech(a.text);
           else if (a.text === '我在') WW.audio?.voice?.('./audio/voice/xiaolin_here.mp3');
           break;
       }
     } catch (e) { console.warn('vod act', a.do, e); }
-  }
-
-  function silence(cur) {
-    try { const A = WW.audio; if (!A?.cut || cur.silenced || (A.state && A.state().cut !== 'restore')) return; A.cut('silence'); cur.silenced = true; } catch (e) { /* ignore */ }
-  }
-  function unsilence(cur) {
-    if (!cur || !cur.silenced) return;
-    cur.silenced = false;
-    try { const A = WW.audio; if (A?.state && A.state().cut === 'silence') A.cut('restore'); } catch (e) { /* ignore */ }
   }
 
   function applyState(cur, t) {
@@ -1016,38 +1003,6 @@
     }
     const w = stateAt(cur, t);
     const key = (e) => (e ? e.v + '|' + (e.img || '') + '|' + (e.label || '') : '');
-    if (key(w.tile) !== cur.shown.tile) {
-      cur.shown.tile = key(w.tile);
-      const tile = L.querySelector('.vs-tile');
-      const e = w.tile;
-      if (!e || e.v === 'none') { tile.hidden = true; unsilence(cur); }
-      else {
-        tile.hidden = false;
-        const full = e.v === 'turn';
-        Object.assign(tile.style, full
-          ? { right: '0', bottom: '0', top: '0', width: '100%', height: '100%', aspectRatio: 'auto', borderRadius: '0', outline: 'none' }
-          : { right: '0', bottom: '0', top: '0', width: '50%', height: '100%', aspectRatio: 'auto', borderRadius: '0', outline: '1px solid rgba(255,255,255,.12)' });
-        const tear = () => { try { WW.audio?.glitch?.('tear', 420); } catch (er) { /* ignore */ } };
-        if (full && (!e.img || probedOk.has(e.img))) tear();
-        const off = e.v === 'off';
-        if (off && t - e.t < 1.5) silence(cur); else if (!off) unsilence(cur);
-        tile.classList.toggle('is-off', off);
-        const name = tile.querySelector('.vs-tname'), msg = tile.querySelector('.vs-toff'), pic = tile.querySelector('.vs-tpic');
-        name.hidden = off; msg.hidden = !off;
-        if (off) { msg.textContent = e.label || ''; pic.style.backgroundImage = 'none'; }
-        else {
-          name.textContent = e.label || '';
-          const fall = e.v === 'figure' || e.v === 'turn'
-            ? 'radial-gradient(28% 44% at 76% 38%, rgba(0,0,0,.85), transparent 70%), radial-gradient(60% 70% at 45% 70%, #4a5a78, #10131b 75%)'
-            : 'radial-gradient(60% 70% at 45% 70%, #4a5a78, #10131b 75%)';
-          if (e.img && probedOk.has(e.img)) pic.style.backgroundImage = `url("${e.img}")`;
-          else {
-            pic.style.backgroundImage = fall;
-            if (e.img) probe(e.img).then((ok) => { if (ok && cur.shown.tile === key(e)) requestAnimationFrame(() => { if (cur.shown.tile !== key(e)) return; pic.style.backgroundImage = `url("${e.img}")`; if (full) tear(); }); else if (full && cur.shown.tile === key(e)) tear(); });
-          }
-        }
-      }
-    }
     const n = w.count ? w.count.v : null;
     if (n !== cur.shown.count) {
       cur.shown.count = n;
@@ -1195,27 +1150,12 @@
       Object.assign(clabel.style, { position: 'absolute', left: '2.2cqw', top: '2cqw', color: 'rgba(240,240,236,.9)', font: '500 max(10px, 1.5cqw)/1 ui-monospace, Menlo, Consolas, monospace', letterSpacing: '.04em', textShadow: '0 1px 2px rgba(0,0,0,.7)' });
       cover.append(grain, clabel);
       cover.hidden = true;
-      const tile = doc.createElement('div');
-      tile.className = 'vs-tile';
-      Object.assign(tile.style, { position: 'absolute', right: '2cqw', bottom: '2cqw', width: '24%', aspectRatio: '4 / 3', borderRadius: '.7cqw', overflow: 'hidden', background: '#000', boxShadow: '0 .4cqw 1.6cqw rgba(0,0,0,.45)', outline: '1px solid rgba(255,255,255,.22)' });
-      const pic = doc.createElement('div');
-      pic.className = 'vs-tpic';
-      Object.assign(pic.style, { position: 'absolute', inset: '0', background: '#10131b center / cover no-repeat' });
-      const tname = doc.createElement('div');
-      tname.className = 'vs-tname';
-      Object.assign(tname.style, { position: 'absolute', left: '.7cqw', bottom: '.6cqw', padding: '.25cqw .6cqw', borderRadius: '.4cqw', background: 'rgba(0,0,0,.5)', color: '#eef0f2', fontSize: 'max(9px, 1.1cqw)', lineHeight: '1.2' });
-      const toff = doc.createElement('div');
-      toff.className = 'vs-toff';
-      Object.assign(toff.style, { position: 'absolute', inset: '0', display: 'grid', placeItems: 'center', color: '#c9ccd2', font: '500 max(10px, 1.25cqw)/1 var(--mono, ui-monospace, monospace)', letterSpacing: '.04em' });
-      toff.hidden = true;
-      tile.append(pic, tname, toff);
-      tile.hidden = true;
       const count = doc.createElement('span');
       count.className = 'ov-chip ov-count vs-count';
       Object.assign(count.style, { position: 'absolute', top: '2cqw', right: '2cqw', fontSize: 'max(9px, 1.15cqw)', lineHeight: '1' });
       count.innerHTML = (_?.icon ? _.icon('user') : '') + '<b></b>';
       count.hidden = true;
-      L.append(cover, tile, count);
+      L.append(cover, count);
 
       // 第 0 天专属 360p 原始试播采集 HUD（试播 · 无背景音乐 · 动态 0F:RR 时长 · 21:44 黄圆珠笔特写 · 仅「在吗」在线）
       if (isDay0) {

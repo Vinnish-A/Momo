@@ -134,11 +134,12 @@
     };
   };
   D.xiaomanNow = '在做第3套，快做完了';
-  D.cheeseNow = '外卖还没到';
+  D.cheeseNow = '外卖还没到，在写实验报告';
 
   // ---------- 开场 ----------
   async function start() {
     load();
+    if (st.cheeseAlive) D.cheeseNow = '门外的敲门声停了';
     st.visits++;
     const revisit = st.visits > 1;
     const day = WW.clock.dayNumber();
@@ -146,8 +147,6 @@
     // 回访：「你进入了直播间」比页面加载完还早
     if (revisit && st.name && !st.ended) enterLine(`${st.name} 进入了直播间`);
     await loadData();
-    // 芝士焗饭的外卖（motives §4）：S1–S3 一直「还没到」，S4 才「到楼下了」，中间吃不上。chat.js 的剧情状态从 0 开始
-    try { const ar = chat().arcs; if (ar && !st.said['芝士焗饭:last']) { ar.cheese = 0; ar.cheeseAt = now(); } } catch (e) { /* ignore */ }
     if (st.name) ui().chat?.setSelf?.({ name: st.name, avatar: st.avatar });
     if (st.name && revisit) setTimeout(() => WW.climax?.prepareVoice?.(st.name, st.reading), 4000);
 
@@ -470,7 +469,7 @@
         { ms: 3000, fn: () => enter(4) },
       ]);
     },
-    // 第四段 大家不要告诉他：签到（假警报）、同桌模式、丢手绢、芝士焗饭边走边连麦、人群涌进来（越来越吵）、桌下的脸、
+    // 第四段 大家不要告诉他：签到（假警报）、同桌模式、丢手绢、人群涌进来（越来越吵）、桌下的脸、
     // 小满/夜航走、她去倒水（灯灭、弱光增强）、人群最吵的时候一下全静 → 电脑念你删掉的那句 → 敲门、身后的脚步（两下连着）→
     // 她从下面爬回画面 → 27 走（最后一个）→ 第一天的回放自己开了 → 高潮
     4(opt) {
@@ -504,7 +503,6 @@
         { ms: 9000, key: 'fingers', fn: () => untilWatching(fingersBeat) },
         { ms: 6000, key: 'bus3', fn: () => untilWatching(() => busStop(3)) },
         { breathe: [13000, 42000] },
-        { ms: 3000, key: '芝士焗饭:last', fn: cheeseLeave },
         { ms: 4000, key: 'crowd', fn: crowdArrive },
         // 人群正吵着，桌子底下的暗处还有一张她的脸（R2，直播里）；之后你的输入框后面也会有东西（你身边）
         { ms: 14000, key: 'inputShape', fn: () => { bumpViewers(120); armInputShape(); } },
@@ -1695,40 +1693,6 @@
     if (!instant && !D.crowdOn) { D.headCount = Math.max(2, (D.headCount || 5) - 1); setViewers(D.headCount); }
     if (REGULARS.every((n) => C.silent.has(n))) D.quietAt = D.quietAt || now();
   }
-  // 芝士焗饭边走边连麦（昆池岩的胸前机位：手机前置摄像头，被屏幕照亮的半张脸，背后是楼道）。
-  // 同一个楼梯拐角出现三次（鬼打墙）；手机晃过去的一下（0.8 秒）他肩膀后面有人，同一帧手机收音爆一下；
-  // 到了宿舍，上铺的帘子缝里有一张脸，他一直没回头。没人确认看见了什么。图没到就只打字走
-  // ---------- 芝士焗饭的连麦（用户：太小、太粗糙、有点搞笑）----------
-  // 真实平台的连麦是左右分屏：他的手机画面占播放器右边 45%，「连麦中 · 芝士焗饭」，角上一个信号格。
-  // 画面是低帧率视频（img/scene/juhan_seq/{A,B,C,D}，约 8 帧，帧间隔抖、偶尔丢一帧，回头那一下马赛克糊开），没有就用原来的几张图。
-  // 他是在通话里说话（Audio callVoice，电话音质，底下有脚步和楼道回声），没有录音才打字。聊天里最多一个人提一句，没人接。
-  // 回头那一帧：通话声爆一下、削顶，信号掉，同一帧卡顿声。回到宿舍那段通话只剩他的呼吸，然后「连麦已断开」（不是「结束」）
-  const JUHAN = './img/scene/juhan_seq/';
-  let juhanIdx = null;
-  async function juhanSeq() {
-    // 没登记的不去请求（404 会在控制台报错）：素材清单 data/lib.json 里提到 juhan_seq 才读它的 manifest
-    if (juhanIdx === null) juhanIdx = fetch('./data/lib.json').then((r) => (r.ok ? r.text() : '')).catch(() => '');
-    if (!(await juhanIdx).includes('juhan_seq')) return null;
-    let m = null;
-    try { m = await fetch(JUHAN + 'manifest.json').then((r) => (r.ok ? r.json() : null)); } catch (e) { m = null; }
-    if (!m) return null;
-    const shots = m.shots || m, out = {};
-    for (const k of ['A', 'B', 'C', 'D']) {
-      const e = shots[k]; if (!e) continue;
-      let fr = Array.isArray(e) ? e : e.frames;
-      if (!Array.isArray(fr) && (e.count || e.n)) { const n = e.count || e.n, s0 = e.start ?? 1, pad = e.pad || 4, ext = e.ext || 'jpg'; fr = Array.from({ length: n }, (_, i) => `${String(s0 + i).padStart(pad, '0')}.${ext}`); }
-      if (!Array.isArray(fr) || !fr.length) continue;
-      const url = (f) => { f = typeof f === 'string' ? f : f.src || f.file || ''; return /^(\.|\/|https?:)/.test(f) ? f : f.includes('/') ? JUHAN + f : `${JUHAN}${k}/${f}`; };
-      const swi = e.swingIndex ?? e.swing_index, sw = swi != null ? +swi : (e.swing ?? e.swingFrame ?? e.swing_frame) != null ? +(e.swing ?? e.swingFrame ?? e.swing_frame) - 1 : null;
-      out[k] = { frames: fr.map(url), fps: +(e.fps || m.fps || 8) || 8, swing: sw == null ? null : Math.max(0, sw) };
-    }
-    return Object.keys(out).length ? out : null;
-  }
-  const SIG = '<svg viewBox="0 0 20 14" width="1.6em" height="1.1em" aria-hidden="true">' + [0, 1, 2, 3].map((i) => `<rect x="${i * 5}" y="${10 - i * 3}" width="3.4" height="${4 + i * 3}" rx=".6"/>`).join('') + '</svg>';
-  // 他在通话里说话；没有录音（或 Audio 还没做）就打字
-  // 连麦里他的声音（Audio：callVoice → Promise {ok, id, dur, ended, stop(ms)}，解码好了约 1 毫秒就开始）。
-  // 3 秒还没开始就当没有：退回聊天里打字（text 为空就不出声），晚到的那一声直接掐掉
-  // 等这一句说完（最多 cap 毫秒）；没有声音就按打字的节奏停一下
   // Act 3 Beat 3（docs/storyline/act-3）：芝士焗饭借拿外卖关播跑路 → 他的号自己在公屏发「拿到了，没事了」→ 他在私聊里撒谎求助。
   // 他不知道门外砸门声就是她在敲桌子，谁都不点破：玩家只能自己听出她左手敲桌和门外砸门同拍。
   // 这时攒的分正好够点一次动作（行动层窗口，额度 1）：动作一开始敲桌就停、门外同帧没声；但她的动作没做完，这一拍不算结束。
@@ -1781,6 +1745,7 @@
     const C = chat(), U = ui(), S = stage(), A = audio(), AL = WW.action, u = '芝士焗饭';
     if (C.silent.has(u) || D._cheeseBeatDone) return;
     D._cheeseBeatDone = true;
+    D.cheeseNow = '说要下楼拿外卖';
     say(u, '太饿了，下去拿个外卖，很快回来');          // 紧张到不再打 w
     await sleep(rand(40000, 60000));            // 他下楼了，直播照常
     const chatWas = C.chatterOn; C.chatterOn = false;
@@ -1820,6 +1785,7 @@
 
     await sleep(2000);
     U.dm?.show?.(u, '刚那句不是我发的', { ms: 7000, reply: true, onReply: onDmReply });
+    bus().emit('story:cheeseHelp');
     S?.setTapTier?.(1);
     S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 52000, tier2At: 16, hold: true }); // hold: queued idle plays wait; rescue actions use now
     U.chat?.setDmGhost?.(u, '说不定真是外卖员，开门看一眼呗');   // 私聊灰字的诱导：采纳就是叫他开门
@@ -1842,6 +1808,7 @@
 
     if (outcome === 'rescued' && !lured) {
       st.cheeseAlive = true;
+      D.cheeseNow = '门外的敲门声停了';
       delete st.said['芝士焗饭:last'];
       WW.runState?.patch?.({ cheeseAlive: true });
       save();
@@ -1868,31 +1835,6 @@
     goneQuiet(u);
     dolls(4);
     A?.music?.distort?.('stutter', { len: 0.62, n: 5 });
-  }
-  // 直播画面角上的连麦小窗（竖的手机画面，手持晃动）。set(src)：硬切成另一张；swap(src, ms)：硬切，ms 后切回
-  function callTile({ name, src, title, ms, still } = {}) {
-    const host = document.getElementById('player');
-    if (!host) return { set() {}, swap() {}, close() {}, el: document.createElement('div'), img: new Image() };
-    const box = document.createElement('div');
-    box.className = 'ww-calltile'; box.setAttribute('aria-hidden', 'true');
-    box.style.cssText = 'position:absolute;right:2cqw;bottom:7cqw;width:15cqw;min-width:100px;aspect-ratio:9/16;z-index:6;border-radius:.8cqw;overflow:hidden;background:#050506;box-shadow:0 6px 22px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.14)';
-    const im = new Image(); im.src = src; im.alt = '';
-    im.style.cssText = still ? 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover' : 'position:absolute;inset:-5%;width:110%;height:110%;object-fit:cover;filter:saturate(.8) contrast(1.04)';
-    const cap = document.createElement('div');
-    cap.textContent = title || `连麦中 · ${name || ''}`;
-    cap.style.cssText = 'position:absolute;left:0;right:0;top:0;padding:.5cqw .7cqw;font:500 max(9px,.95cqw)/1.2 system-ui,sans-serif;color:#eef1f4;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,0));letter-spacing:.03em';
-    box.append(im, cap); host.append(box);
-    let shake = null;
-    if (!still) { try { shake = im.animate([{ transform: 'translate(0,0) rotate(0deg)' }, { transform: 'translate(-1.2%,.9%) rotate(-.7deg)' }, { transform: 'translate(.9%,-.5%) rotate(.45deg)' }, { transform: 'translate(-.4%,1.2%) rotate(-.25deg)' }, { transform: 'translate(0,0) rotate(0deg)' }], { duration: 1700, iterations: Infinity, easing: 'ease-in-out' }); } catch (e) { /* ignore */ } }
-    let cur = src;
-    const api = {
-      set(s2) { cur = s2; im.src = s2; },
-      swap(s2, hold = 800) { im.src = s2; setTimeout(() => { if (box.isConnected) im.src = cur; }, hold); },
-      close() { try { shake?.cancel(); } catch (e) { /* ignore */ } box.remove(); },
-      el: box, img: im,
-    };
-    if (ms) setTimeout(() => api.close(), ms);
-    return api;
   }
   // 第1000天纪念图（侧栏置顶）：玩偶的眼睛一只只被铅笔点上（A17 v0–v6）。只在你没看着那张图的时候换；
   // 鬼影闪一下的那一帧是「下一只」
@@ -2373,19 +2315,27 @@
     ui().vods?.update?.('d0001', { badge: undefined });
     const host = document.getElementById('player'); if (!host) return;
     const src = (await probeImg('./img/thumbs/d0001.jpg')) || chairSrc();
-    const t = callTile({ name: '', src, still: true, title: D.data.beats?.day1?.title || '第0001天 · 回放' });
-    t.el.style.aspectRatio = '16/9'; t.el.style.width = '24cqw'; t.el.style.right = 'auto'; t.el.style.left = '2cqw';
-    t.img.style.filter = 'brightness(.8)';
+    const preview = document.createElement('div');
+    preview.style.cssText = 'position:absolute;left:2cqw;bottom:7cqw;width:24cqw;aspect-ratio:16/9;z-index:6;border-radius:.8cqw;overflow:hidden;background:#050506;box-shadow:0 6px 22px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.14)';
+    const image = new Image();
+    image.src = src;
+    image.alt = '';
+    image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.8)';
+    const title = document.createElement('div');
+    title.textContent = D.data.beats.day1.title;
+    title.style.cssText = 'position:absolute;left:0;right:0;top:0;padding:.5cqw .7cqw;font:500 max(9px,.95cqw)/1.2 system-ui,sans-serif;color:#eef1f4;background:linear-gradient(rgba(0,0,0,.55),transparent)';
+    preview.append(image, title);
+    host.append(preview);
     const ph = document.createElement('div');
     ph.textContent = D.data.beats?.day1?.phone || '在吗';
     ph.style.cssText = 'position:absolute;left:66%;top:70%;padding:.3cqw .6cqw;border-radius:.4cqw;background:rgba(210,230,255,.0);color:rgba(230,240,255,0);font:600 max(9px,1.1cqw)/1.2 system-ui,sans-serif;box-shadow:0 0 0 rgba(180,210,255,0);transition:all .25s';
-    t.el.append(ph);
+    preview.append(ph);
     await sleep(1800);
     // 手机亮了：同一帧一声很轻的消息提示
     ph.style.background = 'rgba(210,230,255,.92)'; ph.style.color = '#1d2430'; ph.style.boxShadow = '0 0 14px rgba(180,210,255,.75)';
     audio()?.sfx?.('ping', { gain: -10 }); WW.meta?.buzz?.(40);
     await sleep(3400);
-    t.close();
+    preview.remove();
   }
   // 桌子底下的暗处，还有一张她的脸（她本人还坐在桌前写题），一闪；同一帧整个声音床掉到零、一下闷响
   async function underDeskBeat() {

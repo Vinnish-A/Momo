@@ -309,7 +309,7 @@
       { title: '考研倒计时 和我一起刷完这一章', thumb: 'img/room/room_day.jpg', plays: 12409, by: '上岸小分队', dur: '2:41:07' },
       { title: '雨天自习 雨声加翻书声 不说话版', thumb: 'img/room/room_night.jpg', plays: 8632, by: '听雨', dur: '5:00:00' },
       { title: '番茄钟陪学25分钟一轮 一起专注', thumb: 'img/scene/brb.jpg', plays: 20513, by: '番茄钟', dur: '1:30:00' },
-      { title: '【学习vlog】宿舍熄灯以后', thumb: 'img/scene/xiaolin_cam.jpg', plays: 4410, by: '小林在自习', dur: '18:42' },
+      { title: '【学习vlog】宿舍熄灯以后', thumb: 'img/thumbs/d0868.jpg', plays: 4410, by: '小林在自习', dur: '18:42' },
       { title: '期末周 通宵自习室实录', thumb: 'img/real/realcam.jpg', plays: 15022, by: '夜猫子', dur: '6:12:33' },
     ],
     recsX: [

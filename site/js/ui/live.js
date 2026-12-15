@@ -1043,7 +1043,7 @@
     foundList = list;
     return list;
   }
-  const FOUND_PH = () => ['img/room/room_day.jpg', 'img/room/room_night.jpg', 'img/scene/brb.jpg', 'img/thumbs/d0001.jpg', 'img/scene/xiaolin_cam.jpg', 'img/real/realcam.jpg'].map((f) => _.asset(f)).concat([null]);
+  const FOUND_PH = () => ['img/room/room_day.jpg', 'img/room/room_night.jpg', 'img/scene/brb.jpg', 'img/thumbs/d0001.jpg', 'img/real/realcam.jpg'].map((f) => _.asset(f)).concat([null]);
   (root.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => loadFound());
   let foundChair = null;
   const chairSrc = () => _.asset(new Date().getHours() >= 7 && new Date().getHours() < 18 ? 'img/scene/realcam_empty_day.jpg' : 'img/scene/realcam_empty.jpg');

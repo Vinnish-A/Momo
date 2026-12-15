@@ -1,5 +1,5 @@
 {
-  "_about": "回放数据（内容 B）。replay 是开头 60 秒的弹幕回放；pool 是 60 秒以后随机慢慢出的闲聊，按说话人分。夜航和 27 的池子故意只有嗯和句号（设定集 §3）。第 1 天的 pool 故意是空的。start 是这一段录像开始的钟点（直播一直开着，回放是按天切出来的一段），和 chat/scrollback.json 里同一天的时间对得上。later 是 60 秒以后按时间出的弹幕（顺序有意义的进度）。moments 是这一场能翻到的地方：at 是关键那一刻（秒），heat 是高能进度条的峰，hook 是进度条悬停时的提示，lines 的 dt 是相对 at 的秒数，acts 是回放舞台的动作，after 是这一刻以后她换成的口气（era + 她的闲聊池）。clips 是聊天里能点开的切片。 第1天椅子是空的（empty）。viewers 是这一场开头的在线人数（868 从 6 变 7）。moments.acts 里 tile 是小林的连麦小窗，count 是在线人数，lookPast 是她看镜头后面。 切片和回放下面的评论里有路人（游客、用户_xxxx 这类匿名号），他们只在评论里出现；deleted 是被删掉的那条。",
+  "_about": "回放数据（内容 B）。replay 是开头 60 秒的弹幕回放；pool 是 60 秒以后随机慢慢出的闲聊，按说话人分。夜航和 27 的池子故意只有嗯和句号（设定集 §3）。第 1 天的 pool 故意是空的。start 是这一段录像开始的钟点（直播一直开着，回放是按天切出来的一段），和 chat/scrollback.json 里同一天的时间对得上。later 是 60 秒以后按时间出的弹幕（顺序有意义的进度）。moments 是这一场能翻到的地方：at 是关键那一刻（秒），heat 是高能进度条的峰，hook 是进度条悬停时的提示，lines 的 dt 是相对 at 的秒数，acts 是回放舞台的动作，after 是这一刻以后她换成的口气（era + 她的闲聊池）。clips 是聊天里能点开的切片。 第1天椅子是空的（empty）。viewers 是这一场开头的在线人数（868 从 6 变 7）。moments.acts 里 count 是在线人数，lookPast 是她看镜头后面。 切片和回放下面的评论里有路人（游客、用户_xxxx 这类匿名号），他们只在评论里出现；deleted 是被删掉的那条。",
   "vods": [
     {
       "id": "d1030",
@@ -1770,26 +1770,6 @@
               "text": "谁在我后面"
             },
             {
-              "dt": 8.5,
-              "user": "山竹",
-              "text": "小林后面"
-            },
-            {
-              "dt": 9,
-              "user": "十一",
-              "text": "别回头"
-            },
-            {
-              "dt": 10,
-              "user": "山竹",
-              "text": "回头啊"
-            },
-            {
-              "dt": 10.5,
-              "user": "27",
-              "text": "别回头"
-            },
-            {
               "dt": 18.5,
               "user": "山竹",
               "text": "？？？"
@@ -1836,33 +1816,6 @@
               "n": 7
             },
             {
-              "dt": 0,
-              "do": "tile",
-              "v": "cam",
-              "img": "./img/scene/xiaolin_cam.jpg",
-              "label": "小林"
-            },
-            {
-              "dt": 8,
-              "do": "tile",
-              "v": "figure",
-              "img": "./img/scene/xiaolin_cam_figure.jpg",
-              "label": "小林"
-            },
-            {
-              "dt": 13.4,
-              "do": "tile",
-              "v": "turn",
-              "img": "./img/scene/xiaolin_cam_turn.jpg",
-              "label": "小林"
-            },
-            {
-              "dt": 14.4,
-              "do": "tile",
-              "v": "off",
-              "label": "连麦已断开"
-            },
-            {
               "dt": 16,
               "do": "mech",
               "text": "我在"
@@ -1870,11 +1823,6 @@
             {
               "dt": 18,
               "do": "write"
-            },
-            {
-              "dt": 30,
-              "do": "tile",
-              "v": "none"
             }
           ],
           "emitAt": 0,
@@ -3083,16 +3031,6 @@
           "user": "游客5178",
           "text": "p了一张",
           "img": "./img/collage/classphoto.jpg"
-        },
-        {
-          "at": "0:28",
-          "user": "吃瓜第一线",
-          "text": "28秒"
-        },
-        {
-          "at": "0:28",
-          "user": "用户_19d07e",
-          "text": "他回头那下笑死"
         },
         {
           "at": "0:31",
