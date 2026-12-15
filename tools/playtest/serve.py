@@ -1,0 +1,193 @@
+"""Launch the actual Momo app on loopback, with a private clock and test receipts."""
+
+import argparse
+from collections import Counter
+from contextvars import ContextVar
+import logging
+import os
+from pathlib import Path
+import socket
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / name) for name in ("server", "Mogents", "Monet")]
+offset = ContextVar("seconds", default=0)
+stats = ContextVar("stats", default=None)
+
+
+class Clock:
+    @staticmethod
+    def monotonic():
+        return time.monotonic() + offset.get()
+
+    @staticmethod
+    def time():
+        return time.time() + offset.get()
+
+    @staticmethod
+    def time_ns():
+        return time.time_ns() + offset.get() * 10**9
+
+
+class Counts(logging.Handler):
+    def emit(self, record):
+        if stats.get() is not None and str(record.msg).startswith("using fallback"):
+            stats.get()["fallback"] += 1
+
+
+def build(model):
+    from fastapi import FastAPI, HTTPException, Request
+    from app import app
+    from monet import session
+    from mogents import dialogue, monet_contract as contract, stage_routes, turns
+    from scripts.momo import rules
+
+    # Leave asyncio, the HTTP client and real model deadlines on wall time.
+    contract.time = stage_routes.time = session.time = Clock
+    rules.time_ns = Clock.time_ns
+    original = dialogue.ask
+
+    async def ask(system, data, *args, speech=False, **kw):
+        if speech and stats.get() is not None:
+            stats.get()["calls"] += 1
+            if "重写" in data:
+                stats.get()["retry"] += 1
+        if model:
+            return await original(system, data, *args, speech=speech, **kw)
+        if not speech:
+            return {"same": data[0] == data[1]}
+        text = data.get("要表达的意思")
+        if not text:
+            if "试播" in data.get("此刻", ""):
+                text = "还有一场试播"
+            elif data.get("动作决定") == "照做":
+                text = "好，等我一下"
+            elif data.get("动作决定") == "拒绝":
+                text = "这个我不会"
+            else:
+                text = "嗯，我看到了"
+        return dict(line=text, react="none", action=data.get("动作决定", ""), memory="")
+
+    dialogue.ask = ask
+    dialogue.log.addHandler(Counts())
+    harness = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    counters = {}
+
+    @harness.middleware("http")
+    async def clock(request: Request, call_next):
+        sid = request.headers.get("x-playtest-id", "")
+        tok = offset.set(int(request.headers.get("x-playtest-seconds", "0")))
+        st = stats.set(counters.setdefault(sid, Counter()))
+        try:
+            return await call_next(request)
+        finally:
+            stats.reset(st)
+            offset.reset(tok)
+
+    @harness.get("/__playtest")
+    async def hello():
+        return {"playtest": True, "model": model}
+
+    @harness.get("/__playtest/{sid}")
+    async def inspect(sid: str):
+        room = contract.rooms[sid]
+        async with room.lock:
+            s = room.session
+            return dict(
+                scores={
+                    a: s.state.values[s.script.actors[a].score] for a in rules.RESIDENTS
+                },
+                quota=s.state.values["quota"],
+                box=s.state.values["box"],
+                clock=int(Clock.monotonic() - room.since),
+                counts=counters[sid],
+                matches=[
+                    name
+                    for name, proof in s.script.summaries["IV"].proofs.items()
+                    if proof.expect.model_dump() == s.state.summaries.get("IV")
+                ],
+                borrowed=s.script.tables["borrowed"].get(s.state.node),
+                events=[e["type"] for e in s.stage()["events"]],
+                last=[
+                    row["command"]["event"]["type"]
+                    for row in s.records
+                    if row["command"]["op"] == "report"
+                ],
+                waits={
+                    a: rules.wait_seconds(s, a, True)
+                    for a in rules.departures(s, room.called)
+                },
+                exited=room.exited,
+            )
+
+    @harness.post("/__playtest/{sid}/receipt/{event}")
+    async def receipt(sid: str, event: str, body: dict):
+        if event not in {
+            "away_screen",
+            "dark_lost",
+            "dark_done",
+            "box_spent",
+            "box_cooldown",
+        }:
+            raise HTTPException(400)
+        async with stage_routes.locked(sid) as room:
+            if not turns.report(room, event, body["id"]):
+                raise HTTPException(409, "当前不能提交这项回执")
+            if event in {"dark_done", "dark_lost"} and room.session.state.active == (
+                "insert",
+                "dark_room",
+            ):
+                room.apply(dict(op="finish", name="dark_room"))
+            return room.view()
+
+    harness.mount("/", app)
+    return harness
+
+
+def main():
+    import uvicorn
+
+    p = argparse.ArgumentParser()
+    p.add_argument("--port", type=int, default=0)
+    p.add_argument("--model", action="store_true")
+    p.add_argument("--ready", type=Path)
+    args = p.parse_args()
+    if args.port == 8931:
+        p.error("不能使用 8931")
+    with (
+        tempfile.TemporaryDirectory(prefix="momo-play-state-") as state,
+        socket.socket() as sock,
+    ):
+        os.environ.update(
+            MOMO_STATE=state,
+            MOMO_PER_MIN="5000",
+            MOMO_SCRIPT=str(ROOT / "Monet/scripts/momo"),
+        )
+        if not args.model:
+            os.environ["MOMO_SECRETS_PATH"] = str(Path(state) / "unconfigured")
+            for key in ("MOMO_LLM_API_KEY", "MOMO_LLM_BASE_URL"):
+                os.environ.pop(key, None)
+
+            def offline(event, args):
+                if event == "socket.connect":
+                    raise RuntimeError("offline")
+
+            sys.addaudithook(offline)
+        sock.bind(("127.0.0.1", args.port))
+        port = sock.getsockname()[1]
+        os.environ["MOMO_PORT"] = str(port)
+        app = build(args.model)
+        sock.listen()
+        if args.ready:
+            args.ready.write_text(str(port))
+        else:
+            print(f"试玩服务 http://127.0.0.1:{port}", flush=True)
+        uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="error")).run(
+            sockets=[sock]
+        )
+
+
+if __name__ == "__main__":
+    main()
