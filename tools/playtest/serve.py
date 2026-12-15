@@ -71,6 +71,10 @@ def build(model):
         return dict(line=text, react="none", action=data.get("动作决定", ""), memory="")
 
     dialogue.ask = ask
+    if model and os.environ.get("MOMO_AUDIT_TRACE"):
+        from audit_trace import install
+
+        install(dialogue, os.environ["MOMO_AUDIT_TRACE"])
     dialogue.log.addHandler(Counts())
     harness = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     counters = {}
