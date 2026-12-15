@@ -1,3 +1,4 @@
+import { driveCarousel } from '/motions/motions/carousel-dance.js';
 // ============================================================================
 // MOMO PR #20 — `0314` ALWAYS-OPEN LUXURY SAFE ROOM (3D MOMO DANCE CAROUSEL
 // + MULTI-GENRE LONG TRACKS + DARK-DECEPTION ANTI-CAMPING DIRECTOR) &
@@ -340,7 +341,8 @@ export function solveLimbIK(THREE, cfg) {
 }
 
 export function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = false) {
-  return WW.action.frame('314',item.id,()=>danceFrame(THREE,charAdapter,item,localT,resetSprings));
+  return WW.action.frame('314',item.id,()=>
+    driveCarousel(THREE,charAdapter,item,localT,resetSprings,solveLimbIK));
 }
 
 function danceFrame(THREE, charAdapter, item, localT, resetSprings) {
