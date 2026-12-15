@@ -120,7 +120,8 @@ async def board_get(pid: str = ''):
 async def board_forget(req: BoardForget):
     sessionlog.forget(req.pid)                     # 会话记录(sessionlog.py)：清除本站观看记录 = 聊天记录也删掉（同步删完再回）
     regs.forget(req.pid)
-    await stage_routes.forget(req.pid)                 # Mogents 会话与存档点同步清除
+    if req.sid:
+        await stage_routes.forget(req.sid)
     return board.forget(req.pid)
 
 
@@ -142,7 +143,8 @@ async def session_log(request: Request):
 async def forget(req: BoardForget):
     n = sessionlog.forget(req.pid)
     regs.forget(req.pid)
-    await stage_routes.forget(req.pid)
+    if req.sid:
+        await stage_routes.forget(req.sid)
     board.forget(req.pid)
     return {'ok': True, 'files': n}
 

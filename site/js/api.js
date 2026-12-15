@@ -35,7 +35,7 @@
   async function turn(kind, key, data = {}, timeoutMs = 7500) {
     const sid = await session();
     const clock = { hour: new Date().getHours(), light: WW.lightNow() };
-    const body = { ...data, sid, kind, key, clock };
+    const body = { ...data, sid, kind, key, clock, message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
@@ -670,7 +670,15 @@
 
   async function v6Step(payload, opts = {}) {
     const body = stageBody(await session(), payload);
-    const res = await postMogents('v6-step', body, opts.timeoutMs ?? 14000);
+    body.message_id = root.crypto?.randomUUID?.();
+    let res;
+    try {
+      res = await postMogents('v6-step', body, opts.timeoutMs ?? 14000);
+    } catch (error) {
+      console.error('消息未送达', error);
+      WW.ui?.chat?.system?.('消息没发出去，请再试一次');
+      throw error;
+    }
     if (res && res.ok && opts.autoApply !== false) {
       applyOutcome(res, body.text || '');
     }

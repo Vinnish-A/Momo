@@ -71,4 +71,5 @@ class BoardProgress(BaseModel):
 
 
 class BoardForget(BaseModel):
+    sid: str | None = Field(None,pattern=r'^[A-Za-z0-9_-]{8,48}$')
     pid: str = Field(..., pattern=r'^[A-Za-z0-9_-]{16,40}$')

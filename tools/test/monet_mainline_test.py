@@ -17,7 +17,9 @@ sys.path[:0] = [str(ROOT / "Mogents"), str(ROOT / "Monet")]
 def walk(api):
     from mogents.monet_contract import world, script
 
+    vod = script().tables["vod"]
     sid = api.post("/api/session", json={}).json()["sid"]
+    started = time.time()
     base = "/api/mogents/"
     story = "story/" + sid
 
@@ -49,6 +51,9 @@ def walk(api):
             if s["node"] == until:
                 return
             assert s["active"], (until, s)
+            if s["active"][1] == "rooster":
+                while time.time() - started < 181:
+                    time.sleep(181 - (time.time() - started))
             nxt = post(story + "/settle", ticket=s["ticket"], name=s["active"][1])
             show(s["active"][1], nxt)
         raise AssertionError(until)
@@ -85,7 +90,7 @@ def walk(api):
         "小林是哪天走的？",
         "阿柚的回放在哪？",
         "橘子汽水是哪天走的？",
-        "有第0天的试播吗？",
+        "还有没有被藏起来的回放？",
     ):
         say(q, "qbox")
     choose("pause")
@@ -108,10 +113,8 @@ def walk(api):
     for item in qa:
         say(item["a"], "dm:27", forwarded_qbox=item)
     for key in ("868:end", "868:chat"):
-        say(key + " " + script().tables["vod"][key], "dm:27")
-    assert say("小林的口头禅是什么？", "dm:27")["reply"] == [
-        script().tables["vod"]["868:chat"]
-    ]
+        say(key + " " + vod[key], "dm:27")
+    assert say("小林的口头禅是什么？", "dm:27")["reply"] == [vod["868:chat"]]
     assert say("我在公屏发救我，你就断网，好吗？", "dm:27")["mutations"].get("27") in (
         "SOLID",
         "SHAKY",
@@ -136,6 +139,7 @@ def walk(api):
     settle("stairs")
     assert post("verify-door", entered_room=door)["true_room_matched"]
     if stage()["node"] == "ritual":
+        time.sleep(3)
         choose("cross")
         settle("C")
     else:
@@ -151,7 +155,15 @@ if __name__ == "__main__":
             port = sock.getsockname()[1]
         assert port != 8931
         print("port", port, flush=True)
-        os.environ.update(MOMO_PORT=str(port), MOMO_STATE=tmp)
+        import shutil
+
+        snapshot = Path(tmp) / "script"
+        snapshot.mkdir()
+        for path in (ROOT / "Monet/scripts/momo").glob("*.json"):
+            shutil.copyfile(path, snapshot / path.name)
+        os.environ.update(
+            MOMO_PORT=str(port), MOMO_STATE=tmp, MOMO_SCRIPT=str(snapshot)
+        )
         proc = subprocess.Popen([sys.executable, "server/app.py"], cwd=ROOT)
         try:
             with httpx.Client(

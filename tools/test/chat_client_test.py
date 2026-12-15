@@ -34,7 +34,10 @@ def main() -> None:
         elif path == '/api/mogents/v6-step':
             data = request.post_data_json
             calls.append((path, data))
-            if data['channel'] == 'qbox' and data['text'] != '你喜欢喝热可可吗':
+            if data.get('paid'):
+                route.fulfill(json={'ok':True,'reply':['我试试'],'motions_v2_plan':{
+                    'requested_action':{'code':'M04','id':'m04_flower_hands'}}})
+            elif data['channel'] == 'qbox'  and data['text'] != '你喜欢喝热可可吗':
                 route.continue_()
             else:
                 answer = '私聊回复' if data['channel'].startswith('dm:') else '已经凉了，喝不下了'
@@ -110,23 +113,23 @@ def main() -> None:
         expected=next(x['text'] for x in beats['welcome']['examples'] if x.get('intent')=='password')
         assert page.evaluate('WW.qbox.history().at(-1).a') == expected
         count = page.evaluate('WW.qbox.history().length')
+        # Control only the minigame result. Lock, completion and reopen use the real client and server.
+        page.evaluate("""() => {
+            window.savedGame=WW.director.playGame;
+            window.gamesStarted=[];
+            WW.director.playGame=(kind,source)=>new Promise(resolve=>{
+                gamesStarted.push([kind,source]);
+                window.gameResult=resolve;
+            });
+        }""")
         submit('阿柚，第二位是几')
         assert not page.evaluate("WW.ui.vods.isUnlocked('d0655')")
         assert page.evaluate('WW.qbox.history().length') == count
         assert page.evaluate('!WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()')
-        assert page.locator('.dlg-darkroom .qbd-btn').is_disabled()
-        page.keyboard.press('Escape')
-        page.evaluate("WW.ui.qbox.open()")
-        assert not page.locator('.dlg-qbox').count()
+        page.wait_for_function("gamesStarted.length===1")
+        assert page.evaluate("gamesStarted[0][1]")== "password"
         assert not any(path.endswith('/reopen') for path, _ in calls)
-        page.locator('.dlg-darkroom .qbd-slider').evaluate("""slider => {
-            for (let i=0; i<=100; ++i) {
-                slider.value = i;
-                slider.dispatchEvent(new Event('input'));
-                if (!document.querySelector('.dlg-darkroom .qbd-btn').disabled) break;
-            }
-        }""")
-        page.locator('.dlg-darkroom .qbd-btn').click()
+        page.evaluate("gameResult({result:'win'})")
         page.wait_for_function("WW.ui.qbox.isOpen() && !WW.ui.qbox.isLocked()")
         assert calls[-1] == ('/api/mogents/qbox/reopen', {'sid': sid})
         assert page.evaluate('WW.runState.getTaints().qboxSolutionNotAsked')
@@ -136,7 +139,11 @@ def main() -> None:
         submit('第二位是几')
         assert page.evaluate('WW.ui.qbox.isLocked() && !WW.ui.qbox.isOpen()')
         assert not errors, errors
-        page.keyboard.press('Escape')
+        page.wait_for_function("gamesStarted.length===2")
+        page.evaluate("gameResult({result:'quit'})")
+        page.wait_for_function("WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
+        assert sum(path.endswith('/reopen') for path, _ in calls)==1
+        page.evaluate("WW.ui.qbox.close(); WW.director.playGame=savedGame")
         # A public warning is erased, while 27's punctuation and live conversation remain.
         page.evaluate("""() => {
             WW.director.st.stage = 3;
@@ -160,13 +167,19 @@ def main() -> None:
         assert page.evaluate("""WW.ui.dm.threads().find(t => t.name === '27').messages.at(-1).text""") == '私聊回复'
         # Unpaid public requests cannot interrupt tapping. A custom command spends 200.
         page.evaluate("""() => {
+            // main.js is disabled. Supply only the renderer callbacks for the requested plan.
+            window.plans=[];
+            WW.stage ||= {};
+            WW.stage.hasPlan=id=>id==='M04';
+            WW.stage.runPlan=async id=>{ plans.push(id); return {done:true}; };
             WW.ui.points.set(220);
             window.crisis = WW.director.dev.beat('cheeseLeave');
         }""")
         page.wait_for_function("WW.director.cheeseRescueWindow?.active", timeout=6000)
         assert not page.evaluate("WW.director.cheeseRescueWindow.rescue('sip', 'chat')")
-        assert page.evaluate("WW.command.run('/200 喝口水')").get('mode') == 'tapping'
+        assert page.evaluate("WW.command.run('/200 摇花手')").get('mode') == 'tapping'
         page.wait_for_function("WW.director.st.cheeseAlive", timeout=4000)
+        assert page.evaluate('plans')==['M04']
         assert page.evaluate('WW.ui.points.get()') == 20
         assert calls[-1][1]['paid'] and calls[-1][1]['window_tag'] == 'tapping_crisis'
         assert not errors, errors

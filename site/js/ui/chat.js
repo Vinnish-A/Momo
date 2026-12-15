@@ -676,16 +676,16 @@
     return entry;
   }
 
-  function markSignalAgreed(who) {
+  function markSignalAgreed(who, signal) {
     if (dmState.agreedSignal.has(who)) return;
     dmState.agreedSignal.add(who);
-    appendDmMessage(who, { kind: 'signal', text: '已约定公屏信号：救我' });
+    appendDmMessage(who, { kind: 'signal', text: '已约定公屏信号：' + signal });
     if (WW.runState && WW.runState.get) {
       const rs = WW.runState.get();
       const next = Array.from(new Set([].concat(rs.agreedActors || [], [who])));
       WW.runState.patch({ agreedActors: next });
     }
-    emit('dm:signal_agreed', { actor: who, signal: '救我' });
+    emit('dm:signal_agreed', { actor: who, signal });
   }
 
   async function standaloneDmReply(to, userText, dmOpts = {}) {
@@ -725,12 +725,12 @@
     const isSolid = arcVals.some((v) => v.includes('SOLID') || v.includes('WILLING_SACRIFICE'));
 
     if (isSolid || isShaky) {
-      markSignalAgreed(to);
+      markSignalAgreed(to, muts.signal);
       const marginVal = isShaky ? 0.42 : 0.92;
       if (WW.director?.st) {
         if (!Array.isArray(WW.director.st.agreedActors)) WW.director.st.agreedActors = [];
         if (!WW.director.st.agreedActors.includes(to)) WW.director.st.agreedActors.push(to);
-        WW.director.st.agreedSignalWords = Object.assign({}, WW.director.st.agreedSignalWords, { [to]: '救我' });
+        WW.director.st.agreedSignalWords = Object.assign({}, WW.director.st.agreedSignalWords, { [to]: muts.signal });
         WW.director.st.convictionMargin = Object.assign({}, WW.director.st.convictionMargin, { [to]: marginVal });
         WW.director.save?.();
       }

@@ -63,7 +63,7 @@
     off = true;
     const id = WW.store && WW.store.get('pid');
     if (typeof id !== 'string') return;
-    try { fetch('./api/board/forget', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: id }), keepalive: true }).catch(() => {}); } catch (e) { /* ignore */ }
+    try { fetch('./api/board/forget', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: id, sid: WW.api?.getSid?.() || undefined }), keepalive: true }).catch(() => {}); } catch (e) { /* ignore */ }
   };
 
   // ---------------------------------------------------------------- 榜单数据

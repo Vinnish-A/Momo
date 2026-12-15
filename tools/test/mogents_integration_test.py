@@ -184,6 +184,56 @@ def verify_integration():
             ]["node"]
             == "finals"
         )
+        if not live:
+            import httpx
+            import time
+            from unittest.mock import AsyncMock
+            from app import memelearn
+
+            pid = "sample-browser-0001"
+            assert send("turn", kind="npc", alive=["小满"])["lines"]
+            assert send("turn", kind="callback")["line"]
+            assert send("turn", kind="crowd")["lines"]
+            assert send("turn", kind="gift")["beat"]["reply"]
+            assert send("ghost-pen")["candidates"]
+            assert send("session-state", seed=123)["ok"]
+            for route in ["ledger", "session-state"]:
+                assert client.get("/api/mogents/" + route, params=dict(sid=sid)).json()[
+                    "ok"
+                ]
+
+            def call(path, **body):
+                return (
+                    client.post("/api/" + path, json={"sid": sid, "pid": pid, **body})
+                    .raise_for_status()
+                    .json()
+                )
+
+            assert call("regs/tick", alive=["27"])["lines"]
+            assert call("regs/attempt")["verdict"] == "no"
+            assert not call("regs/ended", ending="C")["ok"]
+            assert call("log", ev=[dict(t=int(time.time() * 1000), k="test")])["ok"]
+            assert call("board/progress", ev="stage", stage=1)["ok"]
+            assert client.get("/api/board", params={"pid": pid}).is_success
+            with patch(
+                "httpx.AsyncClient.post",
+                AsyncMock(
+                    return_value=httpx.Response(
+                        200, content=b"sample", headers={"content-type": "audio/mpeg"}
+                    )
+                ),
+            ):
+                assert (
+                    client.post("/api/tts", json=dict(text="你好")).content == b"sample"
+                )
+            assert memelearn.learn("星河饼干")
+            assert client.get("/api/memes/learned").json()["items"]
+            assert call("memes/hit", k="星河饼干")["ok"]
+            assert not call("memes/pending", t="missing")["ok"]
+            assert call("board/forget")["ok"]
+            print(
+                "PASS session, NPC, gift, crowd, callback, ghost, ledger, ending guard, board, memes, log and stub TTS"
+            )
         assert not any(text in row or name in row for row in log_records)
         print(
             "PASS",
