@@ -76,6 +76,7 @@
   // loudness (gain_db 0): momentary max as played, on the sfx.json scale (rain sum about -23.7 LUFS, her voice lines about
   // -11.5 momentary max). Rendered by scratchpad/audio/render.py; sources in CREDITS.md (音效 · 新增).
   const EXTRA = {
+    pen_landing: { kind: 'oneshot', file: 'pen_landing.mp3', gain_db: -6, bus: 'fx' },
     cap: { kind: 'oneshot', bus: 'actions', gain_db: 0, variants: [1, 2, 3].map(i => ({ file: 'cap_' + i + '.mp3' })) },
     swallow: { file: 'swallow.mp3', bus: 'actions', gain_db: -13 },
     rings: { file: 'rings.mp3', bus: 'actions', gain_db: -2 },
@@ -235,7 +236,7 @@
   }
   // what to fetch before the first gesture, in order
   // the hits go first so the first scream / sting / croak lands on its frame (fx audit)
-  const PRELOAD_HITS = ['cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
+  const PRELOAD_HITS = ['pen_landing', 'cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
     'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
     'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap', 'ib_glass_palm_press', 'ib_frame_grip_creak', 'ib_walkout_pan_steps', 'taunt_cold_chuckle_breath', 'dm_tape_snap_erase', 'leak_near_mic_breath', 'lamp_tungsten_sizzle', 'paper_taut_snap_kick'];
@@ -476,7 +477,7 @@
       if (pingAt.some((x) => Math.abs(x - at) < 70)) return null;
       pingAt.push(at);
     }
-    const when = ctx.currentTime + 0.002 + Math.max(0, +opts.delay || 0);
+    const when = opts.when ?? (ctx.currentTime + 0.002 + Math.max(0, +opts.delay || 0));
     let endRes;
     const handle = { ended: new Promise((r) => { endRes = r; }),
       stop() { this._stop = true; try { this.src && this.src.stop(); } catch (e) { /* ignore */ } endRes(false); } };
@@ -506,6 +507,16 @@
         if (opts.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(opts.pan, -1, 1); g.connect(p); tail = p; }
         tail.connect(BUS(opts.bus || r.e.bus));
       }
+      if (opts.corridor) {
+        // 回声也接在同一音量节点前，救援那一帧一起切断。
+        for (let i = 1; i <= 12; i++) {
+          const delay = ctx.createDelay(1);
+          delay.delayTime.value = i * 0.064 + (i % 3) * 0.011;
+          const wall = ctx.createBiquadFilter();
+          wall.frequency.value = 3000 / Math.sqrt(i);
+          src.connect(delay).connect(wall).connect(gainNode(0.32 * Math.pow(0.81, i), g));
+        }
+      }
       if (opts.room) {
         // 直播间里桌面和近墙的两次早期反射，素材仍是同一次按笔实录。
         for (const seconds of [0.021, 0.043]) {
@@ -516,7 +527,16 @@
         }
       }
       src.connect(g);
-      src.onended = () => { endRes(!handle._stop); try { g.disconnect(); tail.disconnect(); } catch (e) { /* ignore */ } };
+      const disconnect = () => { g.disconnect(); tail.disconnect(); };
+      if (opts.corridor) {
+        const stop = handle.stop.bind(handle);
+        handle.stop = () => { disconnect(); stop(); };
+      }
+      src.onended = () => {
+        const finish = () => { disconnect(); endRes(!handle._stop); };
+        if (opts.corridor && !handle._stop) setTimeout(finish, 810);
+        else finish();
+      };
       src.start(Math.max(when, ctx.currentTime));
       handle.src = src;
     });

@@ -681,6 +681,7 @@
         receipt(entry, true);
       }, 1800);
     } else if (entry.kind === 'text') receipt(th.msgs.findLast(m => m.self), true);
+    if (!entry.self && entry.kind === 'text' && entry.text) WW.traces.received(who, entry.text);
     th.msgs.push(entry);
     if (th.msgs.length > 80) th.msgs = th.msgs.slice(-80);
     const viewingThis = activeTab === 'dm' && dmState.current === th.name;
@@ -764,6 +765,11 @@
   }
 
   const dmApi = (ui.dm = ui.dm || {});
+  dmApi.knockTarget = () => {
+    if (activeTab === 'dm' && dmState.current === '芝士焗饭') return dmFeed;
+    if (!dmBanner.hidden && dmBanner.textContent.includes('芝士焗饭')) return dmBanner;
+    return dmPanel.parentElement;
+  };
   dmApi.taken = function () {
     const who = '芝士焗饭';
     if (taken(who)) return;

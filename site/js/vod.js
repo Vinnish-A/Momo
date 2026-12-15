@@ -824,6 +824,7 @@
     if (!cur) return;
     clearInterval(cur.poll);
     for (const t of cur.timers || []) clearTimeout(t);
+    if (cur.sawPalm) setTimeout(ui().live.curtainReturn, 900);
     cur.layer?.remove(); cur.heat?.remove(); cur.note?.remove(); cur.slate?.remove();
     cur.deadBtn?.remove();
     for (const el of cur.ctlEls || []) el.remove();
@@ -985,6 +986,15 @@
   function applyState(cur, t) {
     const L = cur.layer;
     if (!L) return;
+    if (cur.vod.id === 'd0412') {
+      const elapsed = t - cur.vod.moments.find(m => m.id === 'past').at;
+      const pressure = Math.min(1, elapsed / 0.25, (7.5 - elapsed) / 1.25);
+      ui().live.curtain(L, pressure);
+      if (pressure >= 0.5 && !cur.sawPalm) {
+        cur.sawPalm = true;
+        WW.store.set('saw412Palm', true);
+      }
+    }
     if (cur.rec) drawRecAt(cur, t);
     // Day 0 21:44 黄圆珠笔特写帧
     if (cur.day0PenCard) {

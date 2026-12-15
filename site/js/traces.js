@@ -126,5 +126,12 @@
       },
     };
   }
-  WW.traces = { data, save, rhythm };
+  function received(from, text) {
+    if (!['27', '小满', '夜航', '芝士焗饭'].includes(from) || !safe(text)) return;
+    const t = data();
+    t.incoming ||= [];
+    add(t.incoming, { from, text });
+    save(t);
+  }
+  WW.traces = { data, save, rhythm, received, safe };
 })(window);

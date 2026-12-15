@@ -185,3 +185,8 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 - `pen_drag.mp3` 来自 microman502 的 [Fake writing sounds](https://freesound.org/people/microman502/sounds/615343/)，取笔与纸面摩擦的一段。
 - `swallow.mp3` 来自 miacx 的 [swallowing water](https://freesound.org/people/miacx/sounds/614488/)。
 - `rings.mp3` 来自 shelbyshark 的 [Open Close Curtain.wav](https://freesound.org/people/shelbyshark/sounds/521218/)。
+
+### 掉笔和假门
+
+- `pen_landing.mp3` 剪自 DrDufus 的 [pen drop on desk.wav](https://freesound.org/people/DrDufus/sounds/550868/)（Freesound，CC0 1.0），保留落桌声，滤去低频。
+- `door-replies.mp3` 用项目本地 Fun-CosyVoice3 预先合成固定台词。浏览器只播放本局私聊中逐字相符的片段。

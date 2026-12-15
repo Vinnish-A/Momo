@@ -136,7 +136,7 @@
     if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
   }
 
-  function stepDropPhysics() {
+  function stepDropPhysics(fromStage = false) {
     let last = performance.now();
     let bounces = 0;
     const tick = (now) => {
@@ -148,13 +148,21 @@
       while (rem > 0) {
         const dt = Math.min(0.016, rem);
         rem -= dt;
-        st.vy += 1960 * dt;
+        st.vy += (fromStage ? st.gravity : 1960) * dt;
         st.x += st.vx * dt;
         st.y += st.vy * dt;
         st.rot += st.vrot * dt;
         st.x = clamp(st.x, col.minX, col.maxX);
         if (st.y >= floorY) {
           st.y = floorY;
+          if (fromStage) {
+            st.vx = st.vy = st.vrot = 0;
+            st.raf = 0;
+            applyTransform();
+            WW.stage?.setPenTrackClient?.(st.x, st.y);
+            WW.audio.sfx('pen_landing', { pos: { x: 0, y: -0.65, z: -0.36 } });
+            return;
+          }
           if (Math.abs(st.vy) > 85 && bounces < 2) {
             bounces++;
             st.vy = -Math.max(Math.abs(st.vy), 290) * (bounces === 1 ? 0.36 : 0.19);
@@ -451,7 +459,8 @@
       const startY = opts.clientY != null ? Math.min(opts.clientY, lipY) : lipY;
       st.y = clamp(startY, 48, Math.max(56, floorY - 32));
       st.vx = (Math.random() - 0.35) * 82;
-      st.vy = 165;
+      st.vy = st.mode === 'act1' ? 0 : 165;
+      st.gravity = 2 * (floorY - st.y) / (0.3 * 0.3);
       st.rot = -10;
       st.vrot = 28;
       st.active = true;
@@ -459,7 +468,7 @@
       st.el.hidden = false;
       st.el.dataset.mode = st.mode;
       applyTransform();
-      stepDropPhysics();
+      stepDropPhysics(st.mode === 'act1');
       emit('crosspen:spawned', { mode: st.mode, x: st.x, y: st.y });
       return api;
     },

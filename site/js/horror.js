@@ -118,6 +118,11 @@
   }, 500);
 
   // Motions 的 tap_knock_hit 是实演节拍。救援提前打断时，按同一动作的两档频率补齐尾段。
+  B.on('action:start', action => {
+    if (action.window !== 'act3_tapping') return;
+    const token = WW.fx.hush();
+    setTimeout(() => WW.fx.unhush(token), 2000);
+  });
   let lastHit;
   B.on('story:cheeseHelp', () => {
     lastHit = null;

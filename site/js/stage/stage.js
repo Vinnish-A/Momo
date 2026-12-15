@@ -262,6 +262,7 @@ export async function createStage(host, opts = {}) {
     if (p?.music) try { window.WW?.audio?.music?.distort?.(p.music.kind, p.music); } catch (e) { /* audio */ }
   });
   perf.on('cough', (p) => emit('cough', p));
+  let penRoll;
   const activeKnockHandles = new Set();
   function stopKnockAudioNow() {
     for (const h of activeKnockHandles) { try { h?.stop?.(15); } catch (e) { /* ignore */ } }
@@ -270,7 +271,9 @@ export async function createStage(host, opts = {}) {
   perf.on('foley', ({ sfx, opts }) => {
     emit('foley', { sfx, opts });
     if (o.mode === 'vod') return;
-    try { window.WW?.audio?.sfx?.(sfx, opts || {}); } catch (e) { /* ignore */ }
+    if (sfx === 'pen_roll_desk' && window.WW?.director?.st.stage === 1) {
+      penRoll = window.WW.audio.sfx(sfx, { ...opts, room: true });
+    } else window.WW?.audio?.sfx?.(sfx, opts || {});
   });
   perf.on('tap_knock_hit', (p) => {
     emit('tap_knock_hit', p);
@@ -278,8 +281,15 @@ export async function createStage(host, opts = {}) {
     try {
       const A = window.WW?.audio;
       if (A?.sfx) {
-        const h1 = A.sfx('finger_desk_tap', { gain: p.tier === 2 ? 1 : 0 });
-        const h2 = A.sfx('corridor_iron_knock', { gain: p.tier === 2 ? 2.0 : -0.5 });
+        const target = window.WW.ui.dm.knockTarget();
+        const r = target.getBoundingClientRect();
+        const pan = Math.max(-0.9, Math.min(0.9, (r.left + r.width / 2) * 2 / innerWidth - 1));
+        const when = A.ctx ? A.ctx.currentTime + 0.008 : undefined;
+        const h1 = A.sfx('finger_desk_tap', { when, room: true, gain: p.tier === 2 ? 1 : 0 });
+        const h2 = A.sfx('corridor_iron_knock', { when, corridor: true, pan, gain: p.tier === 2 ? 2.0 : -0.5 });
+        if (target.matches('.dm-feed,.dm-mini-banner')) {
+          target.animate([{ translate: '0px' }, { translate: '1.5px -1px' }, { translate: '-1px' }, { translate: '0px' }], 135);
+        }
         if (h1) { activeKnockHandles.add(h1); h1.ended?.then?.(() => activeKnockHandles.delete(h1)); }
         if (h2) { activeKnockHandles.add(h2); h2.ended?.then?.(() => activeKnockHandles.delete(h2)); }
       }
@@ -296,6 +306,8 @@ export async function createStage(host, opts = {}) {
     if (o.mode === 'vod') return;
     try {
       camera.updateMatrixWorld();
+      penRoll?.stop();
+      penRoll = null;
       const wp = new V3(p.worldX ?? 0.15, cfg.desk.top, p.worldZ ?? 0.75).project(camera);
       const hr = host.getBoundingClientRect();
       const normX = clamp((wp.x + 1) / 2, 0.15, 0.85);

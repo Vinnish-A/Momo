@@ -13,7 +13,7 @@
   // ================================================================ 信息栏（手机端单行可折叠，桌面端外框零偏移）
   const bar = doc.getElementById('info-bar');
   const info = (ui.info = {});
-  const ist = { day: 1031, title: null, tags: t('tags'), followers: 12046, following: !!_.get('follow', false) };
+  const ist = { day: WW.clock.dayNumber(), title: null, tags: t('tags'), followers: 12046, following: !!_.get('follow', false) };
   const titleEl = el('h1', { id: 'stream-title' });
   const tagsEl = el('div', { class: 'ib-meta' });
   const likeBtn = el('button', { class: 'act act-like', type: 'button', 'aria-label': t('likeAria') });

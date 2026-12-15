@@ -401,6 +401,7 @@
   async function runUnstoppableWelcome(D) {
     X.phase = 'unstoppable';
     await runHandCamDiary(D, { skipSnatch: true });
+    ui().live.nextStream();
     const U = ui(), inp = U?.chat?.inputEl;
     const msg = '好呀 以后每一天都留在这里陪你';
     const chars = [...msg];
@@ -708,81 +709,9 @@
     S?.shot?.('hand');
     ui()?.live?.setCam?.('hand');
 
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const dtNow = new Date();
-    const hhmmStr = pad2(dtNow.getHours()) + ':' + pad2(dtNow.getMinutes());
-    const awayLine = (D.st.awayLines && D.st.awayLines[0]) || `${hhmmStr} 视线离开屏幕 6秒`;
-    const traces = WW.traces.data();
-    const delDraft = traces.answer?.q || traces.deleted.at(-1) || '';
-
-    const diaryPages = [
-      {
-        name: '橘子汽水',
-        violent: true,
-        crossed: [1, 2, 3, 4],
-        lines: [
-          '第412天 · 数学卷三',
-          '橘子汽水 说困了想下线',
-          '橘子汽水 橘子汽水 橘子汽水',
-          '23:18 切出去 9秒',
-          '橘子汽水 留下来了',
-        ],
-      },
-      {
-        name: '阿柚',
-        violent: true,
-        crossed: [1, 2, 3, 4],
-        lines: [
-          '第655天 · 换元积分',
-          '阿柚 说晚安明天见',
-          '阿柚 阿柚 阿柚 阿柚',
-          '00:07 鼠标移向关闭按钮',
-          '阿柚 一直坐在这里',
-        ],
-      },
-      {
-        name: '小林',
-        violent: true,
-        crossed: [1, 2, 3, 4],
-        lines: [
-          '第868天 · 第17题',
-          '小林 说明天开始不来了',
-          '小林 小林 小林 小林',
-          '22:51 打了又删：救命',
-          '小林 哪儿也没去',
-        ],
-      },
-      {
-        name: nm,
-        distortFrom: 4,
-        crossed: [1],
-        lines: [
-          '17. 解：I = ∫₀¹ x·ln(1+x²) / (1+x²)² dx',
-          '令 x = tan θ，dx = sec²θ dθ（舍）',
-          '改令 u = 1+x²，du = 2x dx ⇒ ½ ∫₁² (ln u)/u² du',
-          '= ½ [ −(ln u)/u ]₁² + ½ ∫₁² u⁻² du',
-          `= ½ ( −ln 2 / 2 + ${nm} ${nm} ${nm}`,
-          `${nm} ${nm} ${nm} ${nm}`,
-          awayLine,
-          ...(delDraft ? [delDraft] : []),
-          `${nm} ${nm} 一直都在`,
-        ],
-      },
-    ];
-
-    S?.notebook?.({ pages: diaryPages, page: 3, live: false, instant: true });
-    bus()?.emit?.('story:diary_hand_pov', { pages: diaryPages.length, player: nm });
-    await sleep(2800);
-
-    // Flip backward past violently crossed-out 小林 (Day 868), 阿柚 (Day 655), 橘子汽水 (Day 412) with page + paper_tear_pen SFX!
-    for (const pi of [2, 1, 0]) {
-      audio()?.sfx?.('page');
-      if (S?.notebook?.flipTo) {
-        await Promise.race([S.notebook.flipTo(pi), sleep(1800)]);
-      }
-      audio()?.sfx?.('paper_tear_pen');
-      await sleep(1150);
-    }
+    const history = ['橘子汽水', '阿柚', '小林'];
+    if (D.st.said.cheeseTakenAt) history.push('芝士焗饭');
+    await WW.diary.show(nm, history, sleep);
 
     S?.shot?.('stream');
     ui()?.live?.setCam?.('main');
@@ -956,7 +885,7 @@
     X.phase = 'tug_of_war';
     const U = ui(), S = stage(), A = audio(), inp = U?.chat?.inputEl;
     // Day 1031 opening: 21:00 study stream resumes with piano, cocoa steam, and your green dot lit among regulars
-    try { U?.live?.title?.('陪你自习 · 第1031天'); } catch (e) { /* ignore */ }
+    U.live.nextStream();
     S?.steam?.(true);
     S?.play?.('write', { now: true, force: true });
     const rs = WW.runState ? WW.runState.get() : {};

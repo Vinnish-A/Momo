@@ -447,7 +447,9 @@
 
   <script src="../js/core/bus.js"></script>
   <script src="../js/world/action.js"></script>
+  <script src="../js/core/store.js"></script>
   <script type="module">
+    import { doorVoices } from '../js/door-voices.js';
     import { driveWraith } from '/motions/motions/corridor.js';
     import * as THREE from 'three';
     import { createDualHandFpvRig } from '../js/games/vr/tongzilou-fpv-hand.js';
@@ -524,6 +526,7 @@
        3. REAL RECORDED FOLEY AUDIO ENGINE (`../audio/sfx/`) — ZERO SYNTHESIS!
        ========================================================================= */
     const audio = new RealRecordedFoleyEngine('../audio/sfx/');
+    const doorSpeech = doorVoices(audio);
     let runConfig = parseAct5RunConfig(20261213);
 
     /* =========================================================================
@@ -3554,6 +3557,7 @@
     }
 
     function activateWraithPursuitFromEmptyQueue(silentInit) {
+      doorSpeech.stop();
       state.screamRuntime.firstLight = { elapsed: 0, lamp: null, shriek: !silentInit };
       state.monster.active = false;
       shadowSilhouette.visible = false;
@@ -5517,6 +5521,7 @@
               pan: computeStereoPanTo(nearTrap.x, nearTrap.z),
               wet: 0.45
             });
+            doorSpeech.play(runConfig.initialExited, computeStereoPanTo(nearTrap.x, nearTrap.z), nearTrapD);
             state.decoyPoundCooldown = 14.0 + Math.random() * 9.0;
           } else {
             state.decoyPoundCooldown = 2.5;
@@ -5866,7 +5871,7 @@
        ========================================================================= */
     window.tongzilouLab = {
       version: 'act5-pbr-38mailboxes-dualhand-flashlight-livestream-backstage-ending-c',
-      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady()]),
+      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady(), doorSpeech.ready]),
       setPaused: (flag) => {
         state.paused = Boolean(flag);
         if (state.paused && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }

@@ -111,13 +111,15 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
   }
   // where page pg's line i sits: static pages from ROW0 down; the live page's last 11 lines on the writer's rows
   function rowOf(pg, i, live) {
+    if (pg.distortFrom != null) return i - pg.distortFrom;
     const n = pg.lines.length;
     if (!live) return row0(pg) + i;
     const off = Math.max(0, n - W.maxLines); return i < off ? Math.max(ROW0, i - off) : i - off;
   }
   function liveText(row) { // the text for writer row `row` on the live page
-    const pg = S.pages[S.page], n = pg.lines.length, off = Math.max(0, n - W.maxLines), i = row + off;
+    const pg = S.pages[S.page], n = pg.lines.length, off = pg.distortFrom ?? Math.max(0, n - W.maxLines), i = row + off;
     if (S.pageNo === 0 && i < n) return pg.lines[i];
+    if (pg.distortFrom != null) return "";
     return FILLER[(row + S.pageNo * W.maxLines + 3) % FILLER.length];
   }
   function strike(c, x0, x1, y, k, seed, violent = false) {
@@ -152,6 +154,16 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     }
     c.restore();
   }
+  // 书写中、写完和翻页用同一组字形，换层时墨迹不跳。
+  function writeRow(c, pg, i, row, text, page) {
+    const k = pg.distortFrom == null ? 0 : Math.max(0, Math.min(1, (i - pg.distortFrom + 1) / 4));
+    const opts = { seed: 31 * i + 7 + page * 1000 };
+    if (k) {
+      opts.size = W.pitch * K * (0.86 + 0.10 * k);
+      opts.color = `rgba(16,14,20,${0.92 + 0.08 * k})`;
+    }
+    return hand(c, text, sx(0) - k * 8, ty(rowT(row)), opts);
+  }
   // static layer: paper, the left page's show-through, every line already on the page
   function drawBase() {
     paper(bx);
@@ -165,11 +177,8 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     if (!(live && S.pageNo > 0)) pg.lines.forEach((tx, i) => { // (a later page of her homework: only what she writes)
       const row = rowOf(pg, i, live); pg._x[i] = row;
       if (live && row >= 0) return; // on the writer's rows: drawn as she writes
-      const dist = pg.distortFrom != null && i >= pg.distortFrom ? Math.min(1, (i - pg.distortFrom + 1) / 4) : 0;
-      const hOpt = dist > 0
-        ? { seed: 31 * i + 7 + S.page * 1000, size: W.pitch * K * (0.86 + 0.10 * dist), color: `rgba(16,14,20,${(0.92 + 0.08 * dist).toFixed(2)})` }
-        : { seed: 31 * i + 7 + S.page * 1000 };
-      const m = hand(bx, tx, sx(0) - dist * 8, ty(rowT(row)), hOpt); pg._w[i] = m.w;
+      const m = writeRow(bx, pg, i, row, tx, S.page);
+      pg._w[i] = m.w;
       if (pg.crossed.has(i)) strike(bx, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(row)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent);
     });
     S.dirty = true;
@@ -182,10 +191,16 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
       for (const row of [...S.visited, cur]) {
         if (row < 0 || row >= W.maxLines) continue;
         const txt = S.liveLines.get(row) ?? liveText(row); S.liveLines.set(row, txt);
-        const y = ty(rowT(row)), x = sx(0);
-        if (row === cur && !S.visited.has(row)) { // revealed up to the pen
-          cx.save(); cx.beginPath(); cx.rect(0, y - 8, x + Math.max(0, W.col) * K + 2, W.pitch * K + 16); cx.clip(); hand(cx, txt, x, y, { seed: 31 * row + 7 + S.pageNo * 977 }); cx.restore();
-        } else hand(cx, txt, x, y, { seed: 31 * row + 7 + S.pageNo * 977 });
+        const partial = row === cur && !S.visited.has(row);
+        if (partial) {
+          cx.save();
+          cx.beginPath();
+          cx.rect(0, ty(rowT(row)) - 8, sx(Math.max(0, W.col)) + 2, W.pitch * K + 16);
+          cx.clip();
+        }
+        if (pg.distortFrom != null) writeRow(cx, pg, pg.distortFrom + row, row, txt, S.page);
+        else hand(cx, txt, sx(0), ty(rowT(row)), { seed: 31 * row + 7 + S.pageNo * 977 });
+        if (partial) cx.restore();
       }
     }
     const cr = S.cross;
@@ -215,8 +230,8 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     const sc = kx / K; x.scale(sc, ky / K);
     // the book canvas' right page starts at its x = CW/2; its y matches the flap's after the same far->near flip
     x.translate(-CW / 2, -(BD - ph) / 2 * K);
-    const r0 = row0(pg);
-    pg.lines.forEach((tx, i) => { const m = hand(x, tx, sx(0), ty(rowT(r0 + i)), { seed: 31 * i + 7 + pi * 1000 }); if (pg.crossed.has(i)) strike(x, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(r0 + i)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent); });
+    const r0 = pg.distortFrom != null ? -pg.distortFrom : row0(pg);
+    pg.lines.forEach((tx, i) => { const m = writeRow(x, pg, i, r0 + i, tx, pi); if (pg.crossed.has(i)) strike(x, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(r0 + i)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent); });
     x.restore(); if (rig.pageTex) rig.pageTex.needsUpdate = true;
   }
 
@@ -228,6 +243,13 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
       // a page already crossed out (by cross() earlier) stays crossed
       S.pages.forEach((p, i) => { const o = old[i]; if (o && o.lines.join('\n') === p.lines.join('\n')) for (const c of o.crossed) p.crossed.add(c); });
       S.live = spec.live ?? S.pages.length === 1;
+    }
+    if (spec.beginWriting) {
+      W.newPage();
+      W.line = 0;
+      W.cur.t = 0.004;
+      S.turned = false;
+      S.pageNo = 0;
     }
     const to = spec.flipTo ?? spec.page;
     if (to != null && to !== S.page) flipTo(to, { instant: spec.instant || !S.on });
@@ -299,6 +321,6 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
   }
   perf.on?.('pagelift', ({ dir }) => { if (S.on && !S.flipping && dir > 0) drawFlap(S.page); });
   perf.on?.('page', ({ dir }) => { if (S.on && !S.flipping && dir > 0 && S.live) { S.turned = true; compose(); } }); // the page under the flap is a fresh one
-  function state() { return { page: S.page, pages: S.pages.length, live: S.live, crossed: S.pages.map((p) => [...p.crossed]), on: S.on }; }
+  function state() { return { row: W.line, page: S.page, pages: S.pages.length, live: S.live, crossed: S.pages.map((p) => [...p.crossed]), on: S.on }; }
   return { set, flipTo, cross, glimpse, update, show, state, group, get on() { return S.on; } };
 }

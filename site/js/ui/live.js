@@ -59,17 +59,55 @@
   }
   setInterval(tick, 200);
 
+  // 回放和直播的房间底图都是 16:9。同一张手的照片，按同一块布的折痕透光。
+  const palm = el('img', { src: _.asset('img/rage/hand_1.webp'), alt: '', class: 'curtain-palm' });
+  palm.style.cssText = 'position:absolute;left:29.1%;top:18.5%;width:6.3%;pointer-events:none;z-index:3;transform:rotate(-11deg);filter:grayscale(1) blur(1.4px);mix-blend-mode:screen;mask-image:linear-gradient(90deg,#0009,#000 22%,#0005 40%,#000d 53%,#0006 72%,#000)';
+  live.curtain = (host, pressure) => {
+    const mark = host.querySelector('.curtain-palm');
+    if (pressure <= 0) { mark?.remove(); return; }
+    const hand = mark || palm.cloneNode();
+    hand.style.opacity = String(pressure * 0.32);
+    if (!mark) host.append(hand);
+  };
+  live.curtainReturn = () => {
+    if (!WW.store.get('saw412Palm') || WW.store.get('returned412Palm')) return;
+    if (WW.director.st.stage !== 4 || document.hidden || WW.director.modalOpen) return;
+    WW.store.set('returned412Palm', true);
+    live.curtain(P, 1);
+    const mark = P.querySelector('.curtain-palm');
+    mark.animate([{ opacity: 0 }, { opacity: 0.32, offset: 0.1 },
+      { opacity: 0.32, offset: 0.85 }, { opacity: 0 }], 8000).onfinish = () => mark.remove();
+  };
+  _.on('story:stage', ({ stage }) => {
+    if (stage === 4) setTimeout(live.curtainReturn, 1200);
+    else P.querySelector('.curtain-palm')?.remove();
+  });
   live.setStatus = function (label) {
     $.badge.querySelector('.live').lastChild.textContent = label || '直播中';
   };
   live.setBadge = function ({ day, start } = {}) {
     if (day != null) st.day = day;
     if (start != null) st.start = +start;
-    $.badgeText.textContent = t('badgeText', { day: _.fmtNum(st.day != null ? st.day : 1031) });
+    $.badgeText.textContent = t('badgeText', { day: _.fmtNum(st.day ?? WW.clock.dayNumber()) });
     $.badge.hidden = false;
     if (ui.info && st.day != null) ui.info.setDay(st.day);
     lastSec = -1; tick();
   };
+  live.nextStream = () => {
+    if (st.day === 1031 && WW.clock.dayNumber() === 1031) return;
+    WW.clock.nextStream();
+    ui.info.setTitle(null);
+    live.setBadge({ day: WW.clock.dayNumber(), start: Date.now() });
+  };
+  _.on('story:node', ({ node }) => {
+    if (node === 'day1031' || node === 'welcome_back' || /^erase\d+$/.test(node)) live.nextStream();
+  });
+  _.on('story:stage', ({ stage }) => {
+    if (stage < 5 && st.day === 1031) {
+      ui.info.setTitle(null);
+      live.setBadge({ day: WW.clock.dayNumber(), start: WW.clock.streamStart });
+    }
+  });
   live.getCount = () => st.count;
   live.setCount = function (n) {
     st.count = n;
@@ -1206,8 +1244,8 @@
     drawVideo(c, vx, vy, vw, vh, 18);
     avatar(c, _.avatarUrl('her'), vx, vy + vh + 16, 48);
     c.fillStyle = '#221e20'; c.font = `700 22px ${f}`;
-    const info = ui.info && ui.info.state ? ui.info.state() : { day: 1031 };
-    c.fillText((info.title || t('streamTitle', { day: info.day || 1031 })), vx + 62, vy + vh + 36);
+    const info = ui.info && ui.info.state ? ui.info.state() : { day: WW.clock.dayNumber() };
+    c.fillText((info.title || t('streamTitle', { day: info.day ?? WW.clock.dayNumber() })), vx + 62, vy + vh + 36);
     c.font = `15px ${f}`; c.fillStyle = '#5a5155'; c.fillText([t('host')].concat(Array.isArray(info.tags) ? info.tags : []).join('  ·  '), vx + 62, vy + vh + 60);
     c.fillStyle = '#f1eaed'; rr(c, vx, vy + vh + 84, vw, 34, 6); c.fill();
     const cx = 904, cw = W - cx - 24, cy = 80, ch = H - cy - 24;
