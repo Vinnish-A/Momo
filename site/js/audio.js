@@ -76,6 +76,10 @@
   // loudness (gain_db 0): momentary max as played, on the sfx.json scale (rain sum about -23.7 LUFS, her voice lines about
   // -11.5 momentary max). Rendered by scratchpad/audio/render.py; sources in CREDITS.md (音效 · 新增).
   const EXTRA = {
+    cap: { kind: 'oneshot', bus: 'actions', gain_db: 0, variants: [1, 2, 3].map(i => ({ file: 'cap_' + i + '.mp3' })) },
+    swallow: { file: 'swallow.mp3', bus: 'actions', gain_db: -13 },
+    rings: { file: 'rings.mp3', bus: 'actions', gain_db: -2 },
+    pen_drag: { file: 'pen_drag.mp3', bus: 'fx', gain_db: 28 },
     pat: { file: 'pat.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -26 },                 // 拍一拍: palm through clothes, twice
     cloth_drop: { file: 'cloth_drop.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },   // 手绢 landing on the floor
     dialup: { file: 'dialup.mp3', kind: 'oneshot', bus: 'ui', gain_db: 0, mom: -31 },           // modem dials 163, handshakes, cuts at CONNECT
@@ -231,7 +235,7 @@
   }
   // what to fetch before the first gesture, in order
   // the hits go first so the first scream / sting / croak lands on its frame (fx audit)
-  const PRELOAD_HITS = ['scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
+  const PRELOAD_HITS = ['cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
     'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
     'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap', 'ib_glass_palm_press', 'ib_frame_grip_creak', 'ib_walkout_pan_steps', 'taunt_cold_chuckle_breath', 'dm_tape_snap_erase', 'leak_near_mic_breath', 'lamp_tungsten_sizzle', 'paper_taut_snap_kick'];
@@ -501,6 +505,15 @@
       } else {
         if (opts.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(opts.pan, -1, 1); g.connect(p); tail = p; }
         tail.connect(BUS(opts.bus || r.e.bus));
+      }
+      if (opts.room) {
+        // 直播间里桌面和近墙的两次早期反射，素材仍是同一次按笔实录。
+        for (const seconds of [0.021, 0.043]) {
+          const reflection = ctx.createDelay();
+          reflection.delayTime.value = seconds;
+          src.connect(reflection);
+          reflection.connect(gainNode(0.15, g));
+        }
       }
       src.connect(g);
       src.onended = () => { endRes(!handle._stop); try { g.disconnect(); tail.disconnect(); } catch (e) { /* ignore */ } };
@@ -938,7 +951,9 @@
   };
 
   // ------------------------------------------------------------ sources: AudioBuffer | ArrayBuffer | Blob | url | manifest name
+  const prepared = new Map();
   function bufferOf(srcIn, c = ctx) {
+    if (prepared.has(srcIn)) return prepared.get(srcIn);
     if (srcIn && typeof srcIn === 'object' && 'getChannelData' in srcIn) return Promise.resolve(srcIn);
     if (typeof srcIn === 'string' && /^[a-z0-9_]+$/i.test(srcIn) && c === ctx) {
       return load(srcIn).then((r) => (r && r.bufs.find(Boolean)) || Promise.reject(new Error('unknown sound ' + srcIn)));
@@ -2534,6 +2549,7 @@
   const nearMinute = (sec) => { if (!wrong.clock) return false; const ms = Date.now() % 60000; return ms < sec * 1000 || ms > 60000 - sec * 1000; };
   // the pen: called for every stage 'pen' event / api.pen()
   function penStage(on) {
+    WW.horror?.pen(on);
     on = !!on;
     if (on) { if (wrong.penHold) { clearTimeout(wrong.penHold); wrong.penHold = null; } pen.set(true); return; }
     if (wrong.penHold) return;
@@ -3342,6 +3358,14 @@
     typing: safe((on) => (on === 'tick' ? key({ room: true }) : typing.set(on)), 'typing'),
     key: safe(key, 'key'),
     bed: safe((name) => { want.bed = name || null; if (started) startBed(want.bed); }, 'bed'),
+    prepareVoice(url) {
+      if (!prepared.has(url)) prepared.set(url, bufferOf(url).catch(err => {
+        prepared.delete(url);
+        console.warn('配音预加载失败', err);
+        return null;
+      }));
+      return prepared.get(url);
+    },
     voice: safe(voice, 'voice'),
     behind: safe(behind, 'behind'),
     steps: safe(steps, 'steps'),

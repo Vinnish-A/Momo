@@ -593,6 +593,7 @@
   function emptyChair() {
     const start = vnow();
     D.cancelEmptyChair?.();
+    const leave = WW.horror.chair();
     D.herAway = true;
     stage()?.hideHer?.(true, { ms: 0 });
     audio()?.pen?.(true);
@@ -603,12 +604,14 @@
     D.cancelEmptyChair = () => {
       off();
       unstage();
+      leave();
       D.cancelEmptyChair = null;
     };
     function back() {
       D.cancelEmptyChair?.();
       if (!D.herAway || st.stage !== 4 || st.said.chairReturned) return;
       st.said.chairReturned = true;
+      WW.horror.returned();
       D.herAway = false;
       stage()?.hideHer?.(false, { ms: 0 });
       save();
@@ -1065,7 +1068,7 @@
       await C.herType('呀，圆珠笔滚下去了', { raw: true, force: true });
       S?.play?.('hold_hands_out_wait_and_catch', { now: true, force: true, ms: 12500, waitOnly: true }); // waitOnly: the catch is the player's drag (cross_pen), not the clip's
       await sleep(700);
-      await C.herType('能帮我递一下嘛', { raw: true, force: true, glance: false });
+      await C.herType('能帮我递一下嘛', { raw: true, force: true, noBody: true, glance: false });
 
       const politeMs = D.penDropPoliteMs || Math.round((D.penDropTimeoutMs || 10000) * 0.55);
       let explicitRefuseResolve = null;
@@ -1117,16 +1120,31 @@
         }
       } else {
         st.penCaughtAct1 = false;
-        // 6s dead-silent blackout -> pens neatly upright & writing Problem 17
+        // 黑幕里收回旧笔，亮起后先在手里，再插回筒中。
         const tk = hushOn();
-        U.blackout?.(true);
-        WW.crossPen?.hide?.();
-        S?.penHolder?.reset?.();
-        S?.recover?.();
-        S?.play?.('write', { now: true, force: true });
-        await new Promise((r) => _st(r, Math.round(6000 * DEVK)));
-        U.blackout?.(false);
-        hushOff(tk);
+        const reveal = WW.horror.darkPage();
+        let reclaim;
+        try {
+          audio().sfx('pen_drag', { pos: { x: 0, y: -0.6, z: -0.3 } });
+          WW.crossPen?.hide?.();
+          S.recover();
+          await new Promise(r => _st(r, 4000));
+          // 收笔动作在第 4 秒转头。先把凝视放慢，伸手时恢复正常速度。
+          S.setSpeed(0.44);
+          reclaim = WW.action.perform({id:'act1_pen_unreturned_reclaim',args:{clearIbHold:true}});
+          await new Promise(resolve => root.requestAnimationFrame(resolve));
+        } finally {
+          reveal();
+          hushOff(tk);
+        }
+        const restore = _st(() => S.setSpeed(1), 8500);
+        try {
+          const result = await reclaim;
+          if (!result.done) throw Error(result.error || '收笔动作中断');
+        } finally {
+          _ct(restore);
+          S.setSpeed(1);
+        }
         if (!C.silent.has('27')) C.later(1600, () => say('27', '。'));
       }
       st.beat5_completed = true;
@@ -1685,6 +1703,7 @@
     st.said[user + ':last'] = true; save();
     C.silent.add(user);
     bus().emit('story:goneQuiet', { user });
+    if (user === '芝士焗饭' && st.said.cheeseTakenAt) return;
     ui().viewers?.setState?.(user, 'grey');
     ui().members?.setState?.(user, { state: 'watching' });
     if (!instant && !D.crowdOn) { D.headCount = Math.max(2, (D.headCount || 5) - 1); setViewers(D.headCount); }
@@ -1746,6 +1765,8 @@
     say(u, '太饿了，下去拿个外卖，很快回来');          // 紧张到不再打 w
     await sleep(rand(40000, 60000));            // 他下楼了，直播照常
     const chatWas = C.chatterOn; C.chatterOn = false;
+    A.sfx('cap', { gain: -9 });
+    await sleep(520);
     mustSay(u, '拿到了，没事了');                       // 不是他发的
 
     let done = false, rescued = false, lured = false, rescueAct = null, endWindow = null;
@@ -1820,18 +1841,16 @@
       return;
     }
 
-    // 没救下（超时 / 被劝去开门）：敲桌加速到顶，一声闷响，他的号下线
+    // 没救下。账号仍亮着，最后一句以后再也不回。
     C.chatterOn = chatWas;
     st.cheeseAlive = false;
     WW.runState?.patch?.({ cheeseAlive: false });
     save();
     S?.interruptTap?.('write');
-    A?.sfx?.('pound_heavy', { gain: 1 });
-    U.dm?.show?.(u, '门开了', { ms: 4200 });
-    await sleep(2200);
-    goneQuiet(u);
-    dolls(4);
-    A?.music?.distort?.('stutter', { len: 0.62, n: 5 });
+    WW.horror.taken();
+    await new Promise(r => _st(r, 3600));
+    mustSay(u, '没事了，吃两口');
+    C.silent.add(u);
   }
   // 第1000天纪念图（侧栏置顶）：玩偶的眼睛一只只被铅笔点上（A17 v0–v6）。只在你没看着那张图的时候换；
   // 鬼影闪一下的那一帧是「下一只」
@@ -2178,9 +2197,7 @@
   }
   // 电脑念出来的那句：你打了又删掉的（念回来不好笑、不是梗、不是自我介绍的那种）> 你说过的最像你的一句 > 取名时打了又删的名字 > 你的名字
   function mechText() {
-    const drafts = (st.deletedDrafts || []).slice().reverse();
-    const d = drafts.find((x) => echoScore(x) >= 0) || '';
-    const m = WW.climax?.mechLine ? WW.climax.mechLine(st, d) : d || echoLine([], 1);
+    const m = WW.climax?.mechLine ? WW.climax.mechLine(st) : echoLine([], 1);
     if (m) return m;
     const nd = (st.nickDrafts || []).filter((x) => x && x !== st.name && echoScore(x) >= 0).pop();
     return nd || st.name || '';
@@ -2908,28 +2925,6 @@
     await sleep(500); L?.setMic?.(false);
   }
 
-  // 你打了又删掉的弹幕：第四段她把它发出来
-  function trackDraft(value) {
-    const v = String(value || '');
-    if (chars(v) > chars(D.draftPeak || '')) D.draftPeak = v;
-    if (D.draftPeak && chars(v) <= chars(D.draftPeak) - 4 && !v) {
-      const lost = D.draftPeak.trim(); D.draftPeak = '';
-      if (now() - (D.sentAt || 0) < 1500) return;
-      const peak = lost;
-      setTimeout(() => { if (now() - (D.sentAt || 0) < 1500) return; draftLost(peak); }, 400);
-      return;
-    }
-  }
-  function draftLost(lost) {
-    {
-      D.draftDelAt = now();
-      if (chars(lost) >= 3 && usableLine(lost) && !WW.memes?.match?.(lost) && !RX.memeTalk.test(lost)) { st.deletedDrafts = [...(st.deletedDrafts || []), lost].slice(-5); save(); if (st.stage === 4 && !st.said.draftEcho) draftEcho(lost); }
-    }
-  }
-  function draftEcho(text) {
-    st.said.draftEcho = true; save();
-    setTimeout(() => { if (!WW.climax?.running) chat().herType(text, { raw: true }).then(() => chat().frameEarly?.()); }, rand(5000, 8000));
-  }
   // 常驻观众接你的话（不再把你晾在一边）
   async function crowdReact(rec) {
     if (st.stage >= 4 || !st.name || rec?.toHer || kickTier() >= 2 || Math.random() > 0.45) return;
@@ -4227,29 +4222,23 @@
     ui().toast?.(T.fail || '视频加载失败，请稍后重试');
   }
 
-  // #8 缓冲卡顿：S2、S3 各一次。冻住的那一帧她正看着你；转圈、声音断两三秒；恢复的下一帧她在写字
   async function fakeBuffer() {
-    const S = stage(), U = ui(), A = audio(); if (!S) return false;
-    if (!D.aware.may(8)) return false;
-    const ms = Math.round(rand(2200, 3000));
-    D.aware.did(8);
-    let rel = null;
-    if (S.bufferFreeze) { try { rel = await S.bufferFreeze({ gaze: 'camera' }); } catch (e) { rel = null; } }
-    if (!rel) {
-      S.gaze?.('camera', { hold: 2000, blink: false });
-      await sleep(650);                                      // 先让她抬起头，冻在看着你的那一帧
-      S.pause?.(true);
+    const S = stage(), A = audio();
+    const frame = await S.bufferFreeze({ gaze: null });
+    const spinner = bufferSpinner(true);
+    try {
+      A.sfx('cup_down', { variant: 1, gain: -5 });
+      A.sfx('swallow', { delay: 0.53 });
+      A.sfx('cup_down', { variant: 2, delay: 1.43 });
+      A.sfx('rings', { delay: 1.74 });
+      await new Promise(r => _st(r, 2800));
+      S.steam(false);
+    } finally {
+      frame.release({ pose: 'keep' });
+      bufferSpinner(false, spinner);
     }
-    const sp = bufferSpinner(true);
-    try { A?.cut?.('silence', ms); } catch (e) { /* ignore */ }
-    await new Promise((r) => root.setTimeout(r, ms));
-    if (rel && typeof rel.release === 'function') { try { rel.release({ pose: 'write' }); } catch (e) { /* ignore */ } }
-    else if (rel && typeof rel === 'function') { try { rel({ pose: 'write' }); } catch (e) { /* ignore */ } }
-    else { S.gaze?.(null); S.headTo?.('desk', { ms: 0, hold: 600 }); S.pause?.(false); }
-    bufferSpinner(false, sp);
-    try { A?.cut?.('restore'); } catch (e) { /* ignore */ }
-    return true;
   }
+  D.fakeBuffer = fakeBuffer;
   function bufferSpinner(on, el) {
     const U = ui();
     if (U.live?.stall) { try { U.live.stall(on); return null; } catch (e) { /* 退回去 */ } }
@@ -4262,18 +4251,12 @@
     host.append(d);
     return d;
   }
-  function bufferLater(stg, n = 0) {
-    if (st.stage !== stg || st.ended || ((st.said.awareStage || {})['8:' + stg] || 0) >= 1) return;
-    const go = async () => { if (st.stage !== stg) return; if (watching() && !chat().busy && (await fakeBuffer())) return; if (n < 30) bufferLater(stg, n + 1); };
-    setTimeout(go, n ? rand(15000, 30000) : rand(70000, 150000));
-  }
   function wireAware() {
     wireTypeWait();
     bus().on('story:stage', (e) => {
       const n = +e?.stage || 0;
       // 用不随换段清掉的 setTimeout（各自再查段落）：段落的计时器会在进段时清一遍
-      if (n === 2) { setTimeout(() => todayVodLater(), rand(40000, 90000)); bufferLater(2); }
-      if (n === 3) bufferLater(3);
+      if (n === 2) { setTimeout(() => todayVodLater(), rand(40000, 90000)); }
       if (AW.force === 7 && n >= 2) setTimeout(() => todayVodLater(), 3000);   // ?aware=7 / 8：进 S2 以后马上来一次
       if (AW.force === 8 && n >= 2) setTimeout(() => fakeBuffer(), 4000);
     });
@@ -4606,7 +4589,7 @@
     const B = bus();
     B.on('chat:focus', (p) => { D.lastActivity = now(); if (!st.name && !(p && p.restored)) askName(); });
     B.on('chat:send', ({ text }) => {
-      D.lastActivity = now(); D.inputValue = ''; D.sentAt = now(); D.draftPeak = '';
+      D.lastActivity = now(); D.inputValue = ''; D.sentAt = now();
       D.draftDel = false; D.draftBack = false; D.lastInput = '';
       if (st.ended) return;
       // 追踪丢失那一分钟里你发的话：照样出现在弹幕里（没有人回）
@@ -4619,7 +4602,6 @@
       D.inputValue = value; D.inputAt = now();
       { const pv = chars(D.lastInput || ''), nv = chars(value); if (nv < pv) D.draftDel = true; else if (nv > pv && D.draftDel) D.draftBack = true; D.lastInput = value; }   // 删了又打
       if (D.prereplyArmed && !st.said.prereply && chars(value) >= 3 && D.draftBack) { clearTimeout(D.preT); D.preT = setTimeout(() => { if (D.inputValue && chars(D.inputValue) >= 3) prereply(); }, 2200); }
-      trackDraft(value);
       // 第四段起：你打字，「寞寞正在输入…」跟着亮；你停，它灭
       if (st.stage >= 4 && !WW.climax?.running && !chat().busy) {
         ui().chat?.typing?.(!!value);
@@ -4911,7 +4893,7 @@
   D.crowdIds = () => [...(D._seen || [])].slice(-40);
   // ?dev 才有：跳段、单跑一拍、直接进高潮、强制某个结局（配 &pace=0.2 缩短等待）
   if (DEV) {
-    const BEATS = { penDropBeat, act1HypeBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, tablemateBeat, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
+    const BEATS = { emptyChair, fakeBuffer, penDropBeat, act1HypeBeat, neckSnapBeat, dm27DesyncBeat, tryAct4Gambit, tablemateBeat, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
       climbBack, waterGo, cheeseLeave, crowdArrive, giftTip, day1Unlock, camTile, chapterCard, dolls, n27Leave, eyecareBeat, rustPayoff, stopMotionLoop,
       memeRound: (t) => memeRound(null, t || '鸡你太美'), memeHorror, memeWarn, snapStare, freezeBeat, chickenBeat, captionName,
       fingersBeat, hairOnPanel, peekAt, screamHit, onInsult, precedentHello, precedentBeat, returnedBeat, kickedEntry, afterKickVod,

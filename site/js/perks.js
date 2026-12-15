@@ -308,6 +308,7 @@
     if (ui().live && ui().live.giftBanner) ui().live.giftBanner({ user: name, avatar: (cu && cu.self && cu.self().avatar) || 'default', gift: '热可可', n: 1 });
     if (!st.firstGift) { st.firstGift = true; set('firstGift', true); setTimeout(() => ui().points && ui().points.add(20), 1400); }
     emit('gift:send', { name: '热可可', count: 1, perks: true, cups: st.cups, stage: stageN() });
+    if (D()?.herAway) return true;
     st.queue.push({ key: 'cocoa', label: '热可可', internal: true, extra: { stage: stageN() } });
     if (!o.quietQueue) pump();
     return true;

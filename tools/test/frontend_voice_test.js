@@ -13,7 +13,7 @@ const WW = {
   ui: {
     chat: { push(m) { messages.push(m.text); } },
     _: {
-      get: (_, value) => value, t: key => key, el: () => ({}),
+      get: (_, value) => value, set() {}, t: key => key, el: () => ({}),
       on: bus.on.bind(bus), emit: bus.emit.bind(bus),
     },
   },
@@ -52,10 +52,25 @@ assert.deepEqual(captions, [line + '。']);
 
 ctx.setTimeout = queueMicrotask;
 const replies = [];
+const actions = [];
+WW.action = {
+  window: () => null,
+  busy: () => false,
+  perform: async id => { actions.push(id); return { done: true }; },
+};
 WW.api = { v6Step: async () => ({ ok: true, reply: ['@27 第 3 题，算到 3.14 了；你呢～'] }) };
 WW.chat.herType = text => replies.push(text);
 assert.equal(WW.perks.redeem('sip').ok, true);
 setImmediate(() => {
   assert.deepEqual(replies, ['@27 第3题，算到3.14了；你呢～']);
-  console.log('frontend_voice_test OK');
+  WW.director.st.stage = 4;
+  WW.director.herAway = true;
+  const before = WW.perks.cocoaSent();
+  assert.equal(WW.perks.gift(), true);
+  assert.equal(WW.perks.cocoaSent(), before + 1);
+  setImmediate(() => {
+    assert.deepEqual(actions, ['sip']);
+    assert.equal(replies.length, 1);
+    console.log('frontend_voice_test OK');
+  });
 });

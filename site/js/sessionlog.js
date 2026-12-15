@@ -81,8 +81,6 @@
     'meta:shot': P(['n', 'step', 'mode', 'key', 'off'], 'shot'),
     'meta:shotstep': P(['n', 'step', 'key'], 'shot:step'),
     'meta:shotsnap': P(['kind'], 'shot:snap'),
-    'meta:away': P(['pip', 'aftermath'], 'away'),
-    'meta:returned': P(['secs', 'posted', 'backlog', 'callback', 'answered', 'stare'], 'returned'),
     'meta:twotabs': P(['role', 'peers']),
     'meta:rage': (p) => (p && (p.phase === 'start' || p.phase === 'black') ? ['rage', pick(p, ['phase', 'safe'])] : null),
     'story:kicked': P(['n', 'why'], 'kick'),
@@ -141,15 +139,6 @@
       if (!f) return;
       const r = f(p, evt);
       if (r) add(r[0], r[1]);
-    } catch (e) { /* ignore */ }
-  });
-
-  // 切走 / 回来（自己量，不靠别的模块）
-  let hiddenAt = doc.hidden ? Date.now() : 0;
-  doc.addEventListener('visibilitychange', () => {
-    try {
-      if (doc.hidden) { hiddenAt = Date.now(); add('tab', { hidden: true }); flush(true); }
-      else { add('tab', { hidden: false, awayMs: hiddenAt ? Date.now() - hiddenAt : 0 }); hiddenAt = 0; }
     } catch (e) { /* ignore */ }
   });
 

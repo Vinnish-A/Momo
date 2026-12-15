@@ -182,7 +182,7 @@
   // 含有它们的弹幕不发给后端
   function privateBits() {
     const st = WW.director?.st || {}, name = st.name || '';
-    const out = [...(st.deletedDrafts || [])];
+    const out = [...(WW.traces?.data().deleted || [])];
     for (const t of st.nickDrafts || []) if (t && t !== name && !name.includes(t)) out.push(t);
     try { for (const r of WW.nickname?.rejected?.(localStorage) || []) if (r?.name && r.name !== name) out.push(r.name); } catch (e) { /* ignore */ }
     return out.map((t) => String(t || '').trim()).filter((t) => [...t].length >= 2);

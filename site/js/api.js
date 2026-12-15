@@ -55,33 +55,12 @@
   const timers = new Set();
   const history = [];
 
-  // Cross-screen sensorimotor draft & focus trackers (60Hz proprioception fusion)
+  // 草稿和走神记录只供本地演出使用。
   const sensorState = {
-    draftBackspaces: 0,
-    deletedDraftSnippet: '',
-    lastDraftValue: '',
-    tabAwayCount: 0,
     cursorFocus: 'none',
     composerAdoptedThisTurn: false,
     suppressedIdleGroups: new Set(),
   };
-
-  if (doc && typeof doc.addEventListener === 'function') {
-    doc.addEventListener('visibilitychange', () => {
-      if (doc.hidden) sensorState.tabAwayCount += 1;
-    });
-    doc.addEventListener('keydown', (ev) => {
-      const input = findChatInput();
-      if (!input || ev.target !== input) return;
-      if (ev.key === 'Backspace') {
-        sensorState.draftBackspaces += 1;
-        if (sensorState.lastDraftValue && sensorState.lastDraftValue.length >= 3) {
-          sensorState.deletedDraftSnippet = sensorState.lastDraftValue.slice(0, 18);
-        }
-      }
-      sensorState.lastDraftValue = String(input.value || '');
-    }, true);
-  }
 
   const SOUND_MAP = {
     bulb_click_low: 'lamp_hum',
@@ -164,7 +143,7 @@
 
   function collectProprioceptiveFrame(overrides = {}) {
     // 她的身体和手上的事来自寞寞自身状态层（js/world/momo.js：舞台片段事件 + 行动层 + 当前任务）；
-    // 光标、草稿、切走这些是玩家这一侧的传感，下面照旧从 sensorState 合进来
+    // 光标这些是玩家这一侧的传感，下面照旧从 sensorState 合进来
     const labProp = (WW.momo && typeof WW.momo.frame === 'function') ? WW.momo.frame() : {};
     const st = WW.director?.st || {};
     const live = typeof WW.director?.liveState === 'function' ? WW.director.liveState() || {} : {};
@@ -201,10 +180,7 @@
         perceived_by_others: {},
         cursor_focus: sensorState.cursorFocus || 'none',
         panel_occluding_face: Boolean(live.occluded),
-        deleted_draft_snippet: sensorState.deletedDraftSnippet,
-        draft_backspace_count: sensorState.draftBackspaces || 0,
         composer_adopted_this_turn: Boolean(sensorState.composerAdoptedThisTurn),
-        tab_away_count: sensorState.tabAwayCount || 0,
         // 她手上的事和正在做的动作（WW.momo）
         task_paper: labProp.task_paper || '数学模拟卷第3套',
         task_question: Number(labProp.task_question || 17),
@@ -220,8 +196,6 @@
       overrides || {},
     );
 
-    sensorState.draftBackspaces = 0;
-    sensorState.deletedDraftSnippet = '';
     sensorState.composerAdoptedThisTurn = false;
     return frame;
   }
@@ -532,6 +506,10 @@
   function applyOutcome(res, contextText = '') {
     if (!res || !res.ok) return res;
 
+    if (res.stage?.node === 'taken') WW.horror?.taken();
+    if (WW.horror?.pending(res.stage?.node)) {
+      story().catch(error => console.warn('剧情演出未完成', error));
+    }
     const v2 = res.motions_v2_plan || null;
     if (v2 && Array.isArray(v2.exclude_idle_groups)) {
       for (const g of v2.exclude_idle_groups) {
@@ -611,7 +589,9 @@
 
   async function story(path = '', body) {
     const route = 'story/' + encodeURIComponent(await session()) + path;
-    return path && path !== '/ring' ? postMogents(route, body || {}) : getMogents(route, 4500);
+    const result = await (path && path !== '/ring' ? postMogents(route, body || {}) : getMogents(route, 4500));
+    if (path !== '/ring' && result.lines) await WW.horror?.perform(result);
+    return result;
   }
 
   async function ghostPen(opts = {}) {

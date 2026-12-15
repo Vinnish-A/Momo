@@ -1,0 +1,130 @@
+// 单独存放，绝不合入剧情快照、事件载荷或模型上下文。
+(function ({ WW }) {
+  const D = WW.director, B = WW.bus;
+  const data = () => WW.store.get('traces', {
+    away: [], deleted: [], dm: [], gaps: [], punctuation: [], waits: [], lines: [],
+  });
+  const save = t => WW.store.set('traces', t);
+  const add = (list, item, limit = 100) => {
+    list.push(item);
+    if (list.length > limit) list.shift();
+  };
+  function safe(s) {
+    const v = s.normalize('NFKC').replace(/[\s\p{Cf}]/gu, '');
+    if (!v || /@|(?:\d\D{0,3}){5}|[零〇一二三四五六七八九幺]{5}/.test(v)) return false;
+    if (/我叫|我是[\u4e00-\u9fff]{2,4}$|姓名|名字|真名|姓|身份证|电话|手机|邮箱|微信|密码|账号|学号|QQ/i.test(v)) return false;
+    return !/住在|我家|地址|学校|大学|学院|中学|小学|校区|宿舍|小区|街道|路.{0,8}号|[省市区县村镇栋室]/.test(v);
+  }
+  const away = new Map();
+  function attention(kind, start) {
+    if (start) {
+      if (!away.has(kind)) away.set(kind, Date.now());
+      return;
+    }
+    const at = away.get(kind);
+    away.delete(kind);
+    if (!at || D.st.ended) return;
+    const ms = Date.now() - at;
+    if (ms < (kind === 'dm' ? 8000 : kind === 'close' ? 0 : 4000)) return;
+    const t = data();
+    add(t.away, { kind, at, ms }, 500);
+    save(t);
+  }
+  document.addEventListener('visibilitychange', () => attention('tab', document.hidden));
+  B.on('vod:open', () => attention('vod', true));
+  B.on('vod:close', () => attention('vod', false));
+  document.addEventListener('mouseleave', e => {
+    if (e.clientY <= 2 && e.clientX > innerWidth - 80) {
+      attention('close', true);
+      attention('close', false);
+    }
+  });
+  const input = () => WW.ui.chat.inputEl;
+  document.addEventListener('focusin', e => attention('dm', e.target === input() && WW.ui.chat.tab() === 'dm'));
+  document.addEventListener('focusout', () => attention('dm', false));
+
+  B.on('ui:chatTab', ({ tab }) => attention('dm', tab === 'dm' && document.activeElement === input()));
+  B.on('modal:close', ({ kind }) => { if (kind === 'vod' || kind === 'vodPlayer') attention('vod', false); });
+  const drafts = new WeakMap();
+  // 中文输入法有时只在 compositionend 提交整段文字。
+  document.addEventListener('compositionend', e => {
+    if (!e.target.matches('.qb-write textarea') && e.target !== input()) return;
+    if (WW.climax.running || D.st.ended) return;
+    const d = drafts.get(e.target) || { gaps: [], punctuation: [] };
+    d.before = e.target.value;
+    d.last = performance.now();
+    drafts.set(e.target, d);
+  }, true);
+  document.addEventListener('input', e => {
+    const el = e.target, q = el.matches('.qb-write textarea');
+    if ((!q && el !== input()) || e.isComposing || D.st.ended || WW.climax.running) return;
+    const now = performance.now(), v = el.value;
+    const d = drafts.get(el) || { gaps: [], punctuation: [] };
+    const dt = now - d.last;
+    if (dt >= 10 && dt < 3000 && !e.inputType?.startsWith('delete')) {
+      add(/[，。！？,.!?~～…]/.test(e.data || '') ? d.punctuation : d.gaps, dt);
+    }
+    d.last = now;
+    if (!e.inputType?.startsWith('delete')) d.before = v;
+    drafts.set(el, d);
+    if (v || !e.inputType?.startsWith('delete')) return;
+    drafts.delete(el);
+    const s = d.before || '';
+    if (!safe(s)) return;
+    const t = data();
+    add(t.deleted, s);
+    if (q && [...s.trim()].length >= 4 && !t.answer && s.length > (t.question?.length || 0)) {
+      t.question = s;
+      if (D.st.stage === 4 && !D.herAway) t.due = Date.now() + 15000 + Math.random() * 18000;
+    }
+    save(t);
+  }, true);
+
+  function sent(el, text, to, publicLine) {
+    const d = drafts.get(el);
+    drafts.delete(el);
+    if (!d || el.value.trim() !== text || WW.climax.running || !safe(text)) return;
+    const t = data();
+    if (to) add(t.dm, { text, to, at: Date.now(), away: !!D.herAway });
+    if (D.st.stage <= 4) {
+      for (const key of ['gaps', 'punctuation']) d[key].forEach(ms => add(t[key], ms));
+      add(t.waits, Math.min(3000, performance.now() - d.last));
+      if (publicLine) add(t.lines, text);
+    }
+    save(t);
+  }
+  B.on('chat:send', ({ text }) => sent(input(), text, null, true));
+  B.on('dm:send', ({ text, to }) => sent(input(), text, to));
+  B.on('qbox:submit', ({ text }) => sent(document.querySelector('.qb-write textarea'), text));
+  function rhythm(spec) {
+    const { gaps, punctuation, waits, lines } = data();
+    const round = spec.round;
+    const fallback = { phrases: spec.phrases, delay: () => spec.charMs, wait: spec.graceMs };
+    if (round > 7 || !waits.length) return fallback;
+    const speed = round <= 3 ? 1 : 2;
+    const typical = list => list.reduce((sum, n) => sum + n, 0) / list.length;
+    const base = gaps.length ? typical(gaps) : 160;
+    const hello = lines.find(s => /^(你好|大家好|晚上好|早上好|哈[喽啰罗]|嗨|来了|晚安)[呀啊哇啦哈哦好～~！!。,.， ]*$/.test(s));
+    const ending = lines.filter(s => /[。~～]$/.test(s)).map(s => s.at(-1));
+    const suffix = ending.length > lines.length / 2 ? ending.at(-1) : '';
+    const laugh = lines.some(s => /哈哈/.test(s));
+    const phrases = spec.phrases.map(s => {
+      if (round === 1 && hello) return hello;
+      if (round === 1) s = '新来的？一起写题吧';
+      if (round === 2) s = '她在写第17题，别关页面就行';
+      if (round === 3 && laugh) s = '哈哈，' + s;
+      return s + suffix;
+    });
+    return {
+      phrases,
+      wait: Math.max(180, typical(waits)) / speed,
+      delay(next, i) {
+        if (!next) return 0;
+        const samples = /[，。！？,.!?~～…]/.test(next) && punctuation.length ? punctuation : gaps;
+        const ms = samples.length ? samples[(i - 1) % samples.length] : base;
+        return Math.max(40, Math.min(ms, 1200)) / speed;
+      },
+    };
+  }
+  WW.traces = { data, save, rhythm };
+})(window);

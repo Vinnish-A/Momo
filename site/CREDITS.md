@@ -176,3 +176,12 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 | `decoy_door_muffled_pound.mp3` | 厚门板内侧急促闷砸实录（freesound 872506、163363）+ 门锁震颤 "DoorLocked"（freesound 218994），经 560 Hz 门板隔音低通与走廊残响处理 | IGS_EMBSEN、MikaF、Yap_Audio_Production | CC0 1.0 / CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ），已剪辑和滤波 |
 | `apex_wraith_shatter.mp3` | "Glass breaking" & "Glass breaking 3"（Wikimedia Commons: `File:Glass_breaking_(Gravity_Sound).wav`、`File:Glass_breaking_3_(Gravity_Sound).wav`）+ 冰晶玻璃裂纹扩散实录（freesound 379008、155620）+ 空气微尘消散尾韵（freesound 384992） | Gravity Sound（https://www.gravitysound.studio/ ）、13FPanska_Cerny_Jan、samueljustice00、threadzz | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）/ CC0 1.0，已分层混音与混响处理 |
 | `apex_bright_room_tone.mp3` | "Roomtone Bedroom Small Quiet"（freesound 427838）+ "Quiet library ambience"（freesound 620683）纯净明亮展厅空气环境声，18 秒无缝交叉淡化循环 | leonelmail、xkeril | CC0 1.0 |
+
+### 近处的笔声和缓冲时的房间声
+
+以下 Freesound 实录均采用 CC0 1.0，剪辑后做了滤波和音量调整。
+
+- `cap_1.mp3` 至 `cap_3.mp3` 来自 dmunk 的 [Clicking Pen.wav](https://freesound.org/people/dmunk/sounds/331967/)，取同一支笔的三次按压和弹起。
+- `pen_drag.mp3` 来自 microman502 的 [Fake writing sounds](https://freesound.org/people/microman502/sounds/615343/)，取笔与纸面摩擦的一段。
+- `swallow.mp3` 来自 miacx 的 [swallowing water](https://freesound.org/people/miacx/sounds/614488/)。
+- `rings.mp3` 来自 shelbyshark 的 [Open Close Curtain.wav](https://freesound.org/people/shelbyshark/sounds/521218/)。

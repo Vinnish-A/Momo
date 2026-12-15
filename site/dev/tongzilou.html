@@ -3532,6 +3532,8 @@
 
     function initBlindScreamSchedule() {
       const sr = state.screamRuntime;
+      sr.firstLight = null;
+      scene.fog.density = 0.068;
       sr.queue = runConfig.screamQueue.slice();
       sr.intervals = runConfig.screamIntervals.slice();
       sr.harvested = [];
@@ -3549,24 +3551,69 @@
     }
 
     function activateWraithPursuitFromEmptyQueue(silentInit) {
-      const tr = state.trueTargetRoom;
-      const m = state.monster;
-      voiceLights.forEach((vl) => {
+      state.screamRuntime.firstLight = { elapsed: 0, lamp: null, shriek: !silentInit };
+      state.monster.active = false;
+      shadowSilhouette.visible = false;
+      if (!silentInit) audio.playGhostScream(0.86, 0);
+      for (const vl of voiceLights) {
         vl.onTimer = 0;
         vl.pendingTimer = -1;
-        vl.intensity = 0;
-      });
-      m.vanishing = false;
-      m.safeRoomCooldown = 0;
-      m.active = true;
-      m.mode = 'chase';
-      m.floor = tr ? tr.floor : 4;
-      m.y = (m.floor - 1) * BUILDING.floorHeight;
-      m.x = tr && tr.x >= 0 ? -15.5 : 15.5;
-      m.z = 0.0;
-      if (!silentInit) {
-        audio.playSample('ballast_flicker_buzz', { gain: 0.56, rate: 0.94, maxDur: 0.85, wet: 0.50 });
       }
+    }
+
+    // 从门廊入楼时先等玩家走进长廊。横穿楼道中点时，两头都不足 25 米。
+    function firstSight(dt, nowSec) {
+      const sr = state.screamRuntime, shot = sr.firstLight, m = state.monster;
+      if (!shot) return false;
+      monsterRig.root.visible = false;
+      if (!shot.shriek && audio.ctx?.state === 'running') {
+        audio.playGhostScream(0.86, 0);
+        shot.shriek = true;
+      }
+      if (!shot.lamp) {
+        if (state.zone !== 'corridor') return true;
+        shot.lamp = voiceLights.find(v => v.floor === state.floor && v.z === 0 &&
+          Math.abs(v.x - state.px) >= 25 && Math.abs(v.x - state.px) <= 30);
+        if (!shot.lamp) return true;
+        Object.assign(m, { x: shot.lamp.x, z: 0, floor: state.floor, y: (state.floor - 1) * BUILDING.floorHeight,
+          mode: 'search', speed: 0, whisper: false, screamPoseTimer: 0, vanishing: false, safeRoomCooldown: 0 });
+        m.yaw = m.x > state.px ? -Math.PI / 2 : Math.PI / 2;
+        monsterRig.blinkCooldown = 0;
+        monsterRig.initialized = false;
+        state.dripTimer = 2;
+        audio.setLoopGain('rain_distant', 0, 0, 0.1);
+      }
+      shot.elapsed += dt;
+      for (const v of voiceLights) { v.onTimer = 0; v.pendingTimer = -1; }
+      if (shot.elapsed < 0.85) return true;
+      if (shot.elapsed < 5.85) {
+        scene.fog.density = 0.019;
+        shot.lamp.onTimer = 1;
+        monsterRig.root.visible = true;
+        monsterRig.root.position.set(m.x, m.y, m.z);
+        monsterRig.root.rotation.y = m.yaw;
+        if (!shot.posed) {
+          poseMonster(m, dt, nowSec, Math.abs(m.x - state.px));
+          shot.posed = true;
+        }
+        return true;
+      }
+      if (!shot.dark) {
+        shot.dark = true;
+        scene.fog.density = 0.068;
+        audio.playRelayClick(4);
+        audio.setLoopGain('rain_distant', 0.26, 0, 0.35);
+      }
+      if (shot.elapsed >= 6.45) {
+        sr.firstLight = null;
+        const tr = state.trueTargetRoom;
+        m.floor = tr.floor;
+        m.y = (m.floor - 1) * BUILDING.floorHeight;
+        m.x = (m.floor === state.floor ? state.px : tr.x) > 0 ? -15.5 : 15.5;
+        m.active = true;
+        m.mode = 'chase';
+      }
+      return true;
     }
 
     function rollTargetRoomAndLandmarks(newSeed, keepRunOverrides) {
@@ -4042,10 +4089,10 @@
         const sl = voiceLightPool[i];
         if (i < activeList.length) {
           const v = activeList[i];
-          sl.position.set(v.x, v.y, v.z);
+          sl.position.set(v.x - (state.screamRuntime.firstLight?.lamp === v ? Math.sign(v.x) * 1.15 : 0), v.y, v.z);
           sl.target.position.set(v.x, v.y - 3.0, v.z);
           sl.target.updateMatrixWorld();
-          sl.intensity = v.intensity;
+          sl.intensity = state.screamRuntime.firstLight?.lamp === v ? 42 : v.intensity;
         } else {
           sl.intensity = 0;
         }
@@ -4135,6 +4182,8 @@
       }
       // While player is actively pushing the True Door for 1.0s, backstageSystem poses Wraith right behind left shoulder!
       if (backstageSystem.rt.trueDoorPushing) return;
+
+      if (firstSight(dt, nowSec)) return;
 
       // Track player stairwell loops for Dark-Deception cross-floor flanking + open_room taint + 0314 exit escape check!
       if (state.zone !== prevPlayerZone) {
@@ -4404,6 +4453,10 @@
 
       monsterRig.root.position.set(m.x, m.y, m.z);
       monsterRig.root.rotation.y = m.yaw;
+      poseMonster(m, dt, nowSec, dist3D);
+    }
+
+    function poseMonster(m, dt, nowSec, dist3D) {
 
       const ch = monsterRig.ch;
       const hi = ch.boneIndexByName.hips;
@@ -5473,7 +5526,7 @@
         state.stepAccum += movedDist;
         if (state.stepAccum >= stepLen) {
           state.stepAccum -= stepLen;
-          if (!overrideInput) audio.playPlayerFootstep(state.zone, isSprinting);
+          if (!overrideInput && !state.screamRuntime.firstLight?.lamp) audio.playPlayerFootstep(state.zone, isSprinting);
           emitSoundWave(state.px, state.py + 1.4, state.pz, state.floor, isSprinting ? 6.8 : 4.2);
         }
       } else {
@@ -5554,7 +5607,7 @@
       }
 
       // Corridor trap-door psychological interference (`decoy_door_muffled_pound.mp3`)
-      if (!overrideInput && state.zone === 'corridor' && !evolutionSystem.rt.active) {
+      if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor' && !evolutionSystem.rt.active) {
         state.decoyPoundCooldown -= dt;
         if (state.decoyPoundCooldown <= 0) {
           let nearTrap = null, nearTrapD = 4.2;
@@ -5959,6 +6012,8 @@
         screamQueueRemaining: state.screamRuntime.queue.slice(),
         screamHarvested: state.screamRuntime.harvested.slice(),
         screamFrozen: state.screamRuntime.frozen,
+        firstLight: state.screamRuntime.firstLight?.elapsed ?? null,
+        wraithPose: monsterRig.root.visible ? monsterRig.poseId : null,
         monster: Object.assign({}, state.monster),
         endingTriggered: state.endingTriggered,
         endingReason: state.endingReason || null,

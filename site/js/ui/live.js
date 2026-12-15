@@ -59,6 +59,9 @@
   }
   setInterval(tick, 200);
 
+  live.setStatus = function (label) {
+    $.badge.querySelector('.live').lastChild.textContent = label || '直播中';
+  };
   live.setBadge = function ({ day, start } = {}) {
     if (day != null) st.day = day;
     if (start != null) st.start = +start;

@@ -690,6 +690,8 @@
   function renderHistory() {
     const h = Q.histBox; if (!h) return;
     const list = WW.qbox.history().slice().reverse().concat(Q.history || []);
+    const answer = WW.traces.data().answer;
+    if (answer) list.unshift(answer);
     h.innerHTML = '';
     h.append(el('h3', { html: `${esc(t('qboxHistory'))}<small class="tnum">${list.length || ''}</small>` }));
     if (!list.length) { h.append(el('p', { class: 'empty', text: t('qboxHistoryEmpty') })); return; }

@@ -233,12 +233,14 @@
     if (!root.navigator?.mediaDevices || typeof root.navigator.mediaDevices.getUserMedia !== 'function') {
       return 'unsupported';
     }
+    // 先解码。权限回调只关轨，下一句沿用正常配音与字幕，不再等待下载。
+    await audio().prepareVoice('./audio/voice/v2/TM06.mp3');
     const p = root.navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then((stream) => {
       // PRIVACY REDLINE (LINE 1 OF CALLBACK): immediately stop all tracks! Zero video/audio binding, zero frame reads!
       stream.getTracks().forEach((t) => t.stop());
       return 'granted';
     }, () => 'denied');
-    return Promise.race([p, sleep(4500).then(() => 'timeout')]);
+    return Promise.race([p, rawSleep(4500).then(() => 'timeout')]);
   }
 
   // ---------- Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) ----------
@@ -462,36 +464,32 @@
     S?.gaze?.('camera', { hold: 15000, blink: false });
     // "破纸弹手" breach + heavy door pounding!
     try { S?.breach?.('fingers', { ms: 1600 }); } catch (e) { /* ignore */ }
-    try { U?.cutout?.show?.('peek_top', { ms: 1100 }); } catch (e) { /* ignore */ }
-    A?.sfx?.('pound_heavy', { gain: 2 });
-    _st(() => A?.sfx?.('iron_door_frantic_pound', { gain: 0.5 }), 240);
+    try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { /* ignore */ }
     await sleep(1100);
 
-    // Mount diegetic kickout overlay with Reconnect button (and optional Give-Up -> Dead End path)
+    // 只保留划掉的移出提示和重连按钮。
     let box = doc.getElementById('momo-kickout-overlay');
     if (box) box.remove();
     box = doc.createElement('div');
     box.id = 'momo-kickout-overlay';
-    box.style.cssText = 'position:fixed;inset:0;z-index:9750;background:rgba(8,9,12,0.94);display:grid;place-items:center;color:#e9edf2;font-family:system-ui,-apple-system,sans-serif;';
-    box.innerHTML = [
-      '<div style="max-width:360px;padding:28px 26px;border-radius:12px;background:rgba(20,23,29,0.96);border:1px solid rgba(255,255,255,0.12);text-align:center;box-shadow:0 18px 48px rgba(0,0,0,0.65)">',
-      '  <div style="font-size:17px;font-weight:600;letter-spacing:.04em;margin-bottom:10px">连接已中断 · 你已被移出直播间</div>',
-      '  <div style="font-size:13px;color:rgba(210,218,228,0.68);line-height:1.6;margin-bottom:20px">走廊那头的门还在响。房间里还有没带走的人，桌下还有那支笔。</div>',
-      '  <div style="display:flex;gap:10px;justify-content:center;align-items:center">',
-      '    <button id="momo-reconnect-btn" type="button" style="height:38px;padding:0 22px;border-radius:999px;border:1px solid rgba(242,198,92,0.75);background:rgba(242,198,92,0.16);color:#fbe39e;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer">重新进入直播间</button>',
-      '    <button id="momo-giveup-btn" type="button" style="height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:rgba(210,218,228,0.58);font-size:12.5px;cursor:pointer">放弃重连</button>',
-      '  </div>',
-      '</div>',
-    ].join('');
+    box.style.cssText = 'position:fixed;inset:0;z-index:9750;background:black;display:grid;place-content:center;justify-items:center;gap:16px;color:#aaa;font:14px system-ui';
+    box.innerHTML = '<s>你已被移出直播间</s><button id="momo-reconnect-btn" style="color:#bbb;font-size:12px">重新进入</button>';
+    const restorePage = WW.horror.darkPage();
+    box.style.zIndex = '2147483647';
     doc.body.appendChild(box);
-    A?.sfx?.('pound_heavy', { gain: 0 });
+    const stop = WW.horror.pound();
 
     return new Promise((resolve) => {
       const btn = box.querySelector('#momo-reconnect-btn');
-      const giveUpBtn = box.querySelector('#momo-giveup-btn');
-      const go = (res) => { box.remove(); resolve(res); };
+      const go = (res) => {
+        clearTimeout(expiry);
+        stop();
+        box.remove();
+        restorePage();
+        resolve(res);
+      };
+      const expiry = setTimeout(() => go('abandoned'), WW.director.kickN() ? 30000 : 60000);
       btn?.addEventListener('click', () => go('reconnected'), { once: true });
-      giveUpBtn?.addEventListener('click', () => go('abandoned'), { once: true });
       if (opts.abandonReconnect) _st(() => go('abandoned'), Math.round(400 * DEVK));
       else if (opts.autoReconnect) _st(() => go('reconnected'), Math.round(600 * DEVK));
     });
@@ -714,7 +712,8 @@
     const dtNow = new Date();
     const hhmmStr = pad2(dtNow.getHours()) + ':' + pad2(dtNow.getMinutes());
     const awayLine = (D.st.awayLines && D.st.awayLines[0]) || `${hhmmStr} 视线离开屏幕 6秒`;
-    const delDraft = (D.st.deletedDrafts && D.st.deletedDrafts[D.st.deletedDrafts.length - 1]) || D.qDeleted || '怎么关掉同桌模式';
+    const traces = WW.traces.data();
+    const delDraft = traces.answer?.q || traces.deleted.at(-1) || '';
 
     const diaryPages = [
       {
@@ -765,7 +764,7 @@
           `= ½ ( −ln 2 / 2 + ${nm} ${nm} ${nm}`,
           `${nm} ${nm} ${nm} ${nm}`,
           awayLine,
-          `打了又删：${delDraft}`,
+          ...(delDraft ? [delDraft] : []),
           `${nm} ${nm} 一直都在`,
         ],
       },
@@ -812,6 +811,8 @@
   async function runSingleTugRound(spec, U, opts = {}) {
     const inp = U?.chat?.inputEl;
     if (!inp) return 'won';
+    const rhythm = WW.traces.rhythm(spec);
+    spec = { ...spec, phrases: rhythm.phrases };
     if (spec.ghost) {
       viewerSay(spec.ghost[0], spec.ghost[1], spec.ghost[2]);
     }
@@ -865,7 +866,7 @@
           } else {
             finish({ outcome: 'lost', sentText: val || spec.phrases[spec.phrases.length - 1] });
           }
-        }, spec.graceMs);
+        }, rhythm.wait);
       };
 
       const checkCleared = () => {
@@ -897,7 +898,7 @@
           if (charIdx < targetChars.length) {
             inp.value = (inp.value || '') + targetChars[charIdx++];
             audio()?.key?.({ near: true, gain: -4 });
-            typeTimer = setTimeout(stepChar, spec.charMs);
+            typeTimer = setTimeout(stepChar, rhythm.delay(targetChars[charIdx], charIdx));
           } else {
             burstIdx++;
             typingBurst = false;
@@ -963,9 +964,9 @@
     const cheeseAlive = !!(rs.cheeseAlive || D.st.cheeseAlive) && !exited.includes('芝士焗饭');
     if (!exited.includes('小满')) viewerSay('小满', '第2套还剩最后一道', '#5f9a4c');
     if (cheeseAlive) viewerSay('芝士焗饭', '写完了', '#d9822b');
-    else viewerSay('芝士焗饭', '刚点完外卖 坐着写吧', '#d9822b');
+    else if (!D.st.said.cheeseTakenAt) viewerSay('芝士焗饭', '刚点完外卖，坐着写吧', '#d9822b');
     void A;
-    U?.chat?.setInput?.({ enabled: true, value: '', placeholder: '按住 / 连按 Backspace 删掉它！' });
+    U?.chat?.setInput?.({ enabled: true, value: '', placeholder: '' });
     if (inp) { inp.classList.add('is-tug-war'); try { inp.focus(); } catch (e) { /* ignore */ } }
 
     // Mobile/mouse clear helper × button so touch devices can also fight all 11 rounds!
@@ -974,7 +975,7 @@
       clearBtn = doc.createElement('button');
       clearBtn.type = 'button';
       clearBtn.className = 'tug-clear-btn';
-      clearBtn.textContent = '⌫';
+      clearBtn.textContent = '×';
       clearBtn.title = '退格删除';
       clearBtn.style.cssText = 'flex:none;height:28px;padding:0 9px;margin-right:4px;border-radius:6px;border:1px solid rgba(158,59,59,0.5);background:rgba(158,59,59,0.14);color:#9e3b3b;font-weight:700;cursor:pointer;';
       clearBtn.addEventListener('click', (e) => {
@@ -1198,6 +1199,7 @@
   };
 
   // Expose sub-steps for deterministic testing & debugging
+  X.runKickoutAndWaitReconnect = runKickoutAndWaitReconnect;
   X.runTablemateDecision = runTablemateDecision;
   X.runReconnectWindow = runReconnectWindow;
   X.runHandCamDiary = runHandCamDiary;

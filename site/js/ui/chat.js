@@ -357,6 +357,7 @@
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
+    if (chat.localGhost) return chat.localGhost;
     if (activeTab === 'dm') {
       const th = dmState.threads.get(dmState.current);
       if (th && th.status !== 'online') return '';
@@ -419,6 +420,11 @@
     return true;
   }
   chat.completeGhost = completeGhost;
+  chat.echo = text => {
+    chat.localGhost = text;
+    syncGhostMirror();
+  };
+  input.addEventListener('input', () => { if (chat.localGhost) chat.echo(''); });
 
   chat.setGhost = function (textOrList, mode) {
     if (mode && GHOST_POOLS[mode]) ghost.mode = mode;
@@ -573,6 +579,7 @@
       });
       bubble.append(att);
     }
+    if (mine) bubble.append(el('small', { class: 'dmm-read', style: 'display:block;text-align:right;opacity:.62;font-size:11px;margin-top:3px', text: m.read ? '已读' : '未读' }));
     if (mine) row.append(bubble, av);
     else row.append(av, bubble);
     return row;
@@ -645,7 +652,15 @@
     dmState.bannerTimer = setTimeout(hideDmBanner, o.ms || (o.img ? 9500 : 6500));
   }
 
+  const taken = who => who === '芝士焗饭' && WW.director?.st?.said?.cheeseTakenAt;
+  function receipt(m, read) {
+    if (!m) return;
+    m.read = read;
+    const label = dmFeed.querySelector('[data-mid="' + CSS.escape(m.id) + '"] .dmm-read');
+    if (label) label.textContent = read ? '已读' : '未读';
+  }
   function appendDmMessage(who, msg) {
+    if (!msg.self && taken(who)) return null;
     const th = ensureThread(who);
     const entry = Object.assign({
       id: msg.id || ('dmm' + (++dmState.seq)),
@@ -659,6 +674,13 @@
       time: msg.time || Date.now(),
       avatar: msg.avatar || null,
     });
+    if (entry.self) {
+      entry.read = !!taken(who);
+      if (!entry.read) setTimeout(() => {
+        if (who === '芝士焗饭' && (taken(who) || WW.director.cheeseRescueWindow?.active)) return;
+        receipt(entry, true);
+      }, 1800);
+    } else if (entry.kind === 'text') receipt(th.msgs.findLast(m => m.self), true);
     th.msgs.push(entry);
     if (th.msgs.length > 80) th.msgs = th.msgs.slice(-80);
     const viewingThis = activeTab === 'dm' && dmState.current === th.name;
@@ -697,7 +719,7 @@
 
     const sendOpts = Object.assign({ autoApply: true, timeoutMs: 7500 }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
     const res = await WW.api.sendDm(to, cleanTxt, sendOpts);
-    if (!res.ok || th.status !== 'online') return;
+    if (!res.ok || th.status !== 'online' || taken(to)) return;
     const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];
     const muts = res.mutations || {};
     if (to === '27' && askDesync && !th.sentSnap) {
@@ -742,7 +764,17 @@
   }
 
   const dmApi = (ui.dm = ui.dm || {});
+  dmApi.taken = function () {
+    const who = '芝士焗饭';
+    if (taken(who)) return;
+    WW.director.st.said.cheeseTakenAt = Date.now();
+    WW.director.save();
+    dmState.pendingOnReply.delete(who);
+    const last = ensureThread(who).msgs.findLast(m => m.self);
+    if (last && !last.read) setTimeout(() => receipt(last, true), 6000 + Math.random() * 4000);
+  };
   dmApi._workspaceShow = function (from, text, o = {}) {
+    if (taken(from)) return;
     from = String(from || '27');
     const cleanText = String(text || '');
     const id = 'dm' + (++dmState.seq);
@@ -795,6 +827,10 @@
     const val = String(text || '').trim();
     if (!val || th.status !== 'online') return false;
     appendDmMessage(target, { self: true, text: val, time: Date.now() });
+    if (taken(target)) {
+      emit('dm:send', { to: target, text: val });
+      return true;
+    }
     const hook = dmState.pendingOnReply.get(target);
     if (hook) {
       dmState.pendingOnReply.delete(target);
@@ -812,7 +848,7 @@
     return dmApi.forwardQbox(target, history.at(-1 - idxFromEnd));
   };
   dmApi.forwardQbox = function (target, item) {
-    if (!item || !item.q) return false;
+    if (!item || !item.q || taken(target)) return false;
     const cardText = `【转发提问箱记录】问「${item.q}」→ 答「${item.a}」`;
     return dmApi.send(target, cardText, { forwarded_qbox: { q: String(item.q), a: String(item.a) } });
   };
