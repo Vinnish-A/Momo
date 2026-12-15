@@ -198,6 +198,23 @@
       }
       lastDragPt = [x, y];
     }
+    // 笔已经回到指尖。刚才向左划出的墨痕，隔了一会儿从纸的另一端反着续上。
+    function secondStroke() {
+      if (g.safe() || over || holdId == null || !dragStrokes.length) return;
+      const echo = dragStrokes.map(([x0, y0, x1, y1, alpha, width]) =>
+        [1 - x1, y1, 1 - x0, y0, alpha * 0.8, width]).reverse();
+      const ctx = paper.getContext('2d');
+      echo.forEach((stroke, i) => g.later(1300 * i / echo.length, () => {
+        if (over || wild.on || busy || holdId == null) return;
+        const [x0, y0, x1, y1, alpha, width] = stroke;
+        dragStrokes.push(stroke);
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.strokeStyle = '#1d2570'; ctx.globalAlpha = alpha; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(x0 * BW, y0 * BH); ctx.lineTo(x1 * BW, y1 * BH); ctx.stroke();
+        ctx.restore();
+      }));
+    }
     // 深夜窄台灯光圈 + 桌子对面悄然探头凑近的低头人影轮廓（压在纸面上半截，不跳脸，随呼吸极其缓慢起伏）
     let presenceSmooth2D = 0;
     function drawNocturnalShade(fdt, nx, auth) {
@@ -768,7 +785,10 @@
       // 开场里松手：笔的动作只在按住时走，永远走不完，所以跟 ended 赛跑（不去强行结束动作：正在答的那一题不该接着演下去）
       if (!over) { presence = 0.20; A.play(G.asset('audio/sfx/pencil_glide_1.mp3'), { gain: -10, raw: true }).catch(() => null); await Promise.race([to('在', 2200), ended]); await g.sleep(800); }
       if (!over) await Promise.race([back(1000), ended]);
-      if (!over) { mkChips(); setChips(true); }
+      if (!over) {
+        mkChips(); setChips(true);
+        g.later(1700, secondStroke);
+      }
       const tEnd = (o.seconds || (o.assist ? 27 : 41)) * 1000;
       const tStart = g.now();
       if (g.present('小满')) g.later(16000, () => { if (!over) g.viewer('小满', '别松手啊'); });

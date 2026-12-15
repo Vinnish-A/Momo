@@ -1018,6 +1018,11 @@ export async function play(g) {
       let neckYaw = 0;
       let neckPitch = 0.62; // 默认深深低头，整张脸埋进逆光阴影
 
+      // 刚离座时它低着头。头和肩膀都离开视野以后才抬头。
+      if (p.blank && !p.faceMe && S.phase === 'walk' && !safe) {
+        _v.set(px, p.h * 0.8, pz).project(cam);
+        if (_v.z > 1 || Math.abs(_v.x) > 1.42) p.faceMe = true;
+      }
       if (p.turned || p.faceMe) {
         // 第 3 轮齐刷刷转向你、或空白替身一直把脸对着你！
         bodyYaw = camYaw;
@@ -1503,6 +1508,9 @@ export async function play(g) {
   clothSound(c1, false);
   await g.sleep(1300);
   S.cloth.visible = false;
+  // 玩家回头以后才会放回圈对面，第二块没有落地声。
+  const forgotten = S.cloth.clone();
+  W.scene.add(forgotten);
   silence(false);
   xm.hop = g.now();
   realAt('creak_real', { x: xm.x, y: 0.1, z: xm.z }, { gain: -8, rate: 1.1 });
@@ -1565,6 +1573,7 @@ export async function play(g) {
     const t = aimAt(wx, S.wraith ? 1.18 : 1.02, wz);
     await camTo({ yaw: t.yaw, pitch: t.pitch }, 420);
     g.check();
+    if (!safe && !W.seen(forgotten, { margin: 1.2 }).inFrame) forgotten.visible = true;
     // 转过来的那一帧：呼吸一下没了；它脚下的地板响一声
     stopBreath();
     realAt('creak_real', { x: K.x, y: 0.05, z: K.z }, { gain: -6, rate: 0.82 });
@@ -1612,7 +1621,7 @@ export async function play(g) {
   await walkTo(mySeat.x, mySeat.z, 1500);
   g.check();
   // 一下子：那儿坐着一个空白的。没有名字
-  const blank = { name: '', blank: true, faceMe: true };
+  const blank = { name: '', blank: true, faceMe: safe };
   await makeSeated(W, blank, { hairStyle: 'bob', face: 'blank', dim: 0.86, h: 0.82, body: '#0c0e13', hair_c: '#07080b', skin: '#8f8b84' });
   const iMe = people.indexOf(me);
   people[iMe] = blank;
@@ -1727,6 +1736,7 @@ export async function play(g) {
   }
   // 蹲一下，手绢落在他身后
   walk3.eye = EYE_STAND - 0.25; g.later(420, () => { walk3.eye = EYE_STAND; });
+  if (dropped === xm) forgotten.position.x += 0.29;
   const c3 = clothAt(dropped);
   clothSound(c3, false);
   g.detail.dropped = kind; g.detail.dropName = dropped.name || ''; g.detail.auto = auto;

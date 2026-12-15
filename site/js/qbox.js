@@ -80,12 +80,20 @@
       return;
     }
     if (!current() || !response?.ok) return;
-    box.closed = box.completed = false;
+    // 额度为零时保留最后一条回答，提问箱仍上锁。未拿到额度时保留本局回执。
+    const gated = stage === 4;
+    const quota = gated ? response.qbox_quota : 0;
+    if (gated && (!Number.isInteger(quota) || quota < 0)) {
+      console.error('[qbox] invalid qbox_quota');
+      return;
+    }
+    box.completed = false;
     box.attempts = 0;
-    box.quota = stage === 4 ? (response.qbox_quota || 3) : 0;
+    box.closed = gated && quota === 0;
+    box.quota = quota;
     director.save();
-    ui.setLocked(false, { autoRelock: stage === 4, quota: box.quota });
-    WW.bus.emit('qbox:unlocked', { quota: box.quota });
+    ui.setLocked(box.closed, { autoRelock: gated, quota });
+    if (!box.closed) WW.bus.emit('qbox:unlocked', { quota });
   }
 
   WW.bus.on('qbox:submit', ask);

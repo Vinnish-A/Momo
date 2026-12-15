@@ -29,19 +29,6 @@ with run_live_server() as base, sync_playwright() as pw:
         ),
     )
 
-    # Skip setup chatter and jump directly to the last beat in the real chain.
-    def director(route):
-        src = (root / "site/js/director.js").read_text()
-        start = src.index("      runTl(3);")
-        end = src.index("{ ms: 3000, key: 'game:focus'")
-        src = src[:start] + "      chain(3, [" + src[end:]
-        src = src.replace(
-            "if (st.said['game:focus'] && !st.said.chairReturned) emptyChair();",
-            "emptyChair(); return;",
-        )
-        route.fulfill(body=src, content_type="text/javascript")
-
-    page.route("**/js/director.js", director)
     page.goto(base + "/?dev&pace=0.05&vr=0", wait_until="domcontentloaded")
     page.evaluate("""async () => {
         await WW.ui.ready;
@@ -78,11 +65,23 @@ with run_live_server() as base, sync_playwright() as pw:
             {lighting:'night',mode:'live',warm:false});
           WW.ui.live.loading(false);
         }""")
-    page.evaluate("WW.ui.qbox.close(); WW.director.enter(3)")
+    # Exercise the public presentation entry points, with only the two relevant nodes.
+    page.evaluate("""() => {
+        WW.ui.qbox.close();
+        WW.director.enter(3);
+        window.focusNode={s:{node:'focus'}};
+        window.finished=WW.director.present(focusNode);
+    }""")
     page.wait_for_selector(".wwg-focus")
     page.click(".wwg-quit")
+    page.evaluate("finished")
+    assert page.evaluate("focusNode.gameResult") == "quit"
+    page.evaluate("WW.director.enter(4)")
     page.wait_for_function("WW.director.st.stage===4 && WW.ui.qbox.isLocked()")
     if "--stage" in sys.argv:
+        page.evaluate("""() => WW.director.present({
+            s:{node:'empty'}, cleanup:fn=>window.stopChair=fn, on:()=>{}, button:()=>{}
+        })""")
         assert page.evaluate("WW.stage.herHidden")
         page.wait_for_timeout(400)
         page.locator("#player").screenshot(
@@ -110,16 +109,48 @@ with run_live_server() as base, sync_playwright() as pw:
         page.click(".wwg-quit")
         page.wait_for_function("WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
         assert page.evaluate("results.at(-1)") == ["darkroom", kind, "quit"]
-    # Fail twice, then lose the unlock reply. Retry must not start a third game.
+    # Lose the first response after a real settlement. Retry with the same game ID.
     page.evaluate("""() => {
+      const reopen=WW.api.reopenQbox;
+      window.replies=[];
       WW.director.playGame=async()=>({result:'lose'});
-      window.attempts=0;
-      WW.api.reopenQbox=async()=>({ok:++attempts>1,qbox_quota:4});
+      WW.api.reopenQbox=async (result,id)=>{
+        const response=await reopen(result,id);
+        replies.push([id,response.qbox_quota]);
+        return replies.length===1 ? {ok:false} : response;
+      };
     }""")
-    for _ in range(3):
-        page.click(".qbd-btn")
-    page.wait_for_function("!WW.ui.qbox.isLocked()")
-    assert page.evaluate("attempts===2 && WW.director.st.qbox.quota===4")
+    page.click(".qbd-btn")
+    page.wait_for_function("WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
+    page.click(".qbd-btn")
+    page.wait_for_function("WW.ui.qbox.isOpen() && !WW.ui.qbox.isLocked()")
+    assert page.evaluate("""replies.length===2 && !!replies[0][0] &&
+        replies[0][0]===replies[1][0] && replies[0][1]===replies[1][1] &&
+        replies[1][1]===WW.director.st.qbox.quota""")
+
+    # Deliver a change in balance twice, as can happen with story + reply updates.
+    def balance(route):
+        route.fulfill(
+            json={
+                "ok": True,
+                "qbox_closed": remaining == 0,
+                "qbox_quota": remaining,
+                "reply": ["在写题。"],
+            }
+        )
+
+    page.route("**/api/mogents/v6-step", balance)
+    before = page.evaluate("WW.qbox.history().length")
+    for remaining in (6, 2, 2, 0):
+        submit("你在干吗？")
+        assert page.evaluate("WW.director.st.qbox.quota") == remaining
+        assert page.evaluate("WW.ui.qbox.isLocked()") == (remaining == 0)
+        if remaining:
+            assert str(remaining) in page.locator(".qb-quota-chip").inner_text()
+        else:
+            assert page.locator(".qb-quota-chip").is_hidden()
+    assert page.evaluate("WW.qbox.history().length") == before + 4
+    assert page.evaluate("replies.length===2")
     page.evaluate("WW.ui.qbox.close()")
     assert page.evaluate("""async () => {
         const r=await WW.games.start('focus',{flat:true,storyFocus:true,introTimeout:120});

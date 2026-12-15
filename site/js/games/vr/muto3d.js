@@ -636,9 +636,29 @@ export async function play(g) {
 .wwg-muto.wwg-vr .wwg-body{flex:1 1 auto;height:auto;min-height:0}
 @media (max-width:759px){.wwg-muto.wwg-vr .wwg-body{height:auto}}
 .wwg-muto.wwg-vr .wwg-intro .k{display:block}
+.wwg-muto .wwvr-prompt{top:max(10%,calc(52px + env(safe-area-inset-top,0px)));transform:translateX(-50%)}
+.wwg-muto .wwvr-prompt b{font-size:clamp(24px,min(5vw,6vh),48px)}
+.wwg-muto .wwvr-prompt small{font-size:clamp(15px,2.5vh,21px);margin-top:.26em}
+.wwg-muto .wwvr-prompt.below{top:auto;bottom:28%}
+@media(max-height:490px){
+  .wwg-muto .wwvr-prompt{display:flex;justify-content:center;align-items:center;gap:12px}
+  .wwg-muto .wwvr-prompt small{margin:0}
+}
 .wwg-muto.wwg-vr .wwvr-foot{font-size:clamp(16px,1.6vw,20px);letter-spacing:.06em}
 
 `);
+
+  // 玩家可以仰头或俯视。镜头扫过上沿时让出她的头，回到中央后再把提示放回去。
+  W.onTick(() => {
+    const prompt = W.hud.querySelector('.wwvr-prompt');
+    if (!prompt || !prompt.firstChild) return;
+    W.camera.updateMatrixWorld();
+    const top = her.head();
+    top.y += 0.24;
+    top.project(W.camera);
+    const limit = prompt.classList.contains('below') ? 0.42 : 0.36;
+    prompt.classList.toggle('below', top.z < 1 && (1 - top.y) / 2 < limit);
+  });
 
   // ---- 进度：离她有多近（0 = 门口，1 = 贴着她）
   const dist0 = Math.hypot(START.x - HER0.x, START.z - HER0.z);

@@ -192,12 +192,6 @@
       tbar.firstChild.style.width = Math.max(0, (1 - t / T) * 100) + '%';
       tbar.classList.toggle('low', T - t <= 15);
       P.setInfo(`剩${Math.max(0, T - t)}秒`);
-      // 看另一张图时，空椅上多了一道轮廓。提示出现前就淡掉。
-      if (t === HINT - 8 && !g.safe() && imH && !pb.cv.matches(':hover')) {
-        bAlpha = 0.3;
-        draw();
-        g.later(1300, () => { if (!over) { bAlpha = 0; draw(); } });
-      }
       if (t === HINT && !found.has('chair')) { hinted = true; hintEl.hidden = false; g.round(2, { hint: 'chair' }); A.synth.soft('tick').then((b) => A.play(b, { gain: -6 })); }
       if (t >= T) timeout();
     };
@@ -218,11 +212,24 @@
       }
       return null;
     }
+    // 先看过 B，再回到 A 找线索时，B 里的椅背上才多出人影。再回去看，它还在。
+    let inspectedB = false;
+    const glanceAway = () => {
+      if (!inspectedB || !found.size || over || g.safe() || !imH || bAlpha >= 0.36) return;
+      inspectedB = false;
+      bAlpha += 0.18;
+      draw();
+    };
+    g.on(pb.cv, 'pointerenter', () => { inspectedB = true; });
+    g.on(pa.cv, 'pointerenter', glanceAway);
+    g.onResume(glanceAway);
     function updDots() { [...dots.children].forEach((d, i) => d.classList.toggle('on', i < found.size)); }
     const onClick = (p, isB) => (e) => {
       if (over || !g.alive) return;
       const r = p.cv.getBoundingClientRect();
       const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      if (isB) inspectedB = true;
+      else glanceAway();
       const k = hitTest(nx, ny);
       if (!k) {
         const x = el('div', { class: 'wwg-df-x', text: '×', style: { left: (e.clientX - r.left) + 'px', top: (e.clientY - r.top) + 'px' } });
@@ -260,7 +267,7 @@
 
     // ---- 三种结局
     async function chair(path, how) {
-      if (over) return; over = true; bAlpha = 0;
+      if (over) return; over = true;
       loupe.hidden = true;
       const scareImg = path === 'scare' ? scareP : null;
       if (path === 'quiet' || how === 'click') g.toast('找到了：椅子上没有人', 'ok', 1700, pb.box);
@@ -289,13 +296,14 @@
       resolveEnd({ result: 'win', detail: { found: [...found], path, how } });
     }
     async function timeout() {
-      if (over) return; over = true; bAlpha = 0;
+      if (over) return; over = true;
+      const initial = bAlpha;
       loupe.hidden = true;
       label.innerHTML = '<b>时间到</b>';
       hintEl.hidden = true;
       // 不吓人：B 慢慢变成她坐在椅子上，看着你
       const t0 = g.now();
-      await new Promise((res) => { const f = () => { const k = Math.min(1, (g.now() - t0) / 3200); bAlpha = k; draw(); if (k < 1 && g.alive) requestAnimationFrame(f); else res(); }; f(); });
+      await new Promise((res) => { const f = () => { const k = Math.min(1, (g.now() - t0) / 3200); bAlpha = initial + (1 - initial) * k; draw(); if (k < 1 && g.alive) requestAnimationFrame(f); else res(); }; f(); });
       g.round(3, { timeout: true });
       await g.sleep(3400);
       const idle = g.inputs === 0;   // 开始以后一下都没动过：算没理，不算输

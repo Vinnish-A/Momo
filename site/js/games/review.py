@@ -12,17 +12,20 @@ from playwright.sync_api import sync_playwright
 here = Path(__file__).resolve().parent
 site = here.parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument(
-    "games", nargs="*", default=["muto", "focus", "diff", "hanky", "bixian"]
-)
+parser.add_argument("games", nargs="*")
 parser.add_argument("--runs", type=int, default=60)
 parser.add_argument("--base")
 parser.add_argument("--shots", action="store_true")
 parser.add_argument("--vr", action="store_true")
 parser.add_argument("--assist", action="store_true")
+parser.add_argument("--profile", type=int, choices=(0, 1, 2))
 args = parser.parse_args()
-if args.vr and not args.shots:
-    parser.error("--vr is for screenshot checks only")
+if not args.games:
+    args.games = ["muto", "hanky", "bixian", "focus"]
+    if not args.vr:
+        args.games.append("diff")
+if args.vr and set(args.games) - {"hanky", "muto", "bixian", "focus"}:
+    parser.error("3D modes: muto hanky bixian focus (standalone)")
 if args.shots and args.assist:
     parser.error("choose --shots or --assist")
 html = (
@@ -56,6 +59,23 @@ def route(r):
             if args.base
             else asset.read_text()
         )
+        if args.vr and args.shots and kind == "focus":
+            # Render each requested view in full, advancing only the matrices between shots.
+            code = code.replace(
+                "W.render = function () {",
+                """W.render = function () {
+              if (!window.captureFrame) {scene.updateMatrixWorld(); camera.updateMatrixWorld(); return;}
+            """,
+            )
+        if args.vr and not args.shots:
+            # Keep the scene graph, character, collisions and all game ticks.
+            # Skip only GPU submission in statistical runs on software WebGL.
+            code = code.replace("renderer.compile(scene, camera);", "")
+            code = code.replace(
+                "renderer.render(scene, camera);",
+                "scene.updateMatrixWorld(); camera.updateMatrixWorld();",
+            )
+            code = code.replace("renderer.render(postScene, postCam);", "")
         # Read only the rendered path, like a player tracing the line.
         code = code.replace(
             "lv = i; path = spline",
@@ -71,7 +91,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     os.environ["MOMO_STATE"] = tmp
     browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
     for kind in args.games:
-        for profile in [2] if args.assist else range(2 if args.shots else 3):
+        profiles = [2] if args.assist else range(2 if args.shots else 3)
+        for profile in profiles if args.profile is None else [args.profile]:
             page = browser.new_page(
                 viewport=dict(width=390, height=844)
                 if args.shots and profile
@@ -103,7 +124,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             rows = []
             for i in range(1 if args.shots else args.runs):
                 page.evaluate("i=>{startTrial(i)}", i)
-                for step in range(600):
+                for step in range(1400):
                     row = page.evaluate("advance()")
                     if isinstance(row, str):
                         dest = (
@@ -112,6 +133,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                             / f"{kind}{'-vr' if args.vr else ''}-{'phone' if profile else 'desktop'}-{row}.jpg"
                         )
                         dest.parent.mkdir(exist_ok=True)
+                        if args.vr and kind == "focus":
+                            page.evaluate(
+                                "window.captureFrame=true; WW.games._vr.W.render(); window.captureFrame=false"
+                            )
                         page.wait_for_timeout(330)
                         if kind == "muto" and not args.vr:
                             page.locator(".wwg-panel").screenshot(path=dest, quality=91)
@@ -123,7 +148,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 if not isinstance(row, dict):
                     print(page.locator("body").inner_text()[:200])
                     raise RuntimeError("stalled")
+                if args.vr and not row.get("three"):
+                    raise RuntimeError(f"3D mode did not start: {row}")
                 rows.append(row)
+                if args.vr and len(rows) % 10 == 0:
+                    print(kind, profile, "completed", len(rows), flush=True)
                 if args.runs <= 3 or args.shots:
                     print(row, flush=True)
             print(
@@ -135,7 +164,26 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 sum(r["result"] == "stuck" for r in rows),
                 sum(bool(r.get("error")) for r in rows) + len(errors),
                 errors[:2],
+                "covered",
+                sum(bool(r.get("covered")) for r in rows),
+                "tooClose",
+                sum(bool(r.get("tooClose")) for r in rows),
+                "auto",
+                sum(bool(r.get("auto")) for r in rows),
                 flush=True,
             )
+            if errors or any(
+                r.get("error")
+                or r.get("covered")
+                or r.get("tooClose")
+                or r["result"] == "stuck"
+                or (
+                    not args.shots
+                    and r.get("reason") == "timeout"
+                    and r["result"] == "quit"
+                )
+                for r in rows
+            ):
+                raise RuntimeError(f"{kind} profile {profile} failed checks")
             page.close()
     browser.close()

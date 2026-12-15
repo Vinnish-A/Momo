@@ -508,6 +508,10 @@
       Q.dlg.classList.toggle('is-rejected', rejected);
       Q.dlg.classList.toggle('is-darkroom-locked', !!Q.locked);
       if (Q.gateBox) Q.gateBox.hidden = !Q.locked || Q.pending;
+      if (Q.quotaBadge) {
+        Q.quotaBadge.hidden = !Q.unlockQuota;
+        Q.quotaBadge.textContent = `还能问 ${Q.unlockQuota} 次`;
+      }
       if (Q.rejectBanner) {
         Q.rejectBanner.hidden = !rejected;
         if (rejected) {
@@ -635,13 +639,9 @@
   };
   qb.consume = function (remaining) {
     if (!Q.autoRelock) return;
-    Q.unlockQuota = Number.isInteger(remaining) ? Math.max(0, remaining) : Math.max(0, Q.unlockQuota - 1);
-    WW.director.st.qbox.quota = Q.unlockQuota;
-    if (Q.quotaBadge) {
-      Q.quotaBadge.hidden = !Q.unlockQuota;
-      Q.quotaBadge.textContent = `还能问 ${Q.unlockQuota} 次`;
-    }
-    if (!Q.unlockQuota) qb.setLocked(true, { autoRelock: true });
+    // 同一次回复也可能先经过剧情同步，直接使用服务端余额，不能在本地再扣一次。
+    WW.director.st.qbox.quota = remaining;
+    qb.setLocked(remaining === 0, { autoRelock: true, quota: remaining });
   };
   qb.refreshHistory = renderHistory;
   qb.pending = () => Q.pending;
@@ -652,8 +652,7 @@
   qb.setLocked = function (on, opts = {}) {
     Q.locked = !!on;
     Q.autoRelock = !!opts.autoRelock;
-    if (!Q.autoRelock || Q.locked) Q.unlockQuota = 0;
-    if (!Q.locked && opts.quota) Q.unlockQuota = +opts.quota || 1;
+    Q.unlockQuota = Q.autoRelock && !Q.locked ? opts.quota : 0;
     if (Q.locked && Q.dlg && Q.dlg.isConnected && Q.gateBox) {
       const freshGate = buildDarkroomGate();
       Q.gateBox.replaceWith(freshGate);

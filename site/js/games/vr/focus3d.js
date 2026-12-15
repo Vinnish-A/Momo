@@ -1,6 +1,5 @@
-// 专注力训练 · 3D 版（2026-12-09）。focus.js 开头先试这个；mount 返回 null（没有 WebGL2、太慢、?vr=0）就走原来的 2D。
-// 夜里学校的一条窄走廊，地上画着一条线。沿着线走到她那儿；碰到墙就回到这一关的起点。三关，限时 150 秒（游戏时间，切走不算）。
-// 2D 是 90 秒；3D 里要转身、看路、键盘或摇杆走，三条走廊 90 秒在真机上太紧（2026-12-09 试玩），所以自己默认 150 秒
+// 三维走廊只从独立试玩入口开启。第三幕使用描线版。
+// 初次走廊测试 108 秒，超时后再试放慢脚步，给 150 秒。
 //   第一关：直直的一条（中间错开一下），日光灯一闪一闪。她站在尽头，背对着你，脸朝着墙。
 //            走到一半她头顶那根灯灭一下再亮（假警报）：她还是那样站着。
 //   第二关：拐弯、教室门、教室窗户。走廊变窄。前面拐角那儿，她从墙后面探出半张脸（照片眼睛那张 peek_side），一直看着你走过来。
@@ -36,9 +35,11 @@ const LEVELS = [
 ];
 const TEX = { floor: 'img/vr/focus/floor.jpg', wall: 'img/vr/focus/wall.jpg', door: 'img/vr/focus/door.jpg', locker: 'img/vr/focus/locker.jpg', win: 'img/vr/focus/window.jpg' };
 
+let retry = false;
 export async function play(g) {
   const G = WW.games, A = G.audio, o = g.opts;
-  const SECS = o.seconds || 150;
+  const assisted = o.assist ?? retry;
+  const SECS = o.seconds || (assisted ? 150 : 108);
   const L = [];          // 建好的三关
   let her = null, herBB = null, peekBB = null, torch = null, pool = [];
   let W3 = null;
@@ -47,7 +48,7 @@ export async function play(g) {
   const fontFam = (() => { try { return getComputedStyle(document.body).fontFamily || 'sans-serif'; } catch (e) { return 'sans-serif'; } })();
 
   const M = await mount(g, {
-    title: '专注力训练',
+    title: '专注力测试',
     minFps: 18,
     world: { fog: 0.09, fogColor: 0x05070b, ambient: 0.32, ambientColor: 0x1c2433, hfov: 78 },
     build: async (W) => {
@@ -102,7 +103,7 @@ export async function play(g) {
       if (!her) herBB = await W.billboard({ src: 'img/room/creep/fig_corner_night.png', h: 1.6, spin: false, max: 256 });
       setVisible(0);
       placeHer(0);
-      const pl = createPlayer(W, { x: L[0].start.x, z: L[0].start.z, yaw: L[0].yaw0, speed: 1.75, turnSpeed: 2.3, radius: 0.2, stepGain: -12, joyTurn: true, lookHint: '' });
+      const pl = createPlayer(W, { x: L[0].start.x, z: L[0].start.z, yaw: L[0].yaw0, speed: assisted ? 1.75 : 1.95, turnSpeed: 2.3, radius: assisted ? 0.2 : 0.28, stepGain: -12, joyTurn: true, lookHint: '' });
       pl.pitch = -0.04;
     },
   });
@@ -115,6 +116,8 @@ export async function play(g) {
   // ---- 界面：foot（三格进度 + 一句规则）、小字
   const css = document.getElementById('wwg-css-focus3d') || Object.assign(document.createElement('style'), { id: 'wwg-css-focus3d' });
   css.textContent = `
+.wwg-focus.wwg-vr .wwvr-prompt{top:max(9%,55px);transform:translateX(-50%)}
+.wwg-focus.wwg-vr .wwvr-prompt b{font-size:clamp(22px,5vh,42px)}
 .wwg-fc3-foot{display:flex;align-items:center;gap:14px;color:#dfe5ec;font-size:15px;letter-spacing:.06em;text-shadow:0 1px 2px #000}
 .wwg-fc3-lv{display:inline-flex;gap:6px}.wwg-fc3-lv i{width:28px;height:6px;border-radius:3px;background:rgba(220,228,240,.22)}.wwg-fc3-lv i.on{background:#cfe0c4}
 @media (max-width:620px){.wwg-fc3-foot{font-size:13px;letter-spacing:.02em;justify-content:flex-end;text-align:right;margin-left:auto;max-width:calc(100% - 138px)}.wwg-fc3-lv{display:none}}
@@ -442,7 +445,7 @@ export async function play(g) {
   pl.locked = true;
   startHum();
   await g.intro({
-    title: '专注力训练',
+    title: '专注力测试',
     rules: `沿着地上的线走到寞寞那儿<br>碰到墙就从头再走<br>三关要在${SECS}秒内走完`,
     go: '开始',
     sub: coarse() ? '用左下角的摇杆走路' : '用方向键走路和转身',
@@ -497,6 +500,7 @@ export async function play(g) {
   g.detail.peeked = !!peekDone; g.detail.jumped = jumped ? g.detail.jumped : 0;
   g.detail.level = lv + 1;
   g.detail.vr = Object.assign({}, g.detail.vr, { fps: Math.round(W.fps), level: W.q.level });
+  retry = timedOut;
   const won = !timedOut, idle = timedOut && g.inputs === 0;
   const result = won ? 'win' : idle ? 'quit' : 'lose', why = won ? 'done' : idle ? 'ignored' : 'timeout';
   g.closePanel();
