@@ -1055,7 +1055,22 @@ export async function createStage(host, opts = {}) {
     if (!herMats) { herMats = []; rig.vrm.scene.traverse((ob) => { for (const m of [].concat(ob.material || [])) if (m.isShaderMaterial && m.lights) herMats.push(m); }); }
     for (const m of herMats) { const pr = r.properties.get(m); if (pr) pr.lightsStateVersion = -1; }
   }
-  function render() { bindLights(renderer); if (corr.act.shadow) shadowPass(); renderer.render(scene, camera); if (corr.act.tear || pnd.on || scr.on) tearDraw(); }
+  // Full-body plans use a physical desk at 72 cm. The stream occluder belongs only to the painted desk.
+  const orch = { world: null, executor: null, cat: null, hook: null, run: null, loading: null, catalog: null };
+  const planCamera = new THREE.PerspectiveCamera(49, 16 / 9, 0.03, 30);
+  function render() {
+    bindLights(renderer);
+    if (corr.act.shadow) shadowPass();
+    if (orch.world?.legIk.enabled && camState.shot === 'stream') {
+      const pos = orch.world.legIk.sRootPos.x;
+      planCamera.position.set(pos.x - 0.40, 1.24, pos.z + 2.38);
+      planCamera.lookAt(pos.x, 0.93, pos.z);
+      const visible = occ.visible;
+      occ.visible = false;
+      try { renderer.render(scene, planCamera); } finally { occ.visible = visible; }
+    } else renderer.render(scene, camera);
+    if (corr.act.tear || pnd.on || scr.on) tearDraw();
+  }
 
   // ---------- foreground: steam, phone glow, monitor glow ----------
   const toHost = (u, v) => {
@@ -5519,7 +5534,6 @@ vec3 wwBangs(vec3 p) {
   // ---------- Motions plans: the catalogued actions (M01–M109, A01–D10, W01) run by the shared Motions executor.
   // World and executor are built on first use. Between runs the stage is as before: Momo's own pose hook,
   // the desk fixture and the performer's drive hook are put back when a run settles.
-  const orch = { world: null, executor: null, cat: null, hook: null, run: null, loading: null, catalog: null };
   import('/motions/plans/requested-actions-catalog.js').then((c) => { orch.catalog = c; }).catch((e) => console.error('[stage] plan catalog', e));
   function orchLoad() {
     if (orch.loading) return orch.loading;
@@ -5561,8 +5575,13 @@ vec3 wwBangs(vec3 p) {
     }
     try { report = await h.result; } finally {
       perf.orchestrationDriveHook = null; o.world._planRunning = false; orch.run = null;
-      if (o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream'); rig.resetPhysics?.(); }
-      if (rig.poseHook === orch.hook) rig.poseHook = own;
+      const standing = spec.id === 'stand_up' && report?.status === 'succeeded';
+      if (!standing && o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream'); rig.resetPhysics?.(); }
+      if (standing) orch.previousHook = own;
+      else if (rig.poseHook === orch.hook) {
+        rig.poseHook = own === orch.hook ? orch.previousHook : own;
+        orch.previousHook = null;
+      }
       if (h.validation.valid) emit('plan', { code: spec.code, id: spec.id, zh: spec.zh, on: false, status: report?.status });
     }
     return { name: spec.id, code: spec.code, done: report?.status === 'succeeded', status: report?.status, reason: report?.reason || null, error: h.validation.valid ? undefined : h.validation.errors[0] };

@@ -69,7 +69,7 @@
     const fromTable = (table.story || {})[id] || (table.twisted || {})[id] || null;
     const kind = req.kind || ((table.twisted || {})[id] ? 'twisted' : (table.story || {})[id] ? 'story' : 'requested');
     const candidates = [req.clip, fromTable && fromTable.clip, req.clip_name, req.clipName, id].filter(Boolean);
-    const clip = candidates.find((c) => stageHas(c)) || null;
+    const clip = stagePlan(id) && !stageHas(id) ? null : candidates.find((c) => stageHas(c)) || null;
     const code = String(req.code || '').toUpperCase();
     // no clip: a catalogued Motions plan (M01–M109 ...) runs it for real; only what neither has is a slot
     const plan = clip ? null : [code, id].find((q) => q && stagePlan(q)) || null;
@@ -112,7 +112,7 @@
 
   // 做一个动作，等它真的做完。同一时间只做一个：前一个没做完，新的返回 { busy: true }，不排队（她只有两只手）。
   async function perform(req, opt = {}) {
-    await ready;
+    if (table === EMPTY) await ready;
     const a = resolve(req);
     if (!a) return { done: false, error: 'empty' };
     if (current) return { done: false, busy: true, id: a.id, current: current.id };

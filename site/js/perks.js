@@ -63,7 +63,7 @@
     { key: 'sip', label: '让寞寞喝口热可可', cost: 80 },
     { key: 'song', label: '点一首歌', cost: 120, pick: 'song' },
     { key: 'stretch', label: '让寞寞伸个懒腰', cost: 150 },
-    { key: 'name', label: '念我的名字', cost: 200 },
+    { key: 'finger_heart', label: '让寞寞比个心', cost: 200 },
     { key: 'turn', label: '让寞寞回头看一眼', cost: 250 },
     { key: 'look', label: '让寞寞看镜头3秒', cost: 300 },
   ];
@@ -99,7 +99,12 @@
     const it = ITEMS.find((x) => x.key === key);
     if (!it || !P.canRedeem()) return { ok: false };
     const d = D();
-    const urgentRescue = inCheeseRescue() && (key === 'sip' || key === 'stretch');
+    const fixed = ['sip','stretch','finger_heart'].includes(key);
+    const urgentRescue = inCheeseRescue() && fixed;
+    if (fixed && WW.action?.window()?.id === 'act1_hype') {
+      const request = WW.action.request({ id: key }, { source: 'perk' });
+      if (request.result) return { ok: true, queued: false, result: request.result };
+    }
     if (urgentRescue) {
       d.cheeseRescueWindow.rescue(key, 'perk');
     }
@@ -146,7 +151,12 @@
   }
 
   // ---------------------------------------------------------------- 兑换的回应（前期日常；中后期经 V6 实时扭曲，第三幕喝水可救下芝士）
+  const fixedAction = id => WW.action.perform(id, { source:'perk' });
   const REACT = {
+    async finger_heart(job) {
+      if (job.extra.wasCrisis) await WW.action.settled();
+      else await fixedAction('finger_heart');
+    },
     async sip() {
       const n = stageN();
       const d = D();
@@ -157,14 +167,14 @@
         await sleep(400);
         // 危机里这一口由行动层在做（js/world/action.js），等它做完，不再播第二遍
         if (wasCrisis && WW.action) await WW.action.settled();
-        else await Promise.race([play('sip'), sleep(5500)]);
+        else await fixedAction('sip');
         const liveLine = await lineP;
         await say(liveLine || (wasCrisis ? '这杯凉水你替谁点的？' : '杯子早凉了'));
         await sleep(900);
         gaze('desk');
         return;
       }
-      await Promise.race([play('sip'), sleep(6200)]);
+      await fixedAction('sip');
       const liveLine = await lineP;
       await sleep(rand(600, 1100));
       await say(liveLine || pick(['可可有点温', '喝完继续写']));
@@ -201,19 +211,19 @@
         return;
       }
       if (n >= 3) {
-        const p = play('stretch');
+        const p = fixedAction('stretch');
         await sleep(2000);
         const s = S();
         if (s && s.freezeBody) {
           await Promise.race([s.freezeBody(rand(3200, 4200)), sleep(5000)]);
           try { A() && A().sfx && A().sfx('creak_real', { gain: -4 }); } catch (e) { /* ignore */ }
         }
-        await Promise.race([p, sleep(5000)]);
+        await p;
         const liveLine = await lineP;
         if (liveLine) await say(liveLine);
         return;
       }
-      await Promise.race([play('stretch'), sleep(6200)]);
+      await fixedAction('stretch');
       const liveLine = await lineP;
       await sleep(rand(600, 1100));
       await say(liveLine || pick(['坐久了肩膀有点酸', '继续继续']));
