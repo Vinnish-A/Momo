@@ -96,3 +96,30 @@ def test_displays_and_confirm(address):
     assert "明天开始不来了（小声）" in text
     assert "这页卷子写半天了还没翻页" in text
     assert "结局在线列表" in text
+
+
+def test_reasoning_player(address):
+    text = run(
+        address, "--seed", "7821", "--script", str(HERE / "routes/reasoning.txt")
+    )
+    assert "第0天（03:06）" in text and "第655天（3:44:51）" in text
+    assert "第9名 阿柚" in text and "第4名 小林" in text
+    assert "阿柚说「看得见」" in text and "前两位是 18" in text
+    assert "有人没有成功退网" not in text and "芝士焗饭 临阵退缩" in text
+    assert "第一次见面，笔掉了，是你帮我捡回来的" in text
+    assert "倒计时占住屏幕中央" in text and "突然一声鸡叫" in text
+    assert "匿名提问　小林走之前还生我气吗" in text
+    end = text.split("## 本局总结")[-1]
+    assert "死亡黑屏" in end and "芝士焗饭（亮）" in end
+    assert end.index("找到了27") < end.index("找到了小满") < end.index("找到了夜航")
+    assert "找到了芝士" not in end
+
+
+def test_evidence_breaks(address):
+    text = run(
+        address,
+        stdin="公屏 我来准备期末考试\n演到选择\n等到超时\n演到选择\n还笔\n演到选择\n演到选择\n",
+    )
+    assert "新游客当众挑衅" in text
+    assert "这里可以停下来取证" in text
+    assert "新游客重新上线" not in text

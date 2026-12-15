@@ -158,7 +158,7 @@ class Game:
         keys = s["choices"]
         opts = [CHOICES[k] for k in keys if k in CHOICES]
         if s["act"] != "V":
-            opts += ["公屏", "私聊"]
+            opts += ["公屏", "私聊", "亲密度榜"]
             if self.info.get("box") != "locked":
                 opts += ["提问"]
             if "away_screen" in self.info.get("events", []):
@@ -208,7 +208,11 @@ class Game:
                     self.history.append(line)
                     self.notes.append(line)
             for kind in self.info["last"][len(prev.get("last", [])) :]:
-                self.notes.append("服务端记录了" + describe(kind))
+                self.notes.append(
+                    "楼外传来一声惨叫"
+                    if kind.startswith("found_")
+                    else "服务端记录了" + describe(kind)
+                )
             box = self.info["box"]
             if s["act"] != "V" and box == "locked":
                 self.notes.append("提问箱锁着，先玩暗室小游戏")
@@ -217,18 +221,19 @@ class Game:
         name = s["node"]
         if self.local and self.info["offence"] != prev.get("offence", 0):
             self.notes.append(f"冒犯累计 {self.info['offence']} 次")
-        clips = [
-            "0" if code == "d0001" else str(int(code[1:])) for code in s["unlocked"]
-        ]
+        clips = s.get("replay_durations", {})
         if s["act"] in ("II", "III", "IV") and (
             (name in ("archive", "replays") and new_beat)
             or clips != getattr(self, "clips", [])
         ):
             self.notes.append(
-                "已解锁回放　" + ("、".join("第" + k + "天" for k in clips) or "暂无")
+                "已解锁回放　"
+                + ("、".join(f"第{k}天（{v}）" for k, v in clips.items()) or "暂无")
             )
         self.clips = clips
         if new_beat:
+            if s.get("scene_note"):
+                self.notes.append("画面　" + s["scene_note"])
             if s.get("post"):
                 self.notes.append(
                     "匿名提问　" + s["post"][0] + "？　她答「" + s["post"][1] + "」"
@@ -357,6 +362,18 @@ class Game:
         if cmd == "演到选择":
             while self.s["active"] and not self.s["ending"] and not self.s["away"]:
                 self.run("完成")
+                if arg != "连续" and self.s["node"] in (
+                    "visitor",
+                    "visitor_return",
+                    "desync",
+                    "compare",
+                    "shadow",
+                    "anonymous",
+                ):
+                    self.write(
+                        "这里可以停下来取证。看完后输入“完成”，或继续“演到选择”。"
+                    )
+                    break
             return
         if cmd == "完成":
             if not self.s["active"]:
@@ -425,7 +442,11 @@ class Game:
             if self.local:
                 self.receipt("dark_done" if arg == "赢" else "dark_lost")
             else:
-                self.post(BASE + "qbox/reopen", result="win" if arg=="赢" else "lose", game_id=secrets.token_hex(12))
+                self.post(
+                    BASE + "qbox/reopen",
+                    result="win" if arg == "赢" else "lose",
+                    game_id=secrets.token_hex(12),
+                )
             self.notes.append("模拟暗室小游戏" + arg)
         elif cmd == "灭灯":
             if not arg and self.local and self.candidates:
@@ -446,6 +467,14 @@ class Game:
             names = arg.split() or self.candidates
             if not names:
                 raise ValueError("还没有人准备退网")
+            if "芝士焗饭" in names and self.s.get("hesitation"):
+                self.notes.append(
+                    "芝士焗饭的灯还亮着。他答应过你，临到关网页却没敢动手。"
+                )
+                names = [a for a in names if a != "芝士焗饭"]
+                if not names:
+                    self.refresh(line)
+                    return
             got = self.post(BASE + "session-state", exited_actors=names)[
                 "exited_actors"
             ]
@@ -484,12 +513,23 @@ class Game:
                     self.api.get(self.path).raise_for_status().json()["node"],
                     None,
                 )
+        elif cmd == "亲密度榜":
+            if self.s["act"] == "V":
+                self.notes.append("现在看不到直播间的榜单")
+            else:
+                board = self.api.get(self.path + "/intimacy").raise_for_status().json()
+                self.notes.append(
+                    "亲密度榜　"
+                    + "、".join(
+                        f"第{i}名 {actor}" for i, actor in enumerate(board["names"], 1)
+                    )
+                )
         elif cmd == "回放":
             clips = self.clips
             if not arg:
                 self.notes.append(
                     "已解锁回放　"
-                    + ("、".join("第" + k + "天" for k in clips) or "暂无")
+                    + ("、".join(f"第{k}天（{v}）" for k, v in clips.items()) or "暂无")
                 )
             elif arg not in clips:
                 self.notes.append("列表里没有这一天的回放")
@@ -576,8 +616,10 @@ class Game:
                     for a in ("27", "夜航", "小满", "芝士焗饭")
                 )
             )
+            rows.extend(state.get("pursuit", []))
             for a, why in state.get("broken", {}).items():
-                rows.append(f"{a} 毁约留言　" + (why["message"]))
+                label = "临阵退缩" if why["reason"] == "hesitate" else "毁约留言"
+                rows.append(f"{a} {label}　" + why["message"])
         self.write("  \n".join(rows + [f"记录文件　{self.file}"]))
 
 
