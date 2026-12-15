@@ -339,7 +339,11 @@ export function solveLimbIK(THREE, cfg) {
   return { dqUpper, dqLower, dqEnd, wristTwistDeg: 0 };
 }
 
-function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = false) {
+export function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = false) {
+  return WW.action.frame('314',item.id,()=>danceFrame(THREE,charAdapter,item,localT,resetSprings));
+}
+
+function danceFrame(THREE, charAdapter, item, localT, resetSprings) {
   const V3 = THREE.Vector3, Q = THREE.Quaternion, Euler = THREE.Euler;
   const u = clamp01(localT / Math.max(0.1, item.dur));
   const bpmHz = (item.bpm || 120) / 60.0;
@@ -1916,6 +1920,20 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
     }
   }
 
+  // Pass through the same planted stance on both sides of a track boundary.
+  const w = s5(Math.min(localT, item.dur-localT)/0.29);
+  hipDx *= w; hipDy *= w; hipDz *= w;
+  spinYaw = Math.atan2(Math.sin(spinYaw),Math.cos(spinYaw))*w;
+  hipsRx*=w; hipsRy*=w; hipsRz*=w;
+  spineRx*=w; spineRy*=w; spineRz*=w;
+  chestRx*=w; chestRy*=w; chestRz*=w;
+  neckRx*=w; neckRy*=w; neckRz*=w;
+  headRx*=w; headRy*=w; headRz*=w;
+  shLRy*=w; shLRz*=w; shRRy*=w; shRRz*=w;
+  footL = footL.map((v,i)=>lerp(i===0?0.13:0,v,w));
+  footR = footR.map((v,i)=>lerp(i===0?-0.13:0,v,w));
+  toeYawL=lerp(0.12,toeYawL,w); toeYawR=lerp(-0.12,toeYawR,w);
+  footPitchL*=w; footPitchR*=w;
   // 1) Pose torso & head chain first so live shoulder, hip-socket, and head 3D positions are exact!
   const _e = new Euler(0, 0, 0, 'XYZ');
   const qFromE = (rx, ry, rz) => new Q().setFromEuler(_e.set(rx, ry, rz, 'XYZ'));
@@ -1955,6 +1973,8 @@ function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = fal
 
   const targetHandL = headRelL ? new V3(...headRelL(headPos)) : new V3(handL[0], handL[1], handL[2]);
   const targetHandR = headRelR ? new V3(...headRelR(headPos)) : new V3(handR[0], handR[1], handR[2]);
+  targetHandL.lerp(new V3(0.23,0.86,0.13),1-w);
+  targetHandR.lerp(new V3(-0.23,0.86,0.13),1-w);
   // 3D Torso, Skull & Two-Hand Anti-Penetration Guard in Dance-Space
   {
     const hipC = charAdapter.getCharPos('hips', new V3());
@@ -2175,7 +2195,7 @@ function wrapBuiltInMomoRig(THREE, inst, baseFaceYaw) {
   };
 }
 
-function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
+export function wrapExternalThreeVrm(THREE, vrm, baseFaceYaw) {
   const hum = vrm.humanoid;
   const mapName = {
     hips: 'hips', spine: 'spine', chest: 'chest', upperChest: 'upperChest', neck: 'neck', head: 'head',
@@ -2700,6 +2720,8 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     rt.itemElapsed += dt;
     let curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
     while (rt.itemElapsed >= curItem.dur) {
+      applySafeDancePose(THREE,activeAdapter,curItem,curItem.dur);
+      WW.action.endTrack('314');
       rt.itemElapsed -= curItem.dur;
       rt.carouselIndex = (rt.carouselIndex + 1) % SAFE314_DANCE_CAROUSEL.length;
       curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];

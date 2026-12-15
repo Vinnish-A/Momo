@@ -115,16 +115,16 @@ async function main() {
     console.log('  [PASS] window allowance = 1, busy while performing, outside window not handled');
   }
 
-  // 4. 空位：按计划时长占住执行状态，舞台上不播任何东西
+  // 4. 未注册的动作不能靠计时器报成功
   {
     const { WW, played } = makeWorld({ clips: {} });
     await WW.action.ready;
     const t0 = Date.now();
     const res = await WW.action.perform({ id: 'M04', code: 'M04', zh: '摇花手', sec: 0.25 });
-    assert.ok(Date.now() - t0 >= 240, 'slot holds its planned duration');
-    assert.strictEqual(res.slot, true); assert.strictEqual(res.done, true);
+    assert.strictEqual(res.error, 'unknown action');
+    assert.strictEqual(res.slot, true); assert.strictEqual(res.done, false);
     assert.deepStrictEqual(played, []);
-    console.log('  [PASS] empty slot holds execution state for its planned seconds');
+    console.log('  [PASS] unknown actions fail without claiming completion');
   }
 
   // 4b. Motions 目录里有的编号（M01–M109 …）：不是空位，交给 stage.runPlan 真做；片段优先；能被打断
@@ -191,7 +191,8 @@ async function main() {
     WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm04_flower_hands', code: 'M04', title: '摇花手' } } }, '摇花手');
     await sleep(5);
     const cur = WW.action.current();
-    assert.ok(cur && cur.code === 'M04' && cur.slot === true, 'M04 is an empty slot in the action layer');
+    assert.strictEqual(cur, null);
+    assert.strictEqual(WW.action.window('act1_hype').used,0);
     assert.ok(!played.includes('mogents_choreo'), 'no synthesized choreo');
     WW.action.interrupt(); await WW.action.settled(); WW.action.close('act1_hype');
     WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });

@@ -1065,6 +1065,9 @@ export async function createStage(host, opts = {}) {
       const pos = orch.world.legIk.sRootPos.x;
       planCamera.position.set(pos.x - 0.40, 1.24, pos.z + 2.38);
       planCamera.lookAt(pos.x, 0.93, pos.z);
+      planCamera.fov = 49;
+      planCamera.updateProjectionMatrix();
+      orch.cat.frameCamera(planCamera,orch.viewId);
       const visible = occ.visible;
       occ.visible = false;
       try { renderer.render(scene, planCamera); } finally { occ.visible = visible; }
@@ -5559,6 +5562,9 @@ vec3 wwBangs(vec3 p) {
     if (orch.run) return { name: spec.id, done: false, error: 'busy' };
     const plan = o.cat.buildRequestedActionPlan(spec, { variant: popt.variant || 'normal', skipLearn: popt.learn !== true });
     const own = rig.poseHook;
+    orch.viewId = spec.id;
+    if (spec.id === 'return_to_seat' || spec.id === 'empty_chair_peek') setAbsent(false);
+    orch.restoreEmpty = spec.id === 'empty_chair_peek';
     if (plan.fixture && plan.fixture !== o.world.fixtureId) { o.world.loadFixture(plan.fixture); rig.resetPhysics?.(); } // she is moved: the hair must not fling
     rig.poseHook = orch.hook;
     const h = o.executor.startPlan(plan, { seed: popt.seed ?? ((rng() * 1e6) >>> 0), smoothEntry: true });
@@ -5577,6 +5583,7 @@ vec3 wwBangs(vec3 p) {
       perf.orchestrationDriveHook = null; o.world._planRunning = false; orch.run = null;
       const standing = spec.id === 'stand_up' && report?.status === 'succeeded';
       if (!standing && o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream'); rig.resetPhysics?.(); }
+      if (orch.restoreEmpty || (spec.id === 'leave_frame' && report?.status==='succeeded')) setAbsent(true);
       if (standing) orch.previousHook = own;
       else if (rig.poseHook === orch.hook) {
         rig.poseHook = own === orch.hook ? orch.previousHook : own;
@@ -5611,6 +5618,7 @@ vec3 wwBangs(vec3 p) {
     // can play(name) run it? (a real clip, an alias, or one of the special cases play() handles itself)
     has: (name) => perf.has(name) || ['peek', 'freeze', 'slump', 'snap_close', 'real_eye', 'cursor_glance', 'cup2_give'].includes(ALIASES[name] || name),
     faces: () => Object.keys(FACES),
+    cancelClip(name) { return perf.cancelClip(name); },
     play(name, popt = {}) {
       name = ALIASES[name] || name;
       if (popt.cup === 'cup2' && ['sip', 'blow_cocoa', 'check_cup', 'hold_mug'].includes(name)) {
@@ -6017,6 +6025,7 @@ vec3 wwBangs(vec3 p) {
     hideHer(on = true, hopt = {}) {
       const ms = hopt.ms ?? 0;
       if (absent.fade) { clearInterval(absent.fade.t); absent.fade.res(); absent.fade = null; }
+      if (!on) orch.restoreEmpty = false;
       emit('hide', { on: !!on, ms }); if (ms > 0) emit('creak', { on: !!on });
       if (!(ms > 0)) { setAbsent(on); render(); return Promise.resolve({ name: 'hide_her', on: !!on, done: true }); }
       if (!on && hopt.from === 'below') return climbUp(ms); // she comes back up from behind the desk, eyes first

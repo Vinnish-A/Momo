@@ -160,6 +160,12 @@
     bus().on('atmos:creep', (e) => creepMark(e)); bus().on('atmos:step', (e) => creepMark(e));
     bus().on('atmos:figure', (e) => { creepMark(Object.assign({ ms: 12000 }, e || {})); if (e?.where === 'window') juziHint(); });
     bus().on('stage:corrupt', (e) => { if (e?.kind === 'creep') creepMark({ k: e.k, quiet: true }); });
+    bus().on('games:start', ({kind,opts}) => {
+      if (kind==='focus' && opts?.storyFocus && !WW.action.busy()) WW.action.perform('leave_frame');
+    });
+    bus().on('modal:open', ({kind}) => {
+      if (D.herAway && (kind==='dm' || kind==='vod') && !WW.action.busy()) WW.action.perform('empty_chair_peek');
+    });
     bus().on('games:start', () => { try { stage()?.peekAuto?.(false); stage()?.peekAround?.(null); } catch (e) { /* ignore */ } });
     bus().on('games:end', () => { D.gameEndAt = vnow(); at(3300, () => { if (!gameBusy() && st.stage >= 2 && st.stage <= 4) peekStage(st.stage); }); });
     // 她离开画面（倒水、出门）：常驻观众全部不说话，直到她回来（motives §2）
@@ -1003,9 +1009,10 @@
     if (!t) return null;
     if (/喝水|喝口|喝茶|喝可可|喝热可可|端杯子/.test(t)) return 'sip';
     if (/继续写|写题|做题|写字|算题|学习|好好写/.test(t)) return 'write_fast';
-    if (/比心|小心心|爱心/.test(t)) return 'finger_heart';
+    if (/比个?心|小心心|爱心/.test(t)) return 'finger_heart';
     if (/伸懒腰|懒腰|活动一下|放松/.test(t)) return 'stretch';
-    if (/挥手|招手|打个招呼/.test(t)) return 'wave_small';
+    if (/跳.*舞/.test(t)) return 'M85';
+    if (/挥挥?手|招手|打个招呼/.test(t)) return 'wave_small';
     if (/翻页|下一页/.test(t)) return 'page_turn';
     if (/揉眼|揉揉眼/.test(t)) return 'rub_eyes';
     return null;
@@ -1030,8 +1037,8 @@
     D.eggWindow = { active: false, done: true };
     A.close(ACT1_WIN);
     ui().chat?.setGhost?.('', 'act1');
-    if (!started) await A.perform({ id: 'self_stretch' }, { source: 'story' });
-    await A.settled();                                   // 没做完不算结束
+    const result = started ? await A.settled() : await A.perform('self_stretch');
+    if (result && !result.done) return;
     await penDropBeat();
   }
   D.act1HypeBeat = act1HypeBeat;
@@ -1054,19 +1061,16 @@
         allowPortal: false,
         onCatch: () => { if (resolveCatch) resolveCatch('caught'); },
       });
-      if (S?.play) {
-        await Promise.race([
-          S.play('act1_return_knock_holder_spill', { now: true, force: true }),
-          new Promise((r) => _st(r, 22000)),
-        ]);
-      }
+      const spill = await WW.action.perform('act1_return_knock');
+      if (!spill.done) throw Error(spill.error || '碰桌动作中断');
       if (WW.crossPen && !WW.crossPen.active) {
         S?.penHolder?.setHeroOffscreen?.(true);
         WW.crossPen.spawn({ mode: 'act1', allowPortal: false });
       }
       if (!C.silent.has('芝士焗饭')) say('芝士焗饭', '笔筒翻了 掉到最底下了w');
       await C.herType('呀，圆珠笔滚下去了', { raw: true, force: true });
-      S?.play?.('hold_hands_out_wait_and_catch', { now: true, force: true, ms: 12500, waitOnly: true }); // waitOnly: the catch is the player's drag (cross_pen), not the clip's
+      const handoff = {};
+      const hands = WW.action.perform({id:'hold_hands_out_wait_and_catch',args:{waitOnly:true, handoff, duration:Infinity}});
       await sleep(700);
       await C.herType('能帮我递一下嘛', { raw: true, force: true, noBody: true, glance: false });
 
@@ -1086,6 +1090,9 @@
       ]);
       try { offRefuse?.(); } catch (e) { /* ignore */ }
 
+      if (outcome==='caught') handoff.caught=true;
+      else handoff.withdraw=true;
+      if (!(await hands).done) throw Error('接笔动作中断');
       let escalatedIbCrawl = false;
       if (outcome !== 'caught') {
         // Beat 5 Refusal / Stall -> Stage 1 Flagship D09 Ib Blackout Screen-Crawl Demand!
@@ -1107,16 +1114,16 @@
       if (outcome === 'caught') {
         st.penCaughtAct1 = true;
         if (escalatedIbCrawl) {
-          const pickP = S?.play?.('patronizing_retrieve_pen', { now: true, force: true, clearIbHold: true }) || sleep(4200);
+          const pickP = WW.action.perform({id:'patronizing_retrieve_pen',args:{clearIbHold:true}});
           await sleep(1600);
           await C.herType('乖，谢谢你呀', { raw: true, force: true, glance: false });
-          await Promise.race([pickP, sleep(4400)]);
+          await pickP;
         } else {
-          const pickP = S?.play?.('upright_holder_pick_one_by_one', { now: true, force: true }) || sleep(9600);
+          const pickP = WW.action.perform('upright_holder_pick_one_by_one');
           await sleep(1400);
           await C.herType('接住啦，谢谢你呀', { raw: true, force: true, glance: false });
           if (!C.silent.has('芝士焗饭')) C.later(1100, () => say('芝士焗饭', '居然真递回去了ww'));
-          await Promise.race([pickP, sleep(9800)]);
+          await pickP;
         }
       } else {
         st.penCaughtAct1 = false;
@@ -1744,11 +1751,10 @@
       const tk = hushOn();
       U.blackout?.(true);
       WW.crossPen.hide?.();
-      S?.penHolder?.reset?.();
       await sleep(Math.round(3000 * DEVK));
       U.blackout?.(false);
       hushOff(tk);
-      S?.play?.('stare', { now: true, force: true, ms: 8000 });   // 占位：攥着笔盯着你（动画待合入）
+      await WW.action.perform('act1_pen_unreturned_reclaim');
     }, Math.round(D.penReclaimMs * DEVK));
     return true;
   }
@@ -1775,7 +1781,7 @@
     if (AL) AL.waitStart(ACT3_WIN, null).then((a) => {
       if (!a || done || lured) return;
       rescued = true; rescueAct = a;
-      if (a.slot) S?.interruptTap?.('write');           // 空位动作没有片段去顶掉敲桌，这里停
+      S?.cancelClip?.('tap_fingers_desk_2tier');
       endWindow('rescued');
     });
     // 只有扣过积分的点播和兑换能占用敲桌的手。
@@ -1805,7 +1811,7 @@
     U.dm?.show?.(u, '刚那句不是我发的', { ms: 7000, reply: true, onReply: onDmReply });
     bus().emit('story:cheeseHelp');
     S?.setTapTier?.(1);
-    S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 52000, tier2At: 16, hold: true }); // hold: queued idle plays wait; rescue actions use now
+    if (!rescued) AL.perform({id:'act3_tapping', args:{ms:52000, tier2At:16, hold:true}});
     U.chat?.setDmGhost?.(u, '说不定真是外卖员，开门看一眼呗');   // 私聊灰字的诱导：采纳就是叫他开门
     await sleep(2600);
     if (!done && !rescued) U.dm?.show?.(u, '电梯没信号掉线了一下...我刚重进来了', { ms: 8000, reply: true, onReply: onDmReply });
@@ -2160,7 +2166,8 @@
     await C.herType(W.go || '我去倒杯水 可可早凉了', { raw: true });
     await sleep(1000);
     A?.steps?.({ from: 'room' });
-    await (S?.hideHer?.(true, { ms: 1800 }) || sleep(1800));
+    await WW.action.settled();
+    if (!(await WW.action.perform('leave_frame')).done) return;
     D.herAway = true;
     // Empty chair anomaly: chair is visibly empty, yet pen scratching stays audible right near her desk mic & curtain subtly presses!
     A?.pen?.(true);
@@ -2263,6 +2270,7 @@
       // 等你移开视线（最多二十秒）；一直看着的话，就在一帧黑里
       let away = false;
       for (let k = 0; k < 40 && !away; k++) { if (!watching()) away = true; else await sleep(500); }
+      await WW.action.settled();
       let climbed = false;
       if (!away && S?.hideHer) {
         const tk = hushOn();
@@ -2274,7 +2282,7 @@
       if (!climbed) {
         let tk = 0;
         if (!away) { A?.glitch?.('hiccup', 300); U.blackout?.(true); tk = hushOn(); }
-        S?.hideHer?.(false, { ms: 0 });
+        await WW.action.perform('return_to_seat');
         if (!away) { await sleep(320); U.blackout?.(false); hushOff(tk); }
         else { for (let k = 0; k < 600 && !watching(); k++) await sleep(250); }
       }

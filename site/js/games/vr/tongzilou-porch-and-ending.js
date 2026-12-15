@@ -1,3 +1,4 @@
+import { driveWraith } from '/motions/motions/corridor.js';
 // ============================================================================
 // MOMO ACT 5 — REAL PBR LIBRARY, REAL RECORDED FOLEY ENGINE,
 // 1F EXTERIOR PORCH 38-SLOT 6-STATE MAILBOXES & DUAL-UNLOCK SECURITY DOOR,
@@ -3214,11 +3215,10 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       monsterRig.root.position.set(shoulderX, playerState.py, shoulderZ);
       monsterRig.root.rotation.y = Math.atan2(playerState.px + fwdX * 0.6 - shoulderX, playerState.pz + fwdZ * 0.6 - shoulderZ);
 
-      const spasm = Math.sin(nowSec * 119.0) * 0.045; // 19Hz Gonjiam whisper spasm!
-      monsterRig.ch.setFacialHorrorMorph(0.92, 0.28 + 0.25 * Math.abs(Math.sin(nowSec * 38.0)));
-      monsterRig.ch.setBoneCharEuler('neck', 0.14, -0.32, 0.12 + spasm);
-      monsterRig.ch.setBoneCharEuler('head', 0.08 + spasm * 0.6, -0.36, -0.18 - spasm);
-      monsterRig.ch.setBoneCharEuler('upperArmR', -0.85, 0.22, 1.18);
+      driveWraith(WW.action, monsterRig, {
+        ...playerState, monster: { ...playerState.monster, whisper:true, x:shoulderX, z:shoulderZ,
+          yaw:monsterRig.root.rotation.y, speed:0, onStairs:false }
+      }, dt, nowSec, distToTrueDoor);
 
       if (rt.trueDoorPushProgress >= 1.0) {
         rt.trueDoorPushing = false;

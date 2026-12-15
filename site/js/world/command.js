@@ -50,6 +50,7 @@
     const d = D();
     const afterPenDrop = !!(d && d.st && d.st.beat5_completed);
     if (!w && !afterPenDrop && !(AL && AL.twisted && AL.twisted())) { notice('现在还不能点播动作'); return { ok: false, why: 'not_yet' }; }
+    if (AL?.busy()) { notice('等她做完这个动作吧'); return {ok:false,why:'busy'}; }
     if (!charge(CUSTOM_COST)) return short(CUSTOM_COST);
     sys(`${name()} 花${CUSTOM_COST}积分点播：${desc}`);
     WW.bus && WW.bus.emit('command:custom', { desc, cost: CUSTOM_COST, window: w ? w.id : null });
@@ -61,17 +62,26 @@
     if (tapping()) {
       if (THROW_PEN_RX.test(desc) && d && d.doubleThrowPen) { d.doubleThrowPen(desc); return { ok: true, mode: 'throw_pen' }; }
       const id = handAct(desc);
-      d.cheeseRescueWindow.rescue(id ? { id } : { id: 'custom_request', zh: desc, kind: 'requested' }, 'command');
-      backend(desc, 'tapping_crisis', false);
+      if (id) d.cheeseRescueWindow.rescue({id}, 'command');
+      else {
+        AL.grant(15000);
+        await backend(desc,'tapping_crisis',true);
+        AL.grant(0);
+        if (!w.used) {
+          const P = points(); if (P) P.set(P.get()+CUSTOM_COST);
+          notice('没认出这个动作，积分已退回');
+          return {ok:false,why:'unknown'};
+        }
+      }
       return { ok: true, mode: 'tapping' };
     }
-    // 第一幕起哄：后端先规划（认得的舞直接跳、做不到的奶龙兜底）；后端没回或没给动作，就本地认、认不出是空位
+    // 第一幕起哄：后端先规划（认得的舞直接跳、做不到的奶龙兜底）；后端没回或没给动作，就本地认、认不出按第一幕约定捧腹笑
     if (AL.grant) AL.grant(15000);
     const res = await backend(desc, 'egg_window', true);
     const still = AL.window && AL.window(w.id);
     if (still && still.used === 0) {
       const id = handAct(desc);
-      AL.request(id ? { id } : { id: 'custom_request', zh: desc, kind: 'requested' }, { source: 'command', paid: true });
+      AL.request({ id: id || 'act1_hype_fallback' }, { source: 'command', paid: true });
     }
     if (AL.grant) AL.grant(0);
     return { ok: true, mode: 'window', backend: !!(res && res.ok) };

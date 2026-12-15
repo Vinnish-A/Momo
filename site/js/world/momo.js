@@ -77,8 +77,8 @@
     });
     B.on('action:end', (a) => {
       if (a && body.handsBusy === a.id) body.handsBusy = null;
-      if (a) body.performed[a.id] = (body.performed[a.id] || 0) + 1;
-      action = null;
+      if (a?.done) body.performed[a.id] = (body.performed[a.id] || 0) + 1;
+      if (action?.id === a?.id) action = null;
       changed('action');
     });
     B.on('stage:hero_pen_offscreen', () => { body.pen = 'player'; changed('pen'); });

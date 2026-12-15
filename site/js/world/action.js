@@ -8,9 +8,7 @@
 //    公屏随口说「跳个舞」不算（2026-12-14 定）；窗口外玩家点动作不归这里管（她当没看见）；
 //    撕破脸以后（twisted 模式）点什么都换成扭曲变体。
 // 3. 先找舞台片段；没有片段但 Motions 目录里有这个编号（M01–M109 等），就由 Motions 执行器真做（stage.runPlan）。
-//    两边都没有的才是「空位」（data/action-slots.json）：照样走完整的开始 → 执行 → 结束，按计划时长占住执行状态，
-//    画面上她不做新动作。Motions 里做好、进了目录，这里就直接能用，剧情和后端不用改。
-//
+//    没有注册的动作返回错误，不占用点播窗口，也不发送成功事件。
 // 事件（WW.bus）：action:start / action:end {id, zh, clip, plan, slot, hands, source, window, ms?, done?, interrupted?}
 //                 action:window {id, open, allow, mode}
 (function (root) {
@@ -25,7 +23,7 @@
   const EMPTY = { requested_default_sec: 30, requested_sec: {}, story: {}, twisted: {}, twisted_order: [] };
   let table = EMPTY;
   const ready = (typeof fetch === 'function'
-    ? fetch('./data/action-slots.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    ? fetch(root.document?.currentScript?.src ? new URL('../../data/action-slots.json', root.document.currentScript.src) : './data/action-slots.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
     : Promise.resolve(null)
   ).then((j) => { table = Object.assign({}, EMPTY, j || {}); return table; });
 
@@ -40,7 +38,6 @@
   const log = [];                // 最近 30 个动作（测试和自我感知帧读）
 
   const now = () => Date.now();
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const stage = () => WW.stage || null;
   const emit = (evt, p) => { try { bus()?.emit?.(evt, p); } catch (e) { /* ignore */ } };
 
@@ -95,26 +92,12 @@
   }
 
   // ---------------------------------------------------------------- 执行
-  let slotTag = null;
-  function showSlotTag(a) {
-    if (!DEV || !root.document) return;
-    try {
-      if (!slotTag) {
-        slotTag = root.document.createElement('div');
-        slotTag.className = 'ww-action-slot';
-        slotTag.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;padding:4px 8px;font:12px/1.4 monospace;color:#fff;background:rgba(120,0,0,.75);border-radius:4px;pointer-events:none';
-        root.document.body.appendChild(slotTag);
-      }
-      slotTag.textContent = a ? `[动作空位] ${a.code || a.id} ${a.zh} · ${a.sec}s` : '';
-      slotTag.hidden = !a;
-    } catch (e) { /* ignore */ }
-  }
-
   // 做一个动作，等它真的做完。同一时间只做一个：前一个没做完，新的返回 { busy: true }，不排队（她只有两只手）。
   async function perform(req, opt = {}) {
     if (table === EMPTY) await ready;
     const a = resolve(req);
     if (!a) return { done: false, error: 'empty' };
+    if (a.slot) return { id:a.id, slot:true, done:false, error:'unknown action' };
     if (current) return { done: false, busy: true, id: a.id, current: current.id };
     const rec = Object.assign({}, a, {
       source: opt.source || 'story',
@@ -122,39 +105,36 @@
       startedAt: now(),
       interrupted: false,
     });
-    current = rec;
-    let interruptSlot = null;
-    rec.interrupt = () => { rec.interrupted = true; if (interruptSlot) interruptSlot(); };
+    const tapping = rec.id === 'act3_tapping';
+    if (!tapping) current = rec;
+    rec.interrupt = () => {
+      rec.interrupted = true;
+      if (rec.plan) stage()?.cancelPlan?.();
+      else stage()?.cancelClip?.(rec.clip);
+    };
     emit('action:start', publicView(rec));
     if (typeof opt.onStart === 'function') { try { opt.onStart(publicView(rec)); } catch (e) { /* ignore */ } }
-    if (rec.slot) {
-      console.info('[action] slot (not made yet):', rec.code || rec.id, rec.zh, rec.sec + 's');
-      showSlotTag(rec);
-    }
     let res = null;
     try {
       if (rec.plan) {
         const S = stage();
-        rec.interrupt = () => { rec.interrupted = true; S?.cancelPlan?.(); };
         res = await (S?.runPlan?.(rec.plan, Object.assign({}, opt.plan || {}))
           || Promise.resolve({ done: false, error: 'no stage' }));
-      } else if (!rec.slot) {
+      } else {
         const S = stage();
         res = await (S?.play?.(rec.clip, Object.assign({ now: true, force: true }, opt.play || {}, rec.args || {}))
           || Promise.resolve({ done: false, error: 'no stage' }));
-      } else {
-        await new Promise((r) => { interruptSlot = r; setTimeout(r, Math.round(rec.sec * 1000 * PACE)); });
-        res = { done: !rec.interrupted, slot: true };
       }
     } catch (e) {
       res = { done: false, error: String(e && e.message || e) };
     } finally {
-      if (rec.slot) showSlotTag(null);
+      if (rec.interrupted && res) res = {...res,done:false,interrupted:true};
       const end = Object.assign(publicView(rec), { ms: now() - rec.startedAt, done: !!(res && res.done), interrupted: rec.interrupted || !!(res && res.done === false && !res.slot) });
       log.push(end); if (log.length > 30) log.shift();
-      current = null;
+      if (!tapping) current = null;
+      const ws = tapping ? [] : settleWaiters;
+      if (!tapping) settleWaiters = [];
       emit('action:end', end);
-      const ws = settleWaiters; settleWaiters = [];
       for (const fn of ws) { try { fn(end); } catch (e) { /* ignore */ } }
     }
     return Object.assign({ id: rec.id, slot: rec.slot }, res || {});
@@ -212,6 +192,7 @@
     if (only && (!w || w.id !== only)) return { handled: false, mode: 'none', why: 'only_window' };
     if (current) return { handled: !!w || twistedMode, mode: 'busy' };
     if (w && !isPaid(opt)) return { handled: false, mode: 'unpaid', window: w.id };   // 窗口里没付积分：不算点播
+    if (w && resolve(req)?.slot) return {handled:false,mode:'unknown'};
     if (w) {
       grantUntil = 0;
       w.used += 1;
@@ -238,6 +219,7 @@
     for (const k of Object.keys(story)) {
       const e = story[k];
       if (!e || !e.only_window) continue;
+      if ((r.code || r.id || '').toUpperCase() === 'M65' && k === 'act1_hype_fallback') return e.only_window;
       if (r.id === k || (e.clip && (r.id === e.clip || r.clip === e.clip))) return e.only_window;
     }
     return null;
@@ -263,7 +245,29 @@
     }, Object.assign({ source: 'mogents' }, opt));
   }
 
+  // The corridor and room 314 have independent bodies and advance only on simulation frames.
+  const tracks = new Map();
+  function endTrack(actor, done = true) {
+    const rec = tracks.get(actor);
+    if (!rec) return;
+    tracks.delete(actor);
+    const end = { ...rec, ms: now()-rec.startedAt, done, interrupted: !done };
+    emit('action:end', end);
+    return end;
+  }
+  function frame(actor, id, draw) {
+    if (tracks.get(actor)?.id !== id) {
+      endTrack(actor);
+      const rec = { id, actor, slot:false, startedAt:now(), source:'tongzilou' };
+      tracks.set(actor, rec);
+      emit('action:start', rec);
+    }
+    try { return draw(); }
+    catch (e) { endTrack(actor, false); throw e; }
+  }
+
   WW.action = {
+    frame, endTrack,
     ready,
     resolve,
     perform,

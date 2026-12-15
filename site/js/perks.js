@@ -151,7 +151,10 @@
   }
 
   // ---------------------------------------------------------------- 兑换的回应（前期日常；中后期经 V6 实时扭曲，第三幕喝水可救下芝士）
-  const fixedAction = id => WW.action.perform(id, { source:'perk' });
+  async function fixedAction(id) {
+    while (WW.action.busy()) await WW.action.settled();
+    return WW.action.perform(id, {source:'perk'});
+  }
   const REACT = {
     async finger_heart(job) {
       if (job.extra.wasCrisis) await WW.action.settled();
@@ -228,26 +231,11 @@
       await sleep(rand(600, 1100));
       await say(liveLine || pick(['坐久了肩膀有点酸', '继续继续']));
     },
-    async name() {
-      const n = stageN();
-      const d = D(), nm = d && d.st && d.st.name;
-      const lineP = fetchV6PerkLine('name', false);
-      let ok = false;
-      if (nm && WW.voice && WW.voice.name) {
-        if (WW.climax && WW.climax.prepareVoice) await Promise.race([WW.climax.prepareVoice(nm, d.st.reading), sleep(6000)]);
-        ok = await Promise.race([WW.voice.name(n >= 3 ? { noCall: true, behind: true, close: true } : { noCall: true, mic: true }), sleep(7000).then(() => false)]);
-      }
-      const liveLine = await lineP;
-      if (!ok || n >= 2) await say(liveLine || (nm || myName()));
-    },
     async turn(job) {
       const n = stageN();
-      const s = S();
       if (n >= 4) {
         // 第四段起：她慢慢斜着越过镜头往你身后看，一言不发
-        if (s && s.lookPast) await Promise.race([s.lookPast(Math.random() < 0.5 ? 'l' : 'r', 7000, { slow: 0.22, follow: 0.9 }), sleep(7600)]);
-        else { gaze('camera', { hold: 7000, blink: false, slow: true }); await sleep(7200); }
-        gaze('desk');
+        await fixedAction('perk_look_past');
         return;
       }
       if (n === 3) {
@@ -261,29 +249,12 @@
       }
       // 第一二段：真转头看身后的窗帘，空的，耸耸肩
       const lineP = fetchV6PerkLine('turn', false);
-      if (s && s.turnAway) {
-        s.turnAway(true, { ms: 1200 });
-        await sleep(2400);
-        s.turnAway(false, { ms: 1000 });
-        await sleep(1000);
-      } else { gaze('window', { hold: 2400 }); await sleep(2600); }
-      await Promise.race([play('shrug'), sleep(2100)]);
+      await fixedAction('perk_turn');
       const liveLine = await lineP;
       await say(liveLine || pick(['什么都没有', '没人呀', '后面就是墙']));
     },
     async look() {
-      const n = stageN(), s = S();
-      if (n >= 3) {
-        // 第三段起：3秒到了她还不移开眼，一句话不说直勾勾盯满8秒
-        gaze('camera', { hold: 8000, blink: false });
-        await sleep(8200);
-        gaze('desk');
-        return;
-      }
-      gaze('camera', { hold: 3000 });
-      setTimeout(() => { try { s && s.expression && s.expression('soft_smile', 0.3, 1600); } catch (e) { /* ignore */ } }, 1400);
-      await sleep(3100);
-      gaze('desk');
+      await fixedAction(stageN()>=3?'perk_cold_look':'perk_look');
     },
   };
 
