@@ -497,19 +497,17 @@
     const col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
     if (!col || !slot) return;
     if (!phoneLive() || mTab === 'vods' || mTab === 'qbox') {
-      if (col.style.height) col.style.height = '';
+      col.style.height = '';
+      col.style.minHeight = '';
       return;
     }
     const vv = root.visualViewport, vh = vv ? vv.height : root.innerHeight;
-    const mt = doc.getElementById('mobile-tabs');
     const nb = doc.getElementById('notice-bar');
     const nh = nb && !nb.hidden && !nb.classList.contains('is-tucked') ? nb.offsetHeight : 0;
-    const mtH = mt && mt.offsetParent ? mt.offsetHeight : 40;
-    const colTopDoc = Math.max(0, Math.round(col.getBoundingClientRect().top + root.scrollY));
-    const stickyTop = Math.round(slot.offsetHeight + mtH);
-    const topUsed = root.scrollY > 12 ? stickyTop : Math.min(colTopDoc, Math.round(vh - 220));
-    const avail = Math.round(vh - topUsed - nh - 2);
-    col.style.height = Math.max(210, avail) + 'px';
+    // The host bar may wrap or still be partly visible after the keyboard scrolls.
+    const top = col.getBoundingClientRect().top - (vv?.offsetTop || 0);
+    col.style.minHeight = '210px';
+    col.style.height = Math.max(210, Math.floor(vh - top - nh - 2)) + 'px';
   }
   ui._fitPhoneChat = fitPhoneChat;
 
@@ -541,6 +539,11 @@
   _.on('chat:send', pinSoon);
   if (root.visualViewport) root.visualViewport.addEventListener('resize', () => { fitPhoneChat(); if (chatFocused()) pinSoon(); });
   root.addEventListener('resize', fitPhoneChat);
+  root.addEventListener('scroll', fitPhoneChat, {passive:true});
+  if (root.ResizeObserver) {
+    const observer = new ResizeObserver(fitPhoneChat);
+    for (const bar of doc.querySelectorAll('#info-bar, #mobile-tabs, #topbar')) observer.observe(bar);
+  }
   _.on('ui:mini', fitPhoneChat);
   _.on('ui:noticeOk', fitPhoneChat);
   doc.addEventListener('focusout', (e) => { if (e.target.closest && e.target.closest('#chat')) setTimeout(fitPhoneChat, 0); });

@@ -97,7 +97,11 @@
     try {
       const v = await audio()?.voice?.(url, { pan: o.pan, gain: o.gain, close: o.close, behind: o.behind });
       if (v?.analyser) stage()?.mouth?.(v.analyser);
-      await Promise.race([v?.ended, sleep(maxMs)]);
+      const expired = Symbol();
+      if (await Promise.race([v?.ended, sleep(maxMs).then(() => expired)]) === expired) {
+        v?.stop?.();
+        return false;
+      }
       return !!v;
     } catch (e) { return false; }
   }
@@ -140,12 +144,13 @@
   const estMs = text => 600 + [...text].length * 230;
   async function sayUrl(url, text, duration, opts={}) {
     ui().live.caption(text,duration);
-    await playClip(url,duration+2500,opts);
+    // A muted or unavailable voice can finish immediately. Keep the subtitle readable.
+    await Promise.all([playClip(url,duration+2500,opts), sleep(duration * 0.95)]);
     ui().live.caption(null);
   }
   async function say(id, opts) {
     const base='./audio/voice/v2/';
-    clips ||= fetch(base+'manifest.json').then(r=>r.json()).catch(e=>{
+    clips ||= fetch(base+'manifest.json', {signal: AbortSignal.timeout(6000)}).then(r=>r.json()).catch(e=>{
       console.warn('预录配音不可用',e.name);
       return {lines:[]};
     });

@@ -318,7 +318,7 @@
     const idx = normSlotIdx(i);
     const slots = readSlots();
     const seed = randomSeedHex();
-    await WW.api.useSession(crypto.randomUUID());
+    await WW.api.createSlot(parseInt(seed, 16) || 20261213, idx + 1);
 
     // Clear active run keys so new slot starts 100% independent & untainted
     try {
@@ -349,7 +349,6 @@
     if (ui.vods && typeof ui.vods.setUnlocked === 'function') ui.vods.setUnlocked([]);
     if (ui.intimacy && typeof ui.intimacy.refresh === 'function') ui.intimacy.refresh();
 
-    await WW.api.syncSessionState({seed:WW.runState.get().seed});
     const freshSummary = currentSessionSummary();
     const record = {
       sid: WW.api.getSid(),
@@ -370,10 +369,6 @@
       ending: '',
       storageSnap: collectSessionSnapshot(),
     };
-    if(!await WW.api.checkpoint('save',idx+1)){
-      ui.toast('剧情存档失败，请重试');
-      return null;
-    }
     slots[idx] = record;
     writeSlots(slots);
     setActiveSlotIdx(idx);
@@ -619,7 +614,19 @@
     return map[s] || '伴读中';
   }
 
+  let slotBusy = false;
+  async function slotAction(button, action) {
+    if (slotBusy) return;
+    if (!navigator.onLine) { ui.toast('网络断了，连上后再试吧。'); return; }
+    slotBusy = true;
+    button.disabled = true;
+    try { await action(); }
+    catch (e) { console.warn('存档操作失败', e.name); ui.toast('没连上，稍后再试吧。'); }
+    finally { slotBusy = false; button.disabled = false; }
+  }
+
   function enterLiveRoom() {
+    if (slotBusy) return;
     closeLauncher();
     try {
       if (WW.audio && typeof WW.audio.unlock === 'function') WW.audio.unlock();
@@ -733,13 +740,13 @@
           type: 'button',
           class: 'btn btn-primary lhs-btn',
           text: s.empty ? '在此槽新开' : '读取存档',
-          onclick: () => (s.empty ? startFreshSlot(idx) : loadSlot(idx)),
+          onclick: e => slotAction(e.currentTarget, () => s.empty ? startFreshSlot(idx) : loadSlot(idx)),
         }),
         el('button', {
           type: 'button',
           class: 'btn lhs-btn',
           text: '存入当前',
-          onclick: () => saveSlot(idx),
+          onclick: e => slotAction(e.currentTarget, () => saveSlot(idx)),
         }),
         !s.empty
           ? el('button', {
@@ -747,7 +754,7 @@
               class: 'btn btn-ghost lhs-btn lhs-del',
               title: '清空此存档位',
               text: '清空',
-              onclick: () => deleteSlot(idx),
+              onclick: () => { if (!slotBusy) deleteSlot(idx); },
             })
           : null
       );

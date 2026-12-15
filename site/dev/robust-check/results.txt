@@ -1,0 +1,156 @@
+=== 5 幕刷新与重开 ===
+start 1 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 30.15109381399816, 'log': 2, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+console 剧情同步失败 TypeError
+1 refresh {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 43.8239269790065, 'log': 3, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [True, True, False] True
+1 reopen {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 43.8252911340096, 'log': 4, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [True, True, False] True
+start 2 {'launcher': False, 'gate': False, 'stage': 2, 'node': 'archive', 'away': False, 'remaining': None, 'log': 5, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['先不查了'], 'overflow': -15}
+console 剧情同步失败 TypeError
+2 refresh {'launcher': False, 'gate': False, 'stage': 2, 'node': 'archive', 'away': False, 'remaining': None, 'log': 5, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['先不查了'], 'overflow': -15} [True, True, False] True
+2 reopen {'launcher': False, 'gate': False, 'stage': 2, 'node': 'archive', 'away': False, 'remaining': None, 'log': 7, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['先不查了'], 'overflow': -15} [True, True, False] True
+start 3 {'launcher': False, 'gate': False, 'stage': 3, 'node': 'tapping', 'away': False, 'remaining': 40.401799631014, 'log': 8, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+console 剧情同步失败 TypeError
+3 refresh {'launcher': False, 'gate': False, 'stage': 3, 'node': 'tapping', 'away': False, 'remaining': 44.59560075000627, 'log': 8, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [True, True, False] True
+3 reopen {'launcher': False, 'gate': False, 'stage': 3, 'node': 'tapping', 'away': False, 'remaining': 44.34750466098194, 'log': 9, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [True, True, False] True
+start 4 {'launcher': False, 'gate': False, 'stage': 4, 'node': 'replays', 'away': False, 'remaining': 415.6241155960015, 'log': 10, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['看完回放了'], 'overflow': -15}
+console 剧情同步失败 TypeError
+4 refresh {'launcher': False, 'gate': False, 'stage': 4, 'node': 'replays', 'away': False, 'remaining': 418.56480304399156, 'log': 11, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['看完回放了'], 'overflow': -15} [True, True, False] True
+4 reopen {'launcher': False, 'gate': False, 'stage': 4, 'node': 'replays', 'away': False, 'remaining': 419.9788661079947, 'log': 12, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['看完回放了'], 'overflow': -15} [True, True, False] True
+start 5 {'launcher': False, 'gate': False, 'stage': 5, 'node': 'stay1', 'away': False, 'remaining': 19.987825805990724, 'log': 13, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+console 剧情同步失败 TypeError
+5 refresh {'launcher': False, 'gate': False, 'stage': 5, 'node': 'stay2', 'away': False, 'remaining': 29.37112318398431, 'log': 13, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [True, True, True] True
+5 reopen {'launcher': False, 'gate': False, 'stage': 5, 'node': 'stay2', 'away': False, 'remaining': 28.538173084001755, 'log': 13, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [True, True, True] True
+=== 切屏 ===
+elapsed 5.0
+after 5 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 44.803497257991694, 'log': 2, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [['welcome'], True, True, False]
+elapsed 60.0
+after 60 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'visiting', 'away': False, 'remaining': None, 'log': 10, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [['visiting', 'visiting', 'visiting'], True, True, False]
+elapsed 300.1
+after 300 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'visiting', 'away': False, 'remaining': None, 'log': 32, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [[], True, True, False]
+=== 切屏复测，附插演及凭据重复检查 ===
+elapsed 5.1
+after 5 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 44.84550821600715, 'log': 3, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [[['welcome', ['insert', 'look'], False]], True, True, False]
+elapsed 60.1
+after 60 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'visiting', 'away': False, 'remaining': None, 'log': 11, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [[['visiting', ['insert', 'look'], False], ['visiting', ['insert', 'look'], False], ['visiting', ['action', 'visiting'], False]], True, True, False]
+=== 断网 ===
+before 10 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 35.37795214098878, 'log': 2, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+elapsed 10.1
+after 10 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 11.6527153729985, 'log': 7, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [[], True, True, False]
+before 120 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 11.6527153729985, 'log': 7, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+elapsed 120.2
+after 120 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'visiting', 'away': False, 'remaining': None, 'log': 12, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15} [['visiting'], True, True, False]
+=== 连点与失败重试 ===
+console 存档操作失败 TypeError
+interrupted 1 [True, True, True]
+retry 2 [True, False, False, False, False, False] {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 37.58712700699107, 'log': 1, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+modal {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 37.58712700699107, 'log': 1, 'own': 0, 'nick': True, 'modals': ['mwrap mw-qbox'], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+reload {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 43.931481463019736, 'log': 2, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+=== 直播间挂机 ===
+[['welcome', 35.905411510000704, None]]
+[['visiting', None, None]]
+[['delivery', None, 'settle']]
+[['rooster', None, 'settle']]
+[['request', 29.999661406996893, 'settle']]
+[['stretch', None, None], ['drop_pen', None, 'settle']]
+[['pen_wait', 19.99980126498849, 'settle']]
+[['blackout', None, None], ['visitor', None, 'settle']]
+[['visitor_return', None, 'settle'], ['desync', None, 'settle']]
+[['compare', None, 'settle'], ['screenshot', 59.99962085898733, 'settle']]
+manual {'launcher': False, 'gate': False, 'stage': 2, 'node': 'archive', 'away': False, 'remaining': None, 'log': 7, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': ['先不查了'], 'overflow': -15}
+[['archive', None, None], ['anonymous', None, 'choose'], ['pardon', None, 'settle']]
+[['downstairs', None, 'settle'], ['borrowed', None, 'settle']]
+[['tapping', 44.99967960800859, 'settle']]
+[['taken', None, None]]
+[['focus', None, 'settle'], ['empty', 179.99957688801805, 'settle']]
+[['back', None, None], ['replays', 419.99935692799045, 'settle']]
+[['walkout', None, None], ['question', 299.99964708200423, 'settle']]
+[['negotiate', 419.95452301899786, None]]
+[['clear', None, None], ['camera', None, 'settle']]
+[['deny', None, 'choose'], ['memory', None, 'settle'], ['stay1', 29.999725441011833, 'settle']]
+[['stay2', 29.98312003101455, None]]
+[['stay3', 29.96094804900349, None]]
+[['automatic', None, None], ['diary', None, 'settle']]
+[['day1031', None, 'settle'], ['welcome_back', None, 'settle'], ['A', None, 'settle']]
+end {'launcher': False, 'gate': False, 'stage': 5, 'node': 'A', 'away': False, 'remaining': None, 'log': 10, 'own': 0, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': -15}
+=== 逐拍 HTTP 对照 ===
+idle I welcome 44.72116168800858 None ['exam', 'finals', 'visiting'] None
+idle I visiting None ['action', 'visiting'] [] None
+idle I delivery None ['action', 'delivery'] [] None
+idle I rooster None ['action', 'rooster'] [] 133.507093866
+idle I request 29.98159287800081 None ['paid_action', 'laugh'] None
+idle I stretch None ['action', 'stretch'] [] None
+idle I drop_pen None ['action', 'drop_pen'] [] None
+idle I pen_wait 19.96355535101611 None ['return_pen', 'withhold'] None
+idle I blackout None ['action', 'blackout'] [] None
+idle II visitor None ['action', 'visitor'] [] None
+idle II visitor_return None ['action', 'visitor_return'] [] None
+idle II desync None ['action', 'desync'] [] None
+idle II compare None ['action', 'compare'] [] None
+idle II screenshot 59.98050220901496 None ['honest', 'gray', 'no_answer'] None
+idle II archive None None ['continue'] None
+manual continue
+idle II anonymous None ['action', 'anonymous'] [] None
+idle III pardon None ['action', 'pardon'] [] None
+idle III downstairs None ['action', 'downstairs'] [] None
+idle III borrowed None ['action', 'borrowed'] [] None
+idle III tapping 44.980522742989706 None ['drink', 'paid_action', 'throw_pen'] None
+idle III taken None ['action', 'taken'] [] None
+idle III focus None ['action', 'focus'] [] None
+idle IV empty 179.97229445699486 None ['close_popup'] None
+idle IV back None ['action', 'back'] [] None
+idle IV replays 419.98926644801395 None ['done'] None
+idle IV walkout None ['action', 'walkout'] [] None
+idle IV question 299.98722900100984 None ['done'] None
+idle IV negotiate 419.9791212120035 None ['done'] None
+idle V clear None ['action', 'clear'] [] None
+idle V camera None None ['allow', 'deny'] None
+manual deny
+idle V deny None ['action', 'deny'] [] None
+idle V memory None ['action', 'memory'] [] None
+idle V stay1 29.966931436996674 None ['accept', 'gray', 'refuse', 'evade'] None
+idle V stay2 29.980319877999136 None ['accept', 'gray', 'refuse', 'evade'] None
+idle V stay3 29.977092576998984 None ['accept', 'gray', 'refuse', 'evade'] None
+idle V automatic None ['action', 'automatic'] [] None
+idle V diary None ['action', 'diary'] [] None
+idle V day1031 None ['action', 'day1031'] [] None
+idle V welcome_back None ['action', 'welcome_back'] [] None
+idle V A None None [] None
+=== 移动端与超时 ===
+enter {'launcher': False, 'gate': False, 'stage': 1, 'node': None, 'away': None, 'remaining': None, 'log': 0, 'own': 0, 'nick': False, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': 0}
+ready {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 38.1142056179815, 'log': 0, 'own': 0, 'nick': False, 'modals': ['mwrap mw-nick'], 'hidden': False, 'busy': None, 'choices': [], 'overflow': 0}
+burst {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 38.1142056179815, 'log': 1, 'own': 1, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': 0}
+model timeout [False, 1444.2000000178814]
+tts offline False
+tts timeout ['TimeoutError', 6086.300000011921]
+requests 6 {'launcher': False, 'gate': False, 'stage': 1, 'node': 'welcome', 'away': False, 'remaining': 38.1142056179815, 'log': 5, 'own': 1, 'nick': True, 'modals': [], 'hidden': False, 'busy': None, 'choices': [], 'overflow': 0}
+public 390 [0, 10, ['mtab-btn is-on', 'mtab-btn', 'mtab-btn', 'mtab-btn', 'mtab-btn', 'icon-btn', 'icon-btn gift-btn', 'icon-btn', '', 'ci-send']]
+input [829.375, 844, True]
+public 320 [0, 10, ['mtab-btn is-on', 'mtab-btn', 'mtab-btn', 'mtab-btn', 'mtab-btn', 'icon-btn', 'icon-btn gift-btn', 'icon-btn', '', 'ci-send']]
+input [626, 640, True]
+dm 390 [0, 14, ['mtab-btn', 'dm-contact is-on is-online', 'dm-contact is-online', 'dm-contact is-online', 'dm-contact is-online', 'icon-btn', 'icon-btn gift-btn', 'icon-btn', '', 'ci-send']]
+input [829.375, 844, True]
+dm 320 [0, 14, ['mtab-btn', 'dm-contact is-on is-online', 'dm-contact is-online', 'dm-contact is-online', 'dm-contact is-online', 'icon-btn', 'icon-btn gift-btn', 'icon-btn', '', 'ci-send']]
+input [626, 640, True]
+qbox 390 [0, 2, ['icon-btn x', '']]
+qbox 320 [0, 2, ['icon-btn x', '']]
+vod 390 [0, 10, ['icon-btn x', 'icon-btn', 'spd', 'icon-btn', 'icon-btn', 'at', 'at', 'at', 'at', 'at']]
+vod 320 [0, 7, ['icon-btn x', 'icon-btn', 'spd', 'icon-btn', 'icon-btn', 'at', 'at']]
+focus 390 [0, 7, ['icon-btn', 'icon-btn gift-btn', 'icon-btn', '', 'ci-send', 'wwg-quit', 'wwg-btn']]
+focus 320 [0, 7, ['icon-btn', 'icon-btn gift-btn', 'icon-btn', '', 'ci-send', 'wwg-quit', 'wwg-btn']]
+caption done 390
+caption done 320
+stairs 390 [0, 9, ['btn-audio-toggle', 'pad-btn', 'pad-btn', 'pad-btn', 'pad-btn', 'btn-hold-sprint', 'btn-hold-lookback', 'btn-hold-listen', 'btn-tap-interact']]
+stairs 320 [0, 9, ['btn-audio-toggle', 'pad-btn', 'pad-btn', 'pad-btn', 'pad-btn', 'btn-hold-sprint', 'btn-hold-lookback', 'btn-hold-listen', 'btn-tap-interact']]
+=== 全套验收 ===
+  [PASS] AC-04a: Both latest VRM models (/models/momo-aloof.vrm & momo-wraith.vrm) resolve HTTP 200
+  [PASS] AC-08a: Launcher Home Screen (pixel study-room canvas, 6 save slots, camera privacy disclosure, zero home nickname prompt)
+  [PASS] AC-04c: All 71 DOM <img> assets loaded cleanly (naturalWidth > 0)
+  [PASS] AC-01: Desktop outer geometry invariant (16:9 #player-slot + #info-bar + right-side 340px #chat) preserved 1:1
+  [PASS] AC-03 & AC-04b: Micro-pink palette, zero UI emojis, and 100% unified 寞寞 naming
+  [PASS] AC-05: Public/DM/Intimacy tabs, Tab ghost-text Composer, and 1-9 Intimacy Board (1F PIN=****)
+  [PASS] AC-06: Q-Box dual entry + centered modal with ZERO left-gap peeking + Stage 2 anonymous text + Stage 4 Darkroom gate
+  [PASS] AC-07: Day 0 pinned #1 in featured strip + full 1031-day searchable #/vods archive
+  [PASS] AC-08b: Dedicated Endings UI (Dead End / A / B / C / Omega Bright Room Settlement)
+  [PASS] AC-02: Mobile (390x844) sticky 16:9 stage + 5 segmented tabs + bottom Composer + zero overflow/overlap
+  [PASS] AC-09: Zero uncaught JS page errors & zero broken HTTP asset requests
+
+ALL AC-01..AC-09 ACCEPTANCE CHECKS PASSED!

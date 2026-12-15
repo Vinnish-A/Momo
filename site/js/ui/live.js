@@ -868,13 +868,17 @@
   function dmTops(m) {
     const out = [];
     if (DM.area >= 1) { for (let y = 0; y + m.lh <= m.H; y += m.lh) out.push(Math.round(y)); return out.length ? out : [0]; }
-    const obs = dmObstacles();
+    const obs = dmObstacles().slice();
+    // On a small player the first free row below the goal crosses her eyes.
+    // Keep ordinary comments between the face and the subtitle strip.
+    if (m.W <= 480) obs.push([0, m.H * 0.53], [m.H * 0.72, m.H]);
     let y = 2;
     while (out.length < m.n && y + m.lh <= m.H) {
       const hit = obs.find(([a, b]) => y < b && y + m.lh > a);
       if (hit) { y = Math.ceil(hit[1]); continue; }
       out.push(Math.round(y)); y += m.lh;
     }
+    if (!out.length && m.W <= 480) return [Math.round(m.H * 0.54)];
     return out.length ? out : [Math.round(Math.max(2, Math.min(m.H - m.lh, obs.length ? obs[0][1] : 2)))];
   }
   function dmPlace(o, force) {

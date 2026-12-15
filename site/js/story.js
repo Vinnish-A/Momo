@@ -3,10 +3,21 @@
   const api = WW.api;
   let current, active, serial = Promise.resolve(), running = false;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const error = e => {
-    console.error('剧情同步失败',e);
+  let retry, reconnect, leaving = false;
+  function recovered() {
+    retry?.remove();
+    retry = reconnect = null;
+  }
+  const error = (e, resume = running ? refresh : start) => {
+    if (leaving || retry) return;
+    console.warn('剧情同步失败', e.name);
+    reconnect = resume;
     WW.ui.chat.notice('没连上，点这里重试。');
-    const retry = control('重新连接', () => {retry.remove();current=null;return running?refresh():start();});
+    retry = control('重新连接', () => {
+      const fn = reconnect;
+      recovered();
+      return fn();
+    });
   };
   function control(text, action) {
     const button = document.createElement('button');
@@ -27,7 +38,7 @@
   function queue(fn) {
     const next = serial.then(fn);
     serial = next.catch(error);
-    return next;
+    return serial;
   }
   function refresh() { return queue(async () => render(await api.story())); }
   function update(outcome) {
@@ -59,8 +70,15 @@
 
   function render(s) {
     if (!running) return;
-    if (current?.ticket===s.ticket) return update({stage:s});
+    if (current?.ticket===s.ticket && !active.signal.aborted) return update({stage:s});
+    recovered();
     active?.abort();
+    // The old close listener is gone, so dismissal cannot choose the same action twice.
+    if ((current?.node === 'empty' && s.node !== 'empty') ||
+        (current?.act === 'IV' && s.act === 'V')) {
+      WW.ui.qbox.close();
+      if (WW.ui.vodPlayer?.isOpen()) WW.ui.vodPlayer.close('story');
+    }
     current=s;
     const life=active=new AbortController(), signal=life.signal;
     const valid=()=>!signal.aborted;
@@ -70,6 +88,11 @@
       cleanup(()=>clearTimeout(t));
     };
     const send=(path,body={})=>queue(async()=>{
+      // Keep the performance alive and hold its receipt until connectivity returns.
+      if (!navigator.onLine) await new Promise(resolve => {
+        window.addEventListener('online', resolve, {once:true,signal});
+        cleanup(resolve);
+      });
       if(!valid()) return;
       try {
         let next=await api.story(path,{...body,ticket:s.ticket});
@@ -79,7 +102,7 @@
         const now=await api.story().catch(()=>null);
         if(!valid()) return;
         if(now && now.ticket!==s.ticket) return render(now);
-        throw e;
+        error(e,()=>send(path,body));
       }
     });
     const choose=name=>send('/choose/'+encodeURIComponent(name));
@@ -99,29 +122,37 @@
       } else if(s.act==='V') await WW.climax.present(ctx);
       else await WW.director.present(ctx);
       if(s.active && valid()) await send('/settle',{name:s.active[1],game_result:ctx.gameResult});
-    }).catch(e=>{ if(valid()) error(e); });
+    }).catch(e=>{
+      if (!valid()) return;
+      life.abort();
+      error(e);
+    });
   }
 
   async function start() {
-    try {
-      await connect();
-    } catch(e) {
-      error(e);
+    try { await connect(); }
+    catch(e) {
+      if (navigator.onLine && ['AbortError','TimeoutError'].includes(e.name)) {
+        try { await connect(); return; } catch (again) { e = again; }
+      }
+      error(e, start);
     }
   }
   async function connect() {
     const slot=WW.ui.launcher.activeSlot();
     const record=WW.ui.launcher.slots()[slot-1];
-    if(record?.sid) await api.useSession(record.sid);
+    const saved = record?.sid || WW.store.get('liveSession');
+    if(saved && saved!==api.getSid()) await api.useSession(saved);
     await api.syncSessionState({seed:WW.runState.get().seed});
     const s=await api.story();
+    WW.store.set('liveSession',api.getSid());
     running=true;
     if(s.away) {await api.story('/return');return refresh();}
     render(s);
   }
 
   document.addEventListener('visibilitychange',()=>{
-    if (running && document.hidden && !current?.ending && !WW.crossPen?.portalArmed) queue(async()=>{
+    if (!leaving && running && document.hidden && current && !current.ending && !WW.crossPen?.portalArmed) queue(async()=>{
       const s=await api.story('/screen',{ticket:current.ticket});
       if(s.ticket!==current.ticket)render(await api.story());
     });
@@ -133,6 +164,7 @@
     WW.ui.chat.notice('连接断开，正在等待网络恢复。');
   });
   window.addEventListener('online',()=>{
+    if(retry) { disconnected=false; retry.click(); return; }
     if(!disconnected) return;
     disconnected=false;
     queue(async()=>{
@@ -142,8 +174,13 @@
     });
   });
   window.addEventListener('pagehide',()=>{
+    leaving = true;
     if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !WW.crossPen?.portalArmed)
       navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
+  });
+  window.addEventListener('pageshow', event => {
+    leaving = false;
+    if (event.persisted && running && !current?.ending) start();
   });
   WW.story={start,update,refresh,get current(){return current;}};
 })(window);

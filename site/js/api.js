@@ -17,7 +17,7 @@
   }
 
   function session() {
-    sidPromise ??= post('session', sid ? { sid } : {}, 3000)
+    sidPromise ??= post('session', sid ? { sid } : {}, 12000)
       .then(r => r.json())
       .then(data => {
         sid = data.sid;
@@ -33,13 +33,18 @@
   }
 
   async function turn(kind, key, data = {}, timeoutMs = 7500) {
-    const sid = await session();
+    const sid = await session().catch(() => null);
+    if (!sid) return null;
     const clock = { hour: new Date().getHours(), light: WW.lightNow() };
     const body = { ...data, sid, kind, key, clock, message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
-    const result = await postMogents('turn', body, timeoutMs);
+    const result = await postMogents('turn', body, timeoutMs).catch(() => null);
+    if (!result) {
+      if (kind === 'chat' && data.stage_step) WW.ui.chat.notice('没收到回音，等一会儿再试吧。');
+      return null;
+    }
     if(result.stage_outcome && WW.story?.current) {
       const next=result.stage_outcome;
       if(next.stage?.active?.[0]==='action' && next.stage.ticket!==WW.story.current.ticket){
@@ -52,7 +57,7 @@
   }
 
   async function tts(text, reading, style = 'call') {
-    const response = await post('tts', { text, reading, style }, 42000);
+    const response = await post('tts', { text, reading, style }, style === 'soft' ? 6000 : 42000);
     const blob = await response.blob();
     if (!blob.size || !blob.type.startsWith('audio/')) return null;
     const url = URL.createObjectURL(blob);
@@ -608,6 +613,17 @@
     return res;
   }
 
+  // Keep the old session live until the server has accepted the new slot.
+  async function createSlot(seed, slot) {
+    const data = await (await post('session', {sid: crypto.randomUUID()}, 12000)).json();
+    const next = data.sid;
+    await postMogents('session-state', {sid: next, seed, active_slot: slot}, 15000);
+    await postMogents('story/' + encodeURIComponent(next) + '/save/' + slot, {}, 20000);
+    root.sessionStorage?.setItem(SID_KEY, next);
+    sid = next;
+    sidPromise = Promise.resolve(next);
+  }
+
   function checkpoint(action, slot) {
     return story('/' + action + '/' + slot).catch(error => {
       console.error('剧情存档操作失败', error);
@@ -621,7 +637,7 @@
   }
 
   async function syncSessionState(payload) {
-    return postMogents('session-state', { ...payload, sid: await session() }, 4500);
+    return postMogents('session-state', { ...payload, sid: await session() }, 15000);
   }
 
   async function getMogents(endpoint, timeoutMs) {
@@ -660,7 +676,7 @@
     try {
       res = await postMogents('v6-step', body, opts.timeoutMs ?? 14000);
     } catch (error) {
-      console.error('消息未送达', error);
+      console.warn('消息未送达', error.name);
       WW.ui?.chat?.system?.('消息没发出去，请再试一次');
       throw error;
     }
@@ -684,7 +700,13 @@
   const api = {
     v6Step,
     sendDm,
-    useSession(id) { sid=id; sidPromise=null; return session(); },
+    async useSession(id) {
+      const previous = sid;
+      sid = id;
+      sidPromise = null;
+      try { return await session(); }
+      catch (e) { sid = previous; throw e; }
+    },
     async reopenQbox(result,game_id) {
       const res=await postMogents('qbox/reopen',{sid:await session(),result,game_id});
       WW.story?.update(res);
@@ -696,6 +718,7 @@
     tts,
     story,
     ghostPen,
+    createSlot,
     checkpoint,
     verifyDoor,
     syncSessionState,

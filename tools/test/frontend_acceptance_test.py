@@ -131,6 +131,7 @@ def main() -> None:
                 "--use-gl=angle",
                 "--use-angle=swiftshader",
                 "--enable-unsafe-swiftshader",
+                "--disable-gpu-compositing",
                 "--autoplay-policy=no-user-gesture-required",
             ],
         )
@@ -144,7 +145,7 @@ def main() -> None:
         page_errors: list[str] = []
         http_errors: list[str] = []
 
-        page.on("pageerror", lambda e: page_errors.append(str(e)))
+        page.on("pageerror", lambda e: page_errors.append(e.stack or str(e)))
         page.on(
             "response",
             lambda r: http_errors.append(f"{r.status} {r.url}")
@@ -414,6 +415,10 @@ def main() -> None:
             WW.bus.emit('story:qboxAnswered', { text: '第0天的回放在哪', stage: 4 });
             if (WW.ui.vods.isUnlocked('d0001')) throw Error('仅凭问题文字解锁了试播');
             WW.ui.vods.unlock(['d0868','d0655','d0412','d0001']);
+            // A reconnect delivers the same unlock list again.
+            WW.ui.vods.unlock(['d0868','d0655','d0412','d0001']);
+            if (document.querySelectorAll('#vod-grid .vod-card[data-id="d0001"]').length !== 1)
+                throw Error('试播回放重连后应当只出现一次');
             const firstCard = document.querySelector('#vod-grid .vod-card');
             return { firstId: firstCard ? firstCard.getAttribute('data-id') : null };
         }"""
@@ -504,6 +509,12 @@ def main() -> None:
         assert_true(mob["tabsVisible"] and mob["tabCount"] == 5, f"Mobile 5-tab bar (#mobile-tabs) must be visible, got count={mob['tabCount']}")
         assert_true(not mob["orbVisible"], "Floating #qbox-orb must dock/hide on mobile so it never covers chat or cards")
         assert_true(0 <= mob["inputBottom"] <= mob["winH"] + 2, f"Mobile Composer must fit cleanly inside viewport: bottom={mob['inputBottom']}")
+        page.evaluate("WW.ui.showChat()")
+        page.wait_for_timeout(350)
+        assert_true(page.evaluate("""() => {
+            const el = WW.ui.chat.inputEl, r = el.getBoundingClientRect();
+            return r.bottom <= innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2) === el;
+        }"""), "Composer must remain tappable after chat auto-scroll")
         snap(cdp, page, "07_mobile_390x844_live.png")
 
         # Switch mobile tabs to 私聊, 回放, and 榜单 to visually verify mobile panes

@@ -508,7 +508,24 @@
     }
     return dmState.threads.get(who);
   }
-  for (const c of DM_CORE_CONTACTS) ensureThread(c.name);
+  // Only regular contacts survive a reload. Replay secrets and callbacks are transient.
+  function restoreDm() {
+    const saved = _.get('dmHistory', null);
+    dmState.threads.clear();
+    dmState.seq = Number(saved?.seq) || 0;
+    dmState.agreedSignal = new Set(Array.isArray(saved?.signals) ? saved.signals : []);
+    for (const {name} of DM_CORE_CONTACTS) {
+      const th = ensureThread(name);
+      const row = saved?.threads?.[name];
+      if (Array.isArray(row?.msgs)) Object.assign(th, row, {name, msgs: row.msgs.slice(-80)});
+    }
+  }
+  function saveDm() {
+    const threads = Object.fromEntries(DM_CORE_CONTACTS.map(({name}) => [name, ensureThread(name)]));
+    _.set('dmHistory', {threads, seq: dmState.seq, signals: [...dmState.agreedSignal]});
+  }
+  restoreDm();
+  _.on('launcher:fresh', () => { restoreDm(); syncDmDots(); paintDmContacts(); paintDmThread(); });
 
   function totalDmUnread() {
     let n = 0;
@@ -579,7 +596,7 @@
       });
       bubble.append(att);
     }
-    if (mine) bubble.append(el('small', { class: 'dmm-read', style: 'display:block;text-align:right;opacity:.62;font-size:11px;margin-top:3px', text: m.read ? '已读' : '未读' }));
+    if (mine) bubble.append(el('small', { class: 'dmm-read', style: 'display:block;text-align:right;opacity:.62;font-size:11px;margin-top:3px', text: m.failed ? '没收到回执' : m.read ? '已读' : '未读' }));
     if (mine) row.append(bubble, av);
     else row.append(av, bubble);
     return row;
@@ -614,6 +631,7 @@
     const th = ensureThread(who);
     dmState.current = th.name;
     th.unread = 0;
+    saveDm();
     syncDmDots();
     paintDmContacts();
     paintDmThread();
@@ -655,7 +673,9 @@
   const taken = who => who === '芝士焗饭' && WW.director?.st?.said?.cheeseTakenAt;
   function receipt(m, read) {
     if (!m) return;
+    if (m.failed) return;
     m.read = read;
+    saveDm();
     const label = dmFeed.querySelector('[data-mid="' + CSS.escape(m.id) + '"] .dmm-read');
     if (label) label.textContent = read ? '已读' : '未读';
   }
@@ -696,6 +716,7 @@
         requestAnimationFrame(() => { dmFeed.scrollTop = dmFeed.scrollHeight; });
       }
     }
+    saveDm();
     return entry;
   }
 
@@ -813,6 +834,7 @@
     const th = ensureThread(who);
     const mapped = status === 'HOSTILE_LOCKED' ? 'blocked' : (['online', 'blocked', 'deleted', 'offline'].includes(status) ? status : 'online');
     th.status = mapped;
+    saveDm();
     paintDmContacts();
     if (dmState.current === th.name) paintDmThread();
     syncComposerForTab();
@@ -832,7 +854,8 @@
     const th = ensureThread(target);
     const val = String(text || '').trim();
     if (!val || th.status !== 'online') return false;
-    appendDmMessage(target, { self: true, text: val, time: Date.now() });
+    if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return false; }
+    const entry = appendDmMessage(target, { self: true, text: val, time: Date.now() });
     if (taken(target)) {
       emit('dm:send', { to: target, text: val });
       return true;
@@ -844,7 +867,12 @@
       try { hook.fn(val); } catch (e) { /* ignore */ }
     }
     emit('dm:send', { to: target, text: val });
-    if (!hook) standaloneDmReply(target, val, dmOpts);
+    if (!hook) standaloneDmReply(target, val, dmOpts).catch(() => {
+      entry.failed = true;
+      entry.read = false;
+      saveDm();
+      if (dmState.current === target) paintDmThread();
+    });
     return true;
   };
   dmApi.forwardLatestQbox = function (to, idxFromEnd = 0) {
@@ -1228,11 +1256,12 @@
 
   const chatLog = (() => {
     const KEY = 'momo:chatlog', CAP = 50;
-    let items = [], timer = 0;
+    let items = [];
     const PG = Date.now().toString(36) + ':';
     try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { items = []; }
     const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? v : v; return o; };
-    const save = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } }, 400); };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } };
+    _.on('launcher:fresh', () => { items = []; });
     const ended = () => { try { return !!(root.WW && WW.director && WW.director.st && WW.director.st.ended); } catch (e) { return false; } };
     return {
       add(id, m, at) { if (ended() || !m || m.kind === 'typing') return; items.push({ id: PG + id, at, m: keep(m) }); if (items.length > CAP * 2) items = items.slice(-CAP); save(); },
@@ -1800,11 +1829,21 @@
   }
   chat.coolTick = coolTick;
 
+  let lastSend;
   function send() {
     const text = input.value.trim();
     if (!text || input.disabled) return;
+    const target = activeTab === 'dm' ? 'dm:' + dmState.current : activeTab;
+    if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return; }
+    if (lastSend?.target === target && lastSend.text === text && performance.now() - lastSend.at < 1200) {
+      if (!lastSend.warned) ui.toast('刚发过这句了。');
+      lastSend.warned = true;
+      return;
+    }
+    const remember = () => { lastSend = {target, text, at: performance.now()}; };
     if (activeTab === 'dm') {
       if (dmApi.send(dmState.current, text)) {
+        remember();
         input.value = '';
         updCount();
         syncGhostMirror();
@@ -1812,6 +1851,7 @@
       return;
     }
     if (WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
+      remember();
       cmdClose(); atClose();
       Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => {});
       input.value = '';
@@ -1828,6 +1868,7 @@
     atClose();
     chat.setOptions(null);
     const to = atTo(text);
+    remember();
     emit('chat:send', to ? { text, to } : { text });
     // 仅在第五幕重连逃生窗口发出约定的「救我」信号时，由 climax.js / UI 错落熄灯（避免第四幕说“高数救我”或商量“待会发救我”误灭灯）
     if (WW.climax?.running && WW.climax?.phase === 'reconnect' && /救我/.test(text)) {
