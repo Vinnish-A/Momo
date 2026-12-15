@@ -1068,7 +1068,7 @@
       }
       if (!C.silent.has('芝士焗饭')) say('芝士焗饭', '笔筒翻了 掉到最底下了w');
       await C.herType('呀，圆珠笔滚下去了', { raw: true, force: true });
-      S?.play?.('hold_hands_out_wait_and_catch', { now: true, force: true, ms: 12500 });
+      S?.play?.('hold_hands_out_wait_and_catch', { now: true, force: true, ms: 12500, waitOnly: true }); // waitOnly: the catch is the player's drag (cross_pen), not the clip's
       await sleep(700);
       await C.herType('能帮我递一下嘛', { raw: true, force: true, glance: false });
 
@@ -1821,7 +1821,7 @@
     await sleep(2000);
     U.dm?.show?.(u, '刚那句不是我发的', { ms: 7000, reply: true, onReply: onDmReply });
     S?.setTapTier?.(1);
-    S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 52000, tier2At: 16 });
+    S?.play?.('tap_fingers_desk_2tier', { now: true, force: true, ms: 52000, tier2At: 16, hold: true }); // hold: queued idle plays wait; rescue actions use now
     U.chat?.setDmGhost?.(u, '说不定真是外卖员，开门看一眼呗');   // 私聊灰字的诱导：采纳就是叫他开门
     await sleep(2600);
     if (!done && !rescued) U.dm?.show?.(u, '电梯没信号掉线了一下...我刚重进来了', { ms: 8000, reply: true, onReply: onDmReply });

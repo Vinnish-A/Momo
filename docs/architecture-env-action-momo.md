@@ -102,7 +102,8 @@
 
 用混风险：
 - **两份内嵌副本。** `MOMO_WRAITH_BUNDLE` 与现有 `momo-wraith.vrm` 重新导出的结果逐字节一致（2026-12-14 核对）；导出命令见下面的代码块。`MOMO_VRM_BUNDLE` 来自现在的精修模型（有纽扣和发卡），但去掉了衣服下的身体顶点和眼睛高光，且**仓库里没有能重新导出它的工具**：精修模型一改，它就会落后。
-- **舞台代码只有一份，在 Motions。**（2026-12-14 改）Momo 的直播舞台直接加载 `Motions/site/stage/{rig,actions,ink}.js` 和全部 Motions 动作套件（服务器把 `Motions/site` 挂在 `/motions`），自己不再留副本。Momo 独有的只剩 `site/js/stage/momo-clips.js`：35 个剧情片段的 Momo 版（笔筒、Ib 爬出/走出、第二到五幕）、它们的元数据和别名，以及 Ib 定格用的表演器钩子。这些片段以后逐个换成 Motions 版，换一个删一个。动作改在 Motions，Momo 不用跟着改。
+- **舞台代码只有一份，在 Motions。**（2026-12-14 改）Momo 的直播舞台直接加载 `Motions/site/stage/{rig,actions,ink}.js`、全部 Motions 动作套件和唯一的笔筒 `Motions/site/fixtures/pen-holder-prop.js`（服务器把 `Motions/site` 挂在 `/motions`），自己不留任何动作或道具副本（`momo-clips.js` 已删）。35 个剧情片段的目录行、别名和 Ib 定格钩子在 `Motions/site/motions/live-room-suite.js`。动作改在 Motions，Momo 不用跟着改。
+- **片段 → 页面的事件约定**（Momo `stage.js` 监听，Motions 片段发出）：`chair`、`cupslide`、`desk_bump_jolt {amp}`、`foley {sfx, opts}`、`tap_knock_hit {tier, count, hz}` / `tap_knock_stop`、`tablemate_forced_send {tier}`、`ib_crawl_mode`、`ib_blackout_state`（每个阶段发完整状态：`phase`、`blackoutFlash`、`dollyK`、`sillReach`、`frameOverflow`、`pageBlackout`、`glassPressed`、`offscreen`…）、`ib_occ_drop {k}`、`ib_frame_overflow {on}`、`ib_glass_press {on}`、`ib_bezel_grip {on, side, anchor}`、`ib_walkout_complete {stayOffscreen}`；笔筒（rig 事件）发 `hero_pen_offscreen {worldX, worldZ}`，每次洒落只发一次。Ib 的 phase 名：D09 `blackout_1 → rising_stand_brace → tableau_1_stand_brace → blackout_2 → tableau_2_sill_reach → blackout_3 → crawl_demand`；D10 `escape_spotted → blackout_cut_a → looking_back_player → walking_out → offscreen_aftermath`。改名要两边一起改。
   - 注意：`site_live` 只快照 `site`，`/motions` 永远是当前的 Motions 检出，正式站和开发站共用。
   - 还剩一份分叉：`tongzilou-fpv-hand.js`（314 用的第一人称手）。
 

@@ -1,10 +1,13 @@
 // stage.js: the stream picture. Room drawing + window rain + transparent 3D girl + foreground glow/steam.
 // export createStage(host, {lighting, background, mode, speed, ...}) -> Promise<stage>. API: the object returned at the end of createStage().
 import * as THREE from 'three';
-// the rig and performer are the shared Motions stage; momo-clips.js adds Momo's own clips and hooks on top
+// the rig, the performer, every clip and the pen holder are the shared Motions stage (served at /motions)
 import { loadRig, makeRng, copyPose, makePose, ease } from '/motions/stage/rig.js';
 import { Performer, ACTIONS, ALIASES, FACES, handHang, AMB_EXTRA, NEW_CLIPS } from '/motions/stage/actions.js';
-import { installMomoHooks } from './momo-clips.js';
+import '/motions/motions/index.js'; // every Motions clip suite, incl. the storyline clips and their catalogue rows
+import { installIbHoldHooks } from '/motions/motions/live-room-suite.js';
+import { clearBranchAndIbState } from '/motions/motions/branch-and-ib-suite.js';
+import { ensurePenHolderProp } from '/motions/fixtures/pen-holder-prop.js';
 import { Rain } from './rain.js';
 import { Ink } from '/motions/stage/ink.js';
 import { makeBreach } from './breach.js';
@@ -27,7 +30,6 @@ export const STAGE_CONFIG = {
   desk: { top: 1.0, front: 0.75, depth: 0.72, width: 2.4, x: 0 },
   notebook: { x: 0.04, z: 0.42, rotY: 0.1, top: 1.012, w: 0.42, d: 0.3 },
   mug: { x: -0.36, z: 0.36, r: 0.042, h: 0.095, color: 0xe9e2d4, handleYaw: 2.4 },
-  penHolder: { x: 0.30, z: 0.49, r: 0.036, h: 0.105 },
   inkHair: true, // the shared rig recolours hair, brows and irises to Momo's ink black
   // the second cup (prop('cup2')): where it ends up on the empty side of the desk, and how far she pushes it there [dx, dz]
   cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04] },
@@ -233,7 +235,9 @@ export async function createStage(host, opts = {}) {
     onPeekFrame: null,
   };
   const perf = new Performer(rig, env, rng);
-  installMomoHooks(perf);
+  installIbHoldHooks(perf);
+  // the one pen holder (Motions fixtures/pen-holder-prop.js): four colour pens + her old yellow pen
+  const penHolder = ensurePenHolderProp(rig, cfg);
   // ink on her page
   const ink = new Ink(scene, perf.writer, rig, (rng() * 1e9) >>> 0);
   let nbk = null; // the notebook under the hand cam (notebook.js), built on first use
@@ -434,16 +438,15 @@ export async function createStage(host, opts = {}) {
       ib.glassPressed = false;
       ib.frameOverflow = false;
       ib.offscreen = false;
-      perf._ibStaticFreeze = false;
       syncIbHorrorAndBreakout();
-      if (rig?.penHolder) { rig.penHolder.hiddenInDark = false; rig.penHolder.sync(); }
-      rig?.nb?.('hips')?.quaternion.identity();
-      rig?.nb?.('leftUpperLeg')?.quaternion.identity();
-      rig?.nb?.('rightUpperLeg')?.quaternion.identity();
+      penHolder.setHidden(false);
       if (perf.layers?.body && /^ib_/.test(perf.layers.body.name)) {
         perf._stop('body', false);
       }
       perf.ibHold = null;
+      perf._ibHoldPose = null;
+      clearBranchAndIbState(rig, perf.env); // standing/crawl rig flags off, legs back to seated
+      rig?.nb?.('hips')?.quaternion.identity();
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
       rig?.resetPhysics?.();
       applyLights();
@@ -838,12 +841,9 @@ export async function createStage(host, opts = {}) {
     L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.22 : isPageAbyss ? 0.34 : 0.50) * ibK);
     L.ibGlass.intensity = (ib.aftermath ? 0.04 : isPageAbyss ? 0.08 : 0.08) * ibK;
     L.ibUnder.intensity = ib.aftermath || !ib.on ? 0 : (isPageAbyss ? 0.36 : ib.horrorStage === 'sill_reach' ? 0.10 : 0) * ibK;
-    if (rig?.penHolder) {
+    {
       const wantHideProps = !!(ib.on && ibK > 0.12);
-      if (rig.penHolder.hiddenInDark !== wantHideProps) {
-        rig.penHolder.hiddenInDark = wantHideProps;
-        rig.penHolder.sync();
-      }
+      if (penHolder.hidden !== wantHideProps) penHolder.setHidden(wantHideProps);
     }
     const isStage4Normal = ib.phase === 'bezel_gripped' || ib.phase === 'looking_back_player' || ib.phase === 'walking_out';
     rig.setGlow((P.glow ?? 1) * M.glow * (1 - 0.7 * cold) * mix(1, isStage4Normal ? 1.0 : 0.14, ibK));
@@ -963,6 +963,7 @@ export async function createStage(host, opts = {}) {
     }
     if (camDirty && camState.shot === 'stream' && !dolly.anim) applyCamera();
     if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
+    penHolder.updateDeskShake(dt);
     orchPostRig(dt);
     if (deskJolt.t >= 0 && deskJolt.t < 0.48 && rig) {
       const pEnv = Math.exp(-deskJolt.t * 8.4) * deskJolt.amp;
@@ -1026,7 +1027,7 @@ export async function createStage(host, opts = {}) {
     // lights out: the lamp-off drawing has no mug in it, so the 3D mug stands in
     const ibDark = !!(ib.on && ib.mix > 0.12);
     if (ibDark) {
-      if (rig.penHolder) { rig.penHolder.hiddenInDark = true; rig.penHolder.sync(); }
+      penHolder.setHidden(true);
       if (rig.pen) rig.pen.visible = false;
       if (rig.mug) rig.mug.visible = false;
       if (rig.phone) rig.phone.visible = false;
@@ -1036,7 +1037,7 @@ export async function createStage(host, opts = {}) {
       phPatchOut.style.opacity = '0';
       updateIbUnderLightTarget();
     } else {
-      if (rig.penHolder && rig.penHolder.hiddenInDark) { rig.penHolder.hiddenInDark = false; rig.penHolder.sync(); }
+      if (penHolder.hidden) penHolder.setHidden(false);
       if (rig.pen && loop.visible) rig.pen.visible = true;
       const drawn = !!(cfg.drawnMug && cfg.drawnMug.rect && bgInfo && bg.style.display !== 'none') && !(outInfo.ok && lstate.mix.out >= 0.5);
       const mugDown = (rig.mugOnDesk && !joltRattle) || absent.on || bo.on;
@@ -6212,14 +6213,9 @@ vec3 wwBangs(vec3 p) {
     hiccup(ms = 120) { loop.frozenUntil = performance.now() + ms; },
     eyeScreenPos: eyeClient,
     penHolder: {
-      reset: () => { rig.penHolder?.resetAllUpright(); render(); },
-      setHeroOffscreen: (off) => { rig.penHolder?.setHeroOffscreen(off); render(); },
-      state: () => rig.penHolder ? ({
-        cupTilt: +rig.penHolder.cupTilt.toFixed(3),
-        cupPos: [+rig.penHolder.cupPos.x.toFixed(4), +rig.penHolder.cupPos.y.toFixed(4), +rig.penHolder.cupPos.z.toFixed(4)],
-        heroOffscreen: !!rig.penHolder.heroOffscreen,
-        pens: rig.penHolder.pens.map((p) => ({ id: p.id, mode: p.mode, x: +p.pos.x.toFixed(4), y: +p.pos.y.toFixed(4), z: +p.pos.z.toFixed(4) })),
-      }) : null,
+      reset: () => { penHolder.resetUpright(); render(); },
+      setHeroOffscreen: (off) => { penHolder.setHeroOffscreen(off); render(); },
+      state: () => penHolder.snapshot(),
     },
     bonePositions: () => {
       const fmt = (v) => [+v.x.toFixed(5), +v.y.toFixed(5), +v.z.toFixed(5)];
@@ -6400,9 +6396,10 @@ vec3 wwBangs(vec3 p) {
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
       syncIbDom();
       if (o.mode !== 'vod') {
-        // Stereo-panned footsteps: relocate during tight Blackout Cut A (0.22–0.36s) + 2.5 physical walk-out strides after backward glance (1.44s, 1.84s, 2.22s)
+        // Stereo-panned footsteps on the Motions D10 timeline: she relocates to the right border during blackout
+        // cut A (0.20–0.74 s), looks back, then walks out (1.50–2.58 s)
         const sgn = iopt.exitSide === 'left' ? -1 : 1;
-        [[0.23, 0.24, -2.8], [0.35, 0.42, -2.5], [1.44, 0.58, -2.0], [1.84, 0.78, -3.6], [2.22, 0.94, -6.2]].forEach(([sec, panAbs, g], idx) => {
+        [[0.30, 0.24, -2.8], [0.52, 0.42, -2.5], [1.70, 0.58, -2.0], [2.10, 0.78, -3.6], [2.50, 0.94, -6.2]].forEach(([sec, panAbs, g], idx) => {
           setTimeout(() => {
             if (!ib.on) return;
             try {

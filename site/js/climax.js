@@ -340,7 +340,7 @@
           _st(() => {
             cleanup();
             resolve('agreed');
-          }, Math.round(1650 * DEVK));
+          }, Math.round(2150 * DEVK)); // after her finger lands on Send: pen down (0.7 s) + press at 1.25 s
         }
       };
       const resetIdle = () => {
