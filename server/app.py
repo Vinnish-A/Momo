@@ -149,6 +149,9 @@ async def forget(req: BoardForget):
     return {'ok': True, 'files': n}
 
 
+tts_queue = asyncio.Lock()
+
+
 @app.post('/api/tts')
 async def tts(request: Request):
     try:
@@ -161,7 +164,7 @@ async def tts(request: Request):
         if not han or len(syl) != han or not all(re.fullmatch(r'(?:[a-zü]+[1-5]!?|_)', x) for x in syl):
             reading = ''
         style = body.get('style') if body.get('style') in ('call', 'soft') else 'call'
-        async with httpx.AsyncClient(timeout=40) as c:
+        async with tts_queue, httpx.AsyncClient(timeout=40) as c:
             r = await c.post(TTS_URL + '/tts', json={'text': text, 'reading': reading, 'style': style})
         if r.status_code != 200:
             return Response(status_code=204)

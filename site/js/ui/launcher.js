@@ -184,7 +184,7 @@
     };
   }
 
-  function saveSlot(i, opts = {}) {
+  async function saveSlot(i, opts = {}) {
     const idx = normSlotIdx(i);
     const slots = readSlots();
     const prev = slots[idx] || emptySlotRecord(idx);
@@ -195,6 +195,7 @@
       WW.runState.patch({ apexTainted: true, apex_tainted: true });
     }
     const record = {
+      sid: WW.api.getSid(),
       index: idx,
       slot: idx + 1,
       label: '存档位 ' + (idx + 1),
@@ -212,6 +213,10 @@
       ending: (WW.director && WW.director.st && WW.director.st.ending) || '',
       storageSnap: collectSessionSnapshot(),
     };
+    if(!await WW.api.checkpoint('save',idx+1)){
+      ui.toast('剧情存档失败，请重试');
+      return null;
+    }
     slots[idx] = record;
     writeSlots(slots);
     setActiveSlotIdx(idx);
@@ -272,13 +277,21 @@
     }
   }
 
-  function loadSlot(i, opts = {}) {
+  async function loadSlot(i, opts = {}) {
     const idx = normSlotIdx(i);
     const slots = readSlots();
     const record = slots[idx];
     if (!record || record.empty) {
       if (opts.startIfEmpty) return startFreshSlot(idx, opts);
       if (!opts.silent && ui.toast) ui.toast(`存档位 ${idx + 1} 为空，可在此新开一局`);
+      return null;
+    }
+    const previous=WW.api.getSid();
+    if(!record.sid){ui.toast('这个存档没有剧情记录');return null;}
+    await WW.api.useSession(record.sid);
+    if(!await WW.api.checkpoint('restore',idx+1)) {
+      if(previous) await WW.api.useSession(previous);
+      ui.toast('没有读到这份存档，请重试');
       return null;
     }
     // Mid-climax or dead-end rollback marks 纯白终章 taint per E20 one-shot rule
@@ -294,20 +307,18 @@
       writeSlots(slots);
     }
     setActiveSlotIdx(idx);
-    applySnapshotToRuntime(record, opts);
-    if (ui.endings && ui.endings.isOpen && ui.endings.isOpen()) ui.endings.close();
-    closeLauncher();
-    if (!opts.silent && ui.toast) {
-      ui.toast(`已读取 存档位 ${idx + 1}${record.apexTainted ? '（含回档记录）' : ''}`);
-    }
-    _.emit('launcher:loaded', { slot: idx + 1, record });
+    applySnapshotToRuntime(record);
+    _.emit('launcher:loaded', { slot:idx+1,record });
+    sessionStorage.setItem('resume-story','1');
+    location.reload();
     return record;
   }
 
-  function startFreshSlot(i, opts = {}) {
+  async function startFreshSlot(i, opts = {}) {
     const idx = normSlotIdx(i);
     const slots = readSlots();
     const seed = randomSeedHex();
+    await WW.api.useSession(crypto.randomUUID());
 
     // Clear active run keys so new slot starts 100% independent & untainted
     try {
@@ -321,7 +332,7 @@
     } catch (e) { /* ignore */ }
 
     if (WW.runState && typeof WW.runState.resetForSeed === 'function') {
-      WW.runState.resetForSeed(seed);
+      WW.runState.reset(parseInt(seed,16), {resetTaints:true,slot:idx+1});
     } else if (WW.runState && typeof WW.runState.patch === 'function') {
       WW.runState.patch({
         runSeed: seed,
@@ -338,8 +349,10 @@
     if (ui.vods && typeof ui.vods.setUnlocked === 'function') ui.vods.setUnlocked([]);
     if (ui.intimacy && typeof ui.intimacy.refresh === 'function') ui.intimacy.refresh();
 
+    await WW.api.syncSessionState({seed:WW.runState.get().seed});
     const freshSummary = currentSessionSummary();
     const record = {
+      sid: WW.api.getSid(),
       index: idx,
       slot: idx + 1,
       label: '存档位 ' + (idx + 1),
@@ -357,9 +370,18 @@
       ending: '',
       storageSnap: collectSessionSnapshot(),
     };
+    if(!await WW.api.checkpoint('save',idx+1)){
+      ui.toast('剧情存档失败，请重试');
+      return null;
+    }
     slots[idx] = record;
     writeSlots(slots);
     setActiveSlotIdx(idx);
+    if(WW.story?.current){
+      sessionStorage.setItem('resume-story','1');
+      location.reload();
+      return record;
+    }
     if (ui.endings && ui.endings.isOpen && ui.endings.isOpen()) ui.endings.close();
     closeLauncher();
     if (!opts.silent && ui.toast) ui.toast(`已在 存档位 ${idx + 1} 开启新自习记录`);
@@ -903,6 +925,7 @@
   // Initial entry check
   function bootLauncher() {
     ensureDom();
+    if (sessionStorage.getItem('resume-story')) {sessionStorage.removeItem('resume-story');return;}
     if (!shouldAutoBypass()) {
       openLauncher('home');
     }

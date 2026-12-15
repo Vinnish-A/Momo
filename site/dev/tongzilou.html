@@ -958,8 +958,67 @@
     let hasEnteredCorridorOnce = false;
     let porchSystem = null;
 
-    function unlock1FSecurityDoor(method) {
+    let view,arrival,ritualTimer;
+    let dragReceipt=Promise.resolve();
+    function penEvent(event){
+      clearTimeout(ritualTimer);
+      dragReceipt=dragReceipt.then(async()=>{
+        if(view.ending)return;
+        const step=await storyCommand(event==='touch'||event==='timeout'?'/'+event:'/choose/'+event);
+        if(step.node==='dead')backstageSystem.triggerDoorBreachDeadEnd(event);
+      });
+      dragReceipt.catch(e=>console.error('拖笔回执失败',e));
+    }
+    async function requestStory(path,body){
+      const url='../api/mogents/story/'+encodeURIComponent(runConfig.sid)+path;
+      const res=await fetch(url,body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {cache:'no-store'});
+      if(!res.ok)throw Error('剧情回执失败 '+res.status);
+      return res.json();
+    }
+    async function storyCommand(path,body={}){
+      return view=await requestStory(path,{...body,ticket:view.ticket});
+    }
+    async function settleStory(name){
+      if(view?.active?.[1]!==name)throw Error('演出与当前节点不符 '+name);
+      return storyCommand('/settle',{name});
+    }
+    async function verifyStory(body){
+      const res=await syncTongzilouBackend(runConfig.sid,'verify-door',body);
+      if(!res?.ok)throw Error('验门失败');
+      view=res.stage;
+      return res;
+    }
+    async function pushRoom(entered_room){
+      await arrival;
+      await verifyStory({entered_room});
+      return view;
+    }
+    async function arrive(){
+      view=await requestStory('');
+      if(view.node==='shortcut')await settleStory('shortcut');
+      if(view.node==='landing')await settleStory('landing');
+      if(view.node==='hall'||view.node==='stairs')await unlock1FSecurityDoor('restored');
+      if(view.ending) {
+        if(view.node==='dead')return triggerEnding('DEAD_END','caught');
+        return;
+      }
+      const sr=state.screamRuntime;
+      sr.queue=view.exited.slice();
+      sr.found=view.found;
+      async function checkVisits(){
+        if(sr.frozen||sr.pursuitActivated||state.endingTriggered)return;
+        try {
+          const stage=await requestStory('');
+          if(stage.ending)return;
+          sr.found=stage.found;
+        } catch(e){console.error('走廊同步失败',e);}
+        setTimeout(checkVisits,1800);
+      }
+      checkVisits();
+    }
+    async function unlock1FSecurityDoor(method) {
       if (ironDoorUnlocked) return;
+      if(runConfig.sid && method==='brass_key')await storyCommand('/choose/key');
       ironDoorUnlocked = true;
       ironDoorTargetRotY = -1.24; // Swings inward into 1F foyer!
       state.unlock1FMethod = method || 'unknown';
@@ -3342,10 +3401,9 @@
       state.nonTrueRoomsEntered = (state.nonTrueRoomsEntered || 0) + 1;
       state.lastTaintReason = reasonTag || 'non_true_room';
       persistAct5SessionTaint(runConfig, state);
-      if (runConfig && runConfig.sid) {
-        syncTongzilouBackend(runConfig.sid, 'verify-door', {
-          entered_room: roomCodeOpt || '0314',
-          exited_actors: runConfig.initialExited || []
+      if(runConfig.sid && view?.node==='stairs'){
+        pushRoom(roomCodeOpt||reasonTag.match(/\d{4}$/)?.[0]||'0314').then(async step=>{
+          if(step.active)await settleStory(step.active[1]);
         });
       }
     }
@@ -3451,6 +3509,7 @@
       onTriggerDeadEnd: (reason) => triggerEnding('DEAD_END', reason),
       onTriggerEndingC: (phase) => {
         if (phase === 'four_fold_cut_instant') {
+          if(runConfig.sid)penEvent('cross');
           // Immediately freeze blind-counting scream queue & persist survivors to localStorage!
           state.screamRuntime.frozen = true;
           state.persistedEndingC = persistAct5EndingC(
@@ -3462,28 +3521,19 @@
           triggerEnding('C');
         }
       },
+      onPenEvent:runConfig.sid ? penEvent : null,
       onTryEnterTrueDoor: () => {
-        const planAQualified = Boolean(
-          state.qboxSolutionNotAsked === true &&
-          runConfig.initialExited.length === 0 &&
-          state.door1fFirstTry === true &&
-          state.reverseSenseActive === true &&
-          state.nonTrueRoomsEntered === 0
-        );
-        if (planAQualified && state.trueTargetRoom) {
-          state.screamRuntime.frozen = true;
-          if (runConfig && runConfig.sid) {
-            state._brightSpaceVerifyP = syncTongzilouBackend(runConfig.sid, 'verify-door', {
-              code: state.keypadCode,
-              used_key: false,
-              entered_room: state.trueTargetRoom.code,
-              exited_actors: runConfig.initialExited || []
-            });
+        if(!runConfig.sid) return 'ending_c';
+        return pushRoom(state.trueTargetRoom.code).then(view=>{
+          if(view.node==='light'){
+            state.screamRuntime.frozen=true;
+            evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom,monsterRig,runConfig,state);
+            return 'plan_a';
           }
-          evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom, monsterRig, runConfig, state);
-          return 'plan_a';
-        }
-        return 'ending_c';
+          if(view.node!=='ritual')throw Error('未进入真门');
+          ritualTimer=setTimeout(()=>penEvent('timeout'),Math.ceil(view.remaining*1000)+80);
+          return 'ending_c';
+        });
       }
     });
 
@@ -3510,12 +3560,6 @@
           if (method !== 'keypad') {
             state.door1fFirstTry = false;
             state.door1fTainted = true;
-            if (runConfig && runConfig.sid) {
-              syncTongzilouBackend(runConfig.sid, 'verify-door', {
-                used_key: true,
-                exited_actors: runConfig.initialExited || []
-              });
-            }
           }
           unlock1FSecurityDoor(method);
           persistAct5SessionTaint(runConfig, state);
@@ -4121,7 +4165,7 @@
       }
 
       sr.timer -= dt;
-      if (sr.timer <= 0) {
+      if (runConfig.sid ? sr.found?.includes(sr.queue[0]) : sr.timer <= 0) {
         const victim = sr.queue.shift();
         sr.intervals.shift();
         sr.harvested.push(victim);
@@ -4487,7 +4531,18 @@
       '夜航':     '夜航: 行 算你有本事'
     };
 
-    function triggerEnding(kind, reason, extraPayload) {
+    async function triggerEnding(kind, reason, extraPayload) {
+      if(state.endingPending||state.endingTriggered)return;
+      state.endingPending=true;
+      try {
+       if(runConfig.sid){
+        if(kind==='PLAN_A')await settleStory('light');
+        else if(kind==='C'){await dragReceipt;await settleStory('unplug');}
+        else if(view?.choices?.includes('caught'))await storyCommand('/choose/caught');
+        if(!view.ending)throw Error('结局还没有确认');
+        kind=({'Ω':'PLAN_A',C:'C',dead:'DEAD_END'})[view.node];
+       }
+      } finally {state.endingPending=false;}
       state.endingTriggered = (kind === 'PLAN_A') ? APEX_GLYPH : kind;
       state.endingReason = reason || '';
       state.modalOpen = true;
@@ -4511,70 +4566,15 @@
       if (kind === 'PLAN_A') {
         modal.classList.add('evolution-bright');
         const tel = extraPayload || evolutionSystem.rt.telemetry;
-        const rk = normalizeDoorPinRanks(tel.doorPinRanks, tel.pin);
-        const sliceLines = tel.viewerSlices
-          .map((v) => `  · ${v.viewer} [${v.kind}] : ${v.projection} (${v.arcState})`)
-          .join('\n');
-        const linLines = tel.fiveLayerLineage.map((l) => '  ' + l).join('\n');
-
-        badgeEl.textContent = `明亮空间 · 本局真实记录核验通过（种子 ${tel.seed}）`;
-        titleEl.textContent = `${APEX_GLYPH} · 《光荣的进化》`;
-        descEl.textContent =
-          `【四项纯粹通关核验】\n` +
-          `  1. 提问箱未索取房号线索：已核验通过\n` +
-          `  2. 零常驻观众断网替死：独自直面走廊追逐\n` +
-          `  3. 一楼铁门一次解锁：第 ${tel.keypadAttempts} 次输入直开，未动用信报箱铜钥匙\n` +
-          `  4. 零误闯假门与安全屋：顶住二楼以上反向听觉干扰，直推真门\n\n` +
-          `【本局密码与房号对照】\n` +
-          `  · 亲密度榜名次 → 一楼门禁密码：#${rk.day0_host}（第0天原主播）→ #${rk.day412_orange}（第412天橘子汽水）→ #${rk.day655_ayou}（第655天阿柚）→ #${rk.day868_xiaolin}（第868天小林）⟹ ${tel.pin}\n` +
-          `  · 第0天试播总时长 → 真门门牌：${tel.day0Duration} ⟹ ${tel.trueRoomCode} 室\n\n` +
-          `【各观众当晚画面与结局】\n${sliceLines}\n\n` +
-          `【五层因果记录】\n${linLines}`;
-        if (constBtn && constWrap && constFrame) {
-          const effSid = (runConfig && runConfig.sid) || 'bright_standalone_' + String(tel.seed);
-          const ensureReadyP = (runConfig && runConfig.sid)
-            ? (state._brightSpaceVerifyP || Promise.resolve())
-            : (async () => {
-                await syncTongzilouBackend(effSid, 'session-state', {
-                  seed: tel.seed,
-                  door_pin: tel.pin,
-                  door_pin_ranks: { host0: rk.host0, juzi412: rk.juzi412, ayou655: rk.ayou655, xiaolin868: rk.xiaolin868 },
-                  true_room: tel.trueRoomCode,
-                  exited_actors: [],
-                  qbox_solution_not_asked: true,
-                  door_1f_first_try: true,
-                  non_true_rooms_entered: 0,
-                  reset_taints: true
-                });
-                await syncTongzilouBackend(effSid, 'verify-door', {
-                  code: tel.pin,
-                  used_key: false,
-                  entered_room: tel.trueRoomCode,
-                  exited_actors: []
-                });
-              })();
-          constBtn.style.display = 'inline-block';
-          constBtn.onclick = async () => {
-            const opening = !constWrap.classList.contains('open');
-            if (opening) {
-              await ensureReadyP;
-              const targetSrc = `../api/mogents/bright-space/view?sid=${encodeURIComponent(effSid)}`;
-              if (constFrame.getAttribute('data-loaded-src') !== targetSrc) {
-                constFrame.src = targetSrc;
-                constFrame.setAttribute('data-loaded-src', targetSrc);
-              }
-              constWrap.classList.add('open');
-              modal.classList.add('constellation-expanded');
-              descEl.style.display = 'none';
-              constBtn.textContent = '返回四门槛核验账本';
-            } else {
-              constWrap.classList.remove('open');
-              modal.classList.remove('constellation-expanded');
-              descEl.style.display = 'block';
-              constBtn.textContent = '展开 126 分支全景编排星图';
-            }
-          };
-        }
+        badgeEl.textContent='直播已结束';
+        titleEl.textContent='Ω · 《光荣的进化》';
+        descEl.textContent='进房还不到半小时，你推开了那扇门。';
+        constBtn.style.display='inline-block';
+        constBtn.textContent='查看走过的路';
+        constBtn.onclick=async()=>{
+          const ring=await requestStory('/ring');
+          descEl.textContent=ring.path.join(' → ');
+        };
         contBtn.textContent = '留在明亮空间自由审视';
         contBtn.style.display = 'inline-block';
         restartBtn.textContent = '重新开始';
@@ -4787,19 +4787,22 @@
       document.getElementById('keypad-modal').classList.remove('open');
       state.modalOpen = false;
     }
-    function submitKeypadCode(code) {
+    async function submitKeypadCode(code) {
       audio.init();
-      triggerFpvAction('keypad_press', 0.42);
-      state.keypadAttempts = (state.keypadAttempts || 0) + 1;
-      const hasPorchKey = Boolean(porchSystem && porchSystem.porchState.hasPorchKey);
-      if (runConfig && runConfig.sid && code) {
-        syncTongzilouBackend(runConfig.sid, 'verify-door', {
-          code,
-          used_key: false,
-          exited_actors: runConfig.initialExited || []
-        });
-      }
-      if (code && code === state.keypadCode) {
+      if(state.checkingCode)return;
+      state.checkingCode=true;
+      triggerFpvAction('keypad_press',0.42);
+      state.keypadAttempts=(state.keypadAttempts||0)+1;
+      const hasPorchKey=Boolean(porchSystem?.porchState.hasPorchKey);
+      let accepted=false;
+      try {
+        if(runConfig.sid){
+          await arrival;
+          const res=await verifyStory({code});
+          accepted=res.matched && view.node==='hall';
+        } else accepted=code===state.keypadCode;
+      } finally {state.checkingCode=false;}
+      if(accepted) {
         kpInput = '';
         audio.playKeypadTick(true);
         unlock1FSecurityDoor('keypad');
@@ -4874,7 +4877,13 @@
       document.getElementById('ending-modal').classList.remove('open');
       state.modalOpen = false;
     });
-    document.getElementById('ending-restart-btn').addEventListener('click', function () {
+    document.getElementById('ending-restart-btn').addEventListener('click', async function () {
+      if(runConfig.sid){
+        if(view.node!=='dead'){window.location.href='../';return;}
+        await storyCommand('/retry');
+        location.reload();
+        return;
+      }
       const wasDeadEndInTrueFloor = (state.endingTriggered === 'DEAD_END' && state.trueTargetRoom && state.floor === state.trueTargetRoom.floor);
       document.getElementById('ending-modal').classList.remove('open');
       state.modalOpen = false;
@@ -5249,6 +5258,10 @@
         document.getElementById('scare-flash-layer').style.opacity = String(state.scareFlash.toFixed(2));
       }
 
+      if(runConfig.sid && ironDoorUnlocked && ironDoor1FPivot.rotation.y < -1.19 && view?.node==='hall' && !state.reportedHall) {
+        state.reportedHall=true;
+        arrival=settleStory('hall').then(next=>next.node==='mislead'?settleStory('mislead'):next);
+      }
       // Smoothly swing 1F heavy security door when unlocked via brass key or 0/4/6/8 keypad
       if (ironDoor1FPivot && Math.abs(ironDoor1FPivot.rotation.y - ironDoorTargetRotY) > 0.002) {
         ironDoor1FPivot.rotation.y += (ironDoorTargetRotY - ironDoor1FPivot.rotation.y) * Math.min(1, dt * 5.2);
@@ -5851,6 +5864,10 @@
     }
 
     function renderFrame() {
+      // 楼板遮挡其他楼层，楼梯转角处还要看得到相邻的走廊。
+      for (const [floor, group] of Object.entries(floorGroups)) {
+        group.visible = Math.abs(Number(floor)-state.floor) <= (state.zone==='stair' ? 1 : 0);
+      }
       renderer.clear();
       renderer.render(scene, camera);
       if (!evolutionSystem.rt.active) {
@@ -6019,6 +6036,7 @@
       } catch (_) {}
       rollTargetRoomAndLandmarks(runConfig.seed, true);
       applyPreset('porch_1f');
+      if(runConfig.sid)arrival=arrive();
       onResize();
 
       if (rafId !== null) cancelAnimationFrame(rafId);
@@ -6026,9 +6044,14 @@
       function loop(now) {
         if (state.paused) { rafId = null; return; }
         rafId = requestAnimationFrame(loop);
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+        // 低帧率也按真实经过的时间走路。每个碰撞步最多 50ms，切回前台不补走。
+        let remaining = Math.min(0.25, Math.max(0, (now - lastTime) * 0.001));
         lastTime = now;
-        stepSimulation(dt, now * 0.001, null);
+        while (remaining > 0.00001) {
+          const dt = Math.min(remaining, 0.05);
+          remaining -= dt;
+          stepSimulation(dt, now * 0.001 - remaining, null);
+        }
         renderFrame();
       }
       if (!state.paused) {

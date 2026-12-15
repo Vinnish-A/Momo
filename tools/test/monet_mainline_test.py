@@ -102,7 +102,7 @@ def walk(api):
     settle("empty")
     choose("close_popup")
     settle("replays")
-    assert post("qbox/reopen")["ok"]
+    assert post("qbox/reopen", result="win", game_id="dark")["ok"]
     choose("done")
     settle("question")
     choose("done")
@@ -139,6 +139,7 @@ def walk(api):
     settle("stairs")
     assert post("verify-door", entered_room=door)["true_room_matched"]
     if stage()["node"] == "ritual":
+        post(story + "/touch")
         time.sleep(3)
         choose("cross")
         settle("C")

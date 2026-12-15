@@ -27,7 +27,7 @@
         WW.runState.taint({ qboxSolutionNotAsked: false });
         director.st.askedQboxSolution = true;
       }
-      if (outcome.qbox_closed) {
+      if (outcome.qbox_closed && !outcome.reply.length) {
         box.closed = true;
         box.quota = 0;
         ui.setLocked(true, { autoRelock: director.st.stage === 4 });
@@ -60,21 +60,23 @@
       const pool = ['diff', 'muto', 'hanky', 'bixian'].filter(k => k !== 'bixian' || WW.games?.available(k));
       const kind = pool[(pool.indexOf(box.lastGame) + 1) % pool.length];
       const r = await director.playGame(kind, box.closed ? 'password' : 'darkroom', !!box.attempts);
-      if (!current() || r.reason === 'busy') return;
+      if (!current() || r.reason === 'busy' || r.detail?.error) return;
       box.lastGame = kind;
       if (r.result === 'quit' && !r.detail?.error && r.reason !== 'timeout') {
         director.save();
         return;
       }
       box.attempts = (box.attempts || 0) + 1;
-      box.completed = r.result === 'win' || r.result === 'stay' || box.attempts >= 2;
+      box.completed = true;
+      box.result = ['win','stay'].includes(r.result) ? 'win' : 'lose';
+      box.gameId = crypto.randomUUID();
       director.save();
       if (!box.completed) return;
     }
     // 断线后只重试开锁。被吞掉的问题不会再发一次。
     let response;
     try {
-      response = await WW.api.reopenQbox();
+      response = await WW.api.reopenQbox(box.result,box.gameId);
     } catch (error) {
       console.warn('[qbox] reopen', error);
       return;

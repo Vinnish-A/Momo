@@ -412,6 +412,8 @@ def main() -> None:
             """() => {
             WW.bus.emit('story:qboxAnswered', { text: '小林那天的回放呢', stage: 2 });
             WW.bus.emit('story:qboxAnswered', { text: '第0天的回放在哪', stage: 4 });
+            if (WW.ui.vods.isUnlocked('d0001')) throw Error('仅凭问题文字解锁了试播');
+            WW.ui.vods.unlock(['d0868','d0655','d0412','d0001']);
             const firstCard = document.querySelector('#vod-grid .vod-card');
             return { firstId: firstCard ? firstCard.getAttribute('data-id') : null };
         }"""

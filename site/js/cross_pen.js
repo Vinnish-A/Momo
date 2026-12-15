@@ -270,6 +270,11 @@
   }
 
   function enterPortal() {
+    const view=WW.story?.current;
+    if(view && !['landing','shortcut'].includes(view.node)){
+      if(view.choices.includes('enter')) WW.api.story('/choose/enter',{ticket:view.ticket}).then(()=>WW.story.refresh());
+      return;
+    }
     if (st.entering) return buildPortalUrl();
     st.entering = true;
     const targetUrl = buildPortalUrl();
@@ -303,28 +308,13 @@
     if (typeof st.onPortalArmed === 'function') {
       try { st.onPortalArmed({ enterPortal, buildPortalUrl, card }); } catch (e) { /* ignore */ }
     }
-    // Sync run state to backend and enter Day 0 portal seamlessly in one drag (both silent pure route and post-signal route)!
-    try {
-      const rs = WW.runState ? WW.runState.get() : null;
-      if (rs && WW.api?.syncSessionState) {
-        WW.api.syncSessionState({
-          seed: rs.seed,
-          active_slot: rs.activeSlot || 1,
-          door_pin: rs.doorPin,
-          door_pin_ranks: rs.doorPinRanks,
-          true_room: rs.trueRoom?.code || '0411',
-          exited_actors: rs.exitedActors || [],
-          qbox_solution_not_asked: rs.taints?.qboxSolutionNotAsked,
-        }).catch(() => {});
-      }
-    } catch (e) { /* ignore */ }
     if (st.autoEnterOnDrop !== false) {
       setTimeout(() => enterPortal(), 380);
     }
   }
 
   // Intercept click on armed Day 0 VOD card so "drag pen to glow first -> type 救我 -> click Day 0 card" enters tongzilou.html!
-  doc.addEventListener('click', (e) => {
+  root.addEventListener('click', (e) => {
     if (!st.portalArmed) return;
     const card = e.target && e.target.closest && e.target.closest('.vod-card[data-id="d0001"]');
     if (!card) return;

@@ -79,7 +79,7 @@ def main():
                 assert independent["reply"] == [model.answer]
                 assert not independent["qbox_closed"]
                 assert client.post(
-                    "/api/mogents/qbox/reopen", json={"sid": sid}
+                    "/api/mogents/qbox/reopen", json={"sid": sid, "result":"win", "game_id":"unlock"}
                 ).json()["ok"]
                 assert submit(sid, "今天学得怎么样呀")["reply"] == [model.answer]
                 assert clean(sid) is eligible

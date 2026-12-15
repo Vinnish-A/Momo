@@ -760,7 +760,7 @@
       if (bodyOf) Object.assign(b, { react: bodyOf.react, gesture: bodyOf.gesture || b.gesture, expression: bodyOf.expression || b.expression, uncanny: bodyOf.uncanny === 'echo' ? 'none' : bodyOf.uncanny });
     }
     let lines = Array.isArray(b.reply) ? b.reply.filter(Boolean) : (b.reply ? [b.reply] : []);
-    const intentionalSilence = decision === 'tapping_uninterrupted_by_free_chat' || decision === 'betrayal_27_muted';
+    const intentionalSilence = j?.presentedByStory || decision === 'tapping_uninterrupted_by_free_chat' || decision === 'betrayal_27_muted';
     // 克制管不到玩家的话：他说了就有人接（blind3 #1）。只有被 @ 的常驻已经回过了，她才多半不插嘴
     if (atOther) { lines = []; b.viewers = []; b.uncanny = 'none'; }   // 不是跟她说的：她不回（用户 2026-12-09「我这里艾特的是别人」）
     if (atOther) { b.react = aboutHer && b.react === 'think' ? 'think' : 'none'; b.gesture = null; b.expression = null; }   // 说的是她：最多笔抵着下巴想一下，不抬头

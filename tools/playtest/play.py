@@ -424,10 +424,8 @@ class Game:
                 raise ValueError("写 小游戏 赢 或 小游戏 输")
             if self.local:
                 self.receipt("dark_done" if arg == "赢" else "dark_lost")
-            elif arg == "赢":
-                self.post(BASE + "qbox/reopen")
             else:
-                raise ValueError("外部服务没有声明输局回执，不能按赢局提交")
+                self.post(BASE + "qbox/reopen", result="win" if arg=="赢" else "lose", game_id=secrets.token_hex(12))
             self.notes.append("模拟暗室小游戏" + arg)
         elif cmd == "灭灯":
             if not arg and self.local and self.candidates:

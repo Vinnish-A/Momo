@@ -807,7 +807,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
 
   // Shuffle harvest order & assign randomized 60–110s intervals
   const shuffledQueue = exited.slice();
-  for (let i = shuffledQueue.length - 1; i > 0; i--) {
+  for (let i = sid ? 0 : shuffledQueue.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     const tmp = shuffledQueue[i]; shuffledQueue[i] = shuffledQueue[j]; shuffledQueue[j] = tmp;
   }
@@ -2312,7 +2312,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     wovenCurtainMat,
     onTriggerDeadEnd,
     onTriggerEndingC,
-    onTryEnterTrueDoor
+    onTryEnterTrueDoor, onPenEvent
   } = opts;
 
   const obscuredDecalMat = new THREE.MeshStandardMaterial({
@@ -3020,6 +3020,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
   function beginCeremonyDrag() {
     if (!rt.ceremonyActive || rt.fourFoldCutTriggered) return false;
     audio.init();
+    if(onPenEvent)onPenEvent('touch');
     rt.draggingPen = true;
     rt.dragCursorPull = Math.max(rt.dragCursorPull, 0.25);
     audio.playSample('paper_tear_pen_2', { gain: 0.62, rate: 0.96, wet: 0.16 });
@@ -3053,7 +3054,8 @@ export function createLivestreamBackstageSystem(THREE, opts) {
         activeProps.roomRec.targetDoorAngle = rt.releaseStrikes * 0.065;
       }
 
-      if (rt.releaseStrikes >= 3) {
+      if(onPenEvent)onPenEvent('release');
+      else if (rt.releaseStrikes >= 3) {
         triggerDoorBreachDeadEnd('drag_release_3_strikes');
       }
     }
@@ -3222,16 +3224,15 @@ export function createLivestreamBackstageSystem(THREE, opts) {
 
       if (rt.trueDoorPushProgress >= 1.0) {
         rt.trueDoorPushing = false;
-        if (typeof onTryEnterTrueDoor === 'function' && onTryEnterTrueDoor() === 'plan_a') {
-          // Plan A (`《光荣的进化》`): Wraith freezes solid mid-stride & shatters into Bright Architectural Gallery!
-          return;
-        }
-        // Standard Ending C path: burst inside Back-of-Livestream room!
-        trueRoom.unlocked = true;
-        const dZ = activeProps.dirZ;
-        playerState.px = trueRoom.x - 0.18;
-        playerState.pz = trueRoom.z + dZ * 1.08;
-        playerState.zone = 'target_room';
+        if(rt.entering)return;
+        rt.entering=true;
+        Promise.resolve(onTryEnterTrueDoor()).then(result=>{
+          if(result==='plan_a')return;
+          trueRoom.unlocked=true;
+          playerState.px=trueRoom.x-0.18;
+          playerState.pz=trueRoom.z+activeProps.dirZ*1.08;
+          playerState.zone = 'target_room';
+        }).catch(error=>{rt.entering=false;console.error(error);});
       }
     } else if (!trueRoom.unlocked && rt.trueDoorPushProgress > 0) {
       rt.trueDoorPushing = false;
@@ -3282,7 +3283,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       }
 
       // 23s Idle Breach Countdown -> Wraith shatters door -> Dead End!
-      if (!playerState.endingTriggered) {
+      if (!onPenEvent && !playerState.endingTriggered) {
         rt.breachTimer -= dt;
         if (rt.breachTimer <= 0) {
           triggerDoorBreachDeadEnd('true_room_23s_idle_breach');
@@ -3384,7 +3385,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     enterCeremonyDeskView,
     beginCeremonyDrag,
     feedCeremonyMouseDelta,
-    releaseCeremonyDrag,
+    releaseCeremonyDrag, triggerDoorBreachDeadEnd,
     executeFourFoldHardCut,
     updateBackstageAndDefense,
     getActiveProps: () => activeProps

@@ -131,7 +131,9 @@ def main() -> None:
         assert not any(path.endswith('/reopen') for path, _ in calls)
         page.evaluate("gameResult({result:'win'})")
         page.wait_for_function("WW.ui.qbox.isOpen() && !WW.ui.qbox.isLocked()")
-        assert calls[-1] == ('/api/mogents/qbox/reopen', {'sid': sid})
+        assert calls[-1][0] == '/api/mogents/qbox/reopen'
+        assert calls[-1][1]['sid']==sid and calls[-1][1]['result']=='win'
+        assert calls[-1][1]['game_id']
         assert page.evaluate('WW.runState.getTaints().qboxSolutionNotAsked')
         submit('你住的门牌第一位是几')
         assert not page.evaluate('WW.runState.getTaints().qboxSolutionNotAsked')
@@ -173,12 +175,17 @@ def main() -> None:
             WW.stage.hasPlan=id=>id==='M04';
             WW.stage.runPlan=async id=>{ plans.push(id); return {done:true}; };
             WW.ui.points.set(220);
-            window.crisis = WW.director.dev.beat('cheeseLeave');
+            WW.stage.setTapTier=()=>{};
+            WW.stage.play=async ()=>({done:true});
+            window.crisis = WW.director.present({
+                s:{node:'tapping',lines:[]},valid:()=>true,cleanup:()=>{},later:()=>{},on:WW.bus.on
+            });
         }""")
         page.wait_for_function("WW.director.cheeseRescueWindow?.active", timeout=6000)
         assert not page.evaluate("WW.director.cheeseRescueWindow.rescue('sip', 'chat')")
         assert page.evaluate("WW.command.run('/200 摇花手')").get('mode') == 'tapping'
-        page.wait_for_function("WW.director.st.cheeseAlive", timeout=4000)
+        page.wait_for_function("plans.length===1",timeout=4000)
+        assert not page.evaluate("WW.director.st.cheeseAlive")  # A local action alone cannot decide the outcome.
         assert page.evaluate('plans')==['M04']
         assert page.evaluate('WW.ui.points.get()') == 20
         assert calls[-1][1]['paid'] and calls[-1][1]['window_tag'] == 'tapping_crisis'

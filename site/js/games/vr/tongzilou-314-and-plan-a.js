@@ -3033,16 +3033,16 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
         doorPinRanks: payload.doorPinRanks,
         door_pin_ranks: payload.doorPinRanks,
         door_attempts: payload.keypadAttempts,
-        door_1f_first_try: true,
+        door_1f_first_try: payload.gates.door_1f_first_try,
         saw_1f_inner_notice: payload.saw1fInnerNotice,
-        qbox_solution_not_asked: true,
-        non_true_rooms_entered: 0,
-        exited_actors: [],
+        qbox_solution_not_asked: payload.gates.qbox_solution_not_asked,
+        non_true_rooms_entered: payload.gates.non_true_rooms_entered,
+        exited_actors: runConfig.initialExited.slice(),
         day0_duration_room: payload.day0Duration,
         room: payload.trueRoomCode,
         ending: payload.ending,
         ending_title: payload.endingTitle,
-        completed_at: '2026-12-13'
+        completed_at: new Date().toISOString()
       });
       localStorage.setItem('momo_run_state', JSON.stringify(next));
       const rawSt = localStorage.getItem('momo:st');
@@ -3203,12 +3203,11 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
     const board1Tex = makeGalleryBoardTexture(
       THREE, maxAniso,
       `${payload.ending} · 《${payload.endingTitle}》`,
-      `本局种子 ${payload.seed}  |  四项纯粹通关记录`,
+      '进房后半小时内，你推开了真门。',
       [
-        { text: '一、未向提问箱索取房号解答：独立追查试播源头', bold: true, highlight: true },
-        { text: '二、零常驻观众断网替死：无人被牵连，独自直面走廊追逐', bold: true, highlight: true },
-        { text: `三、一楼门禁一次直开：第 ${payload.keypadAttempts} 次输入解锁，未动用信报箱钥匙`, bold: true, highlight: true },
-        { text: '四、零误闯假门与安全屋：顶住二楼以上反向听声干扰，直推真门', bold: true, highlight: true },
+        { text: '断网的观众  ' + (runConfig.initialExited.join('、') || '无'), bold: true },
+        { text: '门禁输入次数  ' + payload.keypadAttempts, bold: true },
+        { text: '进入其他房间的次数  ' + payload.gates.non_true_rooms_entered, bold: true },
         { text: `· 亲密度榜名次 → 一楼密码：#${ranks.day0_host} → #${ranks.day412_orange} → #${ranks.day655_ayou} → #${ranks.day868_xiaolin}  ⟹  ${payload.pin}`, size: 21 },
         { text: `· 第0天试播总时长 → 真门房号：${payload.day0Duration}  ⟹  ${payload.trueRoomCode} 室`, size: 21 }
       ],

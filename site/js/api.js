@@ -39,7 +39,16 @@
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
-    return postMogents('turn', body, timeoutMs);
+    const result = await postMogents('turn', body, timeoutMs);
+    if(result.stage_outcome && WW.story?.current) {
+      const next=result.stage_outcome;
+      if(next.stage?.active?.[0]==='action' && next.stage.ticket!==WW.story.current.ticket){
+        result.beat.reply=[];
+        result.presentedByStory=true;
+      }
+      WW.story.update(next);
+    }
+    return result;
   }
 
   async function tts(text, reading, style = 'call') {
@@ -506,10 +515,6 @@
   function applyOutcome(res, contextText = '') {
     if (!res || !res.ok) return res;
 
-    if (res.stage?.node === 'taken') WW.horror?.taken();
-    if (WW.horror?.pending(res.stage?.node)) {
-      story().catch(error => console.warn('剧情演出未完成', error));
-    }
     const v2 = res.motions_v2_plan || null;
     if (v2 && Array.isArray(v2.exclude_idle_groups)) {
       for (const g of v2.exclude_idle_groups) {
@@ -589,8 +594,8 @@
 
   async function story(path = '', body) {
     const route = 'story/' + encodeURIComponent(await session()) + path;
-    const result = await (path && path !== '/ring' ? postMogents(route, body || {}) : getMogents(route, 4500));
-    if (path !== '/ring' && result.lines) await WW.horror?.perform(result);
+    const result = await (path && path !== '/ring' ? postMogents(route, body || {},20000) : getMogents(route, 20000));
+
     return result;
   }
 
@@ -659,6 +664,8 @@
       WW.ui?.chat?.system?.('消息没发出去，请再试一次');
       throw error;
     }
+    if(res.stage?.active?.[0]==='action' && res.stage.ticket!==WW.story?.current?.ticket && body.channel.startsWith('dm:'))res.reply=[];
+    WW.story?.update(res);
     if (res && res.ok && opts.autoApply !== false) {
       applyOutcome(res, body.text || '');
     }
@@ -677,7 +684,12 @@
   const api = {
     v6Step,
     sendDm,
-    reopenQbox: async () => postMogents('qbox/reopen', { sid: await session() }),
+    useSession(id) { sid=id; sidPromise=null; return session(); },
+    async reopenQbox(result,game_id) {
+      const res=await postMogents('qbox/reopen',{sid:await session(),result,game_id});
+      WW.story?.update(res);
+      return res;
+    },
     turn,
     session,
     getSid: () => sid,

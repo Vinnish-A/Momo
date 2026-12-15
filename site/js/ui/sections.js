@@ -273,16 +273,6 @@
     return changed;
   };
 
-  // 只记录获得回复的提问。暗房吞掉的追问不会解锁回放。
-  _.on('story:qboxAnswered', ({ text, stage }) => {
-    if (stage < 2) return;
-    if (/隐藏|868|小林/.test(text)) vods.unlock('d0868');
-    if (/655|阿柚/.test(text)) vods.unlock('d0655');
-    if (/412|橘子汽水/.test(text)) vods.unlock('d0412');
-    if (/第[0零]天|试播|原主播/.test(text)) vods.unlock('d0001');
-  });
-  _.on('vod:clipOpen', () => vods.unlock(['d0868', 'd0655']));
-
   vods.set = function (list) {
     vList = (list || []).map((v) => Object.assign({}, v, v.title ? { title: v.title } : null, v.desc ? { desc: v.desc } : null));
     render();

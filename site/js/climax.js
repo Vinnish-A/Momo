@@ -1,11 +1,4 @@
-// Act 5 Finalized Climax & Endings (WW.climax):
-// Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) -> Privacy-Safe `getUserMedia` (line-1 immediate track.stop()) -> 3-Round Evasion / Refusal "破纸弹手" Kickout (`pound_heavy`)
-// Stage 2: Reconnect Window -> `tease_tip_pen_holder` (yellow pen rolls to bottom edge) ->
-//   - Public-chat `救我` freezes her smirk & triggers 0.4–2.2s staggered logoff of agreed regulars (with low-margin cowardice check, saving `exitedActors` to `momo_run_state`)
-//   - Dragging yellow pen onto `陪你自习 · 第0天` VOD card ignites `ib_portal_glow` and launches `dev/tongzilou.html?sid=...&slot=...&exited=...&player=...` (seed / PIN / room come from momo_run_state)
-//   - Dragging yellow pen back to Momo triggers `reconnect_cold_snatch_insert` ("乖") -> Hand-Cam Math-17 Diary (`diary_hand_pov`) ->
-//     Day 1031 10–12 Round Backspace Tug-of-War -> Ending A `《一直都在》` (`document.title = '一直都在'`) / Ending B `《正在输入》` (`12s` zero-blink stare + `door_crack_long_breath` + eternal Problem 17 writing + `寞寞 正在输入……`, `document.title = '正在输入…'`)
-//   - Emits clean `WW.bus` hooks: `story:tablemate_clear`, `story:dead_end`, `story:ended` (`{ ending: 'A'|'B'|'C'|'APEX', ledger }`) for `WW.ui.endings`.
+// 第五幕按 Monet 当前拍演出，交互完成后回执。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -48,63 +41,8 @@
   };
 
   // ---------- Session Ledger Snapshot Helper (for Ending A/B/C/APEX & Dead End UI) ----------
-  function buildLocalLedgerFallback(D) {
-    const st = (D && D.st) || WW.director?.st || {};
-    const rs = (WW.runState && typeof WW.runState.get === 'function' ? WW.runState.get() : null) || {};
-    const exited = Array.from(new Set([
-      ...(Array.isArray(rs.exitedActors) ? rs.exitedActors : []),
-      ...(Array.isArray(rs.exited_actors) ? rs.exited_actors : []),
-      ...(Array.isArray(st.exitedActors) ? st.exitedActors : []),
-    ]));
-    const watchedVod0 = Boolean(
-      rs.watched_vod_0 || st.watched_vod_0 || (Array.isArray(st.vodsOpened) && st.vodsOpened.includes('d0001'))
-    );
-    const qboxClean = rs.qbox_solution_not_asked !== undefined ? Boolean(rs.qbox_solution_not_asked) : !st.askedQboxSolution;
-    const door1fClean = rs.door_1f_first_try !== undefined ? Boolean(rs.door_1f_first_try) : !st.door1fFailed;
-    const nonTrueRooms = Number(rs.non_true_rooms_entered ?? st.nonTrueRoomsEntered ?? 0) || 0;
-    const eligible = qboxClean && exited.length === 0 && door1fClean && nonTrueRooms === 0;
-    return Object.assign(
-      {
-        ok: true,
-        watched_vod_0: watchedVod0,
-        qbox_solution_not_asked: qboxClean,
-        exited_actors: exited,
-        door_1f_first_try: door1fClean,
-        non_true_rooms_entered: nonTrueRooms,
-        apex_eligible: eligible,
-        attribution_lineage: Array.isArray(rs.attribution_lineage) ? rs.attribution_lineage : [],
-        actor_arcs: rs.actor_arcs || {},
-        intimacy_ranks: rs.intimacy_ranks || { 原主播: 1, 橘子汽水: 3, 阿柚: 6, 小林: 8 },
-      },
-      X.lastLedger || {},
-    );
-  }
-
-  async function resolveLedgerSnapshot(D, extraFlags = {}) {
-    const fallback = buildLocalLedgerFallback(D);
-    if (!WW.api || typeof WW.api.ledger !== 'function') {
-      X.lastLedger = fallback;
-      return fallback;
-    }
-    const flags = Object.assign(
-      {
-        watched_vod_0: fallback.watched_vod_0 || undefined,
-        exited_actors: fallback.exited_actors.length ? fallback.exited_actors : undefined,
-      },
-      extraFlags || {},
-    );
-    try {
-      const remote = await Promise.race([
-        WW.api.ledger({ flags, timeoutMs: 1400 }),
-        rawSleep(1500).then(() => null),
-      ]);
-      if (remote && remote.ok) {
-        X.lastLedger = Object.assign({}, fallback, remote);
-        return X.lastLedger;
-      }
-    } catch (e) { /* use fallback */ }
-    X.lastLedger = fallback;
-    return fallback;
+  async function resolveLedgerSnapshot() {
+    return X.lastLedger=await WW.api.ledger();
   }
   X.resolveLedgerSnapshot = resolveLedgerSnapshot;
 
@@ -196,6 +134,62 @@
     line: (key, o = {}) => { const u = X.lines[key] || (key === 'zaima' && X.voiceUrl) || LINE_FALLBACK[key]; if (!u) return Promise.resolve(false); if (X.lines[key] && key === 'back' && !o.noCall) bus()?.emit?.('voice:named', { key }); return X.clip(u, o); },
   };
 
+  // 同桌演出按配音清单取字幕和时长。即时回复的字幕先于合成音频出现。
+  let clips;
+  const pick = items => items[Math.floor(Math.random()*items.length)];
+  const estMs = text => 600 + [...text].length * 230;
+  async function sayUrl(url, text, duration, opts={}) {
+    ui().live.caption(text,duration);
+    await playClip(url,duration+2500,opts);
+    ui().live.caption(null);
+  }
+  async function say(id, opts) {
+    const base='./audio/voice/v2/';
+    clips ||= fetch(base+'manifest.json').then(r=>r.json()).catch(e=>{
+      console.warn('预录配音不可用',e.name);
+      return {lines:[]};
+    });
+    const entry=(await clips).lines.find(row=>row.id===id);
+    if(!entry){
+      // 音频资源加载失败时仍然演完当前拍，只读剧本给出的台词。
+      const stage=WW.story.current;
+      const lines=stage.lines.filter(row=>row.channel==='tablemate');
+      const line=lines[stage.nextCaption||0];
+      if(line){
+        stage.nextCaption=(stage.nextCaption||0)+1;
+        await sayLive(line.text,()=>stage===WW.story.current);
+      }
+      return;
+    }
+    await sayUrl(base+id+'.mp3',entry.caption||entry.text,1000*entry.duration,opts);
+  }
+  X.say=say;
+  function ledgerPlan(D) {
+    const ids=[];
+    if(D.st.comforted27)ids.push('TM16');
+    if(D.st.said.penDrop)ids.push(D.st.penCaughtAct1?'TM13':'TM12');
+    ids.push(D.st.cheeseAlive?'TM14':'TM15');
+    if(D.st.prematureSignalMisfired)ids.push('TM17');
+    return ids;
+  }
+  async function sayLedger(ids) {
+    for(const id of ids)await say(id);
+  }
+  async function sayLive(text,valid) {
+    const parts=text.match(/[^。！？!?]+[。！？!?]*/gu) || [text];
+    const synth=line=>WW.api.tts(line,'','soft').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
+    let next=synth(parts[0]);
+    for(let i=0;i<parts.length;i++){
+      const line=parts[i];
+      ui().live.caption(line,16000);
+      const url=await next;
+      if(!valid())return;
+      if(i+1<parts.length)next=synth(parts[i+1]);
+      if(url)await sayUrl(url,line,estMs(line));
+      else await sleep(estMs(line));
+    }
+    ui().live.caption(null);
+  }
   function mechLine(st, draft) {
     const ok = (t) => t && (WW.director?.usableLine ? WW.director.usableLine(t) : true);
     if (ok(draft) && [...draft].length >= 2) return draft;
@@ -244,11 +238,7 @@
   }
 
   // ---------- Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) ----------
-  const AGREE_RX = /^(好|好呀|好的|好吧|愿意|我愿意|答应|可以|行|嗯|嗯嗯|留下来|留下|陪你|一直陪你|当同桌|我在)[!！~～呀啦吧哦。.\s]*$|((不会|绝不)(离开|走|下线)|^我不(走|离开|下线)了?[!！。.\s]*$)|(后台.{0,8}关掉.{0,8}陪)|(一直.{0,4}(留下来|陪着?你))/i;
-  const EXCUSE_NOT_REFUSE_RX = /(题|高数|数学|卷子|脑子|早八|作业|困|累).{0,6}(不行|不会|难|卡|写不动)/i;
-  const REFUSE_RX = /^(不|别|不行|不要|算了|不去|不留)[!！~～呀啦吧哦。.\s]*$|^(不|不要|不去|不留|不行)[，,\s]|(不要当|不愿意|不当同桌|不当了|拒绝|不想留|不想陪|放我走|我要走|我走了|先走了|退订|我要下线|让我离开|滚|走开|把直播关掉|不答应|才不要|不要陪)/i;
-
-  async function runTablemateDecision(D, opts = {}) {
+  async function clearTable(D) {
     X.phase = 'tablemate';
     const S = stage(), U = ui();
 
@@ -265,142 +255,24 @@
     });
 
     try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { /* ignore */ }
-    herSay('让你看到那些吵人的东西了');
-    await sleep(750);
-    herSay('现在干净了，只有我们俩');
+    ledger = ledgerPlan(D);          // 带玩家数据的那几句现在就开始合成
+    await say('TM01');
+    await sleep(400);
+    await say('TM02');
+    await sleep(400);
+    await say('TM03');
 
     // Push second steaming cup of cocoa toward right-front deskmate corner
     await Promise.race([S?.play?.('push_cup2', { now: true, force: true }) || sleep(5200), sleep(5600)]);
     S?.gaze?.('camera', { hold: 60000, blink: false });
-    herSay('这杯给你，坐过来当我的同桌吧');
-    await sleep(900);
+    await say('TM04');
+    await sleep(700);
 
-    // Beat 1.2: Privacy-safe getUserMedia prompt (callback line 1 immediately stops all tracks)
-    if (!opts.skipGUM) {
-      const camRes = await requestTablemateCameraOnce();
-      if (camRes === 'granted') {
-        herSay('我就知道你会开');
-        await sleep(650);
-        herSay('不过我们还是打字吧，你说过的话我都想留着');
-      } else if (camRes === 'denied') {
-        herSay('害羞了吗，没关系，打字我也喜欢');
-      }
-      await sleep(600);
-    }
-    let breathLoop = null;
-    try { breathLoop = audio()?.sfx?.('tablemate_close_breath_loop', { loop: true, gain: -2 }); } catch (e) { /* ignore */ }
-    const stopBreathLoop = () => { try { breathLoop?.stop?.(); breathLoop = null; } catch (e) { /* ignore */ } };
-    herSay('以后每天晚上都坐在这个位置陪我，好不好？');
-    U?.chat?.setInput?.({ enabled: true, placeholder: '嗯，我一直陪你' });
-
-    if (X.testAnswer === 'answered' || opts.decision === 'agree') {
-      stopBreathLoop();
-      X.testAnswer = null;
-      await sleep(500);
-      return 'agreed';
-    }
-    if (X.testAnswer === 'refused' || opts.decision === 'refuse') {
-      stopBreathLoop();
-      X.testAnswer = null;
-      await sleep(500);
-      return 'refused';
-    }
-
-    // E14: Interactive 3-round progressive evasion (`tablemate_evasion_3tier` D08 -> Round 3 forced send Ending A)
-    let evasions = +(WW.runState?.get?.()?.tablemateEvasionCount || 0);
-    return new Promise((resolve) => {
-      let offSend = null;
-      let idleTimer = null;
-      let forcingRound3 = false;
-      const cleanup = () => {
-        clearTimeout(idleTimer);
-        stopBreathLoop();
-        try { offSend?.(); } catch (e) { /* ignore */ }
-      };
-      const handleEvasionRound = (fromIdle = false, customLine = '') => {
-        if (forcingRound3) return;
-        evasions = Math.min(3, evasions + 1);
-        D.st.tablemateEvasionCount = evasions;
-        WW.runState?.patch?.({ tablemateEvasionCount: evasions });
-        D.save?.();
-        bus()?.emit?.('story:tablemateEvasion', { round: evasions, fromIdle });
-        if (evasions === 1) {
-          S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 1 });
-          herSay(customLine || (fromIdle ? '怎么不出声，我在问你留不留下' : '别扯别的，留不留下'));
-          resetIdle();
-        } else if (evasions === 2) {
-          S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 2 });
-          herSay(customLine || '杯子都给你摆好了，看着我回答');
-          resetIdle();
-        } else {
-          // Round 3: Momo leans right up to the lens and taps Send for you -> Ending A!
-          forcingRound3 = true;
-          clearTimeout(idleTimer);
-          herSay('不出声就是答应了，我替你按');
-          U?.chat?.setInput?.({ enabled: false, value: '好' });
-          S?.play?.('tablemate_evasion_3tier', { now: true, force: true, tier: 3 });
-          _st(() => {
-            cleanup();
-            resolve('agreed');
-          }, Math.round(2150 * DEVK)); // after her finger lands on Send: pen down (0.7 s) + press at 1.25 s
-        }
-      };
-      const resetIdle = () => {
-        clearTimeout(idleTimer);
-        idleTimer = setTimeout(() => handleEvasionRound(true), opts.evasionIdleMs || 16000);
-      };
-      offSend = bus()?.on?.('chat:send', async ({ text }) => {
-        if (forcingRound3) return;
-        const t = String(text || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
-        if (!t) return;
-        if (!EXCUSE_NOT_REFUSE_RX.test(t) && REFUSE_RX.test(t)) {
-          herSay('坐到我下播');
-          cleanup();
-          resolve('refused');
-          return;
-        }
-        if (AGREE_RX.test(t)) {
-          herSay('坐稳别动');
-          cleanup();
-          resolve('agreed');
-          return;
-        }
-        let pressLine = '';
-        if (WW.api && typeof WW.api.v6Step === 'function') {
-          const v6 = await WW.api.v6Step({
-            act: 5,
-            channel: 'public',
-            text: t,
-            window_tag: 'tablemate_climax',
-            player_name: D?.st?.name || '',
-          }, { autoApply: true, timeoutMs: 4200 }).catch(() => null);
-          if (v6 && v6.ok) {
-            const line0 = Array.isArray(v6.reply) && v6.reply[0] ? String(v6.reply[0]) : '';
-            if (v6.decision === 'tablemate_kick') {
-              herSay(line0 || '坐到我下播');
-              cleanup();
-              resolve('refused');
-              return;
-            }
-            if (v6.decision === 'chat' && AGREE_RX.test(t)) {
-              if (line0) herSay(line0);
-              cleanup();
-              resolve('agreed');
-              return;
-            }
-            pressLine = line0;
-          }
-        }
-        if (!forcingRound3) handleEvasionRound(false, pressLine);
-      });
-      resetIdle();
-    });
   }
 
-  // ---------- Tablemate Agreement -> Unstoppable Composer -> Ending A ----------
   async function runUnstoppableWelcome(D) {
     X.phase = 'unstoppable';
-    await runHandCamDiary(D, { skipSnatch: true });
+
     ui().live.nextStream();
     const U = ui(), inp = U?.chat?.inputEl;
     const msg = '好呀 以后每一天都留在这里陪你';
@@ -453,11 +325,11 @@
     U?.chat?.setInput?.({ value: '' });
     U?.chat?.push?.({ user: nm, text: msg, self: true, kind: 'self', avatar: D.st.avatar, time: new Date() });
     await sleep(900);
-    await finishEndingA(D);
+
   }
 
   // ---------- Explicit Refusal -> "破纸弹手" Kickout Scare + Door Pounding + Reconnect / Dead-End Prompt ----------
-  async function runKickoutAndWaitReconnect(opts = {}) {
+  async function kickScare() {
     X.phase = 'kickout';
     const S = stage(), A = audio(), U = ui();
     A?.music?.stop?.();
@@ -468,6 +340,8 @@
     try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { /* ignore */ }
     await sleep(1100);
 
+  }
+  function reconnect({choose,cleanup}) {
     // 只保留划掉的移出提示和重连按钮。
     let box = doc.getElementById('momo-kickout-overlay');
     if (box) box.remove();
@@ -480,117 +354,11 @@
     doc.body.appendChild(box);
     const stop = WW.horror.pound();
 
-    return new Promise((resolve) => {
-      const btn = box.querySelector('#momo-reconnect-btn');
-      const go = (res) => {
-        clearTimeout(expiry);
-        stop();
-        box.remove();
-        restorePage();
-        resolve(res);
-      };
-      const expiry = setTimeout(() => go('abandoned'), WW.director.kickN() ? 30000 : 60000);
-      btn?.addEventListener('click', () => go('reconnected'), { once: true });
-      if (opts.abandonReconnect) _st(() => go('abandoned'), Math.round(400 * DEVK));
-      else if (opts.autoReconnect) _st(() => go('reconnected'), Math.round(600 * DEVK));
-    });
+    cleanup(()=>{stop();box.remove();restorePage();});
+    box.querySelector('#momo-reconnect-btn').onclick=()=>choose('back');
   }
 
-  // ---------- Stage 2: Reconnect Window (`tease_tip_pen_holder` -> `D09` Ib Blackout Crawl -> `救我` `D10` Frame-Brace Exit OR `D03` Pen Return) ----------
-  const DEFAULT_PANIC_SIGNAL_RX = /(救我|救命|快退|帮我|现在|快跑|一起退|下线|撤)/;
-  function matchesEscapeSignalText(rawText, rs, dst) {
-    const t = String(rawText || '').trim();
-    if (!t) return false;
-    if (DEFAULT_PANIC_SIGNAL_RX.test(t)) return true;
-    const map = Object.assign({}, (dst && dst.agreedSignalWords) || {}, (rs && rs.agreedSignalWords) || {});
-    for (const w of Object.values(map)) {
-      const s = String(w || '').trim();
-      if (s && t.includes(s)) return true;
-    }
-    return false;
-  }
-  X.matchesEscapeSignalText = matchesEscapeSignalText;
-
-  function triggerStaggeredRegularsExit(D, signalText = '') {
-    const rs = WW.runState ? WW.runState.get() : {};
-    const deadMisfired = new Set(rs.misfiredDeadActors || []);
-    const rawAgreed = Array.from(new Set([...(rs.agreedActors || []), ...(D.st.agreedActors || [])]))
-      .filter((a) => !deadMisfired.has(a));
-    // E12: Filter by custom per-actor signal word if an actor specified a custom word and player didn't use a universal panic word
-    const sigWords = Object.assign({}, D.st.agreedSignalWords || {}, rs.agreedSignalWords || {});
-    const isDefaultPanic = !signalText || DEFAULT_PANIC_SIGNAL_RX.test(signalText);
-    const agreed = rawAgreed.filter((who) => {
-      const custom = sigWords[who] || sigWords['*'];
-      if (!custom || isDefaultPanic) return true;
-      return String(signalText).includes(custom);
-    });
-    const margins = Object.assign({}, D.st.convictionMargin || {}, rs.convictionMargin || {});
-    const cheeseAlive = !!(rs.cheeseAlive || D.st.cheeseAlive);
-    // E10: Cross-leaking that other regulars are also exiting increases Cheese/Yehang bystander cowardice threshold!
-    const cowardThreshold = rs.knowsOthersExiting ? 0.76 : 0.50;
-    const exited = Array.isArray(rs.exitedActors) ? rs.exitedActors.slice() : [];
-    let frameBraceTriggered = false;
-
-    const recordExit = (who) => {
-      if (!exited.includes(who)) exited.push(who);
-      D.st.exitedActors = exited.slice();
-      WW.runState?.patch?.({ exitedActors: exited.slice() });
-      D.save?.();
-      ui()?.viewers?.remove?.(who);
-      sysNotice(who + ' 退出了直播间');
-      bus()?.emit?.('story:regularExited', { actor: who, exitedActors: exited.slice() });
-      // D10 FLAGSHIP: The instant the first green dot extinguishes on the right viewer list, Momo spots the escape,
-      // braces the physical right vertical border of the livestream frame, and walks out off-screen to hunt them!
-      if (!frameBraceTriggered && exited.length > 0) {
-        frameBraceTriggered = true;
-        try { stage()?.playIbFrameBraceExit?.({ stayOffscreen: true }); } catch (e) { /* ignore */ }
-      }
-    };
-
-    if (!agreed.length) {
-      // D01: 0 regulars agreed -> Ib blackout recedes to cold desk smirk + taunt_lonely_chuckle + '没人理你呀'
-      try { stage()?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
-      try { stage()?.play?.('taunt_lonely_chuckle', { now: true, force: true, clearIbHold: true }); } catch (e) { /* ignore */ }
-      _st(() => herSay('没人理你呀'), 650);
-      return { scheduled: false, agreedCount: 0, exited };
-    }
-
-    // Deterministically compute final exiting list up front so fast pen drags never truncate exitedActors!
-    const planned = [];
-    if (agreed.includes('27')) planned.push(['27', 420]);
-    if (agreed.includes('小满')) planned.push(['小满', 900]);
-    if (agreed.includes('芝士焗饭') && cheeseAlive) {
-      const m = margins['芝士焗饭'] ?? 0.65;
-      if (m < cowardThreshold && (exited.length + planned.length) >= 1) {
-        _st(() => bus()?.emit?.('story:regularCowardice', { actor: '芝士焗饭', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting }), 1580);
-      } else {
-        planned.push(['芝士焗饭', 1580]);
-      }
-    }
-    if (agreed.includes('夜航') && !D.st.yehangHostileLocked) {
-      const m = margins['夜航'] ?? 0.55;
-      if (m < cowardThreshold && (exited.length + planned.length) >= 1) {
-        _st(() => bus()?.emit?.('story:regularCowardice', { actor: '夜航', margin: m, knowsOthersExiting: !!rs.knowsOthersExiting }), 2050);
-      } else {
-        planned.push(['夜航', 2050]);
-      }
-    }
-    if (planned.length > 0) {
-      const committed = Array.from(new Set([...exited, ...planned.map((p) => p[0])]));
-      D.st.exitedActors = committed.slice();
-      WW.runState?.patch?.({ exitedActors: committed.slice() });
-      D.save?.();
-      try { WW.api?.syncSessionState?.({ exited_actors: committed.slice() }); } catch (e) { /* ignore */ }
-      // Prevent pen catch-back onto an empty chair once Momo walks off-screen to hunt!
-      WW.crossPen?.setCatchEnabled?.(false);
-      for (const [who, delayMs] of planned) {
-        _st(() => recordExit(who), delayMs);
-      }
-    }
-    return { scheduled: planned.length > 0, agreedCount: agreed.length, willExitCount: planned.length, exited: D.st.exitedActors || exited };
-  }
-
-  async function runReconnectWindow(D, opts = {}) {
+  async function spillPen(D) {
     X.phase = 'reconnect';
     const S = stage(), U = ui();
     const exitClearPayload = { active: false, phase: 'exit', player: D?.st?.name || '' };
@@ -603,93 +371,26 @@
     sysNotice((D.st.name || '你') + ' 重新进入了直播间');
     U?.chat?.setInput?.({ enabled: true, placeholder: '说点什么吧（或发出暗号 / 拖动底下的黄圆珠笔）' });
 
-    let windowResolve = null;
-    const windowP = new Promise((r) => { windowResolve = r; });
-
-    D._reconnectSignalFired = false;
-    WW.crossPen?.configure?.({
-      mode: 'act5',
-      allowPortal: true,
-      allowCatch: true,
-      signalSent: false,
-      onCatch: () => {
-        try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
-        if (windowResolve) { const r = windowResolve; windowResolve = null; r('returned'); }
-      },
-    });
-
+    WW.crossPen.configure({mode:'act5',autoEnterOnDrop:false,allowPortal:false,allowCatch:false,signalSent:false,onCatch:null,onPortalArmed:null});
     // 1) Momo locks eyes with a cold smirk and deliberately tips the 3D pen holder with one finger!
-    if (S?.play) {
-      await Promise.race([
-        S.play('tease_tip_pen_holder', { now: true, force: true, dropHeroOffscreen: true }),
-        rawSleep(6000),
-      ]);
-    }
+    const result=await S.play('tease_tip_pen_holder',{now:true,force:true,dropHeroOffscreen:true});
+    if(!result.done)throw Error('笔筒演出中断');
     try { if (chat()) chat().chatterOn = false; } catch (e) { /* ignore */ }
     if (WW.crossPen && !WW.crossPen.active) {
       S?.penHolder?.setHeroOffscreen?.(true);
-      WW.crossPen.spawn({ mode: 'act5', allowPortal: true });
+      WW.crossPen.spawn({ mode: 'act5', allowPortal: false });
     }
 
     // 2) D09 FLAGSHIP: Room plunges into Ib abyssal blackout; Momo crawls forward across the desk toward screen glass demanding the pen!
-    if (S?.playIbCrawlDemand && !opts.skipIbCrawl) {
+    if (S?.playIbCrawlDemand) {
       S.playIbCrawlDemand({ holdEnd: true });
       _st(() => { if (X.phase === 'reconnect') herSay('把笔捡起来给我'); }, 1400);
     }
 
-    let signalFired = false;
-    let vainTimer = null;
-    const offSend = bus()?.on?.('chat:send', ({ text }) => {
-      if (X.phase !== 'reconnect') return;
-      const t = String(text || '').trim();
-      const rs = WW.runState ? WW.runState.get() : {};
-      if (!signalFired && matchesEscapeSignalText(t, rs, D.st)) {
-        signalFired = true;
-        D._reconnectSignalFired = true;
-        // D02: 3-frame smirk vanish & Kubrick iris lock before exit check
-        S?.expression?.('neutral', 0, 30);
-        S?.gaze?.('camera', { hold: 60000, blink: false });
-        const out = triggerStaggeredRegularsExit(D, t);
-        if (out && out.scheduled) {
-          WW.crossPen?.setSignalSent?.(true);
-          // Arm Day 0 VOD portal badge once Momo braces the frame & walks out off-screen!
-          _st(() => {
-            const allDay0 = doc.querySelectorAll('.vod-card[data-id="d0001"]');
-            allDay0.forEach((c) => c.classList.add('ib_portal_glow'));
-            if (WW.crossPen?.portalArmed) {
-              doc.querySelectorAll('.ib-portal-badge').forEach((b) => { b.textContent = '立即进入 第0天'; });
-              bus()?.emit?.('story:portalReadyAfterSignal', { url: WW.crossPen.buildPortalUrl() });
-            }
-          }, 2400);
-        }
-        // E15: If regulars actually logged off for you and you stand still for 28s without entering Day 0 or returning pen -> Dead End
-        const vainMs = opts.vainSacrificeTimeoutMs != null ? opts.vainSacrificeTimeoutMs : 28000;
-        vainTimer = setTimeout(() => {
-          const curExited = (WW.runState?.get?.()?.exitedActors || D.st?.exitedActors || []);
-          if (X.phase === 'reconnect' && curExited.length > 0 && windowResolve) {
-            WW.crossPen?.hide?.();
-            windowResolve('vain_timeout');
-          }
-        }, vainMs);
-      }
-    });
-
-    if (opts.autoReturnPen) {
-      _st(() => {
-        try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
-        WW.crossPen?.hide?.();
-        if (windowResolve) { const r = windowResolve; windowResolve = null; r('returned'); }
-      }, Math.round(900 * DEVK));
-    }
-
-    const res = await windowP;
-    clearTimeout(vainTimer);
-    try { offSend?.(); } catch (e) { /* ignore */ }
-    return res;
   }
 
   // ---------- Stage 2b: Pen Returned -> `patronizing_retrieve_pen` (`D03`, "乖", >=5cm rim clear) -> Hand-Cam Math-17 Diary ----------
-  async function runHandCamDiary(D) {
+  async function retrievePen(D) {
     X.phase = 'diary';
     const S = stage();
     const nm = D.st.name || '你';
@@ -704,6 +405,9 @@
     herSay(hadSignalOrExit ? '乖' : '这支笔本来就不该离开桌子');
     await sleep(900);
 
+  }
+  async function runHandCamDiary(D) {
+    const S=stage(), nm=D.st.name;
     // Switch to top-down Hand-Cam (`diary_hand_pov`)
     sysNotice('主播切换到了手部机位');
     S?.shot?.('hand');
@@ -721,27 +425,26 @@
   // ---------- Stage 2c: Day 1031 10–12 Round Backspace Tug-of-War ----------
   const TUG_ROUNDS = [
     // Rounds 1–3: slow welcoming phrases forced through your new regular account
-    { round: 1, phrases: ['新来的? 一起写题吧'], charMs: 165, graceMs: 2600, ghost: ['游客_3819', '真一直在写题啊', '#8a939e'] },
-    { round: 2, phrases: ['主播在写17题 别关页面就行'], charMs: 155, graceMs: 2500 },
-    { round: 3, phrases: ['坐下来挂着自习就行'], charMs: 145, graceMs: 2400, ghost: ['游客_3819', '播了三年？', '#8a939e'] },
+    { round: 1, charMs: 165, graceMs: 2600, ghost: ['游客_3819', '真一直在写题啊', '#8a939e'] },
+    { round: 2, charMs: 155, graceMs: 2500 },
+    { round: 3, charMs: 145, graceMs: 2400, ghost: ['游客_3819', '播了三年？', '#8a939e'] },
     // Rounds 4–7: 2x speed + dead victim accounts speaking flatly in public chat while living regulars stay dead silent!
-    { round: 4, phrases: ['我一直在这陪她写题'], charMs: 82, graceMs: 2200, ghost: ['游客_3819', '怎么没人说话', '#8a939e'] },
-    { round: 5, phrases: ['哪儿也不去就在这'], charMs: 80, graceMs: 2150, ghost: ['小林', '写题呢 别吵', '#6a8fbf'] },
-    { round: 6, phrases: ['不用开麦 挂着看就好'], charMs: 78, graceMs: 2100, ghost: ['阿柚', '一直都在写第3套', '#c9a227'] },
-    { round: 7, phrases: ['以后每天晚上都在'], charMs: 74, graceMs: 2050, ghost: ['橘子汽水', '坐久了就不想走了', '#e08a3c'] },
+    { round: 4, charMs: 82, graceMs: 2200, ghost: ['游客_3819', '怎么没人说话', '#8a939e'] },
+    { round: 5, charMs: 80, graceMs: 2150, ghost: ['小林', '写题呢 别吵', '#6a8fbf'] },
+    { round: 6, charMs: 78, graceMs: 2100, ghost: ['阿柚', '一直都在写第3套', '#c9a227'] },
+    { round: 7, charMs: 74, graceMs: 2050, ghost: ['橘子汽水', '坐久了就不想走了', '#e08a3c'] },
     // Rounds 8–11: public chat freezes completely while Momo lifts her eyes to lock onto the camera!
-    { round: 8,  phrases: ['别走', '别走'],         charMs: 56, graceMs: 1950, freezeChat: true },
-    { round: 9,  phrases: ['陪我', '陪我'],         charMs: 54, graceMs: 1900, freezeChat: true },
-    { round: 10, phrases: ['我在', '我在', '我在'], charMs: 50, graceMs: 1850, freezeChat: true },
-    { round: 11, phrases: ['一直都在', '一直都在'], charMs: 48, graceMs: 1850, freezeChat: true },
-    { round: 12, phrases: ['同桌', '一直都在', '一直都在'], charMs: 46, graceMs: 1850, freezeChat: true },
+    { round: 8,  charMs: 56, graceMs: 1950, freezeChat: true },
+    { round: 9,  charMs: 54, graceMs: 1900, freezeChat: true },
+    { round: 10, charMs: 50, graceMs: 1850, freezeChat: true },
+    { round: 11, charMs: 48, graceMs: 1850, freezeChat: true },
+
   ];
 
-  async function runSingleTugRound(spec, U, opts = {}) {
+  async function runSingleTugRound(spec, U) {
     const inp = U?.chat?.inputEl;
-    if (!inp) return 'won';
+    if (!inp) throw Error('找不到退格输入框');
     const rhythm = WW.traces.rhythm(spec);
-    spec = { ...spec, phrases: rhythm.phrases };
     if (spec.ghost) {
       viewerSay(spec.ghost[0], spec.ghost[1], spec.ghost[2]);
     }
@@ -750,18 +453,6 @@
       stage()?.gaze?.('camera', { hold: 60000, blink: false });
     }
     bus()?.emit?.('story:tugRound', { round: spec.round, total: TUG_ROUNDS.length });
-
-    if (opts.autoLoseRound === spec.round) {
-      inp.value = spec.phrases[0];
-      await rawSleep(120);
-      return { outcome: 'lost', sentText: spec.phrases[0] };
-    }
-    if (opts.autoWinTug) {
-      inp.value = spec.phrases[0];
-      await rawSleep(45);
-      inp.value = '';
-      return { outcome: 'won' };
-    }
 
     return new Promise((resolve) => {
       let burstIdx = 0;
@@ -801,6 +492,7 @@
       const checkCleared = () => {
         if (done) return;
         if (!typingBurst && (inp.value || '') === '') {
+          typingBurst=true;
           clearTimeout(deadlineTimer);
           if (burstIdx < spec.phrases.length) {
             clearTimeout(typeTimer);
@@ -881,7 +573,7 @@
     });
   }
 
-  async function runBackspaceTugOfWar(D, opts = {}) {
+  function prepareTug(D) {
     X.phase = 'tug_of_war';
     const U = ui(), S = stage(), A = audio(), inp = U?.chat?.inputEl;
     // Day 1031 opening: 21:00 study stream resumes with piano, cocoa steam, and your green dot lit among regulars
@@ -915,29 +607,6 @@
       inp.after(clearBtn);
     }
 
-    let lostText = null;
-    for (const spec of TUG_ROUNDS) {
-      const res = await runSingleTugRound(spec, U, opts);
-      if (res && res.outcome === 'lost') {
-        lostText = res.sentText || '我在';
-        break;
-      }
-      await rawSleep(opts.autoWinTug ? 25 : 220);
-    }
-
-    if (inp) { inp.classList.remove('is-tug-war'); inp.value = ''; }
-    clearBtn?.remove();
-
-    if (lostText) {
-      const nm = D.st.name || '我';
-      U?.chat?.push?.({ user: nm, text: lostText, self: true, kind: 'self', avatar: D.st.avatar, time: new Date() });
-      await sleep(700);
-      await finishEndingA(D);
-      return 'A';
-    }
-
-    await finishEndingB(D, opts);
-    return 'B';
   }
 
   // ---------- Dead End Black Screen (`story:dead_end`) ----------
@@ -1090,52 +759,138 @@
   X.finishEndingApex = finishEndingApex;
 
   // ---------- Main Act 5 Entrypoint ----------
-  X.run = async function (D, opts = {}) {
-    if (X.running) return;
-    X.running = true;
-    X.done = false;
-    const st = D.st;
-    st.s5 = true;
-    st.stage = 5;
-    D.save?.();
-    bus()?.emit?.('story:climax', { phase: 'start', opts });
-
-    try {
-      let choice = 'refused';
-      if (opts.from !== 'reconnect') {
-        choice = await runTablemateDecision(D, opts);
-      }
-      if (choice === 'agreed') {
-        await runUnstoppableWelcome(D);
-        return 'A';
-      }
-
-      if (opts.from !== 'reconnect') {
-        const kickRes = await runKickoutAndWaitReconnect(opts);
-        if (kickRes === 'abandoned') {
-          return await deadEnd(D, { reason: 'abandoned_reconnect' });
-        }
-      }
-      const recRes = await runReconnectWindow(D, opts);
-      if (recRes === 'vain_timeout') {
-        return await deadEnd(D, { reason: 'vain_signal_timeout' });
-      }
-      await runHandCamDiary(D);
-      return await runBackspaceTugOfWar(D, opts);
-    } finally {
-      X.running = false;
+  let ledger=[], answering=false, breath;
+  // The renderer can acknowledge a departure only after the dot disappears.
+  const leaving=new Set();
+  let lampQueue=Promise.resolve();
+  X.depart=names=>{
+    const D=WW.director;
+    for(const who of names){
+      if(leaving.has(who) || D.st.exitedActors.includes(who))continue;
+      leaving.add(who);
+      lampQueue=lampQueue.then(async()=>{
+        const delay=WW.story.current.departure_delays[who];
+        await rawSleep(delay*1000+420);
+        if(!WW.story.current?.departures?.includes(who))return;
+        ui().viewers.remove(who);
+        const result=await WW.api.syncSessionState({exited_actors:[who]});
+        if(!result.exited_actors.includes(who))throw Error('未确认灭灯');
+        sysNotice(who+' 退出了直播间');
+        D.st.exitedActors=result.exited_actors;
+        WW.runState.patch({exitedActors:result.exited_actors});
+        D.save();
+        bus().emit('story:regularExited',{actor:who,exitedActors:result.exited_actors});
+        if(result.exited_actors.length===1)stage().playIbFrameBraceExit?.({stayOffscreen:true});
+      }).finally(()=>leaving.delete(who));
     }
+    const result=lampQueue;
+    lampQueue=result.catch(()=>{});
+    return result;
   };
 
-  // Expose sub-steps for deterministic testing & debugging
-  X.runKickoutAndWaitReconnect = runKickoutAndWaitReconnect;
-  X.runTablemateDecision = runTablemateDecision;
-  X.runReconnectWindow = runReconnectWindow;
-  X.runHandCamDiary = runHandCamDiary;
-  X.runBackspaceTugOfWar = runBackspaceTugOfWar;
-  X.triggerStaggeredRegularsExit = triggerStaggeredRegularsExit;
-
-  // ---------- Endcard & Aftermath ----------
+  X.send=async text=>{
+    const view=WW.story.current;
+    if(!/^(stay[123]|called|ready|lit|pen)$/.test(view.node))return;
+    const turn=answering={};
+    const started=performance.now();
+    const live=view.node.startsWith('stay');
+    let first=false;
+    const off=bus().on('audio:voiceLine',e=>{
+      if(answering!==turn || !live || !e.audible || e.phase!=='start')return;
+      console.info('同桌语音',e.url?.includes('blob:')?'现场合成':'预录',Math.round(performance.now()-started),'ms');
+      first=true;
+    });
+    const prompt=live?_st(()=>{if(answering===turn&&!first&&WW.story.current?.ticket===view.ticket)say(pick(['TM40','TM41','TM42']));},1250):null;
+    try{
+      const res=await WW.api.v6Step({channel:'public',text},{autoApply:false});
+      if(live && answering===turn && res.stage.node===view.node && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn && WW.story.current.ticket===view.ticket);
+      if(!live && res.reply.length) herSay(res.reply[0]);
+      if(res.decision==='signal') {
+        stage().expression('neutral',0,30);
+        stage().gaze('camera',{hold:60000,blink:false});
+        WW.crossPen.setSignalSent(true);
+      }
+    } finally {
+      _ct(prompt);if(answering===turn)answering=false;
+      off();
+    }
+  };
+  X.present=async ctx=>{
+    const {s,choose,cleanup,valid}=ctx;
+    const D=WW.director,U=ui(),S=stage();
+    if(!X.running){
+      X.running=true;X.done=false;D.st.s5=true;D.save();
+      bus().emit('story:climax',{phase:'start'});
+    }
+    if(!s.node.startsWith('stay')){breath?.stop?.();breath=null;}
+    switch(s.node){
+      case 'clear': return clearTable(D);
+      case 'camera':
+        await say('TM05');
+        return choose(await requestTablemateCameraOnce()==='granted'?'allow':'deny');
+      case 'allow':await say('TM06');await sleep(300);return say('TM07');
+      case 'deny':await say('TM08');await sleep(300);return say('TM09');
+      case 'memory':return sayLedger(ledger);
+      case 'stay1':case 'stay2':case 'stay3': {
+        X.phase='tablemate';
+        breath ||= audio().sfx('tablemate_close_breath_loop',{loop:true,gain:-2});
+        const tier=s.tablemate_evasion_count;
+        if(tier){
+          bus().emit('story:tablemateEvasion',{round:tier});
+          S.play(s.motion.name,{now:true,force:true,tier});
+        }
+        U.chat.setInput({enabled:true,placeholder:s.gray});
+        U.chat.setGhost(s.gray,'tablemate');
+        return say(['TM20','TM21','TM24'][tier]);
+      }
+      case 'automatic':
+        U.chat.setInput({enabled:false,value:'好'});
+        await Promise.all([say('TM26'),S.play(s.motion.name,{now:true,force:true,tier:s.motion.tier})]);
+        return;
+      case 'kick':return kickScare();
+      case 'reconnect':case 'half_grace':return reconnect(ctx);
+      case 'recognized':return say('TM34',{close:true});
+      case 'spill':return spillPen(D);
+      case 'pen':case 'called':case 'lit':case 'ready':
+        WW.crossPen.configure({mode:'act5',allowPortal:s.choices.includes('drag'),allowCatch:true,
+          onCatch:()=>choose('return_pen'),onPortalArmed:()=>choose('drag')});
+        if(s.choices.includes('enter'))ctx.button('进入第 0 天','enter');
+        if(s.choices.includes('drag')) {
+          if(!WW.crossPen.active)WW.crossPen.spawn({mode:'act5',allowPortal:true});
+          U.vods.unlock('d0001');
+        }
+        return;
+      case 'good':return retrievePen(D);
+      case 'diary':return runHandCamDiary(D);
+      case 'day1031':U.live.nextStream();return;
+      case 'welcome_back':return runUnstoppableWelcome(D);
+      case 'resist':return;
+      case 'A':return finishEndingA(D);
+      case 'B':return finishEndingB(D);
+      case 'dead':return deadEnd(D);
+      case 'C':return finishEndingC(D);
+      case 'Ω':return finishEndingApex(D);
+      case 'landing':case 'shortcut':
+        WW.crossPen.enterPortal();
+        return new Promise(resolve=>cleanup(resolve));
+    }
+    if(/^erase\d+$/.test(s.node)){
+      const spec={...TUG_ROUNDS[Number(s.node.slice(5))-1],phrases:[s.draft]};
+      const input=U.chat.inputEl;
+      if(spec.round===1)prepareTug(D);
+      input.value='';input.focus();
+      const result=await runSingleTugRound(spec,U);
+      if(!valid())return;
+      const lost=result.outcome==='lost';
+      if(lost||s.choices.includes('last_clear')){
+        input.classList.remove('is-tug-war');
+        doc.querySelector('.tug-clear-btn')?.remove();
+        if(lost)U.chat.push({user:D.st.name,text:result.sentText,self:true,kind:'self'});
+      }
+      return choose(lost?'sent':s.choices.includes('last_clear')?'last_clear':'cleared');
+    }
+    throw Error('未知演出 '+s.node);
+  };
   function fmtDur(ms) { const s = Math.max(1, Math.round(ms / 1000)); const m = Math.floor(s / 60); return m ? `${m}分${s % 60}秒` : `${s}秒`; }
   function meAsMember(st) {
     return {
@@ -1170,7 +925,7 @@
     else if (st.ending === 'B') doc.title = '正在输入…';
     else if (st.ending === 'APEX') doc.title = '光荣的进化';
 
-    const ledger = o.ledger || buildLocalLedgerFallback(D);
+    const ledger = o.ledger || X.lastLedger;
     const payload = {
       ending: st.ending,
       title: ENDING_TITLES[st.ending] || o.statusText || '',
