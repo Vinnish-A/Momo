@@ -7,7 +7,7 @@ const assert = require('assert');
 
 const SITE = path.join(__dirname, '..', '..', 'v5', 'site');
 
-function makeWorld({ clips = {}, search = '', withClient = false } = {}) {
+function makeWorld({ clips = {}, plans = null, search = '', withClient = false } = {}) {
   const listeners = new Map();
   const bus = {
     on(e, fn) { if (!listeners.has(e)) listeners.set(e, new Set()); listeners.get(e).add(fn); return () => listeners.get(e).delete(fn); },
@@ -27,6 +27,19 @@ function makeWorld({ clips = {}, search = '', withClient = false } = {}) {
     on(e, fn) { (stageListeners[e] ||= new Set()).add(fn); },
     fire(e, p) { for (const fn of stageListeners[e] || []) fn(p); },
   };
+  if (plans) {
+    // a stage with the Motions plan catalogue: hasPlan by code, runPlan settles after ms (or when cancelled)
+    let cancelRun = null;
+    stage.hasPlan = (q) => Object.prototype.hasOwnProperty.call(plans, String(q).toUpperCase());
+    stage.runPlan = (q) => {
+      played.push('plan:' + q);
+      return new Promise((r) => {
+        const t = setTimeout(() => { cancelRun = null; r({ name: q, done: true, status: 'succeeded' }); }, plans[String(q).toUpperCase()].ms);
+        cancelRun = () => { clearTimeout(t); cancelRun = null; r({ name: q, done: false, status: 'cancelled' }); };
+      });
+    };
+    stage.cancelPlan = () => { if (!cancelRun) return false; cancelRun(); return true; };
+  }
   const win = {
     WW: { bus, stage, lightNow: () => 'night', director: { st: { stage: 1 }, liveState: () => ({ cocoa: '还剩半杯' }) } },
     location: { search },
@@ -112,6 +125,24 @@ async function main() {
     assert.strictEqual(res.slot, true); assert.strictEqual(res.done, true);
     assert.deepStrictEqual(played, []);
     console.log('  [PASS] empty slot holds execution state for its planned seconds');
+  }
+
+  // 4b. Motions 目录里有的编号（M01–M109 …）：不是空位，交给 stage.runPlan 真做；片段优先；能被打断
+  {
+    const { WW, played } = makeWorld({ clips: { sip: { ms: 20 } }, plans: { M88: { ms: 60 }, M04: { ms: 5000 } } });
+    await WW.action.ready;
+    const a = WW.action.resolve({ id: 'm88_shin_takarajima_xianren_baboon', code: 'M88' });
+    assert.strictEqual(a.slot, false); assert.strictEqual(a.plan, 'M88'); assert.strictEqual(a.clip, null);
+    assert.strictEqual(WW.action.resolve({ id: 'sip', code: 'M88' }).plan, null, 'a real clip wins over a plan');
+    assert.strictEqual(WW.action.resolve({ id: 'x', code: 'M999' }).slot, true, 'neither clip nor plan: slot');
+    const res = await WW.action.perform({ id: 'm88', code: 'M88' });
+    assert.strictEqual(res.done, true); assert.strictEqual(res.slot, false);
+    const p = WW.action.perform({ id: 'm04', code: 'M04' });
+    await sleep(30); WW.action.interrupt();
+    const r2 = await p;
+    assert.strictEqual(r2.done, false, 'interrupt cancels the running plan');
+    assert.deepStrictEqual(played, ['plan:M88', 'plan:M04']);
+    console.log('  [PASS] catalogued codes run as Motions plans (clip first, slot last, interruptible)');
   }
 
   // 5. 撕破脸以后：点动作换成扭曲变体（按表里的顺序轮）

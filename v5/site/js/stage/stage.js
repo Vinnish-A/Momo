@@ -1,10 +1,12 @@
 // stage.js: the stream picture. Room drawing + window rain + transparent 3D girl + foreground glow/steam.
 // export createStage(host, {lighting, background, mode, speed, ...}) -> Promise<stage>. API: the object returned at the end of createStage().
 import * as THREE from 'three';
-import { loadRig, makeRng, copyPose, makePose, ease } from './rig.js';
-import { Performer, ACTIONS, ALIASES, FACES, handHang, AMB_EXTRA, NEW_CLIPS } from './actions.js';
+// the rig and performer are the shared Motions stage; momo-clips.js adds Momo's own clips and hooks on top
+import { loadRig, makeRng, copyPose, makePose, ease } from '/motions/stage/rig.js';
+import { Performer, ACTIONS, ALIASES, FACES, handHang, AMB_EXTRA, NEW_CLIPS } from '/motions/stage/actions.js';
+import { installMomoHooks } from './momo-clips.js';
 import { Rain } from './rain.js';
-import { Ink } from './ink.js';
+import { Ink } from '/motions/stage/ink.js';
 import { makeBreach } from './breach.js';
 import { makeNotebook } from './notebook.js';
 import { startPhoneBreak } from './phonebreak.js';
@@ -26,6 +28,7 @@ export const STAGE_CONFIG = {
   notebook: { x: 0.04, z: 0.42, rotY: 0.1, top: 1.012, w: 0.42, d: 0.3 },
   mug: { x: -0.36, z: 0.36, r: 0.042, h: 0.095, color: 0xe9e2d4, handleYaw: 2.4 },
   penHolder: { x: 0.30, z: 0.49, r: 0.036, h: 0.105 },
+  inkHair: true, // the shared rig recolours hair, brows and irises to Momo's ink black
   // the second cup (prop('cup2')): where it ends up on the empty side of the desk, and how far she pushes it there [dx, dz]
   cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04] },
   // The drawn mug in the room picture. While the 3D mug rests, the 3D one is hidden and the drawing shows;
@@ -230,6 +233,7 @@ export async function createStage(host, opts = {}) {
     onPeekFrame: null,
   };
   const perf = new Performer(rig, env, rng);
+  installMomoHooks(perf);
   // ink on her page
   const ink = new Ink(scene, perf.writer, rig, (rng() * 1e9) >>> 0);
   let nbk = null; // the notebook under the hand cam (notebook.js), built on first use
@@ -959,6 +963,7 @@ export async function createStage(host, opts = {}) {
     }
     if (camDirty && camState.shot === 'stream' && !dolly.anim) applyCamera();
     if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
+    orchPostRig(dt);
     if (deskJolt.t >= 0 && deskJolt.t < 0.48 && rig) {
       const pEnv = Math.exp(-deskJolt.t * 8.4) * deskJolt.amp;
       const pShake = Math.sin(deskJolt.t * 68) * 0.0038 * pEnv;
@@ -5510,8 +5515,72 @@ vec3 wwBangs(vec3 p) {
     return warmSt;
   }
 
+  // ---------- Motions plans: the catalogued actions (M01–M109, A01–D10, W01) run by the shared Motions executor.
+  // World and executor are built on first use. Between runs the stage is as before: Momo's own pose hook,
+  // the desk fixture and the performer's drive hook are put back when a run settles.
+  const orch = { world: null, executor: null, cat: null, hook: null, run: null, loading: null, catalog: null };
+  import('/motions/plans/requested-actions-catalog.js').then((c) => { orch.catalog = c; }).catch((e) => console.error('[stage] plan catalog', e));
+  function orchLoad() {
+    if (orch.loading) return orch.loading;
+    orch.loading = Promise.all([
+      import('/motions/orchestration/world-state.js'), import('/motions/orchestration/executor.js'),
+      import('/motions/skills/index.js'), import('/motions/orchestration/body-profile.js'),
+      import('/motions/plans/requested-actions-catalog.js'),
+    ]).then(([ws, ex, sk, bp, cat]) => {
+      const own = rig.poseHook;
+      const bodyProfile = bp.probeBodyProfile(rig);
+      orch.world = new ws.WorldState({ scene, rig, perf, player: null, bodyProfile, legacyRoomGroup: new THREE.Group(), legacyPaperGroup: new THREE.Group(), setWardrobeClip: null });
+      orch.hook = rig.poseHook; rig.poseHook = own; // the world's leg IK and joint limits: only while a plan runs
+      orch.executor = new ex.PlanExecutor({ world: orch.world, skillRegistry: sk.createSkillRegistry(), bodyProfile });
+      orch.cat = cat;
+      return orch;
+    });
+    return orch.loading;
+  }
+  async function runPlan(query, popt = {}) {
+    const o = await orchLoad();
+    const spec = typeof query === 'object' && query ? query : o.cat.getRequestedActionSpec(query);
+    if (!spec) return { name: String(query), done: false, error: 'unknown plan' };
+    if (orch.run) return { name: spec.id, done: false, error: 'busy' };
+    const plan = o.cat.buildRequestedActionPlan(spec, { variant: popt.variant || 'normal', skipLearn: popt.learn !== true });
+    const own = rig.poseHook;
+    if (plan.fixture && plan.fixture !== o.world.fixtureId) { o.world.loadFixture(plan.fixture); rig.resetPhysics?.(); } // she is moved: the hair must not fling
+    rig.poseHook = orch.hook;
+    const h = o.executor.startPlan(plan, { seed: popt.seed ?? ((rng() * 1e6) >>> 0), smoothEntry: true });
+    let report = null;
+    if (h.validation.valid) {
+      orch.run = h;
+      o.world._planRunning = true;
+      perf.orchestrationDriveHook = (P, dt) => {
+        o.executor.stepPreRig(dt, P);
+        o.world.continuity?.applyPreRig(P, dt, { ensureMicroLife: true, simTime: o.world.simTime });
+        o.world.joints.applyPreRig(P, o.world);
+      };
+      emit('plan', { code: spec.code, id: spec.id, zh: spec.zh, on: true });
+    }
+    try { report = await h.result; } finally {
+      perf.orchestrationDriveHook = null; o.world._planRunning = false; orch.run = null;
+      if (o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream'); rig.resetPhysics?.(); }
+      if (rig.poseHook === orch.hook) rig.poseHook = own;
+      if (h.validation.valid) emit('plan', { code: spec.code, id: spec.id, zh: spec.zh, on: false, status: report?.status });
+    }
+    return { name: spec.id, code: spec.code, done: report?.status === 'succeeded', status: report?.status, reason: report?.reason || null, error: h.validation.valid ? undefined : h.validation.errors[0] };
+  }
+  function orchPostRig(dt) {
+    if (!orch.run) return;
+    orch.world.postRigStep(dt);
+    orch.executor.stepPostRig(dt);
+  }
+
   const api = {
     host, renderer, scene, camera, rig, performer: perf, config: cfg, ink,
+    // run a catalogued Motions action by code or id (M71, b01_..., a spec object); resolves when the plan settles
+    runPlan,
+    cancelPlan: () => (orch.run ? orch.executor.cancel(orch.run.id) : false),
+    planRunning: () => !!orch.run,
+    // is there a catalogued plan for this code or id? (false until the catalog has loaded, a moment after start)
+    hasPlan: (q) => !!(q && orch.catalog?.getRequestedActionSpec(q)),
+    get _orch() { return orch; },
     warm: () => warmFx(), get _warm() { return warmSt.done ? { ms: warmSt.ms } : null; },
     get lighting() { return lighting; },
     get _rig() { return rig; }, get _L() { return L; }, get _perf() { return perf; }, _amb() { return amb; }, get _bo() { return bo; }, get _cam() { return camera; }, get _nb() { return nbk; }, _manual(on = true) { loop.manual = !!on; }, get _teye() { return teye; }, _pkaBusy() { return { shot: camState.shot, special: perf.special && (perf.special.type || 1), frozen: !!rig.frozen, absent: absent.on, bo: bo.on, apr: apr.on, pnd: pnd.on, scare: scare.on, stare: !!lstate.stare, corr: Object.keys(corr.act), bodyFrozen: !!perf.bodyFrozen, pka: pka.on }; }, _pe() { const g = peGeom(curProj, ['left', 'right']); const W = Math.hypot(g[0].O[0] - g[0].I[0], g[0].O[1] - g[0].I[1]); const im = peIrisImg(W * 0.21); return { g, W, im: im && [im.width, im.height], plates: !!teye.plates }; }, _tick(dt = 1 / 30) { step(dt); render(); }, // dev only

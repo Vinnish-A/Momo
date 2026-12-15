@@ -4,7 +4,7 @@
 // hand turning the page flap; crossing out is her pen scratching along the line. Everything here is drawn in the
 // notebook's own frame: x her left -> right, y the far edge (top of the page) -> her side.
 import * as THREE from 'three';
-import { makeRng } from './rig.js';
+import { makeRng } from '/motions/stage/rig.js';
 
 const FILLER = [
   '17. 解：求 I = ∫₀¹ x ln(1+x²) / (1+x²)² dx', '令 u = 1+x²，则 du = 2x dx', '当 x=0 时 u=1；x=1 时 u=2', 'I = ½ ∫₁² (ln u) / u² du = ½ [−(ln u)/u |₁² + ∫₁² u⁻² du]',

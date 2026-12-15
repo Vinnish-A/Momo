@@ -7,10 +7,11 @@
 //    窗口里只认付了积分的点播（/80、/200 描述，见 world/command.js；积分菜单兑换；剧情自己安排的），
 //    公屏随口说「跳个舞」不算（2026-12-14 定）；窗口外玩家点动作不归这里管（她当没看见）；
 //    撕破脸以后（twisted 模式）点什么都换成扭曲变体。
-// 3. 舞台上没有的动作是「空位」（data/action-slots.json）：照样走完整的开始 → 执行 → 结束，按计划时长占住执行状态，
-//    画面上她不做新动作。动作由做动作的模型来填，填好片段名对上就行，剧情和后端不用改。
+// 3. 先找舞台片段；没有片段但 Motions 目录里有这个编号（M01–M109 等），就由 Motions 执行器真做（stage.runPlan）。
+//    两边都没有的才是「空位」（data/action-slots.json）：照样走完整的开始 → 执行 → 结束，按计划时长占住执行状态，
+//    画面上她不做新动作。Motions 里做好、进了目录，这里就直接能用，剧情和后端不用改。
 //
-// 事件（WW.bus）：action:start / action:end {id, zh, clip, slot, hands, source, window, ms?, done?, interrupted?}
+// 事件（WW.bus）：action:start / action:end {id, zh, clip, plan, slot, hands, source, window, ms?, done?, interrupted?}
 //                 action:window {id, open, allow, mode}
 (function (root) {
   'use strict';
@@ -49,6 +50,10 @@
     if (!clip || !S) return false;
     try { return typeof S.has === 'function' ? !!S.has(clip) : false; } catch (e) { return false; }
   }
+  function stagePlan(q) {
+    const S = stage();
+    try { return !!(S && typeof S.hasPlan === 'function' && S.hasPlan(q)); } catch (e) { return false; }
+  }
   function stageHands(clip) {
     const S = stage();
     try {
@@ -66,6 +71,8 @@
     const candidates = [req.clip, fromTable && fromTable.clip, req.clip_name, req.clipName, id].filter(Boolean);
     const clip = candidates.find((c) => stageHas(c)) || null;
     const code = String(req.code || '').toUpperCase();
+    // no clip: a catalogued Motions plan (M01–M109 ...) runs it for real; only what neither has is a slot
+    const plan = clip ? null : [code, id].find((q) => q && stagePlan(q)) || null;
     const planSec = Number(req.sec)
       || Number(fromTable && fromTable.sec)
       || Number((table.requested_sec || {})[code])
@@ -78,7 +85,8 @@
       code: code || null,
       zh: req.zh || req.title || (fromTable && fromTable.zh) || id,
       clip,
-      slot: !clip,
+      plan,
+      slot: !clip && !plan,
       sec: planSec,
       hands,
       kind,
@@ -125,7 +133,12 @@
     }
     let res = null;
     try {
-      if (!rec.slot) {
+      if (rec.plan) {
+        const S = stage();
+        rec.interrupt = () => { rec.interrupted = true; S?.cancelPlan?.(); };
+        res = await (S?.runPlan?.(rec.plan, Object.assign({}, opt.plan || {}))
+          || Promise.resolve({ done: false, error: 'no stage' }));
+      } else if (!rec.slot) {
         const S = stage();
         res = await (S?.play?.(rec.clip, Object.assign({ now: true, force: true }, opt.play || {}, rec.args || {}))
           || Promise.resolve({ done: false, error: 'no stage' }));
@@ -148,7 +161,7 @@
   }
 
   function publicView(r) {
-    return { id: r.id, code: r.code, zh: r.zh, clip: r.clip, slot: r.slot, sec: r.sec, hands: r.hands, kind: r.kind, source: r.source, window: r.window, startedAt: r.startedAt };
+    return { id: r.id, code: r.code, zh: r.zh, clip: r.clip, plan: r.plan, slot: r.slot, sec: r.sec, hands: r.hands, kind: r.kind, source: r.source, window: r.window, startedAt: r.startedAt };
   }
 
   // 现在没在做动作就立刻好；在做就等它做完（不设上限——这正是「没做完不算结束」）

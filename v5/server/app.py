@@ -705,6 +705,8 @@ for name in MOTION_IMAGE_DIRS:
     app.mount(f'/img/{name}', StaticFiles(directory=MOTION_IMAGES / name), name=f'motions-{name}')
 if (MOTION_VIDEOS / 'phone').is_dir():
     app.mount('/video/phone', StaticFiles(directory=MOTION_VIDEOS / 'phone'), name='motions-video-phone')
+# the stage code (rig, performer, Motions action suites) is loaded straight from the Motions checkout
+app.mount('/motions', StaticFiles(directory=MOTIONS / 'site'), name='motions-site')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':
