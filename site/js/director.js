@@ -392,6 +392,19 @@
   }
   D.presentInsert = async ({s}) => {
     const name=s.active[1];
+    if(name==='panic_exit') return xiaomanLeave();
+    if(name==='premature') {
+      st.prematureSignalMisfired=true;
+      await fingersBeat();
+      if(s.interruption) mustSay(s.interruption.speaker,s.interruption.text);
+      return;
+    }
+    if(name==='walkout'||name==='realize'){
+      if(s.interruption) ui().dm.show('27',s.interruption.text,{reply:true});
+      if(name==='walkout') ui().dm.setStatus('27','offline');
+      await sleep(2300);
+      return;
+    }
     if (name==='dark_room') return new Promise(resolve=>bus().once('qbox:unlocked',resolve));
     if (name==='safety_pause') bus().emit('safety');
     else if (name==='cut27') ui().dm.setStatus('27','blocked');
@@ -573,12 +586,9 @@
         D.herAway=false;
         WW.horror.returned();
         return;
-      case 'replays':underDeskBeat();button('看完回放了','done');break;
-      case 'question':button('先去找他们聊聊','done');break;
-      case 'negotiate':button('回到直播间','done');break;
-      case 'walkout':await n27Leave();return;
-      case 'panic_exit':await xiaomanLeave();return;
-      case 'premature':st.prematureSignalMisfired=true;await fingersBeat();break;
+      case 'negotiate':
+        if(!st.said.openRoom){st.said.openRoom=true;underDeskBeat();}
+        break;
     }
     await scriptLines(ctx);
   };

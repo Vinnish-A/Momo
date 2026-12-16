@@ -63,6 +63,8 @@ class Game:
         self.chat = []
         self.dms = defaultdict(list)
         self.questions = []
+        self.followed = set()
+        self.last_insert=None
         self.history = []
         self.notes = []
         self.intents = Counter()
@@ -223,7 +225,7 @@ class Game:
             self.notes.append(f"冒犯累计 {self.info['offence']} 次")
         clips = s.get("replay_durations", {})
         if s["act"] in ("II", "III", "IV") and (
-            (name in ("archive", "replays") and new_beat)
+            (name in ("archive", "negotiate") and new_beat)
             or clips != getattr(self, "clips", [])
         ):
             self.notes.append(
@@ -231,6 +233,17 @@ class Game:
                 + ("、".join(f"第{k}天（{v}）" for k, v in clips.items()) or "暂无")
             )
         self.clips = clips
+        if s.get("interruption") and self.last_insert != s["ticket"]:
+            item=s["interruption"]
+            self.message(item["channel"],item["speaker"],item["text"])
+            self.last_insert=s["ticket"]
+        for item in s.get("followups", []):
+            marker = (item["at"],item["channel"],item["text"])
+            if marker not in self.followed:
+                self.followed.add(marker)
+                if item.get("question"):
+                    self.questions.append(dict(q=item["question"], a=item["text"]))
+                self.message(item["channel"],item["speaker"],item["text"])
         if new_beat:
             if s.get("scene_note"):
                 self.notes.append("画面　" + s["scene_note"])
@@ -410,7 +423,7 @@ class Game:
         elif cmd == "等待":
             self.wait(int(arg))
             limit = self.s["timeout"]
-            if limit and not self.s["away"] and self.elapsed() - self.since >= limit:
+            if limit and not self.s["away"] and (int(arg)>=self.s["remaining"] if node=="negotiate" else self.elapsed() - self.since >= limit):
                 self.post(self.path + "/timeout")
                 self.notes.append("等到了本拍的时限")
         elif cmd == "等到超时":
@@ -419,7 +432,7 @@ class Game:
             self.wait(
                 max(
                     0,
-                    self.s["timeout"]
+                    math.ceil(self.s["remaining"]) if node=="negotiate" else self.s["timeout"]
                     - self.info.get("clock", int(self.elapsed() - self.since)),
                 )
             )
@@ -554,9 +567,7 @@ class Game:
                 raise ValueError("当前不能这样操作，请看上一步的可用操作")
             if key == "done" and arg != "确认":
                 self.write(
-                    "这一步会结束当前拍。还想提问、转发或商量暗号，就先继续操作。确定结束请输入“下一段 确认”。"
-                    if node != "negotiate"
-                    else "这一步会结束私聊，进入第五幕。约好的暗号要等重连后拿到笔再发。确定进入第五幕请输入“下一段 确认”。"
+                    "这一步会结束私聊，进入第五幕。约好的暗号要等重连后拿到笔再发。确定进入第五幕请输入“下一段 确认”。"
                 )
                 return
             if key == "cross":

@@ -61,7 +61,7 @@ def walk(api):
     def say(text, channel="public", **extra):
         out = post("v6-step", text=text, channel=channel, **extra)
         assert out["ok"] and (
-            out["reply"] or out["decision"] in ("signal", "accept")
+            out["reply"] or out["decision"] in ("signal", "accept", "paid_action")
         ), out
         print(
             channel,
@@ -101,11 +101,8 @@ def walk(api):
     say("sip", "perk", paid=True)
     settle("empty")
     choose("close_popup")
-    settle("replays")
+    settle("negotiate")
     assert post("qbox/reopen", result="win", game_id="dark")["ok"]
-    choose("done")
-    settle("question")
-    choose("done")
     qa = []
     for q in ["那支旧笔原来是谁的？", "我拿到笔能进去吗？"]:
         answer = say(q, "qbox")["reply"][0]
@@ -119,7 +116,9 @@ def walk(api):
         "SOLID",
         "SHAKY",
     )
-    choose("done")
+    assert "done" not in stage()["choices"]
+    time.sleep(stage()["remaining"]+0.1)
+    post(story+"/timeout")
     settle("camera")
     choose("deny")
     settle("stay1")

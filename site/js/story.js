@@ -53,7 +53,31 @@
     sync(current);
     if(current.departures?.length) WW.climax.depart(current.departures).catch(error);
   }
+  let finishFourth;
+  const delivered = new Set();
   function sync(s) {
+    if(s.node==='negotiate' && !s.away && !s.active && s.choices.includes('done')){
+      finishFourth ||= control('进入第五幕',()=>queue(async()=>{
+        const next=await api.story('/choose/done',{ticket:current.ticket});
+        render(next);
+      }));
+    }else{
+      finishFourth?.remove();
+      finishFourth=null;
+    }
+    for(const item of s.followups||[]){
+      const key=JSON.stringify([item.at,item.channel,item.text]);
+      if(delivered.has(key)) continue;
+      delivered.add(key);
+      if(item.channel.startsWith('dm:')) WW.ui.dm.show(item.speaker,item.text,{reply:true});
+      else if(item.channel==='qbox'){
+        if(item.question){
+          WW.director.st.qbox.history.push({q:item.question,a:item.text,at:Date.now()});
+          WW.ui.qbox.refreshHistory();
+          WW.ui.qbox.setUnread(true);
+        }else WW.ui.chat.notice(item.text);
+      }
+    }
     const st = WW.director.st;
     st.comforted27 = s.comforted27;
     st.agreedActors = s.bound;

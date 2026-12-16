@@ -87,12 +87,12 @@ def test_displays_and_confirm(address):
         (HERE / "routes/B.txt")
         .read_text()
         .replace("暂停回放", "回放 868\n暂停回放")
-        .replace("下一段 确认", "下一段\n下一段 确认")
+        
     )
     text = run(address, stdin=steps)
     assert "操作未完成" not in text
     assert "输入框正在替你写「别走」" in text
-    assert "确定进入第五幕" in text and "匿名提问" in text
+    assert "匿名提问" in text and "等到超时" in text
     assert "明天开始不来了（小声）" in text
     assert "这页卷子写半天了还没翻页" in text
     assert "结局在线列表" in text
@@ -123,3 +123,8 @@ def test_evidence_breaks(address):
     assert "新游客当众挑衅" in text
     assert "这里可以停下来取证" in text
     assert "新游客重新上线" not in text
+
+def test_confirm_after_four_pacts(address):
+    steps=(HERE/"routes/all_firm.txt").read_text().replace("下一段 确认","下一段\n下一段 确认")
+    text=run(address,"--seed","7821",stdin=steps)
+    assert "确定进入第五幕" in text and "葫芦娃" in text

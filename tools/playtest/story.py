@@ -40,11 +40,9 @@ for number, items in [
     ),
     (3, "focus 专注力测试开始了"),
     (1, "empty 椅子空了，写字声没停 back 她又坐回来了"),
-    (2, "replays 翻找回放，核对以前的事 walkout 27自己关了网页 realize 27终于有了回应"),
-    (3, "question 向提问箱取证，也可以试探她"),
     (
-        4,
-        "negotiate 私下说服常驻，约好暗号 panic_exit 小满受惊关页 premature 有人听到暗号，提前断网了",
+        2,
+        "negotiate 翻回放、提问、私聊、约暗号 walkout 27自己关了网页 realize 27终于有了回应 panic_exit 小满受惊关页 premature 有人听到暗号，提前断网了",
     ),
     (
         1,
