@@ -60,13 +60,16 @@ def act(p, line):
         if cmd == "私聊":
             click("[data-ctab=dm]")
             who, _, arg = arg.partition(" ")
-            p.locator(".dm-contact").filter(has_text=who).first.click()
+            contact = p.locator(".dm-contact").filter(has_text=who).first
+            if not contact.is_visible():
+                click(".dm-more")
+            contact.click()
         else:
             click("[data-ctab=public]")
             if cmd == "点播":
                 arg = "/80" if arg in ("喝水", "喝口热可可") else "/200 " + arg
         if arg:
-            field = p.locator(".ci-box input")
+            field = p.locator(".ci-field textarea")
             field.fill(arg)
             field.press("Enter")
     elif cmd in ("榜单", "亲密度榜"):

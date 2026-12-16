@@ -225,7 +225,13 @@
   const dmContactsBar = el('div', { class: 'dm-contacts', role: 'tablist', 'aria-label': '私聊联系人' });
   const dmThreadHead = el('div', { class: 'dm-thread-head' });
   const dmFeed = el('div', { class: 'dm-msgs dm-list dm-feed', role: 'log', 'aria-live': 'polite' });
-  dmPanel.append(dmContactsBar, dmThreadHead, dmFeed);
+  const moreContacts = el('button', { type: 'button', class: 'dm-more', text: '更多', 'aria-expanded': 'false' });
+  moreContacts.addEventListener('click', () => {
+    const open = dmContactsBar.classList.toggle('is-expanded');
+    moreContacts.textContent = open ? '收起' : '更多';
+    moreContacts.setAttribute('aria-expanded', String(open));
+  });
+  dmPanel.append(el('div', { class: 'dm-directory' }, dmContactsBar, moreContacts), dmThreadHead, dmFeed);
 
   // 亲密度榜（#intimacy-panel：1–9 名，4 个 24h 在线已故账号 + 常驻，1F 密码来源 & Act 5 错落熄灯）
   const intPanel = el('div', { id: 'intimacy-panel', class: 'intimacy-panel', hidden: true });
@@ -240,7 +246,7 @@
   intPanel.append(intHead, intList, intFoot);
 
   // 底部输入框：原生 input + 行内灰字补全（点灰字或按 Tab 收下，不显示按键提示）
-  const input = el('input', { type: 'text', placeholder: t('inputPh'), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': t('inputPh') });
+  const input = el('textarea', { rows: 1, placeholder: t('inputPh'), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': t('inputPh') });
   const ghostTypedEl = el('span', { class: 'cg-typed' });
   const ghostRestEl = el('span', { class: 'cg-rest' });
   const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
@@ -592,7 +598,12 @@
 
   function paintDmContacts() {
     dmContactsBar.innerHTML = '';
-    for (const name of dmState.order) {
+    const names = [...dmState.order];
+    moreContacts.hidden = names.length <= 4;
+    if (!moreContacts.hidden && names.indexOf(dmState.current) >= 3) {
+      names.splice(2, 0, ...names.splice(names.indexOf(dmState.current), 1));
+    }
+    for (const name of names) {
       const th = ensureThread(name);
       const sm = statusMeta(th.status);
       const on = dmState.current === name;
@@ -608,7 +619,10 @@
         el('i', { class: 'dmc-st ' + sm.cls })),
       el('span', { class: 'dmc-name', text: name }),
       el('i', { class: 'dmc-dot', hidden: !(th.unread > 0) }));
-      b.addEventListener('click', () => selectDmThread(name));
+      b.addEventListener('click', () => {
+        if (dmContactsBar.classList.contains('is-expanded')) moreContacts.click();
+        selectDmThread(name);
+      });
       dmContactsBar.append(b);
     }
   }
@@ -640,7 +654,7 @@
       });
       bubble.append(att);
     }
-    if (mine) bubble.append(el('small', { class: 'dmm-read' + (m.read ? ' is-read' : ''), text: m.failed ? '没收到回执' : m.read ? '已读' : '未读' }));
+    if (mine) meta.append(el('small', { class: 'dmm-read' + (m.read ? ' is-read' : ''), text: m.failed ? '没收到回执' : m.read ? '已读' : '未读' }));
     if (mine) row.append(bubble, av);
     else row.append(av, bubble);
     return row;
@@ -1699,6 +1713,7 @@
   function updCount() {
     const n = len(input.value);
     cc.textContent = n + '/' + limit();
+    cc.hidden = n < limit() * .9;
     cc.classList.toggle('is-full', n >= limit());
     ciBox.classList.toggle('has-text', n > 0);
     sendBtn.disabled = input.disabled || (!input.value.trim() && !offered);
@@ -1839,6 +1854,7 @@
   });
   input.addEventListener('focus', () => { syncGhostMirror(); emit('chat:focus', { restored: restoring }); restoring = false; });
   input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.shiftKey) return;
     if (cmdQ && !e.isComposing && !composing && e.keyCode !== 229) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = cmdQ.items.length; cmdQ.sel = (cmdQ.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; cmdRender(); return; }
       if (e.key === 'Tab') { e.preventDefault(); cmdChoose(); return; }

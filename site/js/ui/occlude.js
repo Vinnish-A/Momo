@@ -218,13 +218,15 @@
     const g = cvs.getContext('2d');
     g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const pos = inp.selectionStart != null ? inp.selectionStart : inp.value.length;
-    const w = g.measureText(inp.value.slice(0, pos)).width;
+    const lines = inp.value.slice(0, pos).split('\n');
+    const w = g.measureText(lines.at(-1)).width;
+    const row = lines.reduce((n, line) => n + Math.floor(g.measureText(line).width / inp.clientWidth), lines.length - 1);
     const x = Math.round(clamp(r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth) + w - inp.scrollLeft, r.left, r.right));
-    return { x, y: Math.round(r.top + r.height / 2) };
+    return { x, y: Math.round(clamp(r.top + (row + .5) * parseFloat(cs.lineHeight) - inp.scrollTop, r.top, r.bottom)) };
   }
   function typing(e) {
     const inp = e.target;
-    if (!inp || inp.tagName !== 'INPUT' || !inp.closest('#chat')) return;
+    if (!inp || !inp.matches('input, textarea') || !inp.closest('#chat')) return;
     const go = () => {
       typLast = performance.now();
       const c = caretAt(inp), k = c.x + ',' + c.y;
@@ -237,5 +239,5 @@
     if (wait <= 0) go(); else typT = setTimeout(go, wait);
   }
   for (const ev of ['input', 'keyup', 'click', 'focusin']) doc.addEventListener(ev, typing, true);
-  doc.addEventListener('focusout', (e) => { if (typOn && e.target && e.target.tagName === 'INPUT' && e.target.closest('#chat')) { clearTimeout(typT); typOn = false; typKey = ''; emit('ui:typingAt', { on: false }); } }, true);
+  doc.addEventListener('focusout', (e) => { if (typOn && e.target && e.target.matches('input, textarea') && e.target.closest('#chat')) { clearTimeout(typT); typOn = false; typKey = ''; emit('ui:typingAt', { on: false }); } }, true);
 })(window);
