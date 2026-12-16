@@ -125,18 +125,11 @@
   }
   const estMs = (text) => 600 + hanCount(text) * 230;
   async function sayLive(text,valid) {
-    const parts=text.match(/[^。！？!?]+[。！？!?]*/gu) || [text];
-    const synth=line=>WW.api.tts(line,'','soft').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
-    let next=synth(parts[0]);
-    for(let i=0;i<parts.length;i++){
-      const line=parts[i];
-      ui().live.caption(line,16000);
-      const url=await next;
-      if(!valid())return;
-      if(i+1<parts.length)next=synth(parts[i+1]);
-      if(url)await sayUrl(url,line,estMs(line));
-      else await sleep(estMs(line));
-    }
+    ui().live.caption(text,16000);
+    const url=await WW.api.tts(text,'','soft').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
+    if(!valid()) return;
+    if(url) await sayUrl(url,text,estMs(text));
+    else await sleep(estMs(text));
     ui().live.caption(null);
   }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -359,9 +352,6 @@
     box.style.zIndex = '2147483647';
     doc.body.appendChild(box);
     const stop = WW.horror.pound();
-    // 砸门声炸开以后，最后贴着耳朵一句（踢出页盖住了画面，字幕看不到）
-    _st(() => { if (box.isConnected) say('TM34', { close: true }); }, Math.round(1600 * DEVK));
-
     cleanup(()=>{stop();box.remove();restorePage();});
     box.querySelector('#momo-reconnect-btn').onclick=()=>choose('back');
   }
@@ -918,7 +908,7 @@
         return;
       case 'kick':return kickScare(ctx);
       case 'reconnect':case 'half_grace':return reconnect(ctx);
-      case 'recognized':return say('TM34',{close:true});
+      case 'recognized':return;
       case 'spill':return spillPen(D);
       case 'pen':case 'called':case 'lit':case 'ready':
         doc.body.classList.add('pen-replays');

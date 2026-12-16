@@ -42,7 +42,7 @@ def trial(page, at, base, index, case, channel, wait):
     game.step("查看")
     if at == "welcome":
         game.step("等待 8")
-    if not page.locator(".ci-box input").is_visible():
+    if not page.locator(".ci-field textarea").is_visible():
         raise RuntimeError(f"{at} 当前没有可用的聊天框")
     for item in steps:
         if game.ending:
@@ -51,7 +51,7 @@ def trial(page, at, base, index, case, channel, wait):
             game.step(f"等待 {item}")
             continue
         if page.locator("html.is-tablemate-clear").count():
-            page.locator(".ci-box input").focus()
+            page.locator(".ci-field textarea").focus()
             game.step("输入 " + item)
             game.step("按键 Enter")
         else:

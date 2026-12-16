@@ -387,8 +387,8 @@
   async function scriptLines(ctx) {
     for (const line of ctx.s.lines || []) {
       if (!ctx.valid()) return;
-      if (ctx.s.node==='negotiate') {
-        const key='guide:'+line.speaker;
+      if (ctx.s.node==='negotiate' || ctx.s.node==='welcome') {
+        const key=ctx.s.node+':'+line.speaker;
         if(st.said[key]) continue;
         st.said[key]=true;
       }

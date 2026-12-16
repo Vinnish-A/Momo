@@ -251,7 +251,8 @@
   const ghostRestEl = el('span', { class: 'cg-rest' });
   const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
   const ciField = el('div', { class: 'ci-field' }, input, ghostMirror);
-  const cc = el('span', { class: 'cc tnum', text: '0/40' });
+  const messageLimit = 2000;
+  const cc = el('span', { class: 'cc tnum', text: '0/' + messageLimit });
   const sendBtn = el('button', { class: 'ci-send', type: 'button', disabled: true, 'aria-label': t('send'), title: t('send'), html: icon('send') });
   const ciBox = el('div', { class: 'ci-box' }, ciField, cc, sendBtn);
 
@@ -460,7 +461,7 @@
     if (!cand || input.disabled) return false;
     if (val !== '' && !(cand.startsWith(val) && cand.length > val.length)) return false;
     withdraw();
-    input.value = [...cand].slice(0, limit()).join('');
+    input.value = cand;
     updCount();
     syncGhostMirror();
     try {
@@ -1195,7 +1196,7 @@
     const v = input.value, a = input.selectionStart != null && doc.activeElement === input ? input.selectionStart : v.length, b = input.selectionEnd != null && doc.activeElement === input ? input.selectionEnd : v.length;
     const pre = v.slice(0, a), post = v.slice(b);
     const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + name + ' ';
-    if (len(pre + ins + post) > limit()) return false;
+    if (len(pre + ins + post) > messageLimit) return false;
     input.value = pre + ins + post;
     updCount(); syncGhostMirror();
     try { input.focus({ preventScroll: true }); const c = (pre + ins).length; input.setSelectionRange(c, c); } catch (err) { /* ignore */ }
@@ -1707,18 +1708,16 @@
   };
 
   // ================================================================ 输入框交互
-  const limit = () => activeTab === 'dm' ? 2000 : 40;
   let composing = false, restoring = false;
   const len = (s) => [...s].length;
   function updCount() {
     const n = len(input.value);
-    cc.textContent = n + '/' + limit();
-    cc.hidden = n < limit() * .9;
-    cc.classList.toggle('is-full', n >= limit());
+    cc.textContent = n + '/' + messageLimit;
+    cc.hidden = n < messageLimit * .9;
+    cc.classList.toggle('is-full', n >= messageLimit);
     ciBox.classList.toggle('has-text', n > 0);
     sendBtn.disabled = input.disabled || (!input.value.trim() && !offered);
   }
-  function clamp() { if (activeTab !== 'dm' && len(input.value) > limit()) input.value = [...input.value].slice(0, limit()).join(''); }
 
   function atCandidates() {
     const host = t('host'), out = [host], me = self.name;
@@ -1771,7 +1770,7 @@
     const v = input.value, pre = v.slice(0, atQ.start), post = v.slice(atQ.end).replace(/^\s+/, '');
     const ins = '@' + u + ' ';
     atClose();
-    if (len(pre + ins + post) > limit()) return;
+    if (len(pre + ins + post) > messageLimit) return;
     input.value = pre + ins + post;
     updCount(); syncGhostMirror();
     const c = (pre + ins).length;
@@ -1846,9 +1845,9 @@
   input.addEventListener('blur', () => setTimeout(() => { if (doc.activeElement !== input) cmdClose(); }, 120));
 
   input.addEventListener('compositionstart', () => { composing = true; });
-  input.addEventListener('compositionend', () => { composing = false; clamp(); updCount(); syncGhostMirror(); emit('chat:input', { value: input.value }); atUpdate(); });
+  input.addEventListener('compositionend', () => { composing = false; updCount(); syncGhostMirror(); emit('chat:input', { value: input.value }); atUpdate(); });
   input.addEventListener('input', (e) => {
-    if (!composing) { clamp(); atUpdate(); cmdUpdate(); }
+    if (!composing) { atUpdate(); cmdUpdate(); }
     updCount(); syncGhostMirror();
     if (!composing && !(e && e.isComposing)) emit('chat:input', { value: input.value });
   });
@@ -1913,7 +1912,7 @@
     const signal=offered && !input.value && activeTab==='public' && !composing && signalWords().includes(offered);
     const text = signal ? offered : input.value.trim();
     if (!text || input.disabled) return;
-    if (len(text)>limit()) { ui.toast('最多能发'+limit()+'个字，请删短一些'); return; }
+    if (len(text)>messageLimit) { ui.toast('最多能发'+messageLimit+'个字，请删短一些'); return; }
     const target = activeTab === 'dm' ? 'dm:' + dmState.current : activeTab;
     if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return; }
     if (lastSend?.target === target && lastSend.text === text && performance.now() - lastSend.at < 1200) {
@@ -1994,7 +1993,7 @@
         input.setAttribute('aria-label', publicPhSaved);
       }
     }
-    if (value != null) { input.value = String(value); clamp(); updCount(); }
+    if (value != null) { input.value = String(value); updCount(); }
     syncGhostMirror();
     updCount();
   };
@@ -2030,7 +2029,7 @@
     if (input.disabled) return;
     const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
     const next = input.value.slice(0, a) + s + input.value.slice(b);
-    if (len(next) > limit()) return;
+    if (len(next) > messageLimit) return;
     input.value = next;
     const p = a + s.length; input.setSelectionRange(p, p);
     updCount(); syncGhostMirror(); emit('chat:input', { value: input.value });
