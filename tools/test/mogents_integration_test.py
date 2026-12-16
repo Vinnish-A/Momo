@@ -39,6 +39,7 @@ def verify_node_frontend_modules() -> None:
       bus: { emit: () => {} },
       audio: { sfx: (id) => sfxCalls.push(id) },
       inscription: { inscribe: (w) => stageCalls.push('inscribe:' + w) },
+      sidescreen: { show: (k) => stageCalls.push('sidescreen:' + k) },
       stage: {
         lights: (m) => stageCalls.push('lights:' + m),
         coldLight: (on) => stageCalls.push('cold:' + on),
@@ -144,9 +145,7 @@ def verify_integration():
 
     def model(**kwargs):
         user = json.loads(kwargs["user_prompt"])
-        if kwargs["system_prompt"] == dialogue.REVIEW:
-            out = dict(ok=True)
-        elif "candidates" in user:
+        if "candidates" in user:
             out = dict(meme=True, id="kfc", conf=0.95)
         else:
             out = dict(

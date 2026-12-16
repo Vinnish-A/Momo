@@ -30,8 +30,6 @@ def main():
         model.calls = []
 
         def respond(**kwargs):
-            if kwargs["system_prompt"] == dialogue.REVIEW:
-                return LLMResponse('{"ok":true}', CallMetrics(1))
             model.calls.append(kwargs)
             return LLMResponse(
                 '{"line":"' + model.answer + '","react":"nod","memory":"","action":""}',
