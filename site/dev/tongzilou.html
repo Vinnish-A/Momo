@@ -3391,6 +3391,8 @@
     function beginBrightRoom(){
       const tr=state.trueTargetRoom;
       const side=tr.side==='odd' ? -1 : 1;
+      // 定格时只留真门这一层，别的楼层本来就被楼板挡着
+      showFloorsAround();
       omega.begin({door:new THREE.Vector3(tr.x,tr.y+1.1,side*1.55), floorY:tr.y});
       state.modalOpen=true;
       holdInteractLmb=false;
@@ -5944,12 +5946,15 @@
     }
 
     const openThirdFloor = thirdFloor(WW);
-    function renderFrame() {
-      if (omega.active) return omega.render();
-      // 楼板遮挡其他楼层，楼梯转角处还要看得到相邻的走廊。
+    // 楼板遮挡其他楼层，楼梯转角处还要看得到相邻的走廊。
+    function showFloorsAround() {
       for (const [floor, group] of Object.entries(floorGroups)) {
         group.visible = Math.abs(Number(floor)-state.floor) <= (state.zone==='stair' ? 1 : 0);
       }
+    }
+    function renderFrame() {
+      if (omega.active) return omega.render();
+      showFloorsAround();
       renderer.clear();
       renderer.render(scene, camera);
       renderer.clearDepth();
