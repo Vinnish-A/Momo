@@ -1,25 +1,27 @@
-// 只在绘制这一帧时开门，碰撞、听门和选门判定仍用原来的门。
-export function thirdFloor(WW, motions) {
-  let doors, elapsed=0, names;
-  return (state,rooms,dt) => {
-    if(state.floor!==3 || state.zone!=='corridor' || state.endingTriggered)return;
-    if(!doors){
-      names=[...new Set([...(WW.store.get('traces',{}).lost||[]),...state.screamRuntime.harvested])];
-      doors=rooms.filter(r=>r.floor===3 && !r.isTrueTarget && !r.isEasterEggReserved && !r.isDecoyAjar)
-        .sort((a,b)=>Math.abs(b.x-state.px)-Math.abs(a.x-state.px)).slice(0,6);
+import {floor3,id} from '/motions/motions/floor3.js';
+
+// Motions 使用同一扇门的转轴。开门只影响画面，不改变门锁和行走碰撞。
+export function thirdFloor(WW){
+  let sequence, elapsed=0, finished=false;
+  return (state,rooms,dt)=>{
+    if(finished)return;
+    if(state.endingTriggered || (sequence && state.floor!==3)){
+      if(sequence){sequence.dispose();WW.action.endTrack('floor3');}
+      finished=true;
+      return;
+    }
+    if(state.floor!==3 || state.zone!=='corridor')return;
+    const player={x:state.px,z:state.pz};
+    if(!sequence){
+      const sr=state.screamRuntime;
+      const dead=[...(sr.residentsDead||[]),...sr.harvested,...(sr.found||[])];
+      sequence=floor3({
+        rooms:rooms.filter(r=>r.floor===3).map(r=>Object.create(r)),
+        trueDoor:state.trueTargetRoom.code,player,dead,
+        emit:(event,data)=>WW.bus.emit(event,data)
+      });
     }
     elapsed+=dt;
-    doors.forEach((door,i)=>{
-      const t=elapsed-1-2.5*i;
-      if(t<=0)return;
-      const k=Math.min(1,t/3);
-      door.doorPivot.rotation.y=Math.max(door.doorAngle,1.12*k*k*(3-2*k));
-      if(motions.thirdFloorWitness && names[i]){
-        WW.action.frame('door-'+door.code,'thirdFloorWitness',()=>motions.thirdFloorWitness({
-          door,actor:names[i],player:state,dt,elapsed:t,open:k
-        }));
-      }
-    });
-    return ()=>{for(const door of doors)door.doorPivot.rotation.y=door.doorAngle;};
+    WW.action.frame('floor3',id,()=>sequence.update(elapsed,dt,player));
   };
 }

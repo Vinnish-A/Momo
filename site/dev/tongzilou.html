@@ -997,6 +997,8 @@
     }
     async function arrive(){
       view=await requestStory('');
+      state.screamRuntime.residentsDead=Object.entries(view.scene.residents)
+        .filter(([,status])=>status==='dead').map(([name])=>name);
       if(view.node==='shortcut')await settleStory('shortcut');
       if(view.node==='landing')await settleStory('landing');
       if(view.node==='hall')await unlock1FSecurityDoor('restored');
@@ -5593,6 +5595,7 @@
         computeStereoPanTo
       });
 
+      openThirdFloor(state,roomsList,dt);
       updateMonster(dt, nowSec);
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');
       const litCount = updateVoiceLights(dt, nowSec);
@@ -5861,17 +5864,14 @@
         !m.active ? '盲数潜伏' : (m.stunTimer > 0 ? '折身硬直0.5s' : (m.mode === 'chase' ? (m.floor + 'F追 ' + m.speed.toFixed(1)) : (m.floor + 'F巡')));
     }
 
-    const openThirdFloor = thirdFloor(WW,corridorMotions);
-    const doorClock = new THREE.Clock();
+    const openThirdFloor = thirdFloor(WW);
     function renderFrame() {
       // 楼板遮挡其他楼层，楼梯转角处还要看得到相邻的走廊。
       for (const [floor, group] of Object.entries(floorGroups)) {
         group.visible = Math.abs(Number(floor)-state.floor) <= (state.zone==='stair' ? 1 : 0);
       }
       renderer.clear();
-      const restoreDoors = openThirdFloor(state,roomsList,Math.min(.1,doorClock.getDelta()));
       renderer.render(scene, camera);
-      restoreDoors?.();
       if (!evolutionSystem.rt.active) {
         renderer.clearDepth();
         renderer.render(vmScene, vmCamera);

@@ -63,12 +63,13 @@
     return ()=>{cancelAnimationFrame(frame);list.removeEventListener('scroll',scroll);canvas.remove();};
   }
 
-  function prints(){
+  function prints(palms){
     if($('.oil-palm'))return;
-    WW.store.set('oilPalm',true);
+    WW.store.set('oilPalm',palms);
     const host=$('#chat .chat-body');
-    for(const side of [-1,1]){
-      const c=layer(host,'canvas','width:49%;left:'+(side===1?46:3)+'%;top:'+(side===1?28:14)+'%;transform:rotate('+(side*14)+'deg) scaleX('+side+');mix-blend-mode:multiply','oil-palm');
+    for(const [side,[x,y]] of Object.entries(palms)){
+      const sign=side==='L'?1:-1;
+      const c=layer(host,'canvas','width:47%;left:'+(100*Math.max(.24,Math.min(.76,x)))+'%;top:'+(100*Math.max(.29,Math.min(.72,y)))+'%;transform:translate(-50%,-58%) rotate('+(sign*14)+'deg) scaleX('+sign+');mix-blend-mode:multiply','oil-palm');
       c.width=352;c.height=472;
       const g=c.getContext('2d');
       for(const [x,y,w,h,a] of [[66,270,30,68,-.74],[107,129,22,77,-.24],[168,100,23,86,-.05],
@@ -95,13 +96,15 @@
     if(insert==='walkout')lost('27');
     if(insert==='panic_exit')lost('小满');
     if(act!=='V'||['dead','A','B','C','Ω'].includes(node))clearPrints();
-    else if(WW.store.get('oilPalm'))prints();
+    else if(WW.store.get('oilPalm'))prints(WW.store.get('oilPalm'));
   });
   // 位移量从脸中央向外衰减，同一个滤镜跨过画框和右栏。
-  async function press(){
-    WW.ui.chat.setTab('public');
-    const r=$('#player').getBoundingClientRect();
-    const cx=(r.left+.52*r.width)/innerWidth,cy=(r.top+.43*r.height)/innerHeight;
+  function contact({palms}){
+    prints(palms);
+    const r=WW.stage.host.getBoundingClientRect();
+    const {L,R}=palms;
+    const cx=(r.left+(L[0]+R[0])*.5*r.width)/innerWidth;
+    const cy=(r.top+(L[1]+R[1])*.5*r.height)/innerHeight;
     const map=document.createElement('canvas');map.width=map.height=192;
     const g=map.getContext('2d'), im=g.createImageData(192,192);
     for(let n=0;n<192*192;n++){
@@ -116,22 +119,26 @@
     document.body.append(svg);
     const bend=svg.querySelector('feDisplacementMap'), saved=root.style.filter;
     root.style.filter='url(#face-pressure)';
-    const approach=motion('press',10000,async()=>{
-      WW.stage.leanIn(true,{amount:2.15});
-      await wait(8500);
-      WW.stage.leanIn(false);
-    });
     const breath=A.sfx('leak_near_mic_breath',{bus:'fx',loop:true,gain:-5});
     const start=performance.now();
+    let raf;
+    function swell(){
+      const t=(performance.now()-start)/1000;
+      bend.setAttribute('scale',Math.min(155,innerWidth*.2)*smooth(t/2.6));
+      raf=requestAnimationFrame(swell);
+    }
+    swell();
+    return ()=>{cancelAnimationFrame(raf);root.style.filter=saved;svg.remove();breath?.stop();};
+  }
+  async function press(){
+    WW.ui.chat.setTab('public');
+    WW.stage.shot('stream');
+    WW.stage.leanIn(false);
+    let release;
+    const lift=()=>{release?.();release=null;};
     try{
-      while(performance.now()-start<10000){
-        const t=(performance.now()-start)/1000;
-        bend.setAttribute('scale', Math.min(164,innerWidth*.22)*smooth(t/4.8)*smooth((10-t)/2.7));
-        if(t>4.7)prints();
-        await wait(40);
-      }
-      await approach;
-    } finally {root.style.filter=saved;svg.remove();breath?.stop();}
+      await motion('act5_glass_hold',{glass_contact:p=>{release=contact(p);},glass_release:lift});
+    }finally{lift();}
   }
 
   // 单独保留本局实际送出的公屏记录，不能把私聊、模型上下文或自动补全混进来。
@@ -174,32 +181,44 @@
       await wait(duration-(performance.now()-start));
     } finally {sound?.stop();anim.cancel();bleed.cancel();sheet.remove();stain.remove();}
   }
-  // 等 Motions 的片段注册后填入对应 ID。实际片段结束才交还剧情。
-  const clips={chair:null,rise:null,merge:null,press:null,age:null};
-  async function motion(key,ms,preview){
-    if(!clips[key])return preview?preview():wait(ms);
+  async function motion(id,events,signal){
     await WW.action.settled();
-    return WW.action.perform({id:clips[key],args:{ms}});
+    if(signal?.aborted)return;
+    const S=WW.stage;
+    const off=Object.entries(events).map(([key,fn])=>S.performer.on(key,fn));
+    const cancel=()=>S.cancelClip(id);
+    signal?.addEventListener('abort',cancel,{once:true});
+    try{
+      const result=await WW.action.perform({id});
+      if(!result.done && !signal?.aborted)throw Error(result.error||id+' 中断');
+    }finally{
+      off.forEach(stop=>stop());
+      signal?.removeEventListener('abort',cancel);
+    }
   }
   function empty(){
+    const life=new AbortController();
     let retract,pen;
     const turn=setTimeout(()=>{
-      pen=A.sfx('pen_drag',{loop:true,gain:-13,pos:{x:0,y:-.18,z:-1.1}});
-      motion('chair',30000).then(()=>pen?.stop());
+      motion('act4_empty_turn',{chair_scratch(){
+        pen=A.sfx('pen_drag',{loop:true,gain:-13,pos:{x:0,y:-.18,z:-1.1}});
+      }},life.signal).finally(()=>pen?.stop());
     },14000);
-    const drip=setTimeout(()=>{retract=hair();},50000);
+    const spread=setTimeout(()=>{retract=hair();},50000);
     return ()=>{
-      clearTimeout(turn);clearTimeout(drip);
-      retract?.();pen?.stop();
-      if(clips.chair)WW.stage.cancelClip(clips.chair);
+      clearTimeout(turn);clearTimeout(spread);
+      life.abort();retract?.();pen?.stop();
     };
   }
   async function rise(){
-    A.focusPen(null);
-    A.pen(false);
-    const token=WW.fx.hush();
-    try{await motion('rise',10000,()=>WW.stage.hideHer(false,{from:'below',ms:10000}));}
-    finally{WW.fx.unhush(token);}
+    const S=WW.stage,token=WW.fx.hush();
+    S.hideHer(true,{ms:0});
+    try{
+      await motion('act4_underdesk_return',{
+        desk_silent(){A.focusPen(null);A.pen(false);},
+        desk_grip(){S.hideHer(false,{ms:0});}
+      });
+    }finally{WW.fx.unhush(token);}
   }
   function lost(...names){
     const t=WW.traces.data();
@@ -208,19 +227,29 @@
   }
   async function merge(){
     lost('芝士焗饭');
-    const drip=A.sfx('drip',{bus:'fx',loop:true,gain:3});
-    try{await motion('merge',18000);}
-    finally{drip?.stop();}
+    let drip;
+    const stop=()=>{drip?.stop();drip=null;};
+    try{
+      await motion('act3_wet_merge',{
+        drip_start(){drip=A.sfx('drip',{bus:'fx',loop:true,gain:3});},
+        drip_stop:stop
+      });
+    }finally{stop();}
   }
-  let ageing;
-  function age(){
-    return ageing ||= (async()=>{
-      const token=WW.fx.hush();
-      const dust=A.sfx('yq_rustle',{loop:true,bus:'fx',gain:-5});
-      const fade=$('#stage-host').animate([{filter:'none'},{filter:'sepia(.72) saturate(.44) brightness(.21)'}],{duration:14500,fill:'forwards'});
-      try{await motion('age',14500);}
-      finally{dust?.stop();WW.fx.unhush(token);fade.cancel();}
-    })();
+  async function age(){
+    const S=WW.stage;
+    S.shot('stream');
+    S.penHolder.setHeroOffscreen(false);
+    let dust,token;
+    try{
+      await motion('act5_age_1030',{
+        lamp_out({index}){
+          if(index===0)token=WW.fx.hush();
+          else dust=A.sfx('yq_rustle',{loop:true,bus:'fx',gain:-5});
+        },
+        pen_only(){dust?.stop();dust=null;}
+      });
+    }finally{dust?.stop();WW.fx.unhush(token);}
   }
   WW.pressure={hair,press,paper,empty,rise,age,merge,lost};
 
