@@ -2,7 +2,7 @@
 // 界面（积分菜单、礼物按钮、关注按钮）在 ui/sections.js 和 ui/chat.js，它们调这里：
 //   WW.perks.items()                  兑换项 [{key, label, cost, pick?}]（只有名字和价格，效果不写在界面上）
 //   WW.perks.canRedeem() / canGift()   高潮里、下播以后不能兑、不能送
-//   WW.perks.redeem(key, extra)       → {ok, queued, ahead}；她忙（高峰、游戏）就排队，平台显示「排队中」
+//   WW.perks.redeem(key, extra)       → {ok, queued, ahead}；剧情占用动作时暂停兑换
 //   WW.perks.queue()                  排着的 [{key, label}]
 //   WW.perks.gift()                   你送了一杯热可可（横幅、粉丝牌、她按当前阶段回应）
 //   WW.perks.followed({first}) / unfollowed() → 'real' | 'revert'（第三段起第一次取消：两秒后自己又关注上）
@@ -82,8 +82,10 @@
   };
 
   P.canRedeem = () => {
-    const w=WW.action?.window('act3_tapping');
-    return !climax() && !w?.ordering && !w?.used;
+    const w=WW.action?.window('act1_hype') || WW.action?.window('act3_tapping');
+    const s=WW.story?.current;
+    return !climax() && !WW.action?.busy() && !w?.ordering && !w?.used && !WW.games?.running &&
+      !(s?.active && !w) && !D()?.herAway;
   };
   P.canGift = () => !climax();
   P.queue = () => st.queue.filter((q) => !q.internal).map((q) => ({ key: q.key, label: q.label }));
@@ -101,23 +103,19 @@
   P.redeem = function (key, extra = {}) {
     const it = ITEMS.find((x) => x.key === key);
     if (!it || !P.canRedeem()) return { ok: false };
+    ui().chat.system(`${myName()} 兑换了 ${it.label}`, {kind:'redeem'});
     if (inCheeseRescue()) {
-      ui().chat.system(`${myName()} 兑换了 ${it.label}`, { kind: 'redeem' });
-      const preset=key==='sip'||key==='stretch';
-      const result=D().orderTap(preset?'perk':'public',preset?key:it.label);
-      result.catch(e=>console.warn('敲桌点播失败',e.name));
-      return {ok:true,queued:false,result};
+      return {ok:true,queued:false,result:D().orderTap('perk',key)};
     }
-    const fixed = ['sip','stretch','finger_heart'].includes(key);
-    if (fixed && WW.action?.window()?.id === 'act1_hype') {
-      const request = WW.action.request({ id: key }, { source: 'perk' });
-      if (request.result) return { ok: true, queued: false, result: request.result };
+    const id={sip:'sip',song:'read_monitor',stretch:'stretch',finger_heart:'finger_heart',
+      turn:'perk_turn',look:'perk_look'}[key];
+    const order=WW.action.request(id,{source:'perk'});
+    if (key==='song') {
+      const m=A().music;
+      m.play(extra.song,{list:'now'});
+      if (stageN()>=4) m.distort('stutter',{len:.5,n:3});
     }
-    const queued=busy() || st.queue.length>0;
-    st.queue.push({key,label:it.label,cost:it.cost,extra,at:Date.now()});
-    emit('perks:queue', { queue: P.queue() });
-    pump();
-    return { ok: true, queued, ahead: queued ? P.queue().length - 1 : 0 };
+    return {ok:true,queued:false,result:order.result};
   };
   async function pump() {
     if (st.running || !st.queue.length || busy()) return;
@@ -137,114 +135,8 @@
   }
   setInterval(pump, 1000);
 
-  async function fetchV6PerkLine(perkKey) {
-    if (!WW.api || typeof WW.api.v6Step !== 'function') return '';
-    const v6 = await WW.api.v6Step(
-      {
-        act: stageN(),
-        channel: 'perk',
-        paid: true,
-        text: perkKey,
-        player_name: myName(),
-      },
-      { autoApply: true, timeoutMs: 5500 },
-    ).catch(() => null);
-    return (v6 && v6.ok && Array.isArray(v6.reply) && v6.reply[0]) ? String(v6.reply[0]) : '';
-  }
+  const REACT = {};
 
-  // ---------------------------------------------------------------- 兑换的回应（前期日常；中后期经 V6 实时扭曲，第三幕喝水可救下芝士）
-  async function fixedAction(id) {
-    while (WW.action.busy()) await WW.action.settled();
-    return WW.action.perform(id, {source:'perk'});
-  }
-  const REACT = {
-    async finger_heart() { await fixedAction('finger_heart'); },
-    async sip() {
-      const n = stageN();
-      const lineP = fetchV6PerkLine('sip');
-      if (n >= 3) {
-        gaze('camera', { hold: 7500, blink: false, snap: false });
-        await sleep(400);
-        await fixedAction('sip');
-        await say(await lineP || '杯子早凉了');
-        await sleep(900);
-        gaze('desk');
-        return;
-      }
-      await fixedAction('sip');
-      const liveLine = await lineP;
-      await sleep(rand(600, 1100));
-      await say(liveLine || pick(['可可有点温', '喝完继续写']));
-    },
-    async song(job) {
-      const m = A() && A().music; if (!m) return;
-      const idx = job.extra && job.extra.song != null ? +job.extra.song : 0;
-      const n = stageN();
-      const prev = (m.current && m.current().rate) || 1;
-      gaze('monitor', { hold: 2600 });
-      await sleep(rand(1200, 2000));
-      m.play(idx, { list: 'now' });
-      if (n >= 3) {
-        // 放出来是降调的，中间卡一下
-        m.rate(Math.min(prev, 0.93));
-        const back = () => { try { m.rate(prev); } catch (e) { /* ignore */ } };
-        const off = on('music:track', (i) => { if (!i || i.idx !== idx) { back(); off && off(); } });
-        setTimeout(() => { try { m.distort('stutter', { len: 0.5, n: 3 }); } catch (e) { /* ignore */ } }, rand(9000, 15000));
-        setTimeout(() => { back(); off && off(); }, 240000);
-      }
-      await sleep(rand(1400, 2400));
-      const title = job.extra && job.extra.title;
-      if (title) await say(title);
-    },
-    async stretch() {
-      const n = stageN();
-      const lineP = fetchV6PerkLine('stretch');
-      if (n >= 3) {
-        const p = fixedAction('stretch');
-        await sleep(2000);
-        const s = S();
-        if (s && s.freezeBody) {
-          await Promise.race([s.freezeBody(rand(3200, 4200)), sleep(5000)]);
-          try { A() && A().sfx && A().sfx('creak_real', { gain: -4 }); } catch (e) { /* ignore */ }
-        }
-        await p;
-        const liveLine = await lineP;
-        if (liveLine) await say(liveLine);
-        return;
-      }
-      await fixedAction('stretch');
-      const liveLine = await lineP;
-      await sleep(rand(600, 1100));
-      await say(liveLine || pick(['坐久了肩膀有点酸', '继续继续']));
-    },
-    async turn(job) {
-      const n = stageN();
-      if (n >= 4) {
-        // 第四段起：她慢慢斜着越过镜头往你身后看，一言不发
-        await fixedAction('perk_look_past');
-        return;
-      }
-      if (n === 3) {
-        // 第三段：她直接拒绝兑换，平台把积分退回来
-        await sleep(rand(1500, 2400));
-        await say('不要');
-        await sleep(900);
-        if (job && job.cost && ui().points) ui().points.add(job.cost, { silent: true });
-        if (ui().chat && ui().chat.system) ui().chat.system('寞寞 拒绝了这次兑换 积分已退回', { kind: 'redeem' });
-        return;
-      }
-      // 第一二段：真转头看身后的窗帘，空的，耸耸肩
-      const lineP = fetchV6PerkLine('turn', false);
-      await fixedAction('perk_turn');
-      const liveLine = await lineP;
-      await say(liveLine || pick(['什么都没有', '没人呀', '后面就是墙']));
-    },
-    async look() {
-      await fixedAction(stageN()>=3?'perk_cold_look':'perk_look');
-    },
-  };
-
-  // ---------------------------------------------------------------- 粉丝牌
   P.cocoaSent = () => st.cups;
   P.badges = function () {
     const b = [];

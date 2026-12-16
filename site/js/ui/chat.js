@@ -1930,7 +1930,7 @@
       }
       return;
     }
-    if (WW.climax?.phase !== 'tablemate' && WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
+    if (WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
       remember();
       cmdClose(); atClose();
       Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => ui.toast('点播没有收到回应'));

@@ -8,7 +8,7 @@
 //   窗口里只认付了积分的点播；在公屏随口说「跳个舞」不算。
 // - 第一幕起哄时攒的分正好够一次自定义动作。花掉了，至少要到第四幕才再攒够；第三幕只够兑便宜的固定项救芝士。
 // - 第三幕敲桌时她真身在芝士门外，桌前敲桌的是分身：这时 /200 把笔扔出来，分身照做（Ω 入口）。
-// - 窗口外、第一幕落笔之后点自定义动作：积分照扣，换成扭曲变体（E18）。第一幕起哄之前由芝士接话，不收分。
+// - 窗口外保留动作语义。落笔后拒绝越界要求，第四幕换成同动作的冷场版（E18）。第一幕起哄之前由芝士接话，不收分。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -40,59 +40,48 @@
 
   // 第三幕敲桌窗口：D.cheeseRescueWindow 开着（她真身在芝士门外，桌前是分身）
   const tapping = () => { const d = D(); return !!(d && d.cheeseRescueWindow && d.cheeseRescueWindow.active); };
-  const handAct = (desc) => { const d = D(); return (d && d.matchHandActionRequest && d.matchHandActionRequest(desc)) || null; };
-
+  let ordering = false;
   async function custom(desc) {
     const action = A(), w = action.window(), d = D();
     if (points() && points().get() < CUSTOM_COST) return short(CUSTOM_COST);
     if (!w && !d.st.beat5_completed && !action.twisted()) {
-      notice('还没开放自定义点播，等寞寞让大家点动作吧');
       WW.chat.show('芝士焗饭', '先攒着积分呗，等会儿咱们一起点w', { now: true });
       return { ok: false, why: 'not_yet' };
     }
-    if (w?.ordering || action.busy()) { notice('等她做完这个动作吧'); return { ok: false, why: 'busy' }; }
+    if (ordering || w?.ordering || action.busy()) { notice('等她做完这个动作吧'); return { ok: false, why: 'busy' }; }
     if (!charge(CUSTOM_COST)) return short(CUSTOM_COST);
     WW.bus.emit('command:custom', { desc, cost: CUSTOM_COST, window: w?.id });
-    if (!w) {
-      sys(`${name()} 花${CUSTOM_COST}积分点播：${desc}`);
-      action.request({ id: 'twisted' }, { source: 'command', twisted: true });
-      return { ok: true, mode: 'twisted' };
-    }
-    if (tapping()) {
-      sys(`${name()} 花${CUSTOM_COST}积分点播：${desc}`);
-      return d.orderTap('public',desc);
-    }
-
-    // 在同一张剧情票据下启动动作。更新剧情会关掉窗口，必须放在 action:start 之后。
-    w.ordering = true;
-    let res;
+    if (!w || tapping()) sys(`${name()} 花${CUSTOM_COST}积分点播：${desc}`);
+    if (tapping()) return d.orderTap('public',desc);
+    ordering = true;
+    if (w) w.ordering = true;
     try {
-      res = await WW.api.v6Step({
-        channel: 'public', text: desc, paid: true, player_name: name(),
-        window_tag: 'egg_window',
-      }, { deferStory: true });
-      if (action.window() !== w) { notice('这轮点播已经结束了'); return { ok: false, why: 'expired' }; }
-      const laugh = res.decision === 'laugh' || res.motions_v2_plan?.requested_action?.code === 'M65';
-      const planned = !laugh && res.motions_v2_plan;
-      if (planned) WW.api.applyOutcome(res, desc, { paid: true });
-      if (!w.used) {
-        const local = !laugh && handAct(desc);
-        const id = local && !action.resolve(local).slot ? local : 'act1_hype_fallback';
-        if (id === 'act1_hype_fallback') {
-          const line = res.extra_lines?.find(x => x.channel === 'public');
-          if (!planned || !line) WW.chat.show(line?.speaker || '芝士焗饭', line?.text || '这小桌板哪施展得开？', { now: true });
-        }
-        const started = action.request({ id }, { source: 'mogents', paid: true });
-        if (!started.result) throw Error('点播动作没有启动 ' + id);
+      const res = await WW.api.v6Step({
+        channel:'public', text:desc, paid:true, player_name:name(),
+      }, {deferStory:true});
+      if (action.window() !== w) return {ok:false,why:'expired'};
+      const plan = res.motions_v2_plan?.requested_action || res.motions_v2_plan?.decomposed_action;
+      let started;
+      if (w && res.decision === 'laugh') {
+        const line=res.extra_lines?.find(x=>x.channel==='public');
+        if(line) WW.chat.show(line.speaker,line.text,{now:true});
+        started=action.request('act1_hype_fallback',{source:'command'});
+      } else if (plan && !['M62','M63','M64','M65'].includes(plan.code)) {
+        started=action.fromPlan(plan,{source:'command'});
+        if (plan.speak && started.result) WW.voice.line('here',{mic:true});
+      } else if (!w && d.st.beat5_completed) {
+        started=action.request('twisted_dead_stare',{source:'command'});
       }
-      if (res.decision === 'unavailable') {
-        console.warn('点播已演出，剧情未接受', w.id);
-        return { ok: false, why: 'unavailable' };
+      if (!started?.result) {
+        points().set(points().get()+CUSTOM_COST);
+        notice('这次没点上，积分已退回');
+        return {ok:false,why:'unavailable'};
       }
-      return { ok: true, mode: 'window' };
+      if (res.stage) WW.story.update(res);
+      return {ok:true,mode:started.mode,result:started.result};
     } finally {
-      w.ordering = false;
-      if (res) WW.story?.update(res);
+      ordering=false;
+      if (w) w.ordering=false;
     }
   }
 

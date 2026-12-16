@@ -1083,7 +1083,9 @@ export async function createStage(host, opts = {}) {
       orch.cat.frameCamera(planCamera,orch.viewId);
       const visible = occ.visible;
       occ.visible = false;
-      try { renderer.render(scene, planCamera); } finally { occ.visible = visible; }
+      const fill=L.hemi.intensity;
+      L.hemi.intensity=Math.max(fill,1.05);
+      try { renderer.render(scene, planCamera); } finally { occ.visible = visible; L.hemi.intensity=fill; }
     } else renderer.render(scene, camera);
     if (corr.act.tear || pnd.on || scr.on) tearDraw();
   }
@@ -4845,7 +4847,8 @@ vec3 wwStretch(vec3 p) {
     }
   }
   function crnDraw(dt) {
-    const vis = rig.vrm.scene.visible && camState.shot === 'stream';
+    // Crown strands are projected from the desk lens, never the travelling camera.
+    const vis = !orch.world?.legIk.enabled && rig.vrm.scene.visible && camState.shot === 'stream';
     const head = rig.nb('head'), hp = head.getWorldPosition(new V3()), d = vis ? camera.position.distanceTo(hp) : 9;
     const want = vis && !safe() ? 1 - clamp((d - 0.95) / 0.45, 0, 1) : 0;
     crn.k = want; // (a cut, not a fade: it is the hair, not an effect)
@@ -5020,7 +5023,7 @@ vec3 wwBangs(vec3 p) {
   })();
   function closeFocus() {
     const head = rig.nb('head').getWorldPosition(_cf), d = camera.position.distanceTo(head) - 0.14;
-    const want = cfoc.on && !scr.on && rig.vrm.scene.visible && camState.shot !== 'hand' ? 1 - clamp((d - 0.36) / 0.22, 0, 1) : 0;
+    const want = cfoc.on && !orch.world?.legIk.enabled && !scr.on && rig.vrm.scene.visible && camState.shot !== 'hand' ? 1 - clamp((d - 0.36) / 0.22, 0, 1) : 0;
     const k = want * want * (3 - 2 * want);
     const fillOn = k > 0.01 || apr.on || cur.k > 0.01; // the under-copy also whenever her hair hangs over her face
     for (const f of cfoc.fill) if (f.visible !== fillOn) f.visible = fillOn;
@@ -5573,7 +5576,14 @@ vec3 wwBangs(vec3 p) {
     const spec = typeof query === 'object' && query ? query : o.cat.getRequestedActionSpec(query);
     if (!spec) return { name: String(query), done: false, error: 'unknown plan' };
     if (orch.run) return { name: spec.id, done: false, error: 'busy' };
-    const plan = o.cat.buildRequestedActionPlan(spec, { variant: popt.variant || 'normal', skipLearn: popt.learn !== true });
+    const opts = { variant:popt.variant || 'normal', skipLearn:popt.learn !== true };
+    const plan = popt.combination
+      ? (await import('/motions/orchestration/parallel-decomposer.js')).compileParallelBreakdownPlan(
+          {...popt.combination,learnFirst:false},opts)
+      : o.cat.buildRequestedActionPlan(spec,opts);
+    // Seated catalogue skills share the live desk, depth mask and lens.
+    if (spec.leaveChair === false && plan.fixture === 'study_room') plan.fixture='desk_stream';
+    const idle = perf.idleOn;
     const own = rig.poseHook;
     orch.viewId = spec.id;
     if (spec.id === 'return_to_seat' || spec.id === 'empty_chair_peek') setAbsent(false);
@@ -5597,6 +5607,10 @@ vec3 wwBangs(vec3 p) {
       const standing = spec.id === 'stand_up' && report?.status === 'succeeded';
       if (!standing && o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream'); rig.resetPhysics?.(); }
       if (orch.restoreEmpty || (spec.id === 'leave_frame' && report?.status==='succeeded')) setAbsent(true);
+      if (!standing) {
+        perf.basePoseHook = null;
+        perf.idle(idle);
+      }
       if (standing) orch.previousHook = own;
       else if (rig.poseHook === orch.hook) {
         rig.poseHook = own === orch.hook ? orch.previousHook : own;
@@ -5631,6 +5645,11 @@ vec3 wwBangs(vec3 p) {
     // can play(name) run it? (a real clip, an alias, or one of the special cases play() handles itself)
     has: (name) => perf.has(name) || ['peek', 'freeze', 'slump', 'snap_close', 'real_eye', 'cursor_glance', 'cup2_give'].includes(ALIASES[name] || name),
     faces: () => Object.keys(FACES),
+    resumeWriting() {
+      setShot('stream');
+      perf.gaze(null);
+      perf.play('write',{now:true,force:true,ms:6000});
+    },
     cancelClip(name) { return perf.cancelClip(name); },
     play(name, popt = {}) {
       name = ALIASES[name] || name;

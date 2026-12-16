@@ -321,7 +321,7 @@
     if (!opt.resume && n <= st.stage && st.stage > 1) return;
     clearStageTimers();
     st.stage = n; D.stageT0 = vnow(); save();
-    WW.action?.setTwisted?.(n >= 4);   // 撕破脸以后（第四段起）：点什么动作都换成扭曲变体（data/action-slots.json）
+    WW.action?.setTwisted?.(n >= 4);   // 撕破脸以后（第四段起）：保留点播的动作和机位，改变目光和表演方式
     peekStage(n);
     herMemePools(n);
     if (!st.s5) giftGoal();
@@ -875,20 +875,6 @@
     if (audio()?.pat) audio().pat({ close: false }); else audio()?.sfx?.('pat');
   }
   // ---------- Act 1 Beat 5: Cross-Screen Pen Drop, Drag-to-Catch & 1-by-1 Pickup / 10s Blackout ----------
-  function matchHandActionRequest(text) {
-    const t = String(text || '').trim();
-    if (!t) return null;
-    if (/喝水|喝口|喝茶|喝可可|喝热可可|端杯子/.test(t)) return 'sip';
-    if (/继续写|写题|做题|写字|算题|学习|好好写/.test(t)) return 'write_fast';
-    if (/比个?心|小心心|爱心/.test(t)) return 'finger_heart';
-    if (/伸懒腰|懒腰|活动一下|放松/.test(t)) return 'stretch';
-    if (/跳.*舞/.test(t)) return 'M85';
-    if (/挥挥?手|招手|打个招呼/.test(t)) return 'wave_small';
-    if (/翻页|下一页/.test(t)) return 'page_turn';
-    if (/揉眼|揉揉眼/.test(t)) return 'rub_eyes';
-    return null;
-  }
-  D.matchHandActionRequest = matchHandActionRequest;
   const PROVOKE_DROP_RX = /(再掉|弄掉|推倒|碰翻|打翻|摔).*(笔|笔筒)|(笔|笔筒).*(再掉|掉一下|弄掉|推倒|碰翻)/;
 
   // Act 1 Beat 4：芝士焗饭起哄 → 玩家点一个动作（这时攒的分正好够一次）→ 她做完（可能半分钟、一分钟）→ Beat 5 掉笔。

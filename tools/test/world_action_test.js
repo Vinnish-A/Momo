@@ -71,7 +71,7 @@ async function main() {
     const b = WW.action.resolve({ id: 'M04', code: 'M04', zh: '摇花手' });
     assert.strictEqual(b.slot, true); assert.strictEqual(b.sec, 30); assert.strictEqual(b.zh, '摇花手');
     const c = WW.action.resolve({ id: 'self_stretch' });
-    assert.strictEqual(c.clip, 'stretch'); assert.strictEqual(c.kind, 'story');
+    assert.strictEqual(c.clip, null, 'standing plan must never fall back to seated stretch'); assert.strictEqual(c.kind, 'story');
     const d = WW.action.resolve({ id: 'twisted_dead_stare' });
     assert.strictEqual(d.slot, true); assert.strictEqual(d.hands, false); assert.strictEqual(d.kind, 'twisted');
     console.log('  [PASS] resolve: real clip vs slot, story/twisted table');
@@ -145,20 +145,21 @@ async function main() {
     console.log('  [PASS] catalogued codes run as Motions plans (clip first, slot last, interruptible)');
   }
 
-  // 5. 撕破脸以后：点动作换成扭曲变体（按表里的顺序轮）
+  // E18 keeps the paid action and never gives free chat a turn.
   {
-    const { WW } = makeWorld({ clips: {} });
+    const { WW, played } = makeWorld({ clips: { wave_small:{ms:5},sip:{ms:5},pen_twirl:{ms:5} },
+      plans:{SELF_STRETCH:{ms:5},M21:{ms:5}} });
     await WW.action.ready;
     WW.action.setTwisted(true);
-    const r = WW.action.request({ id: 'wave_small' });
-    assert.strictEqual(r.mode, 'twisted'); assert.strictEqual(r.twisted, 'twisted_pen_tap_return');
-    WW.action.interrupt();
-    await r.result;
-    const r2 = WW.action.request({ id: 'wave_small' });
-    assert.strictEqual(r2.twisted, 'twisted_dead_stare');
-    WW.action.interrupt();
-    await r2.result;
-    console.log('  [PASS] twisted mode swaps requests for twisted variants');
+    assert.strictEqual(WW.action.request('wave_small').handled,false);
+    for(const id of ['wave_small','self_stretch','sip']){
+      const r=WW.action.request(id,{source:'command'});
+      assert.strictEqual(r.mode,'twisted');
+      assert.ok((await r.result).done);
+    }
+    await WW.action.fromPlan({code:'M21',id:'m21_martial_salute'},{paid:true}).result;
+    assert.deepStrictEqual(played,['wave_small','plan:self_stretch','sip','plan:M21']);
+    console.log('  [PASS] paid requests keep their identity after the reveal');
   }
 
   // 6. 自我感知帧：任务、写了几行、手被占着、被打断的片段
@@ -195,7 +196,7 @@ async function main() {
     assert.ok(!played.includes('mogents_choreo'), 'no synthesized choreo');
     WW.action.interrupt(); await WW.action.settled(); WW.action.close('act1_hype');
     WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
-    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm21', code: 'M21', title: '比心' } } }, '比心', { paid: true });
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id:'finger_heart', clip_name:'finger_heart', title:'比心' } } }, '比心', { paid: true });
     await sleep(5);
     assert.deepStrictEqual(played, ['finger_heart']);
     await WW.action.settled();
@@ -210,7 +211,7 @@ async function main() {
     await WW.action.ready;
     WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
     assert.strictEqual(WW.action.request({ id: 'act1_hype_fallback' }).handled, false, 'not in act 3');
-    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm65_nailoong_belly_laugh', code: 'M65' } } }, '翻个跟头');
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id:'nailoong_belly_laugh', code:'M65' } } }, '翻个跟头');
     await sleep(5);
     assert.strictEqual(WW.action.window('act3_tapping').used, 0, 'act-3 allowance untouched');
     WW.action.close('act3_tapping');
@@ -219,7 +220,7 @@ async function main() {
     WW.action.setTwisted(false);
     assert.deepStrictEqual(played, []);
     WW.action.open('act1_hype', { allow: 1 });
-    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id: 'm65_nailoong_belly_laugh', code: 'M65' } } }, '翻个跟头', { paid: true });
+    WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id:'nailoong_belly_laugh', code:'M65' } } }, '翻个跟头', { paid: true });
     await sleep(5); await WW.action.settled();
     assert.deepStrictEqual(played, ['nailoong_belly_laugh'], 'plays in the act-1 hype window');
     console.log('  [PASS] 奶龙 fallback only in the act-1 hype window');
@@ -230,7 +231,7 @@ async function main() {
     await WW.action.ready;
     const notes = [], viewers = [];
     WW.chat = { show: (who,text) => viewers.push([who,text]) };
-    WW.api = { v6Step: async () => ({ok:true}), applyOutcome() {} };
+    WW.api = { v6Step: async () => ({ok:true,motions_v2_plan:{requested_action:{id:'wave_small'}}}), applyOutcome() {} };
     let pts = 250;
     const redeemed = [];
     WW.ui = {
@@ -238,7 +239,6 @@ async function main() {
       points: { get: () => pts, set: (n) => { pts = n; }, redeemKey: (k) => { redeemed.push(k); pts -= 80; return { ok: true }; } },
     };
     WW.perks = { canRedeem: () => true, items: () => [{ key: 'sip', label: '让寞寞喝口热可可', cost: 80 }, { key: 'song', label: '点一首歌', cost: 120, pick: 'song' }] };
-    WW.director.matchHandActionRequest = (t) => (/挥手/.test(t) ? 'wave_small' : null);
     assert.strictEqual(WW.command.run('你好'), null, 'plain chat is not a command');
     assert.strictEqual(JSON.stringify(WW.command.parse('/200 挥挥手')), JSON.stringify({ n: 200, desc: '挥挥手' }));
     assert.strictEqual(JSON.stringify(WW.command.parse('／80')), JSON.stringify({ n: 80, desc: '' }));

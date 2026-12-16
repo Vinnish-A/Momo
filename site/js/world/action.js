@@ -5,8 +5,8 @@
 //    这里只给「等玩家开口」设上限，从不给「动作本身」设上限。
 // 2. 动作只是笔仙的表演。整局正常照做只有两次（第一幕芝士起哄、第三幕），由剧情 open() 一个窗口、给一次额度；
 //    窗口里只认付了积分的点播（/80、/200 描述，见 world/command.js；积分菜单兑换；剧情自己安排的），
-//    公屏随口说「跳个舞」不算（2026-12-14 定）；窗口外玩家点动作不归这里管（她当没看见）；
-//    撕破脸以后（twisted 模式）点什么都换成扭曲变体。
+//    公屏随口说「跳个舞」不算（2026-12-14 定）；窗口外点播仍按动作本身找片段；
+//    第四幕保留动作，换表演方式。
 // 3. 先找舞台片段；没有片段但 Motions 目录里有这个编号（M01–M109 等），就由 Motions 执行器真做（stage.runPlan）。
 //    没有注册的动作返回错误，不占用点播窗口，也不发送成功事件。
 // 事件（WW.bus）：action:start / action:end {id, zh, clip, plan, slot, hands, source, window, ms?, done?, interrupted?}
@@ -20,7 +20,7 @@
   const DEV = /[?&]dev\b/.test(loc.search);
   const PACE = DEV ? Math.max(0.05, Math.min(1, +((loc.search.match(/[?&]pace=([\d.]+)/) || [])[1] || 1))) : 1;
 
-  const EMPTY = { requested_default_sec: 30, requested_sec: {}, story: {}, twisted: {}, twisted_order: [] };
+  const EMPTY = { requested_default_sec: 30, requested_sec: {}, story: {}, twisted: {} };
   let table = EMPTY;
   const ready = (typeof fetch === 'function'
     ? fetch(root.document?.currentScript?.src ? new URL('../../data/action-slots.json', root.document.currentScript.src) : './data/action-slots.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
@@ -30,8 +30,7 @@
   const windows = new Map();     // id -> { id, allow, used, mode, openedAt, waiters: Set }
   let current = null;            // 正在执行的动作
   let settleWaiters = [];
-  let twistedMode = false;       // 撕破脸以后：点什么都是扭曲变体
-  let twistedIdx = 0;
+  let twistedMode = false;
   const PAID_SOURCES = new Set(['story', 'perk', 'command']);
   const isPaid = (opt) => !!(opt && (opt.paid || PAID_SOURCES.has(opt.source)));
   const log = [];                // 最近 30 个动作（测试和自我感知帧读）
@@ -68,7 +67,7 @@
     const clip = stagePlan(id) && !stageHas(id) ? null : candidates.find((c) => stageHas(c)) || null;
     const code = String(req.code || '').toUpperCase();
     // no clip: a catalogued Motions plan (M01–M109 ...) runs it for real; only what neither has is a slot
-    const plan = clip ? null : [code, id].find((q) => q && stagePlan(q)) || null;
+    const plan = req.combination ? id : clip ? null : [code, id].find((q) => q && stagePlan(q)) || null;
     const planSec = Number(req.sec)
       || Number(fromTable && fromTable.sec)
       || Number((table.requested_sec || {})[code])
@@ -111,22 +110,30 @@
       if (rec.plan) stage()?.cancelPlan?.();
       else stage()?.cancelClip?.(rec.clip);
     };
+    const S = stage();
+    const order = opt.paid || rec.window;
+    const stare = opt.cold && !['perk_turn','perk_cold_look','read_monitor'].includes(a.id);
+    if (order) S?.shot?.('stream');
+    if (stare) S.gaze?.('camera',{hold:-1,blink:false,follow:.32});
     emit('action:start', publicView(rec));
     if (typeof opt.onStart === 'function') { try { opt.onStart(publicView(rec)); } catch (e) { /* ignore */ } }
     let res = null;
     try {
       if (rec.plan) {
-        const S = stage();
-        res = await (S?.runPlan?.(rec.plan, Object.assign({}, opt.plan || {}))
+        const query = req.combination ? {id:a.id,zh:a.zh,leaveChair:req.combination.leave_chair} : rec.plan;
+        res = await (S?.runPlan?.(query, {...opt.plan,combination:req.combination})
           || Promise.resolve({ done: false, error: 'no stage' }));
       } else {
-        const S = stage();
         res = await (S?.play?.(rec.clip, Object.assign({ now: true, force: true }, opt.play || {}, rec.args || {}))
           || Promise.resolve({ done: false, error: 'no stage' }));
       }
     } catch (e) {
       res = { done: false, error: String(e && e.message || e) };
     } finally {
+      if (stare) S.gaze?.(null);
+      if (order && res?.done && !['act3_double_throw_pen','act3_tap_throw_cup'].includes(a.id)) {
+        S.resumeWriting?.();
+      }
       if (rec.interrupted && res) res = {...res,done:false,interrupted:true};
       const end = Object.assign(publicView(rec), { ms: now() - rec.startedAt, done: !!(res && res.done), interrupted: rec.interrupted || !!(res && res.done === false && !res.slot) });
       log.push(end); if (log.length > 30) log.shift();
@@ -190,6 +197,7 @@
     const only = onlyWindowOf(req);
     if (only && (!w || w.id !== only)) return { handled: false, mode: 'none', why: 'only_window' };
     if (current) return { handled: !!w || twistedMode, mode: 'busy' };
+    if (!w && windows.size) return {handled:false,mode:'used'};
     if (w && !isPaid(opt)) return { handled: false, mode: 'unpaid', window: w.id };   // 窗口里没付积分：不算点播
     if (w && resolve(req)?.slot) return {handled:false,mode:'unknown'};
     if (w) {
@@ -203,13 +211,17 @@
       p.catch(() => {});
       return { handled: true, mode: w.mode, window: w.id, result: p };
     }
-    if (twistedMode || opt.twisted) {
-      const id = opt.twistedId || nextTwisted();
-      if (!id) return { handled: false, mode: 'none' };
-      const p = perform({ id, kind: 'twisted' }, { source: opt.source || 'chat' });
-      return { handled: true, mode: 'twisted', twisted: id, result: p };
-    }
-    return { handled: false, mode: 'none' };
+    if (!isPaid(opt)) return { handled:false, mode:'none' };
+    // E18 keeps the requested movement. Only the performance changes after the reveal.
+    const a = resolve(req);
+    if (a.slot) return { handled:false, mode:'unknown' };
+    const altered = twistedMode && a.kind !== 'twisted';
+    const id = altered && a.id === 'perk_look' ? 'perk_cold_look' : a.id;
+    const result = perform(id === a.id ? req : id, {
+      source:opt.source, play:opt.play, paid:true, cold:altered,
+      plan:{variant:altered ? 'anomaly' : 'normal'},
+    });
+    return { handled:true, mode:altered || a.kind === 'twisted' ? 'twisted' : 'normal', result };
   }
   function onlyWindowOf(req) {
     const r = typeof req === 'string' ? { id: req } : (req || {});
@@ -222,14 +234,6 @@
     }
     return null;
   }
-  function nextTwisted() {
-    const order = table.twisted_order || [];
-    if (!order.length) return null;
-    const id = order[twistedIdx % order.length];
-    twistedIdx += 1;
-    return id;
-  }
-
   // 后端（Mogents）规划出来的动作 → 统一入口
   function fromPlan(spec, opt = {}) {
     if (!spec) return { handled: false, mode: 'none' };
@@ -237,7 +241,8 @@
     return request({
       id: s.clip_name || s.clipName || s.id || s.code,
       code: s.code,
-      clip: s.clip_name || s.clipName || (WW.action._stageMap || {})[String(s.code || '').toUpperCase()] || null,
+      combination: s.breakdowns ? s : null,
+      clip: s.clip_name || s.clipName || null,
       zh: s.title || s.zh,
       args: s.args || null,
     }, Object.assign({ source: 'mogents' }, opt));
@@ -283,6 +288,5 @@
     twisted: () => twistedMode,
     log: () => log.slice(),
     table: () => table,
-    _stageMap: {},
   };
 })(typeof window !== 'undefined' ? window : globalThis);

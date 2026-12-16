@@ -93,24 +93,6 @@
     eraser_wipe: 'erase_1',
   };
 
-  // M 编号 → 舞台现有片段（近似对应）。不在表里、舞台也没有的，是行动层的空位（data/action-slots.json）
-  const STAGE_ACTION_MAP = {
-    M21: 'finger_heart', M22: 'hands_together', M23: 'wave_small', M24: 'nod_double',
-    M25: 'clap_silent', M26: 'shh_finger', M27: 'pout', M28: 'cover_mouth_laugh',
-    M29: 'tilt_head', M30: 'fist_pump_small', M31: 'thumbs_up', M32: 'thumbs_up',
-    M33: 'facepalm_soft', M34: 'shrug', M35: 'hands_together', M36: 'hair_tuck',
-    M37: 'rub_eyes', M38: 'wave_small', M39: 'stretch', M40: 'stretch_side',
-    M41: 'neck_roll_full', M42: 'shoulder_roll', M43: 'rub_hands', M44: 'shake_head',
-    M45: 'yawn_cover', M46: 'sleepy_sway', M47: 'cough_cover', M48: 'wave_small',
-    M49: 'point_monitor', M50: 'glance_camera', M51: 'glance_offscreen', M52: 'look_window',
-    M53: 'lean_in', M54: 'sit_back', M55: 'sip', M56: 'blow_cocoa',
-    M57: 'hold_mug', M58: 'page_turn', M59: 'pen_twirl', M60: 'erase_pen_end',
-    M61: 'tap_timer', M62: 'look_phone', M63: 'sleeve_adjust', M64: 'shake_head',
-    M65: 'nailoong_belly_laugh', M66: 'small_laugh', M67: 'tilt_head', M68: 'pout',
-    M69: 'fist_pump_small', M70: 'sit_back',
-  };
-  if (WW.action) WW.action._stageMap = STAGE_ACTION_MAP;
-
   const VISAGE_STAGE_MAP = {
     V01: { expr: 'soft_smile', eyes: false },
     V02: { expr: 'shy', eyes: false },
@@ -360,15 +342,9 @@
       }
     }
 
-    // 被要求的动作一律交给行动层（js/world/action.js）：舞台上有真片段就播并等它做完；没有就是空位（按计划时长占住，
-    // 画面上不做新动作，留给做动作的模型来填）。不再用正则把动作名拼成一段「仿舞蹈」。
+    // 交给行动层执行原片段或完整的并行动作计划。
     const startChoreo = () => {
-      const spec = reqAct || (decompAct ? {
-        id: decompAct.id || decompAct.code || 'decomposed',
-        code: decompAct.code,
-        title: decompAct.title || decompAct.zh,
-        clip_name: decompAct.clip_name,
-      } : null);
+      const spec = reqAct || decompAct;
       if (!spec) return false;
       if (WW.action && typeof WW.action.fromPlan === 'function') {
         const r = WW.action.fromPlan(spec, { source: 'mogents', paid });
