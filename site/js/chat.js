@@ -301,7 +301,6 @@
   function validate(text) {
     const t = String(text || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
     if (!t) return { ok: false };
-    if ([...t].length > 40) return { ok: false, notice: '最多40个字' };
     // 冷却由输入框发之前问 C.gate()（字留在框里）；这里不再拦
     // 允许重复发送（用户 2026-12-09）
     if (LINK.test(t)) return { ok: false, notice: '直播间不能发链接' };
