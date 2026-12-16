@@ -49,7 +49,7 @@
       user, text, time: new Date(),
       kind: her ? 'her' : 'viewer',
       color: C.colors[user] || extra.color,
-      badge: C.levels[user] ? '雾里 Lv.' + C.levels[user] : undefined,
+      badge: C.levels[user] ? '寞莉 Lv.' + C.levels[user] : undefined,
       avatar: avatarKey(user),
     }, extra);
   }

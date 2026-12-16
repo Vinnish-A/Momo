@@ -515,7 +515,7 @@
     U.push({
       user: i.user, text: i.text, kind: her ? 'her' : 'viewer', time: new Date(i.at),
       color: C && C.colors ? C.colors[i.user] : undefined,
-      badge: C && C.levels && C.levels[i.user] ? '雾里 Lv.' + C.levels[i.user] : undefined,
+      badge: C && C.levels && C.levels[i.user] ? '寞莉 Lv.' + C.levels[i.user] : undefined,
       avatar: her ? 'her' : (mem && mem.avatar) || 'default',
     }, { quiet: true });
     if (C && C.recent) { C.recent.push({ id: null, user: i.user, text: i.text, self: false, her, at: i.at }); if (C.recent.length > 40) C.recent.shift(); }

@@ -120,7 +120,7 @@
     joined: '{date}加入',
     stateWatching: '观看中',
     stateOffline: '离线',
-    fanBadge: '寞里',
+    fanBadge: '寞莉',
     fanartBy: '{name} 画的',
     emptyVods: '还没有回放',
     emptyMembers: '还没有会员',

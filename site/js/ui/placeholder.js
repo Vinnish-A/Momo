@@ -112,7 +112,7 @@
     if (kind === 'recall') return { kind: 'recall', user: name, time };
     if (kind === 'gift') return { kind: 'gift', user: name, gift: '热可可', count: 1, time, badge: { level: (reg(name) || {}).level } };
     const r = reg(name) || {};
-    return { user: name, text, kind: 'viewer', time, color: r.color, avatar: r.avatar, badge: r.level ? { name: '寞里', level: r.level } : null };
+    return { user: name, text, kind: 'viewer', time, color: r.color, avatar: r.avatar, badge: r.level ? { name: '寞莉', level: r.level } : null };
   }
 
   demo.fill = function () {

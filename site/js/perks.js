@@ -7,7 +7,7 @@
 //   WW.perks.gift()                   你送了一杯热可可（横幅、粉丝牌、她按当前阶段回应）
 //   WW.perks.followed({first}) / unfollowed() → 'real' | 'revert'（第三段起第一次取消：两秒后自己又关注上）
 //   WW.perks.cocoaSent()              送出的热可可杯数（结尾卡；第四段那杯「在吗」送的不算）
-//   WW.perks.badges()                 你的弹幕带的标：['粉丝', '雾里 Lv.N']
+//   WW.perks.badges()                 你的弹幕带的标：['粉丝', '寞莉 Lv.N']
 //   WW.perks.state()                  调试
 // 积分来源：新人礼 150、每看 1 分钟 10（sections.js）、每发一条 5（每分钟最多 10）、玩完一个互动 30、第一次关注 50、第一次送热可可 20。
 // 第一幕落笔之后（beat5_completed）：看直播降到每分钟 5，发言不再给分（2026-12-14 定）。这样起哄时正好够一次 /200 自定义动作；
@@ -249,7 +249,7 @@
   P.badges = function () {
     const b = [];
     if (ui().info && ui().info.state && ui().info.state().following) b.push({ name: '粉丝', kind: 'follow' });
-    if (st.cups > 0) b.push('雾里 Lv.' + Math.min(20, st.cups));
+    if (st.cups > 0) b.push('寞莉 Lv.' + Math.min(20, st.cups));
     return b;
   };
   function paintBadge() { if (ui().chat && ui().chat.setSelf) ui().chat.setSelf({ badge: P.badges() }); }

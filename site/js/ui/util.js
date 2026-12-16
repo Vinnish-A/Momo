@@ -156,8 +156,8 @@
     if (typeof b === 'object' && b.kind === 'follow') return `<span class="fan-badge is-follow">${_.esc(b.name || '粉丝')}</span>`;
     let name = _.t('fanBadge'), lv = null;
     if (typeof b === 'number') lv = b;
-    else if (typeof b === 'string') { const m = b.match(/^(.*?)\s*Lv\.?\s*(\d+)/i); if (m) { name = (m[1] || name).replace(/^雾里$/, '寞里'); lv = +m[2]; } else name = b.replace(/^雾里$/, '寞里'); }
-    else if (typeof b === 'object') { name = (b.name || name).replace(/^雾里$/, '寞里'); lv = b.level != null ? +b.level : null; }
+    else if (typeof b === 'string') { const m = b.match(/^(.*?)\s*Lv\.?\s*(\d+)/i); if (m) { name = (m[1] || name); lv = +m[2]; } else name = b; }
+    else if (typeof b === 'object') { name = (b.name || name); lv = b.level != null ? +b.level : null; }
     const tier = lv == null ? 1 : lv >= 10 ? 3 : lv >= 5 ? 2 : 1;
     return `<span class="fan-badge t${tier}">${_.esc(name)}${lv != null ? `<b>Lv.${lv}</b>` : ''}</span>`;
   };

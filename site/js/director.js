@@ -3860,7 +3860,7 @@
     st.gifts++; save();
     ui().chat?.push?.({ kind: 'gift', user: st.name || '你', gift: '热可可', count: 1, self: true, time: new Date() });
     wishCocoa(st.name);
-    if (st.gifts === 1) ui().chat?.setSelf?.({ badge: '雾里 Lv.1' });
+    if (st.gifts === 1) ui().chat?.setSelf?.({ badge: '寞莉 Lv.1' });
     if (st.stage >= 5) return;
     const line = (pick(C.data.her?.gift_thanks) || '谢谢{name}的热可可').replace(/\{name\}/g, st.name || '');
     setTimeout(() => C.herType(line, { glance: true }), rand(2600, 4200));

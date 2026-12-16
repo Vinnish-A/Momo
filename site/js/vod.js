@@ -502,7 +502,7 @@
       user: uName, text: l.text, kind,
       self: !!l.self, time: new Date(base + (l.t || 0) * 1000),
       color: info.color || OLD_COLORS[uName], avatar: her ? 'her' : (l.avatar || info.avatar || m?.avatar || 'default'),
-      badge: info.level ? '寞里 Lv.' + info.level : undefined,
+      badge: info.level ? '寞莉 Lv.' + info.level : undefined,
       deadTarget: DECEASED_BY_VOD[vod.id] === uName ? uName : null,
     };
   }
