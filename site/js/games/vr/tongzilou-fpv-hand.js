@@ -1955,8 +1955,8 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
 
       // Smoothly extend right hand forward & palm-down to stack gently over Original Host's stiff right hand on the Bixian sheet!
       // Dragging outward (`dp: 0 -> 1`) translates the stacked palm rightward & slightly toward the desk edge (+X, +Z/-Y)
-      const targetCX = 0.055 + dp * 0.115 + strainJx;
-      const targetCY = -0.152 - dp * 0.010 + strainJy - (ceremony.completed ? 0.012 : 0);
+      const targetCX = 0.051 + dp * 0.078 + strainJx;
+      const targetCY = -0.071 - dp * 0.012 + strainJy - (ceremony.completed ? 0.012 : 0);
       const targetCZ = -0.435 + dp * 0.024;
 
       rPosX = lerp(rPosX, targetCX, cb);
@@ -1979,7 +1979,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
         lerp(penBasePos.z, -0.068, cb)
       );
       if (cb > 0.5) {
-        penGroup.rotation.set(0.18, 0.05, -0.12 + Math.sin(nowSec * 68.0) * 0.04 * strain);
+        penGroup.rotation.set(-1.32, 0.05, -0.12 + Math.sin(nowSec * 68.0) * 0.04 * strain);
       }
     } else {
       penGroup.visible = true;

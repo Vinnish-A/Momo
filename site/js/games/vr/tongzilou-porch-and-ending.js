@@ -1,4 +1,4 @@
-import { driveWraith } from '/motions/motions/corridor.js';
+import { driveWraith, guideHostHand } from '/motions/motions/corridor.js';
 // ============================================================================
 // MOMO ACT 5 — REAL PBR LIBRARY, REAL RECORDED FOLEY ENGINE,
 // 1F EXTERIOR PORCH 38-SLOT 6-STATE MAILBOXES & DUAL-UNLOCK SECURITY DOOR,
@@ -3049,7 +3049,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
 
     // 9) Seated Backlit Original Host (`逆光背对镜头的原主播剪影`) with Tense Raised Shoulders & Hovering Stiff Right Hand!
     const hostChar = instantiateHostCharacter();
-    hostChar.root.position.set(0.04, 0, chairZ);
+    hostChar.root.position.set(.14 + dirZ*.095, 0, chairZ + dirZ*.106);
     hostChar.root.rotation.y = dirZ > 0 ? 0 : Math.PI;
     const hi = hostChar.boneIndexByName.hips;
     hostChar.bones[hi].position.set(hostChar.restPos[hi].x, 0.545, hostChar.restPos[hi].z - 0.04);
@@ -3099,6 +3099,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
         0.14
       );
       hostChar.root.updateMatrixWorld(true);
+      guideHostHand(THREE,hostChar,dirZ,dp,tremor);
     }
     applyHostPose(0, 0, 0);
 
@@ -3179,7 +3180,12 @@ export function createLivestreamBackstageSystem(THREE, opts) {
   function beginCeremonyDrag() {
     if (!rt.ceremonyActive || rt.fourFoldCutTriggered) return false;
     audio.init();
-    if(onPenEvent)onPenEvent('touch');
+    // Monet times the three seconds from its touch receipt. Until then
+    // keep the nib on the sheet, including under fast local frame stepping.
+    if(onPenEvent){
+      rt.touchAt=Infinity;
+      onPenEvent('touch').then(()=>{rt.touchAt=performance.now();});
+    }
     rt.draggingPen = true;
     rt.dragCursorPull = Math.max(rt.dragCursorPull, 0.25);
     audio.playPenScribble({ gain: 0.62, rate: 0.96, wet: 0.16 });
@@ -3459,10 +3465,11 @@ export function createLivestreamBackstageSystem(THREE, opts) {
 
     if (rt.ceremonyActive && !rt.fourFoldCutTriggered) {
       if (rt.draggingPen) {
-        // High viscous spring-back damping: requires sustained outward pull for ~3.0 seconds (`0.338 / sec` max advance)
+        // The last few millimetres yield only after three seconds.
         const netPull = Math.max(0.08, Math.min(1.0, rt.dragCursorPull));
         const advanceRate = 0.338 * netPull;
-        rt.dragProgress = Math.min(1.0, rt.dragProgress + advanceRate * dt);
+        const limit=onPenEvent && performance.now()-rt.touchAt<3000 ? .994 : 1;
+        rt.dragProgress = Math.min(limit, rt.dragProgress + advanceRate * dt);
         // Viscous inward spring decay on pull buffer so player must actively keep pulling outward
         rt.dragCursorPull = Math.max(0.28, rt.dragCursorPull - dt * 0.42);
         activeProps.bixianTex.drawDragInkTrail(rt.dragProgress);
@@ -3503,17 +3510,17 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     if (rt.ceremonyBlend > 0.001) {
       const cb = rt.ceremonyBlend * rt.ceremonyBlend * (3 - 2 * rt.ceremonyBlend);
       const dZ = activeProps.dirZ;
-      // Over Original Host's right-rear shoulder: shows Original Host's trembling hand & Bixian sheet,
-      // glowing red-LED black webcam facing back, dried encrusted cocoa mug, and blue snow-flickering monitor on the left!
+      // Approach the sheet from above the shoulder. The host's head
+      // must clear the line of sight to the pen and the paper edge.
       const targetCamPos = new THREE.Vector3(
-        trueRoom.x + 0.36,
-        activeProps.fy + 1.38,
-        trueRoom.z + dZ * 1.86
+        trueRoom.x + 0.29,
+        activeProps.fy + 1.63,
+        trueRoom.z + dZ * 2.26
       );
       const lookTarget = new THREE.Vector3(
-        trueRoom.x + 0.01 + rt.dragProgress * 0.06,
-        activeProps.fy + 0.86,
-        trueRoom.z + dZ * 2.78
+        trueRoom.x + 0.14 + rt.dragProgress * 0.045,
+        activeProps.fy + 0.815,
+        trueRoom.z + dZ * 2.82
       );
 
       camera.position.lerp(targetCamPos, cb);

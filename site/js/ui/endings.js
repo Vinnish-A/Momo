@@ -236,7 +236,7 @@
 
     const card = el('div', { class: 'de-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText },
       el('h2', { class: 'de-title', text: titleText }),
-      el('p', { class: 'de-reason', text: reasonText }),
+      ...(reasonKey==='welcome'?[]:[el('p', { class: 'de-reason', text: reasonText })]),
       frozen,
       ...messages,
       el('div', { class: 'de-actions' },

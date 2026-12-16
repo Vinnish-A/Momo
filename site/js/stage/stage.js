@@ -64,7 +64,7 @@ export const STAGE_CONFIG = {
 const LIGHTS = {
   // Cold rooms (2026-12-08 regrade): the lamp is a dim neutral LED, the monitor is her cold key from her left,
   // shadows are blue-grey. glow scales the model's emissive hair tips. fig: silhouette colour for figures().
-  night: { hemi: [0x7484a0, 0x16181e, 0.25], lamp: [0xe4e8ee, 0.15], bounce: [0x8a94a8, 0.07], mon: [0x93b2ff, 0.55], rim: [0x5c74b0, 0.3], key: [0xaebcd4, 0.05], rain: 1, monGlow: 1, glow: 0.18, fig: 0x07080b, figK: 0.55 },
+  night: { hemi: [0x7484a0, 0x16181e, 0.18], lamp: [0xe4e8ee, 0.15], bounce: [0x8a94a8, 0.07], mon: [0x93b2ff, 0.23], rim: [0x819ad0, 0.39], key: [0xffe6d6, 0.36], rain: 1, monGlow: 1, glow: 0.18, fig: 0x07080b, figK: 0.55 },
   dusk: { hemi: [0x8c96a8, 0x26282e, 0.6], lamp: [0xe6e6e2, 0.14], bounce: [0x9aa2b0, 0.08], mon: [0x9ab4ff, 0.32], rim: [0x8494b8, 0.55], key: [0xc2cad8, 0.16], rain: 0.85, monGlow: 0.6, glow: 0.3, fig: 0x0d0e11, figK: 0.4 },
   day: { hemi: [0xd6dce6, 0x585a5e, 0.86], lamp: [0xf0f0f0, 0.0], bounce: [0xc8ccd4, 0.1], mon: [0xc8d8ff, 0.12], rim: [0xdde4ee, 0.42], key: [0xdfe5ee, 0.26], rain: 0.6, monGlow: 0.22, glow: 0.45, fig: 0x1e2024, figK: 0.26 },
 };
@@ -208,7 +208,7 @@ export async function createStage(host, opts = {}) {
   L.ibUnder.position.set(0.0, 1.02, 0.92); L.ibUnder.target.position.set(0.0, 1.38, 0.42);
   L.mon.position.set(...cfg.monitor.pos);
   L.rim.position.set(-1.6, 1.9, -1.3); L.rim.target.position.set(0, 1.3, 0);
-  L.key.position.set(0.3, 1.8, 2.0); L.key.target.position.set(0, 1.35, 0);
+  L.key.position.set(1.56, 2.36, 1.04); L.key.target.position.set(0, 1.35, 0);
   L.phone.position.set(cfg.phone.pos[0], cfg.phone.pos[1] + 0.05, cfg.phone.pos[2]);
   for (const l of Object.values(L)) { scene.add(l); if (l.target) scene.add(l.target); }
 
@@ -220,6 +220,17 @@ export async function createStage(host, opts = {}) {
 
   // ---------- the girl ----------
   const rig = await loadRig(o.model, scene, cfg, rng);
+  // Keep the desk lamp's warm cheek and the monitor's cool shadow separate.
+  rig.vrm.scene.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    for (const m of [].concat(mesh.material)) {
+      if (!/^(Face|Body)_\d+_SKIN$/.test(m.name)) continue;
+      const u = m.uniforms;
+      u.shadeColorFactor.value.setRGB(.46, .35, .40);
+      u.shadingShiftFactor.value = -.16;
+      u.shadingToonyFactor.value = .46;
+    }
+  });
   const points = {
     monitor: new V3(...(cfg.monitor.look || cfg.monitor.pos)),
     window: new V3(...cfg.window.pos),
@@ -6319,6 +6330,13 @@ vec3 wwBangs(vec3 p) {
       const hr = host.getBoundingClientRect();
       if (!hr.width || !hr.height) return null;
       camera.updateMatrixWorld();
+      // 第五幕只有右手讨笔。画面闪黑前后都跟随掌心。
+      if (['pen','called','lit','ready'].includes(window.WW.story?.current?.node)) {
+        const hand = rig.effectorWorld('R','palm').project(camera);
+        const cx=hr.left+(1+hand.x)*hr.width/2, cy=hr.top+(1-hand.y)*hr.height/2;
+        const dx=hr.width*.14, dy=hr.height*.16;
+        return {left:cx-dx,right:cx+dx,top:cy-dy,bottom:cy+dy,cx,cy};
+      }
       const cPt = new V3(0.0, 1.06, 0.64).project(camera);
       const cx = hr.left + ((cPt.x + 1) / 2) * hr.width;
       const cy = hr.top + ((1 - cPt.y) / 2) * hr.height;

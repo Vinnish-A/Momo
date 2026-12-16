@@ -276,7 +276,8 @@
 
     ui().live.nextStream();
     const U = ui(), inp = U?.chat?.inputEl;
-    const msg = '好呀 以后每一天都留在这里陪你';
+    const msg = WW.story.current.draft || '新来的？一起自习吧';
+    viewerSay('游客_3819','真一直在自习啊');
     const chars = [...msg];
     let idx = 0;
     U?.chat?.setInput?.({ enabled: true, value: '', placeholder: '' });
@@ -369,13 +370,15 @@
 
     try { S?.leanIn?.(false); } catch (e) { /* ignore */ }
     S?.shot?.('stream');
-    S?.gaze?.('camera', { hold: 60000, blink: false });
+    S.gaze(null);
+    await WW.action.perform({id:'write',args:{ms:2700}});
+    S.gaze('camera',{hold:60000,blink:false});
     sysNotice((D.st.name || '你') + ' 重新进入了直播间');
     U?.chat?.setInput?.({ enabled: true, placeholder: '说点什么吧（或发出暗号 / 拖动底下的黄圆珠笔）' });
 
     WW.crossPen.configure({mode:'act5',autoEnterOnDrop:false,allowPortal:false,allowCatch:false,signalSent:false,onCatch:null,onPortalArmed:null});
     // 1) Momo locks eyes with a cold smirk and deliberately tips the 3D pen holder with one finger!
-    const result=await S.play('tease_tip_pen_holder',{now:true,force:true,dropHeroOffscreen:true});
+    const result=await WW.action.perform({id:'tease_tip_pen_holder',args:{dropHeroOffscreen:true}});
     if(!result.done)throw Error('笔筒演出中断');
     try { if (chat()) chat().chatterOn = false; } catch (e) { /* ignore */ }
     if (WW.crossPen && !WW.crossPen.active) {
@@ -383,12 +386,17 @@
       WW.crossPen.spawn({ mode: 'act5', allowPortal: false });
     }
 
-    // 2) D09 FLAGSHIP: Room plunges into Ib abyssal blackout; Momo crawls forward across the desk toward screen glass demanding the pen!
-    if (S?.playIbCrawlDemand) {
-      S.playIbCrawlDemand({ holdEnd: true });
-      _st(() => { if (X.phase === 'reconnect') herSay('把笔捡起来给我'); }, 1400);
-    }
+  }
 
+  // A call for help or an armed replay does not restart the open palm.
+  const waitingForPen=new Set(['pen','called','lit','ready']);
+  let demand;
+  async function askForPen(){
+    const result=await WW.action.perform({id:'chin_rest',args:{askPen:true}});
+    if(result.done && waitingForPen.has(WW.story.current.node)){
+      stage().gaze(null);
+      await WW.action.perform({id:'ib_blackout_crawl_demand_pen',args:{holdEnd:true}});
+    }
   }
 
   // ---------- Stage 2b: Pen Returned -> `patronizing_retrieve_pen` (`D03`, "乖", >=5cm rim clear) -> Hand-Cam Math-17 Diary ----------
@@ -400,10 +408,7 @@
     const rsNow = WW.runState ? WW.runState.get() : {};
     const hadSignalOrExit = Boolean(D._reconnectSignalFired || (Array.isArray(rsNow.exitedActors) && rsNow.exitedActors.length > 0));
     const retrieveClip = hadSignalOrExit ? 'patronizing_retrieve_pen' : 'reconnect_cold_snatch_insert';
-    await Promise.race([
-      S?.play?.(retrieveClip, { now: true, force: true, clearIbHold: true }) || sleep(4000),
-      sleep(4500),
-    ]);
+    await WW.action.perform({id:retrieveClip,args:{clearIbHold:true}});
     for(const line of WW.story.current.lines) herSay(line.text);
     await sleep(900);
 
@@ -648,9 +653,25 @@
     st.refused = false;
     st.ending = 'A';
     doc.title = '一直都在';
-    const ledger = await resolveLedgerSnapshot(D);
-    await sleep(1400);
-    end(D, { ending: 'A', docTitle: '一直都在', statusText: '《一直都在》', ledger });
+    D.hold=true;
+    st.ended=true;
+    st.endedAt=now();
+    D.save();
+    const ledger=resolveLedgerSnapshot(D);
+    ui().endings.tablemateClear({active:false});
+    viewerSay('游客_3819','行，那我也挂着看会儿书');
+    stage().gaze('camera',{hold:5500});
+    stage().expression('happy',.28,640,{hold:4000});
+    await sleep(1800);
+    const fade=doc.body.animate([{opacity:1},{opacity:0}],{duration:2400,fill:'forwards'});
+    const root=doc.documentElement, previous=root.style.background;
+    root.style.background='#000';
+    await fade.finished;
+    const record=await ledger;
+    bus().emit('story:ended',{ending:'A',title:'《一直都在》',ledger:record});
+    await deadEnd(D,{title:'《一直都在》',reason:'welcome',sfx:false,ledger:record});
+    fade.cancel();
+    root.style.background=previous;
   }
 
   // ---------- Ending B: 《正在输入》 (`12s` Zero-Blink Stare + `door_crack_long_breath` + Eternal Problem 17 + `寞寞 正在输入……`) ----------
@@ -848,6 +869,13 @@
   X.present=async ctx=>{
     const {s,choose,cleanup,valid}=ctx;
     const D=WW.director,U=ui(),S=stage();
+    if(demand && !waitingForPen.has(s.node)){
+      S.cancelClip('chin_rest');
+      S.cancelClip('ib_blackout_crawl_demand_pen');
+      await demand;
+      demand=null;
+      S.setIbCrawlMode(false);
+    }
     if(!X.running){
       X.running=true;X.done=false;D.st.s5=true;D.save();
       bus().emit('story:climax',{phase:'start'});
@@ -925,6 +953,7 @@
           S.gaze('camera',{hold:60000,blink:false});
           WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
+        demand ||= askForPen();
         if(s.choices.includes('drag'))U.vods.unlock('d0001');
         flushAnswers();
         return;
@@ -939,7 +968,11 @@
       case 'C':return finishEndingC(D);
       case 'Ω':return finishEndingApex(D);
       case 'landing':case 'shortcut':
-        if(s.node==='landing')await WW.pressure.age();
+        if(s.node==='landing'){
+          U.endings.tablemateClear({active:false});
+          S.prop('cup2',false);
+          await WW.pressure.age();
+        }
         WW.crossPen.enterPortal();
         return new Promise(resolve=>cleanup(resolve));
     }

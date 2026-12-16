@@ -927,6 +927,7 @@
         if(step.node==='dead')backstageSystem.triggerDoorBreachDeadEnd(event);
       });
       dragReceipt.catch(e=>console.error('拖笔回执失败',e));
+      return dragReceipt;
     }
     async function requestStory(path,body){
       const url='../api/mogents/story/'+encodeURIComponent(runConfig.sid)+path;

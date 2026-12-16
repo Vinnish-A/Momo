@@ -413,6 +413,9 @@
     if (activeTab === 'intimacy') return '';
     if (WW.climax?.phase === 'tablemate') return WW.story.current.gray || '';
     if (offered && activeTab==='public' && !input.value) return offered;
+    if (activeTab==='public' && WW.story?.current?.node==='empty' && input.value) {
+      return ['椅子怎么空了，笔还在桌上','她刚才一直在听吗'].find(line=>line.startsWith(input.value)) || '';
+    }
     if (chat.localGhost && activeTab==='public') return chat.localGhost;
     if (activeTab === 'dm') {
       const th = dmState.threads.get(dmState.current);

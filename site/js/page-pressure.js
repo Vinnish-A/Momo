@@ -26,6 +26,12 @@
       previous=list.scrollTop;
       dy=Math.max(-105,Math.min(105,dy+delta*.84));
     }
+    let pageY=scrollY;
+    function pageScroll(){
+      dy=Math.max(-105,Math.min(105,dy+pageY-scrollY));
+      pageY=scrollY;
+    }
+    window.addEventListener('scroll',pageScroll);
     list.addEventListener('scroll',scroll);
     function draw(now){
       const dt=Math.min(.05,(now-last)/1000),t=(now-start)/1000;
@@ -60,7 +66,7 @@
       frame=requestAnimationFrame(draw);
     }
     frame=requestAnimationFrame(draw);
-    return ()=>{cancelAnimationFrame(frame);list.removeEventListener('scroll',scroll);canvas.remove();};
+    return ()=>{cancelAnimationFrame(frame);list.removeEventListener('scroll',scroll);window.removeEventListener('scroll',pageScroll);canvas.remove();};
   }
 
   function prints(palms){
@@ -101,6 +107,17 @@
   // 位移量从脸中央向外衰减，同一个滤镜跨过画框和右栏。
   function contact({palms}){
     prints(palms);
+    // The chat history is hidden in full screen. Show contact on the glass
+    // here and leave the permanent prints on the restored chat panel.
+    const glass=[];
+    for(const [i,canvas] of [...document.querySelectorAll('.oil-palm')].entries()){
+      const [x,y]=Object.values(palms)[i];
+      const mark=canvas.cloneNode();
+      mark.getContext('2d').drawImage(canvas,0,0);
+      mark.className='glass-contact';
+      mark.style.cssText+=';width:17%;left:'+Math.max(10,Math.min(90,x*100))+'%;top:'+Math.max(30,Math.min(75,y*100))+'%;filter:invert(1);mix-blend-mode:screen;opacity:.58';
+      $('#player').append(mark);glass.push(mark);
+    }
     const r=WW.stage.host.getBoundingClientRect();
     const {L,R}=palms;
     const cx=(r.left+(L[0]+R[0])*.5*r.width)/innerWidth;
@@ -128,7 +145,7 @@
       raf=requestAnimationFrame(swell);
     }
     swell();
-    return ()=>{cancelAnimationFrame(raf);root.style.filter=saved;svg.remove();breath?.stop();};
+    return ()=>{glass.forEach(mark=>mark.remove());cancelAnimationFrame(raf);root.style.filter=saved;svg.remove();breath?.stop();};
   }
   async function press(signal){
     WW.stage.shot('stream');
@@ -190,7 +207,7 @@
     const cancel=()=>S.cancelClip(id);
     signal?.addEventListener('abort',cancel,{once:true});
     try{
-      const result=await WW.action.perform({id});
+      const result=await WW.action.perform({id,args:{holdChair:id==='act4_empty_turn'}});
       if(!result.done && !signal?.aborted)throw Error(result.error||id+' 中断');
     }finally{
       off.forEach(stop=>stop());
@@ -199,16 +216,19 @@
   }
   function empty(){
     const life=new AbortController();
+    // Keep writing audible until the hair retracts, including the quiet
+    // interval after the chair animation has finished.
+    A.focusPen(0,true);
     let retract,pen;
     const turn=setTimeout(()=>{
       motion('act4_empty_turn',{chair_scratch(){
         pen=A.sfx('pen_drag',{loop:true,gain:-13,pos:{x:0,y:-.18,z:-1.1}});
-      }},life.signal).finally(()=>pen?.stop());
+      }},life.signal);
     },14000);
     const spread=setTimeout(()=>{retract=hair();},50000);
     return ()=>{
       clearTimeout(turn);clearTimeout(spread);
-      life.abort();retract?.();pen?.stop();
+      life.abort();retract?.();pen?.stop();A.focusPen(null);WW.stage.rig.releaseEmptyChair?.();
     };
   }
   async function rise(){
@@ -240,6 +260,7 @@
   async function age(){
     const S=WW.stage;
     S.shot('stream');
+    S.sideScreen(false);
     S.penHolder.setHeroOffscreen(false);
     let dust,token;
     try{
