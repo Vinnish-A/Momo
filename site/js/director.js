@@ -393,7 +393,7 @@
       } else if (line.speaker === '寞寞') {
         await chat().herType(line.text,{raw:true,force:true});
       } else {
-        mustSay(line.speaker==='群众'?crowdName():line.speaker,line.text);
+        mustSay(line.speaker,line.text);
       }
       await sleep(ctx.s.node==='drink' && line.speaker==='寞寞' ? 2000 : 1450);
     }

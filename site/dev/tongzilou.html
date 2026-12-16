@@ -434,6 +434,7 @@
       <div id="ending-status-badge">直播已结束</div>
       <h2 id="ending-title">《意义的荒原》</h2>
       <p id="ending-desc"></p>
+      <div id="ending-messages"></div>
       <div id="bright-constellation-wrap">
         <iframe id="bright-constellation-frame" title="明亮空间 40 节点 126 分支全景编排星图"></iframe>
       </div>
@@ -4631,6 +4632,19 @@
       const badgeEl = document.getElementById('ending-status-badge');
       const titleEl = document.getElementById('ending-title');
       const descEl = document.getElementById('ending-desc');
+      const messages = document.getElementById('ending-messages');
+      messages.replaceChildren();
+      if (kind==='DEAD_END' && view?.death) {
+        const {online, broken} = view.death;
+        const lamps=document.createElement('p');
+        lamps.textContent=Object.entries(online || {}).filter(([actor])=>['夜航','芝士焗饭','小满','27'].includes(actor)).map(([actor,on])=> (on?'● ':'○ ')+actor).join('　');
+        messages.append(lamps);
+        for (const [who,entry] of Object.entries(broken)) {
+          const line=document.createElement('p');
+          line.textContent=who+'　'+entry.message;
+          messages.append(line);
+        }
+      }
       const contBtn = document.getElementById('ending-continue-btn');
       const restartBtn = document.getElementById('ending-restart-btn');
       const constBtn = document.getElementById('ending-constellation-btn');

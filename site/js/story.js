@@ -101,8 +101,8 @@
 
   function render(s) {
     if (!running) return;
-    if (current?.ticket===s.ticket && !active.signal.aborted) return update({stage:s});
     recovered();
+    if (current?.ticket===s.ticket && !active.signal.aborted) return update({stage:s});
     active?.abort();
     // The old close listener is gone, so dismissal cannot choose the same action twice.
     if ((current?.node === 'empty' && s.node !== 'empty') ||

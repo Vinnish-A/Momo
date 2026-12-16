@@ -138,7 +138,8 @@
     row.append(av);
     const body = el('div', { class: 'm-body' });
     let head = '';
-    const badge = m.badge || (isSelf ? self.badge : null);
+    const regular = !isSelf && !isHer && getIntimacyRanks().find(r=>r.name===name);
+    const badge = regular ? (regular.level ?? regular.lv) : m.badge || (isSelf ? self.badge : null);
     if (isHer) head += `<span class="tag-host">${esc(t('hostTag'))}</span>`;
     else if (badge) head += _.badgeHtml(badge);
     const stag = isSelf ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
@@ -149,7 +150,7 @@
       body.innerHTML = (name ? head : '') + `<span class="m-qbox">${icon('mail')}<em>${esc(t('qboxAsk'))}</em>${esc(q)}</span>`;
     } else if (kind === 'gift') {
       const txt = (m.text || t('giftLine', { user: name, gift: m.gift || t('cocoa'), n: m.count || 1 })).replace(/\s+×/, '×');
-      body.innerHTML = (m.badge ? _.badgeHtml(m.badge) : '') + icon('cocoa') + `<span class="m-text">${esc(txt)}</span>`;
+      body.innerHTML = (badge ? _.badgeHtml(badge) : '') + icon('cocoa') + `<span class="m-text">${esc(txt)}</span>`;
     } else if (kind === 'photo') {
       body.innerHTML = head + (m.caption || m.text ? `<span class="m-text">${_.richText(m.caption || m.text, opts)}</span>` : '');
       const btn = el('button', { class: 'm-photo', type: 'button', 'aria-label': t('photoOpen') }, el('img', { src: m.thumb || m.src, alt: m.caption || '', decoding: 'async' }));
@@ -342,8 +343,7 @@
     act1: ['晚上好，今天也一起自习', '可以让寞寞喝口水吗', '窗外雨声真好听，开始写题了', '伸个懒腰休息一下吧'],
     act2_dm: ['是你那边网络卡了吧', '我这边看她一直在安静写字啊', '刚刚画面是不是闪了一下', '救我'],
     act4_echo: ['别回头看门缝后面', '那四个账号为什么一直在线', '第0天的录像到底是谁拍的'],
-    act5_mate: ['嗯 我一直陪你', '不出门了 就在这里写完吧', '救我'],
-    act5_tug: ['救我'],
+    act5_mate: [],
   };
   const ghost = {
     mode: 'act1',
@@ -404,6 +404,7 @@
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
+    if (WW.story?.current?.node.startsWith('stay')) return WW.story.current.gray;
     if (offered && activeTab==='public' && !input.value) return offered;
     if (chat.localGhost && activeTab==='public') return chat.localGhost;
     if (activeTab === 'dm') {
@@ -512,9 +513,6 @@
     const stg = (e && +e.stage) || (+doc.documentElement.dataset.stage) || 1;
     const nextMode = stg >= 5 ? 'act5_mate' : stg === 4 ? 'act4_echo' : stg >= 2 ? 'act2_dm' : 'act1';
     chat.setGhost(GHOST_POOLS[nextMode], nextMode);
-  });
-  _.on('story:climax', (e) => {
-    if (!e || e.phase !== 'after') chat.setGhost(GHOST_POOLS.act5_tug, 'act5_tug');
   });
 
   // ================================================================ 私聊工作区（WW.ui.dm）

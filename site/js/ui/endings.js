@@ -222,7 +222,12 @@
     });
 
     // 冻结的在线列表：出事那一刻谁的灯灭了、谁的还亮着
-    const ranks = ui.intimacy ? ui.intimacy.ranks() : [];
+    const {online, departed=[], broken={}} = p.ledger || {};
+    const ranks = ui.intimacy.ranks().map(r=>({
+      ...r, online: online?.[r.name] ?? !departed.includes(r.name)
+    }));
+    const messages=Object.entries(broken).map(([who,entry])=>
+      el('p',{class:'de-dm'},el('b',{text:who}),el('span',{text:entry.message})));
     const frozen = el('ul', { class: 'de-online', 'aria-label': '在线列表' },
       ...ranks.map((r) => el('li', { class: r.online ? 'is-on' : 'is-off' },
         el('img', { src: _.avatarUrl(r.avatar, r.name), alt: '' }),
@@ -233,6 +238,7 @@
       el('h2', { class: 'de-title', text: titleText }),
       el('p', { class: 'de-reason', text: reasonText }),
       frozen,
+      ...messages,
       el('div', { class: 'de-actions' },
         retryBtn,
         el('button', {

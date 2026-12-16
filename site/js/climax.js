@@ -848,9 +848,16 @@
           bus().emit('story:tablemateEvasion',{round:tier});
           S.play(s.motion.name,{now:true,force:true,tier});
         }
+        U.chat.setTab('public');
         U.chat.setInput({enabled:true,placeholder:s.gray});
-        U.chat.setGhost(s.gray,'tablemate');
-        return say(['TM20','TM21','TM24'][tier]);
+        U.chat.setGhost([s.gray],'tablemate');
+        // 进入同桌后已经可以回答。配音加载失败不应中止本拍或要求重连。
+        try { await say(['TM20','TM21','TM24'][tier]); }
+        catch (error) {
+          console.warn('同桌提问配音未能播放',error.name);
+          if(valid()) U.live.caption(s.lines.find(line=>line.speaker==='寞寞').text,5000);
+        }
+        return;
       }
       case 'automatic':
         U.chat.setInput({enabled:false,value:'好'});
@@ -878,7 +885,7 @@
       case 'resist':return;
       case 'A':return finishEndingA(D);
       case 'B':return finishEndingB(D);
-      case 'dead':return deadEnd(D);
+      case 'dead':return deadEnd(D,{ledger:s.death});
       case 'C':return finishEndingC(D);
       case 'Ω':return finishEndingApex(D);
       case 'landing':case 'shortcut':
