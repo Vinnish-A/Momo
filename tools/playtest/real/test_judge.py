@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import json
+from types import SimpleNamespace
 
 import judge
 from chaos import TRIALS
@@ -77,13 +78,16 @@ def test_channels():
 def test_report(tmp_path):
     line = judge.Line(8, "私聊/27", "27", "哪儿听来的")
     task = (Path("example/steps.jsonl"), line, {"玩家输入": "我刚说过了"})
-    verdict = judge.Verdict(
-        context="", repeat="和上一句一样", answer="已经答过了", identity=""
-    )
-    judge.report(tmp_path, [task[0]], [task, task], {0: verdict})
+    first = {k: {"理由": "合理反应，未脱节", "结论": "合格"} for k in judge.ITEMS}
+    first["repeat"] = {"理由": "和上一句一样", "结论": "不合格"}
+    second = {**first, "answer": {"理由": "已经答过了", "结论": "不合格"}}
+    judge.report(tmp_path, [task[0]], [task, task], {0: (first, second)})
     text = (tmp_path / "judge.md").read_text()
     assert "共 1 条回复，1 条" in text and "哪儿听来的" in text
-    assert "和上一句一样" in text and "已经答过了" in text
+    definite, split = text.split("## 两次结论不同")
+    assert "和上一句一样" in definite and "已经答过了" not in definite
+    assert "已经答过了" in split and "没接住上下文　0" in text
+    assert "答非所问或重复提问　0" in text
     assert (
         json.loads((tmp_path / "judge.jsonl").read_text().splitlines()[1])["verdict"]
         is None
@@ -111,13 +115,21 @@ def test_independent_review(monkeypatch, tmp_path):
         def __init__(self, *args, **kwargs):
             pass
 
+        def chat(self, **kwargs):
+            prompts.append(json.loads(kwargs["user_prompt"]))
+            return SimpleNamespace(
+                content=json.dumps({k: "合理反应，未脱节" for k in judge.ITEMS})
+            )
+
         def chat_structured(self, schema, **kwargs):
             prompts.append(json.loads(kwargs["user_prompt"]))
             if schema is judge.Links:
                 return judge.Links(ids=[1]), None
-            return judge.Verdict(context="", repeat="", answer="", identity=""), None
+            assert schema is judge.Failures
+            assert set(prompts[-1]) == set(judge.ITEMS)
+            return judge.Failures(**{k: False for k in judge.ITEMS}), None
 
-    monkeypatch.setattr(config, "load_llm_config", lambda: None)
+    monkeypatch.setattr(config, "load_llm_config", lambda: config.LLMConfig("", "", ""))
     monkeypatch.setattr(llm_client, "MinimalLLMClient", Client)
     for i in (1, 2):
         folder = tmp_path / str(i)
@@ -128,6 +140,20 @@ def test_independent_review(monkeypatch, tmp_path):
         (folder / "steps.jsonl").write_text(json.dumps(frames[0], ensure_ascii=False))
     judge.evaluate([tmp_path, tmp_path / "1"], tmp_path, 1)
     assert "共 2 条回复" in (tmp_path / "judge.md").read_text()
-    assert len(prompts) == 4
-    assert "之后的消息" not in str(prompts[-1])
-    assert "第1局" not in str(prompts[-1])
+    assert len(prompts) == 10
+    assert prompts[2] == prompts[4] and prompts[6] == prompts[8]
+    assert "未脱节" not in str(prompts[4])
+    assert "0 条至少一项不合格" in (tmp_path / "judge.md").read_text()
+    assert "之后的消息" not in str(prompts[-2])
+    assert "第1局" not in str(prompts[-2])
+
+
+def test_disagreement_not_counted_as_match(tmp_path):
+    a = {k: {"理由": "没问题", "结论": "合格"} for k in judge.ITEMS}
+    b = {**a, "context": {"理由": "话题不搭", "结论": "不合格"}}
+    c = {**a, "identity": {"理由": "认错人", "结论": "不合格"}}
+    labels = [dict(row=i, failed="-", reason="合理") for i in [1, 2]]
+    judge.compare(tmp_path, labels, {0: (b, c), 1: (a, a)})
+    text = (tmp_path / "calibration.md").read_text()
+    assert "一致 1/2" in text and "逐项一致 6/8" in text
+    assert "分歧 1/2" in text
