@@ -52,7 +52,18 @@ class Game:
         p.evaluate("""()=>{
           window.visitLog=window.WW?.story?.current ? [[WW.story.current.act,Date.now()]] : [];
           window.posts=[];
+          window.deskLines=[];
           if(document.querySelector('#webgl-canvas')){visitLog.push(['V',Date.now()]);return;}
+          WW.bus.on('ui:caption',({text})=>{
+            if (document.documentElement.classList.contains('is-tablemate-clear') &&
+                text && text!=='消息没发出去，请再试一次')
+              deskLines.push({说话人:'寞寞', 原文:text});
+          });
+          new MutationObserver(changes=>{
+            for(const change of changes) for(const item of change.addedNodes)
+              if(item.classList?.contains('tablemate-echo'))
+                deskLines.push({说话人:'玩家', 原文:item.textContent.slice(2)});
+          }).observe(document.body,{childList:true,subtree:true});
           WW.bus.on('story:node',({act})=>{
             visitLog.push([act,Date.now()]);
             const post=WW.story.current?.post;
@@ -116,6 +127,7 @@ class Game:
                 self.act = a
         self.posts.extend(posts)
         data = p.evaluate(SCREEN)
+        data["同桌对话"] = p.evaluate("window.deskLines?.splice(0)||[]")
         folder = self.folder / self.act
         folder.mkdir(exist_ok=True)
         path = folder / f"{self.i:04}.jpg"

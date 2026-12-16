@@ -1,5 +1,3 @@
-from urllib.parse import urlencode
-
 """Launch only a private server. No attach mode, shared profile or permanent state."""
 import os
 import socket
@@ -9,6 +7,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
@@ -69,26 +68,9 @@ def room(model=False, headed=False, at=None):
                         "--autoplay-policy=no-user-gesture-required",
                     ],
                 )
-                ctx = b.new_context(
-                    viewport={"width": 1200, "height": 820}, locale="zh-CN"
-                )
-                ctx.add_init_script(path=HERE / "ears.js")
-                p = ctx.new_page()
-                p.set_default_timeout(5000)
                 try:
-                    query = urlencode({"nowarm": 1, **({"at": at} if at else {})})
-                    p.goto(
-                        f"http://127.0.0.1:{port}/?{query}",
-                        wait_until="domcontentloaded",
-                        timeout=90000,
-                    )
-                    if at:
-                        p.wait_for_function("""() => document.querySelector('#webgl-canvas') ||
-                            (window.WW?.story?.current && !WW.story.current.scene?.checkpoint &&
-                             !['shortcut','landing'].includes(WW.story.current.node))""",timeout=150000)
-                    else:
-                        p.wait_for_function("!!window.WW?.stage && WW.ui.live.gate.isOpen()",timeout=120000)
-                    yield p
+                    with fresh_page(b, port, at) as page:
+                        yield page
                 finally:
                     b.close()
         finally:
@@ -99,3 +81,32 @@ def room(model=False, headed=False, at=None):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+
+
+@contextmanager
+def fresh_page(b, port, at):
+    ctx = b.new_context(viewport={"width": 1200, "height": 820}, locale="zh-CN")
+    ctx.add_init_script(path=HERE / "ears.js")
+    p = ctx.new_page()
+    p.set_default_timeout(5000)
+    try:
+        query = urlencode({"nowarm": 1, **({"at": at} if at else {})})
+        p.goto(
+            f"http://127.0.0.1:{port}/?{query}",
+            wait_until="domcontentloaded",
+            timeout=90000,
+        )
+        if at:
+            p.wait_for_function(
+                """() => document.querySelector('#webgl-canvas') ||
+                (window.WW?.story?.current && !WW.story.current.scene?.checkpoint &&
+                 !['shortcut','landing'].includes(WW.story.current.node))""",
+                timeout=150000,
+            )
+        else:
+            p.wait_for_function(
+                "!!window.WW?.stage && WW.ui.live.gate.isOpen()", timeout=120000
+            )
+        yield p
+    finally:
+        ctx.close()
