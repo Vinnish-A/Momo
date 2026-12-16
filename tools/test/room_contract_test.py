@@ -16,6 +16,9 @@ def main():
         os.environ["MOMO_STATE"] = tmp
         from app import app
         from mogents import dialogue
+        from mogents import critical
+        from experiments.recog3 import offline
+        critical.classify = offline.classify
         from mogents.llm_client import CallMetrics, LLMResponse
         from mogents.voice import VOICE
 

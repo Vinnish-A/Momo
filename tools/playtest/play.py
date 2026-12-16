@@ -425,7 +425,7 @@ class Game:
         elif cmd == "等待":
             self.wait(int(arg))
             limit = self.s["timeout"]
-            if limit and not self.s["away"] and (int(arg)>=self.s["remaining"] if node=="negotiate" else self.elapsed() - self.since >= limit):
+            if limit and not self.s["away"] and (self.s["remaining"] is not None and int(arg)>=self.s["remaining"]):
                 self.post(self.path + "/timeout")
                 self.notes.append("等到了本拍的时限")
         elif cmd == "等到超时":
@@ -434,8 +434,7 @@ class Game:
             self.wait(
                 max(
                     0,
-                    math.ceil(self.s["remaining"]) if node=="negotiate" else self.s["timeout"]
-                    - self.info.get("clock", int(self.elapsed() - self.since)),
+                    math.ceil(self.s["remaining"]),
                 )
             )
             self.post(self.path + "/timeout")

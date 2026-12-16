@@ -12,6 +12,10 @@ python3 -B tools/playtest/play.py --offline --script tools/playtest/routes/B.txt
 
 `--offline` 和 `--model` 都会启动独立的 Momo HTTP 服务，用系统分配的本机端口和临时 MOMO_STATE。退出会清理服务和存档，保留本局文字记录。前者替换语言模型，已给定意思的台词原样返回，日常聊天只回占位句。后者用服务端已有的模型配置，会产生真实调用。剧情、证据、记分、回执和验门都经过实际服务。每位试玩者可以各自启动一局。
 
+离线试玩和模糊测试的分类答案在 `Mogents/experiments/recog3/offline.py`。未列出的台词默认闲聊，同桌阶段默认回避。可设置 `MOMO_TEST_CHOICES` 指向 UTF-8 JSON 文件，用完整输入指定模型返回值。例如 `{"凭什么？我拒绝。":{"choice":"refuse","confidence":"high"}}`。只有 `--model` 能检查模型是否懂这句话。
+
+暂停 868 回放后，回答 27 或等到超时会回到回放列表。可以继续查其他回放，输入 `继续` 才进入匿名帖。
+
 也可以共用专门启动的试玩服务。在另一个终端运行第二行，端口换成第一行打印的值。需要真实模型时，第一行加 `--model`。
 
 ```sh

@@ -142,6 +142,9 @@ def verify_integration():
     with nullcontext() if live else patch.object(dialogue, "client") as stub:
         if not live:
             stub.return_value.chat.side_effect = model
+            from mogents import critical
+            from experiments.recog3 import offline
+            critical.classify = offline.classify
         sid = client.post("/api/session", json={}).json()["sid"]
 
         def send(endpoint, **kw):

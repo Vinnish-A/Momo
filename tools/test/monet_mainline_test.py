@@ -61,7 +61,7 @@ def walk(api):
     def say(text, channel="public", **extra):
         out = post("v6-step", text=text, channel=channel, **extra)
         assert out["ok"] and (
-            out["reply"] or out["decision"] in ("signal", "accept", "paid_action")
+            out["reply"] or out["decision"] in ("signal", "accept", "paid_action", "drink")
         ), out
         print(
             channel,
@@ -96,6 +96,8 @@ def walk(api):
     choose("pause")
     settle("shadow_reply")
     say("椅子后面有个人影", "dm:27")
+    settle("archive")
+    choose("continue")
     settle("tapping")
     assert say("别开门", "dm:芝士焗饭")["stage"]["node"] == "tapping"
     say("sip", "perk", paid=True)

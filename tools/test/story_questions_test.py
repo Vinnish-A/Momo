@@ -18,6 +18,9 @@ def main():
         import app
         from unittest.mock import patch
         from mogents import dialogue
+        from mogents import critical
+        from experiments.recog3 import offline
+        critical.classify = offline.classify
         from mogents.monet_contract import context, room
         from mogents.llm_client import CallMetrics, LLMResponse
 
