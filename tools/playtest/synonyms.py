@@ -65,7 +65,8 @@ def scene(r, g, t):
 
     def unlock():
         for k in ("ask_868", "ask_412", "ask_655"):
-            r.apply(event(k))
+            if not s.state.values["v" + k[4:]]:
+                r.apply(event(k))
 
     if g in ("meme", "offence", "plan"):
         if g == "plan":
