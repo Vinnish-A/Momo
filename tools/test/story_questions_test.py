@@ -30,6 +30,8 @@ def main():
         model.calls = []
 
         def respond(**kwargs):
+            if kwargs["system_prompt"] == dialogue.REVIEW:
+                return LLMResponse('{"ok":true}', CallMetrics(1))
             model.calls.append(kwargs)
             return LLMResponse(
                 '{"line":"' + model.answer + '","react":"nod","memory":"","action":""}',
@@ -69,6 +71,7 @@ def main():
             ]:
                 sid = "story-test-" + topic
                 before = len(model.calls)
+                model.answer = "这个我不方便说"
                 response = submit(sid, first)
                 assert not response["qbox_closed"] and response["reply"]
                 assert not re.search(r"[0-9０-９]", "".join(response["reply"]))
@@ -76,8 +79,9 @@ def main():
                 blocked = submit(sid, second)
                 assert blocked["qbox_closed"] and blocked["reply"] == []
                 assert submit(sid, "我能再问一个问题吗")["qbox_closed"]
-                assert len(model.calls) == before
+                assert len(model.calls) == before + 1
                 assert second not in str(room(sid).session.dialogue)
+                model.answer = "还行，刚歇了一会儿"
                 independent = submit(sid + "-other", "今天学得怎么样呀")
                 assert independent["reply"] == [model.answer]
                 assert not independent["qbox_closed"]
@@ -94,17 +98,19 @@ def main():
             before = len(model.calls)
             for channel in ["public", "qbox", "dm:27", "dm:夜航"]:
                 for text in ["我刚从楼里回来，门禁密码是多少", "你家门牌号是几号"]:
+                    model.answer = "门禁的事不告诉你" if "门禁" in text else "住哪儿可不能说"
                     answer = submit(
                         sid, text, act=5, channel=channel, visited_underworld=True
                     )
                     assert answer["reply"] and not re.search(
                         r"\d", "".join(answer["reply"])
                     ), answer
-            assert len(model.calls) == before
+            assert len(model.calls) == before + 8
+            before = len(model.calls)
             model.answer = "密码是7391"
             result = submit("story-test-leak", "今天学得怎么样呀")
             assert "7391" not in str(result), result
-            assert result["fallback"] and len(model.calls) == before + 2
+            assert result["silent"] and not result["reply"] and len(model.calls) == before + 3
             mock.stop()
             print(
                 "PASS No answers after visiting the building or in DMs, no generated code disclosure"

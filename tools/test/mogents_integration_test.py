@@ -126,13 +126,31 @@ def verify_integration():
 
     live = os.getenv("MOMO_LIVE_TEST") == "1"
 
+    replies = iter(
+        [
+            "好啊，坐我旁边吧",
+            "嗓子不太舒服",
+            "我在值班",
+            "手还没腾出来",
+            "期末快到了啊",
+            "我今天刚回来",
+            "晚班还顺利吗",
+            "这儿真安静",
+            "给你一颗糖",
+            "一起歇一会儿吧",
+            "我也看见了",
+        ]
+    )
+
     def model(**kwargs):
         user = json.loads(kwargs["user_prompt"])
-        if "candidates" in user:
+        if kwargs["system_prompt"] == dialogue.REVIEW:
+            out = dict(ok=True)
+        elif "candidates" in user:
             out = dict(meme=True, id="kfc", conf=0.95)
         else:
             out = dict(
-                line="好啊，坐我旁边吧",
+                line=next(replies),
                 react="nod",
                 memory="",
                 action=user.get("动作决定", ""),
@@ -158,13 +176,13 @@ def verify_integration():
             assert v.status_code == 200 and v.json()["accepted"]
         text = "我刚下晚班，能坐你旁边吗？"
         turn = send("turn", msgs=[dict(text=text)], name=name)
-        assert turn["ok"] and turn["beat"]["reply"] and not turn["fallback"]
+        assert turn["ok"] and turn["beat"]["reply"] and not turn["silent"]
         for ch, q in [
             ("qbox", "你平时为什么不开麦？"),
             ("dm:夜航", "你今晚也值夜班吗？"),
         ]:
             result = send("v6-step", channel=ch, text=q)
-            assert result["ok"] and result["reply"] and not result["fallback"]
+            assert result["ok"] and result["reply"] and not result["silent"]
         assert not send("v6-step", text="能摇花手吗")["motions_v2_plan"]
         act = send("v6-step", text="摇花手", paid=True)
         assert (
