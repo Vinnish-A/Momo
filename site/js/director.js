@@ -358,6 +358,10 @@
   let displayedAct = 0;
   D.presentStage = s => {
     const n = ['','I','II','III','IV','V'].indexOf(s.act);
+    if (n > 1 || (n === 1 && !['welcome','exam','finals','visiting','delivery','rooster'].includes(s.node))) {
+      st.said.chicken = true;
+      ui().live.setMic(true);
+    }
     if (n === displayedAct) return;
     displayedAct = n;
     enter(n, {resume:true});
@@ -387,7 +391,7 @@
       } else {
         mustSay(line.speaker==='群众'?crowdName():line.speaker,line.text);
       }
-      await sleep(1450);
+      await sleep(ctx.s.node==='drink' && line.speaker==='寞寞' ? 2000 : 1450);
     }
   }
   D.presentInsert = async ({s}) => {
@@ -422,27 +426,69 @@
     const result=await WW.action.perform(id,{source:'story'});
     if (!result.done) throw Error('动作没有完成 '+(id.id||id));
   }
+  // 只用分类结果选片段。旧笔只由 Monet 的 thrown 节点放行。
+  const tapClips = new Map([
+    ['gesture','gesture'], ['stand','stand'], ['lean','lean'], ['face','face'], ['speak','voice'],
+    ['reach:书','book'], ['reach:手机','phone'], ['reach:耳机','headphones'],
+    ['reach:笔筒','holder'], ['reach:头发','hair'],
+    ['throw_object:笔筒','throw_holder'], ['throw_object:书','throw_book'], ['throw_object:杯子','throw_cup'],
+  ]);
+  function tapClip({stage,tap_kind:kind,tap_target:target}) {
+    if(stage.node==='thrown') return 'act3_double_throw_pen';
+    if(stage.node==='drink') return 'act3_tap_sip';
+    const key=kind==='reach'||kind==='throw_object' ? kind+':'+target : kind;
+    return 'act3_tap_'+(tapClips.get(key)||'unknown');
+  }
+  D.orderTap=async (channel,text)=>{
+    const w=WW.action.window(ACT3_WIN);
+    if(!w || w.ordering || w.used) return {ok:false,why:'busy'};
+    w.ordering=true;
+    try {
+      const res=await WW.api.v6Step({channel,text,paid:true,window_tag:'tapping_crisis'},{deferStory:true});
+      if(WW.action.window(ACT3_WIN)!==w) return {ok:false,why:'expired'};
+      const accepted=['drink','interrupt','thrown'].includes(res.stage.node);
+      if(accepted) {
+        const id=tapClip(res);
+        const started=WW.action.request({id},{source:'mogents',paid:true});
+        if(!started.result) console.warn('点播动作未启动',id);
+      }
+      await WW.story.update(res);
+      return {ok:accepted,mode:'tapping'};
+    } finally { w.ordering=false; }
+  };
+  async function finishOrder(resumeClip) {
+    const running=pendingMove;
+    pendingMove=null;
+    if(!running) return resumeClip ? move(resumeClip) : WW.action.settled();
+    const result=await running;
+    if(!result?.done) throw Error('点播中断');
+    // 扔杯的片段只演到杯子落桌，其他非扔笔片段自带喝水收尾。
+    if(result.id==='act3_tap_throw_cup') await move('act3_tap_sip');
+  }
   function actionWindow(ctx,id) {
     const tapping=id===ACT3_WIN;
     WW.action.open(id,{allow:1,mode:tapping?'hand':'normal'});
-    const win={active:true,rescue(req,source){
-      if (!['command','perk'].includes(source)) return false;
-      return WW.action.request(typeof req==='string'?{id:req}:req,{source}).handled;
-    }};
+    const win={active:true};
     D[tapping?'cheeseRescueWindow':'eggWindow']=win;
     ctx.on('action:start',a=>{
       if (a.window!==id) return;
       pendingMove=WW.action.settled();
-      if(tapping)stage()?.cancelClip?.('tap_fingers_desk_2tier');
-      if(a.source==='command'||(a.source==='perk' && (!tapping || a.id!=='sip'))) {
+      if(tapping) {
+        stage().cancelClip('tap_fingers_desk_2tier');
+        if(a.id==='act3_tap_voice') audio().sfx('breath_in',{bus:'actions',room:true,scripted:true,delay:0.18});
+        return;
+      }
+      if(a.source==='perk') {
         WW.api.v6Step({channel:'perk',paid:true,text:a.id},{autoApply:false});
       }
-
     });
     ctx.cleanup(()=>{
       win.active=false;
       WW.action.close(id);
-      if(tapping){stage()?.cancelClip?.('tap_fingers_desk_2tier');ui().chat.setDmGhost?.('芝士焗饭',null);}
+      if(tapping){
+        if(!pendingMove) stage().cancelClip('tap_fingers_desk_2tier');
+        ui().chat.setDmGhost?.('芝士焗饭',null);
+      }
       else ui().chat.setGhost?.('', 'act1');
     });
   }
@@ -468,7 +514,6 @@
         await scriptLines(ctx);
         await sleep(5000); patBeat();
         await sleep(10000); await freezeBeat();
-        await sleep(8500); await micAccident();
         return;
       case 'rooster':
         await sleep((s.not_before||0)*1000+100);
@@ -486,10 +531,7 @@
           bus().emit('story:cheeseRescued',{clip:node});
           C.silent.delete('芝士焗饭');
         }
-        if (pendingMove) {
-          const result=await pendingMove; pendingMove=null;
-          if(!result?.done) throw Error('点播中断');
-        } else await WW.action.settled();
+        await finishOrder(node==='drink'?'act3_tap_sip':node==='interrupt'?'act3_tap_unknown':null);
         break;
       case 'stretch': await move('self_stretch'); break;
       case 'drop_pen':
@@ -551,7 +593,7 @@
         U.chat.setDmGhost?.('芝士焗饭','说不定真是外卖员，开门看一眼呗');
         break;
       case 'thrown':
-        await move('act3_double_throw_pen');
+        await finishOrder('act3_double_throw_pen');
         S.penHolder.setHeroOffscreen(true);
         bus().emit('story:doubleThrowPen');
         break;
@@ -882,13 +924,11 @@
     return WW.phonecast || null;
   }
   async function chickenBeat() {
-    if (st.said.chicken) return;
     const C = chat(); C.chatterOn = false;                       // 这一段只有看手机的人在说话
     try { await chickenRun(); } finally { C.chatterOn = true; }
   }
   async function chickenRun() {
-    st.said.chicken = true; save();
-    try { WW.fx?.preload?.([CHICK_HIT, CHICK_EYE, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream_hit', 'scream_tail']); } catch (e) { /* ignore */ }
+    try { WW.fx?.preload?.([CHICK_HIT, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream_hit', 'scream_tail']); } catch (e) { /* ignore */ }
     const S = stage(), C = chat(), A = audio(), U = ui(), B = D.data.beats?.chicken || {};
     const dm = U.live?.danmaku, SP = S?.phone, PC = await ensurePhonecast();
     const feed = B.feed || [];
@@ -896,9 +936,12 @@
     if (vIdx < 0) { for (let k = feed.length - 1; k >= 0; k--) if (feed[k]?.video) { vIdx = k; break; } }
     vIdx = Math.max(0, vIdx);
     try { WW.fx?.preload?.(feed.map((x) => x.img).filter(Boolean)); } catch (e) { /* ignore */ }
-    // 1 拿起手机。先不说话，弹幕先发现
-    if (SP?.pickUp) await SP.pickUp({ ms: 1900 }); else { S?.play?.('look_phone', { now: true }); S?.phoneLight?.(); await sleep(1800); }
-    let scroll = SP?.scroll ? SP.scroll({ ms: 95000, auto: !SP.flick }) : null;
+    if (S._perf.penInHand) await move('pen_put');
+    const up = await SP.pickUp({ ms: 1900 });
+    if (!up.done) throw Error('没能拿起手机');
+    ui().live.setMic(true);
+    let scroll = SP.scroll({ms:95000,auto:false});
+    st.said.chicken = true; save();
     say(B.notice?.user || '芝士焗饭', B.notice?.text || '主播开始摸鱼了w');
     await sleep(4200);
     await C.herType(B.share || '等下刷到个好笑的', { raw: true });
@@ -984,42 +1027,32 @@
     D.rungUntil = Math.max(D.rungUntil || 0, vnow() + rand(22000, 26000));
   }
 
-  // 尖叫那一下（鸡叫）：直播画面硬切成一张灰铅笔画的脸，只有一只眼睛是真的，一道细细的红泪；半途跳一格推近到那只眼睛。
-  // 声音就是那声尖叫，落地那一帧响。不用她的 3D 脸（拉长的下巴读起来好笑），也不用恐怖片库存脸（用户 2026-12-09）
-  const CHICK_HIT = './img/scare/chicken_doodle.jpg', CHICK_EYE = './img/scare/chicken_doodle_eye.jpg';
+  const CHICK_HIT = './img/scare/real_wrong.jpg';
   function screamHit(ms = 780) {
     const S = stage(), A = audio();
-    if (WW.safeMode) { S?.glitch?.('hiccup', ms); try { A?.scream?.({ ms, gain: -10 }); } catch (e) { /* ignore */ } ui().stimulus?.mark?.('scare'); return; }
-    const yell = () => { try { A?.scream?.({ ms }); } catch (e) { /* ignore */ } };
     ui().stimulus?.mark?.('scare');
-    WW.meta?.buzz?.(260);
-    if (WW.fx?.hit) {
-      try {
-        WW.fx.hit({ image: [{ src: CHICK_HIT, at: 0 }, { src: CHICK_EYE, at: Math.round(ms * 0.52) }], frame: '#player', ms, motion: ['stop', 'shake'],
-          sound: [yell], after: 'snap', passThrough: true, wait: 900, onLand: () => { try { WW.dex?.seen?.(CHICK_HIT); } catch (e) { /* ignore */ } } });
-        return;
-      } catch (e) { /* 退回去 */ }
+    if (WW.safeMode) {
+      S.glitch('hiccup',ms);
+      A.scream({ms,gain:-10});
+      return;
     }
-    yell(); screamCut(CHICK_HIT, ms);
-  }
-  // 尖叫那一下：整个直播画面硬切成一张照片，ms 毫秒后硬切回来（没有过渡、没有缩放；图没到就不切）
-  function screamCut(src, ms = 620) {
-    const host = document.getElementById('player'); if (!host) return;
-    const im = new Image();
-    im.onload = () => {
-      const d = document.createElement('div');
-      d.setAttribute('aria-hidden', 'true');
-      d.style.cssText = 'position:absolute;inset:0;z-index:60;background:#000;pointer-events:none;overflow:hidden';
-      im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
-      d.appendChild(im); host.appendChild(d);
-      ui().stimulus?.mark?.('scare');
-      WW.meta?.buzz?.(260);
-      // 中间错一帧（往旁边跳一下），不缩放
-      setTimeout(() => { im.style.transform = 'translate(-1.5%,0.8%)'; }, ms * 0.45);
-      setTimeout(() => { im.style.transform = ''; }, ms * 0.55);
-      setTimeout(() => d.remove(), ms);
-    };
-    im.src = src;
+    WW.meta?.buzz?.(260);
+    WW.fx.hit({
+      frame:'#player', image:CHICK_HIT, pos:'53% 42%', ms,
+      motion:['stop','shake'], sound:[()=>A.scream({ms})],
+      after:'snap', passThrough:true, wait:900,
+      content(layer,{at}) {
+        // 双眼的中点在原图 (760,380) 附近。窄屏下留足两眼的宽度。
+        const img=layer.querySelector('img');
+        const aspect=layer.clientWidth/layer.clientHeight;
+        const zoom=Math.min(1.85,Math.max(1,aspect*1.18));
+        img.style.transformOrigin='53% 42%';
+        at(Math.round(ms*0.52),()=>{
+          img.style.transform=`translate(-3%,8%) scale(${zoom})`;
+        });
+      },
+      onLand:()=>WW.dex?.seen?.(CHICK_HIT),
+    });
   }
 
   // ---------- 第二段 ----------
@@ -1367,9 +1400,6 @@
   // ---------- Act 3 Ω 入口：敲桌时她真身在芝士门外，桌前敲桌的是分身；/200 把笔扔出来 → 分身照做（2026-12-14 定） ----------
   // 扔笔本身让分身的手离开桌面，敲桌停下，芝士也得救。已解锁《第 0 天》：笔能拖进去，趁她真身还在门外进楼（跳过第四、五幕）。
   // 没解锁、或者一直不拖：她回来，黑幕，笔回到她手里（同第一幕不还笔，E03）。分身扔笔的动画是空位 act3_double_throw_pen。
-  D.penReclaimMs = D.penReclaimMs || 20000;
-  D.doubleThrowPen = () => WW.api.v6Step({channel:'perk',paid:true,text:'throw_pen'},{autoApply:false});
-
   const ACT3_WIN = 'act3_tapping';
   // 第1000天纪念图（侧栏置顶）：玩偶的眼睛一只只被铅笔点上（A17 v0–v6）。只在你没看着那张图的时候换；
   // 鬼影闪一下的那一帧是「下一只」
@@ -2169,16 +2199,6 @@
     L?.trackingLost?.(true); setTimeout(() => L?.trackingLost?.(false), 360);
     at(1600, () => sayLines(chat().data.chatter?.hiccup, [1300, 3000]));
   }
-  // 麦克风「不小心」开了三秒：第一次听见她的声音
-  async function micAccident() {
-    if (st.said.mic) return; st.said.mic = true; save();
-    stage()?.gaze?.('desk');
-    const L = ui().live;
-    L?.setMic?.(true); await sleep(600);
-    await voice('mic_17');
-    sayLines(D.data.beats?.mic || chat().data.chatter?.mic, [900, 1600]);
-    chat().later(rand(6500, 8500), () => { L?.setMic?.(false); chat().herType(pick(D.data.her?.intro?.mic_oops) || '啊不小心碰到麦了'); });
-  }
   // 小林的切片：芝士焗饭甩一张切片卡
   function postClip() {
     if (st.said.clip) return;
@@ -2317,14 +2337,6 @@
       at(rand(1200, 1800), () => C.herType(n === 1 ? '那一期别看' : (day ? `第${day}天我也记得` : '那天我也在'), { raw: true, force: true, glance: false }));
       at(8400, () => stage()?.headTo?.(null));
     });
-  }
-
-  async function micName() {
-    if (st.said.micName || !WW.voice?.name) return; st.said.micName = true; save();
-    const L = ui().live;
-    L?.setMic?.(true); await sleep(700);
-    await WW.voice.name();
-    await sleep(500); L?.setMic?.(false);
   }
 
   // 常驻观众接你的话（不再把你晾在一边）

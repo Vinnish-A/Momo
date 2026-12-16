@@ -474,7 +474,7 @@
     if (n === 'key' || n === 'keys' || n === 'type') return key(opts);
     if (n === 'keys_short' || n === 'keys_long') return typing.burst(n === 'keys_long' ? 'long' : 'short', opts);
     if (!started) return null;
-    if ((n === 'breath_in' || n === 'breath_out') && !breathTake({ breath: true }, 'sfx:' + n)) return null;
+    if ((n === 'breath_in' || n === 'breath_out') && !opts.scripted && !breathTake({ breath: true }, 'sfx:' + n)) return null;
     if (n === 'ping') {   // two pings closer than 70 ms in play time = one; a burst scheduled ahead on the audio clock keeps every ping
       const now = performance.now(), at = now + 1000 * Math.max(0, +opts.delay || 0);
       pingAt = pingAt.filter((x) => x > now - 200);

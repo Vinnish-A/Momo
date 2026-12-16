@@ -224,7 +224,7 @@ async function main() {
     assert.deepStrictEqual(played, ['nailoong_belly_laugh'], 'plays in the act-1 hype window');
     console.log('  [PASS] 奶龙 fallback only in the act-1 hype window');
   }
-  // 9. 点播指令：/80 兑同价固定项，/200 描述 是自定义动作；积分不够不扣；起哄窗口里付过的才照做；分身敲桌时扔笔走 Ω 入口
+  // 9. 点播指令：/80 兑同价固定项，/200 描述 是自定义动作；积分不够不扣；起哄窗口里付过的才照做
   {
     const { WW, played } = makeWorld({ clips: { sip: { ms: 20 }, wave_small: { ms: 20 } } });
     await WW.action.ready;
@@ -263,34 +263,26 @@ async function main() {
     assert.strictEqual(WW.command.run('/120').why, 'pick');
     assert.strictEqual(WW.command.run('/999').why, 'no_item');
     assert.strictEqual(WW.command.run('/150 挥手').why, 'price');
-    // 第三幕分身敲桌：/200 把笔扔出来 → 交给 director.doubleThrowPen
-    pts = 400;
-    let thrown = null;
-    WW.director.cheeseRescueWindow = { active: true, rescue: () => true };
-    WW.director.doubleThrowPen = (d) => { thrown = d; };
-    WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
-    r = await WW.command.run('/200 把笔扔出来');
-    assert.strictEqual(r.mode, 'throw_pen'); assert.strictEqual(thrown, '把笔扔出来'); assert.strictEqual(pts, 200);
-    console.log('  [PASS] /N commands: presets, custom /200, no charge when short or too early, act-3 throw-pen hands off');
+    console.log('  [PASS] /N commands: presets, custom /200, no charge when short or too early');
   }
-  for (const crisis of [false,true]) {
+  {
     for (const desc of ['站起来','举手','点点头']) {
       const { WW, played } = makeWorld({ withClient:true, clips:{
         wave_small:{ms:20}, nailoong_belly_laugh:{ms:20},
       } });
       await WW.action.ready;
-      const id = crisis ? 'act3_tapping' : 'act1_hype';
+      const id = 'act1_hype';
       const w = WW.action.open(id,{allow:1});
       const messages = [], notices = [], calls = [];
       let balance=240;
       WW.ui = {points:{get:()=>balance,set:v=>balance=v},
         chat:{notice:t=>notices.push(t),system:t=>notices.push(t)}};
       WW.chat = {show:(name,t)=>messages.push([name,t])};
-      WW.director.cheeseRescueWindow={active:crisis};
+
       WW.api.v6Step=async payload=>{
         calls.push(payload);
-        return {ok:true,decision:crisis?'paid_action':'laugh',
-          extra_lines:crisis?[]:[{channel:'public',speaker:'芝士焗饭',text:'桌子太小啦'}]};
+        return {ok:true,decision:'laugh',
+          extra_lines:[{channel:'public',speaker:'芝士焗饭',text:'桌子太小啦'}]};
       };
       WW.story={update(){assert.strictEqual(w.used,1); WW.action.close(id);}};
       const response=await WW.command.run('/200 '+desc);
@@ -299,12 +291,12 @@ async function main() {
       assert.strictEqual(calls[0].paid,true);
       assert.strictEqual(balance,40);
       assert.deepStrictEqual(notices,[]);
-      assert.deepStrictEqual(messages,crisis?[]:[['芝士焗饭','桌子太小啦']]);
-      assert.deepStrictEqual(played,[crisis?'wave_small':'nailoong_belly_laugh']);
+      assert.deepStrictEqual(messages,[['芝士焗饭','桌子太小啦']]);
+      assert.deepStrictEqual(played,['nailoong_belly_laugh']);
       assert.ok((await WW.action.settled()).done);
     }
   }
-  console.log('  [PASS] 两个窗口内未识别的点播只扣一次，不弹提示，关窗前启动真实动作');
+  console.log('  [PASS] 第一幕窗口内未识别的点播只扣一次，不弹提示，关窗前启动真实动作');
   console.log('ALL WORLD (env / momo / action) TESTS PASSED');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

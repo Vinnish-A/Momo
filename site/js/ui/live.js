@@ -128,6 +128,7 @@
     lastSec = -1; tick();
   };
   live.setMic = function (on) {
+    on = on || !!WW.director?.st?.said?.chicken;
     $.mic.classList.toggle('is-on', !!on);
     $.mic.innerHTML = on ? icon('mic') + `<span>${esc(t('micOpen'))}</span>` : icon('mic-off') + `<span>${esc(t('micMuted'))}</span>`;
     $.mic.hidden = false;

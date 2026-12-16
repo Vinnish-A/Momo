@@ -282,11 +282,9 @@ export async function createStage(host, opts = {}) {
       const A = window.WW?.audio;
       if (A?.sfx) {
         const target = window.WW.ui.dm.knockTarget();
-        const r = target.getBoundingClientRect();
-        const pan = Math.max(-0.9, Math.min(0.9, (r.left + r.width / 2) * 2 / innerWidth - 1));
         const when = A.ctx ? A.ctx.currentTime + 0.008 : undefined;
-        const h1 = A.sfx('finger_desk_tap', { when, room: true, gain: p.tier === 2 ? 1 : 0 });
-        const h2 = A.sfx('corridor_iron_knock', { when, corridor: true, pan, gain: p.tier === 2 ? 2.0 : -0.5 });
+        const h1 = A.sfx('finger_desk_tap', { when, bus:'actions', room: true, gain: p.tier === 2 ? 1 : 0 });
+        const h2 = A.sfx('corridor_iron_knock', { when, bus:'actions', room:true, corridor: true, gain: p.tier === 2 ? 2.0 : -0.5 });
         if (target.matches('.dm-feed,.dm-mini-banner')) {
           target.animate([{ translate: '0px' }, { translate: '1.5px -1px' }, { translate: '-1px' }, { translate: '0px' }], 135);
         }

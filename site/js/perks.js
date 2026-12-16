@@ -81,7 +81,10 @@
     } catch (e) { return []; }
   };
 
-  P.canRedeem = () => !climax();
+  P.canRedeem = () => {
+    const w=WW.action?.window('act3_tapping');
+    return !climax() && !w?.ordering && !w?.used;
+  };
   P.canGift = () => !climax();
   P.queue = () => st.queue.filter((q) => !q.internal).map((q) => ({ key: q.key, label: q.label }));
   const inCheeseRescue = () => {
@@ -98,20 +101,20 @@
   P.redeem = function (key, extra = {}) {
     const it = ITEMS.find((x) => x.key === key);
     if (!it || !P.canRedeem()) return { ok: false };
-    const d = D();
+    if (inCheeseRescue()) {
+      ui().chat.system(`${myName()} 兑换了 ${it.label}`, { kind: 'redeem' });
+      const preset=key==='sip'||key==='stretch';
+      const result=D().orderTap(preset?'perk':'public',preset?key:it.label);
+      result.catch(e=>console.warn('敲桌点播失败',e.name));
+      return {ok:true,queued:false,result};
+    }
     const fixed = ['sip','stretch','finger_heart'].includes(key);
-    const urgentRescue = inCheeseRescue() && fixed;
     if (fixed && WW.action?.window()?.id === 'act1_hype') {
       const request = WW.action.request({ id: key }, { source: 'perk' });
       if (request.result) return { ok: true, queued: false, result: request.result };
     }
-    if (urgentRescue) {
-      d.cheeseRescueWindow.rescue(key, 'perk');
-    }
-    const job = { key, label: it.label, cost: it.cost, extra: Object.assign({ wasCrisis: urgentRescue }, extra || {}), at: Date.now() };
-    const queued = !urgentRescue && (busy() || st.queue.length > 0);
-    if (urgentRescue) st.queue.unshift(job);
-    else st.queue.push(job);
+    const queued=busy() || st.queue.length>0;
+    st.queue.push({key,label:it.label,cost:it.cost,extra,at:Date.now()});
     emit('perks:queue', { queue: P.queue() });
     pump();
     return { ok: true, queued, ahead: queued ? P.queue().length - 1 : 0 };
@@ -134,7 +137,7 @@
   }
   setInterval(pump, 1000);
 
-  async function fetchV6PerkLine(perkKey, wasCrisis = false) {
+  async function fetchV6PerkLine(perkKey) {
     if (!WW.api || typeof WW.api.v6Step !== 'function') return '';
     const v6 = await WW.api.v6Step(
       {
@@ -142,7 +145,6 @@
         channel: 'perk',
         paid: true,
         text: perkKey,
-        window_tag: wasCrisis ? 'tapping_crisis' : '',
         player_name: myName(),
       },
       { autoApply: true, timeoutMs: 5500 },
@@ -156,23 +158,15 @@
     return WW.action.perform(id, {source:'perk'});
   }
   const REACT = {
-    async finger_heart(job) {
-      if (job.extra.wasCrisis) await WW.action.settled();
-      else await fixedAction('finger_heart');
-    },
+    async finger_heart() { await fixedAction('finger_heart'); },
     async sip() {
       const n = stageN();
-      const d = D();
-      const wasCrisis = Boolean((arguments[0] && arguments[0].extra && arguments[0].extra.wasCrisis) || (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active));
-      const lineP = fetchV6PerkLine('sip', wasCrisis);
-      if (n >= 3 || wasCrisis) {
+      const lineP = fetchV6PerkLine('sip');
+      if (n >= 3) {
         gaze('camera', { hold: 7500, blink: false, snap: false });
         await sleep(400);
-        // 危机里这一口由行动层在做（js/world/action.js），等它做完，不再播第二遍
-        if (wasCrisis && WW.action) await WW.action.settled();
-        else await fixedAction('sip');
-        const liveLine = await lineP;
-        await say(liveLine || (wasCrisis ? '这杯凉水你替谁点的？' : '杯子早凉了'));
+        await fixedAction('sip');
+        await say(await lineP || '杯子早凉了');
         await sleep(900);
         gaze('desk');
         return;
@@ -204,15 +198,7 @@
     },
     async stretch() {
       const n = stageN();
-      const d = D();
-      const wasCrisis = Boolean((arguments[0] && arguments[0].extra && arguments[0].extra.wasCrisis) || (d && d.cheeseRescueWindow && d.cheeseRescueWindow.active));
-      const lineP = fetchV6PerkLine('stretch', wasCrisis);
-      if (wasCrisis && WW.action) {
-        await WW.action.settled();
-        const liveLine = await lineP;
-        if (liveLine) await say(liveLine);
-        return;
-      }
+      const lineP = fetchV6PerkLine('stretch');
       if (n >= 3) {
         const p = fixedAction('stretch');
         await sleep(2000);

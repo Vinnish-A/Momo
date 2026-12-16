@@ -7,15 +7,13 @@
 // - 能让她忠实执行动作的时刻全剧只有两个：第一幕芝士起哄、第三幕分身敲桌。剧情在这两处开动作窗口（WW.action）。
 //   窗口里只认付了积分的点播；在公屏随口说「跳个舞」不算。
 // - 第一幕起哄时攒的分正好够一次自定义动作。花掉了，至少要到第四幕才再攒够；第三幕只够兑便宜的固定项救芝士。
-// - 第三幕敲桌时她真身在芝士门外，桌前敲桌的是分身：这时 /200 把笔扔出来，分身照做（Ω 入口，director.doubleThrowPen）。
+// - 第三幕敲桌时她真身在芝士门外，桌前敲桌的是分身：这时 /200 把笔扔出来，分身照做（Ω 入口）。
 // - 窗口外、第一幕落笔之后点自定义动作：积分照扣，换成扭曲变体（E18）。第一幕起哄之前由芝士接话，不收分。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
   const CUSTOM_COST = 200;
   const CMD_RX = /^[\/／]\s*(\d{1,4})(?:\s+([\s\S]+))?$/;
-  const THROW_PEN_RX = /(扔|丢|抛|递|甩|弄|推|拿|给)[^，。]{0,6}(笔)|(笔)[^，。]{0,6}(扔|丢|抛|递|甩|给我|过来|出来)/;
-
   const ui = () => WW.ui || {};
   const D = () => WW.director || null;
   const A = () => WW.action || null;
@@ -58,10 +56,9 @@
       action.request({ id: 'twisted' }, { source: 'command', twisted: true });
       return { ok: true, mode: 'twisted' };
     }
-    const crisis = tapping();
-    if (crisis && THROW_PEN_RX.test(desc)) {
-      await d.doubleThrowPen(desc);
-      return { ok: true, mode: 'throw_pen' };
+    if (tapping()) {
+      sys(`${name()} 花${CUSTOM_COST}积分点播：${desc}`);
+      return d.orderTap('public',desc);
     }
 
     // 在同一张剧情票据下启动动作。更新剧情会关掉窗口，必须放在 action:start 之后。
@@ -70,7 +67,7 @@
     try {
       res = await WW.api.v6Step({
         channel: 'public', text: desc, paid: true, player_name: name(),
-        window_tag: crisis ? 'tapping_crisis' : 'egg_window',
+        window_tag: 'egg_window',
       }, { deferStory: true });
       if (action.window() !== w) return { ok: false, why: 'expired' };
       const laugh = res.decision === 'laugh' || res.motions_v2_plan?.requested_action?.code === 'M65';
@@ -78,7 +75,7 @@
       if (planned) WW.api.applyOutcome(res, desc, { paid: true });
       if (!w.used) {
         const local = !laugh && handAct(desc);
-        const id = local && !action.resolve(local).slot ? local : crisis ? 'wave_small' : 'act1_hype_fallback';
+        const id = local && !action.resolve(local).slot ? local : 'act1_hype_fallback';
         if (id === 'act1_hype_fallback') {
           const line = res.extra_lines?.find(x => x.channel === 'public');
           if (!planned || !line) WW.chat.show(line?.speaker || '芝士焗饭', line?.text || '这小桌板哪施展得开？', { now: true });
@@ -90,7 +87,7 @@
         console.warn('点播已演出，剧情未接受', w.id);
         return { ok: false, why: 'unavailable' };
       }
-      return { ok: true, mode: crisis ? 'tapping' : 'window' };
+      return { ok: true, mode: 'window' };
     } finally {
       w.ordering = false;
       if (res) WW.story?.update(res);
@@ -127,5 +124,5 @@
     return preset(c.n);
   }
 
-  WW.command = { parse, run, CUSTOM_COST, THROW_PEN_RX };
+  WW.command = { parse, run, CUSTOM_COST };
 })(typeof window !== 'undefined' ? window : globalThis);

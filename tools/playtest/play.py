@@ -317,6 +317,8 @@ class Game:
         decision = out.get("decision", "未返回")
         self.intents[decision] += 1
         self.notes.append(f"识别结果　{describe(decision)}")
+        if out.get("tap_kind"):
+            self.notes.append(f"敲桌点播　{out['tap_kind']} {out.get('tap_target', '')}　演出={out['stage']['node']}")
         if out.get("fallback"):
             self.fallbacks += 1
             reason = out.get("fallback_reason")

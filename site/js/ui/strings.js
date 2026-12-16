@@ -169,7 +169,7 @@
     tabPublic: '公屏',
     tabDm: '私聊',
     tabIntimacy: '亲密度榜',
-    pinned: '主播不开麦，有事打字就好',
+    pinned: '主播平时打字回复',
     blocked: '内容含有屏蔽词，发送失败',
     slowMode: '直播间已开启慢速模式，每10秒可发一条',
     viewersHead: '在线观众（{n}）',

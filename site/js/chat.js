@@ -1252,7 +1252,8 @@
         ARC.xmPoolAt = now(); ARC.xmGap = rand(55000, 85000);
       }
       const state = Object.assign({}, WW.director?.liveState?.() || {}, shunned() ? { shunned: true } : {});
-      const j = await WW.api.turn('npc', 'npc', { recent: recentForApi(), alive, name: WW.director?.st?.name || '', state, seen: SAID.regsRaw.slice(-24) }, 12000);
+      // 等待开演时，rooster 的人物卡已写到鸡叫之后。此时只用日常闲聊池。
+      const j = WW.story?.current?.node === 'rooster' ? null : await WW.api.turn('npc', 'npc', { recent: recentForApi(), alive, name: WW.director?.st?.name || '', state, seen: SAID.regsRaw.slice(-24) }, 12000);
       if (j && j.ok && j.lines?.length) {
         let t = rand(500, 3000);
         j.lines.forEach((l, i) => { later(t, () => { if (!C.chatterOn) return; if (modelOk(l) && viewerSays(l.name, l.text)) roomMeme(l.meme_used, l.text); }); t += (j.gaps?.[i] || 8) * 1000; });
