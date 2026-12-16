@@ -451,6 +451,7 @@
   <script type="module">
     import * as corridorMotions from '/motions/motions/corridor.js';
     import { ceremonySound, danceReprise } from '../js/room-reprises.js';
+    import { penLight } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
     import { driveWraith } from '/motions/motions/corridor.js';
     import * as THREE from 'three';
@@ -2603,6 +2604,7 @@
        ========================================================================= */
     const dualFpv = createDualHandFpvRig(THREE, renderer, maxAniso, pbr);
     vmCamera.add(dualFpv.fpvRoot);
+    const pen = penLight(THREE, dualFpv, vmCamera);
 
     const flashlightSpot = new THREE.SpotLight(0xd4e8f8, 17.5, 16.5, Math.PI * 0.225, 0.68, 1.52);
     flashlightSpot.castShadow = true;
@@ -5565,30 +5567,6 @@
         evolutionSystem.updateBrightEvolutionSpace(dt);
       }
 
-      // Steady Right-Hand Yellow Pen Tremor & Glow (reversed onto trap/decoy doors when `reverseSenseActive` is true!)
-      let tremor = 0.0;
-      if (evolutionSystem.rt.active) {
-        tremor = 0.0;
-      } else if (state.reverseSenseActive) {
-        let minTrapDist = 999;
-        for (let i = 0; i < roomsList.length; i++) {
-          const rm = roomsList[i];
-          if (rm.floor === state.floor && (rm.isTrapRoom || rm.isAdjacentTrueDecoy || rm.isDecoyAjar)) {
-            const d = Math.hypot(rm.x - state.px, rm.z - state.pz);
-            if (d < minTrapDist) minTrapDist = d;
-          }
-        }
-        tremor = Math.max(0, Math.min(1, 1.0 - (minTrapDist - 1.2) / 10.5));
-        tremor = tremor * tremor * 0.68;
-      } else if (state.trueTargetRoom && !backstageSystem.rt.fourFoldCutTriggered) {
-        const tr = state.trueTargetRoom;
-        const effDist = Math.hypot(tr.x - state.px, tr.z - state.pz) + Math.abs(tr.floor - state.floor) * 9.5;
-        tremor = Math.max(0, Math.min(1, 1.0 - (effDist - 1.5) / 20.0));
-        tremor = tremor * tremor * 0.65;
-      }
-      state.penTremor = tremor;
-      dualFpv.inkBead.scale.setScalar(0.32 + tremor * 1.35);
-
       // Update True Door Triple Defense, Back-of-Livestream Stage & Ending C 4-Fold Hard Cut
       const holdTrueDoorActive = Boolean(holdInteractLmb || keys.has('KeyE'));
       backstageSystem.updateBackstageAndDefense(dt, nowSec, {
@@ -5735,7 +5713,8 @@
 
       const localIllum = Math.min(1.0, 0.08 + wallBounceInt * 0.35 + Math.min(1.8, sumWeight) * 0.45);
       vmHemi.intensity = 0.16 + localIllum * 0.22;
-      dualFpv.updatePbrEnvCoupling(localIllum, state._trueDoorSteadyGlow);
+      pen.update(state, roomsList, dt, nowSec, localIllum,
+        evolutionSystem.rt.active || backstageSystem.rt.fourFoldCutTriggered);
 
       // Mouse-look wrist inertia sway
       const targetSwayX = Math.max(-0.028, Math.min(0.028, yawRate * 0.0075));
@@ -5768,6 +5747,8 @@
           completed: backstageSystem.rt.fourFoldCutTriggered
         }
       });
+
+      pen.frame(backstageSystem.rt.ceremonyBlend);
 
       // Couple actual scene SpotLight directly to the 3D flashlight lens held in the player's left hand!
       camera.updateMatrixWorld(true);
