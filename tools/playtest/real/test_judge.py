@@ -80,18 +80,21 @@ def test_report(tmp_path):
     task = (Path("example/steps.jsonl"), line, {"玩家输入": "我刚说过了"})
     first = {k: {"理由": "合理反应，未脱节", "结论": "合格"} for k in judge.ITEMS}
     first["repeat"] = {"理由": "和上一句一样", "结论": "不合格"}
+    first["voice"] = {"理由": "像客服", "结论": "不合格", "分": 2}
     second = {**first, "answer": {"理由": "已经答过了", "结论": "不合格"}}
+    second["voice"] = {"理由": "带客服腔", "结论": "不合格", "分": 3}
     judge.report(tmp_path, [task[0]], [task, task], {0: (first, second)})
     text = (tmp_path / "judge.md").read_text()
     assert "共 1 条回复，1 条" in text and "哪儿听来的" in text
     definite, split = text.split("## 两次结论不同")
     assert "和上一句一样" in definite and "已经答过了" not in definite
+    assert "带客服腔　**不合格**（3 分）" in definite
     assert "已经答过了" in split and "没接住上下文　0" in text
     assert "答非所问或重复提问　0" in text
-    assert (
-        json.loads((tmp_path / "judge.jsonl").read_text().splitlines()[1])["verdict"]
-        is None
-    )
+    assert "不像人话　1" in text and "人话分　2.50" in text
+    audit = [json.loads(x) for x in (tmp_path / "judge.jsonl").read_text().splitlines()]
+    assert audit[0]["score"] == 2.5
+    assert audit[1]["verdict"] is None and audit[1]["score"] is None
     assert len(set(TRIALS)) == 15
 
 
@@ -117,6 +120,8 @@ def test_independent_review(monkeypatch, tmp_path):
 
         def chat(self, **kwargs):
             prompts.append(json.loads(kwargs["user_prompt"]))
+            if kwargs["system_prompt"].startswith(judge.VOICE):
+                return SimpleNamespace(content=json.dumps({"voice": "各项都无"}))
             return SimpleNamespace(
                 content=json.dumps({k: "合理反应，未脱节" for k in judge.ITEMS})
             )
@@ -125,6 +130,9 @@ def test_independent_review(monkeypatch, tmp_path):
             prompts.append(json.loads(kwargs["user_prompt"]))
             if schema is judge.Links:
                 return judge.Links(ids=[1]), None
+            if schema is judge.Score:
+                assert prompts[-1] == {"voice": "各项都无"}
+                return judge.Score(score=4), None
             assert schema is judge.Failures
             assert set(prompts[-1]) == set(judge.ITEMS)
             return judge.Failures(**{k: False for k in judge.ITEMS}), None
@@ -139,13 +147,17 @@ def test_independent_review(monkeypatch, tmp_path):
         )
         (folder / "steps.jsonl").write_text(json.dumps(frames[0], ensure_ascii=False))
     judge.evaluate([tmp_path, tmp_path / "1"], tmp_path, 1)
-    assert "共 2 条回复" in (tmp_path / "judge.md").read_text()
-    assert len(prompts) == 10
-    assert prompts[2] == prompts[4] and prompts[6] == prompts[8]
-    assert "未脱节" not in str(prompts[4])
-    assert "0 条至少一项不合格" in (tmp_path / "judge.md").read_text()
-    assert "之后的消息" not in str(prompts[-2])
-    assert "第1局" not in str(prompts[-2])
+    text = (tmp_path / "judge.md").read_text()
+    assert "共 2 条回复" in text and "人话分　4.00" in text
+    # 2 links, then per reply and angle: reasons, readout, voice, score.
+    assert len(prompts) == 18
+    reviews = [x for x in prompts if "待审句" in x]
+    assert len(reviews) == 8
+    assert reviews[0] == reviews[1] == reviews[2] == reviews[3]
+    assert "未脱节" not in str(reviews)
+    assert "0 条至少一项不合格" in text
+    assert "之后的消息" not in str(reviews[-1])
+    assert "第1局" not in str(reviews[-1])
 
 
 def test_disagreement_not_counted_as_match(tmp_path):
@@ -157,3 +169,25 @@ def test_disagreement_not_counted_as_match(tmp_path):
     text = (tmp_path / "calibration.md").read_text()
     assert "一致 1/2" in text and "逐项一致 6/8" in text
     assert "分歧 1/2" in text
+
+
+def test_voice_calibration(tmp_path):
+    vote = lambda score: {
+        "voice": {"理由": "-", "结论": "合格" if score >= 4 else "不合格", "分": score}
+    }
+    labels = [
+        dict(n=str(i), record="a/judge.jsonl", row=i, who="27", text="嗯",
+             failed=failed, reason="-")
+        for i, failed in enumerate([True, False, False], 1)
+    ]
+    results = {0: (vote(2), vote(3)), 1: (vote(5), vote(4)), 2: (vote(3), vote(4))}
+    judge.compare_voice(tmp_path, labels, results)
+    text = (tmp_path / "voice-calibration.md").read_text()
+    assert "人话一致 2/3" in text and "有分歧 1/3" in text
+    assert "人工合格的平均人话分 4.00，人工不合格的 2.50" in text
+
+
+def test_voice_labels():
+    labels = judge.voice_labels()
+    assert len(labels) == 30
+    assert {x["who"] for x in labels} >= {"寞寞", "小满", "芝士焗饭", "夜航", "27"}
