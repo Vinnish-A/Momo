@@ -655,7 +655,15 @@
         ),
         lineageList
       ),
-      el('footer', { class: 'om-footer' },
+      // 从明亮房间的星环里打开时，看完回到星环
+      rawInput && rawInput.backToRing ? el('footer', { class: 'om-footer' },
+        el('button', {
+          type: 'button',
+          class: 'btn btn-primary',
+          text: '回到星环',
+          onclick: rawInput.backToRing,
+        })
+      ) : el('footer', { class: 'om-footer' },
         el('button', {
           type: 'button',
           class: 'btn',
