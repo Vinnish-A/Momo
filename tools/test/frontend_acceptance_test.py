@@ -247,7 +247,7 @@ def main() -> None:
         assert_true(not img_audit["broken"], f"Broken <img> assets found: {img_audit['broken']}")
         print(f"  [PASS] AC-04c: All {img_audit['total']} DOM <img> assets loaded cleanly (naturalWidth > 0)")
 
-        # AC-01: Desktop Layout Invariant (16:9 #player-slot + right 340px #chat)
+        # AC-01: Desktop Layout Invariant (16:9 #player-slot + right 400px #chat)
         geom = page.evaluate(
             """() => {
             const p = document.getElementById('player-slot').getBoundingClientRect();
@@ -267,7 +267,7 @@ def main() -> None:
         )
         ratio = geom["player"]["w"] / max(1.0, geom["player"]["h"])
         assert_true(abs(ratio - 16 / 9) < 0.025, f"#player-slot must stay 16:9, got {ratio:.4f}")
-        assert_true(abs(geom["chat"]["w"] - 340) <= 3, f"Desktop #chat width must stay 340px, got {geom['chat']['w']}")
+        assert_true(abs(geom["chat"]["w"] - 400) <= 3, f"Desktop #chat width must stay 400px, got {geom['chat']['w']}")
         assert_true(
             geom["chat"]["left"] >= geom["player"]["right"] + 12,
             f"#chat must sit strictly to the right of #player-slot: player.right={geom['player']['right']}, chat.left={geom['chat']['left']}",
@@ -277,10 +277,10 @@ def main() -> None:
             f"#chat top ({geom['chat']['top']}) must align with #player-slot top ({geom['player']['top']})",
         )
         assert_true(
-            abs(geom["chat"]["bottom"] - geom["info"]["bottom"]) <= 4,
-            f"#chat bottom ({geom['chat']['bottom']}) must align with #info-bar bottom ({geom['info']['bottom']})",
+            geom["chat"]["bottom"] >= geom["info"]["bottom"] - 4,
+            f"#chat (sticky, full height) must reach at least #info-bar bottom: chat={geom['chat']['bottom']}, info={geom['info']['bottom']}",
         )
-        print("  [PASS] AC-01: Desktop outer geometry invariant (16:9 #player-slot + #info-bar + right-side 340px #chat) preserved 1:1")
+        print("  [PASS] AC-01: Desktop outer geometry invariant (16:9 #player-slot + #info-bar + right-side sticky 400px #chat)")
 
         # AC-03 & AC-04b: Micro-pink palette, zero UI emojis, and zero visible "雾雾"
         assert_true("雾雾" not in geom["title"], f"Document title still contains old name 雾雾: {geom['title']}")
