@@ -244,64 +244,6 @@
     #ending-modal.ending-c-dawn {
       background: radial-gradient(circle at 50% 38%, rgba(28, 34, 42, 0.96) 0%, rgba(7, 9, 12, 0.99) 85%);
     }
-    #ending-modal.evolution-bright {
-      background: radial-gradient(circle at 50% 34%, rgba(248, 246, 240, 0.95) 0%, rgba(232, 229, 220, 0.97) 100%);
-      color: #182028;
-    }
-    #bright-constellation-wrap {
-      display: none;
-      width: 100%;
-      height: 58vh;
-      min-height: 360px;
-      margin-bottom: 16px;
-      border-radius: 6px;
-      overflow: hidden;
-      border: 1px solid rgba(36, 46, 56, 0.22);
-      background: #faf8f2;
-    }
-    #bright-constellation-wrap.open { display: block; }
-    #bright-constellation-frame {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
-    }
-    #ending-modal.evolution-bright.constellation-expanded #ending-inner {
-      max-width: min(94vw, 1180px);
-      width: min(94vw, 1180px);
-    }
-    #ending-modal.evolution-bright #ending-inner {
-      max-width: 740px;
-      background: rgba(255, 254, 250, 0.92);
-      border: 1px solid rgba(36, 46, 56, 0.18);
-      border-radius: 6px;
-      box-shadow: 0 20px 60px rgba(40, 46, 54, 0.14);
-      padding: 26px 30px;
-    }
-    #ending-modal.evolution-bright #ending-status-badge {
-      color: #7c622e;
-      font-weight: 600;
-    }
-    #ending-modal.evolution-bright #ending-title {
-      color: #151c24;
-    }
-    #ending-modal.evolution-bright #ending-desc {
-      color: #26313c;
-      font-family: "PingFang SC", "Noto Sans CJK SC", ui-monospace, sans-serif;
-      font-size: 12.5px;
-      line-height: 1.72;
-      max-height: 58vh;
-      overflow-y: auto;
-    }
-    #ending-modal.evolution-bright .ghost-link-btn {
-      border-color: rgba(34, 44, 54, 0.34);
-      color: #1c2630;
-    }
-    #ending-modal.evolution-bright .ghost-link-btn:hover {
-      border-color: #151c24;
-      background: rgba(24, 32, 40, 0.06);
-      color: #000;
-    }
     #ending-inner {
       max-width: 500px; text-align: center; padding: 24px;
     }
@@ -438,11 +380,7 @@
       <h2 id="ending-title">《意义的荒原》</h2>
       <p id="ending-desc"></p>
       <div id="ending-messages"></div>
-      <div id="bright-constellation-wrap">
-        <iframe id="bright-constellation-frame" title="明亮空间 40 节点 126 分支全景编排星图"></iframe>
-      </div>
       <div class="ending-actions">
-        <button type="button" class="ghost-link-btn" id="ending-constellation-btn" style="display:none">展开 126 分支全景编排星图</button>
         <button type="button" class="ghost-link-btn" id="ending-continue-btn">留在屋内</button>
         <button type="button" class="ghost-link-btn" id="ending-restart-btn">从节点重试</button>
       </div>
@@ -475,10 +413,9 @@
     } from '../js/games/vr/tongzilou-porch-and-ending.js';
     import {
       SAFE314_DANCE_CAROUSEL,
-      APEX_GLYPH,
-      createLuxurySafeRoom314System,
-      createEvolutionBrightSpaceSystem
+      createLuxurySafeRoom314System
     } from '../js/games/vr/tongzilou-314-and-plan-a.js';
+    import { createOmegaBrightRoom } from '../js/games/vr/tongzilou-omega-bright-room.js';
 
 
     const TEXTURE_URLS = {
@@ -1028,10 +965,10 @@
         applyPreset(view.node==='room314'?'easter_0314':'monster_chase');
         await settleStory(view.active[1]);
       }
-      if(['ritual','slip1','slip2','light','unplug'].includes(view.node)){
+      if(view.node==='light' || view.node==='Ω')return returnToBrightRoom();
+      if(['ritual','slip1','slip2','unplug'].includes(view.node)){
         applyPreset('backstage_room');
-        if(view.node==='light')evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom,monsterRig,runConfig,state);
-        else if(view.node==='unplug')return triggerEnding('C');
+        if(view.node==='unplug')return triggerEnding('C');
         else ritualTimer=setTimeout(()=>penEvent('timeout'),Math.ceil(view.remaining*1000)+80);
       }
       if(view.ending) {
@@ -1051,6 +988,20 @@
         setTimeout(checkVisits,1800);
       }
       checkVisits();
+    }
+    // 在明亮的房间里刷新：回到真门前，她仍贴在左肩后，从定格重新开始
+    async function returnToBrightRoom(){
+      applyPreset('true_target');
+      const tr=state.trueTargetRoom;
+      tr.doorAngle=tr.targetDoorAngle=tr.doorPivot.rotation.y=0.46;
+      state.monster.active=false;
+      state.screamRuntime.frozen=true;
+      await pbr.whenReady();
+      const now=performance.now()*0.001;
+      for(let i=0;i<45;i++)backstageSystem.holdShoulderWraith(state,monsterRig,1/60,now+i/60,0.6);
+      camera.position.set(state.px,state.py+BUILDING.eyeHeight,state.pz);
+      camera.rotation.set(state.pitch,state.yaw,0,'YXZ');
+      beginBrightRoom();
     }
     async function unlock1FSecurityDoor(method) {
       if (ironDoorUnlocked) return;
@@ -3420,19 +3371,34 @@
       baseColor: '#3f4b52', grimeAlpha: 0.28, roughness: 0.90
     });
 
-    const evolutionSystem = createEvolutionBrightSpaceSystem(THREE, {
-      worldGroup,
-      scene,
-      renderer,
-      hemiLight,
-      flashlightSpot,
-      flashlightNearFill,
-      audio,
-      maxAniso,
-      onShowEvolutionModal: (telemetry) => {
-        triggerEnding('PLAN_A', 'bright_evolution_space', telemetry);
+    const omega = createOmegaBrightRoom(THREE, {
+      renderer, scene, camera, vmScene, vmCamera, worldGroup, monsterRig, hemiLight, audio,
+      hands: dualFpv,
+      handLights: [flashlightSpot, flashlightNearFill],
+      action: WW.action,
+      story: {
+        settle: async () => view.node==='Ω' ? view : settleStory('light'),
+        ring: () => requestStory('/ring'),
+        rewind: at => requestStory('/rewind', {at}),
+      },
+      // 回到断点后由直播间按服务端的剧情重建；本地弹幕记录是后来的，不能留着
+      onRewound: () => {
+        localStorage.removeItem('momo:chatlog');
+        sessionStorage.setItem('resume-story','1');
+        window.location.href='../';
+      },
+      onLedger: () => {
+        sessionStorage.setItem('resume-story','1');
+        window.location.href='../';
       }
     });
+    function beginBrightRoom(){
+      const tr=state.trueTargetRoom;
+      const side=tr.side==='odd' ? -1 : 1;
+      omega.begin({door:new THREE.Vector3(tr.x,tr.y+1.1,side*1.55), floorY:tr.y});
+      state.modalOpen=true;
+      holdInteractLmb=false;
+    }
 
     function markNonTrueRoomTaint(reasonTag, roomCodeOpt) {
       state.nonTrueRoomsEntered = (state.nonTrueRoomsEntered || 0) + 1;
@@ -3566,7 +3532,7 @@
         return pushRoom(state.trueTargetRoom.code).then(view=>{
           if(view.node==='light'){
             state.screamRuntime.frozen=true;
-            evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom,monsterRig,runConfig,state);
+            beginBrightRoom();
             return 'plan_a';
           }
           if(view.node!=='ritual')throw Error('未进入真门');
@@ -3735,7 +3701,6 @@
         if (!r.isEasterEggReserved) r.voidPlane.visible = true;
       });
 
-      evolutionSystem.resetBrightSpace();
       const r0314 = roomsByCode.get('0314');
       const egg0314 = easterEggRegistry.get('0314');
       if (r0314 && egg0314) {
@@ -3915,19 +3880,6 @@
     }
 
     function resolveWalkablePosition(oldX, oldY, oldZ, nextX, nextZ, allowRooms, isMonsterEntity) {
-      if (!isMonsterEntity && evolutionSystem.rt.active && state.zone === 'evolution_space') {
-        const rc = evolutionSystem.rt.roomCenter;
-        const gx = Math.max(rc.x - 3.35, Math.min(rc.x + 3.35, nextX));
-        const localSz = (nextZ - rc.z) * rc.dirZ;
-        const clampedSz = Math.max(0.25, Math.min(7.35, localSz));
-        return {
-          x: gx,
-          y: rc.y,
-          z: rc.z + rc.dirZ * clampedSz,
-          floor: state.trueTargetRoom ? state.trueTargetRoom.floor : state.floor,
-          zone: 'evolution_space'
-        };
-      }
       let x = nextX, z = nextZ, y = oldY, zone = 'corridor';
       let approxFloor = Math.round(oldY / BUILDING.floorHeight) + 1;
       approxFloor = Math.max(1, Math.min(BUILDING.floors, approxFloor));
@@ -4362,10 +4314,6 @@
     function updateMonster(dt, nowSec) {
       const m = state.monster;
 
-      if (evolutionSystem.rt.active) {
-        monsterRig.root.visible = false;
-        return;
-      }
       // While player is actively pushing the True Door for 1.0s, backstageSystem poses Wraith right behind left shoulder!
       if (backstageSystem.rt.trueDoorPushing) return;
 
@@ -4670,14 +4618,13 @@
       state.endingPending=true;
       try {
        if(runConfig.sid){
-        if(kind==='PLAN_A')await settleStory('light');
-        else if(kind==='C'){await dragReceipt;await settleStory('unplug');}
+        if(kind==='C'){await dragReceipt;await settleStory('unplug');}
         else if(view?.choices?.includes('caught'))await storyCommand('/choose/caught');
         if(!view.ending)throw Error('结局还没有确认');
-        kind=({'Ω':'PLAN_A',C:'C',dead:'DEAD_END'})[view.node];
+        kind=({C:'C',dead:'DEAD_END'})[view.node];
        }
       } finally {state.endingPending=false;}
-      state.endingTriggered = (kind === 'PLAN_A') ? APEX_GLYPH : kind;
+      state.endingTriggered = kind;
       state.endingReason = reason || '';
       state.modalOpen = true;
       holdInteractLmb = false;
@@ -4702,30 +4649,10 @@
       }
       const contBtn = document.getElementById('ending-continue-btn');
       const restartBtn = document.getElementById('ending-restart-btn');
-      const constBtn = document.getElementById('ending-constellation-btn');
-      const constWrap = document.getElementById('bright-constellation-wrap');
-      const constFrame = document.getElementById('bright-constellation-frame');
-      modal.classList.remove('ending-c-dawn', 'evolution-bright', 'constellation-expanded');
-      if (constWrap) constWrap.classList.remove('open');
-      if (constBtn) { constBtn.style.display = 'none'; constBtn.textContent = '展开 126 分支全景编排星图'; }
+      modal.classList.remove('ending-c-dawn');
       descEl.style.display = 'block';
 
-      if (kind === 'PLAN_A') {
-        modal.classList.add('evolution-bright');
-        const tel = extraPayload || evolutionSystem.rt.telemetry;
-        badgeEl.textContent='直播已结束';
-        titleEl.textContent='Ω · 《光荣的进化》';
-        descEl.textContent='进房还不到半小时，你推开了那扇门。';
-        constBtn.style.display='inline-block';
-        constBtn.textContent='查看走过的路';
-        constBtn.onclick=async()=>{
-          const ring=await requestStory('/ring');
-          descEl.textContent=ring.path.join(' → ');
-        };
-        contBtn.textContent = '留在明亮空间自由审视';
-        contBtn.style.display = 'inline-block';
-        restartBtn.textContent = '重新开始';
-      } else if (kind === 'C') {
+      if (kind === 'C') {
         modal.classList.add('ending-c-dawn');
         const surviving = state.screamRuntime.queue.slice();
         const harvested = state.screamRuntime.harvested.slice();
@@ -5424,6 +5351,8 @@
        14. MAIN 60HZ SIMULATION, ENVIRONMENT PBR COUPLING & RENDER LOOP
        ========================================================================= */
     function stepSimulation(dt, nowSec, overrideInput) {
+      // 推开真门以后时间停住：楼里的一切不再更新，只有明亮的房间在走
+      if (omega.active) return omega.update(dt);
       if (state.lockedDoorFeedbackTimer > 0) {
         state.lockedDoorFeedbackTimer = Math.max(0, state.lockedDoorFeedbackTimer - dt);
       }
@@ -5695,7 +5624,7 @@
       }
 
       // Corridor trap-door psychological interference (`door_pound_muffled`)
-      if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor' && !evolutionSystem.rt.active) {
+      if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor') {
         state.decoyPoundCooldown -= dt;
         if (state.decoyPoundCooldown <= 0) {
           let nearTrap = null, nearTrapD = 4.2;
@@ -5732,11 +5661,6 @@
         }
       }
 
-      // Update Plan A Bright Architectural Evolution Space & Crystalline Wraith Shatter Motes
-      if (evolutionSystem.rt.active) {
-        evolutionSystem.updateBrightEvolutionSpace(dt);
-      }
-
       // Update True Door Triple Defense, Back-of-Livestream Stage & Ending C 4-Fold Hard Cut
       const holdTrueDoorActive = Boolean(holdInteractLmb || keys.has('KeyE'));
       backstageSystem.updateBackstageAndDefense(dt, nowSec, {
@@ -5762,12 +5686,11 @@
         const n = Math.sin(nowSec * 41.0) * Math.cos(nowSec * 63.0);
         torchFlicker = n > -0.22 ? 1.0 : 0.35;
       }
-      // Dim flashlight gently inside 0314 luxury stage show & during Ending C desk ceremony (0 in Bright Space)!
+      // Dim flashlight gently inside 0314 luxury stage show & during Ending C desk ceremony
       const safe314Dim = (state.zone === 'easter_0314') ? 0.16 : 1.0;
-      const ceremonyDim = evolutionSystem.rt.active ? 0.0 : ((1.0 - backstageSystem.rt.ceremonyBlend * 0.86) * safe314Dim);
+      const ceremonyDim = (1.0 - backstageSystem.rt.ceremonyBlend * 0.86) * safe314Dim;
       flashlightSpot.intensity = 17.5 * torchFlicker * ceremonyDim;
       flashlightNearFill.intensity = 0.52 * ceremonyDim;
-      dualFpv.fpvRoot.visible = !evolutionSystem.rt.active;
 
       document.getElementById('stamina-pulse-layer').style.opacity =
         stamRatio < 0.45 ? String(((0.45 - stamRatio) / 0.45) * (0.66 + 0.22 * Math.sin(nowSec * 7.5))) : '0';
@@ -5884,8 +5807,7 @@
 
       const localIllum = Math.min(1.0, 0.08 + wallBounceInt * 0.35 + Math.min(1.8, sumWeight) * 0.45);
       vmHemi.intensity = 0.16 + localIllum * 0.22;
-      pen.update(state, roomsList, dt, nowSec, localIllum,
-        evolutionSystem.rt.active || backstageSystem.rt.fourFoldCutTriggered);
+      pen.update(state, roomsList, dt, nowSec, localIllum, backstageSystem.rt.fourFoldCutTriggered);
 
       // Mouse-look wrist inertia sway
       const targetSwayX = Math.max(-0.028, Math.min(0.028, yawRate * 0.0075));
@@ -6027,16 +5949,15 @@
 
     const openThirdFloor = thirdFloor(WW);
     function renderFrame() {
+      if (omega.active) return omega.render();
       // 楼板遮挡其他楼层，楼梯转角处还要看得到相邻的走廊。
       for (const [floor, group] of Object.entries(floorGroups)) {
         group.visible = Math.abs(Number(floor)-state.floor) <= (state.zone==='stair' ? 1 : 0);
       }
       renderer.clear();
       renderer.render(scene, camera);
-      if (!evolutionSystem.rt.active) {
-        renderer.clearDepth();
-        renderer.render(vmScene, vmCamera);
-      }
+      renderer.clearDepth();
+      renderer.render(vmScene, vmCamera);
     }
 
     function onResize() {
@@ -6078,10 +5999,7 @@
         nonTrueRoomsEntered: state.nonTrueRoomsEntered,
         qboxSolutionNotAsked: state.qboxSolutionNotAsked,
         reverseSenseActive: state.reverseSenseActive,
-        planAActive: evolutionSystem.rt.active,
-        wraithFrozen: evolutionSystem.rt.wraithFrozen,
-        wraithShattered: evolutionSystem.rt.wraithShattered,
-        shatterProgress: Number(evolutionSystem.rt.shatterProgress.toFixed(3)),
+        omega: omega.status(),
         safe314: safe314System ? { ...safe314System.getSummary(),
           rate: audio.activeLoops[safe314System.rt.activeTrack]?.src?.playbackRate.value } : null,
         directorAi: Object.assign({}, state.directorAi),
@@ -6180,7 +6098,13 @@
       },
       getSafe314Catalog: () => SAFE314_DANCE_CAROUSEL.slice(),
       setSafe314CarouselIndex: (idx, localSec) => safe314System ? safe314System.setCarouselIndex(idx, localSec || 0) : null,
-      getEvolutionTelemetry: () => evolutionSystem.rt.telemetry,
+      // 暂停主循环后按固定步长推进明亮的房间，截图用
+      advanceOmega: (seconds) => {
+        for (let i = 0; i < Math.round(seconds * 30); i++) omega.update(1 / 30);
+        omega.render();
+        renderer.getContext().finish();
+        return omega.status();
+      },
       listenFocusedDoor: () => {
         state.listeningHeld = true;
         state.listenRevealedFor = null;

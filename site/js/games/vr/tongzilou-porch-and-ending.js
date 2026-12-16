@@ -395,6 +395,17 @@ export class RealRecordedFoleyEngine {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    this._buildBus();
+
+    this.initialized = true;
+    this.decodePromise = Promise.all(
+      Object.entries(this.rawArrayBuffers).map(([k, ab]) =>
+        this.buffers[k] ? Promise.resolve(this.buffers[k]) : this._decodeSingle(k, ab)
+      )
+    );
+  }
+
+  _buildBus() {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.enabled ? 0.80 : 0.0;
     this.master.connect(this.ctx.destination);
@@ -417,13 +428,20 @@ export class RealRecordedFoleyEngine {
     this.reverbSend.gain.value = 0.35;
     this.reverbSend.connect(convolver);
     convolver.connect(this.master);
+  }
 
-    this.initialized = true;
-    this.decodePromise = Promise.all(
-      Object.entries(this.rawArrayBuffers).map(([k, ab]) =>
-        this.buffers[k] ? Promise.resolve(this.buffers[k]) : this._decodeSingle(k, ab)
-      )
-    );
+  // 正在响的循环、单次声音和混响尾巴一起切断；之后的声音走一条新的总线
+  cutToSilence(cutWithinSec = 0.03) {
+    const now = this.ctx.currentTime;
+    const old = this.master;
+    old.gain.cancelScheduledValues(now);
+    old.gain.setValueAtTime(old.gain.value, now);
+    old.gain.linearRampToValueAtTime(0, now + cutWithinSec);
+    for (const rec of Object.values(this.activeLoops)) rec.src?.stop(now + cutWithinSec);
+    this.activeLoops = {};
+    this.stopGhostSteps();
+    setTimeout(() => old.disconnect(), cutWithinSec * 1000 + 60);
+    this._buildBus();
   }
 
   async whenDecodedReady() {
@@ -3287,7 +3305,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     }
 
     // --- B. WITHIN 10m OF TRUE DOOR (OR REVERSED ONTO TRAP/DECOY DOORS WHEN `reverseSenseActive` IS ACTIVE!) ---
-    if (playerState.zone === 'evolution_space') return;
     let trueDoorGlowAmt = 0.0;
     const revSense = Boolean(playerState.reverseSenseActive);
     if (revSense) {
@@ -3348,22 +3365,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       trueRoom.targetDoorAngle = trueRoom.doorAngle;
       trueRoom.doorPivot.rotation.y = trueRoom.doorAngle;
 
-      // Manifest `momo-wraith.vrm` right behind player's LEFT shoulder in `gonjiam_whisper_spasm`
-      // Visible in peripheral left view (wet black hair & pale trembling jaw) WITHOUT hijacking mouse camera control!
-      const viewYaw = playerState.yaw;
-      const fwdX = -Math.sin(viewYaw), fwdZ = -Math.cos(viewYaw);
-      const leftX = -Math.cos(viewYaw), leftZ = Math.sin(viewYaw);
-      // Place her slightly forward-left in peripheral ~43° left edge of the 66° FOV so wet hair & jaw peek into left periphery!
-      const shoulderX = playerState.px + leftX * 0.42 + fwdX * 0.34;
-      const shoulderZ = playerState.pz + leftZ * 0.42 + fwdZ * 0.34;
-      monsterRig.root.visible = true;
-      monsterRig.root.position.set(shoulderX, playerState.py, shoulderZ);
-      monsterRig.root.rotation.y = Math.atan2(playerState.px + fwdX * 0.6 - shoulderX, playerState.pz + fwdZ * 0.6 - shoulderZ);
-
-      driveWraith(WW.action, monsterRig, {
-        ...playerState, monster: { ...playerState.monster, whisper:true, x:shoulderX, z:shoulderZ,
-          yaw:monsterRig.root.rotation.y, speed:0, onStairs:false }
-      }, dt, nowSec, distToTrueDoor);
+      holdShoulderWraith(playerState, monsterRig, dt, nowSec, distToTrueDoor);
 
       if (rt.trueDoorPushProgress >= 1.0) {
         rt.trueDoorPushing = false;
@@ -3522,8 +3524,25 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     }
   }
 
+  // 推真门的这一秒她贴在玩家左肩后，从左边余光里露出湿发和下巴，不抢鼠标视角。动作交给 Motions。
+  function holdShoulderWraith(playerState, monsterRig, dt, nowSec, distToTrueDoor) {
+    const viewYaw = playerState.yaw;
+    const fwdX = -Math.sin(viewYaw), fwdZ = -Math.cos(viewYaw);
+    const leftX = -Math.cos(viewYaw), leftZ = Math.sin(viewYaw);
+    const shoulderX = playerState.px + leftX * 0.42 + fwdX * 0.34;
+    const shoulderZ = playerState.pz + leftZ * 0.42 + fwdZ * 0.34;
+    monsterRig.root.visible = true;
+    monsterRig.root.position.set(shoulderX, playerState.py, shoulderZ);
+    monsterRig.root.rotation.y = Math.atan2(playerState.px + fwdX * 0.6 - shoulderX, playerState.pz + fwdZ * 0.6 - shoulderZ);
+    driveWraith(WW.action, monsterRig, {
+      ...playerState, monster: { ...playerState.monster, whisper:true, x:shoulderX, z:shoulderZ,
+        yaw:monsterRig.root.rotation.y, speed:0, onStairs:false }
+    }, dt, nowSec, distToTrueDoor);
+  }
+
   return {
     rt,
+    holdShoulderWraith,
     setupAdjacentDecoyDoors,
     buildTrueRoomInterior,
     enterCeremonyDeskView,
