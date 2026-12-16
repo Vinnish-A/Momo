@@ -2401,18 +2401,6 @@
     });
   }
 
-  // 常驻观众接你的话（不再把你晾在一边）
-  async function crowdReact(rec) {
-    if (st.stage >= 4 || !st.name || rec?.toHer || kickTier() >= 2 || Math.random() > 0.45) return;
-    const alive = chat().aliveList().filter((n) => n === '芝士焗饭' || n === '小满');
-    if (!alive.length) return;
-    await sleep(rand(2500, 4500));
-    const j = await WW.api.turn('npc', 'npc_react', { recent: chat().recentForApi(), alive, name: st.name, state: Object.assign({}, D.liveState?.() || {}, shunned() ? { shunned: true } : {}) }, 7000);
-    const l = j && j.ok && j.lines && j.lines.find((x) => x.text);
-    if (l) say(l.name, l.text);
-    void rec;
-  }
-
 
   // ---------- 观众 ----------
   function nudge(key) {

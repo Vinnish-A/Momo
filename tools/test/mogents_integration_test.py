@@ -211,7 +211,6 @@ def verify_integration():
             from app import memelearn
 
             pid = "sample-browser-0001"
-            assert send("turn", kind="npc", alive=["小满"])["lines"]
             assert send("turn", kind="callback")["line"]
             assert send("turn", kind="crowd")["lines"]
             assert send("turn", kind="gift")["beat"]["reply"]

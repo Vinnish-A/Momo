@@ -1114,16 +1114,9 @@
         if (ARC.xmPool < pool.length) { const line = pool[ARC.xmPool++]; later(rand(1000, 6000), () => {if(!quietRoom())viewerSays('小满', line);}); }
         ARC.xmPoolAt = now(); ARC.xmGap = rand(55000, 85000);
       }
-      const state = Object.assign({}, WW.director?.liveState?.() || {}, shunned() ? { shunned: true } : {});
-      // 等待开演时，rooster 的人物卡已写到鸡叫之后。此时只用日常闲聊池。
-      const j = WW.story?.current?.node === 'rooster' ? null : await WW.api.turn('npc', 'npc', { recent: recentForApi(), alive, name: WW.director?.st?.name || '', state, seen: SAID.regsRaw.slice(-24) }, 12000);
-      if (j && j.ok && j.lines?.length) {
-        let t = rand(500, 3000);
-        j.lines.forEach((l, i) => { later(t, () => { if (!C.chatterOn || quietRoom()) return; if (modelOk(l) && viewerSays(l.name, l.text)) roomMeme(l.meme_used, l.text); }); t += (j.gaps?.[i] || 8) * 1000; });
-      } else {
-        const who = pick(alive); const pool = C.data.chatter.pools?.[who];
-        if (pool && who !== '小满' && rateOk(who)) viewerSays(who, pick(pool));
-      }
+      // 接玩家的话由后端在回她那一轮里决定；这里只放常驻自己的日常闲聊。
+      const who = pick(alive); const pool = C.data.chatter.pools?.[who];
+      if (pool && who !== '小满' && rateOk(who)) viewerSays(who, pick(pool));
     };
     chatterTimer = setTimeout(loop, rand(6000, 12000));
   }
