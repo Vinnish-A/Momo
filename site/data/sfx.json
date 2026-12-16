@@ -190,7 +190,8 @@
     "title": "Buzzing Faulty and Sparking Fluorescent Light",
     "author": "iainmccurdy",
     "url": "https://freesound.org/people/iainmccurdy/sounds/737060/",
-    "license": "Freesound CC"
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
    },
    "proc": "real 192kHz Sennheiser MKH8020 field recording of faulty fluorescent ballast hum"
   },
@@ -1330,51 +1331,147 @@
   "finger_desk_tap": {
    "kind": "oneshot",
    "bus": "actions",
-   "gain_db": -5.5,
+   "gain_db": -1.88,
    "variants": [
     {
-     "file": "finger_desk_tap_1.mp3"
+     "file": "real/finger_tap_soft_1.mp3",
+     "gain_db": -2.3,
+     "mom_max": -23.2
     },
     {
-     "file": "finger_desk_tap_2.mp3"
+     "file": "real/finger_tap_soft_2.mp3",
+     "gain_db": -1.0,
+     "mom_max": -24.5
+    },
+    {
+     "file": "real/finger_tap_soft_3.mp3",
+     "gain_db": -1.0,
+     "mom_max": -24.5
+    },
+    {
+     "file": "real/finger_tap_soft_4.mp3",
+     "gain_db": -2.7,
+     "mom_max": -22.8
+    },
+    {
+     "file": "real/finger_tap_soft_5.mp3",
+     "gain_db": -1.6,
+     "mom_max": -23.9
+    },
+    {
+     "file": "real/finger_tap_soft_6.mp3",
+     "gain_db": -2.7,
+     "mom_max": -22.8
     }
-   ]
+   ],
+   "proc": "real recording, one finger tap on a wooden counter per file; gain_db per variant to -25.5 momentary",
+   "source": "audio/sfx/real/manifest.json"
   },
   "corridor_iron_knock": {
    "kind": "oneshot",
    "bus": "fx",
-   "gain_db": -7.0,
+   "gain_db": -9.0,
    "variants": [
     {
-     "file": "corridor_iron_knock_1.mp3"
+     "file": "real/door_knock_metal_1.mp3",
+     "gain_db": -9.6,
+     "mom_max": -17.4
     },
     {
-     "file": "corridor_iron_knock_2.mp3"
+     "file": "real/door_knock_metal_2.mp3",
+     "gain_db": -8.8,
+     "mom_max": -18.2
+    },
+    {
+     "file": "real/door_knock_metal_3.mp3",
+     "gain_db": -8.5,
+     "mom_max": -18.5
+    },
+    {
+     "file": "real/door_knock_metal_4.mp3",
+     "gain_db": -8.5,
+     "mom_max": -18.5
+    },
+    {
+     "file": "real/door_knock_metal_5.mp3",
+     "gain_db": -9.0,
+     "mom_max": -18.0
+    },
+    {
+     "file": "real/door_knock_metal_6.mp3",
+     "gain_db": -9.6,
+     "mom_max": -17.4
     }
-   ]
+   ],
+   "proc": "real recording, one knuckle knock on a metal door per file; gain_db per variant to -27 momentary",
+   "source": "audio/sfx/real/manifest.json"
+  },
+  "pound_heavy": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": -0.67,
+   "proc": "real recording, one hit on a metal shed door per file; gain_db per variant to -18.2 momentary (the old pound_heavy as played)",
+   "variants": [
+    {
+     "file": "real/door_pound_metal_1.mp3",
+     "gain_db": 2.3,
+     "mom_max": -20.5
+    },
+    {
+     "file": "real/door_pound_metal_2.mp3",
+     "gain_db": -0.9,
+     "mom_max": -17.3
+    },
+    {
+     "file": "real/door_pound_metal_3.mp3",
+     "gain_db": -2.2,
+     "mom_max": -16.0
+    },
+    {
+     "file": "real/door_pound_metal_4.mp3",
+     "gain_db": -0.3,
+     "mom_max": -17.9
+    },
+    {
+     "file": "real/door_pound_metal_5.mp3",
+     "gain_db": -0.7,
+     "mom_max": -17.5
+    },
+    {
+     "file": "real/door_pound_metal_6.mp3",
+     "gain_db": -2.2,
+     "mom_max": -16.0
+    }
+   ],
+   "source": "audio/sfx/real/manifest.json"
   },
   "paper_tear_pen": {
    "kind": "oneshot",
    "bus": "fx",
-   "gain_db": -5.0,
+   "gain_db": -2.1,
    "variants": [
     {
-     "file": "paper_tear_pen_1.mp3"
-    },
-    {
-     "file": "paper_tear_pen_2.mp3"
+     "file": "real/paper_tear_off.mp3",
+     "gain_db": -2.1,
+     "mom_max": -22.9
     }
-   ]
+   ],
+   "proc": "real recording, a page torn off a notepad; to -25 momentary",
+   "source": "audio/sfx/real/manifest.json"
   },
   "door_crack_long_breath": {
    "kind": "oneshot",
    "bus": "fx",
-   "gain_db": -4.0,
+   "gain_db": -12.8,
    "variants": [
     {
-     "file": "door_crack_long_breath.mp3"
+     "file": "real/breath_creepy.mp3",
+     "gain_db": -12.8,
+     "mom_max": -11.2
     }
-   ]
+   ],
+   "proc": "real recording, 20 s laboured breathing; to -24 momentary",
+   "source": "audio/sfx/real/manifest.json"
   },
   "cloth_linen_rustle": {
    "kind": "oneshot",
@@ -1440,8 +1537,11 @@
   "tablemate_close_breath_loop": {
    "kind": "loop",
    "bus": "fx",
-   "gain_db": -7.0,
-   "file": "tablemate_close_breath_loop.mp3"
+   "gain_db": -13.9,
+   "file": "real/breath_ear_slow_loop.mp3",
+   "lufs": -16.1,
+   "proc": "real close-mic breathing, seamless 30 s loop; to -30 LUFS",
+   "source": "audio/sfx/real/manifest.json"
   },
   "safe314_corridor_muffled_loop": {
    "kind": "loop",
@@ -1478,12 +1578,6 @@
    "bus": "music",
    "gain_db": -5.0,
    "file": "safe314_track_fortnite.mp3"
-  },
-  "decoy_door_muffled_pound": {
-   "kind": "oneshot",
-   "bus": "fx",
-   "gain_db": -3.0,
-   "file": "decoy_door_muffled_pound.mp3"
   },
   "apex_wraith_shatter": {
    "kind": "oneshot",

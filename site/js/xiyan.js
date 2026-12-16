@@ -5,7 +5,7 @@
 // 玩家（每一局分开数，st.xiyan）：
 //   第 1 次：没人笑、没人接，全场静几秒；她用铅笔把那几个字一个字一个字写在纸上，再圈起来（inscription.js inscribe）
 //   第 2 次：所有人一起复读他那句，间隔一模一样，直到聊天框满了；然后一下全撤回（橡皮一声），只剩他自己那条
-//   第 3 次起：他的名字闪一帧变成那句梗；她用自己的声音平平地念「{名字} {梗}」；这句进静音的碎碎念；算一次不敬
+//   第 3 次起：他的名字闪一帧变成那句梗；她用自己的声音平平地念「{名字} {梗}」；算一次不敬
 //   问句梗（X是谁）：她答「是你」/ 他的名字；第 2 次是所有人（常驻也在）同一刻打出同一句问话，再一起撤回
 //   征兆（一局最多一次，第二段起）：梗里有「雷」→ 闪电那一帧有人影；「门」→ 门把手；「灯」→ 台灯暗一下
 // 路人（第二段起，一局最多 1–2 个）：B站式的路人进来刷梗，她平平地照字面回他（问句就回他自己的名字），
@@ -83,8 +83,6 @@
     answer_literal: { stage: 1, cd: 3000, run: (a) => herLine(a.text) },
     // 路人被带走（声音：房间的底噪往下一沉，和名字变灰同一帧）
     passer_taken: { stage: 2, cd: 60000, run: (a) => passerTaken(a.user) },
-    // 进静音的碎碎念（它本身就是声音）
-    mutter_queue: { stage: 1, cd: 0, run: (a) => { WW.volume?.queueLine?.('{n} ' + a.text); } },
     // 征兆（每个自带同一帧的声音：雷声 / 门把手 / 电流声）
     omen: { stage: 2, cd: 1e9, run: (a) => omen(a.char) },
   };
@@ -270,7 +268,6 @@
       plan.push({ a: 'hush', sec: 9 });
       plan.push({ a: 'name_flash', text: span, at: 1300 });
       plan.push({ a: 'say', text: q ? (han(nm) >= 3 ? `${nm} 是你呀` : `${nm} 是你呀 是你`) : voiceText(nm, span), paper: q ? '是你' : '', at: 900, sync: true });
-      plan.push({ a: 'mutter_queue', text: q ? '是你呀' : span });
     }
     const oc = omenChar(span);
     if (oc && !S0().omen && stageN() >= 2) { S0().omen = true; save(); plan.push({ a: 'omen', char: oc, at: 1200, sync: true }); }

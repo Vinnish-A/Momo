@@ -2663,9 +2663,9 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     if (rt.inSafeRoom) {
       // Inside 0314: duck corridor muffled leak & chase noise, bring up active full-range dance track with smooth crossfade!
       audio.setLoopGain('safe314_corridor_muffled_loop', 0.0, 0, 0.25);
-      audio.setLoopGain('ballast_flicker_buzz', 0.0, 0, 0.15);
-      audio.setLoopGain('paper_gouge_loop', 0.0, 0, 0.15);
-      audio.setLoopGain('rain_decoy_muffled', 0.0, 0, 0.15);
+      audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.15);
+      audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.15);
+      audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.15);
       ALL_314_TRACKS.forEach((trk) => {
         audio.setLoopGain(trk, trk === rt.activeTrack ? 0.56 : 0.0, 0, 0.75);
       });
@@ -3058,11 +3058,12 @@ export function createEvolutionBrightSpaceSystem(THREE, opts) {
 
     // 1) Audio: Shatter Wraith & Fade into Serene Bright Gallery Room Tone!
     audio.init();
-    audio.hardCutLoop('ballast_flicker_buzz', 0.04);
-    audio.hardCutLoop('paper_gouge_loop', 0.04);
-    audio.hardCutLoop('rain_decoy_muffled', 0.04);
-    audio.hardCutLoop('iron_door_frantic_pound', 0.04);
-    audio.setLoopGain('rain_distant', 0.0, 0, 0.25);
+    audio.hardCutLoop('fluorescent_flicker_loop', 0.04);
+    audio.hardCutLoop('pen_scribble_frantic', 0.04);
+    audio.hardCutLoop('rain_behind_door_loop', 0.04);
+    audio.hardCutLoop('door_pound_frantic_metal', 0.04);
+    audio.setLoopGain('rain_stairwell_loop', 0.0, 0, 0.25);
+    audio.setLoopGain('corridor_night_tone_loop', 0.0, 0, 0.25);
     audio.setLoopGain('rain_window', 0.0, 0, 0.25);
     audio.setLoopGain('safe314_corridor_muffled_loop', 0.0, 0, 0.20);
     audio.playSample('apex_wraith_shatter', { gain: 0.90, rate: 1.0, wet: 0.45 });

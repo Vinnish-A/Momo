@@ -1239,7 +1239,7 @@ export async function play(g) {
       W.prompt('', '');
       peSwitch(false);
       // 第四次：反预期收束——啪地一声实录机械开关响，书桌暖台灯亮起（仅照亮书桌 2 米小暖圈，身后房间依然漆黑），镜头自然落向桌前安安静静写第 17 题的她
-      A.play(G.asset('audio/sfx/lamp_switch.mp3'), { gain: -4, raw: true }).catch(() => null);
+      A.play(G.asset(`audio/sfx/real/light_switch_old_${1 + Math.floor(Math.random() * 3)}.mp3`), { gain: -13, raw: true }).catch(() => null);
       { const h = her.head(); pl.lookAt(h.x, h.y - 0.10, h.z, 320); }
       if (S.deskLamp) S.deskLamp.intensity = 2.85;
       if (S.lampShadeMat?.emissive) S.lampShadeMat.emissive.setHex(0x8c5e2b);

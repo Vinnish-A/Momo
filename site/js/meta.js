@@ -3,7 +3,7 @@
 // 不拦你走（没有 beforeunload，不劫持返回键），不读浏览器和电脑的任何东西，只用你自己填的名字。
 //
 // 剧情相关的一律发 WW.bus 事件（meta:*），导演决定怎么接。
-// 从 director.wireMeta 搬过来的那几下默认反应（她打字、她看镜头、她的声音）照旧在这里，可以逐项关掉：
+// 从 director.wireMeta 搬过来的那几下默认反应（她打字、她看镜头）照旧在这里，可以逐项关掉：
 //   WW.meta.init(WW.director, { react: { returned: false } })   或   WW.meta.react.returned = false
 // 切标签页那一套（标题、图标、离开 8 秒/40 秒的声音、通知、熄火）在 haunt.js。
 (function (root) {
@@ -75,7 +75,6 @@
     if (D && D.stare && !D.herStaring) { try { D.stare(2, ms); return; } catch (e) { /* ignore */ } }
     gaze('camera', { hold: ms, blink: false });
   }
-  const voiceClip = (k, o = {}) => { try { return WW.voice?.clip?.(`./audio/voice/${k}.mp3`, o) || Promise.resolve(false); } catch (e) { return Promise.resolve(false); } };
   // 她打一句（原话，不走模仿）；手上那句没打完就等一等
   // o.anyway：导演的安静段（D.calm）里也打（截图的反应：是你先动的手）
   async function herSay(text, o = {}) {
@@ -102,8 +101,6 @@
     D.herStaring = true; M.lockUntil = now() + ms;
     clearTimeout(M.lockT); M.lockT = setTimeout(() => { if (now() >= M.lockUntil - 50) D.herStaring = false; }, ms);
   }
-  // 第一次听见她声音（导演那一拍：麦克风「不小心」开了）之前，她只打字；之后哪一段都可以出声
-  const micOn = () => !!(st().said && st().said.mic);
   // 慢慢、小幅地低回去写字
   function settle(ms = 2800) {
     const S = WW.stage;
@@ -119,9 +116,7 @@
     clearTimeout(M.settleT); M.settleT = setTimeout(() => { if (!M.blurred) settle(); }, ms);
   }
 
-  // ---------------------------------------------------------------- 截图那几句：一定出声
-  // 哪一段都出声。第一次开麦那一拍之前：她的麦自己亮起来说这一句又灭掉（第一次有个老观众打「？她开麦了」，没人接）。
-  // 走直播声道的句子麦亮着；贴耳 / 身后的句子之后不亮（麦是静音的，你却听见她）。放不出声音就换一下贴近的呼吸或撕裂声。
+  // ---------------------------------------------------------------- 截图：贴着你的一口气
   const audioOk = () => { const A = WW.audio; return !!(A && A.started && (!A.ctx || A.ctx.state === 'running')); };
   function shotCue() {
     const A = WW.audio;
@@ -138,24 +133,6 @@
     if (!audioOk()) return shotCue();
     try { WW.audio.sent({ enter: false, side: Math.random() < 0.5 ? 'left' : 'right', gain: 1 }); } catch (e) { /* ignore */ }
   }
-  async function shotVoice(kind, key, o = {}) {
-    if (offAir()) return false;
-    if (!audioOk() || !WW.voice) { shotCue(); return false; }
-    const ghost = !micOn();
-    const opts = Object.assign({}, o, ghost || !(o.close || o.behind) ? { mic: true } : {});
-    if (ghost && !said('ghostmic')) {
-      mark('ghostmic');
-      setTimeout(() => { if (!offAir()) regular(['小满', '芝士焗饭'], line('ghostmic', '？她开麦了')); }, rand(1700, 2500));
-    }
-    emit('meta:shotvoice', { key, ghost });
-    try {
-      const p = kind === 'line' ? WW.voice.line?.(key, opts) : WW.voice.clip?.(`./audio/voice/${key}.mp3`, opts);
-      if (!p) { shotCue(); return false; }
-      await p;
-      return true;
-    } catch (e) { shotCue(); return false; }
-  }
-
 
   // ---------------------------------------------------------------- 震动（只给触屏；「减少闪烁」开着就不震）
   M.buzz = function (pattern = 30) {
@@ -357,17 +334,17 @@
   //   同一帧笔声断掉、房间死寂（看得见的一小下）。
   //   安静段（D.calm）和「在吗」前面那几级（只是弹幕在催）里照样有反应；「在吗」刷屏 / 弹窗 / 盯人那几级：记下来，等它过去。
   // 发 meta:shot {n, step, mode: step|queue|snap|count}；排队的那一级真开始时发 meta:shotstep {n, step}
-  // 观众看不见你按了截图键：只有她有反应。一句话只走一个声道（她说了就不再打；放不出声音或者你把声音关了，就打出来）。
-  //   1 「别拍。」（她的麦）
-  //   2 停笔，「别拍。」，然后不眨眼地盯着镜头 8 秒，一声不出
-  //   3 贴着耳朵「{名字}，别拍了。」；她打「你拍了三张了」（真实张数）
+  // 观众看不见你按了截图键：只有她有反应。她不出声，只打字。
+  //   1 她打「别拍」
+  //   2 停笔，不眨眼地盯着镜头 8 秒，一声不出，然后打「说了别拍」
+  //   3 她打「{名字} 别拍了」，再打「你拍了三张了」（真实张数）
   //   4 抢在系统截图之前：Win+Shift / ⌘+Shift 一按下，一张倒挂的脸从画面顶上垂下来（S.hangFace，硬切进来；没有就是凑到镜头前），
   //     截下来的就是这一帧；同一帧房间死寂。你回来以后它还挂一下，硬切回她在写字，像什么都没发生；过一会儿她打「好看吗」
   //     （PrintScreen 松开时已经截完了：等你切回页面的那一刻再挂下来一下）
   //   5 画面被盖住，「主播暂时隐藏了画面」12 秒，只剩她贴着你的呼吸；揭开是空椅子，弹幕「她不让拍了」
-  //   6 身后贴耳一句「{名字}……删掉。」
+  //   6 她打「删掉。」
   //   7 最后一次警告：她已经在盯着你，打「……」
-  //   8 她发疯：捶屏幕、脸坏掉、闪、自然声夹着机械声「去死吧」，屏幕裂开，硬切黑屏，移出直播间（rage()）
+  //   8 她发疯：捶屏幕、脸坏掉、闪，屏幕裂开，硬切黑屏，移出直播间（rage()）
   //   被移出以后再回来：导演把这一局清空了（只留 st.shotKicked），从第一级重新走；回来后的第一张，你从截图里回来时
   //   她已经在盯着你，打「你又拍」，然后才是这一级本来的反应
   // 只计数、不出声的只有：高潮、小游戏进行中（她在游戏里，看一眼会坏了规则）、下播以后、安全暂停（D.hold）。
@@ -394,8 +371,6 @@
       lead = Math.min(lead, 400);                     // 你回来过、没等她反应又去截了：下次一回来就开始
     }
   }
-  // 你把声音关了 / 声音没开：说的那句要打出来
-  const quiet = () => !audioOk() || vol <= 0.05;
   // 不分段：1…8，第八级就是发疯（被移出以后导演清空这一局，从第一级重新走）
   const nextStep = () => Math.min(count('shotStep') + 1, 8);   // 用户定的：不分段，第一段也能一路截到第八级发疯
   // 每一级从开始演到演完大概多久（这段时间里再按，就排到它后面）
@@ -532,28 +507,22 @@
       await sleep(3600); if (offAir()) return;
     }
     if (step === 1) {
-      const ok = await shotVoice('clip', 'dont_shoot');
-      if ((!ok || quiet()) && !offAir()) herSay(line('printscreen', '别拍'), { glance: false, anyway: true });   // 「别拍了好不好呀。」放不出来 / 你听不见才打字
+      herSay(line('printscreen', '别拍'), { glance: false, anyway: true });
       return;
     }
     if (step === 2) {
-      stare(8000);                                  // 停笔，不眨眼
-      await sleep(500); if (offAir()) return;
-      const ok = await shotVoice('clip', 'dont_shoot');
-      if (!ok || quiet()) setTimeout(() => herSay(line('shot2', '说了别拍'), { glance: false, anyway: true }), ok ? 6800 : 7800);   // 说完就 8 秒一声不出
+      stare(8000);                                  // 停笔，不眨眼，8 秒一声不出
+      setTimeout(() => { if (!offAir()) herSay(line('shot2', '说了别拍'), { glance: false, anyway: true }); }, 8300);
       return;
     }
     if (step === 3) {
-      shotVoice('line', 'noshot', { close: true }).then((ok) => {      // 「{名字}，别拍了好不好呀。」
-        if ((!ok || quiet()) && !offAir() && nameOf()) herSay(`${nameOf()} 别拍了`, { glance: false, anyway: true });
-      });
+      if (nameOf()) herSay(`${nameOf()} 别拍了`, { glance: false, anyway: true });
       setTimeout(() => { if (!offAir()) herSay(`你拍了${zhNum(n)}张了`, { glance: false, anyway: true }); }, 3600);
       return;
     }
     if (step === 5) return hideScreen();
     if (step === 6) {
-      const ok = await shotVoice('line', 'delshot', { behind: true, close: true });   // 「{名字}……把它删掉吧。」
-      if ((!ok || quiet()) && !offAir() && !back) herSay('删掉。', { glance: false, anyway: true });
+      if (!back) herSay('删掉。', { glance: false, anyway: true });
       return;
     }
     if (step === 7) {                               // 最后一次警告：她已经在盯着你，同一帧房间死寂；打完「……」声音回来
@@ -639,7 +608,7 @@
   function hideScreen() {
     if (offAir()) return;
     const P = doc.getElementById('player'), S = WW.stage, A = WW.audio;
-    if (!P) { shotVoice('line', 'delshot', { behind: true, close: true }); return; }
+    if (!P) { herSay('删掉。', { glance: false, anyway: true }); return; }
     hcStyle();
     lockStare(26000);
     const el = doc.createElement('div');
@@ -670,34 +639,16 @@
   //       「动静动作都大一点，音乐声效动效合作的好」
   // 0 s 一下子全静（数字零），她已经贴在镜头上、一动不动（S.glassStill），第三下和最后一下各撕一道很短的（不用 stretch）；0.5 s 起从里面捶屏幕 5–7 下、越来越快：
   // 每一下同一刻 = 她的拳（S.pound 的 'pound' 事件；没有就是画面一跳）+ 重重的一声（A.pound；没有就是 sting）+ 整页一震 +
-  // 盖在你页面上的裂纹长一截 + 音乐卡一下（A.corrupt jerk）；两下之间闪（安全模式不闪、震得轻、少几下）。
-  // 声音压在捶打上：「我让你别拍了」（她，直播里）→「你去死吧」（机械）→「你给我去死吧」（她，贴耳身后）→「去死吧去死吧」（机械，卡顿）。
+  // 盖在你页面上的裂纹长一截 + 音乐卡一下（A.corrupt jerk）；两下之间闪（安全模式不闪、震得轻、少几下）。她不出声，麦亮着。
   // 最后一下：一道白裂纹横过一切 → 硬切全黑、数字零 →「你已被移出直播间」→ 关页面（只记次数 st.shotKicked）。
   // 高潮、下播以后、「在吗」刷屏、小游戏、导演的安静段里都不会走到这一级（那些时候截图只算轻的或只计数）。
-  // 每句挂在第几下捶打上（跟着舞台的节奏走，不按钟），d = 那一下之后多少毫秒
-  const RAGE_LINES = [
-    { key: 'rage_stop', text: '我让你别拍了！', mech: false, hit: 0, d: 90, o: {}, fb: './audio/voice/dont_shoot.mp3' },
-    { key: 'rage_die_mech', text: '你去死吧', mech: true, hit: 1, d: 60 },
-    { key: 'rage_die', text: '你给我去死吧。', mech: false, hit: 2, d: 60, o: { close: true, behind: true } },
-    { key: 'rage_die2_mech', text: '去死吧去死吧', mech: true, hit: 3, d: 40 },
-  ];
-  const RG = { urls: {}, prep: null, on: false, timers: [] };
-  // 第五级起就在后台备好：音频那边的静态录音（有就用），没有就现合成她的声音 / 机械声
+  const RG = { ready: false, on: false, timers: [] };
+  // 第五级起就在后台备好：玻璃上的手、掌印、照片裂纹的图先解码好；音频那边听 meta:rageready 把捶打的录音解码好
   function prepRage() {
-    try { WW.rageFx?.prep?.(); } catch (e) { /* ignore */ }   // 玻璃上的手、掌印、照片裂纹：图先解码好
-    if (RG.prep) return RG.prep;
-    RG.prep = (async () => {
-      for (const r of RAGE_LINES) {
-        const f = `./audio/voice/${r.key}.mp3`;
-        const ok = await fetch(f, { method: 'HEAD' }).then((x) => x.ok && /audio/.test(x.headers.get('content-type') || '')).catch(() => false);
-        if (ok) { RG.urls[r.key] = f; continue; }
-        if (r.mech) { try { WW.audio?.mechPrepare?.(r.text); } catch (e) { /* ignore */ } continue; }
-        const u = WW.api && WW.api.tts ? await Promise.resolve(WW.api.tts(r.text, '', 'soft')).catch(() => null) : null;
-        if (u) RG.urls[r.key] = u;
-      }
-      emit('meta:rageready', { files: Object.keys(RG.urls) });
-    })();
-    return RG.prep;
+    try { WW.rageFx?.prep?.(); } catch (e) { /* ignore */ }
+    if (RG.ready) return;
+    RG.ready = true;
+    emit('meta:rageready', {});
   }
   function rageStyle() {
     if (doc.getElementById('ww-rage-style')) return;
@@ -751,7 +702,7 @@
     RG.on = true; setN('shotStep', 6);
     const S = WW.stage, A = WW.audio, U = WW.ui, safe = !!WW.safeMode, pounding = !!(S && S.pound);
     const T = (ms, fn) => RG.timers.push(setTimeout(() => { try { fn(); } catch (e) { console.warn('rage', e); } }, ms));
-    await Promise.race([prepRage(), sleep(300)]);
+    prepRage();
     // 新的玻璃（js/ragefx.js）：真手拍在玻璃上、掌印、照片裂纹、最后碎成几片。图没备好就走下面的老路（裂纹线）
     let FX = null;
     try { const fx = WW.rageFx; if (fx && fx.prep && (await Promise.race([fx.prep(), sleep(900)])) === true) FX = fx; } catch (e) { FX = null; }
@@ -813,13 +764,6 @@
       }
       shake(i, last);
       cr.hit(i, n, last);
-      // 这一下上挂着的那句（下数少的时候，后面几句挤到最后一下上，错开一点）
-      RAGE_LINES.forEach((r, k) => {
-        const hi = Math.min(r.hit, n - 1);
-        if (hi === i && !r.sent) { r.sent = true; T(r.d + Math.max(0, k - hi) * 420, () => rageLine(r)); }
-      });
-      // 后半段：她的「去死吧」和机械的「去死吧」叠在一起、左右乱窜（音频的 rageMix；最后一下会把它切掉）
-      if (!last && i === Math.max(1, Math.min(3, n - 2)) && A && A.rageMix) { try { A.rageMix({ ms: 3000 }); } catch (e) { /* ignore */ } }
       emit('meta:rage', { phase: 'hit', i, n, last, src });
       if (!last && !safe) {                         // 两下之间：页面闪（舞台自己有撕裂帧；没有舞台的拳时画面也跳）
         T(70, () => { if (src === 'timer') { try { S?.glitch?.(i % 2 && !FX ? 'tear' : 'hiccup', 80); } catch (e) { /* ignore */ } } flash(50, i % 2 ? '#000' : '#fff'); });
@@ -837,7 +781,6 @@
       at.forEach((ms, i) => { if (!done.has(i)) T(from0 + ms - base, () => hit(i, n, i === n - 1, 'timer')); });
     };
     let offPound = null, gotStage = false, stageStart = false;
-    RAGE_LINES.forEach((r) => { r.sent = false; });
     if (pounding) {
       try {
         offPound = S.on?.('corrupt', (p) => {
@@ -851,7 +794,7 @@
       if (!stageStart) byTimer(at[0]);
       else T(6000, () => { if (!gotStage && !fin) byTimer(0); });
     } else byTimer(at[0]);
-    // 声音压在捶打上：她的麦亮着
+    // 捶打的时候她的麦亮着
     T(560, () => { try { U?.live?.setMic?.(true); } catch (e) { /* ignore */ } });
     // 最后一下：白裂纹横过一切 → 硬切全黑、数字零 → 移出直播间
     function finale() {
@@ -869,17 +812,6 @@
       });
     }
     T(12000, () => { if (!fin) finale(); });        // 保险：最后一下怎么都没来，也要收
-  }
-  function rageLine(r) {
-    const A = WW.audio, S = WW.stage, u = RG.urls[r.key] || (!r.mech ? r.fb : null);
-    try {
-      if (u && A && A.voice) {
-        const o = Object.assign({ breath: false }, r.mech ? { close: true, pan: 0.0001 } : r.o);
-        const h = A.voice(u, o);
-        if (!r.mech && h && h.analyser) S?.mouth?.(h.analyser);
-      } else if (A && A.mech) A.mech(r.text, { wait: 400 });
-    } catch (e) { /* ignore */ }
-    emit('meta:rage', { phase: 'line', key: r.key, file: !!RG.urls[r.key] });
   }
   async function rageKick() {
     const s = st(), U = WW.ui;
@@ -920,7 +852,7 @@
     if (!said('fs')) {
       mark('fs'); M.fsAt = now();
       snapStare(8000);                                 // 画面一放大，她已经在看你了
-      setTimeout(() => { if (micOn()) voiceClip('only_me'); else herSay(line('onlyMe', '这样就只看得到我了'), { glance: false }); }, notice());
+      setTimeout(() => herSay(line('onlyMe', '这样就只看得到我了'), { glance: false }), notice());
     } else if (!said('fs2') && since(M.fsAt) > 60000 && !(M.D && M.D.herStaring)) {
       mark('fs2'); M.fsAt = now();
       try { WW.stage?.leanIn?.(true, { amount: 1.4 }); } catch (e) { /* ignore */ }
@@ -1223,7 +1155,7 @@
     if (!land || !react('fullscreen') || said('fs') || !nameOf() || offAir() || climax() || held() || doc.hidden) return;
     mark('fs');
     snapStare(8000);
-    setTimeout(() => { if (micOn()) voiceClip('only_me'); else herSay(line('onlyMe', '这样就只看得到我了'), { glance: false }); }, notice());
+    setTimeout(() => herSay(line('onlyMe', '这样就只看得到我了'), { glance: false }), notice());
   }
 
   // ---------------------------------------------------------------- 离开标签页回来（haunt.js 发 meta:returned）
@@ -1234,27 +1166,19 @@
     if (p.pip) return;          // 你一直在小窗里看着她：回来时她接着写，像什么都没发生过
     // haunt.js 回来时做了大的那一下（她冻住盯着你 / 她站在空椅子后面）：她从不承认，这边什么都不加
     if (p.beat) { mark('away27'); return; }
-    if (p.callback) return;        // 她叫过你、你回来了：haunt.js 那边应你（或者只是看着你）
     // 走开 8 秒以上（你不在时一直有动静，docs/rethink.md §6）：第一帧她已经在直勾勾地看着屏幕，盯 8 秒；短的不看（不做转头看一眼）
     const stared = !p.stare && ms >= 8000;
     if (stared) snapStare(8000);
     const wait = stared ? 8400 : 0;
-    // 只有第一次（走开 8 秒以上）一句估出来的「你走了快一分钟」，不加解释；之后回来一个字都不说，只是看着你。
-    // 听过她开麦（st.said.mic）就是她的声音（audio/voice/away/ret_*.mp3，前面自带一口气），否则打字。只走一个声道
+    // 只有第一次（走开 8 秒以上）她打一句估出来的「你走了快一分钟」，不加解释；之后回来一个字都不说，只是看着你。
     if (!said('away1') && ms >= 8000) {
       mark('away1');
       const text = approxAway(sec);
-      const key = sec < 40 ? 'ret_where' : sec < 80 ? 'ret_almost_1min' : sec < 150 ? 'ret_2min' : sec < 330 ? 'ret_minutes' : 'ret_long';
       M.awayLineAt = now();
       setTimeout(() => {
         if (doc.hidden || climax() || held() || offAir()) return;
-        if (micOn() && audioOk() && WW.voice && WW.voice.clip) {
-          WW.voice.clip(`./audio/voice/away/${key}.mp3`, { close: true });
-          emit('meta:retline', { key, text, voiced: true });
-          return;
-        }
         herSay(text, { glance: false, typingMs: Math.max(900, chars(text) * 160) });
-        emit('meta:retline', { key, text, voiced: false });
+        emit('meta:retline', { text });
       }, wait + (stared ? rand(900, 1400) : notice()));
     }
     if (ms >= 20000 && stageN() === 3 && !said('away27')) {

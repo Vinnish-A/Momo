@@ -361,9 +361,6 @@
       + pass(13 + Math.floor(rnd() * 5), 1.1, 0.72) + pass(8 + Math.floor(rnd() * 4), 0.7, 0.45) + '</g></svg>';
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
   }
-  // 早晚问候那一句：按你这边现在几点放（和直播里 greetSlot 一样）
-  var GREET = { late: '这么晚了还不睡吗', early: '早呀 起得好早', morning: '早上好呀 今天也来了', noon: '中午好呀 吃饭了吗', afternoon: '下午好呀 今天也来陪我了', evening: '晚上好呀 今天也来了', night: '晚上好呀 还没睡呀' };
-  function slotNow() { var h = new Date().getHours(); return h < 5 || h >= 23 ? 'late' : h < 7 ? 'early' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : h < 21 ? 'evening' : 'night'; }
   function fill(t, o) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); }
   var hush = { n: 0, was: false };
   function bgmHold(on) {
@@ -376,8 +373,7 @@
   function playVoice(it, li, b) {
     if (cur && cur.li === li) { stopVoice(); return; }
     stopVoice();
-    var src = it.slot ? 'audio/voice/greet_' + slotNow() + '.mp3' : it.src;
-    var a = new Audio('../' + src);
+    var a = new Audio('../' + it.src);
     cur = { a: a, li: li, b: b }; li.classList.add('is-on'); b.textContent = '■'; bgmHold(true);
     a.onended = a.onerror = function () { if (cur && cur.a === a) stopVoice(); };
     var p = a.play(); if (p && p.catch) p.catch(function () { if (cur && cur.a === a) stopVoice(); });
@@ -410,7 +406,7 @@
           var li = mk('li', it.got ? '' : 'is-off'), b = mk('button', null, '▶'); b.type = 'button';
           li.appendChild(b);
           if (it.got) {
-            li.appendChild(mk('span', 'cap', it.slot ? GREET[slotNow()] : it.title));
+            li.appendChild(mk('span', 'cap', it.title));
             b.setAttribute('aria-label', '播放');
             b.addEventListener('click', function () { playVoice(it, li, b); });
           } else {

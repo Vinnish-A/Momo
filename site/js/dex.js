@@ -6,8 +6,8 @@
 // 解锁的口子（都按地址对 dex.json 的 src/also，去掉 @2x/_sq/_16x9/_day/_lift/_thumb 后缀再比）：
 //   1 整页的 <img> load（捕获阶段，一个监听）：图加载好以后，等它真的露在屏幕上（在视口里、不透明、页面在前台）才算。
 //     聊天里的照片帖、WW.fx.hit 的图、破框抠图、共享文件夹里点开的图、回放画面、小游戏的图都走这里
-//   2 总线：fx:hit（第一帧）、audio:voiceLine start（她的预录句子；合成的带名字那几句按 WW.voice.keyOf 记成预录的那一句）、
-//     atmos（房间的变化和人影）、meta:hangface（倒挂的脸）、fx:eye（取名的那只眼睛）、volume / meta:rage / breach（手、头发）
+//   2 总线：fx:hit（第一帧）、audio:voiceLine start（预录的句子）、
+//     atmos（房间的变化和人影）、meta:hangface（倒挂的脸）、fx:eye（取名的那只眼睛）、volume:hand / meta:rage / breach（手、头发）
 //   3 WW.dex.hear(src) / WW.dex.seen(src)：别处自己画在 canvas 上的（木头人的数数是解码后的 buffer）
 // 称号：解锁到 need（75%）那一刻起记一个位（之后条目再变也不掉），聊天里自己名字后面、陪伴榜上都带「赤石英雄」（chat.setSelf({title})、board.js）。
 // 相册页用：WW.dex.ready() → Promise；list() / has(id) / count() / total() / title() / clear() / onChange(fn)
@@ -137,14 +137,9 @@
   }
 
   // ---------------------------------------------------------------- 声音
-  // 合成的带名字那几句 → 同一句的预录（climax.js WW.voice.keyOf）
-  const TTS = { call: 'v_zaima', zaima: 'v_zaima', greet: 'v_greet', back: 'v_back', here: 'v_here', welcome: 'v_welcome', noshot: 'v_noshot', delshot: 'v_noshot' };
+  // 合成的（blob:）句子不进图鉴
   function hear(url) {
-    if (!url) return false;
-    if (/^blob:/.test(url)) {
-      let k = ''; try { k = (WW.voice && WW.voice.keyOf && WW.voice.keyOf(url)) || ''; } catch (e) { /* ignore */ }
-      return TTS[k] ? unlock(TTS[k]) : false;
-    }
+    if (!url || /^blob:/.test(url)) return false;
     return seen(url);
   }
 
@@ -154,15 +149,10 @@
     const on = (ev, fn) => { try { B.on(ev, (p) => { try { fn(p || {}); } catch (e) { /* ignore */ } }); } catch (e) { /* ignore */ } };
     on('fx:hit', (p) => { if (p.phase === 'hit' && p.image) seen(p.image); });
     on('audio:voiceLine', (p) => { if (p.phase === 'start') hear(p.url); });
-    on('audio:rageMix', () => unlock('v_ragedie'));
-    on('meta:rage', (p) => {
-      if (p.phase === 'hit') unlock('rage_hand');
-      else if (p.phase === 'line' && p.file) unlock(p.key === 'rage_stop' ? 'v_ragestop' : p.key === 'rage_die' ? 'v_ragedie' : '');
-    });
+    on('meta:rage', (p) => { if (p.phase === 'hit') unlock('rage_hand'); });
     on('meta:hangface', (p) => { if (p.on) unlock('hang'); });
     on('fx:eye', (p) => { if (p.phase === 'eye') unlock('eye'); });
     on('volume:hand', (p) => { if (p.phase === 'grip' || p.phase === 'start') unlock('vol_hand'); });
-    on('volume:log', (p) => { if (p.kind === 'line') unlock({ f_zaima: 'v_zaima', f_see: 'v_see', f_xl: 'v_xlcall', f_where: 'v_where' }[p.key] || ''); });
     on('stage:corrupt', (p) => { if (p.kind === 'breach' && p.phase === 'start') unlock(p.what === 'fingers' ? 'hand_edge' : 'hair'); });
     on('atmos:figure', (p) => {
       if (p.where === 'realcam') unlock({ rc0: 'rc_one', rc1: 'rc_near', rc2: 'rc_crowd', floor: 'floor' }[p.key] || '');

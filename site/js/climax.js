@@ -46,18 +46,8 @@
   }
   X.resolveLedgerSnapshot = resolveLedgerSnapshot;
 
-  // ---------- Preserved WW.voice & Helper APIs (used across director.js, haunt.js, volume.js, dex.js) ----------
-  const GREET_NAME = {
-    late: '{n}……这么晚了，还没睡呀。',
-    early: '{n}……这么早就醒啦。',
-    morning: '早上好呀……{n}。',
-    noon: '中午好呀，{n}……吃饭了吗。',
-    afternoon: '下午好呀……{n}。',
-    evening: '晚上好呀……{n}。',
-    night: '晚上好呀，{n}……还没睡呀。',
-  };
-  const NAMED = { back: '{n}……回来好不好呀。', here: '{n}……我在这儿呢。', welcome: '你回来啦，{n}。', refuse: '{n}……你怎么不答应我呀。', noshot: '{n}，别拍了好不好呀。', delshot: '{n}……把它删掉吧。' };
-  const CALL = '{n}……你在吗？';
+  // ---------- WW.voice：叫你名字的合成句（director.js 的叫名字、被叫名字以后的「我在」）、机械音字幕、小游戏的预录 ----------
+  const NAMED = { call: '{n}……你在吗？', here: '{n}……我在这儿呢。' };
   const hanCount = (t) => (String(t).match(/[\u4e00-\u9fff]/g) || []).length;
   function readingFor(tpl, reading) {
     if (!reading) return '';
@@ -65,32 +55,14 @@
     parts.forEach((p, i) => { if (i) r.push(reading); for (let k = hanCount(p); k > 0; k--) r.push('_'); });
     return r.join(' ');
   }
-  function greetSlot(h = new Date().getHours()) {
-    if (h < 5 || h >= 23) return 'late';
-    if (h < 7) return 'early';
-    if (h < 11) return 'morning';
-    if (h < 14) return 'noon';
-    if (h < 18) return 'afternoon';
-    if (h < 21) return 'evening';
-    return 'night';
-  }
-  X.greetSlot = greetSlot;
   X.prepareVoice = function (name, reading) {
     if (!name || !WW.api?.tts) return Promise.resolve(null);
     if (X.voiceP && X.voiceFor === name) return X.voiceP;
     X.voiceFor = name; X.lines = {}; X.voiceUrl = null;
-    const say = (key, tpl, style) => WW.api.tts(tpl.replace(/\{n\}/g, name), readingFor(tpl, reading || ''), style)
+    const say = (key) => WW.api.tts(NAMED[key].replace(/\{n\}/g, name), readingFor(NAMED[key], reading || ''), 'soft')
       .then((u) => { if (u && X.voiceFor === name) X.lines[key] = u; return u; }).catch(() => null);
-    X.voiceP = say('call', CALL, 'soft').then((u) => (X.voiceUrl = u));
-    const slot = greetSlot(new Date(Date.now() + 28 * 60000).getHours());
-    X.voiceP.then(() => say('greet', GREET_NAME[slot], 'soft'))
-      .then(() => say('back', NAMED.back, 'soft'))
-      .then(() => say('here', NAMED.here, 'soft'))
-      .then(() => say('welcome', NAMED.welcome, 'soft'))
-      .then(() => say('refuse', NAMED.refuse, 'soft'))
-      .then(() => say('noshot', NAMED.noshot, 'soft'))
-      .then(() => say('delshot', NAMED.delshot, 'soft'));
-    X.lines.slot = slot;
+    X.voiceP = say('call').then((u) => (X.voiceUrl = u));
+    X.voiceP.then(() => say('here'));
     return X.voiceP;
   };
   async function playClip(url, maxMs, o = {}) {
@@ -113,7 +85,6 @@
     if (o.mic) { await sleep(350); L?.setMic?.(false); }
     return ok;
   })();
-  const LINE_FALLBACK = { back: './audio/voice/come_back.mp3', here: './audio/voice/brb_here.mp3', welcome: './audio/voice/welcome_back.mp3', noshot: './audio/voice/dont_shoot.mp3', delshot: './audio/voice/dont_shoot.mp3', zaima: './audio/voice/zaima_close.mp3' };
   function speakMech(text) {
     return new Promise((resolve) => {
       const host = doc.getElementById('player');
@@ -132,54 +103,27 @@
   WW.voice = {
     clip: X.clip,
     mech: (t) => speakMech(t),
-    slot: () => greetSlot(),
-    keyOf: (u) => { if (!u) return ''; if (u === X.voiceUrl) return 'call'; for (const k of Object.keys(X.lines)) if (X.lines[k] === u) return k; return ''; },
     name: (o = {}) => { if (!X.voiceUrl) return Promise.resolve(false); if (!o.noCall) bus()?.emit?.('voice:named', { key: 'name' }); return X.clip(X.voiceUrl, o); },
-    line: (key, o = {}) => { const u = X.lines[key] || (key === 'zaima' && X.voiceUrl) || LINE_FALLBACK[key]; if (!u) return Promise.resolve(false); if (X.lines[key] && key === 'back' && !o.noCall) bus()?.emit?.('voice:named', { key }); return X.clip(u, o); },
+    line: (key, o = {}) => (X.lines[key] ? X.clip(X.lines[key], o) : Promise.resolve(false)),
   };
 
-  // 同桌演出按配音清单取字幕和时长。即时回复的字幕先于合成音频出现。
-  let clips;
-  const pick = items => items[Math.floor(Math.random()*items.length)];
-  const estMs = text => 600 + [...text].length * 230;
+  // ---------- v2 配音（docs/voice-lines.md）：预生成的在 audio/voice/v2/<ID>.mp3，运行时的走 /api/tts ----------
+  // 同步字幕走直播画面的实时字幕（ui.live.caption），说完就收；声音没开时照样等够这句的时长
+  const V2 = './audio/voice/v2/';
+  let v2P = null;
+  const v2 = () => (v2P = v2P || fetch(V2 + 'manifest.json', {signal: AbortSignal.timeout(6000)}).then((r) => r.json()).then((m) => new Map(m.lines.map((x) => [x.id, x]))));
   async function sayUrl(url, text, duration, opts={}) {
     ui().live.caption(text,duration);
     // A muted or unavailable voice can finish immediately. Keep the subtitle readable.
     await Promise.all([playClip(url,duration+2500,opts), sleep(duration * 0.95)]);
     ui().live.caption(null);
   }
-  async function say(id, opts) {
-    const base='./audio/voice/v2/';
-    clips ||= fetch(base+'manifest.json', {signal: AbortSignal.timeout(6000)}).then(r=>r.json()).catch(e=>{
-      console.warn('预录配音不可用',e.name);
-      return {lines:[]};
-    });
-    const entry=(await clips).lines.find(row=>row.id===id);
-    if(!entry){
-      // 音频资源加载失败时仍然演完当前拍，只读剧本给出的台词。
-      const stage=WW.story.current;
-      const lines=stage.lines.filter(row=>row.channel==='tablemate');
-      const line=lines[stage.nextCaption||0];
-      if(line){
-        stage.nextCaption=(stage.nextCaption||0)+1;
-        await sayLive(line.text,()=>stage===WW.story.current);
-      }
-      return;
-    }
-    await sayUrl(base+id+'.mp3',entry.caption||entry.text,1000*entry.duration,opts);
+  async function say(id, o = {}) {
+    const m = (await v2()).get(id);
+    if (!m) throw Error('没有这条配音：' + id);
+    return sayUrl(V2 + id + '.mp3', m.caption || m.text, m.duration * 1000, o);
   }
-  X.say=say;
-  function ledgerPlan(D) {
-    const ids=[];
-    if(D.st.comforted27)ids.push('TM16');
-    if(D.st.said.penDrop)ids.push(D.st.penCaughtAct1?'TM13':'TM12');
-    ids.push(D.st.cheeseAlive?'TM14':'TM15');
-    if(D.st.prematureSignalMisfired)ids.push('TM17');
-    return ids;
-  }
-  async function sayLedger(ids) {
-    for(const id of ids)await say(id);
-  }
+  const estMs = (text) => 600 + hanCount(text) * 230;
   async function sayLive(text,valid) {
     const parts=text.match(/[^。！？!?]+[。！？!?]*/gu) || [text];
     const synth=line=>WW.api.tts(line,'','soft').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
@@ -195,6 +139,61 @@
     }
     ui().live.caption(null);
   }
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  // TTS 把阿拉伯数字一位一位地念，分钟数先换成汉字
+  function cnNum(n) {
+    const d = '零一二三四五六七八九';
+    if (n === 2) return '两';
+    if (n < 10) return d[n];
+    if (n < 100) return (n < 20 ? '' : d[Math.floor(n / 10)]) + '十' + (n % 10 ? d[n % 10] : '');
+    if (n < 1000) { const r = n % 100; return d[Math.floor(n / 100)] + '百' + (!r ? '' : r < 10 ? '零' + d[r] : (r < 20 ? '一' : '') + cnNum(r)); }
+    return null;
+  }
+  const HOUR_CN = ['十二点', '一点', '两点', '三点', '四点'];
+
+  // 翻旧账：哪一条成立就说哪一条，最多四条。带玩家数据的三句（TM10、TM11、TM18）进同桌模式时就开始合成，
+  // 轮到它时还没合成好就跳过
+  function ledgerPlan(D) {
+    const st = D?.st || {}, rs = WW.runState?.get?.() || {};
+    const out = [];
+    let pending=Promise.resolve();
+    function live(id,text,caption) {
+      pending=pending.then(()=>WW.api.tts(text,'','soft')).catch(error=>console.warn('翻旧账配音失败',error.name));
+      out.push({id,text,caption,p:pending,url:null});
+    }
+    if (st.comforted27) out.push({id:'TM16'});
+    if (st.firstAt) {
+      const min = Math.max(1, Math.round((now() + 45000 - st.firstAt) / 60000)), cn = cnNum(min);
+      if (cn) live('TM10', `你进来到现在，${cn}分钟了。我是一分钟一分钟数着的。`, `你进来到现在，${min}分钟了。我是一分钟一分钟数着的。`);
+    }
+    const first = String(st.firstMsg || '').trim().replace(/[。！!？?，,、~～\s]+$/u, '');
+    if (first && [...first].length <= 14 && D.usableLine(first)) {
+      const t = `你进来说的第一句话是，${first}。我替你记着呢。`;
+      live('TM11', t, t);
+    }
+    if (st.said?.penDrop) out.push({ id: st.penCaughtAct1 ? 'TM13' : 'TM12' });
+    if (rs.cheeseAlive === true) out.push({ id: 'TM14' });
+    else if (rs.cheeseAlive === false) out.push({ id: 'TM15' });
+    if (st.prematureSignalMisfired) out.push({ id: 'TM17' });
+    const h = new Date().getHours();
+    if (h < 5) { const t = `你那边也${HOUR_CN[h]}了吧。这么晚还不睡，是在陪我吗？`; live('TM18', t, t); }
+    for (const it of out) if (it.p) it.p.then((u) => { it.url = u; });
+    return out;
+  }
+  async function sayLedger(plan) {
+    let n = 0;
+    for (const it of plan) {
+      if (n >= 4) break;
+      if (it.p) {
+        if (!it.url) continue;
+        await sayUrl(it.url, it.caption, estMs(it.text));
+      } else await say(it.id);
+      n++;
+      await sleep(500);
+    }
+  }
+  X.say = say;
+
   function mechLine(st, draft) {
     const ok = (t) => t && (WW.director?.usableLine ? WW.director.usableLine(t) : true);
     if (ok(draft) && [...draft].length >= 2) return draft;
@@ -340,6 +339,8 @@
     A?.music?.stop?.();
     S?.expression?.('neutral', 0, 40);
     S?.gaze?.('camera', { hold: 15000, blink: false });
+    // 先平静地说一句诅咒（每局随机一句）
+    await say(pick(['TM30', 'TM31', 'TM32', 'TM33']));
     // "破纸弹手" breach + heavy door pounding!
     try { S?.breach?.('fingers', { ms: 1600 }); } catch (e) { /* ignore */ }
     try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { /* ignore */ }
@@ -358,6 +359,8 @@
     box.style.zIndex = '2147483647';
     doc.body.appendChild(box);
     const stop = WW.horror.pound();
+    // 砸门声炸开以后，最后贴着耳朵一句（踢出页盖住了画面，字幕看不到）
+    _st(() => { if (box.isConnected) say('TM34', { close: true }); }, Math.round(1600 * DEVK));
 
     cleanup(()=>{stop();box.remove();restorePage();});
     box.querySelector('#momo-reconnect-btn').onclick=()=>choose('back');
@@ -657,7 +660,7 @@
     end(D, { ending: 'A', docTitle: '一直都在', statusText: '《一直都在》', ledger });
   }
 
-  // ---------- Ending B: 《正在输入》 (`12s` Zero-Blink Stare + `door_crack_long_breath.mp3` + Eternal Problem 17 + `寞寞 正在输入……`) ----------
+  // ---------- Ending B: 《正在输入》 (`12s` Zero-Blink Stare + `door_crack_long_breath` + Eternal Problem 17 + `寞寞 正在输入……`) ----------
   async function finishEndingB(D, opts = {}) {
     X.phase = 'ending_B_stare';
     const S = stage(), A = audio(), U = ui(), st = D.st;
@@ -668,12 +671,13 @@
     S?.steam?.(false, { cup: 'cup2' });
     U?.live?.danmaku?.clear?.(0);
 
-    // 2. 12-second zero-blink stare + `door_crack_long_breath.mp3`!
+    // 2. 12-second zero-blink stare + the long breath outside the door crack (a 20 s recording, cut hard when she looks down)
     const stareMs = opts.stareMs != null ? opts.stareMs : 12000;
-    A?.sfx?.('door_crack_long_breath', { gain: 1.5 });
+    const doorBreath = A?.sfx?.('door_crack_long_breath', { gain: 1.5 });
     S?.play?.('day1031_hard_freeze_12s_stare', { now: true, force: true, ms: stareMs });
     const ledgerP = resolveLedgerSnapshot(D);
     await rawSleep(opts.stareMs != null ? opts.stareMs : Math.round(12000 * DEVK));
+    doorBreath?.stop?.();
     const ledger = await ledgerP;
 
     // 3. Bows head to write Problem 17 forever while bottom status bar pulses `寞寞 正在输入……` endlessly!
@@ -865,11 +869,11 @@
           S.gaze('camera',{hold:60000,blink:false});
           WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
+        if(s.choices.includes('drag'))U.vods.unlock('d0001');
         return;
       case 'good':return retrievePen(D);
       case 'diary':await WW.pressure.paper();return runHandCamDiary(D);
       case 'day1031':U.live.nextStream();return;
-        if(s.choices.includes('drag'))U.vods.unlock('d0001');
       case 'welcome_back':return runUnstoppableWelcome(D);
       case 'resist':return;
       case 'A':return finishEndingA(D);

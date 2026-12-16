@@ -116,7 +116,7 @@ Other endpoints:
 
 - **Proxying:** proxy `/api/tts` to `http://127.0.0.1:8971/tts`. Pass the JSON body through and return the bytes and `Content-Type`.
 - **Request early.** Ask for the name lines as soon as the nickname is fixed, as `design.md` §五 says. One `call` takes 4–9 s on a busy machine (three candidates). Five different names queued at once took 35 s in total.
-- **Fallbacks:** if `/health` isn't ready or `/tts` fails, use `site/audio/voice/fallback_call.mp3` (「喂……」) or `fallback_still.mp3` (「……你还在吗」).
+- **No fallback recording:** if `/health` isn't ready or `/tts` fails, she does not say the line. No pre-recorded clip stands in.
 - **Files:**
   - `voice/voice.json` holds the prompt, the per-style speed, the reverb mix and the breath level.
   - The prompt sources are in `art/audio/voice/candidates/d3_close/`.

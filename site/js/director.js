@@ -1395,7 +1395,7 @@
   // 窗口约 45 秒。私聊里劝他开门 / 关网页报警，或者光在公屏闲聊、光骂「别敲了」，都救不了。
   // ---------- Act 3 Ω 入口：敲桌时她真身在芝士门外，桌前敲桌的是分身；/200 把笔扔出来 → 分身照做（2026-12-14 定） ----------
   // 扔笔本身让分身的手离开桌面，敲桌停下，芝士也得救。已解锁《第 0 天》：笔能拖进去，趁她真身还在门外进楼（跳过第四、五幕）。
-  // 没解锁、或者一直不拖：她回来，黑幕，笔回到她手里（同第一幕不还笔，E03）。分身扔笔的动画是空位 act3_double_throw_pen。
+  // 没解锁、或者一直不拖：她回来，黑幕，笔回到她手里（同第一幕不还笔，E03）。分身执行 act3_double_throw_pen。
   const ACT3_WIN = 'act3_tapping';
   // 第1000天纪念图（侧栏置顶）：玩偶的眼睛一只只被铅笔点上（A17 v0–v6）。只在你没看着那张图的时候换；
   // 鬼影闪一下的那一帧是「下一只」
@@ -1751,7 +1751,7 @@
   D.mechText = mechText;
   // 人群最吵的时候（她不在，椅子空着），一下全停：弹幕、礼物、音乐、雨声同一帧没了，四五秒真正的静。
   // ① 你的电脑用那种平板的机械声念出你删掉的那句，她的账号把它发出来（她人不在椅子上）；
-  // ② 六七秒后：你那边的门被敲了，底下垫着一声喉音；脚步从你身后走近；「我在你后面」；有人拍你右肩
+  // ② 六七秒后：你那边的门被敲了，底下垫着一声喉音；脚步从你身后走近；有人拍你右肩
   async function hushThenTwo() {
     const C = chat(), U = ui(), A = audio(), dm = U.live?.danmaku;
     const B = D.data.beats?.crowd || {};
@@ -1785,9 +1785,7 @@
       if (A?.knock) { A.knock({ side: 'left', n: 3, interval: 0.34 }); A?.croak?.({ level: 3, dist: 'behind', delay: 0.3 }); await sleep(4000); A.knock({ side: 'left', n: 2, interval: 0.4, gain: 2 }); await sleep(3200); }
       else await sleep(2000);
       A?.steps?.({ from: 'approach', vibrate: true });
-      await sleep(3400);
-      await voice('behind_you', { behind: true, close: true });
-      await sleep(2400);
+      await sleep(6900);
       sysLine(fillX(D.data.beats?.pat_shoulder || '寞寞 拍了拍 {name} 的肩膀'), 'pat');
       if (A?.pat) A.pat({ side: 'right' }); else A?.sfx?.('pat');
       WW.meta?.buzz?.(120);
@@ -2164,10 +2162,6 @@
     const go = (n) => { if (audio()?.started && watching() && !chat().busy && !D.herStaring) fn(); else if (n > 0) at(3000, () => go(n - 1)); };
     go(tries);
   }
-  function voice(k, o = {}) { return WW.voice?.clip?.(`./audio/voice/${k}.mp3`, o) || Promise.resolve(false); }
-  // 听过她的声音了（麦克风那一下以后）：一句话用声音说，就不再打字；之前打字（同 meta.js）
-  function micOn() { return !!(st.said && st.said.mic) && !!audio()?.started; }
-  D.voiceLine = voice;
   function photoSrc(key) {
     const day = (WW.lightNow?.() || 'night') === 'day';
     return WW.climax?.firstImage ? WW.climax.firstImage([`./img/photo/${key}${day ? '_day' : ''}.jpg`, `./img/photo/${key}.jpg`, '']) : Promise.resolve(`./img/photo/${key}.jpg`);
@@ -2554,10 +2548,13 @@
   };
 
   // ---------- Act 4 Regular Agreements (`E10` cross-leak, `E11` premature misfire, `E12` custom signals, `D07` soft callout) ----------
+  // 第四幕轻念被点到的人（docs/voice-lines.md 一）：回眸以后，她轻声念出那个人的昵称（字幕同步）
+  const CALL_OUT_VOICE = { 夜航: 'NM01', 芝士焗饭: 'NM02', 小满: 'NM03', 27: 'NM04' };
   D.callOutRegular = function (who) {
+    const id = CALL_OUT_VOICE[who];
+    if (!id) throw Error('没有这个人的轻念配音：' + who);
     stage()?.play?.('soft_call_out_regular', { now: true, force: true });
-    const line = who === '夜航' ? '夜航今晚一直没怎么说话呢' : `${who}今晚怎么这么安静呀`;
-    setTimeout(() => chat()?.herType?.(line, { raw: true, force: true }), 1150);
+    setTimeout(() => WW.climax.say(id), 1150);
   };
 
   D.openRegularDm = who => ui().dm.openThread(who);

@@ -89,14 +89,12 @@
     numbers: { file: 'numbers.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -26 },         // shortwave 「二 六 〇……一 〇 三 一」
     glitch_burst: { file: 'glitch_burst.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -10 }, // digital tear + static (stereo)
     phone_drop: { file: 'phone_drop.mp3', kind: 'oneshot', bus: 'actions', gain_db: 0, mom: -25 }, // her phone onto the desk, via her mic
-    pound_heavy: { file: 'pound_heavy.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -12 },
-    iron_door_frantic_pound: { file: 'iron_door_frantic_pound.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -12 },
     // 15 single laptop key presses (down + up), close, for the key pressed right beside you. Slot starts; onset 0.02 s in.
     key_near: { file: 'key_near.mp3', kind: 'hits', bus: 'fx', gain_db: 0, lead: 0.27, enter: 0,
       mom: -28, hits: [0.25, 0.65, 1.05, 1.45, 1.85, 2.25, 2.65, 3.05, 3.45, 3.85, 4.25, 4.65, 5.05, 5.45, 5.85].map((t) => [t, 0.32]) },
-    // v3: the meme clean and punchy; broken = the chicken only: tape drag (wow, warp, head-gap loss, dropouts) sinking until
-    // it stops dead at the burst point (5.86 s). The scream there is A.scream (one per frame); her phone landing on the
-    // desk is played on Stage's phoneDrop {phase:'land'}
+    // a real rooster crowing indoors (audio/sfx/real/manifest.json, CC0); broken = the same crow, cut dead at the burst point
+    // (chicken() stops it there). The scream there is A.scream (one per frame); her phone landing on the desk is played on
+    // Stage's phoneDrop {phase:'land'}. gain_db keeps the old meme file's level as played (momentary max -20)
     chicken_phone: { file: 'chicken_phone.mp3', kind: 'oneshot', bus: 'voice', gain_db: 0, mom: -16 },
     chicken_broken: { file: 'chicken_broken.mp3', kind: 'oneshot', bus: 'voice', gain_db: 0, mom: -16, burst: 1.34, cut: 2.20 },   // chicken only, ends dead at burst
     scream_tail: { file: 'scream_tail.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },   // the rest of that scream, dry
@@ -117,8 +115,8 @@
     glass_creak: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -25, variants: [{ file: 'glass_creak_1.mp3' }, { file: 'glass_creak_2.mp3' }] },
     shatter_pane: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -9, variants: [{ file: 'shatter_pane.mp3', mk: 8.9 }] },
     palm_squeak: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -25, variants: [{ file: 'palm_squeak.mp3' }] },
-    // the chicken-cut scream: a reversed real gasp sucking up into a real woman's scream fused with the chicken pitched
-    // down, chewed at the end, hard cut at 0.62 s (audio_agent/scream_build.py, candidate B)
+    // the chicken-cut scream: a reversed real gasp sucking up into a real woman's scream fused with the same rooster crow
+    // carried on from its burst, pitched down 7 semitones; all CC0 (art/audio/real_build/scream_rebuild.py)
     scream_hit: { file: 'scream_hit.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -9 },
     // real recordings that replace the synthesized one-shots (art/audio/sourced; audio_agent/sourced_build.py)
     knock_hit: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24, variants: [{ file: 'knock_hit_1.mp3' }, { file: 'knock_hit_2.mp3' }, { file: 'knock_hit_3.mp3' }, { file: 'knock_hit_4.mp3' }, { file: 'knock_hit_5.mp3' }, { file: 'knock_hit_6.mp3' }, { file: 'knock_hit_7.mp3' }, { file: 'knock_hit_8.mp3' }, { file: 'knock_hit_9.mp3' }, { file: 'knock_hit_10.mp3' }] },
@@ -142,7 +140,6 @@
     door_handle: { file: 'door_handle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },      // a handle pressed slowly, released
     door_creak: { file: 'door_creak.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },        // an old door creaking open, 3 s
     whisper_bed: { file: 'whisper_bed.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -30 },      // ghostly whispers, no words, 15 s
-    whisper_many: { file: 'whisper_many.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -28 },    // one woman whispering in 4 layers, 10 s
     // 赛博阴气 (js/yinqi.js), synthesized (art/audio/audio_agent/yinqi_build.py): 纸钱 rustle, faint burning paper, a hard hiss
     yq_rustle: { file: 'yq_rustle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -27 },
     yq_burn: { file: 'yq_burn.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
@@ -159,14 +156,12 @@
     leak_near_mic_breath: { file: 'leak_near_mic_breath.mp3', kind: 'oneshot', bus: 'fx', gain_db: -5.0, mom: -24 },
     lamp_tungsten_sizzle: { file: 'lamp_tungsten_sizzle.mp3', kind: 'oneshot', bus: 'actions', gain_db: -6.0, mom: -25 },
     paper_taut_snap_kick: { file: 'paper_taut_snap_kick.mp3', kind: 'oneshot', bus: 'actions', gain_db: -4.5, mom: -21 },
-    tablemate_close_breath_loop: { file: 'tablemate_close_breath_loop.mp3', kind: 'loop', bus: 'fx', gain_db: -7.0, mom: -26 },
     safe314_corridor_muffled_loop: { file: 'safe314_corridor_muffled_loop.mp3', kind: 'loop', bus: 'fx', gain_db: -8.0, mom: -26 },
     safe314_spotlight_stinger: { file: 'safe314_spotlight_stinger.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.5, mom: -16 },
     safe314_track_disco: { file: 'safe314_track_disco.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
     safe314_track_hiphop: { file: 'safe314_track_hiphop.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
     safe314_track_electro: { file: 'safe314_track_electro.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
     safe314_track_fortnite: { file: 'safe314_track_fortnite.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
-    decoy_door_muffled_pound: { file: 'decoy_door_muffled_pound.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -18 },
   };
 
   // ------------------------------------------------------------ state
@@ -1310,9 +1305,9 @@
 
   // ------------------------------------------------------------ the chicken (§6.1): her phone on the desk, in the stream
   // chicken('phone'|'broken', {gain, pan, onBurst, onCut}) -> {ended, burst, cut, stop(), at:{burst, cut}}
-  // 'broken' plays the same first 1.3 s, then the tape drags and sinks, still only the chicken, and stops dead at the BURST
-  // (5.86 s; the .burst promise / 'burst' event fire 30 ms early so a scream() called on it lands on the exact sample).
-  // .cut = 6.48 s, where scream()'s default 620 ms cut falls. Promises resolve false if stopped / no file.
+  // 'broken' plays the same crow and stops dead at the BURST (1.34 s, mid-crow; the .burst promise / 'burst' event fire
+  // 30 ms early so a scream() called on it lands on the exact sample).
+  // .cut = 2.20 s, where the director's 860 ms scream cut falls. Promises resolve false if stopped / no file.
   // Bus event 'audio:chicken' {kind, phase: 'start'|'burst'|'cut'|'end'}.
   function chicken(kind, o = {}) {
     if (kind && typeof kind === 'object') { o = kind; kind = kind.broken ? 'broken' : (kind.kind || 'phone'); }
@@ -1338,6 +1333,7 @@
       src.connect(g);
       const t0 = ctx.currentTime + 0.01 + Math.max(0, +o.delay || 0);
       src.start(t0);
+      if (kind === 'broken') src.stop(t0 + meta.burst);
       src.onended = () => { try { g.disconnect(); tail.disconnect(); } catch (e) { /* ignore */ } emit('audio:chicken', { kind, phase: 'end' }); rs.ended(!stopped); };
       const at = (sec, fn) => timers.push(setTimeout(() => { if (!stopped) fn(); }, Math.max(0, (t0 + sec - ctx.currentTime) * 1000)));
       at(0, () => emit('audio:chicken', { kind, phase: 'start' }));
@@ -3025,7 +3021,7 @@
     return { ended, dist };
   }
 
-  // ------------------------------------------------------------ the screenshot rage: pound + 去死吧
+  // ------------------------------------------------------------ the screenshot rage: pound
   // pound(i, {n, last, safe, gain, cutMs}): her hand slamming the glass of your screen, right in front of you. One real
   // recording per hit (audio/sfx/pound_glass_1..6, see EXTRA), the take chosen by i / n so it goes hesitant -> violent: an
   // open palm, a fist, a full slam that rattles the pane; each hit a little louder and tighter than the last (its tail is
@@ -3043,8 +3039,8 @@
     for (let i = 0; i < N; i++) { const x = i / ((N - 1) / 2) - 1; cv[i] = Math.tanh(d * x) / t; }
     return (poundCurves[key] = cv);
   }
-  let poundLast = { i: -1, at: -1e9 }, rageCur = null, rageB = null;
-  // the rage bus: pounds + 去死吧 share one fast limiter (-4 dBFS) so the overlaps drive into it instead of clipping the output
+  let poundLast = { i: -1, at: -1e9 }, rageB = null;
+  // the rage bus: the pounds share one fast limiter (-4 dBFS) so the overlaps drive into it instead of clipping the output
   function rageBusOn(c, out) {
     const g = c.createGain(), L = c.createDynamicsCompressor();
     L.threshold.value = -4; L.knee.value = 0; L.ratio.value = 20; L.attack.value = 0.0008; L.release.value = 0.15;
@@ -3111,7 +3107,6 @@
     const go = (L) => {
       if (!L) { endRes(false); return; }
       const S = poundOn(ctx, rageBus(), L, Object.assign({}, o, { i }), Math.max(t, ctx.currentTime + 0.002));
-      if (S.last && rageCur) rageCur.stopAt(S.tEnd);
       setTimeout(() => { endRes(true); liveOf(ctx).delete(S.outG); for (const x of S.conn) { try { x.disconnect(); } catch (e) { /* ignore */ } } }, (S.tEnd - ctx.currentTime) * 1000 + 1500);
       emit('audio:pound', { i: +i || 0, n: o.n, last: !!o.last, k: S.k });
     };
@@ -3119,54 +3114,8 @@
     return { ended };
   }
 
-  // rageMix({gain, ms, start}): 「去死吧」 in her own voice and in the machine voice, overlapping and alternating left/right,
-  // denser and louder over ms (default 4000). Her lines close, at your ears (fx bus); the machine lines come out of the
-  // stream (voice bus). The files are audio/voice/rage_die.mp3, rage_die_mech.mp3, rage_die2_mech.mp3. pound(last)
-  // stops it at its hard cut. -> {ended, stop(), stopAt(t)}
-  const RAGE = { d: '../voice/rage_die.mp3', m: '../voice/rage_die_mech.mp3', m2: '../voice/rage_die2_mech.mp3' };
-  const RAGE_PLAN = [   // [fraction of ms, line, pan, dB, rate]
-    [0.00, 'd', -0.55, -3, 1.0], [0.10, 'm', 0.6, -4, 1.0], [0.24, 'm2', -0.15, -5, 1.0], [0.32, 'd', 0.65, -2, 1.02],
-    [0.43, 'm', -0.7, -2, 1.0], [0.50, 'd', -0.3, -1, 1.03], [0.58, 'm2', 0.5, -2, 1.02], [0.66, 'd', 0.72, 0, 1.04],
-    [0.73, 'm', -0.5, -1, 1.01], [0.79, 'd', -0.78, 1, 1.05], [0.85, 'm2', 0.25, 0, 1.03], [0.90, 'd', 0.4, 2, 1.06], [0.95, 'm', -0.2, 1, 1.02]];
-  function rageOn(c, outClose, outStream, bufs, o, t0) {
-    const span = clamp((+o.ms || 4000) / 1000, 1.2, 10), G = (+o.gain || 0) + (o.safe || WW.safeMode ? -6 : 0) - 5, srcs = [], conn = [];
-    let tEnd = t0;
-    for (const [f, w, pan, gDb, rate] of RAGE_PLAN) {
-      const buf = bufs[w]; if (!buf) continue;
-      const at = t0 + f * span, s = c.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
-      const g = c.createGain(); g.gain.value = db(gDb + G + (w === 'd' ? 1.5 : 0));
-      const p = c.createStereoPanner(); p.pan.value = pan;
-      s.connect(g); g.connect(p);
-      if (w === 'd') { const sh = c.createBiquadFilter(); sh.type = 'lowshelf'; sh.frequency.value = 200; sh.gain.value = 4; p.connect(sh); sh.connect(outClose); conn.push(sh); }
-      else p.connect(outStream);
-      s.start(at); srcs.push(s); conn.push(g, p);
-      tEnd = Math.max(tEnd, at + buf.duration / rate);
-    }
-    return { srcs, conn, tEnd };
-  }
-  function rageMix(o = {}) {
-    const dummy = { ended: Promise.resolve(false), stop() {}, stopAt() {} };
-    if (!started) return dummy;
-    let S = null, stopped = false, endRes; const ended = new Promise((r) => { endRes = r; });
-    const t = ctx.currentTime + 0.02 + Math.max(0, +o.delay || 0);
-    const h = {
-      ended,
-      stop() { h.stopAt(ctx.currentTime); },
-      stopAt(at) { stopped = true; if (S) for (const s of S.srcs) { try { s.stop(Math.max(ctx.currentTime, at)); } catch (e) { /* ignore */ } } setTimeout(() => endRes(false), Math.max(0, (at - ctx.currentTime) * 1000)); },
-    };
-    Promise.all([decodeFile(RAGE.d), decodeFile(RAGE.m), decodeFile(RAGE.m2)]).then(([d, m, m2]) => {
-      if (stopped) return;
-      const vb = gainNode(db(MIX.voiceDb + 1.5), rageBus()), vs = gainNode(db(MIX.voiceDb), rageBus());
-      S = rageOn(ctx, vb, vs, { d, m, m2 }, o, Math.max(t, ctx.currentTime + 0.005)); S.conn.push(vs);
-      setTimeout(() => { if (!stopped) endRes(true); setTimeout(() => { for (const x of S.conn.concat([vb])) { try { x.disconnect(); } catch (e) { /* ignore */ } } }, 800); }, (S.tEnd - ctx.currentTime) * 1000 + 50);
-      emit('audio:rageMix', { ms: o.ms || 4000 });
-    }).catch(() => endRes(false));
-    rageCur = h; ended.then(() => { if (rageCur === h) rageCur = null; });
-    return h;
-  }
-
   // scream({ms, gain, hold, delay}): the chicken cut. 0.62 s on the call's frame: a gasp sucked up backwards (the hit is
-  // 0.15 s in), a real woman's scream with the chicken's own scream fused into it, chewed at the end; at ms (default
+  // 0.14 s in), a real woman's scream with the same rooster crow carried on underneath, pitched down; at ms (default
   // 620) everything goes to digital zero at once: the scream and the bed (music, rain, room) for `hold` s (default 1.2,
   // 0 = the bed stays). fx bus. WW.safeMode: 8 dB down. -> {ended, cutAt (ms from now)}
   let screamLast = -1e9, screamCur = null, chickBurst = null;
@@ -3431,7 +3380,6 @@
     _peek: (phase, o) => peekPhase(phase, o || {}),
     peekSound(on) { if (on != null) peekS.on = !!on; return peekS.on; },
     _breath: { spent: () => breathSpent, reset() { breathSpent = null; }, headCut: (b) => headCut(b) },
-    rageMix: safe(rageMix, 'rageMix'),
     oddity: safe(oddity, 'oddity'),
     wrong: safe(wrongDo, 'wrong'),
     _clockSteps: () => clockSteps(ctx.currentTime + 0.05),
@@ -3476,17 +3424,10 @@
       }
       if (kind === 'peek') return load('chair').then((r) => { peekOn(c, c.destination, r, o, 0.05); return go(); });
       if (kind === 'sting') return loadReal().then(() => { stingOn(c, c.destination, o, 0.05); return go(); });
-      //   _offline('pound', {seq: [{at, i, n, last}], rage: {at, ms}}, sec): the rage sequence for listen files
-      if (kind === 'pound') return Promise.all([poundLayers(), decodeFile(RAGE.d), decodeFile(RAGE.m), decodeFile(RAGE.m2)]).then(([L, d, m, m2]) => {
+      //   _offline('pound', {seq: [{at, i, n, last}]}, sec): the rage's pounds for listen files
+      if (kind === 'pound') return poundLayers().then((L) => {
         const bus = rageBusOn(c, c.destination);
-        const vb = c.createGain(); vb.gain.value = db(MIX.voiceDb + 1.5); vb.connect(bus);
-        const vs = c.createGain(); vs.gain.value = db(MIX.voiceDb); vs.connect(bus);
-        let R = null;
-        if (o.rage) R = rageOn(c, vb, vs, { d, m, m2 }, o.rage, o.rage.at || 0.05);
-        for (const it of o.seq || []) {
-          const S = poundOn(c, bus, L, it, it.at);
-          if (S.last) { if (R) for (const s of R.srcs) { try { s.stop(S.tEnd); } catch (e) { /* ignore */ } } vb.gain.setValueAtTime(vb.gain.value, S.tEnd); vb.gain.linearRampToValueAtTime(0, S.tEnd + 0.0015); vs.gain.setValueAtTime(vs.gain.value, S.tEnd); vs.gain.linearRampToValueAtTime(0, S.tEnd + 0.0015); }
-        }
+        for (const it of o.seq || []) poundOn(c, bus, L, it, it.at);
         return go();
       });
       if (kind === 'scream') return load('scream_hit').then((r) => { screamOn(c, c.destination, r.bufs[0], o, 0.05); return go(); });

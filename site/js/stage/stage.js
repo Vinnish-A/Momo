@@ -284,7 +284,8 @@ export async function createStage(host, opts = {}) {
         const target = window.WW.ui.dm.knockTarget();
         const when = A.ctx ? A.ctx.currentTime + 0.008 : undefined;
         const h1 = A.sfx('finger_desk_tap', { when, bus:'actions', room: true, gain: p.tier === 2 ? 1 : 0 });
-        const h2 = A.sfx('corridor_iron_knock', { when, bus:'actions', room:true, corridor: true, gain: p.tier === 2 ? 2.0 : -0.5 });
+        // 刚开始是指节敲铁门，越敲越急以后换成砸门
+        const h2 = A.sfx(p.tier === 2 ? 'pound_heavy' : 'corridor_iron_knock', { when, bus:'actions', room:true, corridor: true, gain: p.tier === 2 ? -5 : -0.5 });
         if (target.matches('.dm-feed,.dm-mini-banner')) {
           target.animate([{ translate: '0px' }, { translate: '1.5px -1px' }, { translate: '-1px' }, { translate: '0px' }], 135);
         }

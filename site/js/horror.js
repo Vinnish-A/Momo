@@ -147,8 +147,9 @@
     let timer, handle;
     const start = performance.now();
     function beat() {
-      handle = WW.audio.sfx('corridor_iron_knock', { pos: { x: -0.7, y: 0, z: 1.3 } });
       const top = fast || performance.now() - start >= 16000;
+      // 慢的时候是指节敲铁门，急起来换成砸门
+      handle = WW.audio.sfx(top ? 'pound_heavy' : 'corridor_iron_knock', { pos: { x: -0.7, y: 0, z: 1.3 }, gain: top ? -5 : 0 });
       const next = i < 0 ? null : hits[++i];
       const gap = next && (!fast || next.tier === 2) ? next.gap : 1000 / (top ? 2.8 : 1.1);
       timer = setTimeout(beat, Math.max(240, Math.min(1100, gap)));

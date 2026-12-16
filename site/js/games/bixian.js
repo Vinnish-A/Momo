@@ -743,7 +743,7 @@
       big('');
       // 松手瞬间：啪地一声台灯骤灭，只剩屏幕惨冷微光；笔独自竖起在纸上狂窜划墨，最后倒在纸边笔尖直指你
       lampOut = true;
-      A.play(G.asset('audio/sfx/lamp_switch.mp3'), { gain: -3, raw: true }).catch(() => null);
+      A.play(G.asset(`audio/sfx/real/light_switch_old_${1 + Math.floor(Math.random() * 3)}.mp3`), { gain: -12, raw: true }).catch(() => null);
       try { WW.audio?.corrupt?.('tear', { ms: 900 }); } catch (e) { /* ignore */ }
       wild.on = true; pen.still = 0; pen.vx = 0; pen.vy = 0;
       for (let i = 0; i < 6; i++) { wild.tx = 0.15 + rnd() * 0.7; wild.ty = 0.15 + rnd() * 0.6; pen.tang = ANG + (rnd() - 0.5) * 2; wild.speed = 3.5; await sleepRaw(150); }

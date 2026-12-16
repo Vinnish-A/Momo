@@ -11,15 +11,9 @@
 
   // 预录的那些句子（文件名 → 字幕）。合成的（叫你名字那句）由 audio:voiceLine 带 text 过来
   const LINES = {
-    behind_you: '我在你后面', brb_here: '我在这儿呢', cant_see: '看不清你了', come_back: '你回来好不好呀', come_back2: '回来',
-    dont_go: '别走呀', dont_shoot: '别拍了好不好呀', fallback_call: '喂', fallback_still: '你还在吗',
-    greet_afternoon: '下午好呀 今天也来陪我了', greet_early: '早呀 起得好早', greet_evening: '晚上好呀 今天也来了',
-    greet_late: '这么晚了还不睡吗', greet_morning: '早上好呀 今天也来了', greet_night: '晚上好呀 还没睡呀', greet_noon: '中午好呀 吃饭了吗',
-    i_see_you: '我看得见你', mic_17: '第17题 又算错了', mic_quiet: '好安静啊', mic_rain: '雨好大', no_bye: '我不说再见',
-    only_me: '这样就只看得到我了', remember_you: '嗯 我记得你', tomorrow: '明天也来吧', welcome_back: '你终于回来啦',
-    where_did_you_go: '你去哪儿了呀', xiaolin_call: '小林 你在吗', xiaolin_here: '我在', zaima_back: '你还是回来了呀', zaima_close: '在吗 你还在吗',
+    xiaolin_call: '小林 你在吗',
     'games/caught': '我抓到你了呀', 'games/count': '一二三 木头人', 'games/letgo': '你怎么松手了呀', 'games/moved': '我看见你动了呀',
-    'games/okay': '好吧', 'games/slow': '一 二 三', 'games/slow12': '一 二', 'games/still': '你一下都没动呢', 'games/turn': '该你来数了呀',
+    'games/slow12': '一 二', 'games/still': '你一下都没动呢', 'games/turn': '该你来数了呀',
   };
   const keyOf = (url) => {
     const m = String(url || '').match(/voice\/((?:[a-z]+\/)?[\w-]+)\.(?:mp3|ogg|wav)/i);

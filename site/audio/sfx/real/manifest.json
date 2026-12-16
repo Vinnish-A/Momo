@@ -1,0 +1,3745 @@
+{
+  "version": 1,
+  "generated": "2026-12-15",
+  "status": "已接入一部分（2026-12-15）：哪些文件接在哪里见 site/CREDITS.md「真实录音」一节；被替换的旧文件已删除。",
+  "base": "audio/sfx/",
+  "loudness": {
+    "target_lufs": -16.0,
+    "true_peak_max_dbtp": -1.1,
+    "rule": "时长 >= 2.5 秒按积分响度（BS.1770，带门限）；更短的按最大瞬时响度（400 ms）。要冲过峰值上限时最多用 6 dB 前瞻限幅，再不够就宁可比目标轻，也不压扁瞬态；所以脚步、敲击这类点状声音的 measured.lufs 会低于 -16。注意：现有 data/sfx.json 的参考电平是循环 -23 LUFS、单发 -20 LUFS（瞬时），切换时要按这里的 measured.lufs 重算 gain_db。"
+  },
+  "sources": "全部是 Freesound 上的真实录音（CC0 1.0，只有 scream_female_long 是 CC BY 4.0，必须署名）。下载的是 Freesound 公开的高质量试听版（hq ogg，约 192 kbps，无需账号），不是原始文件。候选原件、元数据和没选上的候选在 art/audio/candidates/real/<需求>/，制作脚本在 art/audio/real_build/。",
+  "no_synthesis": "没有任何振荡器或合成噪声；只做了剪切、高/低通、轻度频谱降噪、限幅、响度统一、首尾淡入淡出和循环交叉淡化。带 lowpass 的 door_pound_muffled、rain_behind_door_loop 是同一段真实录音加低通，模拟隔门。",
+  "files": [
+    {
+      "file": "real/breath_creepy.mp3",
+      "kind": "oneshot",
+      "need": "门缝外长长的、吃力的呼吸（约 20 秒，可以从中间任意切一段）",
+      "replaces": [
+        "door_crack_long_breath.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 369294,
+        "title": "Creepy_Breathing.wav",
+        "url": "https://freesound.org/people/georgisound/sounds/369294/",
+        "author": "georgisound",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "369294_6790631-hq.ogg",
+        "candidate": "art/audio/candidates/real/breath_ear/fs369294_Creepy_Breathing_wav.ogg"
+      },
+      "processing": [
+        "cut 2.500-22.400s",
+        "mono",
+        "highpass 60 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.4,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 19.9
+      }
+    },
+    {
+      "file": "real/breath_ear_slow_loop.mp3",
+      "kind": "loop",
+      "need": "贴着耳朵、半张着嘴的慢呼吸，30 秒无缝循环（同桌模式、门缝外的长呼吸）",
+      "replaces": [
+        "tablemate_close_breath_loop.mp3",
+        "leak_near_mic_breath.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 684518,
+        "title": "Breathing of a human with half open mouth, close recording inside a car in a quiet desert",
+        "url": "https://freesound.org/people/felix.blume/sounds/684518/",
+        "author": "felix.blume",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "684518_1661766-hq.ogg",
+        "candidate": "art/audio/candidates/real/breath_ear/fs684518_Breathing_of_a_human_with_half_open_mout.ogg"
+      },
+      "processing": [
+        "cut 20.000-52.000s",
+        "highpass 60 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 2.0 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 29.79
+      }
+    },
+    {
+      "file": "real/chair_drag_concrete.mp3",
+      "kind": "oneshot",
+      "need": "旧木椅在水泥地上被推开、刮过去（椅子拖地），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 455673,
+        "title": "chair wood old push slide across concrete floor scrape.flac",
+        "url": "https://freesound.org/people/kyles/sounds/455673/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "455673_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/chair_drag/fs455673_chair_wood_old_push_slide_across_concret.ogg"
+      },
+      "processing": [
+        "cut 2.050-4.000s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.9,
+        "duration_s": 1.95
+      }
+    },
+    {
+      "file": "real/chair_drag_concrete_2.mp3",
+      "kind": "oneshot",
+      "need": "木椅在水泥地上短促地一刮",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 455673,
+        "title": "chair wood old push slide across concrete floor scrape.flac",
+        "url": "https://freesound.org/people/kyles/sounds/455673/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "455673_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/chair_drag/fs455673_chair_wood_old_push_slide_across_concret.ogg"
+      },
+      "processing": [
+        "cut 5.450-6.200s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -3.2,
+        "duration_s": 0.75
+      }
+    },
+    {
+      "file": "real/chair_drag_metal.mp3",
+      "kind": "oneshot",
+      "need": "铁椅在地下室水泥地上长长地刮过去（空房间回声）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 104351,
+        "title": "Metal Chair Scraping Concrete Basement Floor.aif",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/104351/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "104351_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/chair_drag/fs104351_Metal_Chair_Scraping_Concrete_Basement_F.ogg"
+      },
+      "processing": [
+        "cut 0.000-4.500s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.0 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 4.5
+      }
+    },
+    {
+      "file": "real/corridor_night_tone_loop.mp3",
+      "kind": "loop",
+      "need": "夜里公寓楼道的底噪，有很轻的日光灯嗡声，40 秒循环：筒子楼的空气声，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 635718,
+        "title": "room tone apartment hallway quiet night fluorescent light hum and distant noises and police siren Montreal, Canada.flac",
+        "url": "https://freesound.org/people/kyles/sounds/635718/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "635718_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/building_ambience/fs635718_room_tone_apartment_hallway_quiet_night.ogg"
+      },
+      "processing": [
+        "cut 10.000-52.000s",
+        "highpass 25 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 39.94
+      }
+    },
+    {
+      "file": "real/curtain_wind_rattle_loop.mp3",
+      "kind": "loop",
+      "need": "大风吹得旅馆房间的窗帘拍打窗框，60 秒循环：风吹窗帘，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 406295,
+        "title": "heavy wind battering hotel room curtains rattle against window and ceiling beams vibrate and grains of sand on roof3 facing balcony window Gaza 2016.wav",
+        "url": "https://freesound.org/people/kyles/sounds/406295/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "406295_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/curtain_wind/fs406295_heavy_wind_battering_hotel_room_curtains.ogg"
+      },
+      "processing": [
+        "cut 20.000-80.000s",
+        "highpass 30 Hz",
+        "seamless loop (crossfade 3.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 56.94
+      }
+    },
+    {
+      "file": "real/door_bolt_light_1.mp3",
+      "kind": "oneshot",
+      "need": "木门上的金属插销，声音更脆（单下）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 537740,
+        "title": "Locking Metal Deadbolt on Wood Door",
+        "url": "https://freesound.org/people/steeltowngaming/sounds/537740/",
+        "author": "steeltowngaming",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "537740_11976230-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs537740_Locking_Metal_Deadbolt_on_Wood_Door.ogg"
+      },
+      "processing": [
+        "cut 2.005-2.405s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.1,
+        "duration_s": 0.4
+      }
+    },
+    {
+      "file": "real/door_bolt_light_2.mp3",
+      "kind": "oneshot",
+      "need": "木门上的金属插销，声音更脆（单下）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 537740,
+        "title": "Locking Metal Deadbolt on Wood Door",
+        "url": "https://freesound.org/people/steeltowngaming/sounds/537740/",
+        "author": "steeltowngaming",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "537740_11976230-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs537740_Locking_Metal_Deadbolt_on_Wood_Door.ogg"
+      },
+      "processing": [
+        "cut 3.025-3.425s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -25.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 0.4
+      }
+    },
+    {
+      "file": "real/door_bolt_light_3.mp3",
+      "kind": "oneshot",
+      "need": "木门上的金属插销，声音更脆（单下）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 537740,
+        "title": "Locking Metal Deadbolt on Wood Door",
+        "url": "https://freesound.org/people/steeltowngaming/sounds/537740/",
+        "author": "steeltowngaming",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "537740_11976230-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs537740_Locking_Metal_Deadbolt_on_Wood_Door.ogg"
+      },
+      "processing": [
+        "cut 4.160-4.560s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -26.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.3,
+        "duration_s": 0.4
+      }
+    },
+    {
+      "file": "real/door_deadbolt_1.mp3",
+      "kind": "oneshot",
+      "need": "粗重的金属插销锁上或打开（门锁咔哒松动一格）",
+      "replaces": [
+        "key_lock_insert_turn.mp3",
+        "security_door_unlock.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 538617,
+        "title": "Deadbolt lock and unlock",
+        "url": "https://freesound.org/people/mlink2020/sounds/538617/",
+        "author": "mlink2020",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "538617_11997429-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs538617_Deadbolt_lock_and_unlock.ogg"
+      },
+      "processing": [
+        "cut 1.560-2.010s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -21.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.45
+      }
+    },
+    {
+      "file": "real/door_deadbolt_2.mp3",
+      "kind": "oneshot",
+      "need": "粗重的金属插销锁上或打开（门锁咔哒松动一格）",
+      "replaces": [
+        "key_lock_insert_turn.mp3",
+        "security_door_unlock.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 538617,
+        "title": "Deadbolt lock and unlock",
+        "url": "https://freesound.org/people/mlink2020/sounds/538617/",
+        "author": "mlink2020",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "538617_11997429-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs538617_Deadbolt_lock_and_unlock.ogg"
+      },
+      "processing": [
+        "cut 3.230-3.680s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -25.1,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -4.0,
+        "duration_s": 0.45
+      }
+    },
+    {
+      "file": "real/door_deadbolt_3.mp3",
+      "kind": "oneshot",
+      "need": "粗重的金属插销锁上或打开（门锁咔哒松动一格）",
+      "replaces": [
+        "key_lock_insert_turn.mp3",
+        "security_door_unlock.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 538617,
+        "title": "Deadbolt lock and unlock",
+        "url": "https://freesound.org/people/mlink2020/sounds/538617/",
+        "author": "mlink2020",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "538617_11997429-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs538617_Deadbolt_lock_and_unlock.ogg"
+      },
+      "processing": [
+        "cut 5.190-5.640s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.1 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -19.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.9,
+        "duration_s": 0.45
+      }
+    },
+    {
+      "file": "real/door_deadbolt_4.mp3",
+      "kind": "oneshot",
+      "need": "粗重的金属插销锁上或打开（门锁咔哒松动一格）",
+      "replaces": [
+        "key_lock_insert_turn.mp3",
+        "security_door_unlock.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 538617,
+        "title": "Deadbolt lock and unlock",
+        "url": "https://freesound.org/people/mlink2020/sounds/538617/",
+        "author": "mlink2020",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "538617_11997429-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_lock_bolt/fs538617_Deadbolt_lock_and_unlock.ogg"
+      },
+      "processing": [
+        "cut 6.785-7.235s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.3,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.7,
+        "duration_s": 0.45
+      }
+    },
+    {
+      "file": "real/door_knock_metal_1.mp3",
+      "kind": "oneshot",
+      "need": "用指节敲铁门单下（敲桌救人刚开始、还不急的时候）",
+      "replaces": [
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 661640,
+        "title": "knocking on metalic door.wav",
+        "url": "https://freesound.org/people/bruno.auzet/sounds/661640/",
+        "author": "bruno.auzet",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "661640_11519060-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_knock_metal/fs661640_knocking_on_metalic_door_wav.ogg"
+      },
+      "processing": [
+        "cut 0.610-1.030s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 2.7 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.4,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.42
+      }
+    },
+    {
+      "file": "real/door_knock_metal_2.mp3",
+      "kind": "oneshot",
+      "need": "用指节敲铁门单下（敲桌救人刚开始、还不急的时候）",
+      "replaces": [
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 661640,
+        "title": "knocking on metalic door.wav",
+        "url": "https://freesound.org/people/bruno.auzet/sounds/661640/",
+        "author": "bruno.auzet",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "661640_11519060-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_knock_metal/fs661640_knocking_on_metalic_door_wav.ogg"
+      },
+      "processing": [
+        "cut 4.750-5.170s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 5.0 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -18.2,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.42
+      }
+    },
+    {
+      "file": "real/door_knock_metal_3.mp3",
+      "kind": "oneshot",
+      "need": "用指节敲铁门单下（敲桌救人刚开始、还不急的时候）",
+      "replaces": [
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 661640,
+        "title": "knocking on metalic door.wav",
+        "url": "https://freesound.org/people/bruno.auzet/sounds/661640/",
+        "author": "bruno.auzet",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "661640_11519060-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_knock_metal/fs661640_knocking_on_metalic_door_wav.ogg"
+      },
+      "processing": [
+        "cut 8.875-9.295s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -18.6,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 0.42
+      }
+    },
+    {
+      "file": "real/door_knock_metal_4.mp3",
+      "kind": "oneshot",
+      "need": "用指节敲铁门单下（敲桌救人刚开始、还不急的时候）",
+      "replaces": [
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 661640,
+        "title": "knocking on metalic door.wav",
+        "url": "https://freesound.org/people/bruno.auzet/sounds/661640/",
+        "author": "bruno.auzet",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "661640_11519060-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_knock_metal/fs661640_knocking_on_metalic_door_wav.ogg"
+      },
+      "processing": [
+        "cut 13.855-14.275s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.0 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -18.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.42
+      }
+    },
+    {
+      "file": "real/door_knock_metal_5.mp3",
+      "kind": "oneshot",
+      "need": "用指节敲铁门单下（敲桌救人刚开始、还不急的时候）",
+      "replaces": [
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 661640,
+        "title": "knocking on metalic door.wav",
+        "url": "https://freesound.org/people/bruno.auzet/sounds/661640/",
+        "author": "bruno.auzet",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "661640_11519060-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_knock_metal/fs661640_knocking_on_metalic_door_wav.ogg"
+      },
+      "processing": [
+        "cut 19.010-19.430s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.8 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -18.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 0.42
+      }
+    },
+    {
+      "file": "real/door_knock_metal_6.mp3",
+      "kind": "oneshot",
+      "need": "用指节敲铁门单下（敲桌救人刚开始、还不急的时候）",
+      "replaces": [
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 661640,
+        "title": "knocking on metalic door.wav",
+        "url": "https://freesound.org/people/bruno.auzet/sounds/661640/",
+        "author": "bruno.auzet",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "661640_11519060-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_knock_metal/fs661640_knocking_on_metalic_door_wav.ogg"
+      },
+      "processing": [
+        "cut 24.205-24.625s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 2.5 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 0.42
+      }
+    },
+    {
+      "file": "real/door_pound_frantic.mp3",
+      "kind": "oneshot",
+      "need": "狂砸门的一整段（约 6 秒，门板厚、低频重）",
+      "replaces": [
+        "iron_door_frantic_pound.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 444701,
+        "title": "SeriesofDoorPounding.mp3",
+        "url": "https://freesound.org/people/shelbyshark/sounds/444701/",
+        "author": "shelbyshark",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "444701_8644110-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs444701_SeriesofDoorPounding_mp3.ogg"
+      },
+      "processing": [
+        "cut 0.580-6.850s",
+        "mono",
+        "highpass 35 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 6.27
+      }
+    },
+    {
+      "file": "real/door_pound_frantic_metal.mp3",
+      "kind": "oneshot",
+      "need": "狂砸铁门的一整段（约 4 秒，铁皮门连砸带晃）",
+      "replaces": [
+        "iron_door_frantic_pound.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 9.800-13.750s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -19.6,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 3.95
+      }
+    },
+    {
+      "file": "real/door_pound_metal_1.mp3",
+      "kind": "oneshot",
+      "need": "砸铁门单下（第三幕和敲桌同拍的砸门、第五幕被踢后耳边的砸门）。随机轮换，混响由运行时的楼道混响加",
+      "replaces": [
+        "pound_heavy.mp3",
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 9.865-10.415s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -20.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.9,
+        "duration_s": 0.55
+      }
+    },
+    {
+      "file": "real/door_pound_metal_2.mp3",
+      "kind": "oneshot",
+      "need": "砸铁门单下（第三幕和敲桌同拍的砸门、第五幕被踢后耳边的砸门）。随机轮换，混响由运行时的楼道混响加",
+      "replaces": [
+        "pound_heavy.mp3",
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 12.970-13.520s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.1 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.4,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.55
+      }
+    },
+    {
+      "file": "real/door_pound_metal_3.mp3",
+      "kind": "oneshot",
+      "need": "砸铁门单下（第三幕和敲桌同拍的砸门、第五幕被踢后耳边的砸门）。随机轮换，混响由运行时的楼道混响加",
+      "replaces": [
+        "pound_heavy.mp3",
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 15.310-15.860s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -4.1,
+        "duration_s": 0.55
+      }
+    },
+    {
+      "file": "real/door_pound_metal_4.mp3",
+      "kind": "oneshot",
+      "need": "砸铁门单下（第三幕和敲桌同拍的砸门、第五幕被踢后耳边的砸门）。随机轮换，混响由运行时的楼道混响加",
+      "replaces": [
+        "pound_heavy.mp3",
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 25.245-25.795s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 5.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.55
+      }
+    },
+    {
+      "file": "real/door_pound_metal_5.mp3",
+      "kind": "oneshot",
+      "need": "砸铁门单下（第三幕和敲桌同拍的砸门、第五幕被踢后耳边的砸门）。随机轮换，混响由运行时的楼道混响加",
+      "replaces": [
+        "pound_heavy.mp3",
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 39.175-39.725s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.55
+      }
+    },
+    {
+      "file": "real/door_pound_metal_6.mp3",
+      "kind": "oneshot",
+      "need": "砸铁门单下（第三幕和敲桌同拍的砸门、第五幕被踢后耳边的砸门）。随机轮换，混响由运行时的楼道混响加",
+      "replaces": [
+        "pound_heavy.mp3",
+        "corridor_iron_knock_1.mp3",
+        "corridor_iron_knock_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 264889,
+        "title": "SFX Metal Shed Door - Hits, Clangs, Rattle",
+        "url": "https://freesound.org/people/EpicWizard/sounds/264889/",
+        "author": "EpicWizard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "264889_2291325-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs264889_SFX_Metal_Shed_Door_Hits_Clangs_Rattle.ogg"
+      },
+      "processing": [
+        "cut 40.510-41.060s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.4,
+        "duration_s": 0.55
+      }
+    },
+    {
+      "file": "real/door_pound_muffled.mp3",
+      "kind": "oneshot",
+      "need": "闷在厚门外的撞门声（314 真门屋里听到的门外撞门、假门里的拍门）",
+      "replaces": [
+        "decoy_door_muffled_pound.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 444701,
+        "title": "SeriesofDoorPounding.mp3",
+        "url": "https://freesound.org/people/shelbyshark/sounds/444701/",
+        "author": "shelbyshark",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "444701_8644110-hq.ogg",
+        "candidate": "art/audio/candidates/real/door_pound_metal/fs444701_SeriesofDoorPounding_mp3.ogg"
+      },
+      "processing": [
+        "cut 0.580-6.850s",
+        "mono",
+        "highpass 35 Hz",
+        "lowpass 520 Hz",
+        "lowpass 520 Hz 模拟隔着厚门",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.7 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.8,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 6.27
+      }
+    },
+    {
+      "file": "real/faucet_run.mp3",
+      "kind": "oneshot",
+      "need": "水龙头拧开、流、拧上：水房，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 336368,
+        "title": "Sink Faucet Running",
+        "url": "https://freesound.org/people/JacksonML/sounds/336368/",
+        "author": "JacksonML",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "336368_2780734-hq.ogg",
+        "candidate": "art/audio/candidates/real/water_drip_room/fs336368_Sink_Faucet_Running.ogg"
+      },
+      "processing": [
+        "cut 0.000-10.200s",
+        "highpass 50 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.1 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 10.2
+      }
+    },
+    {
+      "file": "real/finger_drum_1.mp3",
+      "kind": "oneshot",
+      "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 547013,
+        "title": "fingers drumming on wooden table (clean).wav",
+        "url": "https://freesound.org/people/bouncyballblue/sounds/547013/",
+        "author": "bouncyballblue",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "547013_11531251-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs547013_fingers_drumming_on_wooden_table_clean_w.ogg"
+      },
+      "processing": [
+        "cut 0.110-0.470s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.36
+      }
+    },
+    {
+      "file": "real/finger_drum_2.mp3",
+      "kind": "oneshot",
+      "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 547013,
+        "title": "fingers drumming on wooden table (clean).wav",
+        "url": "https://freesound.org/people/bouncyballblue/sounds/547013/",
+        "author": "bouncyballblue",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "547013_11531251-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs547013_fingers_drumming_on_wooden_table_clean_w.ogg"
+      },
+      "processing": [
+        "cut 0.850-1.210s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.7,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.36
+      }
+    },
+    {
+      "file": "real/finger_drum_3.mp3",
+      "kind": "oneshot",
+      "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 547013,
+        "title": "fingers drumming on wooden table (clean).wav",
+        "url": "https://freesound.org/people/bouncyballblue/sounds/547013/",
+        "author": "bouncyballblue",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "547013_11531251-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs547013_fingers_drumming_on_wooden_table_clean_w.ogg"
+      },
+      "processing": [
+        "cut 1.585-1.945s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.36
+      }
+    },
+    {
+      "file": "real/finger_drum_4.mp3",
+      "kind": "oneshot",
+      "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 547013,
+        "title": "fingers drumming on wooden table (clean).wav",
+        "url": "https://freesound.org/people/bouncyballblue/sounds/547013/",
+        "author": "bouncyballblue",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "547013_11531251-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs547013_fingers_drumming_on_wooden_table_clean_w.ogg"
+      },
+      "processing": [
+        "cut 2.360-2.720s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.36
+      }
+    },
+    {
+      "file": "real/finger_tap_soft_1.mp3",
+      "kind": "oneshot",
+      "need": "手指敲木台面的单下（第三幕分身敲桌，与砸门同拍）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 452621,
+        "title": "finger tap table counter wood various.wav",
+        "url": "https://freesound.org/people/kyles/sounds/452621/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "452621_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs452621_finger_tap_table_counter_wood_various_wa.ogg"
+      },
+      "processing": [
+        "cut 2.952-3.172s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.2,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.22
+      }
+    },
+    {
+      "file": "real/finger_tap_soft_2.mp3",
+      "kind": "oneshot",
+      "need": "手指敲木台面的单下（第三幕分身敲桌，与砸门同拍）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 452621,
+        "title": "finger tap table counter wood various.wav",
+        "url": "https://freesound.org/people/kyles/sounds/452621/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "452621_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs452621_finger_tap_table_counter_wood_various_wa.ogg"
+      },
+      "processing": [
+        "cut 4.247-4.467s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -24.6,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.2,
+        "duration_s": 0.22
+      }
+    },
+    {
+      "file": "real/finger_tap_soft_3.mp3",
+      "kind": "oneshot",
+      "need": "手指敲木台面的单下（第三幕分身敲桌，与砸门同拍）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 452621,
+        "title": "finger tap table counter wood various.wav",
+        "url": "https://freesound.org/people/kyles/sounds/452621/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "452621_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs452621_finger_tap_table_counter_wood_various_wa.ogg"
+      },
+      "processing": [
+        "cut 4.657-4.877s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -24.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.2,
+        "duration_s": 0.22
+      }
+    },
+    {
+      "file": "real/finger_tap_soft_4.mp3",
+      "kind": "oneshot",
+      "need": "手指敲木台面的单下（第三幕分身敲桌，与砸门同拍）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 452621,
+        "title": "finger tap table counter wood various.wav",
+        "url": "https://freesound.org/people/kyles/sounds/452621/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "452621_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs452621_finger_tap_table_counter_wood_various_wa.ogg"
+      },
+      "processing": [
+        "cut 4.942-5.162s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.22
+      }
+    },
+    {
+      "file": "real/finger_tap_soft_5.mp3",
+      "kind": "oneshot",
+      "need": "手指敲木台面的单下（第三幕分身敲桌，与砸门同拍）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 452621,
+        "title": "finger tap table counter wood various.wav",
+        "url": "https://freesound.org/people/kyles/sounds/452621/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "452621_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs452621_finger_tap_table_counter_wood_various_wa.ogg"
+      },
+      "processing": [
+        "cut 6.362-6.582s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.1,
+        "duration_s": 0.22
+      }
+    },
+    {
+      "file": "real/finger_tap_soft_6.mp3",
+      "kind": "oneshot",
+      "need": "手指敲木台面的单下（第三幕分身敲桌，与砸门同拍）",
+      "replaces": [
+        "finger_desk_tap_1.mp3",
+        "finger_desk_tap_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 452621,
+        "title": "finger tap table counter wood various.wav",
+        "url": "https://freesound.org/people/kyles/sounds/452621/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "452621_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/finger_tap_desk/fs452621_finger_tap_table_counter_wood_various_wa.ogg"
+      },
+      "processing": [
+        "cut 9.042-9.262s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.22
+      }
+    },
+    {
+      "file": "real/flashlight_click_1.mp3",
+      "kind": "oneshot",
+      "need": "小手电按钮按下（两下咔哒），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 187335,
+        "title": "Flashlight Clicking On.wav",
+        "url": "https://freesound.org/people/baidonovan/sounds/187335/",
+        "author": "baidonovan",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "187335_3297044-hq.ogg",
+        "candidate": "art/audio/candidates/real/flashlight_click/fs187335_Flashlight_Clicking_On_wav.ogg"
+      },
+      "processing": [
+        "cut 0.000-0.560s",
+        "mono",
+        "highpass 100 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -31.1,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.56
+      }
+    },
+    {
+      "file": "real/flashlight_click_2.mp3",
+      "kind": "oneshot",
+      "need": "手电机械按钮按下，第二条",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 830459,
+        "title": "Flashlight Click On",
+        "url": "https://freesound.org/people/shaunhillyard/sounds/830459/",
+        "author": "shaunhillyard",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "830459_4759831-hq.ogg",
+        "candidate": "art/audio/candidates/real/flashlight_click/fs830459_Flashlight_Click_On.ogg"
+      },
+      "processing": [
+        "cut 0.000-0.400s",
+        "mono",
+        "highpass 100 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -28.2,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.4
+      }
+    },
+    {
+      "file": "real/fluorescent_flicker_loop.mp3",
+      "kind": "loop",
+      "need": "小卫生间里偶尔闪一下的日光灯，30 秒循环（声控灯将坏时）",
+      "replaces": [
+        "ballast_flicker_buzz.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 202612,
+        "title": "FXLM neon lights flicker bathroom.wav",
+        "url": "https://freesound.org/people/LudwigMueller/sounds/202612/",
+        "author": "LudwigMueller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "202612_1442200-hq.ogg",
+        "candidate": "art/audio/candidates/real/fluorescent_flicker/fs202612_FXLM_neon_lights_flicker_bathroom_wav.ogg"
+      },
+      "processing": [
+        "cut 0.500-30.500s",
+        "highpass 40 Hz",
+        "seamless loop (crossfade 1.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.8 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.7,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 28.78
+      }
+    },
+    {
+      "file": "real/fluorescent_start.mp3",
+      "kind": "oneshot",
+      "need": "日光灯管挣扎着打火、闪了好几下才亮（声控灯疯狂闪烁）",
+      "replaces": [
+        "ballast_flicker_buzz.mp3",
+        "lamp_tungsten_sizzle.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 484157,
+        "title": "fluorescent light flickering 1.wav",
+        "url": "https://freesound.org/people/TemperMode/sounds/484157/",
+        "author": "TemperMode",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "484157_1655334-hq.ogg",
+        "candidate": "art/audio/candidates/real/fluorescent_flicker/fs484157_fluorescent_light_flickering_1_wav.ogg"
+      },
+      "processing": [
+        "cut 0.000-5.840s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 5.84
+      }
+    },
+    {
+      "file": "real/hen_scream.mp3",
+      "kind": "oneshot",
+      "need": "母鸡又尖又炸的一声长叫，最接近\"鸡在树上尖叫\"的感觉",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 413826,
+        "title": "Chicken Scream - Roar",
+        "url": "https://freesound.org/people/Henlord/sounds/413826/",
+        "author": "Henlord",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "413826_8126390-hq.ogg",
+        "candidate": "art/audio/candidates/real/rooster/fs413826_Chicken_Scream_Roar.ogg"
+      },
+      "processing": [
+        "cut 0.000-2.300s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -4.9,
+        "duration_s": 2.3
+      }
+    },
+    {
+      "file": "real/iron_door_slam_1.mp3",
+      "kind": "oneshot",
+      "need": "又大又重的铁门砰地关上，带回声（身后的铁门砰地反锁）",
+      "replaces": [
+        "iron_door_slam_shut.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 406197,
+        "title": "door metal big heavy close kinda slam thud echo offmic.wav",
+        "url": "https://freesound.org/people/kyles/sounds/406197/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "406197_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/iron_door_slam/fs406197_door_metal_big_heavy_close_kinda_slam_th.ogg"
+      },
+      "processing": [
+        "cut 0.220-2.960s",
+        "mono",
+        "highpass 35 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 0.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 2.74
+      }
+    },
+    {
+      "file": "real/iron_door_slam_2.mp3",
+      "kind": "oneshot",
+      "need": "厚重的防火门被摔上",
+      "replaces": [
+        "iron_door_slam_shut.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 475313,
+        "title": "Fire door closing",
+        "url": "https://freesound.org/people/wlabarron/sounds/475313/",
+        "author": "wlabarron",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "475313_3782735-hq.ogg",
+        "candidate": "art/audio/candidates/real/iron_door_slam/fs475313_Fire_door_closing.ogg"
+      },
+      "processing": [
+        "cut 0.000-1.370s",
+        "mono",
+        "highpass 35 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -15.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -5.0,
+        "duration_s": 1.37
+      }
+    },
+    {
+      "file": "real/iron_door_slam_lock.mp3",
+      "kind": "oneshot",
+      "need": "重钢门关上，紧接着自动锁咔哒锁死（反锁）",
+      "replaces": [
+        "iron_door_slam_shut.mp3",
+        "security_door_unlock.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 275441,
+        "title": "Heavy steal door closing and locking.WAV",
+        "url": "https://freesound.org/people/Sandermotions/sounds/275441/",
+        "author": "Sandermotions",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "275441_1402315-hq.ogg",
+        "candidate": "art/audio/candidates/real/iron_door_slam/fs275441_Heavy_steal_door_closing_and_locking_WAV.ogg"
+      },
+      "processing": [
+        "cut 2.300-5.000s",
+        "mono",
+        "highpass 35 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -25.4,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 2.7
+      }
+    },
+    {
+      "file": "real/light_switch_old_1.mp3",
+      "kind": "oneshot",
+      "need": "老式墙壁开关咔哒一声（声控灯熄灭、台灯开关）",
+      "replaces": [
+        "lamp_switch.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 383842,
+        "title": "Old Light Switch",
+        "url": "https://freesound.org/people/deleted_user_7146007/sounds/383842/",
+        "author": "deleted_user_7146007",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "383842_7146007-hq.ogg",
+        "candidate": "art/audio/candidates/real/light_switch_click/fs383842_Old_Light_Switch.ogg"
+      },
+      "processing": [
+        "cut 0.262-0.512s",
+        "mono",
+        "highpass 80 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -24.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.25
+      }
+    },
+    {
+      "file": "real/light_switch_old_2.mp3",
+      "kind": "oneshot",
+      "need": "老式墙壁开关咔哒一声（声控灯熄灭、台灯开关）",
+      "replaces": [
+        "lamp_switch.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 383842,
+        "title": "Old Light Switch",
+        "url": "https://freesound.org/people/deleted_user_7146007/sounds/383842/",
+        "author": "deleted_user_7146007",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "383842_7146007-hq.ogg",
+        "candidate": "art/audio/candidates/real/light_switch_click/fs383842_Old_Light_Switch.ogg"
+      },
+      "processing": [
+        "cut 1.737-1.987s",
+        "mono",
+        "highpass 80 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.25
+      }
+    },
+    {
+      "file": "real/light_switch_old_3.mp3",
+      "kind": "oneshot",
+      "need": "老式墙壁开关咔哒一声（声控灯熄灭、台灯开关）",
+      "replaces": [
+        "lamp_switch.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 383842,
+        "title": "Old Light Switch",
+        "url": "https://freesound.org/people/deleted_user_7146007/sounds/383842/",
+        "author": "deleted_user_7146007",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "383842_7146007-hq.ogg",
+        "candidate": "art/audio/candidates/real/light_switch_click/fs383842_Old_Light_Switch.ogg"
+      },
+      "processing": [
+        "cut 7.307-7.557s",
+        "mono",
+        "highpass 80 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.4,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.25
+      }
+    },
+    {
+      "file": "real/mains_hum_loop.mp3",
+      "kind": "loop",
+      "need": "真实的接地电流嗡声，30 秒循环：耳机里低频的电流声（第二幕、暂停时），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 454037,
+        "title": "ground hum.flac",
+        "url": "https://freesound.org/people/kyles/sounds/454037/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "454037_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/electrical_hum/fs454037_ground_hum_flac.ogg"
+      },
+      "processing": [
+        "cut 5.000-37.000s",
+        "seamless loop (crossfade 1.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -10.1,
+        "duration_s": 30.99
+      }
+    },
+    {
+      "file": "real/metal_door_creak_heavy.mp3",
+      "kind": "oneshot",
+      "need": "又大又锈的铁门被推开，长长的吱嘎带晃动（推真门时那 1 秒发黏的阻力可截前段）",
+      "replaces": [
+        "iron_door_viscous_1s.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 637583,
+        "title": "gate big rusty metal door garage open heavy creak rattle.flac",
+        "url": "https://freesound.org/people/kyles/sounds/637583/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "637583_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/metal_door_creak/fs637583_gate_big_rusty_metal_door_garage_open_he.ogg"
+      },
+      "processing": [
+        "cut 0.000-6.300s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 6.3
+      }
+    },
+    {
+      "file": "real/metal_door_creak_high.mp3",
+      "kind": "oneshot",
+      "need": "锈铁门高而尖的长吱呀（墨西哥城实录）",
+      "replaces": [
+        "iron_door_viscous_1s.mp3",
+        "door_creak.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 828392,
+        "title": "DOORMet_metal door rusty creak high-pitched long creaking rumbling",
+        "url": "https://freesound.org/people/sabrinaaiuijijiji/sounds/828392/",
+        "author": "sabrinaaiuijijiji",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "828392_17821889-hq.ogg",
+        "candidate": "art/audio/candidates/real/metal_door_creak/fs828392_DOORMet_metal_door_rusty_creak_high_pitc.ogg"
+      },
+      "processing": [
+        "cut 0.100-3.800s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 0.3 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 3.7
+      }
+    },
+    {
+      "file": "real/music_box_broken.mp3",
+      "kind": "oneshot",
+      "need": "外婆传下来的坏八音盒，走走停停、不成调（约 26 秒）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 613091,
+        "title": "broken music box 2",
+        "url": "https://freesound.org/people/f-r-a-g-i-l-e/sounds/613091/",
+        "author": "f-r-a-g-i-l-e",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "613091_8466114-hq.ogg",
+        "candidate": "art/audio/candidates/real/music_box/fs613091_broken_music_box_2.ogg"
+      },
+      "processing": [
+        "cut 0.000-26.000s",
+        "highpass 80 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 0.6 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -15.9,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 26.0
+      }
+    },
+    {
+      "file": "real/music_box_hand_slow.mp3",
+      "kind": "oneshot",
+      "need": "手摇八音盒，忽快忽慢（莫扎特《魔笛》，曲子早已进入公有领域）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 432152,
+        "title": "Music Box - Magic Flute, Mozart.wav",
+        "url": "https://freesound.org/people/pooky1/sounds/432152/",
+        "author": "pooky1",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "432152_2339776-hq.ogg",
+        "candidate": "art/audio/candidates/real/music_box/fs432152_Music_Box_Magic_Flute_Mozart_wav.ogg"
+      },
+      "processing": [
+        "cut 25.000-37.000s",
+        "highpass 80 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -2.1,
+        "duration_s": 12.0
+      }
+    },
+    {
+      "file": "real/music_box_wind.mp3",
+      "kind": "oneshot",
+      "need": "给八音盒上发条（咔啦咔啦，带几个漏出的音），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 760760,
+        "title": "Winding Up a Music Box",
+        "url": "https://freesound.org/people/wolfmagpie/sounds/760760/",
+        "author": "wolfmagpie",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "760760_14428703-hq.ogg",
+        "candidate": "art/audio/candidates/real/music_box/fs760760_Winding_Up_a_Music_Box.ogg"
+      },
+      "processing": [
+        "cut 0.300-5.750s",
+        "highpass 80 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -21.8,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 5.45
+      }
+    },
+    {
+      "file": "real/nail_scratch_plaster.mp3",
+      "kind": "oneshot",
+      "need": "指甲在楼梯间的灰墙上一直刮（自带回声），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 180682,
+        "title": "fingernailsonplasterwall.mp3",
+        "url": "https://freesound.org/people/emsillcox/sounds/180682/",
+        "author": "emsillcox",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "180682_3363438-hq.ogg",
+        "candidate": "art/audio/candidates/real/nail_scratch_wall/fs180682_fingernailsonplasterwall_mp3.ogg"
+      },
+      "processing": [
+        "cut 0.800-11.800s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -19.7,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 11.0
+      }
+    },
+    {
+      "file": "real/nail_scratch_window.mp3",
+      "kind": "oneshot",
+      "need": "指甲刮窗（有机玻璃）：第二幕耳机里指甲划玻璃的细响",
+      "replaces": [
+        "glass_creak_1.mp3",
+        "glass_creak_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 482226,
+        "title": "Scratching Window with Nails",
+        "url": "https://freesound.org/people/vero.marengere/sounds/482226/",
+        "author": "vero.marengere",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "482226_6605732-hq.ogg",
+        "candidate": "art/audio/candidates/real/nail_scratch_glass/fs482226_Scratching_Window_with_Nails.ogg"
+      },
+      "processing": [
+        "cut 6.500-17.500s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -19.2,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 11.0
+      }
+    },
+    {
+      "file": "real/nail_scratch_wood.mp3",
+      "kind": "oneshot",
+      "need": "指甲沿着木板慢慢刮过去（接触话筒，近、干）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 521697,
+        "title": "Fingernail scratching along a flat wood surface - contact mic",
+        "url": "https://freesound.org/people/naturenotesuk/sounds/521697/",
+        "author": "naturenotesuk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "521697_7455632-hq.ogg",
+        "candidate": "art/audio/candidates/real/nail_scratch_wall/fs521697_Fingernail_scratching_along_a_flat_wood.ogg"
+      },
+      "processing": [
+        "cut 0.600-4.000s",
+        "mono",
+        "highpass 80 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.6 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 3.4
+      }
+    },
+    {
+      "file": "real/paper_tear_off.mp3",
+      "kind": "oneshot",
+      "need": "从本子上一把撕下一页",
+      "replaces": [
+        "paper_tear_pen_1.mp3",
+        "paper_tear_pen_2.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 688618,
+        "title": "Pen Write Pad_Pen Scribble Pad.wav",
+        "url": "https://freesound.org/people/clgood/sounds/688618/",
+        "author": "clgood",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "688618_4632327-hq.ogg",
+        "candidate": "art/audio/candidates/real/pen_scribble_tear/fs688618_Pen_Write_Pad_Pen_Scribble_Pad_wav.ogg"
+      },
+      "processing": [
+        "cut 17.400-19.400s",
+        "mono",
+        "highpass 120 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.9,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 2.0
+      }
+    },
+    {
+      "file": "real/pen_scribble_frantic.mp3",
+      "kind": "oneshot",
+      "need": "圆珠笔在便签本上又快又狠地乱划（追逐最后十米、划破纸）",
+      "replaces": [
+        "paper_gouge_loop.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 688618,
+        "title": "Pen Write Pad_Pen Scribble Pad.wav",
+        "url": "https://freesound.org/people/clgood/sounds/688618/",
+        "author": "clgood",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "688618_4632327-hq.ogg",
+        "candidate": "art/audio/candidates/real/pen_scribble_tear/fs688618_Pen_Write_Pad_Pen_Scribble_Pad_wav.ogg"
+      },
+      "processing": [
+        "cut 9.300-17.400s",
+        "mono",
+        "highpass 120 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -20.6,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.3,
+        "duration_s": 8.1
+      }
+    },
+    {
+      "file": "real/pipe_water_hammer_1.mp3",
+      "kind": "oneshot",
+      "need": "热水管里的水锤，砰地一下带管道余震：老楼的水管，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 520957,
+        "title": "water_hammer.wav",
+        "url": "https://freesound.org/people/Engineer_815/sounds/520957/",
+        "author": "Engineer_815",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "520957_10345385-hq.ogg",
+        "candidate": "art/audio/candidates/real/pipes_knock/fs520957_water_hammer_wav.ogg"
+      },
+      "processing": [
+        "cut 5.300-9.500s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -17.6,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 4.2
+      }
+    },
+    {
+      "file": "real/pipe_water_hammer_2.mp3",
+      "kind": "oneshot",
+      "need": "水锤连响两下，第二条",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 520957,
+        "title": "water_hammer.wav",
+        "url": "https://freesound.org/people/Engineer_815/sounds/520957/",
+        "author": "Engineer_815",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "520957_10345385-hq.ogg",
+        "candidate": "art/audio/candidates/real/pipes_knock/fs520957_water_hammer_wav.ogg"
+      },
+      "processing": [
+        "cut 37.900-42.000s",
+        "mono",
+        "highpass 40 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -17.4,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.5,
+        "duration_s": 4.1
+      }
+    },
+    {
+      "file": "real/radiator_gurgle.mp3",
+      "kind": "oneshot",
+      "need": "老暖气片里咕噜咕噜、偶尔咔一下（约 27 秒）：老楼管道",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 573791,
+        "title": "Old gurgling radiator.m4a",
+        "url": "https://freesound.org/people/Spamanator/sounds/573791/",
+        "author": "Spamanator",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "573791_12833977-hq.ogg",
+        "candidate": "art/audio/candidates/real/pipes_knock/fs573791_Old_gurgling_radiator_m4a.ogg"
+      },
+      "processing": [
+        "cut 1.500-29.000s",
+        "highpass 40 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.8,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 27.5
+      }
+    },
+    {
+      "file": "real/rain_behind_door_loop.mp3",
+      "kind": "loop",
+      "need": "假门里传出的、闷闷的雨声",
+      "replaces": [
+        "rain_decoy_muffled.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 726574,
+        "title": "Light rain from basement stairwell",
+        "url": "https://freesound.org/people/dkaufman/sounds/726574/",
+        "author": "dkaufman",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "726574_21914-hq.ogg",
+        "candidate": "art/audio/candidates/real/rain_building/fs726574_Light_rain_from_basement_stairwell.ogg"
+      },
+      "processing": [
+        "cut 1.000-37.000s",
+        "highpass 30 Hz",
+        "lowpass 900 Hz",
+        "lowpass 900 Hz 模拟隔着门",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 2.8 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 33.91
+      }
+    },
+    {
+      "file": "real/rain_eaves_drips_loop.mp3",
+      "kind": "loop",
+      "need": "二楼阳台滴进水坑的雨滴，近距离，60 秒循环（檐下滴水层）",
+      "replaces": [
+        "rain_gutter.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 149237,
+        "title": "AMB_Ext_Rain_Courtyard_Close_002.wav",
+        "url": "https://freesound.org/people/conleec/sounds/149237/",
+        "author": "conleec",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "149237_221578-hq.ogg",
+        "candidate": "art/audio/candidates/real/rain_building/fs149237_AMB_Ext_Rain_Courtyard_Close_002_wav.ogg"
+      },
+      "processing": [
+        "cut 5.000-65.000s",
+        "highpass 40 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -34.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 57.88
+      }
+    },
+    {
+      "file": "real/rain_stairwell_loop.mp3",
+      "kind": "loop",
+      "need": "从地下室楼梯间听到的雨和檐槽流水，34 秒循环：筒子楼楼道里的雨",
+      "replaces": [
+        "rain_distant.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 726574,
+        "title": "Light rain from basement stairwell",
+        "url": "https://freesound.org/people/dkaufman/sounds/726574/",
+        "author": "dkaufman",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "726574_21914-hq.ogg",
+        "candidate": "art/audio/candidates/real/rain_building/fs726574_Light_rain_from_basement_stairwell.ogg"
+      },
+      "processing": [
+        "cut 1.000-37.000s",
+        "highpass 30 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.8 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 33.91
+      }
+    },
+    {
+      "file": "real/rain_window_heavy_loop.mp3",
+      "kind": "loop",
+      "need": "关着的窗外下大雨（窗上的细雨点 + 远处路面 + 旁边的落水管），60 秒循环，备选",
+      "replaces": [
+        "rain_window.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 681401,
+        "title": "Rain against closed window",
+        "url": "https://freesound.org/people/SpooksJH/sounds/681401/",
+        "author": "SpooksJH",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "681401_14426029-hq.ogg",
+        "candidate": "art/audio/candidates/real/rain_window_night/fs681401_Rain_against_closed_window.ogg"
+      },
+      "processing": [
+        "cut 2.000-64.000s",
+        "highpass 30 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.7 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 59.96
+      }
+    },
+    {
+      "file": "real/relay_click.mp3",
+      "kind": "oneshot",
+      "need": "继电器很响的一记咔哒（显示器啪地断电、总闸）",
+      "replaces": [
+        "monitor_power_snap.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 384701,
+        "title": "Relay and loud click",
+        "url": "https://freesound.org/people/bassmosphere/sounds/384701/",
+        "author": "bassmosphere",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "384701_1067129-hq.ogg",
+        "candidate": "art/audio/candidates/real/light_switch_click/fs384701_Relay_and_loud_click.ogg"
+      },
+      "processing": [
+        "cut 0.000-0.580s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.6 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -18.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 0.58
+      }
+    },
+    {
+      "file": "real/rooster_crow_indoor.mp3",
+      "kind": "oneshot",
+      "need": "屋里录的公鸡打鸣（很响、很近）：第一幕那声没人接话的鸡叫，授权干净的替代",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 719773,
+        "title": "Morning rooster crow",
+        "url": "https://freesound.org/people/JoMungus/sounds/719773/",
+        "author": "JoMungus",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "719773_11865776-hq.ogg",
+        "candidate": "art/audio/candidates/real/rooster/fs719773_Morning_rooster_crow.ogg"
+      },
+      "processing": [
+        "cut 0.000-2.270s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -8.2,
+        "duration_s": 2.27
+      }
+    },
+    {
+      "file": "real/rooster_scream.mp3",
+      "kind": "oneshot",
+      "need": "公鸡打鸣，拖得长、像在尖叫",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 411424,
+        "title": "Cock Rooster Cockerel Scream Sound.wav",
+        "url": "https://freesound.org/people/featherstar/sounds/411424/",
+        "author": "featherstar",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "411424_3842632-hq.ogg",
+        "candidate": "art/audio/candidates/real/rooster/fs411424_Cock_Rooster_Cockerel_Scream_Sound_wav.ogg"
+      },
+      "processing": [
+        "cut 0.000-3.500s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -5.9,
+        "duration_s": 3.5
+      }
+    },
+    {
+      "file": "real/scream_far_female_muffled.mp3",
+      "kind": "oneshot",
+      "need": "被捂住、隔得很远的女声尖叫：楼道深处传来的惨叫，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 844113,
+        "title": "scream_female_muffled",
+        "url": "https://freesound.org/people/perspektywa_tn/sounds/844113/",
+        "author": "perspektywa_tn",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "844113_18419352-hq.ogg",
+        "candidate": "art/audio/candidates/real/scream_distant/fs844113_scream_female_muffled.ogg"
+      },
+      "processing": [
+        "cut 0.150-2.000s",
+        "mono",
+        "highpass 120 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -7.7,
+        "duration_s": 1.85
+      }
+    },
+    {
+      "file": "real/scream_far_male_1.mp3",
+      "kind": "oneshot",
+      "need": "远处的男声惨叫（树林远场实录，自带距离感）：楼道深处传来的惨叫，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 873717,
+        "title": "VOXScrm_Loud Scream Male Far Distant In Forest LCR",
+        "url": "https://freesound.org/people/VanEngelen/sounds/873717/",
+        "author": "VanEngelen",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "873717_9285510-hq.ogg",
+        "candidate": "art/audio/candidates/real/scream_distant/fs873717_VOXScrm_Loud_Scream_Male_Far_Distant_In.ogg"
+      },
+      "processing": [
+        "cut 4.150-7.300s",
+        "mono",
+        "highpass 120 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -2.8,
+        "duration_s": 3.15
+      }
+    },
+    {
+      "file": "real/scream_far_male_2.mp3",
+      "kind": "oneshot",
+      "need": "远处的男声惨叫，第二条",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 873717,
+        "title": "VOXScrm_Loud Scream Male Far Distant In Forest LCR",
+        "url": "https://freesound.org/people/VanEngelen/sounds/873717/",
+        "author": "VanEngelen",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "873717_9285510-hq.ogg",
+        "candidate": "art/audio/candidates/real/scream_distant/fs873717_VOXScrm_Loud_Scream_Male_Far_Distant_In.ogg"
+      },
+      "processing": [
+        "cut 8.600-11.900s",
+        "mono",
+        "highpass 120 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -2.9,
+        "duration_s": 3.3
+      }
+    },
+    {
+      "file": "real/scream_far_male_3.mp3",
+      "kind": "oneshot",
+      "need": "远处的男声惨叫，第三条（拖得更长）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 873717,
+        "title": "VOXScrm_Loud Scream Male Far Distant In Forest LCR",
+        "url": "https://freesound.org/people/VanEngelen/sounds/873717/",
+        "author": "VanEngelen",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "873717_9285510-hq.ogg",
+        "candidate": "art/audio/candidates/real/scream_distant/fs873717_VOXScrm_Loud_Scream_Male_Far_Distant_In.ogg"
+      },
+      "processing": [
+        "cut 20.650-26.500s",
+        "mono",
+        "highpass 120 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 0.1 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 5.85
+      }
+    },
+    {
+      "file": "real/scream_female_long.mp3",
+      "kind": "oneshot",
+      "need": "长长的女声惨叫（大房间实录）。CC BY 4.0，必须署名",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 171078,
+        "title": "horror scream woman long.wav",
+        "url": "https://freesound.org/people/klankbeeld/sounds/171078/",
+        "author": "klankbeeld",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "171078_1648170-hq.ogg",
+        "candidate": "art/audio/candidates/real/scream_distant/fs171078_horror_scream_woman_long_wav.ogg"
+      },
+      "processing": [
+        "cut 0.000-8.100s",
+        "mono",
+        "highpass 100 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -2.2,
+        "duration_s": 8.1
+      }
+    },
+    {
+      "file": "real/shriek_chase_1.mp3",
+      "kind": "oneshot",
+      "need": "开追时的尖啸（女声恐怖尖啸），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 320740,
+        "title": "Horror shrieks woman",
+        "url": "https://freesound.org/people/AderuMoro/sounds/320740/",
+        "author": "AderuMoro",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "320740_1118942-hq.ogg",
+        "candidate": "art/audio/candidates/real/shriek_chase/fs320740_Horror_shrieks_woman.ogg"
+      },
+      "processing": [
+        "cut 0.150-3.350s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -5.9,
+        "duration_s": 3.2
+      }
+    },
+    {
+      "file": "real/shriek_chase_2.mp3",
+      "kind": "oneshot",
+      "need": "开追时的尖啸，第二条",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 320740,
+        "title": "Horror shrieks woman",
+        "url": "https://freesound.org/people/AderuMoro/sounds/320740/",
+        "author": "AderuMoro",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "320740_1118942-hq.ogg",
+        "candidate": "art/audio/candidates/real/shriek_chase/fs320740_Horror_shrieks_woman.ogg"
+      },
+      "processing": [
+        "cut 4.250-7.750s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -9.6,
+        "duration_s": 3.5
+      }
+    },
+    {
+      "file": "real/shriek_chase_3.mp3",
+      "kind": "oneshot",
+      "need": "开追时的尖啸，第三条（更像真人的惊叫）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 850699,
+        "title": "Female Scream",
+        "url": "https://freesound.org/people/IENBA/sounds/850699/",
+        "author": "IENBA",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "850699_9616576-hq.ogg",
+        "candidate": "art/audio/candidates/real/shriek_chase/fs850699_Female_Scream.ogg"
+      },
+      "processing": [
+        "cut 0.000-2.850s",
+        "mono",
+        "highpass 150 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -5.2,
+        "duration_s": 2.85
+      }
+    },
+    {
+      "file": "real/stairwell_lamp_tone_loop.mp3",
+      "kind": "loop",
+      "need": "九层居民楼楼梯间、贴着日光灯录的底噪，40 秒循环（老楼楼道）",
+      "replaces": [
+        "ballast_flicker_buzz.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 361889,
+        "title": "Fluorescent Lamp Kolyan House Porch",
+        "url": "https://freesound.org/people/strangy/sounds/361889/",
+        "author": "strangy",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "361889_1222472-hq.ogg",
+        "candidate": "art/audio/candidates/real/building_ambience/fs361889_Fluorescent_Lamp_Kolyan_House_Porch.ogg"
+      },
+      "processing": [
+        "cut 12.000-54.000s",
+        "highpass 25 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.2,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -2.1,
+        "duration_s": 39.99
+      }
+    },
+    {
+      "file": "real/step_barefoot_1.mp3",
+      "kind": "oneshot",
+      "need": "赤脚踩在瓷砖上的单步（女鬼的脚步，新需求）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 2.895-3.195s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -27.2,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.3
+      }
+    },
+    {
+      "file": "real/step_barefoot_2.mp3",
+      "kind": "oneshot",
+      "need": "赤脚踩在瓷砖上的单步（女鬼的脚步，新需求）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 4.110-4.410s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -34.1,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.0,
+        "duration_s": 0.3
+      }
+    },
+    {
+      "file": "real/step_barefoot_3.mp3",
+      "kind": "oneshot",
+      "need": "赤脚踩在瓷砖上的单步（女鬼的脚步，新需求）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 4.885-5.185s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -29.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.3
+      }
+    },
+    {
+      "file": "real/step_barefoot_4.mp3",
+      "kind": "oneshot",
+      "need": "赤脚踩在瓷砖上的单步（女鬼的脚步，新需求）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 6.565-6.865s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -31.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.3
+      }
+    },
+    {
+      "file": "real/step_barefoot_5.mp3",
+      "kind": "oneshot",
+      "need": "赤脚踩在瓷砖上的单步（女鬼的脚步，新需求）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 15.950-16.250s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -27.3,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -2.2,
+        "duration_s": 0.3
+      }
+    },
+    {
+      "file": "real/step_barefoot_6.mp3",
+      "kind": "oneshot",
+      "need": "赤脚踩在瓷砖上的单步（女鬼的脚步，新需求）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 23.645-23.945s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -33.4,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.3
+      }
+    },
+    {
+      "file": "real/step_corridor_1.mp3",
+      "kind": "oneshot",
+      "need": "空旷楼道里的单步脚步（硬底鞋，自带楼梯间混响）",
+      "replaces": [
+        "step_terrazzo_1.mp3",
+        "step_terrazzo_2.mp3",
+        "step_terrazzo_3.mp3",
+        "step_terrazzo_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 5.101-5.428s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -24.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.33
+      }
+    },
+    {
+      "file": "real/step_corridor_2.mp3",
+      "kind": "oneshot",
+      "need": "空旷楼道里的单步脚步（硬底鞋，自带楼梯间混响）",
+      "replaces": [
+        "step_terrazzo_1.mp3",
+        "step_terrazzo_2.mp3",
+        "step_terrazzo_3.mp3",
+        "step_terrazzo_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 6.289-6.633s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.5,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.34
+      }
+    },
+    {
+      "file": "real/step_corridor_3.mp3",
+      "kind": "oneshot",
+      "need": "空旷楼道里的单步脚步（硬底鞋，自带楼梯间混响）",
+      "replaces": [
+        "step_terrazzo_1.mp3",
+        "step_terrazzo_2.mp3",
+        "step_terrazzo_3.mp3",
+        "step_terrazzo_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 7.437-7.997s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.56
+      }
+    },
+    {
+      "file": "real/step_corridor_4.mp3",
+      "kind": "oneshot",
+      "need": "空旷楼道里的单步脚步（硬底鞋，自带楼梯间混响）",
+      "replaces": [
+        "step_terrazzo_1.mp3",
+        "step_terrazzo_2.mp3",
+        "step_terrazzo_3.mp3",
+        "step_terrazzo_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 8.009-8.378s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -24.3,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.37
+      }
+    },
+    {
+      "file": "real/step_corridor_5.mp3",
+      "kind": "oneshot",
+      "need": "空旷楼道里的单步脚步（硬底鞋，自带楼梯间混响）",
+      "replaces": [
+        "step_terrazzo_1.mp3",
+        "step_terrazzo_2.mp3",
+        "step_terrazzo_3.mp3",
+        "step_terrazzo_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 8.605-9.165s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -25.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.56
+      }
+    },
+    {
+      "file": "real/step_corridor_6.mp3",
+      "kind": "oneshot",
+      "need": "空旷楼道里的单步脚步（硬底鞋，自带楼梯间混响）",
+      "replaces": [
+        "step_terrazzo_1.mp3",
+        "step_terrazzo_2.mp3",
+        "step_terrazzo_3.mp3",
+        "step_terrazzo_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 9.263-9.823s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.56
+      }
+    },
+    {
+      "file": "real/step_stair_1.mp3",
+      "kind": "oneshot",
+      "need": "水泥楼梯间里的单步脚步（日本旅馆楼梯间实录，回声短）",
+      "replaces": [
+        "step_cement_stair_1.mp3",
+        "step_cement_stair_2.mp3",
+        "step_cement_stair_3.mp3",
+        "step_cement_stair_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 365412,
+        "title": "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/365412/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "365412_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs365412_Japan_Matsudo_Hotel_Stairwell_Footsteps.ogg"
+      },
+      "processing": [
+        "cut 10.321-10.921s",
+        "mono",
+        "highpass 70 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.6
+      }
+    },
+    {
+      "file": "real/step_stair_2.mp3",
+      "kind": "oneshot",
+      "need": "水泥楼梯间里的单步脚步（日本旅馆楼梯间实录，回声短）",
+      "replaces": [
+        "step_cement_stair_1.mp3",
+        "step_cement_stair_2.mp3",
+        "step_cement_stair_3.mp3",
+        "step_cement_stair_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 365412,
+        "title": "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/365412/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "365412_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs365412_Japan_Matsudo_Hotel_Stairwell_Footsteps.ogg"
+      },
+      "processing": [
+        "cut 11.663-12.263s",
+        "mono",
+        "highpass 70 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.8,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.6
+      }
+    },
+    {
+      "file": "real/step_stair_3.mp3",
+      "kind": "oneshot",
+      "need": "水泥楼梯间里的单步脚步（日本旅馆楼梯间实录，回声短）",
+      "replaces": [
+        "step_cement_stair_1.mp3",
+        "step_cement_stair_2.mp3",
+        "step_cement_stair_3.mp3",
+        "step_cement_stair_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 365412,
+        "title": "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/365412/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "365412_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs365412_Japan_Matsudo_Hotel_Stairwell_Footsteps.ogg"
+      },
+      "processing": [
+        "cut 16.167-16.767s",
+        "mono",
+        "highpass 70 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 5.8 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -18.6,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.6
+      }
+    },
+    {
+      "file": "real/step_stair_4.mp3",
+      "kind": "oneshot",
+      "need": "水泥楼梯间里的单步脚步（日本旅馆楼梯间实录，回声短）",
+      "replaces": [
+        "step_cement_stair_1.mp3",
+        "step_cement_stair_2.mp3",
+        "step_cement_stair_3.mp3",
+        "step_cement_stair_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 365412,
+        "title": "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/365412/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "365412_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs365412_Japan_Matsudo_Hotel_Stairwell_Footsteps.ogg"
+      },
+      "processing": [
+        "cut 16.809-17.409s",
+        "mono",
+        "highpass 70 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 2.6 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.3,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.9,
+        "duration_s": 0.6
+      }
+    },
+    {
+      "file": "real/step_stair_5.mp3",
+      "kind": "oneshot",
+      "need": "水泥楼梯间里的单步脚步（日本旅馆楼梯间实录，回声短）",
+      "replaces": [
+        "step_cement_stair_1.mp3",
+        "step_cement_stair_2.mp3",
+        "step_cement_stair_3.mp3",
+        "step_cement_stair_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 365412,
+        "title": "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/365412/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "365412_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs365412_Japan_Matsudo_Hotel_Stairwell_Footsteps.ogg"
+      },
+      "processing": [
+        "cut 17.461-18.061s",
+        "mono",
+        "highpass 70 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 2.9 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -17.4,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.2,
+        "duration_s": 0.6
+      }
+    },
+    {
+      "file": "real/step_stair_6.mp3",
+      "kind": "oneshot",
+      "need": "水泥楼梯间里的单步脚步（日本旅馆楼梯间实录，回声短）",
+      "replaces": [
+        "step_cement_stair_1.mp3",
+        "step_cement_stair_2.mp3",
+        "step_cement_stair_3.mp3",
+        "step_cement_stair_4.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 365412,
+        "title": "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav",
+        "url": "https://freesound.org/people/RutgerMuller/sounds/365412/",
+        "author": "RutgerMuller",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "365412_179538-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs365412_Japan_Matsudo_Hotel_Stairwell_Footsteps.ogg"
+      },
+      "processing": [
+        "cut 18.085-18.685s",
+        "mono",
+        "highpass 70 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 0.1 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.1,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.9,
+        "duration_s": 0.6
+      }
+    },
+    {
+      "file": "real/steps_barefoot_slap.mp3",
+      "kind": "oneshot",
+      "need": "赤脚在瓷砖上啪嗒啪嗒走几步（女鬼贴近）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 608369,
+        "title": "Bare Feet Tiles Lino Floor Slapping Padding.WAV",
+        "url": "https://freesound.org/people/Breezy2000uk/sounds/608369/",
+        "author": "Breezy2000uk",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "608369_2626411-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_barefoot/fs608369_Bare_Feet_Tiles_Lino_Floor_Slapping_Padd.ogg"
+      },
+      "processing": [
+        "cut 2.700-7.200s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -35.2,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -2.0,
+        "duration_s": 4.5
+      }
+    },
+    {
+      "file": "real/steps_child.mp3",
+      "kind": "oneshot",
+      "need": "小孩兴奋的小碎步（约 9 秒，新需求：楼里小孩的脚步）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 850275,
+        "title": "Child walking excitedly- Foley",
+        "url": "https://freesound.org/people/Wigglesworth/sounds/850275/",
+        "author": "Wigglesworth",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "850275_6775466-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_child/fs850275_Child_walking_excitedly_Foley.ogg"
+      },
+      "processing": [
+        "cut 12.900-22.200s",
+        "mono",
+        "highpass 70 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -35.7,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 9.3
+      }
+    },
+    {
+      "file": "real/steps_corridor_walk.mp3",
+      "kind": "oneshot",
+      "need": "楼道里一段走近的脚步（约 5 秒，立体声）",
+      "replaces": [
+        "ib_walkout_pan_steps.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 616847,
+        "title": "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav",
+        "url": "https://freesound.org/people/TRP/sounds/616847/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "616847_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_corridor/fs616847_Staircase_echo_large_reverb_footsteps_do.ogg"
+      },
+      "processing": [
+        "cut 5.000-10.000s",
+        "highpass 50 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.4,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 5.0
+      }
+    },
+    {
+      "file": "real/steps_run_concrete.mp3",
+      "kind": "oneshot",
+      "need": "在水泥地上奔跑（追逐时自己的脚步）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 732563,
+        "title": "Running Concrete",
+        "url": "https://freesound.org/people/LewisEmmott5/sounds/732563/",
+        "author": "LewisEmmott5",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "732563_15889796-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_running/fs732563_Running_Concrete.ogg"
+      },
+      "processing": [
+        "cut 2.000-9.000s",
+        "mono",
+        "highpass 50 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -30.7,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 7.0
+      }
+    },
+    {
+      "file": "real/steps_run_stairs.mp3",
+      "kind": "oneshot",
+      "need": "快速跑下楼梯（换层逃跑）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 865355,
+        "title": "26.07.26- Running Down Three Flights of Stairs - Fast Footsteps and Landing Impacts",
+        "url": "https://freesound.org/people/Valerie-Vivegnis/sounds/865355/",
+        "author": "Valerie-Vivegnis",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "865355_15375955-hq.ogg",
+        "candidate": "art/audio/candidates/real/steps_running/fs865355_26_07_26_Running_Down_Three_Flights_of_S.ogg"
+      },
+      "processing": [
+        "cut 0.300-8.300s",
+        "mono",
+        "highpass 60 Hz",
+        "spectral denoise (mild)",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -23.9,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 8.0
+      }
+    },
+    {
+      "file": "real/thunder_close_1.mp3",
+      "kind": "oneshot",
+      "need": "很近的一声炸雷，干、没有雨声（她怕打雷的那一下），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 567945,
+        "title": "200817 Thunder, pretty close crack 4pm.flac",
+        "url": "https://freesound.org/people/TRP/sounds/567945/",
+        "author": "TRP",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "567945_97550-hq.ogg",
+        "candidate": "art/audio/candidates/real/thunder_close/fs567945_200817_Thunder_pretty_close_crack_4pm_fl.ogg"
+      },
+      "processing": [
+        "cut 1.200-15.400s",
+        "highpass 25 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 4.2 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -18.1,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 14.2
+      }
+    },
+    {
+      "file": "real/thunder_close_2.mp3",
+      "kind": "oneshot",
+      "need": "很近的炸雷，第二条（带一点雨底）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 840628,
+        "title": "Closeup Thunder Strike 01",
+        "url": "https://freesound.org/people/loganzsound/sounds/840628/",
+        "author": "loganzsound",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "840628_16682330-hq.ogg",
+        "candidate": "art/audio/candidates/real/thunder_close/fs840628_Closeup_Thunder_Strike_01.ogg"
+      },
+      "processing": [
+        "cut 0.300-13.800s",
+        "highpass 25 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.0 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.7,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 13.5
+      }
+    },
+    {
+      "file": "real/thunder_close_3.mp3",
+      "kind": "oneshot",
+      "need": "近处落雷，开头噼啪的炸裂声多，滚雷收得快",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 534023,
+        "title": "Thunderclap",
+        "url": "https://freesound.org/people/Fission9/sounds/534023/",
+        "author": "Fission9",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "534023_9395330-hq.ogg",
+        "candidate": "art/audio/candidates/real/thunder_close/fs534023_Thunderclap.ogg"
+      },
+      "processing": [
+        "cut 0.000-13.000s",
+        "highpass 25 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -22.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 13.0
+      }
+    },
+    {
+      "file": "real/transformer_hum_loop.mp3",
+      "kind": "loop",
+      "need": "大房间里的变压器嗡声，26 秒循环（备选：更厚、带房间感）",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 453445,
+        "title": "hum electric transformer in large room2.flac",
+        "url": "https://freesound.org/people/kyles/sounds/453445/",
+        "author": "kyles",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "453445_612689-hq.ogg",
+        "candidate": "art/audio/candidates/real/electrical_hum/fs453445_hum_electric_transformer_in_large_room2.ogg"
+      },
+      "processing": [
+        "cut 1.000-28.000s",
+        "highpass 25 Hz",
+        "seamless loop (crossfade 1.5s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -4.3,
+        "duration_s": 25.48
+      }
+    },
+    {
+      "file": "real/water_drip_stairwell_loop.mp3",
+      "kind": "loop",
+      "need": "雨天水泥楼梯间里的滴水，52 秒循环：水房 / 楼道漏水，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 582921,
+        "title": "Water drips in stairwell.wav",
+        "url": "https://freesound.org/people/jekyll123/sounds/582921/",
+        "author": "jekyll123",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "582921_7811542-hq.ogg",
+        "candidate": "art/audio/candidates/real/water_drip_room/fs582921_Water_drips_in_stairwell_wav.ogg"
+      },
+      "processing": [
+        "cut 2.000-56.000s",
+        "highpass 60 Hz",
+        "seamless loop (crossfade 2.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -21.7,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 51.95
+      }
+    },
+    {
+      "file": "real/water_room_leak.mp3",
+      "kind": "oneshot",
+      "need": "大浴室里水一直漏、滴，最后停住（混响大）：双门水房，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 383472,
+        "title": "Bathroom water leak 02.wav",
+        "url": "https://freesound.org/people/Daphne_in_Wonderland/sounds/383472/",
+        "author": "Daphne_in_Wonderland",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "383472_667113-hq.ogg",
+        "candidate": "art/audio/candidates/real/water_drip_room/fs383472_Bathroom_water_leak_02_wav.ogg"
+      },
+      "processing": [
+        "cut 0.000-60.000s",
+        "highpass 60 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -28.2,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 60.0
+      }
+    },
+    {
+      "file": "real/wet_cloth_slap_1.mp3",
+      "kind": "oneshot",
+      "need": "湿抹布甩打下来（湿冷的衣摆扑过来），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 523293,
+        "title": "Impact: Wet Rag",
+        "url": "https://freesound.org/people/Sheyvan/sounds/523293/",
+        "author": "Sheyvan",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "523293_3248005-hq.ogg",
+        "candidate": "art/audio/candidates/real/wet_cloth/fs523293_Impact_Wet_Rag.ogg"
+      },
+      "processing": [
+        "cut 4.982-5.332s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -27.1,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.7,
+        "duration_s": 0.35
+      }
+    },
+    {
+      "file": "real/wet_cloth_slap_2.mp3",
+      "kind": "oneshot",
+      "need": "湿抹布甩打下来（湿冷的衣摆扑过来），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 523293,
+        "title": "Impact: Wet Rag",
+        "url": "https://freesound.org/people/Sheyvan/sounds/523293/",
+        "author": "Sheyvan",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "523293_3248005-hq.ogg",
+        "candidate": "art/audio/candidates/real/wet_cloth/fs523293_Impact_Wet_Rag.ogg"
+      },
+      "processing": [
+        "cut 8.992-9.342s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -25.6,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.35
+      }
+    },
+    {
+      "file": "real/wet_cloth_slap_3.mp3",
+      "kind": "oneshot",
+      "need": "湿抹布甩打下来（湿冷的衣摆扑过来），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 523293,
+        "title": "Impact: Wet Rag",
+        "url": "https://freesound.org/people/Sheyvan/sounds/523293/",
+        "author": "Sheyvan",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "523293_3248005-hq.ogg",
+        "candidate": "art/audio/candidates/real/wet_cloth/fs523293_Impact_Wet_Rag.ogg"
+      },
+      "processing": [
+        "cut 11.997-12.347s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -28.1,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.8,
+        "duration_s": 0.35
+      }
+    },
+    {
+      "file": "real/wet_cloth_slap_4.mp3",
+      "kind": "oneshot",
+      "need": "湿抹布甩打下来（湿冷的衣摆扑过来），新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 523293,
+        "title": "Impact: Wet Rag",
+        "url": "https://freesound.org/people/Sheyvan/sounds/523293/",
+        "author": "Sheyvan",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "523293_3248005-hq.ogg",
+        "candidate": "art/audio/candidates/real/wet_cloth/fs523293_Impact_Wet_Rag.ogg"
+      },
+      "processing": [
+        "cut 20.022-20.372s",
+        "mono",
+        "highpass 60 Hz",
+        "fades",
+        "loudness momentary_max -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -26.0,
+        "lufs_mode": "momentary_max",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 0.35
+      }
+    },
+    {
+      "file": "real/whisper_layered_loop.mp3",
+      "kind": "loop",
+      "need": "多层叠在一起、听不清内容的低语，无缝循环",
+      "replaces": [
+        "whisper_many.mp3"
+      ],
+      "source": {
+        "site": "Freesound",
+        "id": 377743,
+        "title": "indistinctwhispering.wav",
+        "url": "https://freesound.org/people/BlueSiren/sounds/377743/",
+        "author": "BlueSiren",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "377743_6769439-hq.ogg",
+        "candidate": "art/audio/candidates/real/whisper_ear/fs377743_indistinctwhispering_wav.ogg"
+      },
+      "processing": [
+        "cut 0.000-10.500s",
+        "highpass 90 Hz",
+        "seamless loop (crossfade 1.2s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP"
+      ],
+      "measured": {
+        "lufs": -16.0,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -3.0,
+        "duration_s": 9.16
+      }
+    },
+    {
+      "file": "real/whisper_mutter_1.mp3",
+      "kind": "oneshot",
+      "need": "贴耳的含混碎念（自编的无意义音节，听不出任何语言）：临门一秒的湿冷碎念，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 346638,
+        "title": "gibberish mumbling and whispering.aif",
+        "url": "https://freesound.org/people/frosthardr/sounds/346638/",
+        "author": "frosthardr",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "346638_2196245-hq.ogg",
+        "candidate": "art/audio/candidates/real/whisper_ear/fs346638_gibberish_mumbling_and_whispering_aif.ogg"
+      },
+      "processing": [
+        "cut 9.800-19.000s",
+        "mono",
+        "highpass 90 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.6 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.8,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.6,
+        "duration_s": 9.2
+      }
+    },
+    {
+      "file": "real/whisper_mutter_2.mp3",
+      "kind": "oneshot",
+      "need": "贴耳的含混碎念，第二段",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 346638,
+        "title": "gibberish mumbling and whispering.aif",
+        "url": "https://freesound.org/people/frosthardr/sounds/346638/",
+        "author": "frosthardr",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "346638_2196245-hq.ogg",
+        "candidate": "art/audio/candidates/real/whisper_ear/fs346638_gibberish_mumbling_and_whispering_aif.ogg"
+      },
+      "processing": [
+        "cut 25.500-34.500s",
+        "mono",
+        "highpass 90 Hz",
+        "fades",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
+      ],
+      "measured": {
+        "lufs": -18.3,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.3,
+        "duration_s": 9.0
+      }
+    },
+    {
+      "file": "real/wind_old_window_loop.mp3",
+      "kind": "loop",
+      "need": "老窗户外的阵风，60 秒循环：风吹窗帘时的风声，新需求",
+      "replaces": [],
+      "source": {
+        "site": "Freesound",
+        "id": 627793,
+        "title": "Old window gusty wind.wav",
+        "url": "https://freesound.org/people/poots/sounds/627793/",
+        "author": "poots",
+        "license": "CC0 1.0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "downloaded": "627793_1038119-hq.ogg",
+        "candidate": "art/audio/candidates/real/curtain_wind/fs627793_Old_window_gusty_wind_wav.ogg"
+      },
+      "processing": [
+        "cut 10.000-70.000s",
+        "highpass 30 Hz",
+        "seamless loop (crossfade 3.0s)",
+        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 3.4 dB lookahead limiting"
+      ],
+      "measured": {
+        "lufs": -16.3,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -1.4,
+        "duration_s": 56.89
+      }
+    }
+  ]
+}

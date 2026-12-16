@@ -975,10 +975,7 @@
           break;
         case 'sound': if (!cur.track) WW.audio?.thatSound?.({ gain: -6 }); break;
         case 'voice': WW.audio?.voice?.(a.url); break;
-        case 'mech':
-          if (WW.voice?.mech) WW.voice.mech(a.text);
-          else if (a.text === '我在') WW.audio?.voice?.('./audio/voice/xiaolin_here.mp3');
-          break;
+        case 'mech': WW.voice?.mech?.(a.text); break;
       }
     } catch (e) { console.warn('vod act', a.do, e); }
   }

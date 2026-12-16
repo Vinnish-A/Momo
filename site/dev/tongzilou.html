@@ -3655,7 +3655,7 @@
         monsterRig.blinkCooldown = 0;
         monsterRig.initialized = false;
         state.dripTimer = 2;
-        audio.setLoopGain('rain_distant', 0, 0, 0.1);
+        audio.setLoopGain('rain_stairwell_loop', 0, 0, 0.1);
       }
       shot.elapsed += dt;
       for (const v of voiceLights) { v.onTimer = 0; v.pendingTimer = -1; }
@@ -3676,7 +3676,7 @@
         shot.dark = true;
         scene.fog.density = 0.068;
         audio.playRelayClick(4);
-        audio.setLoopGain('rain_distant', 0.26, 0, 0.35);
+        audio.setLoopGain('rain_stairwell_loop', 0.26, 0, 0.35);
       }
       if (shot.elapsed >= 6.45) {
         sr.firstLight = null;
@@ -4130,6 +4130,7 @@
         }
         if (vl.onTimer > 0) {
           vl.onTimer -= dt;
+          if (vl.onTimer <= 0 && vl.floor === state.floor && Math.hypot(vl.x - state.px, vl.z - state.pz) < 9) chaseLampOut();
           let targetInt = 3.8; // Three r172 physical candela for 15W tungsten corridor bulb
           if (vl.brokenFlicker || screamFlicker) {
             const wave = Math.sin(nowSec * 25.0) * Math.cos(nowSec * 39.0);
@@ -4222,6 +4223,61 @@
       const viewYaw = state.yaw + state.lookBackBlend * Math.PI;
       const rx = Math.cos(viewYaw), rz = -Math.sin(viewYaw);
       return Math.max(-0.95, Math.min(0.95, (dx * rx + dz * rz) / d));
+    }
+
+    // 世界坐标 -> 以玩家耳朵为原点、面朝 -z 的听者坐标（给 HRTF 用；左右与 computeStereoPanTo 一致）
+    function listenerSpaceOf(wx, wy, wz) {
+      const dx = wx - state.px, dz = wz - state.pz;
+      const viewYaw = state.yaw + state.lookBackBlend * Math.PI;
+      const s = Math.sin(viewYaw), c = Math.cos(viewYaw);
+      return { x: dx * c - dz * s, y: wy - (state.py + BUILDING.eyeHeight), z: dx * s + dz * c };
+    }
+
+    // 她拖着光脚逼近（第五幕正文）：按她实际走过的距离落步，一重一轻像一瘸一拐；走得越快越重，
+    // 冲得快又离得近时重步换成连着拍地；隔层发闷；她停下来就收掉
+    const ghostStep = { lastX: null, lastZ: null, acc: 0, heavy: true };
+    function ghostFootsteps(dist3D) {
+      const m = state.monster;
+      const moved = ghostStep.lastX == null ? 0 : Math.hypot(m.x - ghostStep.lastX, m.z - ghostStep.lastZ);
+      ghostStep.lastX = m.x; ghostStep.lastZ = m.z;
+      if (m.speed <= 0.01) { audio.stopGhostSteps(); ghostStep.acc = 0; return; }
+      if (moved > 2.0 || dist3D > 22) { ghostStep.acc = 0; return; }   // 借黑扑近、换层是瞬移，不算走
+      ghostStep.acc += moved;
+      if (ghostStep.acc < (ghostStep.heavy ? 1.05 : 0.7)) return;   // 一重一轻、步幅不等：追她时每秒约四步
+      ghostStep.acc = 0;
+      const pace = Math.min(1.2, m.speed / PHYSICS.monsterChaseSpeed);
+      const sameFloor = m.floor === state.floor;
+      audio.playGhostBarefootStep(listenerSpaceOf(m.x, m.y, m.z), {
+        slap: ghostStep.heavy && m.speed >= PHYSICS.monsterChaseSpeed * 0.95 && dist3D < 9,
+        gain: (ghostStep.heavy ? 0.8 : 0.42) * (0.55 + 0.45 * pace),
+        filterFreq: sameFloor ? (ghostStep.heavy ? 0 : 2400) : 900,
+        wet: 0.25 + Math.min(0.5, dist3D / 30)
+      });
+      ghostStep.heavy = !ghostStep.heavy;
+    }
+
+    // 追逐时她的碎念（docs/voice-lines.md 三）：每隔几秒一句 CH*_wet，随机不重复，从她所在的方向来，隔层发闷；
+    // 声控灯熄灭那一下接 CH05。临门那 1 秒的 CH_door 在 tongzilou-porch-and-ending.js
+    const chaseVoice = { next: 3, deck: [], busyUntil: 0, lampAt: -99 };
+    function chaseSay(key) {
+      const m = state.monster, ctx = audio.ctx;
+      if (!ctx || !m.active || state.endingTriggered) return false;
+      const dist = Math.hypot(m.x - state.px, (m.y - state.py) * 1.4, m.z - state.pz);
+      const h = audio.playSample(key, { gain: Math.max(0.14, Math.min(0.95, 3.2 / Math.max(1.6, dist))), pan: computeStereoPanTo(m.x, m.z), wet: 0.3, filterFreq: m.floor === state.floor ? 0 : 900 });
+      if (h) chaseVoice.busyUntil = ctx.currentTime + h.src.buffer.duration + 0.5;
+      return !!h;
+    }
+    function chaseMutter(dt) {
+      chaseVoice.next -= dt;
+      if (chaseVoice.next > 0 || !audio.ctx || audio.ctx.currentTime < chaseVoice.busyUntil) return;
+      if (!chaseVoice.deck.length) chaseVoice.deck = ['ch01', 'ch02', 'ch03', 'ch04', 'ch06', 'ch07', 'ch08', 'ch09', 'ch10', 'ch11', 'ch12'].sort(() => Math.random() - 0.5);
+      if (chaseSay(chaseVoice.deck[chaseVoice.deck.length - 1])) chaseVoice.deck.pop();
+      chaseVoice.next = 3.5 + Math.random() * 4;
+    }
+    function chaseLampOut() {
+      const t = audio.ctx ? audio.ctx.currentTime : 0;
+      if (state.monster.mode !== 'chase' || t - chaseVoice.lampAt < 15 || t < chaseVoice.busyUntil) return;
+      if (chaseSay('ch05')) { chaseVoice.lampAt = t; chaseVoice.next = Math.max(chaseVoice.next, 3); }
     }
 
     let prevPlayerZone = 'porch';
@@ -4363,6 +4419,7 @@
       if (dist3D < 12.5 && m.floor === state.floor) {
         audio.playGhostProximityThroat(dist3D, pan);
       }
+      if (m.mode === 'chase') chaseMutter(dt);
 
       const gaitCycle = (nowSec * 1.38) % 1.0;
       const butohCadence = gaitCycle < 0.34
@@ -4512,6 +4569,7 @@
         }
         m.animPhase += dt * m.speed * (m.onStairs ? 3.2 : 2.35);
       }
+      ghostFootsteps(dist3D);
 
       // Corridor / Stairwell Catch -> Instant Minimalist Dead End (NO 40s Ending A diary cutscene!)
       if (
@@ -4533,7 +4591,6 @@
     }
 
     function poseMonster(m, dt, nowSec, dist3D) {
-
       driveWraith(WW.action, monsterRig, state, dt, nowSec, dist3D);
     }
 
@@ -4625,8 +4682,8 @@
         restartBtn.textContent = '重新开始';
       } else {
         // Independent Minimalist Dead End Black Death Page (convenient retry, NO 40s Ending A diary cutscene!)
-        audio.hardCutLoop('iron_door_frantic_pound', 0.03);
-        audio.hardCutLoop('paper_gouge_loop', 0.03);
+        audio.hardCutLoop('door_pound_frantic_metal', 0.03);
+        audio.hardCutLoop('pen_scribble_frantic', 0.03);
         badgeEl.textContent = 'DEAD END';
         titleEl.textContent = '死 亡';
         descEl.textContent =
@@ -5541,7 +5598,7 @@
         persistAct5SessionTaint(runConfig, state);
       }
 
-      // Corridor trap-door psychological interference (`decoy_door_muffled_pound.mp3`)
+      // Corridor trap-door psychological interference (`door_pound_muffled`)
       if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor' && !evolutionSystem.rt.active) {
         state.decoyPoundCooldown -= dt;
         if (state.decoyPoundCooldown <= 0) {
@@ -5554,7 +5611,9 @@
             }
           }
           if (nearTrap) {
-            audio.playSample('decoy_door_muffled_pound', {
+            audio.playSample('door_pound_muffled', {
+              offset: Math.random() * 3.6,
+              maxDur: 2.2,
               gain: 0.36 * (1.0 - nearTrapD / 4.8),
               pan: computeStereoPanTo(nearTrap.x, nearTrap.z),
               wet: 0.45

@@ -20,7 +20,7 @@
 
 ## 音效和环境声
 
-雨、笔、翻页、杯子、椅子、键盘、雷都是网上找的真实录音，剪过、滤过波、统一过响度，雨和底噪做成了无缝循环。台灯的嗡嗡声、弹幕提示音、礼物提示音、番茄钟铃声，还有手机握持声和电流声，都是用代码合成的（`tools/sound/synth.py`），原创。番茄钟铃声用的是 GeneralUser GS 的八音盒音色（音色库的许可见上面）。
+雨、笔、翻页、杯子、椅子、键盘、雷、台灯的嗡嗡声都是网上找的真实录音，剪过、滤过波、统一过响度，雨和底噪做成了无缝循环。弹幕提示音、礼物提示音、番茄钟铃声，还有手机握持声和电流声，都是用代码合成的（`tools/sound/synth.py`），原创。番茄钟铃声用的是 GeneralUser GS 的八音盒音色（音色库的许可见上面）。
 
 需要署名的（CC BY）：
 
@@ -29,6 +29,7 @@
 | `page_1.mp3` `page_2.mp3` `page_3.mp3` | "Pages being turned"，https://freesound.org/s/444814/ | CUeckermann | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/），已剪辑和滤波 |
 | `chair_1.mp3` `chair_2.mp3` | "Sitting on Office Chair.wav"，https://freesound.org/s/595893/ | Anrichcvs | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），已剪辑和滤波 |
 | `drip.mp3` | "Water Drop Single"，https://freesound.org/s/536113/ | EminYILDIRIM | CC BY 4.0，已剪辑和滤波 |
+| `lamp_hum.mp3`（台灯的嗡嗡声）、`lamp_tungsten_sizzle.mp3`（台灯熄灭前的一下滋啦） | "Buzzing Faulty and Sparking Fluorescent Light"，https://freesound.org/people/iainmccurdy/sounds/737060/ | iainmccurdy | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），已剪辑和滤波 |
 | `pound_glass_1.mp3` `pound_glass_2.mp3`（截图发疯：手掌拍窗） | "Banging against window (Dry)"，https://freesound.org/s/803842/ | OpenNSFW | CC BY 4.0，已剪辑和统一响度 |
 | `pound_glass_3..6`、`crack_tick_*`、`crack_spread_*`、`glass_creak_*`、`shatter_pane`、`palm_squeak`（截图发疯） | freesound 261068、376607、379008、422623、174754、155620、396053 | tompallant、Soundkrampf、13FPanska_Cerny_Jan、Aurelon、sgarrison2127、samueljustice00、EricsSoundschmiede | CC0 1.0，已剪辑和统一响度 |
 
@@ -45,6 +46,7 @@
 | `thunder_2.mp3` | "Distant Thunder 4"，https://freesound.org/s/581125/ | Fission9 |
 | `thunder_3.mp3` | "Distant Thunder"，https://freesound.org/s/361401/ | richwise |
 | `pen.mp3` | "사각사각 필기 소리"（自动铅笔写字），https://freesound.org/s/833488/ | Ban_cheong |
+| `pencil_glide_1`–`pencil_glide_6.mp3`（戏言成谶题字的一笔一划） | 从上面 `pen.mp3` 同一段录音里切出的 0.36–0.48 秒，https://freesound.org/s/833488/ | Ban_cheong |
 | `keys.mp3` | "quiet typing on laptop computer"，https://freesound.org/s/721033/ | lmz36 |
 | `erase_1.mp3` `erase_2.mp3` | "Pencil Eraser Erasing"，https://freesound.org/s/383861/ | （已注销的 Freesound 用户） |
 | `cup_down_1.mp3` `cup_down_2.mp3` | "Mug On Table: Setting Down and Picking Up"，https://freesound.org/s/839346/ | haus.the.child |
@@ -53,7 +55,7 @@
 | `bed_cafe.mp3` | "Restaurant Atmosphere (crowded)"，https://freesound.org/s/422097/ | felix.blume |
 | `bed_library.mp3` | "Quiet library ambience"，https://freesound.org/s/620683/ | xkeril |
 
-原创（合成）：`lamp_hum.mp3`、`ping.mp3`、`gift.mp3`、`bell.mp3`。每个文件的剪辑点、处理参数和测得的响度记在 `data/sfx.json` 里。
+原创（合成）：`ping.mp3`、`gift.mp3`、`bell.mp3`。每个文件的剪辑点、处理参数和测得的响度记在 `data/sfx.json` 里。
 
 ## 人声
 
@@ -92,11 +94,11 @@
 | `cd_tick.mp3` `whine_thin.mp3` `thump_low.mp3` | 一张跳碟 CD 里的一下（freesound 19403「glitchloop4」Notofficial，https://freesound.org/s/19403/ ）；真显像管电视的行频啸叫，降低十倍（693863「CRT TV Whine」Fission9，https://freesound.org/s/693863/ ）；636880「Impact 1b」MathewHenry，https://freesound.org/s/636880/ | CC0 1.0 |
 | `ping_soft_1.mp3` `ping_soft_2.mp3`（刷屏时混进去的提示音） | freesound 760369「Message Receive」Froey_，https://freesound.org/s/760369/ ；258269「Mouth pop」jcallison，https://freesound.org/s/258269/ | CC0 1.0 |
 | `wrong_note_1`–`wrong_note_3.mp3`（走调的一个音 `corrupt('shadow')`） | 歌单里那台立式钢琴的采样（UprightPianoKW，见「音乐」一节），单音 | 见「音乐」一节 |
-| `phone_buzz.mp3` `door_handle.mp3` `door_creak.mp3` `whisper_bed.mp3` `whisper_many.mp3`（新音效，`sfx(name)`） | freesound 384485 mobaudio，https://freesound.org/s/384485/ ；214003 FenrirFangs，https://freesound.org/s/214003/ ；842232 Sandwichbill，https://freesound.org/s/842232/ ；316797「Ghostly Whispers」dimbark1，https://freesound.org/s/316797/ ；193812「Four_Voices_Whispering」geoneo0，https://freesound.org/s/193812/ | CC0 1.0 |
+| `phone_buzz.mp3` `door_handle.mp3` `door_creak.mp3` `whisper_bed.mp3`（新音效，`sfx(name)`） | freesound 384485 mobaudio，https://freesound.org/s/384485/ ；214003 FenrirFangs，https://freesound.org/s/214003/ ；842232 Sandwichbill，https://freesound.org/s/842232/ ；316797「Ghostly Whispers」dimbark1，https://freesound.org/s/316797/ | CC0 1.0 |
 | `door_rattle.mp3`（有人在外面拧锁着的门） | freesound 218994「DoorLocked」，作者 Yap_Audio_Production，https://freesound.org/s/218994/ | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/） |
 | `pound_*.mp3` `monitor_creak_*.mp3` `crack_glass.mp3` `crack_plastic.mp3`（截图暴怒时砸屏幕 `pound`） | freesound 872506「drumming with fists on a glass door with metal frame」IGS_EMBSEN，https://freesound.org/s/872506/ ；245941「Glass bang」sophiehall3535，https://freesound.org/s/245941/ ；406261「hit - glass - window 01」Anthousai，https://freesound.org/s/406261/ ；163363「banging window wooden frame」MikaF，https://freesound.org/s/163363/ ；586142「Plastic Window Creaks」Nox_Sound，https://freesound.org/s/586142/ ；610933「Glass Screen Protector Breaking & Cracking」unfa，https://freesound.org/s/610933/ ；868278「Breaking Plastic」ChristopherJngs，https://freesound.org/s/868278/ 。分层、加一点低频，越砸越失真（`art/audio/audio_agent/pound_build.py`） | CC0 1.0 |
 | `scream_hit.mp3`（鸡叫那一下的尖叫 `WW.audio.scream`） | 真人女声尖叫：freesound 609973「woman scream」，作者 starnezio，https://freesound.org/s/609973/ ；开头倒放的惊恐吸气：freesound 112557「Frightened Breathing」，作者 nickrave，https://freesound.org/s/112557/ ；叠上降了 7 个半音的鸡叫（来源见上面的鸡叫一行）。尾巴做成磁带被卷住，0.62 秒硬切（`art/audio/audio_agent/scream_build.py`） | CC0 1.0 |
-| `audio/voice/` 下她的所有预录台词（问候、回来、我在、木头人、离开时的那些话、`rage_stop` `rage_die`） | 本机 TTS（Fun-CosyVoice3-0.5B，Apache-2.0）用她的音色提示合成，「温柔、带一点笑意」的说法（用户选的）。`rage_die_mech` `rage_die2_mech` 是同一段 TTS 经过网页里机械声的声码器再剪成卡顿 | 原创 |
+| `audio/voice/` 下她的所有预录台词（木头人、回放里的「小林 你在吗」） | 本机 TTS（Fun-CosyVoice3-0.5B，Apache-2.0）用她的音色提示合成，「温柔、带一点笑意」的说法（用户选的） | 原创 |
 | `breath_in_1.mp3` `breath_in_2.mp3` `breath_in_3.mp3` | 她说话前的吸气：真实的贴麦呼吸录音，取自 freesound 513408「Woman Breathing ASMR 02」，作者 vero.marengere，https://freesound.org/people/vero.marengere/sounds/513408/ ；只做了切段、120 Hz 高通、8.5 kHz 低通和统一音量 | CC0 1.0 |
 | `croak_1.mp3`–`croak_4.mp3` `croak_sting.mp3` | 原创的「咯咯」喉音动机，不是任何电影里的声音。原料是两段真人喉咙的嘎吱声：freesound 786060「Me Throat Creaking」（作者 Breaksmatter2006，https://freesound.org/people/Breaksmatter2006/sounds/786060/ ）和 462865「fry voice low」（作者 zztt，https://freesound.org/people/zztt/sounds/462865/ ）。把录音里的每一下声门脉冲单独切出来，按重新设计的节奏排列（几下分开的咔、越来越快的咯咯、一下卡住、再慢慢拖），加上嘴慢慢张合的共振峰变化。每一下都是录音里真实的喉音，没有合成 | CC0 1.0 |
 | `audio/music/arc/box_*.mp3` | 第三段的八音盒版歌单：本站原创的四首歌（下雨的周二、热可可、台灯、晚安）只留旋律，用 GeneralUser GS 的八音盒音色（许可见「音乐」一节）重新渲染，放慢 12%、降低约 40 音分并越来越走音、去掉四分之一以上的音符、加重磁带抖晃（`art/audio/audio_agent/musicbox_build.py`） | 原创 |
@@ -106,6 +108,83 @@
 「你松手了」直接用了小游戏组的 `audio/voice/games/letgo.mp3`，没有另做。
 
 「声音不对」（rethink §4.2：停笔后写字声还在、你耳机里的雨、整分钟的楼上脚步、房间里多一个人的呼吸、绝对安静）没有新文件，用的是上面已经列出的雨声、脚步、呼吸录音，在 `js/audio.js` 里实时摆放。
+
+## 真实录音（`audio/sfx/real/`，2026-12-15）
+
+这一批是给恐怖段落换上的真实录音，用来替换或补充上面那些偏粗糙的拟音。已经接进代码的：直播间里的敲铁门、砸门、手指敲桌、撕纸、门缝外的长呼吸、同桌模式的贴耳呼吸（`data/sfx.json`、`js/audio.js`），笔仙和木头人的台灯开关（`light_switch_old_*`），筒子楼里的脚步和奔跑、门锁、铁门、撞门、隔门的雨和拍门、日光灯、圆珠笔划纸、楼道雨声和底噪、远处的惨叫、开追的尖啸、湿衣摆、显示器断电、女鬼追来时的光脚步声（`js/games/vr/tongzilou-porch-and-ending.js`）。其余文件还没有用到。每个文件替换哪个旧文件、对应什么需求、从原录音的哪一段剪出来、测得的响度，都写在 `audio/sfx/real/manifest.json` 里。全部来自 Freesound，用的是网站公开的高质量试听版（不需要账号）。处理只有剪切、高通或低通、轻度降噪、限幅、统一响度（-16 LUFS，真峰值不超过 -1 dBTP）、淡入淡出和循环交叉淡化，没有合成任何声音。`door_pound_muffled.mp3` 和 `rain_behind_door_loop.mp3` 是同一段真实录音加低通，模拟隔着门听。
+
+需要署名的（CC BY）：
+
+| 文件 | 原始录音 | 作者 | 许可 |
+|---|---|---|---|
+| `scream_female_long.mp3` | "horror scream woman long.wav"，https://freesound.org/people/klankbeeld/sounds/171078/ | klankbeeld | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），已剪辑和统一响度 |
+
+公共领域（CC0，不需要署名，这里照样注明）：
+
+| 文件 | 原始录音 | 作者 |
+|---|---|---|
+| `breath_creepy.mp3` | "Creepy_Breathing.wav"，https://freesound.org/people/georgisound/sounds/369294/ | georgisound |
+| `breath_ear_slow_loop.mp3` | "Breathing of a human with half open mouth, close recording inside a car in a quiet desert"，https://freesound.org/people/felix.blume/sounds/684518/ | felix.blume |
+| `chair_drag_concrete_2.mp3` `chair_drag_concrete.mp3` | "chair wood old push slide across concrete floor scrape.flac"，https://freesound.org/people/kyles/sounds/455673/ | kyles |
+| `chair_drag_metal.mp3` | "Metal Chair Scraping Concrete Basement Floor.aif"，https://freesound.org/people/RutgerMuller/sounds/104351/ | RutgerMuller |
+| `corridor_night_tone_loop.mp3` | "room tone apartment hallway quiet night fluorescent light hum and distant noises and police siren Montreal, Canada.flac"，https://freesound.org/people/kyles/sounds/635718/ | kyles |
+| `curtain_wind_rattle_loop.mp3` | "heavy wind battering hotel room curtains rattle against window and ceiling beams vibrate and grains of sand on roof3 facing balcony window Gaza 2016.wav"，https://freesound.org/people/kyles/sounds/406295/ | kyles |
+| `door_bolt_light_1`–`door_bolt_light_3.mp3` | "Locking Metal Deadbolt on Wood Door"，https://freesound.org/people/steeltowngaming/sounds/537740/ | steeltowngaming |
+| `door_deadbolt_1`–`door_deadbolt_4.mp3` | "Deadbolt lock and unlock"，https://freesound.org/people/mlink2020/sounds/538617/ | mlink2020 |
+| `door_knock_metal_1`–`door_knock_metal_6.mp3` | "knocking on metalic door.wav"，https://freesound.org/people/bruno.auzet/sounds/661640/ | bruno.auzet |
+| `door_pound_frantic.mp3` `door_pound_muffled.mp3` | "SeriesofDoorPounding.mp3"，https://freesound.org/people/shelbyshark/sounds/444701/ | shelbyshark |
+| `door_pound_frantic_metal.mp3` `door_pound_metal_1`–`door_pound_metal_6.mp3` | "SFX Metal Shed Door - Hits, Clangs, Rattle"，https://freesound.org/people/EpicWizard/sounds/264889/ | EpicWizard |
+| `faucet_run.mp3` | "Sink Faucet Running"，https://freesound.org/people/JacksonML/sounds/336368/ | JacksonML |
+| `finger_drum_1`–`finger_drum_4.mp3` | "fingers drumming on wooden table (clean).wav"，https://freesound.org/people/bouncyballblue/sounds/547013/ | bouncyballblue |
+| `finger_tap_soft_1`–`finger_tap_soft_6.mp3` | "finger tap table counter wood various.wav"，https://freesound.org/people/kyles/sounds/452621/ | kyles |
+| `flashlight_click_1.mp3` | "Flashlight Clicking On.wav"，https://freesound.org/people/baidonovan/sounds/187335/ | baidonovan |
+| `flashlight_click_2.mp3` | "Flashlight Click On"，https://freesound.org/people/shaunhillyard/sounds/830459/ | shaunhillyard |
+| `fluorescent_flicker_loop.mp3` | "FXLM neon lights flicker bathroom.wav"，https://freesound.org/people/LudwigMueller/sounds/202612/ | LudwigMueller |
+| `fluorescent_start.mp3` | "fluorescent light flickering 1.wav"，https://freesound.org/people/TemperMode/sounds/484157/ | TemperMode |
+| `hen_scream.mp3` | "Chicken Scream - Roar"，https://freesound.org/people/Henlord/sounds/413826/ | Henlord |
+| `iron_door_slam_1.mp3` | "door metal big heavy close kinda slam thud echo offmic.wav"，https://freesound.org/people/kyles/sounds/406197/ | kyles |
+| `iron_door_slam_2.mp3` | "Fire door closing"，https://freesound.org/people/wlabarron/sounds/475313/ | wlabarron |
+| `iron_door_slam_lock.mp3` | "Heavy steal door closing and locking.WAV"，https://freesound.org/people/Sandermotions/sounds/275441/ | Sandermotions |
+| `light_switch_old_1`–`light_switch_old_3.mp3` | "Old Light Switch"，https://freesound.org/people/deleted_user_7146007/sounds/383842/ | deleted_user_7146007 |
+| `mains_hum_loop.mp3` | "ground hum.flac"，https://freesound.org/people/kyles/sounds/454037/ | kyles |
+| `metal_door_creak_heavy.mp3` | "gate big rusty metal door garage open heavy creak rattle.flac"，https://freesound.org/people/kyles/sounds/637583/ | kyles |
+| `metal_door_creak_high.mp3` | "DOORMet_metal door rusty creak high-pitched long creaking rumbling"，https://freesound.org/people/sabrinaaiuijijiji/sounds/828392/ | sabrinaaiuijijiji |
+| `music_box_broken.mp3` | "broken music box 2"，https://freesound.org/people/f-r-a-g-i-l-e/sounds/613091/ | f-r-a-g-i-l-e |
+| `music_box_hand_slow.mp3` | "Music Box - Magic Flute, Mozart.wav"，https://freesound.org/people/pooky1/sounds/432152/ | pooky1 |
+| `music_box_wind.mp3` | "Winding Up a Music Box"，https://freesound.org/people/wolfmagpie/sounds/760760/ | wolfmagpie |
+| `nail_scratch_plaster.mp3` | "fingernailsonplasterwall.mp3"，https://freesound.org/people/emsillcox/sounds/180682/ | emsillcox |
+| `nail_scratch_window.mp3` | "Scratching Window with Nails"，https://freesound.org/people/vero.marengere/sounds/482226/ | vero.marengere |
+| `nail_scratch_wood.mp3` | "Fingernail scratching along a flat wood surface - contact mic"，https://freesound.org/people/naturenotesuk/sounds/521697/ | naturenotesuk |
+| `paper_tear_off.mp3` `pen_scribble_frantic.mp3` | "Pen Write Pad_Pen Scribble Pad.wav"，https://freesound.org/people/clgood/sounds/688618/ | clgood |
+| `pipe_water_hammer_1`–`pipe_water_hammer_2.mp3` | "water_hammer.wav"，https://freesound.org/people/Engineer_815/sounds/520957/ | Engineer_815 |
+| `radiator_gurgle.mp3` | "Old gurgling radiator.m4a"，https://freesound.org/people/Spamanator/sounds/573791/ | Spamanator |
+| `rain_behind_door_loop.mp3` `rain_stairwell_loop.mp3` | "Light rain from basement stairwell"，https://freesound.org/people/dkaufman/sounds/726574/ | dkaufman |
+| `rain_eaves_drips_loop.mp3` | "AMB_Ext_Rain_Courtyard_Close_002.wav"，https://freesound.org/people/conleec/sounds/149237/ | conleec |
+| `rain_window_heavy_loop.mp3` | "Rain against closed window"，https://freesound.org/people/SpooksJH/sounds/681401/ | SpooksJH |
+| `relay_click.mp3` | "Relay and loud click"，https://freesound.org/people/bassmosphere/sounds/384701/ | bassmosphere |
+| `rooster_crow_indoor.mp3` | "Morning rooster crow"，https://freesound.org/people/JoMungus/sounds/719773/ | JoMungus |
+| `rooster_scream.mp3` | "Cock Rooster Cockerel Scream Sound.wav"，https://freesound.org/people/featherstar/sounds/411424/ | featherstar |
+| `scream_far_female_muffled.mp3` | "scream_female_muffled"，https://freesound.org/people/perspektywa_tn/sounds/844113/ | perspektywa_tn |
+| `scream_far_male_1`–`scream_far_male_3.mp3` | "VOXScrm_Loud Scream Male Far Distant In Forest LCR"，https://freesound.org/people/VanEngelen/sounds/873717/ | VanEngelen |
+| `shriek_chase_1`–`shriek_chase_2.mp3` | "Horror shrieks woman"，https://freesound.org/people/AderuMoro/sounds/320740/ | AderuMoro |
+| `shriek_chase_3.mp3` | "Female Scream"，https://freesound.org/people/IENBA/sounds/850699/ | IENBA |
+| `stairwell_lamp_tone_loop.mp3` | "Fluorescent Lamp Kolyan House Porch"，https://freesound.org/people/strangy/sounds/361889/ | strangy |
+| `step_barefoot_1`–`step_barefoot_6.mp3` `steps_barefoot_slap.mp3` | "Bare Feet Tiles Lino Floor Slapping Padding.WAV"，https://freesound.org/people/Breezy2000uk/sounds/608369/ | Breezy2000uk |
+| `step_corridor_1`–`step_corridor_6.mp3` `steps_corridor_walk.mp3` | "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav"，https://freesound.org/people/TRP/sounds/616847/ | TRP |
+| `step_stair_1`–`step_stair_6.mp3` | "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav"，https://freesound.org/people/RutgerMuller/sounds/365412/ | RutgerMuller |
+| `steps_child.mp3` | "Child walking excitedly- Foley"，https://freesound.org/people/Wigglesworth/sounds/850275/ | Wigglesworth |
+| `steps_run_concrete.mp3` | "Running Concrete"，https://freesound.org/people/LewisEmmott5/sounds/732563/ | LewisEmmott5 |
+| `steps_run_stairs.mp3` | "26.07.26- Running Down Three Flights of Stairs - Fast Footsteps and Landing Impacts"，https://freesound.org/people/Valerie-Vivegnis/sounds/865355/ | Valerie-Vivegnis |
+| `thunder_close_1.mp3` | "200817 Thunder, pretty close crack 4pm.flac"，https://freesound.org/people/TRP/sounds/567945/ | TRP |
+| `thunder_close_2.mp3` | "Closeup Thunder Strike 01"，https://freesound.org/people/loganzsound/sounds/840628/ | loganzsound |
+| `thunder_close_3.mp3` | "Thunderclap"，https://freesound.org/people/Fission9/sounds/534023/ | Fission9 |
+| `transformer_hum_loop.mp3` | "hum electric transformer in large room2.flac"，https://freesound.org/people/kyles/sounds/453445/ | kyles |
+| `water_drip_stairwell_loop.mp3` | "Water drips in stairwell.wav"，https://freesound.org/people/jekyll123/sounds/582921/ | jekyll123 |
+| `water_room_leak.mp3` | "Bathroom water leak 02.wav"，https://freesound.org/people/Daphne_in_Wonderland/sounds/383472/ | Daphne_in_Wonderland |
+| `wet_cloth_slap_1`–`wet_cloth_slap_4.mp3` | "Impact: Wet Rag"，https://freesound.org/people/Sheyvan/sounds/523293/ | Sheyvan |
+| `whisper_layered_loop.mp3` | "indistinctwhispering.wav"，https://freesound.org/people/BlueSiren/sounds/377743/ | BlueSiren |
+| `whisper_mutter_1`–`whisper_mutter_2.mp3` | "gibberish mumbling and whispering.aif"，https://freesound.org/people/frosthardr/sounds/346638/ | frosthardr |
+| `wind_old_window_loop.mp3` | "Old window gusty wind.wav"，https://freesound.org/people/poots/sounds/627793/ | poots |
 
 ## 3D 模型和程序库
 
@@ -154,7 +233,7 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 
 ### PR #20 真实拟音、314 多曲目长配乐与终局明亮空间实录母带（2026-12）
 
-本节记录 `audio/sfx/` 新增的 18 个真实录音拟音与 `0314` 豪华安全屋分舞种长循环配乐（全部由真实 CC0 / CC BY / Public Domain 现场录音与器乐母带经 `ffmpeg` 裁剪对齐起音、立体声声像自动化、无缝交叉淡化循环与响度校准制作，零 WebAudio `createOscillator` 合成音，零 TTS 语音）：
+本节记录 `audio/sfx/` 新增的 16 个真实录音拟音与 `0314` 豪华安全屋分舞种长循环配乐（全部由真实 CC0 / CC BY / Public Domain 现场录音与器乐母带经 `ffmpeg` 裁剪对齐起音、立体声声像自动化、无缝交叉淡化循环与响度校准制作，零 WebAudio `createOscillator` 合成音，零 TTS 语音）：
 
 | 文件 | 原始录音 / 器乐来源 | 作者 | 许可与署名 |
 |---|---|---|---|
@@ -164,16 +243,14 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 | `taunt_cold_chuckle_breath.mp3` | "Four sighs.ogg"（Wikimedia Commons: `File:Four_sighs.ogg` 短促鼻息轻嗤切片）+ "woman sigh"（freesound 384992）+ 厚麻衣袖微动（freesound 163164），零 TTS 语音 | ezwa、threadzz、Freesound 163164 作者 | Public Domain / CC0 1.0 |
 | `dm_tape_snap_erase.mp3` | "Mechanical sound (Gravity Sound).wav"（Wikimedia Commons: `File:Mechanical_sound_(Gravity_Sound).wav`）+ 机械开关与脆纸抽离实录（freesound 653976） | Gravity Sound（https://www.gravitysound.studio/ ）、Freesound 653976 作者 | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）/ CC0 1.0，已剪辑混合 |
 | `leak_near_mic_breath.mp3` | "Woman Breathing ASMR 02"（freesound 513408）+ "Woman Exasperated Sigh, Breathe Out"（freesound 663651）+ "Office chair creaking"（freesound 767051） | vero.marengere、monsterthing、ThabzMalik | CC0 1.0 |
-| `lamp_tungsten_sizzle.mp3` | 故障镇流器与灯丝滋啦实录（freesound 737060 `fluorescent_faulty_buzz`）高频灯丝跳火切片 | Freesound 737060 作者 | CC0 1.0 |
+| `lamp_tungsten_sizzle.mp3` | "Buzzing Faulty and Sparking Fluorescent Light"（freesound 737060）里灯丝跳火的一段，https://freesound.org/people/iainmccurdy/sounds/737060/ | iainmccurdy | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ），已剪辑 |
 | `paper_taut_snap_kick.mp3` | 紧绷纸面崩裂实录（freesound 170311、653976）+ 物理低频弹震实录 "Impact 1b"（freesound 636880） | Freesound 170311 / 653976 作者、MathewHenry | CC0 1.0 |
-| `tablemate_close_breath_loop.mp3` | 近场双耳呼吸实录（freesound 513408、384992、663651）+ 安静房间底噪 "Roomtone Bedroom Small Quiet"（freesound 427838），无缝交叉淡化循环 | vero.marengere、threadzz、monsterthing、leonelmail | CC0 1.0 |
 | `safe314_corridor_muffled_loop.mp3` | 取自下述 "Who Likes to Party"（ISRC USUAN1200075），经 380 Hz 二阶低通门板隔音滤波与 3 楼水泥走廊短延迟反射处理（26 秒无缝循环） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已滤波和循环剪辑 |
 | `safe314_spotlight_stinger.mp3` | 重型金属接触器合闸实录（freesound 469627）+ "Ceremonial Fanfare - Concert Band"（Wikimedia Commons，美国空军传统军乐团铜管重拍）+ "Funk Game Loop"（ISRC USUAN1100839）鼓铜管齐奏重音 | Freesound 469627 作者、United States Air Force Heritage of America Band、Kevin MacLeod（incompetech.com） | CC0 1.0 / Public Domain / CC BY 3.0 |
 | `safe314_track_disco.mp3` | "Who Likes to Party"（ISRC USUAN1200075，Wikimedia Commons: `File:Who_Likes_to_Party_(ISRC_USUAN1200075).mp3`），28 秒无缝循环（用于 `0314` 宿舍舞 `M85` → 猩猩挠头 → 新宝岛 `M86–M90`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
 | `safe314_track_hiphop.mp3` | "Funky Chunk"（ISRC USUAN1500054，Wikimedia Commons: `File:Funky_Chunk_(ISRC_USUAN1500054).mp3`），28 秒无缝循环（用于 `0314` 街舞系列 `M71–M76`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
 | `safe314_track_electro.mp3` | "Dance contest to the meowsic"（Wikimedia Commons: `File:Komiku_-_18_-_Dance_contest_to_the_meowsic.ogg`），28 秒无缝循环（用于 `0314` 社会摇 / 极乐净土 / Thriller `M82–M84`） | Komiku | CC0 1.0 |
 | `safe314_track_fortnite.mp3` | "Sunflower Dance Party"（ISRC USUAN1500003，Wikimedia Commons: `File:Sunflower_Dance_Party_(ISRC_USUAN1500003).mp3`），28 秒无缝循环（用于 `0314` 堡垒之夜舞蹈系列 `M91–M108`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
-| `decoy_door_muffled_pound.mp3` | 厚门板内侧急促闷砸实录（freesound 872506、163363）+ 门锁震颤 "DoorLocked"（freesound 218994），经 560 Hz 门板隔音低通与走廊残响处理 | IGS_EMBSEN、MikaF、Yap_Audio_Production | CC0 1.0 / CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ），已剪辑和滤波 |
 | `apex_wraith_shatter.mp3` | "Glass breaking" & "Glass breaking 3"（Wikimedia Commons: `File:Glass_breaking_(Gravity_Sound).wav`、`File:Glass_breaking_3_(Gravity_Sound).wav`）+ 冰晶玻璃裂纹扩散实录（freesound 379008、155620）+ 空气微尘消散尾韵（freesound 384992） | Gravity Sound（https://www.gravitysound.studio/ ）、13FPanska_Cerny_Jan、samueljustice00、threadzz | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）/ CC0 1.0，已分层混音与混响处理 |
 | `apex_bright_room_tone.mp3` | "Roomtone Bedroom Small Quiet"（freesound 427838）+ "Quiet library ambience"（freesound 620683）纯净明亮展厅空气环境声，18 秒无缝交叉淡化循环 | leonelmail、xkeril | CC0 1.0 |
 
