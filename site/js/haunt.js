@@ -67,7 +67,8 @@
   };
 
   // ---------------------------------------------------------------- 标签页：标题、图标（右上角红点数字一直涨；第三段起是眨眼的铅笔眼睛）
-  function setTitle(s) { const U = WW.ui; if (U && U.setTitle) U.setTitle(s); else doc.title = s; }
+  // 标签页标题正在被 watching.js 打你删掉的那句时，这里的标题招先让开
+  function setTitle(s) { if (WW.watching.title()) return; const U = WW.ui; if (U && U.setTitle) U.setTitle(s); else doc.title = s; }
   function setFav(url) {
     try {
       if (WW.ui && WW.ui.setFavicon) { WW.ui.setFavicon(url); return; }

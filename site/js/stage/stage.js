@@ -152,6 +152,7 @@ export async function createStage(host, opts = {}) {
   Object.assign(hidePatch.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' });
   room.insertBefore(hidePatch, patch);
   const rain = new Rain(room, cfg.window, makeRng(rng() * 1e9));
+  let rainHeld = false, sideOn = false; // rainHold(), sideScreen()
   // the lamp-off drawing (lights 'out' / 'monitor'), with its own paint-out of the drawn pencil and scribbles
   const outImg = new Image(); outImg.decoding = 'async'; outImg.alt = '';
   Object.assign(outImg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
@@ -1035,7 +1036,7 @@ export async function createStage(host, opts = {}) {
     }
     if (fxState.flashLight > 0) { fxState.flashLight = Math.max(0, fxState.flashLight - dt * 5); }
     L.rim.intensity = (L.rim.userData.base ?? 1) * (1 + fxState.flashLight * 2.5);
-    rain.draw(dt);
+    if (!rainHeld) rain.draw(dt);
     drawFx(dt);
     // lights out: the lamp-off drawing has no mug in it, so the 3D mug stands in
     const ibDark = !!(ib.on && ib.mix > 0.12);
@@ -2587,20 +2588,22 @@ export async function createStage(host, opts = {}) {
       camera.up.copy(c.up); monitor3d.visible = false; applyCamera(); return;
     }
     if (hcam.on) handShot(false);
-    if (name === 'empty') { rig.vrm.scene.visible = false; rig.pen.visible = false; camState.shot = 'stream'; resetStreamCam(); applyCamera(); return; }
+    if (name === 'empty') { rig.vrm.scene.visible = false; rig.pen.visible = false; camState.shot = 'stream'; resetStreamCam(); monitor3d.visible = sideOn; applyCamera(); return; }
     rig.vrm.scene.visible = loop.visible && !absent.on; rig.pen.visible = loop.visible;
     if (SHOTS[name]) {
       const spec = SHOTS[name], c = faceCam(spec);
       camState.shot = name; camState.fov = c.fov; camState.panX = 0; camState.zoom = 1; camState.plane = 'wall';
       camState.pos.copy(c.pos); camState.look.copy(c.look); camState.blur = spec.blur; camState.dim = spec.dim;
     } else { camState.shot = 'stream'; resetStreamCam(); }
-    monitor3d.visible = false;
+    monitor3d.visible = sideOn && camState.shot === 'stream';
     applyCamera();
   }
   function resetStreamCam() { camState.pos.set(...cfg.camera.pos); camState.look.set(...cfg.camera.look); camState.fov = cfg.camera.fov; camState.panX = 0; camState.roomT = null; camState.blur = 0; camState.dim = 1; camState.plane = 'wall'; camState.zoom = faceKeep.on ? faceKeep.z : 1; }
 
-  // ---------- the monitor screen she reads (only drawn when the camera goes round to it) ----------
-  const MON = { c: new V3(0.62, 1.3, -0.12), w: 0.5, h: 0.29 };
+  // ---------- the monitor screen she reads ----------
+  // The drawing shows its back. With sideScreen(true) the 3D panel also stands in the stream shot, over the drawn one
+  // and turned a little towards the lens, so what is on it can be read at an angle; otherwise only the dolly sees it.
+  const MON = { c: new V3(0.6, 1.29, -0.12), w: 0.5, h: 0.29, yaw: -0.7, scale: 0.85 };
   const monitor3d = new THREE.Group(); monitor3d.visible = false; scene.add(monitor3d);
   const monDefault = document.createElement('canvas'); monDefault.width = 512; monDefault.height = 296;
   {
@@ -2632,7 +2635,7 @@ export async function createStage(host, opts = {}) {
   function monContentSize() { return monScr ? [MON.w * monScr.scale.x, MON.h * monScr.scale.y] : [MON.w, MON.h]; }
   {
     const toHer = new V3(0.05, 1.42, 0.2).sub(MON.c);
-    monitor3d.position.copy(MON.c); monitor3d.rotation.set(-Math.atan2(toHer.y, Math.hypot(toHer.x, toHer.z)), Math.atan2(toHer.x, toHer.z), 0, 'YXZ');
+    monitor3d.position.copy(MON.c); monitor3d.rotation.set(-Math.atan2(toHer.y, Math.hypot(toHer.x, toHer.z)), MON.yaw, 0, 'YXZ'); monitor3d.scale.setScalar(MON.scale);
     const bez = new THREE.Mesh(new THREE.BoxGeometry(MON.w + 0.026, MON.h + 0.026, 0.028), new THREE.MeshLambertMaterial({ color: 0x0b0c0f }));
     bez.position.z = -0.0145; monitor3d.add(bez);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), new THREE.MeshBasicMaterial({ color: 0x050608, toneMapped: false })); glass.position.z = 0.0001; monitor3d.add(glass);
@@ -2676,7 +2679,7 @@ export async function createStage(host, opts = {}) {
     applyCamera();
     if (u >= 1) {
       dolly.anim = null; dolly.at = a.kind;
-      if (to.back) { monitor3d.visible = false; camState.shot = 'stream'; resetStreamCam(); applyCamera(); }
+      if (to.back) { monitor3d.visible = sideOn; camState.shot = 'stream'; resetStreamCam(); applyCamera(); }
       a.res({ name: 'dolly', kind: a.kind, done: true });
     }
   }
@@ -5954,6 +5957,8 @@ vec3 wwBangs(vec3 p) {
     figureSlots: () => ({ slots: Object.keys(FIG_SLOTS), presets: Object.fromEntries(Object.entries(FIG_PRESETS).map(([k, v]) => [k, [...v]])) }),
     // her monitor shows cv (e.g. ui.live.mirror's live page canvas, ~15 fps, 16:10 or portrait). It is uploaded at up
     // to mopt.fps (30) while the screen is in view; calling monitorScreen(cv) again with the same canvas uploads at once.
+    // sideScreen(on): the side monitor stands in the stream shot, its screen turned a little towards the lens
+    sideScreen(on = true) { sideOn = !!on; monitor3d.visible = sideOn && camState.shot === 'stream'; return sideOn; },
     monitorScreen(cv, mopt = {}) {
       if (mopt.fps) monTex.fps = clamp(+mopt.fps, 1, 60);
       if (cv && cv.getContext) { monBind(cv); monTex.live = true; monTex.dirty = true; }
@@ -6213,6 +6218,8 @@ vec3 wwBangs(vec3 p) {
     setMini(on) { loop.cap = on ? 30 : (o.fps || (o.mode === 'vod' ? 24 : 60)); },
     setVisible(b) { loop.visible = !!b; rig.vrm.scene.visible = !!b && !absent.on; rig.pen.visible = !!b; },
     setRain(k) { rain.setLevel(k); },
+    // rainHold(on): the rain on her window stops where it is (the canvas keeps its last frame) and goes on when released
+    rainHold(on = true) { rainHeld = !!on; return rainHeld; },
     monitorFlash() { fxState.mon = 1; },
     phoneLight() { fxState.phone = 1; emit('phone', {}); },
     // her phone (the drawn one at the bottom right). Left hand only; the right keeps the pen on the page.

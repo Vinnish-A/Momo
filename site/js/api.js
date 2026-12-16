@@ -202,27 +202,6 @@
     try { WW.audio?.sfx?.(mapped); } catch (_) { /* ignore */ }
   }
 
-  function buildOmenMonitorCanvas(text) {
-    if (!doc) return null;
-    const cv = doc.createElement('canvas');
-    cv.width = 512;
-    cv.height = 320;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#0d1119';
-    c.fillRect(0, 0, cv.width, cv.height);
-    c.fillStyle = '#251418';
-    c.fillRect(0, 0, cv.width, 28);
-    c.fillStyle = '#e05652';
-    c.font = '700 13px monospace';
-    c.fillText('SYNC ECHO · #17', 18, 19);
-    const line = String(text || '我知道你在复制什么').slice(0, 36);
-    c.fillStyle = '#f2dede';
-    c.font = '700 21px sans-serif';
-    c.fillText(line.slice(0, 18), 24, 118);
-    if (line.length > 18) c.fillText(line.slice(18, 36), 24, 154);
-    return cv;
-  }
-
   function findChatInput() {
     if (!doc) return null;
     return doc.querySelector('#chat textarea, #chat input[type="text"], #chat input:not([type])');
@@ -333,14 +312,7 @@
     const learnSpec = decompAct || reqAct;
 
     const shouldLearn = Boolean(learnSpec && learnSpec.learn_first && !v2Plan.skip_monitor_learn);
-    if (shouldLearn && S.monitorScreen) {
-      const stepsTxt = Array.isArray(learnSpec.breakdown_steps) ? learnSpec.breakdown_steps.slice(0, 2).join(' ') : '';
-      const cv = buildOmenMonitorCanvas('学习动作 · ' + (stepsTxt || learnSpec.code || learnSpec.title || ''));
-      if (cv) {
-        S.monitorScreen(cv);
-        schedule(2600, () => S.monitorScreen(null));
-      }
-    }
+    if (shouldLearn) WW.sidescreen.show('dance', { title: learnSpec.title || learnSpec.zh || learnSpec.code || '', ms: 2600 });
 
     // 交给行动层执行原片段或完整的并行动作计划。
     const startChoreo = () => {
@@ -399,14 +371,9 @@
         S?.edgeFingers?.({ ms: 2600 });
         break;
       }
-      case 'monitor_flash_text': {
-        const cv = buildOmenMonitorCanvas(opts.text || '');
-        if (cv && S?.monitorScreen) {
-          S.monitorScreen(cv);
-          schedule(3600, () => S.monitorScreen(null));
-        }
+      case 'monitor_flash_text':
+        WW.sidescreen.show('text', { text: opts.text || '', ms: 3600 });
         break;
-      }
       case 'mic_ghost_meter': {
         const playerEl = doc?.getElementById('player');
         if (playerEl) {

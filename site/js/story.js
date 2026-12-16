@@ -108,6 +108,7 @@
       WW.ui.qbox.setLocked(s.qbox_closed,{autoRelock:s.act==='IV'||s.qbox_quota>0,quota:s.qbox_quota});
     }
     WW.director.save();
+    WW.bus.emit('story:sync', s);
   }
 
   function render(s) {
