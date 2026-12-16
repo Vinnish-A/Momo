@@ -19,7 +19,7 @@
 //  5    danmaku    once 你的下一条公屏也飘成弹幕，从她脑后穿过去，别人的照常从她脸前飞
 //  5    face       once 你在私聊里待久了：私聊面板背后淡淡浮出她的脸，眼睛跟着你的消息往下读
 //  6    press      once 她按住侧屏，你刚发出的私聊气泡被从背面按下去，留下一块油印（动作 touch_side_monitor）
-//  7    fingers    once 四根手指从你的私聊输入框后面伸上来，扣住上沿，你每按一个键就收紧一下（动作 hand_below_frame）
+//  7    fingers    once 四根苍白的指尖从你的私聊输入框上沿后面扣过来，压在框面上留下湿痕，你每按一个键就收紧一点（canvas 画；动作 hand_below_frame）
 // 她的身体动作先向 WW.action 请求（attention_glance / empty_chair_yaw / touch_side_monitor / hand_below_frame），
 // 这些动作还没做出来，返回空位时用舞台现有的看向、停笔、转头接上；动作做出来以后自动用真动作。
 (function (root) {
@@ -487,6 +487,106 @@
   });
 
   // ---------------------------------------------------------------- 7 fingers：四根手指扣住你的输入框
+  // 四根指尖（canvas 画，不用素材）：手在输入框后面，手指从上沿扣过来——上沿上面只露出弯过来的指背，
+  // 指尖朝下弯着压在框面上，看得到指甲。E：输入框上沿在画布里的 y；f.k 伸出来的程度（0 还在框后面），grip 收紧的程度（0..1）。
+  const FINGERS = [
+    { x: 20, w: 13, H: 6, L: 20, rot: 0.12 },        // 食指
+    { x: 33.2, w: 14.2, H: 8, L: 25, rot: 0.02 },    // 中指最长
+    { x: 46.8, w: 13.4, H: 7, L: 22.5, rot: -0.06 },
+    { x: 59.6, w: 10.8, H: 4.5, L: 15.5, rot: -0.2 }, // 小指短一截，往外撇
+  ];
+  function fingerPath(c, f, E, L, H, w) {
+    const x = f.x, wk = w * 0.5, wt = w * 0.41, tipY = E + L - wt * 1.02;
+    c.beginPath();
+    c.moveTo(x - wk, E + 2);
+    c.bezierCurveTo(x - wk, E - H * 0.7, x - w * 0.3, E - H, x, E - H);                                    // 弯过上沿的指背
+    c.bezierCurveTo(x + w * 0.3, E - H, x + wk, E - H * 0.7, x + wk, E + 2);
+    c.bezierCurveTo(x + wk + 0.2, E + L * 0.3, x + wt + 0.4, tipY - L * 0.25, x + wt, tipY);                // 远端指节往下收
+    c.ellipse(x, tipY, wt, wt * 1.08, 0, 0, Math.PI);                                                       // 指腹朝下的圆头
+    c.bezierCurveTo(x - wt - 0.4, tipY - L * 0.25, x - wk - 0.2, E + L * 0.3, x - wk, E + 2);
+    c.closePath();
+    return { tipY, wt, wk };
+  }
+  // 固定的皮肤噪点（同一根手指每帧一样，不闪）
+  const GRAIN = FINGERS.map((f, i) => { let s = 1234 + i * 77; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return Array.from({ length: 90 }, () => [r() - 0.5, r(), r()]); });
+  function paintFingers(c, E, list, grip, t, wet) {
+    for (const m of wet) {                       // 指腹压过的湿痕，松手以后慢慢干
+      if (m.a <= 0) continue;
+      c.save(); c.globalAlpha = m.a;
+      const g = c.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r);
+      g.addColorStop(0, 'rgba(70,92,104,.22)'); g.addColorStop(0.65, 'rgba(70,92,104,.13)'); g.addColorStop(1, 'rgba(70,92,104,0)');
+      c.fillStyle = g; c.beginPath(); c.ellipse(m.x, m.y, m.r * 0.9, m.r * 1.15, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 0.6;
+      c.beginPath(); c.moveTo(m.x - m.r * 0.45, m.y + m.r * 0.2); c.quadraticCurveTo(m.x - m.r * 0.5, m.y + m.r * 0.7, m.x - m.r * 0.2, m.y + m.r * 0.95); c.stroke();
+      if (m.drop != null) {                      // 一滴顺着框面往下淌
+        const dy = m.y + m.r * 1.1 + m.drop;
+        c.fillStyle = 'rgba(70,92,104,.16)'; c.fillRect(m.x + m.r * 0.25 - 0.5, m.y + m.r * 0.6, 1, dy - m.y - m.r * 0.6);
+        c.fillStyle = 'rgba(70,92,104,.32)'; c.beginPath(); c.ellipse(m.x + m.r * 0.25, dy, 1.4, 1.9, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.arc(m.x + m.r * 0.25 - 0.5, dy - 0.7, 0.45, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+    for (const i of [3, 0, 2, 1]) {                // 中指压在最上面
+      const f = list[i];
+      if (f.k <= 0.01) continue;
+      const k = f.k, g1 = grip * (i === 1 || i === 2 ? 1 : 0.75);
+      const L = f.L * Math.min(1, k * 1.2) + g1 * 2.4, H = f.H * Math.min(1, 0.3 + k) + g1 * 1.2, w = f.w * (1 - g1 * 0.05);
+      c.save();
+      c.translate(f.x + Math.sin(t / 190 + i * 1.7) * 0.15, E); c.rotate(f.rot - g1 * f.rot * 0.25); c.translate(-f.x, -E);
+      c.save(); c.filter = 'blur(1.8px)';                                                                    // 压在框面上的影子
+      c.fillStyle = `rgba(18,24,28,${0.3 + g1 * 0.25})`;
+      c.beginPath(); c.ellipse(f.x + 0.8, E + L - 0.5, w * 0.4, 2.6 + g1 * 0.8, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(18,24,28,.25)'; c.fillRect(f.x - w * 0.5, E + 1, w, 2.4);
+      c.restore();
+      const p = fingerPath(c, f, E, L, H, w);
+      c.save(); c.clip();
+      const sk = c.createLinearGradient(f.x - p.wk, 0, f.x + p.wk, 0);                                     // 苍白、偏青灰的皮肤，圆柱明暗
+      sk.addColorStop(0, '#66737a'); sk.addColorStop(0.16, '#8f9ca2'); sk.addColorStop(0.42, '#c3cbcd'); sk.addColorStop(0.58, '#bfc8cb');
+      sk.addColorStop(0.84, '#8c989e'); sk.addColorStop(1, '#5d6970');
+      c.fillStyle = sk; c.fillRect(f.x - 20, E - H - 2, 40, L + H + 6);
+      const v = c.createLinearGradient(0, E - H, 0, E + L);                                                  // 上面退到框后面发暗，指尖充血发一点粉
+      v.addColorStop(0, 'rgba(16,20,24,.55)'); v.addColorStop(0.28, 'rgba(16,20,24,.05)'); v.addColorStop(0.75, 'rgba(190,160,170,0)');
+      v.addColorStop(1, `rgba(196,168,176,${0.22 + g1 * 0.12})`);
+      c.fillStyle = v; c.fillRect(f.x - 20, E - H - 2, 40, L + H + 6);
+      c.fillStyle = `rgba(236,240,240,${0.16 + g1 * 0.3})`;                                                // 指节弯过上沿处的高光，攥紧时发白
+      c.beginPath(); c.ellipse(f.x - w * 0.08, E - H * 0.45, w * 0.28, H * 0.32, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = `rgba(48,58,64,${0.2 + g1 * 0.15})`; c.lineWidth = 0.5;                               // 远端指节的横纹，不齐
+      for (let j = 0; j < 3; j++) {
+        const [a1, a2, a3] = GRAIN[i][j], y = E + 2.2 + j * 1.6 + a2 * 0.6, rw = w * (0.2 + a3 * 0.08);
+        c.beginPath(); c.moveTo(f.x - rw + a1 * 2, y); c.quadraticCurveTo(f.x + a1 * 3, y - 1.1 - a2, f.x + rw * (0.6 + a3 * 0.4), y + a1); c.stroke();
+      }
+      for (const [gx, gy, ga] of GRAIN[i]) {                                                                // 皮肤的细纹和斑点
+        c.fillStyle = `rgba(${ga > 0.5 ? '40,50,56' : '235,240,240'},${0.025 + ga * 0.03})`;
+        c.fillRect(f.x + gx * w, E - H + gy * (L + H), 0.45, 0.45);
+      }
+      c.strokeStyle = 'rgba(245,250,252,.32)'; c.lineWidth = 0.55;                                          // 皮肤是湿的：顺着指侧一道反光
+      c.beginPath(); c.moveTo(f.x + w * 0.24, E + 2.5); c.quadraticCurveTo(f.x + w * 0.31, E + L * 0.5, f.x + p.wt * 0.55, p.tipY + p.wt * 0.2); c.stroke();
+      const top = c.createLinearGradient(0, E - H, 0, E - H * 0.2);                                         // 指背顶上没入框后面的暗处
+      top.addColorStop(0, 'rgba(12,16,20,.45)'); top.addColorStop(1, 'rgba(12,16,20,0)');
+      c.fillStyle = top; c.fillRect(f.x - 20, E - H - 2, 40, H * 0.9);
+      const nw = p.wt * 1.28, ny0 = E + L * 0.47, ny1 = p.tipY + p.wt * 0.72;                                  // 指甲：短，甲根一道弧，甲缘发白
+      if (ny1 - ny0 > 3) {
+        c.beginPath();
+        c.moveTo(f.x - nw / 2, ny0 + 1.4);
+        c.quadraticCurveTo(f.x, ny0 - 1.3, f.x + nw / 2, ny0 + 1.4);
+        c.bezierCurveTo(f.x + nw / 2 + 0.2, ny1 - nw * 0.5, f.x + nw * 0.35, ny1, f.x, ny1);
+        c.bezierCurveTo(f.x - nw * 0.35, ny1, f.x - nw / 2 - 0.2, ny1 - nw * 0.5, f.x - nw / 2, ny0 + 1.4);
+        c.closePath();
+        const nl = c.createLinearGradient(0, ny0, 0, ny1);
+        nl.addColorStop(0, 'rgba(140,146,148,.9)'); nl.addColorStop(0.22, 'rgba(184,188,186,.85)'); nl.addColorStop(0.8, 'rgba(198,198,192,.85)');
+        nl.addColorStop(0.93, 'rgba(222,222,212,.92)'); nl.addColorStop(1, 'rgba(232,231,222,.95)');
+        c.fillStyle = nl; c.fill();
+        c.strokeStyle = 'rgba(70,80,86,.32)'; c.lineWidth = 0.5; c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 0.6;
+        c.beginPath(); c.moveTo(f.x - nw * 0.2, ny0 + 2.2); c.quadraticCurveTo(f.x - nw * 0.24, (ny0 + ny1) / 2, f.x - nw * 0.14, ny1 - 1.6); c.stroke();
+      }
+      c.restore();
+      c.strokeStyle = 'rgba(36,44,50,.28)'; c.lineWidth = 0.5;
+      fingerPath(c, f, E, L, H, w); c.stroke();
+      c.restore();
+    }
+  }
+
   async function fingers() {
     begin('fingers');
     const control = { release: false };
@@ -499,35 +599,47 @@
       await sleep(1500);
       offframe = true;
     } else while (!offframe) await sleep(50);
-    const box = doc.querySelector('#chat .ci-box');
-    const host = doc.createElement('div');
-    const b = box.getBoundingClientRect();
-    const fw = 22, fh = 27;                 // 最后一节手指和指甲，指尖压过输入框上沿 6 像素
-    Object.assign(host.style, { position: 'fixed', left: `${b.left + b.width * 0.58}px`, top: `${b.top + 6 - fh}px`, width: `${fw * 4 + 9}px`, height: `${fh}px`, pointerEvents: 'none', zIndex: '40', overflow: 'hidden' });
-    const cols = [[0, 111], [111, 219], [219, 328], [111, 219]], edge = [0.6, 0.69, 0.58, 0.66];
-    cols.forEach(([a, z], i) => {
-      const f = doc.createElement('div');
-      const k = fw / (z - a), top = -edge[i] * 345 * k;
-      Object.assign(f.style, { position: 'absolute', left: `${i * (fw + 3)}px`, top: `${fh}px`, width: `${fw}px`, height: `${fh}px`, overflow: 'hidden', transition: 'top 1.2s cubic-bezier(.3,.7,.3,1)' });
-      const img = doc.createElement('img');
-      img.src = '/img/breach/fingers.png';
-      Object.assign(img.style, { position: 'absolute', left: `${-a * k}px`, top: `${top}px`, width: `${328 * k}px`, height: `${345 * k}px`, maxWidth: 'none', filter: 'brightness(.95) saturate(.6)' });
-      f.append(img); host.append(f);
-      setTimeout(() => { f.style.top = '0px'; }, 120 * i);
-    });
-    doc.body.append(host);
+    const b = doc.querySelector('#chat .ci-box').getBoundingClientRect();
+    const W = 80, E = 14, Hh = 52, dpr = 3, SC = 1.4;   // 画在 80×52 的格子里，放大到和输入框比例像真手
+    const cv = doc.createElement('canvas');
+    cv.width = W * SC * dpr; cv.height = Hh * SC * dpr;
+    Object.assign(cv.style, { position: 'fixed', left: `${b.left + b.width * 0.52}px`, top: `${b.top - E * SC}px`, width: `${W * SC}px`, height: `${Hh * SC}px`, pointerEvents: 'none', zIndex: '40' });
+    doc.body.append(cv);
+    const c = cv.getContext('2d');
+    c.scale(dpr * SC, dpr * SC);
+    const list = FINGERS.map((f) => ({ ...f, k: 0 }));
+    const wet = [];
+    const st = { grip: 0.2, want: 1, t0: now(), gone: 0 };
+    let last = now();
+    const tick = () => {
+      const t = now(), dt = Math.min(0.1, (t - last) / 1000); last = t;
+      list.forEach((f, i) => {                // 一根一根从上沿后面扣过来，松手时反过来一根一根缩回去
+        const lag = (st.want ? i : 3 - i) * 0.14;
+        if (t - (st.want ? st.t0 : st.gone) > lag * 1000) f.k += ((st.want ? 1 : 0) - f.k) * (1 - Math.exp(-dt / (st.want ? 0.32 : 0.28)));
+        if (st.want && f.k > 0.85 && !f.wet) { f.wet = { x: f.x + 0.6, y: E + f.L - 3, r: f.w * 0.55, a: 0, drop: i === 1 ? 0 : null }; wet.push(f.wet); }
+      });
+      st.grip += (0.2 - st.grip) * (1 - Math.exp(-dt / 2.5));
+      for (const m of wet) {
+        if (st.want) m.a = Math.min(1, m.a + dt * 0.8);
+        else if (t - st.gone > 4000) m.a -= dt * 0.5;
+        if (m.drop != null && m.a > 0.5) m.drop = Math.min(9, m.drop + dt * 1.3);
+      }
+      c.clearRect(0, 0, W, Hh);
+      paintFingers(c, E, list, Math.min(1, st.grip), t, wet);
+      if (!st.want && list.every((f) => f.k < 0.01) && wet.every((m) => m.a <= 0)) { cv.remove(); return; }
+      requestAnimationFrame(tick);
+    };
+    tick();
     note('fingers', 'grip');
-    const squeeze = () => { host.style.transform = 'translateY(1px)'; setTimeout(() => { host.style.transform = ''; }, 130); };
-    const offKey = bus.on('attention:key', ({ key }) => { if (key !== 'Backspace') squeeze(); });
+    const offKey = bus.on('attention:key', ({ key }) => { if (key !== 'Backspace') st.grip = Math.min(1, st.grip + 0.18); });   // 每按一个键收紧一点
     let sent = false;
     const offSent = bus.on('attention:sent', ({ channel }) => { if (channel === 'dm') sent = true; });
     const t0 = now();
     while (!sent && !(A().idleMs() > 6000 && now() - t0 > 8000) && now() - t0 < 40000) await sleep(200);
     offKey(); offSent();
-    for (const f of host.children) { f.style.transition = 'top 1.6s ease-in'; f.style.top = `${fh}px`; }
+    st.want = 0; st.gone = now();
     control.release = true;
     await sleep(1700);
-    host.remove();
     if (slot) S().lookAtPage(null);
     await r;
     end('fingers', { slot: !!slot });
