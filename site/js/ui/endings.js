@@ -226,7 +226,7 @@
     const ranks = ui.intimacy.ranks().map(r=>({
       ...r, online: online?.[r.name] ?? !departed.includes(r.name)
     }));
-    const messages=Object.entries(broken).map(([who,entry])=>
+    const messages=Object.entries(broken).filter(([,entry])=>entry.message).map(([who,entry])=>
       el('p',{class:'de-dm'},el('b',{text:who}),el('span',{text:entry.message})));
     const frozen = el('ul', { class: 'de-online', 'aria-label': '在线列表' },
       ...ranks.map((r) => el('li', { class: r.online ? 'is-on' : 'is-off' },

@@ -61,10 +61,12 @@ def build(model):
         if model:
             return await original(system, data, *args, speech=speech, **kw)
         if not speech:
+            if isinstance(data,dict) and "候选台词" in data:return {"ok":True}
             if isinstance(data, dict):
                 return {"choice": "none"}
             return {"same": data[0] == data[1]}
         text = data.get("要表达的意思")
+        if text:text="嗯，"+text
         if not text:
             if "试播" in data.get("此刻", ""):
                 text = "还有一场试播"

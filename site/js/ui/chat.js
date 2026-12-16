@@ -782,15 +782,15 @@
     if (!cleanTxt) return;
     const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(cleanTxt);
 
-    const sendOpts = Object.assign({ autoApply: true, timeoutMs: 7500 }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
+    const sendOpts = Object.assign({ autoApply: true, timeoutMs: 15000 }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
     const res = await WW.api.sendDm(to, cleanTxt, sendOpts);
     if (!res.ok || th.status !== 'online' || taken(to)) return;
     const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];
     const muts = res.mutations || {};
-    if (to === '27' && askDesync && !th.sentSnap) {
+    if (to === '27' && bubbles.length && askDesync && !th.sentSnap) {
       th.sentSnap = true;
       appendDmMessage('27', {
-        text: bubbles[0] || '我刚截的图明明在喝水，你那边一直在写字？',
+        text: bubbles[0],
         img: './img/thumbs/desync_27_sip.jpg',
         fallbackImg: './img/thumbs/d1029.jpg',
         caption: '27 截下的直播画面（不同步的喝水帧）',
@@ -1936,13 +1936,6 @@
     remember();
     withdraw();
     emit('chat:send', to ? { text, to } : { text });
-    // 仅在第五幕重连逃生窗口发出约定的「救我」信号时，由 climax.js / UI 错落熄灯（避免第四幕说“高数救我”或商量“待会发救我”误灭灯）
-    if (WW.climax?.running && WW.climax?.phase === 'reconnect' && /救我/.test(text)) {
-      const agreed = Array.from(dmState.agreedSignal);
-      const rsAgreed = (WW.runState && WW.runState.get && WW.runState.get().agreedActors) || [];
-      const allAgreed = Array.from(new Set(agreed.concat(rsAgreed)));
-      if (allAgreed.length) extinguishActors(allAgreed, { minMs: 400, maxMs: 2200 });
-    }
     input.value = '';
     if (ghost.list.length > 1) ghost.idx = (ghost.idx + 1) % ghost.list.length;
     updCount(); syncGhostMirror();

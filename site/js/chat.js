@@ -321,7 +321,6 @@
   }
 
   // 本地词表没拦住、模型判出来的骂人：交给导演的冒犯阶梯（它自己计数、删消息、同一条只算一次）
-  function onModelInsult(rec) { WW.director?.onInsult?.(rec?.id, rec?.text); }
 
   // 返回 true 表示消息发出去了
   function send(text, name) {
@@ -408,19 +407,7 @@
     if (e.wait && round < 8) { if (!e.qlog) { e.qlog = true; why(e, 'queued: ' + e.wait); } later(5000, () => ledgerCheck(e, round + 1)); return; }
     if (e.replying && round < 6) { later(2500, () => ledgerCheck(e, round + 1)); return; }          // 她正在打这句
     if (e.routed === 'beat' && round < 2) { later(3500, () => ledgerCheck(e, round + 1)); return; }   // 模型慢了一点：再给几秒
-    why(e, 'fallback (' + (e.routed || 'not routed') + (e.note ? ': ' + e.note : '') + ')');
-    fallbackNow(e);
-  }
-  // 兜底：她用写好的、对得上话题的一句回（不在座位上就字自己出来）
-  async function fallbackNow(e) {
-    e.fb = true;
-    for (let k = 0; k < 60 && WW.director?.peakQuiet?.(); k++) await vsleep(500);
-    if (e.done || e.replying || WW.climax?.running || C.muted) return;
-    { const sk = e.rec?.scr || scriptOn(); if (sk) { scriptHeld(e, sk); return; } }
-    const away = herAway();
-    const ln = plainReply(e.text, ASK_RX.test(e.text));
-    const id = await herType(ln, Object.assign({ typingMs: replyMs(ln) }, away ? { noBody: true, glance: false } : {}));
-    if (id != null) ledgerDone(e, 'fallback');
+    ledgerDone(e,'silent');
   }
 
   // ---------- 她的回复要知道刚才发生了什么（第几段、刚演过的拍子、他做过什么）：只发 key 和数字，字在后端 ----------
@@ -477,28 +464,13 @@
     if (d?.crowdLoud) return 'hushed';
     return '';
   }
-  const SCRIPT_POOL = ['…', '嘘', '别出声'];
   function scriptHeld(x, key) {
     const e = x && x.rec ? x : ledgerOf(x);
     if (e && !e.done) { e.done = true; why(e, 'scripted (' + key + '): she stays in the scene'); }
-    const stg = WW.director?.st?.stage || 0;
-    C.scrSaid = C.scrSaid || new Set();
-    if (stg < 4 || key === 'climax' || C.muted || C.scrSaid.has(key) || Math.random() > 0.3) return;
-    C.scrSaid.add(key);
-    (async () => {
-      for (let k = 0; k < 150 && scriptOn(); k++) await vsleep(400);
-      await vsleep(rand(2600, 5200));
-      if (scriptOn() || C.muted || C.busy || WW.climax?.running) return;
-      herType(pick(SCRIPT_POOL), Object.assign({ raw: true, typingMs: 900 }, herAway() ? { noBody: true, glance: false } : {}));
-    })();
   }
   // 只发了表情（表情面板插进来的「[摸鱼]」）：第一二段可以照表情回一句；第三段起不拿表情的字面玩（「摸鱼摸到这儿来了」），第四段多半不理
   const STK_RX = /^(\s*\[[^\[\]\s]{1,4}\]\s*)+$/;
   const isSticker = (t) => STK_RX.test(String(t || '').trim());
-  function plainReply(text, ask) {
-    if (isSticker(text)) { const stg = WW.director?.st?.stage || 1; return stg >= 3 ? pick(['嗯', '…']) : pick(['嘿嘿', '收到了', '看到啦']); }
-    return localReply(text) || genericReply(ask);
-  }
   async function peakWait(ep, es) {
     if (!WW.director?.peakOn) return;
     for (const e of es) e.wait = 'peak (reply after it)';
@@ -526,43 +498,6 @@
 
   // ---------- 后端没回来（或者写的不能用）时，她按话题回的那一句（和 server/prompts/setting.md 对得上）----------
   // [话题, 第一二段, 第三段, 第四段（可选）]
-  const LOCAL = [
-    [/截图|截屏|截个图|录屏|拍照|拍一下|拍下来|别拍|不让拍/, ['别拍呀我不上镜', '拍了也是糊的'], ['拍不到的', '你拍的是你自己']],
-    [/拜拜|再见|886|下次见/, ['说明天见就好了', '明天还来嘛'], ['明天还来嘛', '说明天见就好了']],
-    [/在吗.{0,2}(是谁|谁)|叫在吗/, ['一个老观众'], ['一个老观众']],
-    [/在吗/, ['大家进来都打个招呼呀', '问一句又不累'], ['你问了我就在了', '你已经问过了呀']],
-    [/名字/, ['你进来的时候填了呀', '弹幕上挂着呢'], ['你告诉我的呀']],
-    [/鬼|机器人|人工智能|真人|活人|不是人|是人吗|\bai\b|ai吗/i, ['我打字慢而已', '嗯？我是寞寞呀'], ['嗯？', '你觉得呢']],
-    [/小林|868/, ['他考上研之后就不来了'], ['他还在列表里呀，就是不说话了']],
-    [/27/, ['他老发一些吓人的', '别理他'], ['他老发一些吓人的']],
-    [/橘子汽水/, ['好久没来了'], ['好久没来了']],
-    [/(芝士焗饭|小满|夜航|他们|大家).{0,6}(去哪|哪去|不说话|走了|下线)/, ['睡了吧'], ['他们一直都在呀']],
-    [/黑屏|黑了|卡了|卡住|定住|追踪|面捕|掉线/, ['网卡了吧', '面捕又掉了，老毛病'], ['你没在看嘛', '黑一下而已']],
-    [/17|这题|什么题|啥题|哪题|哪道题|定积分|换元/, ['在做一套数学卷子后面那道积分大题', '一道积分题，上下限老算错'], ['一道积分题写了好久了', '从第一天就在写这题']],
-    [/p的|p图|p过|ps的|这图|那张图|截的图|那张照片/i, ['又有人p我椅子', 'p得还挺像'], ['哪张', '我没看到']],
-    [/椅子|身后|背后|后面|人影|黑影|墙角|门缝|窗户|站着|谁在/, ['灯开着呢，后面就一堵墙', '那是衣架挂着外套', '窗户反光吧'], ['后面没有人呀', '你也看见了啊', '别看那边']],
-    [/声音|什么声|怪声|喉咙|呼吸|脚步|敲门/, ['雨声吧', '楼上吧'], ['你听见了啊']],
-    [/别过来|不要过来|过来了|靠近|楼下|到我这|在我后面/, ['我坐在这儿哪过得去'], ['你也在看我呀'], ['我已经过来了', '快到了']],
-    [/盯着|盯我|看我|看着我|眼睛/, ['我没盯你呀'], ['你也在看我呀']],
-    [/弹窗|青少年|护眼/, ['平台老弹这个，我也关不掉'], ['平台老弹这个']],
-    [/同桌/, ['同桌就是一起自习呀'], ['同桌就是一直陪着呀']],
-    [/铁锈/, ['水管老了吧'], ['这次好喝']],
-    [/麦/, ['不小心碰到麦了'], ['不小心碰到的']],
-    [/考研|考什么|什么考试/, ['开播那会儿准备过考研', '现在就晚上坐着自习'], ['一直在这儿坐着呀']],
-    [/在干嘛|在写什么|写啥|干啥|在做什么|在学什么/, ['在做一套数学卷子', '还在看第17题'], ['还在看第17题'], ['在等你']],
-  ];
-  function localReply(text) {
-    const t = String(text || ''), stg = WW.director?.st?.stage || 1;
-    for (const [rx, a, b, c] of LOCAL) if (rx.test(t)) return fill(pick(stg >= 4 && c ? c : stg >= 3 ? b : a));
-    return '';
-  }
-  function genericReply(ask) {
-    const stg = WW.director?.st?.stage || 1;
-    if (stg >= 4) return pick(['嗯', '我知道', '嗯嗯']);
-    if (stg >= 3) return pick(['嗯', '是吗', '你说']);
-    return ask ? pick(['嗯？', '说不上来诶', '这个我也不知道']) : pick(['嗯嗯', '这样啊', '是吗', '嗯嗯看到了']);
-  }
-
   // ---------- 她回你 ----------
   // director 决定 key（first / chat / must / words / goodbye）
   async function respond(rec, key, data = {}) {
@@ -607,15 +542,6 @@
     // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接
     const scr = PLAYER_KEYS.has(key) && !atOther ? (recs.map((r) => r.scr).find(Boolean) || scriptOn()) : '';
     if (scr) { for (const e of es) scriptHeld(e, scr); if (!es.length) scriptHeld(null, scr); return; }
-    // 只发表情，第四段起：多半不理，偶尔平平一个字
-    if (PLAYER_KEYS.has(key) && !atOther && recs.length && recs.every((r) => isSticker(r.text)) && (d?.st?.stage || 1) >= 4) {
-      if (Math.random() < 0.65) { for (const e of es) { e.done = true; why(e, 'sticker at S4+: ignored'); } return; }
-      await sleep(rand(1400, 2800));
-      if (ep !== C.epoch || C.muted || scriptOn()) { for (const e of es) { e.done = true; why(e, 'sticker: scene started'); } return; }
-      const id = await herType(pick(['嗯', '…']), Object.assign({ raw: true, typingMs: 800 }, herAway() ? { noBody: true, glance: false } : {}));
-      if (id != null) ledgerDone(es, 'sticker (flat)');
-      return;
-    }
     const aboutHer = atOther && recs.some((r) => /寞寞|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
     const player = PLAYER_KEYS.has(key);
     const direct = key === 'first' || key === 'must' || key === 'goodbye' || (!toViewer && recs.some((r) => r.toHer || /寞寞|主播|@/.test(r.text) || ASK_RX.test(r.text)));
@@ -642,16 +568,7 @@
           && [...lastText].length >= 2 && [...lastText].length <= 30 && !WW.memes?.matchIn?.(lastText)) p.search = true;
       return p;
     };
-    // 她刚顺嘴玩过的梗，他跟着说：也是他在玩梗（只有自己人能玩），不用问后端
-    const herMeme = kind === 'chat' && !atOther && C.herMemes.find((m) => now() - m.at < 90000 && lastText.includes(m.t));
-    if (herMeme && d?.onChuan) {
-      const lr = recs[recs.length - 1];
-      bus().emit('story:memeGuess', { text: lr.text, id: 'her:' + herMeme.t, via: 'echo' });
-      for (const e of es) { e.done = true; why(e, 'meme ladder (echoed her meme)'); }
-      d.onChuan(lr.id, lr.text, true);
-      return;
-    }
-    const tmo = 7500;
+    const tmo = 15000;
     const body = mk();
     const activeWinTag = d?.eggWindow?.active
       ? 'egg_window'
@@ -681,7 +598,7 @@
     if (sk) { for (const e of es) scriptHeld(e, sk); return; }
     // 回复已由服务端审核，stage_outcome 只用于演出。
     const outcome = j?.stage_outcome;
-    const blocked = j?.safety || (j?.insult && j.insult_conf >= 0.8) || j?.harass === 'clear' || (j?.meme && j.meme_conf >= 0.75);
+    const blocked = j?.safety || (j?.insult && j.insult_conf >= 0.8) || j?.harass === 'clear' ;
     const decision = !blocked && outcome?.ok ? outcome.decision : '';
     if (decision === 'shell_rejection') WW.frights.tear();
     if (!blocked && outcome?.ok) {
@@ -701,37 +618,7 @@
     if (!j) for (const e of es) e.note = 'backend failed';
     else if (!j.ok) for (const e of es) e.note = 'backend ' + (j.why || 'not ok');
     if (j && j.safety) { ledgerDone(es, 'safety'); bus().emit('safety'); return; }
-    // 骂人、开黄腔、骚扰（同一次调用判的）：她写的回复不用，走导演骂人的那一套
-    if (j && j.insult && j.insult_conf >= 0.8) { for (const e of es) { e.done = true; why(e, 'insult ladder (model verdict)'); } onModelInsult(recs[recs.length - 1]); return; }
-    // 越界、撩她（同一次调用判的；这场第二次，或者露骨的）：走同一个冒犯阶梯。头一次轻的：她冷冷一句，见下面
-    if (j && j.harass === 'clear') { for (const e of es) { e.done = true; why(e, 'offence ladder (harass)'); } onModelInsult(recs[recs.length - 1]); return; }
-    // 网上一查是梗：跟本地梗百科对上一样，走导演的玩梗处理，模型写的回复不用
-    if (j && j.meme && j.meme_conf >= 0.75 && d?.onChuan) {
-      const lr = recs[recs.length - 1];
-      for (const e of es) { e.done = true; why(e, 'meme ladder (web verdict)'); }
-      bus().emit('story:memeGuess', { text: lr.text, id: 'web', via: 'web' });
-      d.onChuan(lr.id, lr.text, true, { span: j.meme_span || '', q: !!j.is_question, via: j.learned ? 'learned' : 'web' });
-      return;
-    }
-    // 拿不准（后端在深查，xiyan.js）：房间静下来、笔悬在纸上画圈；查出来是梗就走梗，不是就照常回（她这句晚几秒）
-    if (j && j.meme_pending && d?.memePending) {
-      const lr = recs[recs.length - 1];
-      const v = await d.memePending(j.meme_pending, lr).catch(() => null);
-      if (v && v.meme) {
-        for (const e of es) { e.done = true; why(e, 'meme ladder (deep search)'); }
-        bus().emit('story:memeGuess', { text: lr.text, id: 'web', via: 'deep' });
-        d.onChuan(lr.id, lr.text, true, { span: v.span || j.meme_span || '', q: !!(v.q || j.is_question), via: 'deep' });
-        return;
-      }
-      if (ep !== C.epoch || C.muted) return;
-    }
-    if (j && j.intent === 'injection') {
-      if (d?.onIntent && d.onIntent('injection', recs[recs.length - 1], null)) { ledgerDone(es, 'intent:injection'); return; }
-      await herType('？', { raw: true });
-      ledgerDone(es, 'injection');
-      if (!shunned()) later(1500, () => viewerSays('芝士焗饭', line('reactions.injection', '这人在念咒吗w')));
-      return;
-    }
+    if (!j?.ok || !j.beat || outcome?.silent) { ledgerDone(es,'silent'); return; }
     let b = j && j.ok ? j.beat : null;
     const read = b?.read || j?.read || null;
     const last = recs[recs.length - 1];
@@ -742,33 +629,12 @@
     let atSaid = false;
     if (atOther) { atSaid = await atAnswer(toViewer, j, t0, ep); if (atSaid) ledgerDone(es, 'regular@'); }
     if (ep !== C.epoch || C.muted) return;
-    // 特殊意图：导演按剧本打字（问 AI、骂人、问消失的人、说再见……），她的身体照样有反应。@别人的话不算问她
-    const intent = read?.intent;
-    // 问她是不是 AI / 鬼：模型按设定写了一句（S1「鬼会被17题硬控一晚上吗」，S3「嗯？」）就用它，不换成写死的那几句
-    const ownAi = !atOther && (intent === 'meta_ai' || intent === 'ai') && b && [].concat(b.reply || []).filter(Boolean).length > 0;
-    if (ownAi && d?.st?.said) d.st.said.ai = true;
-    if (intent && !ownAi && !atOther && d?.onIntent && d.onIntent(intent, last, b)) {
-      ledgerDone(es, 'intent:' + intent);
-      const waited = now() - t0; if (waited < 500) await sleep(500 - waited);
-      const u = uncannyKind(bodyOf);
-      if (u && u !== 'echo') runUncanny(u, [], ep);
-      else if (bodyOf || intent !== 'injection') reactNow(bodyOf || {}, read, last);
-      return;
-    }
-    if (!b) {
-      b = fallbackBeat(key, last);
-      if (bodyOf) Object.assign(b, { react: bodyOf.react, gesture: bodyOf.gesture || b.gesture, expression: bodyOf.expression || b.expression, uncanny: bodyOf.uncanny === 'echo' ? 'none' : bodyOf.uncanny });
-    }
     let lines = Array.isArray(b.reply) ? b.reply.filter(Boolean) : (b.reply ? [b.reply] : []);
-    const intentionalSilence = j?.presentedByStory || decision === 'tapping_uninterrupted_by_free_chat' || decision === 'betrayal_27_muted';
-    // 克制管不到玩家的话：他说了就有人接（blind3 #1）。只有被 @ 的常驻已经回过了，她才多半不插嘴
     if (atOther) { lines = []; b.viewers = []; b.uncanny = 'none'; }   // 不是跟她说的：她不回（用户 2026-12-09「我这里艾特的是别人」）
     if (atOther) { b.react = aboutHer && b.react === 'think' ? 'think' : 'none'; b.gesture = null; b.expression = null; }   // 说的是她：最多笔抵着下巴想一下，不抬头
     if (!direct) lines = lines.slice(0, 1);
     let unc = uncannyKind(b);
     const bodyOnly = !!unc && unc !== 'echo';                   // 第三段起：盯着你、笑太久、笔停住，本身就是回答
-    if (player && !atOther && !lines.length && !atSaid && !bodyOnly && !intentionalSilence) { lines = [plainReply(last?.text, direct)]; for (const e of es) e.note = e.note || 'model gave no line'; }
-    if (es.length && es.every((e) => e.fb)) lines = [];         // 兜底已经回过了
     if (j && j.meme_used && lines.length) roomMeme(j.meme_used, lines.join(' '));   // 只记她真打出来的那句里的梗
     if (unc === 'echo' && !lines.length) unc = null;           // 话被克制掉了，就没有可学的了
     // 看副屏到反应出现，中间正好盖住模型的延迟
@@ -806,11 +672,6 @@
     }
     // 观众顺着说一两句
     let delay = rand(1200, 3500);
-    // 他撩她（轻的那次）：常驻不笑、不起哄，偶尔一个人警觉地跟一句，两分钟最多一次
-    if (j && j.harass === 'mild' && !shunned() && now() - (C.waryAt || -1e9) > 120000 && Math.random() < 0.4) {
-      const who = ['小满', '芝士焗饭'].filter((u) => C.regulars.includes(u) && !C.silent.has(u));
-      if (who.length) { C.waryAt = now(); const u = pick(who); later(rand(2600, 4200), () => { if (!C.silent.has(u) && !C.muted) viewerSays(u, u === '小满' ? '…' : pick(['别这样', '...'])); }); }
-    }
     // 她那一拍顺带的观众台词，也要过同一道关（欢迎过了别再欢迎、限频、小满不报进度）；新人第一句时由导演安排欢迎，这里不加
     if (key !== 'first' && !shunned()) for (const v of (b.viewers || [])) { if (!C.silent.has(v.name)) { later(delay, () => { if (modelOk(v)) viewerSays(v.name, v.text); }); delay += rand(2000, 6000); } }
     if (b.options && b.options.length) ui()?.chat?.setOptions?.(b.options);
@@ -833,11 +694,10 @@
       try { ui()?.chat?.push?.({ user: to, text: '在吗', kind: 'viewer', avatar: to === '在吗' ? 'zaima' : 'emptydoor', time: new Date() }); } catch (e) { /* ignore */ }
     });
   }
-  const AT_FALLBACK = { 小满: ['？', '在做题', '嗯？'], 芝士焗饭: ['?', '叫我干嘛w', '咋了'], 夜航: ['嗯'] };
   async function atAnswer(to, j, t0, ep) {
     const waited = now() - t0;
     if (waited < 1600) await sleep(1600 - waited);
-    if (ep !== C.epoch || C.muted || to === '27') return false;
+    if (ep !== C.epoch || C.muted) return false;
     if (shunned() && C.regulars.includes(to)) return false;   // 他@谁都没人回
     const me = WW.director?.st?.name || '';
     const pre = me ? '@' + me + ' ' : '';
@@ -845,12 +705,10 @@
       if (C.silent.has(to)) return false;                     // 已经不说话的人，@了也不回
       let said = j?.at && j.at.name === to && j.at.text ? viewerSays(to, pre + j.at.text, { now: true }) : null;
       if (said != null) roomMeme(j.at.meme_used, j.at.text);
-      for (const alt of (AT_FALLBACK[to] || ['？']).slice().sort(() => Math.random() - 0.5)) { if (said != null) break; said = viewerSays(to, pre + alt, { now: true }); }
-      if (said == null) said = show(to, pre + '？', { now: true });   // 去重把写好的都挡了：一个问号总能发
       await sleep(rand(1500, 3000));
       return said != null;
     }
-    if (Math.random() < 0.4) { await sleep(rand(800, 2500)); if (ep === C.epoch) return show(to, pick(['？', '啊', '谁']), { now: true }) != null; }
+    
     return false;
   }
 
@@ -1078,17 +936,6 @@
     return v || def;
   }
   function herLine(key, def) { const v = C.data.her[key]; return Array.isArray(v) ? pick(v) || def : v || def; }
-
-  function fallbackBeat(key, rec) {
-    const t = rec?.text || '';
-    let reply = '';
-    if (key === 'first') reply = herLine('greet', '诶，你好呀');
-    else if (key === 'goodbye') reply = herLine((WW.lightNow?.() || 'night') === 'day' ? 'bye' : 'bye_night', '明天见');
-    else if (localReply(t)) reply = localReply(t);
-    else if (/写什么|在干嘛|做什么|学什么|写啥|干啥/.test(t)) reply = herLine('writing', '数学第3套17题');
-    else reply = genericReply(key === 'must' || ASK_RX.test(t));   // 玩家的话不落空（blind3 #1）
-    return { reply: reply ? [fill(reply)] : [], gesture: null, gaze: key === 'first' ? 'camera_glance' : 'monitor', expression: key === 'first' && Math.random() < 0.5 ? { name: 'soft_smile', weight: 0.2 } : null, viewers: [] };   // 别老笑（用户：「它现在老是傻笑」）
-  }
 
   // ---------- 常驻观众 ----------
   function aliveList() { return C.regulars.filter((n) => !C.silent.has(n)); }
@@ -1493,7 +1340,7 @@
   { let n = 0; const re = () => { try { trackScene(); trackLadder(); trackChuan(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
     show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, startChatter, stopChatter,
-    recentForApi, aliveList, shunned, later, fallbackBeat, lastOpeners, initialHistory, historyProvider, line, herLine, fill, canSpeak,
+    recentForApi, aliveList, shunned, later, lastOpeners, initialHistory, historyProvider, line, herLine, fill, canSpeak,
     crowdLines, crowdNext, crowdTake, crowdSeen, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
     clearTimers() { for (const t of timers) vClear(t); timers.clear(); },
     bumpEpoch() { C.epoch++; C.queue.length = 0; },

@@ -333,14 +333,14 @@
   }
 
   // ---------- Explicit Refusal -> "破纸弹手" Kickout Scare + Door Pounding + Reconnect / Dead-End Prompt ----------
-  async function kickScare() {
+  async function kickScare(ctx) {
     X.phase = 'kickout';
     const S = stage(), A = audio(), U = ui();
     A?.music?.stop?.();
     S?.expression?.('neutral', 0, 40);
     S?.gaze?.('camera', { hold: 15000, blink: false });
-    // 先平静地说一句诅咒（每局随机一句）
-    await say(pick(['TM30', 'TM31', 'TM32', 'TM33']));
+    const line=ctx.s.lines?.find(x=>x.channel==='tablemate');
+    if(line) await sayLive(line.text,ctx.valid);
     // "破纸弹手" breach + heavy door pounding!
     try { S?.breach?.('fingers', { ms: 1600 }); } catch (e) { /* ignore */ }
     try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { /* ignore */ }
@@ -410,7 +410,7 @@
       S?.play?.(retrieveClip, { now: true, force: true, clearIbHold: true }) || sleep(4000),
       sleep(4500),
     ]);
-    herSay(hadSignalOrExit ? '乖' : '这支笔本来就不该离开桌子');
+    for(const line of WW.story.current.lines) herSay(line.text);
     await sleep(900);
 
   }
@@ -654,7 +654,6 @@
     st.refused = false;
     st.ending = 'A';
     doc.title = '一直都在';
-    herSay('太好啦 以后我们就一直都在一起啦');
     const ledger = await resolveLedgerSnapshot(D);
     await sleep(1400);
     end(D, { ending: 'A', docTitle: '一直都在', statusText: '《一直都在》', ledger });
@@ -836,9 +835,9 @@
       console.info('同桌语音',e.url?.includes('blob:')?'现场合成':'预录',Math.round(performance.now()-started),'ms');
       first=true;
     });
-    const prompt=live?_st(()=>{if(answering===turn&&!first&&WW.story.current?.ticket===view.ticket)say(pick(['TM40','TM41','TM42']));},1250):null;
     try{
       const res=await WW.api.v6Step({channel:'public',text},{deferStory:true});
+      if(live && res.decision==='accept' && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn);
       await WW.story.update(res);
       if(live && answering===turn && res.stage.node===view.node && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn && WW.story.current.ticket===view.ticket);
       if(!live && res.reply.length) herSay(res.reply[0]);
@@ -848,7 +847,7 @@
         WW.crossPen.setSignalSent(true);
       }
     } finally {
-      _ct(prompt);if(answering===turn)answering=false;
+      if(answering===turn)answering=false;
       off();
     }
   };
@@ -879,7 +878,7 @@
         const controller=new AbortController();
         cleanup(()=>controller.abort());
         try {
-          for(const id of s.node==='allow'?['TM06','TM07']:['TM08','TM09'])await say(id);
+          for(const line of s.lines)await sayLive(line.text,valid);
           // 贴玻璃的动画长 21.5 秒。动作中断只结束这段演出，不重放摄像头对白。
           const stop=_st(()=>controller.abort(),26000);
           try { await WW.pressure.press(controller.signal); }
@@ -900,19 +899,24 @@
         U.chat.setInput({enabled:true,placeholder:s.gray});
         U.chat.setGhost([s.gray],'tablemate');
         // 进入同桌后已经可以回答。配音加载失败不应中止本拍或要求重连。
-        try { await say(['TM20','TM21','TM24'][tier]); }
+        try {
+          if(s.live_reaction) {
+            const line=s.lines.find(x=>x.channel==='tablemate');
+            if(line) await sayLive(line.text,valid);
+          } else await say(['TM20','TM21','TM24'][tier]);
+        }
         catch (error) {
           console.warn('同桌提问配音未能播放',error.name);
-          if(valid()) U.live.caption(s.lines.find(line=>line.speaker==='寞寞').text,5000);
+          if(valid() && s.lines.length) U.live.caption(s.lines[0].text,5000);
         }
         if(valid())flushAnswers();
         return;
       }
       case 'automatic':
         U.chat.setInput({enabled:false,value:'好'});
-        await Promise.all([say('TM26'),S.play(s.motion.name,{now:true,force:true,tier:s.motion.tier})]);
+        await Promise.all([s.live_reaction ? (s.lines.length && sayLive(s.lines[0].text,valid)) : say('TM26'),S.play(s.motion.name,{now:true,force:true,tier:s.motion.tier})]);
         return;
-      case 'kick':return kickScare();
+      case 'kick':return kickScare(ctx);
       case 'reconnect':case 'half_grace':return reconnect(ctx);
       case 'recognized':return say('TM34',{close:true});
       case 'spill':return spillPen(D);

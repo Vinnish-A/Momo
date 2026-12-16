@@ -387,6 +387,11 @@
   async function scriptLines(ctx) {
     for (const line of ctx.s.lines || []) {
       if (!ctx.valid()) return;
+      if (ctx.s.node==='negotiate') {
+        const key='guide:'+line.speaker;
+        if(st.said[key]) continue;
+        st.said[key]=true;
+      }
       if (line.channel.startsWith('dm:')) {
         const img=ctx.s.node==='compare' && line.text==='我这边是这样的' ? './img/thumbs/desync_27_sip.jpg' : undefined;
         ui().dm.show(line.speaker,line.text,{ms:11000,reply:true,img});
@@ -574,7 +579,7 @@
           await reclaimPen();
         } else {
           await move('upright_holder_pick_one_by_one');
-          await C.herType('接住啦，谢谢你呀',{raw:true,force:true});
+          await scriptLines(ctx);
         }
         st.penCaughtAct1=node==='catch_pen';
         st.beat5_completed=true;D._penDropRunning=false;
@@ -621,7 +626,7 @@
         D.herAway=true; S.hideHer(true,{ms:0});audio().pen(true);
         cleanup(WW.horror.chair());
         on('modal:close',({kind})=>{if(['vod','qbox','dm'].includes(kind))choose('close_popup');});
-        // 空椅期间由玩家自行开窗，关窗仍交给原来的 close_popup。
+        await scriptLines(ctx);
         return;
       case 'back':
         await WW.pressure.rise();
