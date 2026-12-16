@@ -135,27 +135,43 @@
   }
 
   // ---------------------------------------------------------------- 节奏
+  // 宽限期只保留原有的暗角和噪点。用服务端剩余时间定位，刷新不会重开一轮。
+  let deadline=0, level=-1, rise;
+  decay.fourth=seconds=>{
+    deadline=now()+seconds*1000;
+    clearTimeout(rise);
+    function step(){
+      const left=(deadline-now())/1000;
+      const thresholds=[180,120,60,30];
+      const n=thresholds.filter(t=>left<=t).length;
+      if(n!==level){
+        level=n;
+        de.dataset.stall=String(n);
+        _.emit('story:pace',{name:'崩坏 '+n});
+        if(n===4) showLurk();
+        else if(S.lurking)poke();
+        schedule();
+      }
+      if(n<thresholds.length)rise=setTimeout(step,Math.ceil((left-thresholds[n])*1000)+10);
+    }
+    step();
+  };
   function nextDelay() {
     if (isC()) return 0;
     if (S.ended) return R(18, 36) * 1000;
-    // 第四段：一小串（2–3 下，隔 1–3 秒），然后很长一段什么都没有（40–70 秒），不是每十几秒一下
-    if (S.stage >= 4) {
-      if (S.burst > 0) { S.burst--; return R(1, 3) * 1000; }
-      S.burst = Math.random() < 0.5 ? 1 : 2;
-      return R(40, 70) * 1000;
-    }
+    if (S.stage === 4) return [36000,29000,21000,14000,9000][level];
     if (S.stage === 3) return R(32, 58) * 1000;
     return 0;
   }
   function fire() {
     const roll = Math.random();
     if (S.ended) { if (roll < 0.6) corrupt(); else if (roll < 0.8) tear(); else flicker(1); return; }
-    if (S.stage >= 4) {
-      if (roll < 0.42) { if (!corrupt()) tear(); }
-      else if (roll < 0.6) flicker(Math.random() < 0.4 ? 2 : 1);
-      else if (roll < 0.75) shake(Math.random() < 0.3);
-      else if (roll < 0.9) tear();
-      else { flicker(1); setTimeout(() => shake(false), 90); corrupt(); }
+    if (S.stage === 4) {
+      if(!level)return;
+      if(level===1)corrupt();
+      if(level===2)tear();
+      if(level===3){corrupt();shake(false);}
+      if(level===4){tear();flicker(2);}
       return;
     }
     if (roll < 0.5) { if (!corrupt()) flicker(1); }
@@ -174,6 +190,7 @@
   // 真眼睛（取名被拒时那只），铺满屏，6% 左右，六秒慢慢浮出来；一动就没。
   function lurkOk() {
     if (!(S.stage >= 3 || S.ended) || !canFx()) return false;
+    if (S.stage === 4 && level < 4) return false;
     if (S.stage === 3 && !S.ended && now() - S.lurkAt < 180000) return false;
     return true;
   }
@@ -241,6 +258,7 @@
   _.on('story:stage', (e) => setStage(e && e.stage));
   _.on('story:climax', (e) => {
     if (e && e.phase === 'after') return;
+    clearTimeout(rise);delete de.dataset.stall;
     S.climax = true;
     de.classList.add('story-climax');
     // 高潮一定要看得见：播放器不在屏幕上就滚回去（手机上播放器本来就吸在顶上）

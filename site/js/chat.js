@@ -949,6 +949,7 @@
   const TO_PLAYER = /新人|新来的|新面孔|欢迎/;
   function viewerSays(user, text, extra) {
     if (!text || C.silent.has(user)) return null;
+    if(!extra?.shunOk && C.regulars.includes(user) && ['pardon','downstairs','borrowed','taken','focus','empty','back'].includes(WW.story?.current?.node))return null;
     if (shunned() && C.regulars.includes(user) && !extra?.shunOk && !extra?.kind) {
       const nm = WW.director?.st?.name || '';
       if ((nm && String(text).includes(nm)) || TO_PLAYER.test(text)) return null;      // 写好的台词里带着他：不发
@@ -964,7 +965,7 @@
   }
 
   // ---------- 全场去重：说过的话这场不再出现，差不多的也算 ----------
-  // 归一：去掉 @谁、标点、w、空格；两三个字以内的口头禅（嗯、草、+1、在吗、。）不算
+  // 短口头禅也只用一次。剧情照念和主动回复不依赖闲聊池。
   const SAID = { regs: [], regsRaw: [], crowd: [], crowdRaw: [] };
   function normLine(t) { return String(t || '').replace(/@\S+\s?/g, '').replace(/[\s，,。.!！?？~～…、:：;；"“”'‘’()（）\-—]+/g, '').replace(/w+$/i, '').toLowerCase(); }
   function bigrams(t) { const a = [...t], o = new Set(); for (let i = 0; i < a.length - 1; i++) o.add(a[i] + a[i + 1]); return o; }
@@ -989,11 +990,13 @@
     return n / (A.size + B.size - n) >= 0.5;
   }
   // 也别学她刚说的（「大专也挺好啊」→「大专也挺好啊，学点实在的」）
+  const shortKey=t=>normLine(t).replace(/^嗯+$/,'嗯') || String(t).trim().replace(/？/g,'?');
   function regSeen(t) {
-    const k = normLine(t); if ([...k].length <= 2) return false;
+    const k = shortKey(t);
+    if(C.recent.some(r=>C.regulars.includes(r.user)&&typeof r.text==='string'&&shortKey(r.text)===k))return true;
     return SAID.regs.some((x) => nearDup(x, k)) || C.recent.some((r) => r.her && now() - r.at < 120000 && nearDup(normLine(r.text), k));
   }
-  function regMark(t) { const k = normLine(t); if ([...k].length > 2) { SAID.regs.push(k); SAID.regsRaw.push(String(t)); } }
+  function regMark(t) { const k = shortKey(t); if (k) { SAID.regs.push(k); SAID.regsRaw.push(String(t)); } }
   function regUnmark(t) { const k = normLine(t), i = SAID.regs.lastIndexOf(k); if (i >= 0) { SAID.regs.splice(i, 1); SAID.regsRaw.splice(i, 1); } }
   // 屏幕上最近 60 条（弹幕区 + 人群）：AI 写的人群弹幕跟其中任何一条字对字重合过半就不要
   const SHOWN = [];
@@ -1084,17 +1087,31 @@
 
   // 闲聊：每 18–30 秒一批，先问模型，失败就从池子里拿
   let chatterTimer = null;
+  const quietNodes=new Set(['pardon','downstairs','borrowed','tapping','taken','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
+  const quietRoom=()=>quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
+  const lateLines=[
+    [['小满','眼睛好酸'],['芝士焗饭','手机快没电了']],
+    [['芝士焗饭','楼下好吵'],['小满','刚什么声音']],
+    [['夜航','嗯'],['27','。']]
+  ];
   function startChatter() {
     stopChatter(); trackGames(); trackChuan();
     const loop = async () => {
       chatterTimer = setTimeout(loop, rand(18000, 30000));
-      if (!C.chatterOn || document.hidden || peakQuiet()) return;
+      if (!C.chatterOn || document.hidden || peakQuiet() || quietRoom()) return;
+      if(WW.story?.current?.act==='IV'){
+        const level=Number(document.documentElement.dataset.stall);
+        if(level>=3)return;
+        const line=lateLines[level].find(([who,text])=>!C.silent.has(who)&&rateOk(who)&&!regSeen(text));
+        if(line)viewerSays(...line);
+        return;
+      }
       if (now() < tl.until) return;                      // 剧本里的话还没说完
       const alive = aliveList(); if (!alive.length) return;
       arcs();
       if (alive.includes('小满') && ARC.xm >= 2 && now() - ARC.xmPoolAt > ARC.xmGap) {
         const pool = C.data.chatter.pools?.['小满'] || [];
-        if (ARC.xmPool < pool.length) { const line = pool[ARC.xmPool++]; later(rand(1000, 6000), () => viewerSays('小满', line)); }
+        if (ARC.xmPool < pool.length) { const line = pool[ARC.xmPool++]; later(rand(1000, 6000), () => {if(!quietRoom())viewerSays('小满', line);}); }
         ARC.xmPoolAt = now(); ARC.xmGap = rand(55000, 85000);
       }
       const state = Object.assign({}, WW.director?.liveState?.() || {}, shunned() ? { shunned: true } : {});
@@ -1102,7 +1119,7 @@
       const j = WW.story?.current?.node === 'rooster' ? null : await WW.api.turn('npc', 'npc', { recent: recentForApi(), alive, name: WW.director?.st?.name || '', state, seen: SAID.regsRaw.slice(-24) }, 12000);
       if (j && j.ok && j.lines?.length) {
         let t = rand(500, 3000);
-        j.lines.forEach((l, i) => { later(t, () => { if (!C.chatterOn) return; if (modelOk(l) && viewerSays(l.name, l.text)) roomMeme(l.meme_used, l.text); }); t += (j.gaps?.[i] || 8) * 1000; });
+        j.lines.forEach((l, i) => { later(t, () => { if (!C.chatterOn || quietRoom()) return; if (modelOk(l) && viewerSays(l.name, l.text)) roomMeme(l.meme_used, l.text); }); t += (j.gaps?.[i] || 8) * 1000; });
       } else {
         const who = pick(alive); const pool = C.data.chatter.pools?.[who];
         if (pool && who !== '小满' && rateOk(who)) viewerSays(who, pick(pool));

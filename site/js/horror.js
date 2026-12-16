@@ -201,12 +201,19 @@
       await wait(2300);
     }
     for (const line of lines) {
+      if (node==='pardon' && line.channel==='dm:27') {
+        ui.dm.show(line.speaker,line.text,{reply:true});
+        await wait(4200);
+        continue;
+      }
       if (line.channel !== 'public') continue;
+      if (node==='pardon' && line.speaker==='27') await wait(4800);
       const who = line.speaker === '死号借用' ? (node === 'pardon' ? '小林' : '芝士焗饭') : line.speaker;
       WW.chat.show(who, line.text, { now: true, raw2: true });
       if (node === 'taken') WW.chat.silent.add(who);
-      await wait(1700);
+      await wait(node==='borrowed'?2000:1700);
     }
+    if(node==='pardon')await wait(10000);
   }
   WW.horror = { darkPage, chair, returned, pound, pen, pending, perform, taken };
 })(window);

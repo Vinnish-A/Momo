@@ -1077,6 +1077,13 @@ html[data-decay="3"] { filter: saturate(.9); }
 html[data-decay="4"] #dz .dz-noise { opacity: .085; animation-play-state: running; }
 html[data-decay="4"] #dz .dz-vig { opacity: .7; }
 html[data-decay="4"] { filter: saturate(.74) contrast(1.03); }
+html[data-stall="0"] { filter: saturate(.86); }
+html[data-stall="0"] #dz .dz-vig { opacity: .42; }
+html[data-stall="2"] { filter: saturate(.63) contrast(1.06); }
+html[data-stall="3"] { filter: saturate(.48) contrast(1.1); }
+html[data-stall="4"] { filter: saturate(.3) contrast(1.14); }
+html:is([data-stall="3"],[data-stall="4"]) #dz .dz-vig { opacity: 1; }
+html[data-stall="4"] #dz .dz-noise { opacity: .16; }
 html[data-decay="after"] #dz .dz-noise { opacity: .07; animation-play-state: running; }
 html[data-decay="after"] #dz .dz-vig { opacity: .6; }
 html[data-decay="after"] { filter: saturate(.68) contrast(1.02); }

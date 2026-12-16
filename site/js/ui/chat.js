@@ -364,7 +364,7 @@
   // 临时暗号只占灰字层。用后端仍允许提前喊出的约定，发送照走公屏。
   let offered='', fade, quiet=0;
   function signalWords(){
-    const s=WW.story.current;
+    const s=WW.story?.current;
     if(s?.act!=='IV'||s.active||s.away)return [];
     const agreed=WW.director.st.agreedSignalWords||{};
     const words=s.bound.filter(name=>s.choices.includes('early_'+name)).map(name=>agreed[name]).filter(Boolean);

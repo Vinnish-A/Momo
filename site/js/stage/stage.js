@@ -912,10 +912,12 @@ export async function createStage(host, opts = {}) {
     if (el < minDt - 1.5) return false;
     loop.last = now;
     if (now < loop.frozenUntil) { glitch.skipped += el / 1000; return false; } // hiccup: the picture holds
-    let dt = Math.min(el / 1000, 1 / 15);
+    let dt = Math.min(el / 1000, directed() || orch.run ? .4 : 1 / 15);
     if (glitch.skipped > 0) { dt = Math.min(0.6, glitch.skipped + dt); glitch.skipped = 0; } // ...then jumps ahead
     if (loop.jumped) { loop.jumped = false; dt = 1 / 60; }
-    step(dt * loop.speed);
+    // 低帧率时补齐演出经过的时间。每次物理步进仍不超过原来的 1/15 秒。
+    const steps = Math.ceil(dt * 15);
+    for (let i=0; i<steps; i++) step(dt * loop.speed / steps);
     render();
     if (glitch.list.length || gfx.style.display !== 'none' || root.style.transform) drawGlitches(now);
     if (ib.boOn) ibBoRender(); else if (bo.on) boRender(dt * loop.speed);

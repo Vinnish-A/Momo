@@ -382,6 +382,10 @@
     await g.intro({ title: '专注力测试', rules: `从 <b>起点</b> 出发，沿着路线走到<b>寞寞</b>那儿。<br>碰到边就要重来，一共三关，限时${o.seconds || 90}秒。`, go: '开始', sub: '手机上用手指按住拖' });
     // 限时（游戏时间，切走不算）：o.seconds，默认 90 秒；最后 15 秒在标题栏倒数
     tEnd = g.now() + (o.seconds || 90) * 1000;
+    if(o.storyFocus) {
+      WW.bus.emit('story:pace',{name:'专注倒计时'});
+      g.later(45000,()=>{if(!done)WW.action.perform('leave_frame');});
+    }
     let timedOut = false;
     let lastTick;
     const timeUp = new Promise((r) => g.every(250, () => {

@@ -33,7 +33,7 @@ export function startPhoneBreak(S, o = {}) {
     if (document.hidden) return 'hidden';
     if (W.safeMode && stageNo() >= 3) return 'safe';
     if (hook && d.sideBeatOk && !d.sideBeatOk()) return 'director';
-    if (d.beatOn) return 'beat';
+    if (d.beatOn || W.story?.current?.node!=='archive' || W.action.busy()) return 'beat';
     if (d.calm || d.peakOn || d.peakQuiet?.() || d.rungOn?.()) return 'quiet';
     if (d.herStaring || d.herAway || d.returnedOn || d.hold) return 'stare';
     if (d.gameOn || W.games?.running || W.climax?.running) return 'game';
@@ -44,7 +44,7 @@ export function startPhoneBreak(S, o = {}) {
     const n = stageNo(), d = D();
     if (st0.seen < 180) return 'early';
     if (n >= 4) return 'stage';
-    if (n === 1 && !d?.st?.said?.chicken) return 'chicken-first';
+    if (W.story?.current?.remaining < 80) return 'near-end';
     if (st0.seen - st0.dirPhoneAt < 360) return 'near-director-phone';
     return busy() || (stageBusy() ? 'stage-busy' : '');
   };

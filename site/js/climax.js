@@ -113,7 +113,11 @@
   let v2P = null;
   const v2 = () => (v2P = v2P || fetch(V2 + 'manifest.json', {signal: AbortSignal.timeout(6000)}).then((r) => r.json()).then((m) => new Map(m.lines.map((x) => [x.id, x]))));
   async function sayUrl(url, text, duration, opts={}) {
-    ui().live.caption(text,duration);
+    // 预录台词先解码再打字幕。现场合成已经显示过文字，声音到达时不从头再打一遍。
+    if(!opts.captionShown){
+      await audio().prepareVoice(url);
+      ui().live.caption(text,duration);
+    }
     // A muted or unavailable voice can finish immediately. Keep the subtitle readable.
     await Promise.all([playClip(url,duration+2500,opts), sleep(duration * 0.95)]);
     ui().live.caption(null);
@@ -128,7 +132,7 @@
     ui().live.caption(text,16000);
     const url=await WW.api.tts(text,'','soft').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
     if(!valid()) return;
-    if(url) await sayUrl(url,text,estMs(text));
+    if(url) await sayUrl(url,text,estMs(text),{captionShown:true});
     else await sleep(estMs(text));
     ui().live.caption(null);
   }
@@ -260,7 +264,7 @@
     await say('TM03');
 
     // Push second steaming cup of cocoa toward right-front deskmate corner
-    await Promise.race([S?.play?.('push_cup2', { now: true, force: true }) || sleep(5200), sleep(5600)]);
+    await S.play('push_cup2', {now:true,force:true});
     S?.gaze?.('camera', { hold: 60000, blink: false });
     await say('TM04');
     await sleep(700);

@@ -60,9 +60,20 @@
     sync(current);
     if(current.departures?.length) WW.climax.depart(current.departures).catch(error);
   }
-  let finishFourth;
+  let finishFourth, nextCheck;
+  function recordActivity(op) {
+    if(current?.act!=='IV' || current.away)return;
+    queue(async()=>{
+      if(current.act==='IV')update({stage:await api.story('/'+op)});
+    });
+  }
+  WW.bus.on('vod:open',()=>recordActivity('replay_open'));
+  WW.bus.on('games:start',({opts})=>{if(opts.darkroom)recordActivity('game_start');});
   const delivered = new Set();
   function sync(s) {
+    clearTimeout(nextCheck);
+    if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
+    if(['archive','negotiate'].includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.ceil(s.remaining*1000)+80);
     if(s.node==='negotiate' && !s.away && !s.active && s.choices.includes('done')){
       finishFourth ||= control('进入第五幕',()=>queue(async()=>{
         const next=await api.story('/choose/done',{ticket:current.ticket});
@@ -165,7 +176,7 @@
       input.addEventListener('input',e=>{if(!e.isComposing)arm();},{signal});
       cleanup(()=>clearTimeout(timer));
       arm();
-    } else if (seconds != null) {
+    } else if (seconds != null && !['archive','negotiate'].includes(s.node)) {
       later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), () => canMiss ? choose('miss') : send('/timeout'));
     }
     Promise.resolve().then(async()=>{

@@ -158,9 +158,6 @@
     bus().on('atmos:creep', (e) => creepMark(e)); bus().on('atmos:step', (e) => creepMark(e));
     bus().on('atmos:figure', (e) => { creepMark(Object.assign({ ms: 12000 }, e || {})); if (e?.where === 'window') juziHint(); });
     bus().on('stage:corrupt', (e) => { if (e?.kind === 'creep') creepMark({ k: e.k, quiet: true }); });
-    bus().on('games:start', ({kind,opts}) => {
-      if (kind==='focus' && opts?.storyFocus && !WW.action.busy()) WW.action.perform('leave_frame');
-    });
     bus().on('modal:open', ({kind}) => {
       if (D.herAway && (kind==='dm' || kind==='vod') && !WW.action.busy()) WW.action.perform('empty_chair_peek');
     });
@@ -529,6 +526,7 @@
         await sleep(10000); await freezeBeat();
         return;
       case 'rooster':
+        if(s.not_before>75)later(50000,()=>WW.action.perform('page_turn'));
         await sleep((s.not_before||0)*1000+100);
         while(valid()&&!watching())await sleep(500);
         if(valid()){await chickenBeat();bumpViewers(3);}
@@ -590,13 +588,35 @@
       case 'visitor_return': await returnedBeat();await firstCroak();break;
       case 'compare': await lightningChair();break;
       case 'screenshot': U.dm.openThread('27');break;
-      case 'archive':
+      case 'archive': {
+        // 只调度自习动作。翻回放、回答玩家或出现插演时让开。
+        const moves=['click_pen','rub_eyes','write_think','page_turn','think_pen_chin','check_cup','pen_twirl','look_window','write_fast','tap_pen','sip','stretch'];
+        moves.forEach((id,i)=>{
+          const delay=45+i*68;
+          if(delay+14<s.remaining)later(delay*1000,()=>{
+            if(watching()&&!D.sideBeatOn&&!WW.action.busy()&&!C.busy) return WW.action.perform(id);
+          });
+        });
         on('vod:pause',({id})=>{if(id==='d0868' && s.choices.includes('pause'))choose('pause');});
         button('先不查了','continue');break;
+      }
       case 'shadow': await S.play('look_past',{now:true});await sleep(2000);break;
       case 'shadow_reply': U.dm.openThread('27'); break;
-      case 'anonymous': await hairStrand(); await lookPastBeat();break;
-      case 'downstairs': await scriptLines(ctx);await sleep(41000);return;
+      case 'anonymous': {
+        await hairStrand();
+        await lookPastBeat();
+        if(!valid())return;
+        const [q,a]=s.post;
+        if(!st.qbox.history.some(item=>item.q===q)){
+          st.qbox.history.push({q,a,at:Date.now()});
+          U.qbox.refreshHistory();
+          U.qbox.setUnread(true);
+          save();
+        }
+        await sleep(7000);
+        break;
+      }
+      case 'downstairs': await scriptLines(ctx);await sleep(50000);return;
       case 'tapping':
         actionWindow(ctx,ACT3_WIN);
         S.setTapTier(1);
@@ -1280,7 +1300,7 @@
     await p;
     A?.cut?.('restore');
     const LP = D.data.beats?.lookpast;                     // 看的那 9 秒没人说话；之后只有 27 一个句号
-    chat().later(2600, () => sayLines(LP && LP.length ? LP : [{ user: '27', text: '。' }], [2000, 2800]));
+    if(WW.story.current.node!=='anonymous')chat().later(2600, () => sayLines(LP && LP.length ? LP : [{ user: '27', text: '。' }], [2000, 2800]));
   }
   // 诡异的平静（R4，用户 2026-12-09）：专注力跳脸之后，全剧最长的一段，约两分半。正常得过头：
   // 她格外乖、格外甜，写题、喝可可、伸懒腰、跟你说话；聊天热闹（外卖、卷子）；音乐换成最干净好听的那首；所有小异常都停。
@@ -2004,9 +2024,9 @@
     if (D._regCocoa) return; D._regCocoa = true;
     const tick = () => {
       const G = D.goal;
-      if (!G || G.phase !== 'wish' || st.stage >= 4 || st.s5) { D._regCocoa = false; return; }
+      if (!G || G.phase !== 'wish' || st.stage >= 3 || st.s5) { D._regCocoa = false; return; }
       setTimeout(tick, rand(170000, 320000));
-      if (document.hidden || D.kicking || D.peakQuiet() || D.returnedOn || D.gameOn || D.calm || D.callMuted || D.herAway) return;
+      if (document.hidden || D.kicking || D.peakQuiet() || D.returnedOn || D.gameOn || D.calm || D.callMuted || D.herAway || WW.story.current?.active) return;
       const C = chat(), u = ['芝士焗饭', '小满', '夜航'].filter((x) => !C.silent.has(x));
       if (!u.length) return;
       const who = pick(u);
@@ -2131,7 +2151,7 @@
   // 第三段起她的动作开始一顿一顿（定格，每秒六七帧，偶尔一帧姿势不对；舞台同一帧配声音）。
   // 第一次她抬头看着你，麦里漏出一声喉音，小满随口一句「什么声音」，没人接
   function stopMotionLoop() {
-    if (D.smOn || st.said.sm1) return; D.smOn = true;
+    if (st.stage===3 || D.smOn || st.said.sm1) return; D.smOn = true;
     // 「它只在你不看的时候动」：看着的时候她不再一顿一顿。只留第一次：麦里漏出一声喉音，小满随口一句，没人接
     const go = () => {
       if (st.stage < 3 || st.stage >= 5 || WW.climax?.running || st.said.sm1) { D.smOn = false; return; }
@@ -2628,10 +2648,11 @@
     try { if (S?.lookDoor) lp = S.lookDoor(3000); else S?.lookPast?.('l', 3000); } catch (e) { lp = null; }
     C.later(rand(2200, 2800), () => mustSay('小满', L.xm || '完了'));
     C.later(rand(5200, 6200), () => mustSay('夜航', L.yh || '…'));
+    const kickedAt=now();
     if (lp) await Promise.race([lp, new Promise((r) => root.setTimeout(r, 5000))]);   // Stage 自己转回去接着写
     else { await sleep(3200); try { S?.gaze?.(null); S?.headTo?.('desk', { ms: 700 }); S?.typing?.(true); } catch (e) { /* ignore */ } }
     D.herStaring = false;
-    await sleep(6000);
+    await sleep(Math.max(0,58000-(now()-kickedAt)));
   }
   async function returnedBeat() {
     if (!st.said.precedent || st.said.returned || st.ended) return;
@@ -2645,7 +2666,7 @@
     let t = rand(5000, 7500);
     const n = 3 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) { root.setTimeout(() => { if (!WW.climax?.running && !st.ended) npcSays(name, L.zaima || '在吗', { avatar: 'emptydoor' }); }, t); t += rand(8500, 12500); }
-    await sleep(40000);
+    await sleep(Math.max(40000,t));
     for (const r of added) if (!st.said[r + ':last']) C.silent.delete(r);
     D.returnedOn = false;
   }
