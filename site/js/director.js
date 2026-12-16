@@ -409,7 +409,11 @@
     }
     if(name==='walkout'||name==='realize'){
       if(s.interruption) ui().dm.show('27',s.interruption.text,{reply:true});
-      if(name==='walkout') ui().dm.setStatus('27','offline');
+      if(name==='walkout') {
+        chat().silent.add('27');
+        ui().viewers.setState('27','grey');
+        ui().dm.setStatus('27','offline');
+      }
       await sleep(2300);
       return;
     }
@@ -2045,7 +2049,7 @@
     const prev = V.onOpen;
     V.onOpen = (v) => {
       if (v && v.id === 'ch1031') { ui().toast?.(D.data.beats?.chapter?.click || '视频处理中，请稍后再看'); return; }
-      if (v && v.id === 'today') { todayOpenFail(v); return; }
+      if (v?.id === 'today') v = V.get('d' + v.day);
       if (typeof prev === 'function') prev(v); else ui().vodPlayer?.open?.(v);
     };
   }
@@ -3253,15 +3257,6 @@
     if (st.stage < 2 || st.ended || ui().vods?.get?.('today')) return;
     if (!todayVod() && n < 40) setTimeout(() => todayVodLater(n + 1), rand(20000, 40000));
   }
-  async function todayOpenFail(v) {
-    const T = D.data.beats?.today_vod || {};
-    const P = ui().vodPlayer;
-    if (P?.fail) { try { P.fail(v, { text: T.fail || '视频加载失败' }); return; } catch (e) { /* 退回去 */ } }
-    ui().toast?.(T.loading || '正在加载…');
-    await sleep(1800);
-    ui().toast?.(T.fail || '视频加载失败，请稍后重试');
-  }
-
   async function fakeBuffer() {
     const S = stage(), A = audio();
     const frame = await S.bufferFreeze({ gaze: null });
@@ -3632,8 +3627,13 @@
       D.lastActivity = now(); D.inputValue = ''; D.sentAt = now();
       D.draftDel = false; D.draftBack = false; D.lastInput = '';
       if (st.ended) return;
-      // 追踪丢失那一分钟里你发的话：照样出现在弹幕里（没有人回）
-      if (WW.climax?.running) { if (st.name) { chat().show(st.name, text, { self: true, kind: 'self', avatar: st.avatar }); st.msgs.push({ text, at: now() }); save(); WW.climax.send(text); } return; }
+      if (WW.climax?.running) {
+        chat().show(st.name || '我', text, { self: true, kind: 'self', avatar: st.avatar });
+        st.msgs.push({ text, at: now() });
+        WW.climax.send(text);
+        save();
+        return;
+      }
       if (!st.name) { pendingText = text; askName(); return; }
       chat().send(text, st.name);
     });

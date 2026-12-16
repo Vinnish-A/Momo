@@ -434,7 +434,7 @@
 
   // 组装首页精选 8 卡：已解锁隐藏场次一律置顶，且 d0001 一旦解锁永远位于 index 0！
   function buildFeaturedList(max) {
-    const pinnedOrder = ['d0001', 'afterleft', 'extra', 'd0868', 'd0655', 'd0412'];
+    const pinnedOrder = [...unlockedSet].reverse().concat('afterleft', 'extra');
     const pinned = [];
     const used = new Set();
     for (const pid of pinnedOrder) {

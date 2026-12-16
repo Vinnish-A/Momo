@@ -404,7 +404,7 @@
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
-    if (WW.story?.current?.node.startsWith('stay')) return WW.story.current.gray;
+    if (WW.climax?.phase === 'tablemate') return WW.story.current.gray || '';
     if (offered && activeTab==='public' && !input.value) return offered;
     if (chat.localGhost && activeTab==='public') return chat.localGhost;
     if (activeTab === 'dm') {
@@ -1740,7 +1740,7 @@
   }
   function atUpdate() {
     const tk = atToken();
-    if (!tk || input.disabled) return atClose();
+    if (!tk || input.disabled || WW.climax?.phase === 'tablemate') return atClose();
     const all = atCandidates();
     const q = tk.query;
     const items = (q ? all.filter((u) => u.startsWith(q)).concat(all.filter((u) => !u.startsWith(q) && u.includes(q))) : all).slice(0, 8);
@@ -1801,7 +1801,7 @@
     });
   }
   function cmdUpdate() {
-    if (activeTab !== 'public' || input.disabled) return cmdClose();
+    if (activeTab !== 'public' || input.disabled || WW.climax?.phase === 'tablemate') return cmdClose();
     const m = /^[\/／](\d{0,4})$/.exec(input.value);
     if (!m) return cmdClose();
     const q = m[1];
@@ -1912,7 +1912,7 @@
       }
       return;
     }
-    if (WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
+    if (WW.climax?.phase !== 'tablemate' && WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
       remember();
       cmdClose(); atClose();
       Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => {});

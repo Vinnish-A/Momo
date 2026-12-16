@@ -326,6 +326,8 @@ html.is-tablemate-clear #chat {
 }
 html.is-tablemate-clear #chat > :not(.chat-input) { display: none !important; }
 html.is-tablemate-clear #chat .chat-input { padding: 8px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(18, 14, 16, .58); backdrop-filter: blur(8px); }
+html.is-tablemate-clear .tablemate-echo { color: #fff; padding: 2px 8px 8px; text-align: right; overflow-wrap: anywhere; }
+html.is-tablemate-clear #player .ov-cap { bottom: 20%; }
 html.is-tablemate-clear #chat .ci-tools, html.is-tablemate-clear #chat .ci-dm-target, html.is-tablemate-clear #chat .chat-pop { display: none !important; }
 html.is-tablemate-clear #chat .ci-box { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-field input { color: #f4eef1; }
@@ -1963,6 +1965,22 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
     transform: translateY(-3px);
   }
 }
+/* 拿笔时把真实回放卡放到笔的上方，黑屏期间也能看见并拖入。 */
+@media (min-width: 900px) {
+  body.pen-replays #sec-vods {
+    position: fixed; z-index: 2147482992; bottom: 56px; left: 2vw;
+    width: min(64vw, 760px); padding: 10px 14px; border-radius: 12px;
+    background: rgba(19, 17, 23, .94); color: #f2edf0; box-shadow: 0 4px 22px #0004;
+  }
+  body.pen-replays #sec-vods .sec-head { margin-bottom: 8px; }
+  body.pen-replays #sec-vods .sec-title { font-size: 14px; }
+  body.pen-replays #vod-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  body.pen-replays #vod-grid .vod-card:nth-child(n+5),
+  body.pen-replays #vod-grid .vod-meta, body.pen-replays #sec-vods .sec-more { display: none; }
+  body.pen-replays #vod-grid .vod-title { margin: 4px 0 0; font-size: 13px; color: inherit; }
+  body.pen-replays #vod-grid .vod-thumb { max-height: 10vh; width: 100%; }
+}
+body.pen-replays:has(#cross-pen.is-dragging) #vod-grid .is-day0-card,
 .vod-card.ib_portal_glow {
   position: relative;
   z-index: 30;
@@ -1970,6 +1988,7 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
   animation: ibPortalPulse 1.6s ease-in-out infinite;
   outline: none;
 }
+body.pen-replays:has(#cross-pen.is-dragging) #vod-grid .is-day0-card .vod-thumb::after,
 .vod-card.ib_portal_glow .vod-thumb::after {
   content: "";
   position: absolute;
@@ -3238,14 +3257,15 @@ html.ending-modal-open { overflow: hidden; }
 body.ib-page-blackout-on #player {
   box-shadow: 0 0 0 1px rgba(42, 56, 82, 0.24), 0 24px 64px rgba(0, 0, 0, 0.94);
 }
-body.ib-page-blackout-on .cross-pen {
+body.pen-replays .cross-pen { z-index: 2147483640; }
+body.ib-page-blackout-on .cross-pen:not(.is-dragging) {
   z-index: 2147483640;
   filter: brightness(0.42) saturate(0.55) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.94));
 }
 body.ib-page-blackout-on #chat {
   z-index: 2147482995;
 }
-body.ib-page-blackout-on #chat > *:not(#chat-list),
+body.ib-page-blackout-on #chat > *:not(#chat-list,.chat-input),
 body.ib-page-blackout-on #chat-list > *:not(.me:last-child) {
   opacity: 0.05;
 }

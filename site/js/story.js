@@ -12,7 +12,7 @@
   }
   const error = (e, resume = running ? refresh : start) => {
     if (leaving || retry) return;
-    console.warn('剧情同步失败', e.name);
+    console.warn('剧情同步失败', current?.node, e.stack || e);
     reconnect = resume;
     WW.ui.chat.notice('没连上，点这里重试。');
     retry = control('重新连接', () => {
@@ -152,7 +152,20 @@
     // 拖亮后仍要点击进入。喊过暗号的窗口沿用服务端剩余时间。
     const canMiss = s.act === 'V' && s.choices.includes('miss');
     const seconds = s.remaining ?? (canMiss ? 30 : null);
-    if (seconds != null) {
+    if (s.node.startsWith('stay')) {
+      // 给每一问完整的作答时间。输入法候选尚未上屏时也算正在输入。
+      const input=WW.ui.chat.inputEl;
+      let timer;
+      const arm=()=>{
+        clearTimeout(timer);
+        timer=setTimeout(()=>send('/timeout'),s.timeout*1000+100);
+      };
+      input.addEventListener('compositionstart',()=>clearTimeout(timer),{signal});
+      input.addEventListener('compositionend',arm,{signal});
+      input.addEventListener('input',e=>{if(!e.isComposing)arm();},{signal});
+      cleanup(()=>clearTimeout(timer));
+      arm();
+    } else if (seconds != null) {
       later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), () => canMiss ? choose('miss') : send('/timeout'));
     }
     Promise.resolve().then(async()=>{
@@ -213,7 +226,7 @@
     if(at && !resumeJump) {
       st.name='青枣';
       ui.chat.setSelf({name:st.name});
-      ui.points.set(scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
+      ui.points.set(s.node==='tapping'?400:scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
       ui.chat.clear();
       chat.recent.length=0;
       WW.director.enteredAt-=scene.elapsed*1000;

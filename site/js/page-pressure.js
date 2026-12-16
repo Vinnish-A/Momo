@@ -130,14 +130,13 @@
     swell();
     return ()=>{cancelAnimationFrame(raf);root.style.filter=saved;svg.remove();breath?.stop();};
   }
-  async function press(){
-    WW.ui.chat.setTab('public');
+  async function press(signal){
     WW.stage.shot('stream');
     WW.stage.leanIn(false);
     let release;
     const lift=()=>{release?.();release=null;};
     try{
-      await motion('act5_glass_hold',{glass_contact:p=>{release=contact(p);},glass_release:lift});
+      await motion('act5_glass_hold',{glass_contact:p=>{release=contact(p);},glass_release:lift},signal);
     }finally{lift();}
   }
 
@@ -182,7 +181,9 @@
     } finally {sound?.stop();anim.cancel();bleed.cancel();sheet.remove();stain.remove();}
   }
   async function motion(id,events,signal){
-    await WW.action.settled();
+    const idle=WW.action.settled();
+    if(signal) await Promise.race([idle,new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}))]);
+    else await idle;
     if(signal?.aborted)return;
     const S=WW.stage;
     const off=Object.entries(events).map(([key,fn])=>S.performer.on(key,fn));

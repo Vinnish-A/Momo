@@ -271,45 +271,6 @@
 
   vp.close = function (reason) { const st = V; if (!st) return; teardown(reason || 'close'); _.modal.close(st.modal, reason); };
 
-  let F = null;
-  vp.fail = function (vod, o = {}) {
-    if (!vod) return null;
-    if (V) vp.close('switch');
-    if (F) _.modal.close(F.modal, 'switch');
-    const dlg = el('div', { class: 'dlg-vod is-fail', 'aria-labelledby': 'vod-h' });
-    const d = ui.vods ? ui.vods.dateOf(vod) : null;
-    const sub = [d ? _.dateLabel(d) : '', vod.plays != null ? t('vodPlays', { n: _.fmtCount(vod.plays) }) : ''].filter(Boolean).join(' · ');
-    const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
-    dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'vod-h', text: (vod.title || '') }), el('span', { class: 'sub', text: sub }), xBtn));
-    const spin = el('div', { class: 'vf-spin', role: 'status' }, el('i'), el('span', { text: t('vodLoading') }));
-    const retry = el('button', { class: 'btn vf-retry', type: 'button', text: t('vodRetry') });
-    const msg = el('div', { class: 'vf-msg', hidden: true }, el('p', { text: (o.text || t('vodFail')) }), retry);
-    const video = el('div', { class: 'vod-video vod-failbox' }, spin, msg);
-    const ctl = el('div', { class: 'vod-ctl is-dead', 'aria-hidden': 'true' },
-      el('span', { class: 'icon-btn', html: icon('play') }), el('span', { class: 'vod-time', text: '0:00 / --:--' }),
-      el('div', { class: 'scrub' }, el('div', { class: 'tr' })));
-    const info = el('div', { class: 'vod-info' }, el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: (vod.desc || t('vodNoDesc')) })));
-    const wait = el('div', { class: 'chat-empty', text: t('vodChatWait') });
-    const chatCol = el('div', { class: 'vod-chat' }, el('h3', { html: icon('chat') + esc(t('vodReplay')) }), el('div', { class: 'chat-body' }, el('div', { class: 'chat-list' }), wait));
-    dlg.append(el('div', { class: 'vod-body' }, el('div', { class: 'vod-left' }, video, ctl, info), chatCol));
-    const f = { vod, tries: 0, t: 0 };
-    F = f;
-    const load = (ms) => {
-      spin.hidden = false; msg.hidden = true;
-      clearTimeout(f.t);
-      f.t = setTimeout(() => {
-        if (F !== f) return;
-        spin.hidden = true; msg.hidden = false; wait.textContent = t('vodChatFail');
-        emit('vod:fail', { id: vod.id, tries: f.tries });
-      }, ms);
-    };
-    retry.addEventListener('click', () => { f.tries++; load(1600 + Math.random() * 900); });
-    f.modal = _.modal.open('vod', dlg, { gap: true, backdropClose: true, focus: xBtn, payload: { id: vod.id, fail: true }, onClose: () => { clearTimeout(f.t); if (F === f) F = null; emit('vod:close', { id: vod.id, t: 0, reason: 'fail' }); } });
-    xBtn.addEventListener('click', () => _.modal.close(f.modal, 'button'));
-    emit('vod:open', { id: vod.id, vod: Object.assign({}, vod), fail: true });
-    load(2200 + Math.random() * 1200);
-    return { close: () => _.modal.close(f.modal, 'api') };
-  };
   vp.isOpen = () => !!V;
   vp.state = () => (V ? { id: V.id, t: V.t, rate: V.rate, playing: V.playing, dur: V.dur, chatOn: V.chatOn, buffering: !!V.buffering } : null);
   vp.buffer = (on) => {

@@ -797,9 +797,36 @@
     return result;
   };
 
-  X.send=async text=>{
+  // 清场到翻旧账期间已有输入框。等 Monet 给出第一问，再按发送顺序交给她。
+  const pendingAnswers=[];
+  let sending=false;
+  async function flushAnswers(){
+    if(sending)return;
+    sending=true;
+    try {
+      while(pendingAnswers.length && /^(stay[123]|called|ready|lit|pen)$/.test(WW.story.current.node)){
+        const text=pendingAnswers.shift();
+        try { await answer(text); }
+        catch(error){
+          console.warn('同桌消息未送达',error);
+          ui().live.caption('消息没发出去，请再试一次',4000);
+        }
+      }
+    } finally { sending=false; }
+  }
+  X.send=text=>{
+    if(X.phase==='tablemate'){
+      const echo=doc.createElement('div');
+      echo.className='tablemate-echo';
+      echo.textContent='我　'+text;
+      ui().chat.inputEl.closest('.chat-input').prepend(echo);
+      _st(()=>echo.remove(),6500);
+    }
+    pendingAnswers.push(text);
+    return flushAnswers();
+  };
+  async function answer(text){
     const view=WW.story.current;
-    if(!/^(stay[123]|called|ready|lit|pen)$/.test(view.node))return;
     const turn=answering={};
     const started=performance.now();
     const live=view.node.startsWith('stay');
@@ -811,7 +838,8 @@
     });
     const prompt=live?_st(()=>{if(answering===turn&&!first&&WW.story.current?.ticket===view.ticket)say(pick(['TM40','TM41','TM42']));},1250):null;
     try{
-      const res=await WW.api.v6Step({channel:'public',text},{autoApply:false});
+      const res=await WW.api.v6Step({channel:'public',text},{deferStory:true});
+      await WW.story.update(res);
       if(live && answering===turn && res.stage.node===view.node && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn && WW.story.current.ticket===view.ticket);
       if(!live && res.reply.length) herSay(res.reply[0]);
       if(res.decision==='signal') {
@@ -831,14 +859,34 @@
       X.running=true;X.done=false;D.st.s5=true;D.save();
       bus().emit('story:climax',{phase:'start'});
     }
+    if(['clear','camera','allow','deny','memory'].includes(s.node)){
+      X.phase='tablemate';
+      U.chat.setTab('public');
+      U.chat.setGhost(null);
+      U.chat.setInput({enabled:true,placeholder:' '});
+    }
+    if(['kick','automatic','diary'].includes(s.node)){
+      pendingAnswers.length=0;
+      U.chat.setInput({enabled:false,placeholder:' '});
+    }
     if(!s.node.startsWith('stay')){breath?.stop?.();breath=null;}
     switch(s.node){
       case 'clear': return clearTable(D);
       case 'camera':
         await say('TM05');
         return choose(await requestTablemateCameraOnce()==='granted'?'allow':'deny');
-      case 'allow':await say('TM06');await say('TM07');return WW.pressure.press();
-      case 'deny':await say('TM08');await say('TM09');return WW.pressure.press();
+      case 'allow':case 'deny': {
+        const controller=new AbortController();
+        cleanup(()=>controller.abort());
+        try {
+          for(const id of s.node==='allow'?['TM06','TM07']:['TM08','TM09'])await say(id);
+          // 贴玻璃的动画长 21.5 秒。动作中断只结束这段演出，不重放摄像头对白。
+          const stop=_st(()=>controller.abort(),26000);
+          try { await WW.pressure.press(controller.signal); }
+          finally { _ct(stop); }
+        } catch(error) { console.warn('同桌贴近演出中断',error); }
+        return;
+      }
       case 'memory':return sayLedger(ledger.length?ledger:ledgerPlan(D));
       case 'stay1':case 'stay2':case 'stay3': {
         X.phase='tablemate';
@@ -857,6 +905,7 @@
           console.warn('同桌提问配音未能播放',error.name);
           if(valid()) U.live.caption(s.lines.find(line=>line.speaker==='寞寞').text,5000);
         }
+        if(valid())flushAnswers();
         return;
       }
       case 'automatic':
@@ -868,15 +917,18 @@
       case 'recognized':return say('TM34',{close:true});
       case 'spill':return spillPen(D);
       case 'pen':case 'called':case 'lit':case 'ready':
-        WW.crossPen.configure({mode:'act5',allowPortal:s.choices.includes('drag'),allowCatch:true,
+        doc.body.classList.add('pen-replays');
+        cleanup(()=>doc.body.classList.remove('pen-replays'));
+        WW.crossPen.configure({mode:'act5',autoEnterOnDrop:false,allowPortal:s.choices.includes('drag'),allowCatch:true,
           onCatch:()=>choose('return_pen'),onPortalArmed:()=>choose('drag')});
         if(s.choices.includes('enter'))ctx.button('进入第 0 天','enter');
-        if(!WW.crossPen.active) {
+        if(!WW.crossPen.active && !WW.crossPen.portalArmed) {
           S.penHolder.setHeroOffscreen(true);
           S.gaze('camera',{hold:60000,blink:false});
           WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
         if(s.choices.includes('drag'))U.vods.unlock('d0001');
+        flushAnswers();
         return;
       case 'good':return retrievePen(D);
       case 'diary':await WW.pressure.paper();return runHandCamDiary(D);
