@@ -51,6 +51,27 @@ def build(model):
         from experiments.recog3 import offline
         from mogents import critical
         critical.classify = offline.classify
+        original_speak = dialogue.speak
+
+        # Offline fixtures replay visible examples verbatim. Generated speech
+        # would reject a copied or repeated example, even after a qbox reset.
+        async def offline_speak(current, actor, channel, *, intent="", record=True, action="", **kw):
+            if intent:
+                ctx = contract.context(current.session, actor, channel, history_limit=0)
+                for index, example in enumerate(ctx["examples"]):
+                    if example["intent"] == intent:
+                        text = example["text"]
+                        if record:
+                            contract.display(current.session, ctx, text, index, example["facts"])
+                        if stats.get() is not None:
+                            stats.get()["calls"] += 1
+                        return dict(line=text, react="none", action=action, memory="")
+            return await original_speak(
+                current, actor, channel, intent=intent, record=record, action=action, **kw
+            )
+
+        dialogue.speak = offline_speak
+
     original = dialogue.ask
 
     async def ask(system, data, *args, speech=False, **kw):
@@ -65,8 +86,9 @@ def build(model):
             if isinstance(data, dict):
                 return {"choice": "none"}
             return {"same": data[0] == data[1]}
-        text = data.get("要表达的意思")
-        if text:text="嗯，"+text
+        event = data.get("判定", "")
+        clue = contract.script().tables["clues"].get(event.removeprefix("ask_"))
+        text = data.get("原文引用") or clue
         if not text:
             if "试播" in data.get("此刻", ""):
                 text = "还有一场试播"

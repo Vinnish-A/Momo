@@ -103,9 +103,10 @@ def main() -> None:
 
         def submit(question):
             page.locator('.dlg-qbox textarea').fill(question)
-            with page.expect_response('**/api/mogents/v6-step', timeout=5000):
+            with page.expect_response('**/api/mogents/v6-step', timeout=5000) as response:
                 page.locator('.qb-actions .btn').click()
             page.wait_for_function('!WW.ui.qbox.pending()', timeout=5000)
+            return response.value.json()
 
         page.evaluate("WW.ui.qbox.open()")
         submit('你喜欢喝热可可吗')
@@ -131,10 +132,18 @@ def main() -> None:
         page.wait_for_function("WW.ui.dm.threads().find(t => t.name === '27').messages.filter(m => m.text === '私聊回复').length === 2")
         assert calls[-1][1]['forwarded_qbox'] == {'q': '问题', 'a': '答案'}
         page.evaluate("WW.ui.qbox.open()")
-        submit('门禁密码第一位是几')
-        beats=json.loads((Path(__file__).resolve().parents[2] / 'Monet/scripts/momo/act-1.json').read_text())
-        expected=next(x['text'] for x in beats['welcome']['examples'] if x.get('intent')=='password')
-        assert page.evaluate('WW.qbox.history().at(-1).a') == expected
+        beats = json.loads((Path(__file__).resolve().parents[2] / 'Monet/scripts/momo/act-1.json').read_text())
+        expected = next(x['text'] for x in beats['welcome']['examples']
+                        if x['actor'] == '提问箱' and x['channel'] == 'qbox' and x.get('intent') == 'password')
+
+        def check_probe(question):
+            result = submit(question)
+            assert result['decision'] == 'probe_digit' and result['reply'] == [expected], result
+            item = page.evaluate('WW.qbox.history().at(-1)')
+            assert (item['q'], item['a']) == (question, expected)
+            assert page.locator('.qa .a span').first.inner_text() == expected
+
+        check_probe('门禁密码第一位是几')
         count = page.evaluate('WW.qbox.history().length')
         # Control only the minigame result. Lock, completion and reopen use the real client and server.
         page.evaluate("""() => {
@@ -158,7 +167,7 @@ def main() -> None:
         assert calls[-1][1]['sid']==sid and calls[-1][1]['result']=='win'
         assert calls[-1][1]['game_id']
         assert page.evaluate('WW.runState.getTaints().qboxSolutionNotAsked')
-        submit('你住的门牌第一位是几')
+        check_probe('你住的门牌第一位是几')
         assert not page.evaluate('WW.runState.getTaints().qboxSolutionNotAsked')
         assert page.evaluate('WW.qbox.history().length') == count + 1
         submit('第二位是几')
@@ -184,10 +193,11 @@ def main() -> None:
         page.locator('.dm-card[data-from="阿柚"] .dm-inp').fill('楼下怎么出去')
         page.locator('.dm-card[data-from="阿柚"] .dm-send').click()
         pin = page.evaluate('WW.runState.get().doorPin')
-        intel = page.locator('.dm-card[data-from="阿柚"] .dm-tx')
+        # The first paragraph contains the replay day, which can share the PIN prefix.
+        intel = page.locator('.dm-card[data-from="阿柚"] .dm-tx .dm-me + p')
         assert pin[:2] in intel.inner_text() and pin not in intel.inner_text()
         page.wait_for_function("""WW.ui.dm.threads().find(t => t.name === '阿柚').status === 'deleted'""", timeout=7000)
-        assert pin[:2] not in intel.inner_text()
+        assert intel.inner_text() == '[该消息已被删除]'
         assert page.evaluate("""WW.ui.dm.threads().find(t => t.name === '阿柚').messages.at(-1).kind""") == 'deleted'
         assert page.evaluate("""WW.ui.dm.threads().find(t => t.name === '27').messages.at(-1).text""") == '私聊回复'
         # Use the real director, command parser, points menu and action layer.
@@ -195,7 +205,7 @@ def main() -> None:
         page.evaluate("""() => {
             WW.stage ||= {};
             Object.assign(WW.stage, {
-                setTapTier(){}, has:()=>true, hasPlan:()=>false,
+                setTapTier(){}, sideScreen(){}, monitorScreen(){}, has:()=>true, hasPlan:()=>false,
                 penHolder:{setHeroOffscreen(){}},
                 cancelClip:id=>clips.push('stop '+id),
                 play(id){

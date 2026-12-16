@@ -1,12 +1,9 @@
 """Exercise real HTTP with synthetic player messages and simulated rendering receipts."""
 
 import os
-import socket
-import subprocess
 import sys
-import time
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import httpx
 
@@ -19,7 +16,10 @@ def walk(api):
 
     vod = script().tables["vod"]
     sid = api.post("/api/session", json={}).json()["sid"]
-    started = time.time()
+    def advance(seconds):
+        elapsed = int(api.headers.get("x-playtest-seconds", 0))
+        api.headers["x-playtest-seconds"] = str(elapsed + int(seconds) + 1)
+
     base = "/api/mogents/"
     story = "story/" + sid
 
@@ -52,24 +52,27 @@ def walk(api):
                 return
             assert s["active"], (until, s)
             if s["active"][1] == "rooster":
-                while time.time() - started < 181:
-                    time.sleep(181 - (time.time() - started))
+                advance(180)
             nxt = post(story + "/settle", ticket=s["ticket"], name=s["active"][1])
             show(s["active"][1], nxt)
         raise AssertionError(until)
 
     def say(text, channel="public", **extra):
         out = post("v6-step", text=text, channel=channel, **extra)
-        assert out["ok"] and (
-            out["reply"] or out["decision"] in ("signal", "accept", "paid_action", "drink")
-        ), out
+        # Monet commits the decision before speech. A rejected line must
+        # report its failure without blocking the transition or faking a reply.
+        assert out["ok"], out
+        if out.get("silent"):
+            assert not out["reply"] and out.get("failure") == "validation", out
+        elif out["decision"] not in ("signal", "accept", "paid_action", "drink"):
+            assert out["reply"], out
         print(
             channel,
             text,
             "→",
             out["decision"],
             out["reply"][:1],
-            "fallback" if out.get("fallback") else "",
+            out.get("failure") or "",
             flush=True,
         )
         return out
@@ -84,18 +87,20 @@ def walk(api):
     settle("pen_wait")
     choose("return_pen")
     settle("screenshot")
-    say("我这边她一直在写字，没喝水", "dm:27")
+    observation = say("我这边她一直在写字，没喝水", "dm:27")
+    assert observation["decision"] == "honest" and observation["stage"]["node"] == "believed"
     settle("archive")
-    for q in (
+    for event, q in zip(("ask_868", "ask_655", "ask_412", "ask_hidden"), (
         "小林是哪天走的？",
         "阿柚的回放在哪？",
         "橘子汽水是哪天走的？",
         "还有没有被藏起来的回放？",
-    ):
-        say(q, "qbox")
+    ), strict=True):
+        answer = say(q, "qbox")
+        assert answer["decision"] == event and answer["reply"], answer
     choose("pause")
     settle("shadow_reply")
-    say("椅子后面有个人影", "dm:27")
+    assert say("椅子后面有个人影", "dm:27")["decision"] == "report_shadow"
     settle("archive")
     choose("continue")
     settle("tapping")
@@ -113,14 +118,15 @@ def walk(api):
         say(item["a"], "dm:27", forwarded_qbox=item)
     for key in ("868:end", "868:chat"):
         say(key + " " + vod[key], "dm:27")
-    assert say("小林的口头禅是什么？", "dm:27")["reply"] == [vod["868:chat"]]
+    assert vod["868:chat"] in "".join(say("小林的口头禅是什么？", "dm:27")["reply"])
     assert say("我在公屏发救我，你就断网，好吗？", "dm:27")["mutations"].get("27") in (
         "SOLID",
         "SHAKY",
     )
     assert "done" not in stage()["choices"]
-    time.sleep(stage()["remaining"]+0.1)
-    post(story+"/timeout")
+    advance(stage()["remaining"])
+    if stage()["node"] == "negotiate":
+        post(story + "/timeout")
     settle("camera")
     choose("deny")
     settle("stay1")
@@ -141,7 +147,7 @@ def walk(api):
     assert post("verify-door", entered_room=door)["true_room_matched"]
     if stage()["node"] == "ritual":
         post(story + "/touch")
-        time.sleep(3)
+        advance(3)
         choose("cross")
         settle("C")
     else:
@@ -151,35 +157,11 @@ def walk(api):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory() as tmp:
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            port = sock.getsockname()[1]
-        assert port != 8931
-        print("port", port, flush=True)
-        import shutil
+    # Use the playtest clock for story deadlines only. Keep live model timeouts real.
+    sys.path.insert(0, str(ROOT / "tools/playtest"))
+    from play import service
 
-        snapshot = Path(tmp) / "script"
-        snapshot.mkdir()
-        for path in (ROOT / "Monet/scripts/momo").glob("*.json"):
-            shutil.copyfile(path, snapshot / path.name)
-        os.environ.update(
-            MOMO_PORT=str(port), MOMO_STATE=tmp, MOMO_SCRIPT=str(snapshot)
-        )
-        proc = subprocess.Popen([sys.executable, "server/app.py"], cwd=ROOT)
-        try:
-            with httpx.Client(
-                base_url=f"http://127.0.0.1:{port}", timeout=16, trust_env=False
-            ) as api:
-                for _ in range(120):
-                    if proc.poll() is not None:
-                        raise RuntimeError("startup failed")
-                    try:
-                        if api.get("/api/health").is_success:
-                            break
-                    except httpx.ConnectError:
-                        time.sleep(0.1)
-                walk(api)
-        finally:
-            proc.terminate()
-            proc.wait(timeout=18)
+    live = os.environ.get("MOMO_LIVE_TEST", "1") == "1"
+    with service(SimpleNamespace(port=None, model=live)) as url:
+        with httpx.Client(base_url=url, timeout=16, trust_env=False) as api:
+            walk(api)
