@@ -188,7 +188,7 @@
       el('div', { class: 'dm-m' }, el('img', { src: _.avatarUrl(o.avatar || (from === t('host') ? 'her' : null), from), alt: '' }), txBox));
     let timer = 0;
     if (o.reply !== false && (o.reply || typeof o.onReply === 'function')) {
-      const inp = el('input', { class: 'dm-inp', type: 'text', maxlength: '40', placeholder: o.replyPh || ('回复 ' + from + '…') });
+      const inp = el('input', { class: 'dm-inp', type: 'text', placeholder: o.replyPh || ('回复 ' + from + '…') });
       const btn = el('button', { class: 'dm-send', type: 'button', text: '发送' });
       const form = el('form', { class: 'dm-reply' }, inp, btn);
       form.addEventListener('click', (e) => e.stopPropagation());
@@ -197,6 +197,7 @@
         e.preventDefault(); e.stopPropagation();
         const val = (inp.value || '').trim();
         if (!val) return;
+        if ([...val].length > 2000) { ui.toast('私聊最多能发2000个字，请删短一些'); return; }
         inp.value = '';
         txBox.append(el('p', { class: 'dm-me', text: '我：' + val }));
         if (typeof dmObj.send === 'function') dmObj.send(from, val);

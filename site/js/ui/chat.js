@@ -35,7 +35,7 @@
     if (title !== undefined) self.title = title ? String(title) : null;
     if (name != null) self.name = String(name);
     if (avatar != null) self.avatar = avatar || 'default';
-    if (badge !== undefined) self.badge = badge ? String(badge) : null;
+    if (badge !== undefined) self.badge = badge;
     let restyle = false;
     if (tag !== undefined && (tag || null) !== self.tag) { self.tag = tag ? String(tag) : null; restyle = true; }
     if (folded !== undefined && !!folded !== self.folded) { self.folded = !!folded; restyle = true; }
@@ -454,7 +454,7 @@
     if (!cand || input.disabled) return false;
     if (val !== '' && !(cand.startsWith(val) && cand.length > val.length)) return false;
     withdraw();
-    input.value = [...cand].slice(0, MAX).join('');
+    input.value = [...cand].slice(0, limit()).join('');
     updCount();
     syncGhostMirror();
     try {
@@ -1181,7 +1181,7 @@
     const v = input.value, a = input.selectionStart != null && doc.activeElement === input ? input.selectionStart : v.length, b = input.selectionEnd != null && doc.activeElement === input ? input.selectionEnd : v.length;
     const pre = v.slice(0, a), post = v.slice(b);
     const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + name + ' ';
-    if (len(pre + ins + post) > MAX) return false;
+    if (len(pre + ins + post) > limit()) return false;
     input.value = pre + ins + post;
     updCount(); syncGhostMirror();
     try { input.focus({ preventScroll: true }); const c = (pre + ins).length; input.setSelectionRange(c, c); } catch (err) { /* ignore */ }
@@ -1693,17 +1693,17 @@
   };
 
   // ================================================================ 输入框交互
-  const MAX = 40;
+  const limit = () => activeTab === 'dm' ? 2000 : 40;
   let composing = false, restoring = false;
   const len = (s) => [...s].length;
   function updCount() {
     const n = len(input.value);
-    cc.textContent = n + '/' + MAX;
-    cc.classList.toggle('is-full', n >= MAX);
+    cc.textContent = n + '/' + limit();
+    cc.classList.toggle('is-full', n >= limit());
     ciBox.classList.toggle('has-text', n > 0);
     sendBtn.disabled = input.disabled || (!input.value.trim() && !offered);
   }
-  function clamp() { if (len(input.value) > MAX) input.value = [...input.value].slice(0, MAX).join(''); }
+  function clamp() { if (activeTab !== 'dm' && len(input.value) > limit()) input.value = [...input.value].slice(0, limit()).join(''); }
 
   function atCandidates() {
     const host = t('host'), out = [host], me = self.name;
@@ -1756,7 +1756,7 @@
     const v = input.value, pre = v.slice(0, atQ.start), post = v.slice(atQ.end).replace(/^\s+/, '');
     const ins = '@' + u + ' ';
     atClose();
-    if (len(pre + ins + post) > MAX) return;
+    if (len(pre + ins + post) > limit()) return;
     input.value = pre + ins + post;
     updCount(); syncGhostMirror();
     const c = (pre + ins).length;
@@ -1819,6 +1819,8 @@
     const it = cmdQ.items[cmdQ.sel];
     cmdClose();
     if (!it) return false;
+    if (it.short) ui.toast('积分不够，还差'+(it.cost-ui.points.get())+'分');
+    else if (it.custom) ui.toast('在 /200 后面写上想看的动作');
     input.value = it.fill;
     updCount(); syncGhostMirror();
     try { input.focus({ preventScroll: true }); input.setSelectionRange(it.fill.length, it.fill.length); } catch (err) { /* ignore */ }
@@ -1895,6 +1897,7 @@
     const signal=offered && !input.value && activeTab==='public' && !composing && signalWords().includes(offered);
     const text = signal ? offered : input.value.trim();
     if (!text || input.disabled) return;
+    if (len(text)>limit()) { ui.toast('最多能发'+limit()+'个字，请删短一些'); return; }
     const target = activeTab === 'dm' ? 'dm:' + dmState.current : activeTab;
     if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return; }
     if (lastSend?.target === target && lastSend.text === text && performance.now() - lastSend.at < 1200) {
@@ -1915,7 +1918,7 @@
     if (WW.climax?.phase !== 'tablemate' && WW.command && WW.command.parse(text)) {                     // /80、/200 描述：点播，不发到公屏
       remember();
       cmdClose(); atClose();
-      Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => {});
+      Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => ui.toast('点播没有收到回应'));
       input.value = '';
       updCount(); syncGhostMirror();
       emit('chat:input', { value: '' });
@@ -2018,7 +2021,7 @@
     if (input.disabled) return;
     const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
     const next = input.value.slice(0, a) + s + input.value.slice(b);
-    if (len(next) > MAX) return;
+    if (len(next) > limit()) return;
     input.value = next;
     const p = a + s.length; input.setSelectionRange(p, p);
     updCount(); syncGhostMirror(); emit('chat:input', { value: input.value });

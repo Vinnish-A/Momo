@@ -71,7 +71,10 @@
       opacity: 0; transition: opacity 0.16s ease;
       white-space: nowrap;
     }
-    #diegetic-hint.visible { opacity: 1; }
+    #diegetic-hint.visible {
+      opacity: 1; color: #f2ede1; font-size: 14px;
+      padding: 5px 12px; background: radial-gradient(ellipse, #000b, transparent);
+    }
 
     #btn-audio-toggle {
       position: absolute; top: 12px; right: 14px; z-index: 16;
@@ -930,6 +933,17 @@
       return 'corridor';
     }
 
+    const haloCanvas = document.createElement('canvas');
+    haloCanvas.width = haloCanvas.height = 96;
+    const haloCtx = haloCanvas.getContext('2d');
+    const fade = haloCtx.createRadialGradient(48,48,0,48,48,48);
+    fade.addColorStop(0, '#fff');
+    fade.addColorStop(.22, '#ffffff68');
+    fade.addColorStop(1, '#ffffff00');
+    haloCtx.fillStyle = fade;
+    haloCtx.fillRect(0,0,96,96);
+    const haloMap = new THREE.CanvasTexture(haloCanvas);
+
     function registerVoiceLight(x, y, z, floor, tag, brokenFlicker) {
       const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), MATS.rustedIron);
       cord.position.set(x, y + 0.06, z);
@@ -938,7 +952,12 @@
       const bulbMat = new THREE.MeshBasicMaterial({ color: 0x1d150e });
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), bulbMat);
       bulb.position.set(x, y - 0.026, z);
-      worldGroup.add(cord, shade, bulb);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: haloMap, color: 0xffbc71, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      halo.scale.setScalar(.92);
+      halo.position.set(x, y - .065, z);
+      worldGroup.add(cord, shade, bulb, halo);
 
       const rec = {
         x, y: y - 0.06, z, floor, tag,
@@ -947,7 +966,7 @@
         pendingTimer: -1,
         onTimer: 0,
         intensity: 0,
-        bulbMat
+        bulbMat, halo
       };
       voiceLights.push(rec);
       return rec;
@@ -4106,9 +4125,43 @@
       });
     }
 
+    const entryLight = new THREE.PointLight(0xa8ffdb, 0, 1.45);
+    worldGroup.add(entryLight);
+    let routeClock = 0;
+    function guideEntry(dt) {
+      entryLight.intensity = 0;
+      if (state.floor !== 1 || state.modalOpen || state.screamRuntime.firstLight?.lamp ||
+          (state.monster.active && state.monster.floor === 1 && state.monster.mode === 'chase')) return;
+      routeClock += dt;
+      if (!ironDoorUnlocked) {
+        entryLight.color.setHex(0xa8ffdb);
+        entryLight.distance = 1.45;
+        entryLight.position.set(.98, 1.43, 6.91);
+        const pulse = routeClock % 5;
+        entryLight.intensity = .24 + .54 * Math.exp(-pulse * 2);
+        if (pulse < dt) audio.playSample('cd_tick', {gain:.28, rate:1.4, pan:computeStereoPanTo(.98,6.72)});
+        return;
+      }
+      const dir = state.px < 0 ? -1 : 1;
+      entryLight.position.set(dir * 20.7, 1.45, -.84);
+      entryLight.distance = 4;
+      entryLight.color.setHex(0xffda98);
+      entryLight.intensity = 5.8;
+      const beat = routeClock % 10;
+      for (const lamp of voiceLights) {
+        if (lamp.floor !== 1 || lamp.x * dir <= 0 || lamp.z !== 0 || lamp.x * dir < Math.abs(state.px) - 1) continue;
+        const delay = Math.abs(lamp.x) * .18;
+        if (beat >= delay && beat < delay + dt) {
+          lamp.onTimer = 5;
+          audio.playSample('cd_tick', {gain:.28, rate:.89, wet:.42, pan:computeStereoPanTo(lamp.x,0)});
+        }
+      }
+    }
+
     let anyFlickerBlinkOffThisFrame = false;
 
     function updateVoiceLights(dt, nowSec) {
+      guideEntry(dt);
       let litCount = 0;
       anyFlickerBlinkOffThisFrame = false;
 
@@ -4143,12 +4196,14 @@
             }
           }
           vl.intensity = targetInt;
-          vl.bulbMat.color.setHex(vl.intensity > 1.0 ? 0xd27c2c : 0x361e0e);
+          vl.bulbMat.color.setHex(vl.intensity > 1.0 ? 0xffdb98 : 0x361e0e);
           litCount++;
         } else {
           vl.intensity = 0;
           vl.bulbMat.color.setHex(0x1d150e);
         }
+        vl.halo.visible = vl.intensity > 0;
+        vl.halo.material.opacity = vl.intensity * .22;
       });
 
       const activeList = voiceLights
@@ -4734,12 +4789,15 @@
         const dy = (it.y != null ? it.y : eyeY - 0.25) - eyeY;
         const dz = it.z - state.pz;
         const dist2D = Math.hypot(dx, dz);
-        const maxDist = it.type === 'carrier_board' ? 2.25 : (it.type === 'room_door' || it.type === 'original_host' ? 2.15 : 1.95);
+        const gate = it.type === 'security_door_lock' || it.type === 'keypad_1f';
+        const maxDist = gate ? 2.8 : it.type === 'carrier_board' ? 2.25 : (it.type === 'room_door' || it.type === 'original_host' ? 2.15 : 1.95);
         if (dist2D > maxDist) continue;
         const dist3D = Math.max(0.001, Math.hypot(dx, dy * 0.72, dz));
         const dot = (dx * fx + dy * 0.72 * fy + dz * fz) / dist3D;
-        if (dot < 0.62) continue;
-        const score = dist2D - dot * 1.15;
+        const facingDoor = (gate ? Math.abs(state.px) < .76 : it.type === 'room_door' && Math.abs(dx) < .55)
+          && Math.abs(dz) < .85 && dz * fz > 0;
+        if (dot < 0.62 && !facingDoor) continue;
+        const score = dist2D - dot * 2.5;
         if (score < bestScore) { bestScore = score; best = it; }
       }
       return best;
@@ -4764,6 +4822,12 @@
       audio.playGhostScream(0.95, computeStereoPanTo(m.x, m.z));
     }
 
+    let touchText = '', touchUntil = 0;
+    function touchFeedback(text) {
+      touchText = text;
+      touchUntil = performance.now() + 1900;
+    }
+
     function handlePrimaryInteract() {
       audio.init();
       if (state.modalOpen) return;
@@ -4773,22 +4837,40 @@
         return;
       }
 
-      const it = state.focusedTarget;
-      if (!it) return;
+      const it = state.focusedTarget = findFocusedInteractable();
+      if (!it) {
+        triggerFpvAction('reach_touch', .36);
+        touchFeedback('够不着，再靠近一点');
+        return;
+      }
 
       if (it.type === 'porch_brass_key') {
+        touchFeedback('拿到了黄铜钥匙');
         porchSystem.pickupBrassKey(it.slot);
         return;
       }
       if (it.type === 'porch_mailbox') {
-        porchSystem.interactWithSlot(it.slot);
+        porchSystem.beginHoldInteract();
+        const slot = it.slot;
+        const result = {
+          open_broken: '箱门已经坏了',
+          welded_rusted_shut: '锈死了，拉不动',
+          bent_false_hope_jam: '锁舌卡住了',
+          rusted_swollen_multi_yank: '松了一点，按住 E 使劲拉'
+        };
+        touchFeedback(slot.label + ' · ' + (slot.isOpened ? '拉开了' : result[slot.state] || '合上了'));
         return;
       }
-      if (it.type === 'security_door_lock') {
-        if (!ironDoorUnlocked) porchSystem.tryKeyUnlockSecurityDoor();
-        return;
-      }
-      if (it.type === 'keypad_1f') {
+      if (it.type === 'security_door_lock' || it.type === 'keypad_1f') {
+        if (ironDoorUnlocked) {
+          audio.playSample('mailbox_lock_jiggle', {gain:.38});
+          touchFeedback('门已经开了。走廊尽头的楼梯间里有响动');
+          return;
+        }
+        if (it.type === 'security_door_lock' && porchSystem.porchState.hasPorchKey) {
+          porchSystem.tryKeyUnlockSecurityDoor();
+          return;
+        }
         triggerFpvAction('keypad_press', 0.38);
         openKeypadModal();
         return;
@@ -4805,6 +4887,7 @@
       if (it.type === 'room_door') {
         const r = it.room;
         if (r.isEasterEggReserved) {
+          touchFeedback('门开着，可以进去');
           // 0314 Luxury Safe Room is permanently wide open (`doorAngle = 1.28 rad`)!
           r.targetDoorAngle = 1.28;
           r.doorAngle = 1.28;
@@ -5182,7 +5265,6 @@
       if (e.code === 'KeyQ') state.lookBackActive = true;
       if (e.code === 'KeyF') { state.listeningHeld = true; audio.setListeningMuffle(true); }
       if (e.code === 'KeyE' && !e.repeat) {
-        if (state.floor === 1 && state.zone === 'porch' && porchSystem && porchSystem.beginHoldInteract()) return;
         handlePrimaryInteract();
       }
     });
@@ -5874,6 +5956,11 @@
         return;
       }
 
+      if (performance.now() < touchUntil) {
+        hintEl.textContent = touchText;
+        hintEl.classList.add('visible');
+        return;
+      }
       const it = state.focusedTarget;
       if (!it) {
         reticle.className = '';
@@ -5920,7 +6007,8 @@
           }
         }
       } else {
-        hintEl.textContent = it.hint || '[E]';
+        hintEl.textContent = ironDoorUnlocked && ['security_door_lock','keypad_1f'].includes(it.type)
+          ? '防盗门已经开了' : it.hint || '[E]';
       }
     }
 

@@ -19,7 +19,7 @@
   const A = () => WW.action || null;
   const name = () => (D() && D().st && D().st.name) || '你';
   const sys = (text) => { const c = ui().chat; if (c && c.system) c.system(text, { kind: 'redeem' }); };
-  const notice = (text) => { const c = ui().chat; if (c && c.notice) c.notice(text); else sys(text); };
+  const notice = (text) => { if (ui().toast) ui().toast(text, 3200); else sys(text); };
 
   function parse(text) {
     const m = String(text || '').trim().match(CMD_RX);
@@ -44,7 +44,9 @@
 
   async function custom(desc) {
     const action = A(), w = action.window(), d = D();
+    if (points() && points().get() < CUSTOM_COST) return short(CUSTOM_COST);
     if (!w && !d.st.beat5_completed && !action.twisted()) {
+      notice('还没开放自定义点播，等寞寞让大家点动作吧');
       WW.chat.show('芝士焗饭', '先攒着积分呗，等会儿咱们一起点w', { now: true });
       return { ok: false, why: 'not_yet' };
     }
@@ -69,7 +71,7 @@
         channel: 'public', text: desc, paid: true, player_name: name(),
         window_tag: 'egg_window',
       }, { deferStory: true });
-      if (action.window() !== w) return { ok: false, why: 'expired' };
+      if (action.window() !== w) { notice('这轮点播已经结束了'); return { ok: false, why: 'expired' }; }
       const laugh = res.decision === 'laugh' || res.motions_v2_plan?.requested_action?.code === 'M65';
       const planned = !laugh && res.motions_v2_plan;
       if (planned) WW.api.applyOutcome(res, desc, { paid: true });

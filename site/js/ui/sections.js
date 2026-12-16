@@ -13,7 +13,7 @@
   // ================================================================ 信息栏（手机端单行可折叠，桌面端外框零偏移）
   const bar = doc.getElementById('info-bar');
   const info = (ui.info = {});
-  const ist = { day: WW.clock.dayNumber(), title: null, tags: t('tags'), followers: 12046, following: !!_.get('follow', false) };
+  const ist = { day: WW.clock.dayNumber(), title: null, tags: t('tags'), followers: 12046, following: !!_.get('follow', false) && (!_.get('autoFollow') || _.get('followedOnce')) };
   const titleEl = el('h1', { id: 'stream-title' });
   const tagsEl = el('div', { class: 'ib-meta' });
   const likeBtn = el('button', { class: 'act act-like', type: 'button', 'aria-label': t('likeAria') });
@@ -408,7 +408,7 @@
     });
     const th = el('div', { class: 'vod-thumb is-gap-thumb' },
       el('div', { class: 'gap-center' },
-        icon('lock'),
+        el('span',{html:icon('lock')}),
         el('span', { class: 'tnum', text: 'ARCHIVE #' + String(dayNum).padStart(4, '0') })));
     const title = el('h3', { class: 'vod-title', text: `第 ${dayNum} 天 · 未找到公开回放记录` });
     const meta = el('div', { class: 'vod-meta' }, el('span', { text: '该场次未公开归档' }));

@@ -51,7 +51,7 @@
   const P = (WW.perks = {});
   const st = {
     cups: +get('cups', 0) || 0, cup2: !!get('cup2', false), steamOff: !!get('steamOff', false), phantom: !!get('phantom', false),
-    followedOnce: !!get('followedOnce', false), unfollowTrick: !!get('unfollowTrick', false), autoFollow: !!get('autoFollow', false),
+    followedOnce: !!get('followedOnce', false), unfollowTrick: !!get('unfollowTrick', false),
     unfollowedEarly: !!get('unfollowedEarly', false), firstGift: !!get('firstGift', false), welcome: !!get('welcome', false),
     queue: [], running: null, msgMin: 0, msgPts: 0,
   };
@@ -374,20 +374,6 @@
     return 'real';
   };
   const paintBadgeSoon = () => setTimeout(paintBadge, 0);
-  // 从没点过关注：第四段某个时候按钮自己变成「已关注」。没人提。
-  function scheduleAutoFollow() {
-    if (st.autoFollow || st.followedOnce) return;
-    setTimeout(() => {
-      const I = ui().info;
-      if (st.autoFollow || st.followedOnce || stageN() < 4 || climax() || !I || I.state().following) return;
-      st.autoFollow = true; set('autoFollow', true);
-      I.set({ following: true, followers: I.state().followers + 1 });
-      if (U_()) U_().set('follow', true);
-      paintBadge();
-      emit('follow', { on: true, perks: true, auto: true });
-    }, rand(60000, 150000));
-  }
-
   // ---------------------------------------------------------------- 积分来源
   // 新人礼：第一次进来，取好名字、没有弹窗挡着的时候
   const welcomeT = setInterval(() => {
@@ -411,7 +397,7 @@
   // ---------------------------------------------------------------- 剧情
   on('story:stage', (e) => {
     const n = (e && e.stage) || stageN();
-    if (n >= 4) { schedulePhantom(); scheduleAutoFollow(); }
+    if (n >= 4) { schedulePhantom(); }
   });
   on('story:climax', (e) => { if (e && e.phase === 'start') { st.queue.length = 0; emit('perks:queue', { queue: [] }); emit('perks:closed', {}); } });
   // 刷新以后把留下的东西摆回去：桌上给你的那个杯子、停了的热气、粉丝牌
@@ -421,7 +407,7 @@
     if (st.cup2 && stageN() >= 3) prop('cup2', st.phantom ? 'empty' : true, { instant: true });
     if (st.steamOff && stageN() >= 2) steamOff(true);
     paintBadge();
-    if (stageN() >= 4) { schedulePhantom(); scheduleAutoFollow(); }
+    if (stageN() >= 4) { schedulePhantom(); }
     // 关注过的人下次再来：平台提醒「你关注的主播 寞寞 正在直播」
     const d = D();
     if (d.st.visits > 1 && U_() && U_().get('follow', false) && !d.st.ended && !sessionStorage.getItem('momo:followLive')) {

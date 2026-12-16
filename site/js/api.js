@@ -692,7 +692,7 @@
   function sendDm(to, text, { forwarded_qbox, ...opts } = {}) {
     return v6Step({
       channel: 'dm:' + to,
-      text: text.slice(0, 160),
+      text,
       window_tag: WW.director.cheeseRescueWindow?.active ? 'tapping_crisis' : '',
       forwarded_qbox,
     }, opts);

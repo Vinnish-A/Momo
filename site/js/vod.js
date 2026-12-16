@@ -1793,6 +1793,8 @@
     const spec = DEAD_VOD_ACCOUNTS[account];
     const dm = ui().dm;
     if (runStateApi.get().deadDmIntercepted[account]) {
+      ui().vodPlayer.close('private');
+      location.hash = '#/';
       dm.setStatus(account, 'deleted');
       dm.openThread(account);
       return;
