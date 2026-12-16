@@ -341,7 +341,7 @@
     return true;
   }
 
-  function playStageMotionFromPlan(v2Plan) {
+  function playStageMotionFromPlan(v2Plan, paid) {
     const S = WW.stage;
     if (!S || !v2Plan) return false;
     const reqAct = v2Plan.requested_action
@@ -371,13 +371,13 @@
       } : null);
       if (!spec) return false;
       if (WW.action && typeof WW.action.fromPlan === 'function') {
-        const r = WW.action.fromPlan(spec, { source: 'mogents' });
+        const r = WW.action.fromPlan(spec, { source: 'mogents', paid });
         return Boolean(r && r.handled);
       }
       return false;
     };
 
-    if (shouldLearn) {
+    if (shouldLearn && !paid) {
       S.gaze?.('monitor', { hold: 750 });
       schedule(620, startChoreo);
       return true;
@@ -517,7 +517,7 @@
     return rec;
   }
 
-  function applyOutcome(res, contextText = '') {
+  function applyOutcome(res, contextText = '', { paid = false } = {}) {
     if (!res || !res.ok) return res;
 
     const v2 = res.motions_v2_plan || null;
@@ -559,7 +559,7 @@
     }
 
     if (WW.stage) {
-      const playedMotion = res.motions_v2_plan ? playStageMotionFromPlan(res.motions_v2_plan) : false;
+      const playedMotion = res.motions_v2_plan ? playStageMotionFromPlan(res.motions_v2_plan, paid) : false;
       if (!playedMotion && res.beat) {
         const b = res.beat;
         if (b.uncanny === 'pen_stop') {
@@ -680,6 +680,7 @@
       WW.ui?.chat?.system?.('消息没发出去，请再试一次');
       throw error;
     }
+    if (opts.deferStory) return res;
     if(res.stage?.active?.[0]==='action' && res.stage.ticket!==WW.story?.current?.ticket && body.channel.startsWith('dm:'))res.reply=[];
     WW.story?.update(res);
     if (res && res.ok && opts.autoApply !== false) {

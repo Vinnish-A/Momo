@@ -1,0 +1,72 @@
+// Run with node tools/test/story_timer_test.js
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const source = require('node:fs').readFileSync(require.resolve('../../site/js/story.js'), 'utf8');
+const noop = () => {};
+const stage = (node, options) => ({
+  node, ticket: node + '-ticket', act: 'V', choices: [], lines: [], ...options,
+});
+
+async function session(initial) {
+  let scene = initial, ctx;
+  const timers = new Map(), calls = [];
+  const WW = {
+    api: {
+      getSid: noop, syncSessionState: noop,
+      async story(path, body) {
+        if (!path) return scene;
+        calls.push([path, body.ticket]);
+        return stage('dead');
+      },
+    },
+    store: {get: noop, set: noop}, runState: {get: () => ({})},
+    ui: {launcher: {activeSlot: () => 1, slots: () => []}, vods: {unlock: noop}},
+    director: {st: {qbox: {}}, save: noop, presentStage: noop, present: noop},
+    climax: {present: c => {ctx = c;}}, bus: {emit: noop},
+  };
+  vm.runInNewContext(source, {
+    window: {WW, addEventListener: noop}, document: {addEventListener: noop},
+    navigator: {onLine: true}, AbortController, console,
+    setTimeout(fn, ms) {timers.set(fn, ms); return fn;},
+    clearTimeout(fn) {timers.delete(fn);},
+  });
+  await WW.story.start();
+  return {
+    timers, calls, choose: name => ctx.choose(name),
+    async change(next) {scene = next; await WW.story.refresh();},
+    async expire(ms) {
+      assert.deepEqual([...timers.values()], [ms]);
+      [...timers.keys()][0]();
+      await new Promise(setImmediate);
+      assert.equal(WW.story.current.node, 'dead');
+      assert.equal(timers.size, 0);
+    },
+  };
+}
+
+async function main() {
+  for (const node of ['pen', 'lit']) {
+    const s = stage(node, {choices: ['miss', 'return_pen', 'enter']});
+    const idle = await session(s);
+    await idle.expire(30000);
+    assert.deepEqual(idle.calls, [['/choose/miss', s.ticket]]);
+    const played = await session(s);
+    const old = [...played.timers.keys()][0];
+    const choice = node === 'pen' ? 'return_pen' : 'enter';
+    await played.choose(choice);
+    assert.equal(played.timers.size, 0);
+    old();
+    await new Promise(setImmediate);
+    assert.deepEqual(played.calls, [['/choose/' + choice, s.ticket]]);
+  }
+  const called = await session(stage('called', {remaining: 30}));
+  await called.change(stage('ready', {remaining: 12}));
+  await called.expire(12080);
+  assert.deepEqual(called.calls, [['/timeout', 'ready-ticket']]);
+  const other = await session(stage('window', {act: 'III', choices: ['miss']}));
+  assert.equal(other.timers.size, 0);
+  await other.change(stage('pen', {away: true, choices: ['miss']}));
+  assert.equal(other.timers.size, 0);
+  console.log('PASS 第五幕掉笔与拖亮超时、还笔或进楼取消、暗号剩余时间、离线和跨幕隔离');
+}
+main().catch(e => {console.error(e); process.exitCode = 1;});

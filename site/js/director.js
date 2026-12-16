@@ -479,8 +479,8 @@
         actionWindow(ctx,ACT1_WIN);
         U.chat.setGhost?.(['/200 摇花手','/200 比个心'],'act1_hype');
         break;
-      case 'paid_action': case 'interrupt': case 'drink':
-        if(node!=='paid_action'){
+      case 'laugh': case 'paid_action': case 'interrupt': case 'drink':
+        if(node==='interrupt' || node==='drink'){
           D.cheeseNow='门外的敲门声停了';
           st.cheeseAlive=true;WW.runState.patch({cheeseAlive:true});
           bus().emit('story:cheeseRescued',{clip:node});

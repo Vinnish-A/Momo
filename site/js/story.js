@@ -137,8 +137,13 @@
     WW.director.presentStage(s);
     if(s.departures?.length) WW.climax.depart(s.departures).catch(error);
     WW.bus.emit('story:node',{node:s.node,act:s.act});
-    if(s.remaining!=null && !s.away) later(Math.ceil(s.remaining*1000)+80,()=>send('/timeout'));
     if(s.away) return;
+    // 拖亮后仍要点击进入。喊过暗号的窗口沿用服务端剩余时间。
+    const canMiss = s.act === 'V' && s.choices.includes('miss');
+    const seconds = s.remaining ?? (canMiss ? 30 : null);
+    if (seconds != null) {
+      later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), () => canMiss ? choose('miss') : send('/timeout'));
+    }
     Promise.resolve().then(async()=>{
       if(!valid()) return;
       if(s.active && s.active[0]!=='action') {

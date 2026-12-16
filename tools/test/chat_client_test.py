@@ -34,7 +34,9 @@ def main() -> None:
         elif path == '/api/mogents/v6-step':
             data = request.post_data_json
             calls.append((path, data))
-            if data.get('paid'):
+            if data.get('paid') and data['text'] == '站起来':
+                route.fulfill(json={'ok': True, 'decision': 'paid_action'})
+            elif data.get('paid'):
                 route.fulfill(json={'ok':True,'reply':['我试试'],'motions_v2_plan':{
                     'requested_action':{'code':'M04','id':'m04_flower_hands'}}})
             elif data['channel'] == 'qbox'  and data['text'] != '你喜欢喝热可可吗':
@@ -177,8 +179,8 @@ def main() -> None:
             WW.ui.points.set(220);
             WW.stage.setTapTier=()=>{};
             WW.stage.play=async ()=>({done:true});
-            window.crisis = WW.director.present({
-                s:{node:'tapping',lines:[]},valid:()=>true,cleanup:()=>{},later:()=>{},on:WW.bus.on
+            window.off=[]; window.crisis = WW.director.present({
+                s:{node:'tapping',lines:[]},valid:()=>true,cleanup:fn=>off.push(fn),later:()=>{},on:(e,f)=>off.push(WW.bus.on(e,f))
             });
         }""")
         page.wait_for_function("WW.director.cheeseRescueWindow?.active", timeout=6000)
@@ -189,6 +191,21 @@ def main() -> None:
         assert page.evaluate('plans')==['M04']
         assert page.evaluate('WW.ui.points.get()') == 20
         assert calls[-1][1]['paid'] and calls[-1][1]['window_tag'] == 'tapping_crisis'
+        # A second window tests the real director listener with an unplanned paid request.
+        page.evaluate("""() => {
+            off.forEach(fn=>fn());
+            WW.ui.points.set(220);
+            window.clips=[];
+            WW.stage.has=id=>['wave_small','tap_fingers_desk_2tier'].includes(id);
+            WW.stage.cancelClip=id=>clips.push('stop '+id);
+            WW.stage.play=async id=>{clips.push(id); return {done:true};};
+            WW.director.present({
+                s:{node:'tapping',lines:[]},valid:()=>true,cleanup:()=>{},later:()=>{},on:WW.bus.on
+            });
+        }""")
+        assert page.evaluate("WW.command.run('/200 站起来')")['ok']
+        assert page.evaluate('clips') == ['tap_fingers_desk_2tier', 'stop tap_fingers_desk_2tier', 'wave_small']
+        assert page.evaluate('WW.ui.points.get()') == 20
         assert not errors, errors
         browser.close()
     print('PASS shared session, reviewed chat, anonymous questions, door and room locks, forwarding, DM deletion and paid rescue')

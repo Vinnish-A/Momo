@@ -32,9 +32,8 @@
   let settleWaiters = [];
   let twistedMode = false;       // 撕破脸以后：点什么都是扭曲变体
   let twistedIdx = 0;
-  let grantUntil = 0;            // 付过积分、等后端规划的那一次点播：这段时间里后端给的动作算付过的
   const PAID_SOURCES = new Set(['story', 'perk', 'command']);
-  const isPaid = (opt) => !!(opt && (opt.paid || PAID_SOURCES.has(opt.source))) || grantUntil > Date.now();
+  const isPaid = (opt) => !!(opt && (opt.paid || PAID_SOURCES.has(opt.source)));
   const log = [];                // 最近 30 个动作（测试和自我感知帧读）
 
   const now = () => Date.now();
@@ -194,7 +193,6 @@
     if (w && !isPaid(opt)) return { handled: false, mode: 'unpaid', window: w.id };   // 窗口里没付积分：不算点播
     if (w && resolve(req)?.slot) return {handled:false,mode:'unknown'};
     if (w) {
-      grantUntil = 0;
       w.used += 1;
       // 开始的那一刻通知等开口的人（第三幕：动作一开始敲桌就停）
       const onStart = (a) => {
@@ -282,7 +280,6 @@
     busy: () => !!current,
     interrupt: () => { if (current) current.interrupt(); },
     setTwisted: (on) => { twistedMode = !!on; },
-    grant: (ms) => { grantUntil = ms > 0 ? Date.now() + ms : 0; },
     twisted: () => twistedMode,
     log: () => log.slice(),
     table: () => table,
