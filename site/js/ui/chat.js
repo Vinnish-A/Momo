@@ -235,19 +235,18 @@
     el('div', { class: 'int-board-slot' }));
   const intList = el('ol', { class: 'int-list' });
   const intFoot = el('div', { class: 'int-foot' },
-    el('span', { class: 'int-legend' }, el('i', { class: 'int-dot is-on' }), el('span', { text: '在线观看中（含 24h 挂机老账号）' })));
+    el('span', { class: 'int-legend' }, el('i', { class: 'int-dot is-on' }), el('span', { text: '在线' })));
   intPanel.append(intHead, intList, intFoot);
 
-  // 底部轻盈输入框（保留 WW.ui.chat.inputEl 原生节点 + 行内幽灵灰字补全 + Tab 键帽）
+  // 底部输入框：原生 input + 行内灰字补全（点灰字或按 Tab 收下，不显示按键提示）
   const input = el('input', { type: 'text', placeholder: t('inputPh'), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': t('inputPh') });
   const ghostTypedEl = el('span', { class: 'cg-typed' });
   const ghostRestEl = el('span', { class: 'cg-rest' });
   const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
-  const tabKeyBtn = el('button', { class: 'ci-tab-key', type: 'button', hidden: true, tabindex: '-1', title: '按 Tab 键或轻触补全' }, el('kbd', { text: 'Tab' }));
   const ciField = el('div', { class: 'ci-field' }, input, ghostMirror);
   const cc = el('span', { class: 'cc tnum', text: '0/40' });
   const sendBtn = el('button', { class: 'ci-send', type: 'button', disabled: true, 'aria-label': t('send'), title: t('send'), html: icon('send') });
-  const ciBox = el('div', { class: 'ci-box' }, ciField, tabKeyBtn, cc, sendBtn);
+  const ciBox = el('div', { class: 'ci-box' }, ciField, cc, sendBtn);
 
   const emoBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('emotePanel'), title: t('emotePanel'), 'aria-haspopup': 'dialog', html: icon('smile') });
   const giftBtn = el('button', { class: 'icon-btn gift-btn', type: 'button', 'aria-label': t('cocoa'), title: t('cocoa'), 'aria-haspopup': 'dialog',
@@ -426,29 +425,25 @@
     const val = input.value || '';
     if (!cand) {
       ghostMirror.hidden = true;
-      tabKeyBtn.hidden = true;
       if (activeTab === 'public' && !input.classList.contains('is-tug-war') && input.placeholder === '') {
         input.placeholder = publicPhSaved || t('inputPh');
       }
       return;
     }
     if (val === '') {
-      // 空输入时用幽灵镜像 + Tab 键帽取代灰暗原生 placeholder，避免重影
+      // 空输入时灰字取代原生 placeholder，避免重影
       if (input.placeholder && !input.classList.contains('is-tug-war')) input.placeholder = '';
       ghostTypedEl.textContent = '';
       ghostRestEl.textContent = cand;
       ghostMirror.hidden = false;
-      tabKeyBtn.hidden = false;
       return;
     }
     if (cand.startsWith(val) && cand.length > val.length) {
       ghostTypedEl.textContent = val;
       ghostRestEl.textContent = cand.slice(val.length);
       ghostMirror.hidden = false;
-      tabKeyBtn.hidden = false;
     } else {
       ghostMirror.hidden = true;
-      tabKeyBtn.hidden = true;
     }
   }
 
@@ -502,9 +497,10 @@
   };
   chat.ghostState = () => ({ mode: ghost.mode, list: ghost.list.slice(), index: ghost.idx, current: currentGhostCandidate() });
 
-  tabKeyBtn.addEventListener('pointerdown', (e) => e.preventDefault());
-  tabKeyBtn.addEventListener('click', () => completeGhost());
-  ghostMirror.addEventListener('click', () => completeGhost());
+  // 灰字盖在输入框上：第一下点击只是把光标放进去，光标已经在框里时再点灰字才收下
+  let ghostArmed = false;
+  ghostMirror.addEventListener('mousedown', (e) => { e.preventDefault(); ghostArmed = doc.activeElement === input; input.focus(); });
+  ghostMirror.addEventListener('click', () => { if (ghostArmed) completeGhost(); });
 
   _.on('mogents:ghost_hint', (p) => {
     if (!p) return;
@@ -646,7 +642,7 @@
       });
       bubble.append(att);
     }
-    if (mine) bubble.append(el('small', { class: 'dmm-read', style: 'display:block;text-align:right;opacity:.62;font-size:11px;margin-top:3px', text: m.failed ? '没收到回执' : m.read ? '已读' : '未读' }));
+    if (mine) bubble.append(el('small', { class: 'dmm-read' + (m.read ? ' is-read' : ''), text: m.failed ? '没收到回执' : m.read ? '已读' : '未读' }));
     if (mine) row.append(bubble, av);
     else row.append(av, bubble);
     return row;
@@ -662,7 +658,6 @@
           type: 'button',
           class: 'dm-fwd-qbox-btn',
           text: '转发提问箱记录',
-          style: 'margin-left:auto;margin-right:8px;padding:2px 8px;border-radius:999px;border:1px solid rgba(224,169,82,0.45);background:rgba(224,169,82,0.12);color:#e9c785;font-size:11.5px;cursor:pointer',
         })
       : null;
     if (fwdBtn) fwdBtn.addEventListener('click', () => dmApi.forwardLatestQbox(th.name));
@@ -727,7 +722,7 @@
     m.read = read;
     saveDm();
     const label = dmFeed.querySelector('[data-mid="' + CSS.escape(m.id) + '"] .dmm-read');
-    if (label) label.textContent = read ? '已读' : '未读';
+    if (label) { label.textContent = read ? '已读' : '未读'; label.classList.toggle('is-read', read); }
   }
   function appendDmMessage(who, msg) {
     if (!msg.self && taken(who)) return null;
@@ -2165,7 +2160,7 @@
   // ---------------------------------------------------------------- 在线观众名单
   let vList = [];
   viewers.set = function (arr) { vList = (arr || []).map((v) => Object.assign({ state: 'watching' }, v, v.name ? { name: v.name } : null)); renderViewers(); };
-  viewers.setState = function (name, state) { const v = vList.find((x) => x.name === name); if (v) { v.state = state; renderViewers(); } emit('ui:viewerState', { name, state }); };
+  viewers.setState = function (name, state) { const v = vList.find((x) => x.name === name); if (v) v.state = state; renderViewers(); emit('ui:viewerState', { name, state }); };
   viewers.add = function (v) { vList.push(Object.assign({ state: 'watching' }, v, v.name ? { name: v.name } : null)); renderViewers(); };
   viewers.remove = function (name) { vList = vList.filter((x) => x.name !== name); renderViewers(); };
   viewers.list = () => vList.map((v) => Object.assign({}, v));
@@ -2216,8 +2211,17 @@
   _.on('ui:onAir', () => renderViewers());
   viewers.grey = (name, on = true) => viewers.setState(name, on ? 'grey' : 'watching');
   let vwDirty = true;
+  // 挂机号（四个死号和「在吗」）从不说话，也一直挂在在线列表里；送走她以后才一起熄灭
+  function idleViewers() {
+    return getIntimacyRanks()
+      .filter((r) => (r.deceased || r.name === '在吗') && !vList.some((v) => v.name === r.name))
+      .map((r) => ({ name: r.name, avatar: r.avatar, level: r.legacyHost ? null : r.level,
+        state: intState.extinguished.has(r.name) || (r.deceased && intState.deceasedGrey) ? 'grey' : 'watching' }));
+  }
+  viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length;
   function renderViewers() {
-    const n = headCount != null ? headCount : vList.length;
+    const n = (headCount != null ? headCount : vList.length) + viewers.idleLit();
+    if (ui.live) ui.live.refreshCount();
     const hHtml = icon('user') + `<span class="tnum">${esc(compactHeadText(n))}</span>` + icon('chev-d');
     if (vwBtn.innerHTML !== hHtml) vwBtn.innerHTML = hHtml;
     vwBtn.setAttribute('aria-label', headText(n));
@@ -2229,8 +2233,9 @@
   function paintViewers() {
     vwDirty = false;
     vwPanel.innerHTML = '';
-    if (!vList.length) { vwPanel.append(el('div', { class: 'vw-empty', text: t('viewersEmpty') })); return; }
-    for (const v of vList) {
+    const rows = vList.concat(idleViewers());
+    if (!rows.length) { vwPanel.append(el('div', { class: 'vw-empty', text: t('viewersEmpty') })); return; }
+    for (const v of rows) {
       const b = el('button', { class: 'vw-row' + (v.state === 'grey' ? ' is-grey' : ''), type: 'button', role: 'listitem', 'data-name': v.name },
         el('img', { src: _.avatarUrl(v.avatar, v.name), alt: '' }),
         el('span', { class: 'nm', style: { color: _.nameColor(v.name, v.color) }, text: v.name }));

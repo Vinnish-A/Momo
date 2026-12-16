@@ -217,9 +217,11 @@
   ptsBtn.addEventListener('click', () => {
     if (!ptsMenu.hidden) return closePts();
     buildPts();
-    Object.assign(ptsMenu.style, { top: 'calc(100% + 6px)', right: '0' });
+    Object.assign(ptsMenu.style, { top: 'calc(100% + 6px)', bottom: 'auto', right: '0' });
     closePts = _.popover(ptsMenu, ptsBtn, () => ptsBtn.setAttribute('aria-expanded', 'false'));
     ptsBtn.setAttribute('aria-expanded', 'true');
+    // 下面放不下就往上开，/80 到 /200 一眼都能看到
+    if (ptsMenu.getBoundingClientRect().bottom > innerHeight - 8) Object.assign(ptsMenu.style, { top: 'auto', bottom: 'calc(100% + 6px)' });
     const mr = ptsMenu.getBoundingClientRect(), vw = doc.documentElement.clientWidth;
     let dx = 0;
     if (mr.left < 8) dx = 8 - mr.left; else if (mr.right > vw - 8) dx = vw - 8 - mr.right;

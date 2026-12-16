@@ -82,8 +82,11 @@
     if (stage === 4) setTimeout(live.curtainReturn, 1200);
     else P.querySelector('.curtain-palm')?.remove();
   });
+  // 「主播暂时离开」时角标变灰，回来后换回 LIVE
   live.setStatus = function (label) {
-    $.badge.querySelector('.live').lastChild.textContent = label || '直播中';
+    const away = !!label && label !== '直播中';
+    $.badge.classList.toggle('is-away', away);
+    $.badge.querySelector('.live').lastChild.textContent = away ? label : t('badgeLive');
   };
   live.setBadge = function ({ day, start } = {}) {
     if (day != null) st.day = day;
@@ -109,9 +112,12 @@
     }
   });
   live.getCount = () => st.count;
+  live.refreshCount = () => live.setCount(st.count);
+  // 画面角上的人数和右侧名单一致：加上一直挂着的挂机号
   live.setCount = function (n) {
     st.count = n;
     if (n == null || doc.documentElement.classList.contains('off-air')) { $.count.hidden = true; return; }
+    n += ui.viewers?.idleLit?.() || 0;
     $.count.innerHTML = icon('user') + `<b>${esc(_.fmtNum(n))}</b>`;
     $.count.setAttribute('aria-label', t('viewersAria', { n }));
     $.count.hidden = false;

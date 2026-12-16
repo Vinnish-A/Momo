@@ -210,7 +210,7 @@
     const retryBtn = el('button', {
       type: 'button',
       class: 'btn btn-primary de-retry-btn',
-      html: icon('refresh') + '<span>从当前节点重试（记录本局回档标记）</span>',
+      html: icon('refresh') + '<span>重试</span>',
       onclick: () => {
         if (ui.launcher && ui.launcher.markApexTainted) ui.launcher.markApexTainted('dead_end_retry');
         else if (WW.runState && WW.runState.patch) WW.runState.patch({ apexTainted: true, apex_tainted: true });
@@ -221,10 +221,18 @@
       },
     });
 
+    // 冻结的在线列表：出事那一刻谁的灯灭了、谁的还亮着
+    const ranks = ui.intimacy ? ui.intimacy.ranks() : [];
+    const frozen = el('ul', { class: 'de-online', 'aria-label': '在线列表' },
+      ...ranks.map((r) => el('li', { class: r.online ? 'is-on' : 'is-off' },
+        el('img', { src: _.avatarUrl(r.avatar, r.name), alt: '' }),
+        el('span', { class: 'nm', text: r.name }),
+        el('i', { class: 'dot', 'aria-label': r.online ? '在线' : '离线' }))));
+
     const card = el('div', { class: 'de-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText },
-      el('div', { class: 'de-kicker tnum', text: 'SIGNAL LOST · SESSION INTERRUPTED' }),
       el('h2', { class: 'de-title', text: titleText }),
       el('p', { class: 'de-reason', text: reasonText }),
+      frozen,
       el('div', { class: 'de-actions' },
         retryBtn,
         el('button', {
@@ -235,7 +243,7 @@
         })
       ),
       el('div', { class: 'de-slots-wrap' },
-        el('div', { class: 'de-slots-hd', text: '快速读取 / 切换独立存档位（6 槽位）' }),
+        el('div', { class: 'de-slots-hd', text: '存档' }),
         slotGrid
       )
     );

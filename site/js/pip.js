@@ -202,7 +202,7 @@
   const AW = 640, AVH = 360, ACH = 240, AH = AVH + ACH;
   const A = { cv: null, cx: null, st: null, sx: null, video: null, stream: null, mo: null, rows: [], dirty: true, list: null };
   const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei", system-ui, sans-serif';
-  const C = { ink: '#1f2329', ink2: '#545b66', ink3: '#8a919c', line: '#e4e7eb', accent: '#3c6e91', accentInk: '#2d5877', soft: '#e6eef4', softLine: '#d7e3ec', paper3: '#eef0f3', live: '#d9473a' };
+  const C = { ink: '#221e20', ink2: '#5a5155', ink3: '#908489', line: '#eadfe3', accent: '#955b6d', accentInk: '#784354', soft: '#f4e8ec', softLine: '#e6d4da', paper3: '#f1eaed', live: '#d9473a' };
   const FS = 20, LH = 27, AV = 26, PX = 14, TX = PX + AV + 10, TW = AW - TX - PX;
   const IMG = new Map();
   function img(src) {
