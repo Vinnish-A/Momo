@@ -1,0 +1,99 @@
+from urllib.parse import urlencode
+
+"""Launch only a private server. No attach mode, shared profile or permanent state."""
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+
+
+@contextmanager
+def room(model=False, headed=False, at=None):
+    with (
+        tempfile.TemporaryDirectory(prefix="momo-real-") as temp,
+        socket.socket() as unused,
+    ):
+        ready = Path(temp) / "ready"
+        unused.bind(("127.0.0.1", 0))
+        tts = unused.getsockname()[1]
+        env = dict(
+            os.environ,
+            TMPDIR=temp,
+            MOMO_STATE=temp,
+            MOMO_TTS_URL=f"http://127.0.0.1:{tts}",
+            PYTHONDONTWRITEBYTECODE="1",
+        )
+        for key in ("MOMO_AUDIT_TRACE", "MOMO_TEST_CHOICES", "MOMO_PORT"):
+            env.pop(key, None)
+        args = [
+            sys.executable,
+            "-B",
+            str(HERE.parent / "serve.py"),
+            "--port",
+            "0",
+            "--ready",
+            str(ready),
+        ]
+        if model:
+            args.append("--model")
+        proc = subprocess.Popen(
+            args,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            end = time.monotonic() + 75
+            while not ready.exists() or not ready.read_text():
+                if proc.poll() is not None or time.monotonic() > end:
+                    raise RuntimeError("独立试玩服务未就绪")
+                time.sleep(0.1)
+            port = int(ready.read_text())
+            if port == 8931:
+                raise RuntimeError("端口冲突")
+            with sync_playwright() as pw:
+                b = pw.chromium.launch(
+                    headless=not headed,
+                    args=[
+                        "--enable-unsafe-swiftshader",
+                        "--disable-gpu-compositing",
+                        "--autoplay-policy=no-user-gesture-required",
+                    ],
+                )
+                ctx = b.new_context(
+                    viewport={"width": 1200, "height": 820}, locale="zh-CN"
+                )
+                ctx.add_init_script(path=HERE / "ears.js")
+                p = ctx.new_page()
+                p.set_default_timeout(5000)
+                try:
+                    query = urlencode({"nowarm": 1, **({"at": at} if at else {})})
+                    p.goto(
+                        f"http://127.0.0.1:{port}/?{query}",
+                        wait_until="domcontentloaded",
+                        timeout=90000,
+                    )
+                    p.wait_for_function(
+                        "!!window.WW?.stage && (!!WW.ui?.live?.gate?.isOpen() || !!WW.story?.current)",
+                        timeout=120000,
+                    )
+                    yield p
+                finally:
+                    b.close()
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(12)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
