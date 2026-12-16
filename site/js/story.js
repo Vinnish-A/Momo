@@ -43,6 +43,11 @@
   function refresh() { return queue(async () => render(await api.story())); }
   function update(outcome) {
     if (!running || !outcome?.stage) return;
+    if(outcome.decision?.startsWith('early_')){
+      const first=outcome.decision.slice(6);
+      const words=WW.director.st.agreedSignalWords||{};
+      WW.pressure.lost(first,...current.bound.filter(n=>words[first] && words[n]===words[first] && current.choices.includes('early_'+n)));
+    }
     for (const name of outcome.call_out || []) WW.director.callOutRegular(name);
 
     if (outcome.stage.ticket !== current?.ticket) {

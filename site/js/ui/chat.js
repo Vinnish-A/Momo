@@ -306,6 +306,7 @@
     if (typeof o === 'string') o = { contact: o };
     if (next === 'board') next = 'intimacy';
     if (!['public', 'dm', 'intimacy'].includes(next)) next = 'public';
+    if(next!==activeTab)withdraw();
     activeTab = next;
     box.dataset.tab = next;
     for (const [b, k] of [[tabPublicBtn, 'public'], [tabDmBtn, 'dm'], [tabIntBtn, 'intimacy']]) {
@@ -354,10 +355,58 @@
 
   // 剧情临时换掉某个私聊窗口的灰字（第三幕芝士私聊里的诱导：「说不定真是外卖员，开门看一眼呗」）
   const dmGhostOverride = new Map();
+  // 临时暗号只占灰字层。用后端仍允许提前喊出的约定，发送照走公屏。
+  let offered='', fade, quiet=0;
+  function signalWords(){
+    const s=WW.story.current;
+    if(s?.act!=='IV'||s.active||s.away)return [];
+    const agreed=WW.director.st.agreedSignalWords||{};
+    const words=s.bound.filter(name=>s.choices.includes('early_'+name)).map(name=>agreed[name]).filter(Boolean);
+    const custom=words.filter(word=>word!=='救我');
+    return [...new Set(custom.length?custom:words)];
+  }
+  function withdraw(){
+    if(!offered)return;
+    offered='';
+    fade.cancel();
+    updCount();
+    syncGhostMirror();
+  }
+  function offerSignal(word){
+    offered=word;
+    updCount();
+    syncGhostMirror();
+    fade=ghostRestEl.animate([{opacity:0},{opacity:1,offset:.14},{opacity:1,offset:.8},{opacity:0}],4900);
+    fade.onfinish=withdraw;
+  }
+  input.addEventListener('compositionstart',withdraw);
+  input.addEventListener('input',()=>{quiet=0;withdraw();});
+  document.addEventListener('visibilitychange',withdraw);
+  _.on('story:stage',withdraw);
+  _.on('modal:open',withdraw);
+  setInterval(()=>{
+    const words=signalWords();
+    const free=words.length && activeTab==='public' && !composing && !input.disabled && !input.value &&
+      !document.hidden && input.offsetWidth && !WW.director.modalOpen && !WW.games?.running && ghost.enabled;
+    if(offered){
+      if(!free || !words.includes(offered))withdraw();
+      return;
+    }
+    if(!free)return;
+    const log=WW.traces.data();
+    const cue=log.signalCue || {count:0,max:2+Math.floor(Math.random()*2),gap:16000+Math.random()*12000};
+    if(!log.signalCue){log.signalCue=cue;WW.traces.save(log);}
+    if(cue.count>=cue.max || (quiet+=500)<cue.gap)return;
+    quiet=0;
+    offerSignal(words[cue.count++%words.length]);
+    cue.gap=53000+Math.random()*32000;
+    WW.traces.save(log);
+  },500);
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
-    if (chat.localGhost) return chat.localGhost;
+    if (offered && activeTab==='public' && !input.value) return offered;
+    if (chat.localGhost && activeTab==='public') return chat.localGhost;
     if (activeTab === 'dm') {
       const th = dmState.threads.get(dmState.current);
       if (th && th.status !== 'online') return '';
@@ -408,6 +457,7 @@
     const val = input.value || '';
     if (!cand || input.disabled) return false;
     if (val !== '' && !(cand.startsWith(val) && cand.length > val.length)) return false;
+    withdraw();
     input.value = [...cand].slice(0, MAX).join('');
     updCount();
     syncGhostMirror();
@@ -1640,7 +1690,7 @@
     cc.textContent = n + '/' + MAX;
     cc.classList.toggle('is-full', n >= MAX);
     ciBox.classList.toggle('has-text', n > 0);
-    sendBtn.disabled = input.disabled || !input.value.trim();
+    sendBtn.disabled = input.disabled || (!input.value.trim() && !offered);
   }
   function clamp() { if (len(input.value) > MAX) input.value = [...input.value].slice(0, MAX).join(''); }
 
@@ -1831,7 +1881,8 @@
 
   let lastSend;
   function send() {
-    const text = input.value.trim();
+    const signal=offered && !input.value && activeTab==='public' && !composing && signalWords().includes(offered);
+    const text = signal ? offered : input.value.trim();
     if (!text || input.disabled) return;
     const target = activeTab === 'dm' ? 'dm:' + dmState.current : activeTab;
     if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return; }
@@ -1869,6 +1920,7 @@
     chat.setOptions(null);
     const to = atTo(text);
     remember();
+    withdraw();
     emit('chat:send', to ? { text, to } : { text });
     // 仅在第五幕重连逃生窗口发出约定的「救我」信号时，由 climax.js / UI 错落熄灯（避免第四幕说“高数救我”或商量“待会发救我”误灭灯）
     if (WW.climax?.running && WW.climax?.phase === 'reconnect' && /救我/.test(text)) {

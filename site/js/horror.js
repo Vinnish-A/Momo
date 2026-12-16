@@ -58,6 +58,7 @@
   function chair() {
     entered = Date.now();
     WW.frights.chair();
+    const stop=WW.pressure.empty();
     const start = D.vnow(), until = 90000 + Math.random() * 20000;
     let next = start + 3000, open = true, away = false;
     const visible = () => open && !D.modalOpen && !document.hidden && ui.chat.tab() === 'public';
@@ -67,7 +68,7 @@
         away = !away;
         ui.live.setStatus(away ? '主播暂时离开' : '直播中');
       }
-      if (now < next || now - point.at < 3000 || !visible() || ui.chat.inputValue()) return;
+      if ((t>10000 && t<79000) || now < next || now - point.at < 3000 || !visible() || ui.chat.inputValue()) return;
       const log = traces.data();
       if (log.crawls >= 2 || (log.crawls && !point.at)) return;
       next = now + 50000;
@@ -77,6 +78,7 @@
     }, 250);
     return () => {
       open = false;
+      stop();
       clearInterval(id);
       ui.live.setStatus('直播中');
       ui.chat.echo('');
@@ -166,7 +168,7 @@
     WW.audio.sfx('pound_heavy');
     ui.dm.taken();
     const token = WW.fx.hush();
-    setTimeout(() => WW.fx.unhush(token), 3600);
+    return WW.pressure.merge().finally(()=>WW.fx.unhush(token));
   }
   function pending(node) {
     return ['pardon', 'desync', 'taken', 'borrowed'].includes(node) && !D.st.said['heard:' + node];
@@ -194,8 +196,8 @@
       A.sfx('cap', { gain: -9 });
       await wait(520);
     } else {
-      taken();
-      await wait(Math.max(0, D.st.said.cheeseTakenAt + 3600 - Date.now()));
+      await taken();
+      await wait(2300);
     }
     for (const line of lines) {
       if (line.channel !== 'public') continue;

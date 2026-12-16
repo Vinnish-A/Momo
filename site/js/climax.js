@@ -833,8 +833,8 @@
       case 'camera':
         await say('TM05');
         return choose(await requestTablemateCameraOnce()==='granted'?'allow':'deny');
-      case 'allow':await say('TM06');await sleep(300);return say('TM07');
-      case 'deny':await say('TM08');await sleep(300);return say('TM09');
+      case 'allow':await say('TM06');await say('TM07');return WW.pressure.press();
+      case 'deny':await say('TM08');await say('TM09');return WW.pressure.press();
       case 'memory':return sayLedger(ledger);
       case 'stay1':case 'stay2':case 'stay3': {
         X.phase='tablemate';
@@ -866,7 +866,7 @@
         }
         return;
       case 'good':return retrievePen(D);
-      case 'diary':return runHandCamDiary(D);
+      case 'diary':await WW.pressure.paper();return runHandCamDiary(D);
       case 'day1031':U.live.nextStream();return;
       case 'welcome_back':return runUnstoppableWelcome(D);
       case 'resist':return;
@@ -876,6 +876,7 @@
       case 'C':return finishEndingC(D);
       case 'Ω':return finishEndingApex(D);
       case 'landing':case 'shortcut':
+        if(s.node==='landing')await WW.pressure.age();
         WW.crossPen.enterPortal();
         return new Promise(resolve=>cleanup(resolve));
     }

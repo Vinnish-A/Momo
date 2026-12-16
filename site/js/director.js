@@ -613,18 +613,10 @@
         D.herAway=true; S.hideHer(true,{ms:0});audio().pen(true);
         cleanup(WW.horror.chair());
         on('modal:close',({kind})=>{if(['vod','qbox','dm'].includes(kind))choose('close_popup');});
-        if(!D.modalOpen)U.qbox.open();
+        // 空椅期间由玩家自行开窗，关窗仍交给原来的 close_popup。
         return;
       case 'back':
-        if (!st.said.hushed) await hushThenTwo();
-        await WW.action.settled();
-        const seat = await WW.action.perform('return_to_seat', {source:'story'});
-        if (!seat.done) {
-          console.warn('回座动作中断，改从桌下起身',seat.reason || seat.error);
-          await S.hideHer(true);
-          const rise = await S.hideHer(false,{from:'below',ms:8500});
-          if (!rise.done) throw Error('回座动作中断');
-        }
+        await WW.pressure.rise();
         D.herAway=false;
         WW.horror.returned();
         return;

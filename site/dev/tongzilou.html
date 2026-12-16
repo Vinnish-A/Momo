@@ -451,6 +451,7 @@
   <script type="module">
     import * as corridorMotions from '/motions/motions/corridor.js';
     import { ceremonySound, danceReprise } from '../js/room-reprises.js';
+    import { thirdFloor } from '../js/third-floor.js';
     import { penLight } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
     import { driveWraith } from '/motions/motions/corridor.js';
@@ -5848,13 +5849,17 @@
         !m.active ? '盲数潜伏' : (m.stunTimer > 0 ? '折身硬直0.5s' : (m.mode === 'chase' ? (m.floor + 'F追 ' + m.speed.toFixed(1)) : (m.floor + 'F巡')));
     }
 
+    const openThirdFloor = thirdFloor(WW,corridorMotions);
+    const doorClock = new THREE.Clock();
     function renderFrame() {
       // 楼板遮挡其他楼层，楼梯转角处还要看得到相邻的走廊。
       for (const [floor, group] of Object.entries(floorGroups)) {
         group.visible = Math.abs(Number(floor)-state.floor) <= (state.zone==='stair' ? 1 : 0);
       }
       renderer.clear();
+      const restoreDoors = openThirdFloor(state,roomsList,Math.min(.1,doorClock.getDelta()));
       renderer.render(scene, camera);
+      restoreDoors?.();
       if (!evolutionSystem.rt.active) {
         renderer.clearDepth();
         renderer.render(vmScene, vmCamera);
