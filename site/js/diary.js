@@ -48,6 +48,10 @@
 
   async function show(name, history, sleep) {
     const S = WW.stage, pages = pagesFor(name, history);
+    // 同桌的前倾和注视都会让书写暂停，切到手部机位时松开。
+    S.leanIn(false);
+    S.gaze(null);
+    S.penRest(false);
     WW.ui.chat.echo('');
     WW.bus.emit('story:diary_hand_pov', { pages: pages.length });
     for (let page = history.length; page < pages.length; page++) {

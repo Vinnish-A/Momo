@@ -26,7 +26,7 @@ async function session(initial) {
   };
   vm.runInNewContext(source, {
     window: {WW, addEventListener: noop}, document: {addEventListener: noop},
-    navigator: {onLine: true}, AbortController, console,
+    navigator: {onLine: true}, URLSearchParams, AbortController, console,
     setTimeout(fn, ms) {timers.set(fn, ms); return fn;},
     clearTimeout(fn) {timers.delete(fn);},
   });
