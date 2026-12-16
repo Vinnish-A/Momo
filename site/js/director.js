@@ -52,7 +52,7 @@
   });
   let st = DEF();
   function load() {
-    st = Object.assign(DEF(), WW.store.get('st', {}) || {});
+    st = WW.story.at && !history.state?.jumpSid ? DEF() : Object.assign(DEF(), WW.store.get('st', {}) || {});
     // 被踢出去以后重新进来：上一局的东西在踢的那一刻已经清掉了；这里再扫一遍那之后又写进来的（弹幕记录之类）
     if (st.kickReset) { delete st.kickReset; D.kickFresh = true; wipeLocal(); WW.store.set('st', st); }
   }
@@ -185,6 +185,10 @@
       await WW.story.start();
     };
     const sub = kickN() && !st.said.zaima ? `你被移出过直播间${kickN()}次` : undefined;
+    if (WW.story.at) {
+      audio().unlock();
+      return go();
+    }
     const g = !audio()?.started && ui().live?.gate ? ui().live.gate({ text: '进入自习室', sub, headphones: true, notify: true }) : null;
     if (g && g.then) g.then(go); else go();
   }

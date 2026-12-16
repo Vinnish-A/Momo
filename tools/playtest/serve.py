@@ -174,6 +174,7 @@ def main():
     ):
         os.environ.update(
             MOMO_STATE=state,
+            MOMO_DEBUG="1",
             MOMO_PER_MIN="5000",
             MOMO_SCRIPT=str(ROOT / "Monet/scripts/momo"),
         )

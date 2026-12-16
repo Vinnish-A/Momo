@@ -52,13 +52,13 @@ def service(args):
 
 
 class Game:
-    def __init__(self, api, seed):
+    def __init__(self, api, seed, at=None):
         self.api = api
         self.sid = secrets.token_hex(12)
         self.path = BASE + "story/" + self.sid
         self.control = "/__playtest/" + self.sid
         self.start = time.monotonic()
-        self.extra = 0
+        self.extra = self.offset = 0
         self.slots = {}
         self.chat = []
         self.dms = defaultdict(list)
@@ -93,7 +93,12 @@ class Game:
         self.post("/api/session")
         if seed:
             self.post(BASE + "session-state", seed=seed)
-        self.refresh("进房")
+        if at:
+            point = self.post(self.path + "/jump", node=at)
+            self.offset = point["scene"]["elapsed"]
+            for line in point["scene"]["dialogue"]:
+                self.message(line["channel"],line.get("actor","你"),line["text"])
+        self.refresh("跳到 " + at if at else "进房")
 
     def post(self, path, **data):
         res = self.api.post(path, json=dict(sid=self.sid, **data))
@@ -114,7 +119,7 @@ class Game:
             print(s, file=f)
 
     def elapsed(self):
-        return time.monotonic() - self.start + self.extra
+        return time.monotonic() - self.start + self.extra + self.offset
 
     def wait(self, t):
         if t < 0:
@@ -646,6 +651,7 @@ def main():
     )
     mode.add_argument("--port", type=int, help="连接已经使用临时状态目录启动的试玩服务")
     p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--at", help="从 Monet 节点开始")
     p.add_argument("--seed", type=int)
     p.add_argument("--script", type=Path)
     p.add_argument("--route", choices=list(ENDINGS) + list(PROOFS))
@@ -666,9 +672,9 @@ def main():
     )
     with (
         service(args) as url,
-        httpx.Client(base_url=url, timeout=40, trust_env=False) as api,
+        httpx.Client(base_url=url, timeout=120 if args.at else 40, trust_env=False) as api,
     ):
-        g = Game(api, args.seed)
+        g = Game(api, args.seed, args.at)
         try:
             for raw in lines:
                 line = raw.strip()

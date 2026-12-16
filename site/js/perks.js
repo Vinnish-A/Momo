@@ -391,6 +391,7 @@
   // ---------------------------------------------------------------- 积分来源
   // 新人礼：第一次进来，取好名字、没有弹窗挡着的时候
   const welcomeT = setInterval(() => {
+    if (WW.story?.at) { st.welcome=true; set('welcome',true); }
     if (st.welcome) { clearInterval(welcomeT); return; }
     const d = D(), M = U_() && U_().modal;
     if (!ui().points || !d || !d.st || !d.st.name || doc.hidden || (M && M.stack.length) || climax()) return;

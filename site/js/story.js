@@ -1,6 +1,8 @@
 // One ticket owns one performance, including its listeners and timers.
 (function ({WW}) {
   const api = WW.api;
+  const at = new URLSearchParams(window.location?.search).get('at');
+  const resumeJump = at && window.history.state?.jumpSid;
   let current, active, serial = Promise.resolve(), running = false;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   let retry, reconnect, leaving = false;
@@ -140,6 +142,10 @@
     const ctx={s,signal,valid,cleanup,later,send,choose,button,on,wait};
     sync(s);
     WW.director.presentStage(s);
+    if (s.scene?.checkpoint) {
+      WW.crossPen.enterPortal();
+      return;
+    }
     if(s.departures?.length) WW.climax.depart(s.departures).catch(error);
     WW.bus.emit('story:node',{node:s.node,act:s.act});
     if(s.away) return;
@@ -172,16 +178,72 @@
       error(e, start);
     }
   }
+  function restoreScene(s) {
+    const scene=s.scene;
+    const {stage,ui,chat,director:{st}}=WW;
+    st.beat5_completed=s.act!=='I';
+    st.penCaughtAct1=scene.caught;
+    st.cheeseAlive=scene.saved;
+    st.said.chicken=scene.mic;
+    st.said.penDrop=st.beat5_completed || scene.pen==='player';
+    st.s5=s.act==='V';
+    ui.live.setMic(scene.mic);
+    const close=scene.camera==='tablemate' && !['spill','pen','lit','called','ready','good','diary'].includes(s.node);
+    stage.shot(close?'close':s.node==='diary'?'hand':'stream');
+    if(close) {
+      stage.gaze('camera',{hold:-1,blink:false});
+      stage.prop('cup2',true);
+      ui.endings.tablemateClear({active:true,phase:'enter',player:st.name});
+    }
+    if(scene.pen==='player')stage.penHolder.setHeroOffscreen(true);
+    if(s.act==='V') chat.chatterOn=false;
+    for (const [who,status] of Object.entries(scene.residents)) {
+      const gone=status==='dead'||s.exited.includes(who);
+      if(gone || st.s5) {
+        chat.silent.add(who);
+        ui.viewers.setState(who,'grey');
+        ui.members.setState(who,{state:'grey'});
+      }
+      if(gone || status==='blocked')ui.dm.setStatus(who,gone?'offline':'blocked');
+    }
+    ui.vods.setUnlocked(s.unlocked);
+    WW.runState.patch({stage:['','I','II','III','IV','V'].indexOf(s.act),
+      cheeseAlive:scene.saved,penCaughtAct1:scene.caught,beat5_completed:st.beat5_completed,
+      exitedActors:s.exited,agreedActors:s.bound,unlockedVods:s.unlocked});
+    if(at && !resumeJump) {
+      st.name='青枣';
+      ui.chat.setSelf({name:st.name});
+      ui.points.set(scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
+      ui.chat.clear();
+      chat.recent.length=0;
+      WW.director.enteredAt-=scene.elapsed*1000;
+    }
+    ui.dm.restoreDialogue(scene.dialogue,!!at && !resumeJump);
+    if((at && !resumeJump) || !ui.chat.savedLog().length) {
+      for(const line of scene.dialogue.filter(l=>['public','tablemate'].includes(l.channel)).slice(-50)){
+        const user=line.actor||st.name;
+        const her=user==='寞寞', self=!line.actor;
+        const id=ui.chat.push({user,text:line.text,self,kind:her?'her':self?'self':'viewer'},{quiet:true,noLog:!at});
+        chat.recent.push({id,user,text:line.text,self,her,at:Date.now()});
+      }
+    }
+  }
   async function connect() {
     const slot=WW.ui.launcher.activeSlot();
     const record=WW.ui.launcher.slots()[slot-1];
-    const saved = record?.sid || WW.store.get('liveSession');
-    if(saved && saved!==api.getSid()) await api.useSession(saved);
+    if(at) {
+      await api.useSession(resumeJump || crypto.randomUUID());
+    } else {
+      const saved = record?.sid || WW.store.get('liveSession');
+      if(saved && saved!==api.getSid()) await api.useSession(saved);
+    }
     await api.syncSessionState({seed:WW.runState.get().seed});
-    const s=await api.story();
+    let s=at && !resumeJump ? await api.story('/jump',{node:at}) : await api.story();
+    if(at) history.replaceState({jumpSid:api.getSid()},'');
+    if(s.away) {await api.story('/return');s=await api.story();}
     WW.store.set('liveSession',api.getSid());
+    if(s.scene && (at || s.revision))restoreScene(s);
     running=true;
-    if(s.away) {await api.story('/return');return refresh();}
     render(s);
   }
 
@@ -209,12 +271,12 @@
   });
   window.addEventListener('pagehide',()=>{
     leaving = true;
-    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !WW.crossPen?.portalArmed)
+    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing','shortcut'].includes(current?.node))
       navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
   });
   window.addEventListener('pageshow', event => {
     leaving = false;
     if (event.persisted && running && !current?.ending) start();
   });
-  WW.story={start,update,refresh,get current(){return current;}};
+  WW.story={at,start,update,refresh,get current(){return current;}};
 })(window);

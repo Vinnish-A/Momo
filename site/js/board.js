@@ -30,7 +30,7 @@
   const kicks = () => (+st().kicked || 0) + (+st().shotKicked || 0);
   const stageNow = () => { const s = st(); return s.ended ? 6 : s.s5 ? 5 : +s.stage || 0; };
   function send(ev, extra = {}, keep = false) {
-    if (off) return;
+    if (off || WW.story?.at) return;
     const s = st();
     if (!s.name && !kicks() && ev !== 'kick') return;
     flushVis();

@@ -999,7 +999,19 @@
       view=await requestStory('');
       if(view.node==='shortcut')await settleStory('shortcut');
       if(view.node==='landing')await settleStory('landing');
-      if(view.node==='hall'||view.node==='stairs')await unlock1FSecurityDoor('restored');
+      if(view.node==='hall')await unlock1FSecurityDoor('restored');
+      if(view.node==='mislead')await settleStory('mislead');
+      if(view.node==='stairs')applyPreset('foyer_1f');
+      if(view.node==='room314'||view.node==='trap'){
+        applyPreset(view.node==='room314'?'easter_0314':'monster_chase');
+        await settleStory(view.active[1]);
+      }
+      if(['ritual','slip1','slip2','light','unplug'].includes(view.node)){
+        applyPreset('backstage_room');
+        if(view.node==='light')evolutionSystem.activateBrightEvolutionSpace(state.trueTargetRoom,monsterRig,runConfig,state);
+        else if(view.node==='unplug')return triggerEnding('C');
+        else ritualTimer=setTimeout(()=>penEvent('timeout'),Math.ceil(view.remaining*1000)+80);
+      }
       if(view.ending) {
         if(view.node==='dead')return triggerEnding('DEAD_END','caught');
         return;

@@ -82,10 +82,12 @@ def room(model=False, headed=False, at=None):
                         wait_until="domcontentloaded",
                         timeout=90000,
                     )
-                    p.wait_for_function(
-                        "!!window.WW?.stage && (!!WW.ui?.live?.gate?.isOpen() || !!WW.story?.current)",
-                        timeout=120000,
-                    )
+                    if at:
+                        p.wait_for_function("""() => document.querySelector('#webgl-canvas') ||
+                            (window.WW?.story?.current && !WW.story.current.scene?.checkpoint &&
+                             !['shortcut','landing'].includes(WW.story.current.node))""",timeout=150000)
+                    else:
+                        p.wait_for_function("!!window.WW?.stage && WW.ui.live.gate.isOpen()",timeout=120000)
                     yield p
                 finally:
                     b.close()

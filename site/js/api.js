@@ -599,7 +599,7 @@
 
   async function story(path = '', body) {
     const route = 'story/' + encodeURIComponent(await session()) + path;
-    const result = await (path && path !== '/ring' ? postMogents(route, body || {},20000) : getMogents(route, 20000));
+    const result = await (path && path !== '/ring' ? postMogents(route, body || {},path==="/jump"?120000:20000) : getMogents(route, 20000));
 
     return result;
   }

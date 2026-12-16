@@ -52,6 +52,7 @@ class Game:
         p.evaluate("""()=>{
           window.visitLog=window.WW?.story?.current ? [[WW.story.current.act,Date.now()]] : [];
           window.posts=[];
+          if(document.querySelector('#webgl-canvas')){visitLog.push(['V',Date.now()]);return;}
           WW.bus.on('story:node',({act})=>{
             visitLog.push([act,Date.now()]);
             const post=WW.story.current?.post;
@@ -152,7 +153,7 @@ def main():
     with room(opt.model, opt.headed, opt.at) as page:
         game = Game(page, folder)
         try:
-            game.step("新档 " + opt.name)
+            game.step("查看" if opt.at else "新档 " + opt.name)
             while not game.ending:
                 line = input().strip()
                 if line in ("退出", "结束"):

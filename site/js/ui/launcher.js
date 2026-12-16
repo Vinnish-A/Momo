@@ -64,7 +64,7 @@
 
   function shouldAutoBypass() {
     const qs = String(root.location.search || '');
-    if (/[?&](skipHome=1|fast=1|dev=1|dev\b|demo\b|bench\b|ending=)/i.test(qs)) return true;
+    if (/[?&](at=|skipHome=1|fast=1|dev=1|dev\b|demo\b|bench\b|ending=)/i.test(qs)) return true;
     const h = String(root.location.hash || '').replace(/^#\/?/, '').split(/[?#]/)[0].replace(/\/$/, '');
     if (h && h !== '') return true;
     return false;
@@ -310,6 +310,7 @@
     applySnapshotToRuntime(record);
     _.emit('launcher:loaded', { slot:idx+1,record });
     sessionStorage.setItem('resume-story','1');
+    if (WW.story.at) history.replaceState(null,'',location.pathname);
     location.reload();
     return record;
   }

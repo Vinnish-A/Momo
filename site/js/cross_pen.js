@@ -271,7 +271,7 @@
 
   function enterPortal() {
     const view=WW.story?.current;
-    if(view && !['landing','shortcut'].includes(view.node)){
+    if(view && !view.scene?.checkpoint && !['landing','shortcut'].includes(view.node)){
       if(view.choices.includes('enter')) WW.api.story('/choose/enter',{ticket:view.ticket}).then(()=>WW.story.refresh());
       return;
     }

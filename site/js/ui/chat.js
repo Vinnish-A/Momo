@@ -871,6 +871,23 @@
     emit('ui:dm', { id, from, text: cleanText, action: 'show' });
     return id;
   };
+  dmApi.restoreDialogue = (lines, replace) => {
+    if (replace) {
+      dmState.threads.clear();
+      dmState.agreedSignal.clear();
+      chatLog.reset();
+    }
+    for (const {name} of DM_CORE_CONTACTS) {
+      const th=ensureThread(name);
+      const history=lines.filter(l=>l.channel==='dm:'+name);
+      if (!history.length || (!replace && th.msgs.length)) continue;
+      th.msgs=history.map((l,i)=>({id:'dms'+(++dmState.seq),kind:'text',
+        from:l.actor||self.name,self:!l.actor,text:l.text,time:Date.now()-(history.length-i)*3000}));
+    }
+    saveDm();
+    paintDmContacts();
+    paintDmThread();
+  };
   dmApi.show = function (from, text, o = {}) {
     return dmApi._workspaceShow(from, text, o);
   };
@@ -1314,6 +1331,7 @@
     _.on('launcher:fresh', () => { items = []; });
     const ended = () => { try { return !!(root.WW && WW.director && WW.director.st && WW.director.st.ended); } catch (e) { return false; } };
     return {
+      reset() { items=[]; save(); },
       add(id, m, at) { if (ended() || !m || m.kind === 'typing') return; items.push({ id: PG + id, at, m: keep(m) }); if (items.length > CAP * 2) items = items.slice(-CAP); save(); },
       update(id, m) { const it = items.find((x) => x.id === PG + id); if (it) { it.m = keep(m); save(); } },
       list() { return items.slice(-CAP).filter((x) => !['system', 'notice'].includes(x.m && x.m.kind)).map((x) => Object.assign({}, x.m, { time: new Date(x.at) })); },

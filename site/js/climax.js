@@ -835,7 +835,7 @@
         return choose(await requestTablemateCameraOnce()==='granted'?'allow':'deny');
       case 'allow':await say('TM06');await say('TM07');return WW.pressure.press();
       case 'deny':await say('TM08');await say('TM09');return WW.pressure.press();
-      case 'memory':return sayLedger(ledger);
+      case 'memory':return sayLedger(ledger.length?ledger:ledgerPlan(D));
       case 'stay1':case 'stay2':case 'stay3': {
         X.phase='tablemate';
         breath ||= audio().sfx('tablemate_close_breath_loop',{loop:true,gain:-2});
@@ -860,14 +860,16 @@
         WW.crossPen.configure({mode:'act5',allowPortal:s.choices.includes('drag'),allowCatch:true,
           onCatch:()=>choose('return_pen'),onPortalArmed:()=>choose('drag')});
         if(s.choices.includes('enter'))ctx.button('进入第 0 天','enter');
-        if(s.choices.includes('drag')) {
-          if(!WW.crossPen.active)WW.crossPen.spawn({mode:'act5',allowPortal:true});
-          U.vods.unlock('d0001');
+        if(!WW.crossPen.active) {
+          S.penHolder.setHeroOffscreen(true);
+          S.gaze('camera',{hold:60000,blink:false});
+          WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
         return;
       case 'good':return retrievePen(D);
       case 'diary':await WW.pressure.paper();return runHandCamDiary(D);
       case 'day1031':U.live.nextStream();return;
+        if(s.choices.includes('drag'))U.vods.unlock('d0001');
       case 'welcome_back':return runUnstoppableWelcome(D);
       case 'resist':return;
       case 'A':return finishEndingA(D);
