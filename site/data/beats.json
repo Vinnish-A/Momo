@@ -158,7 +158,7 @@
         "caption": "",
         "likes": "14.6万",
         "comments": "8920",
-        "stay": 2300
+        "stay": 1300
       },
       {
         "img": "./img/phone/town_rule.jpg",
@@ -170,7 +170,6 @@
         "likes": "41.2万",
         "comments": "2.6万",
         "stay": 19900,
-        "afterType": "扎啤吧这个视频",
         "react": {
           "user": "小满",
           "text": "最后那一下有点瘆人"
@@ -182,11 +181,7 @@
         "caption": "第一次画 别骂",
         "likes": "532",
         "comments": "41",
-        "stay": 3400,
-        "react": {
-          "user": "her",
-          "text": "谁画的 好可爱"
-        }
+        "stay": 1500
       },
       {
         "img": "./img/fanart/fa2.jpg",
@@ -194,7 +189,7 @@
         "caption": "陪读打卡顺便摸了张水彩",
         "likes": "1892",
         "comments": "143",
-        "stay": 2900,
+        "stay": 2200,
         "react": {
           "user": "芝士焗饭",
           "text": "大触来了w"
@@ -206,7 +201,7 @@
         "caption": "",
         "likes": "9.8万",
         "comments": "5412",
-        "stay": 2300
+        "stay": 1300
       },
       {
         "img": "./img/photo/chicken_hen.jpg",
@@ -217,7 +212,7 @@
           0.13
         ],
         "user": "每日一笑",
-        "caption": "树上尖叫鸡互动视频（第二遍有彩蛋）",
+        "caption": "树上那只鸡",
         "likes": "56.2万",
         "comments": "3.4万"
       }

@@ -186,7 +186,6 @@
       const token = WW.fx.hush();
       WW.stage.penRest(true, { look: 'camera' });
       try {
-        A.sfx('cap', { bus: 'fx', delay: 1.2 });
         await wait(2000);
       } finally {
         WW.stage.penRest(false);
@@ -202,6 +201,7 @@
     }
     for (const line of lines) {
       if (node==='pardon' && line.channel==='dm:27') {
+        ui.chat.setGhost('他都说没事了，你别太自责');
         ui.dm.show(line.speaker,line.text,{reply:true});
         await wait(4200);
         continue;
@@ -213,7 +213,10 @@
       if (node === 'taken') WW.chat.silent.add(who);
       await wait(node==='borrowed'?2000:1700);
     }
-    if(node==='pardon')await wait(10000);
+    if(node==='pardon') {
+      await wait(10000);
+      ui.chat.setGhost(null);
+    }
   }
   WW.horror = { darkPage, chair, returned, pound, pen, pending, perform, taken };
 })(window);

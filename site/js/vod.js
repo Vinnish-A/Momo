@@ -960,6 +960,12 @@
     const S = V.stage;
     try {
       switch (a.do) {
+        case 'quiet':
+          WW.audio.vodPause(true);
+          later(cur, a.ms / rate, () => {
+            if (ui().vodPlayer.state()?.playing) WW.audio.vodPause(false);
+          });
+          break;
         case 'hiccup':
           if (S?.glitch) S.glitch('hiccup', a.ms || 500); else S?.hiccup?.((a.ms || 500) / rate);
           if (cur.track && !cur.track.paused) { cur.track.pause(); later(cur, (a.ms || 500) / rate, () => cur.track?.play?.().catch?.(() => null)); }

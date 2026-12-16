@@ -31,7 +31,7 @@
   B.on('vod:close', () => { clear(); archive=null; });
   function inside({id,t}) { return id === archive?.id && t >= archive.at-14 && t < archive.at+21; }
   B.on('vod:preview', e => {
-    if (!inside(e) || Math.abs(e.t-archive.at)>4) return;
+    if (!inside(e) || Math.abs(e.t-archive.at-12)>4) return;
     queueMicrotask(() => {
       const pv = document.querySelector('.scrub-tip .pv');
       if (!pv || !archive) return;
@@ -57,7 +57,7 @@
     archive.inside = here;
     archive.last = e.t;
     if (!here) clear();
-    if (here && !archive.glint && e.t >= archive.at && e.t < archive.at+2 && e.playing) {
+    if (here && !archive.glint && e.t >= archive.at+12 && e.t < archive.at+14 && e.playing) {
       archive.glint = true;
       const glint = eye(document.querySelector('.vod-video'));
       glint.style.cssText += ';left:32%;top:24%;height:13%;opacity:.48';
@@ -78,7 +78,7 @@
     const frames = [{ left:'32%', top:'24%', height:'13%', opacity:.54 },
       { left:'16%', top:'16%', height:'45%', opacity:.84 },close];
     mark.animate([frames[n-1],close], { duration:[8800,4700,1][n-1], easing:'ease-in', fill:'both' });
-    hum = WW.audio.sfx('lamp_hum',{bus:'fx',gain:6});
+    hum = WW.audio.sfx('lamp_hum',{bus:'fx',gain:6,loop:true});
     scratch = WW.audio.sfx('glass_creak',{gain:-14,pan:-.36,loop:true,rate:.76});
   });
 
