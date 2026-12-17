@@ -417,6 +417,8 @@
     const S=stage(), nm=D.st.name;
     // Switch to top-down Hand-Cam (`diary_hand_pov`)
     sysNotice('主播切换到了手部机位');
+    // 她只把旧笔插回了笔筒，掀翻时撒出去的四支笔还躺在本子上，俯拍里像竖在纸中间。切机位的这一刀把桌面收拾好
+    S.penHolder.reset();
     S?.shot?.('hand');
     ui()?.live?.setCam?.('hand');
 
@@ -452,6 +454,8 @@
     const inp = U?.chat?.inputEl;
     if (!inp) throw Error('找不到退格输入框');
     const rhythm = WW.traces.rhythm(spec);
+    // 打字的快慢学玩家，留给玩家删字的时间不学：正文里只有第 8–12 轮才压到 1.5–2 秒，前面按 TUG_ROUNDS 的 graceMs 给足
+    rhythm.wait = Math.max(rhythm.wait, spec.graceMs);
     if (spec.ghost) {
       viewerSay(spec.ghost[0], spec.ghost[1], spec.ghost[2]);
     }
@@ -634,6 +638,7 @@
       title: opts.title || '连接中断',
       canRetry: opts.canRetry !== false,
       ledger,
+      self: opts.self || null,
     };
     bus()?.emit?.('story:dead_end', payload);
     try {
@@ -669,7 +674,7 @@
     await fade.finished;
     const record=await ledger;
     bus().emit('story:ended',{ending:'A',title:'《一直都在》',ledger:record});
-    await deadEnd(D,{title:'《一直都在》',reason:'welcome',sfx:false,ledger:record});
+    await deadEnd(D,{title:'《一直都在》',reason:'welcome',sfx:false,ledger:record,self:{name:st.name||'我',avatar:st.avatar}});
     fade.cancel();
     root.style.background=previous;
   }

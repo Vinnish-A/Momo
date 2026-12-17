@@ -690,6 +690,8 @@ export async function createStage(host, opts = {}) {
     camera.setViewOffset(frame.vw * Z, frame.vh * Z, offX, offY, frame.hw, frame.hh);
     // 手部机位只拍纸面往上 15 cm：她低头、前倾时垂下来的头发和脸不会贴在镜头上糊满画面
     camera.near = camState.shot === 'hand' ? Math.max(0.03, effPos.distanceTo(effLook) - 0.15) : 0.03;
+    // atmos 留在椅背后的那团影子（.chair-shadow）按直播机位的画面位置贴在 host 上，换了机位就落到纸面上成一块灰斑
+    for (const el of host.querySelectorAll('.chair-shadow')) el.style.visibility = camState.shot === 'stream' ? '' : 'hidden';
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     // room layer follows the camera: for any camera other than the stream one, the drawing is re-projected as the
     // plane it mostly is (the back wall; the desk for the paper shot) with a CSS homography

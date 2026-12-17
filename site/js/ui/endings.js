@@ -212,6 +212,8 @@
     const ranks = ui.intimacy.ranks().map(r=>({
       ...r, online: online?.[r.name] ?? !departed.includes(r.name)
     }));
+    // A《一直都在》：玩家的号也成了亮着的那一盏，和小林他们排在一起
+    if (p.self) ranks.push({ name: p.self.name, avatar: p.self.avatar, online: true });
     const messages=Object.entries(broken).filter(([,entry])=>entry.message).map(([who,entry])=>
       el('p',{class:'de-dm'},el('b',{text:who}),el('span',{text:entry.message})));
     const frozen = el('ul', { class: 'de-online', 'aria-label': '在线列表' },
