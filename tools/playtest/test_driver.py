@@ -68,7 +68,7 @@ def test_console(address):
     )
     assert "操作未完成" not in text
     assert "夜航" not in text.split("读档 1")[1]
-    assert "模拟暗室小游戏输" in text and "模拟暗室小游戏赢" in text
+    assert "模拟提问箱小游戏输" in text and "模拟提问箱小游戏赢" in text
     assert "还可以提问 1 次" in text
     assert "已断线" in text and "提问箱锁着" in text
 

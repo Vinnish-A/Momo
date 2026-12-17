@@ -456,7 +456,6 @@
       await sleep(2300);
       return;
     }
-    if (name==='dark_room') return new Promise(resolve=>bus().once('qbox:unlocked',resolve));
     if (name==='safety_pause') bus().emit('safety');
     else if (name==='cut27') ui().dm.setStatus('27','blocked');
     else if (name==='kick') await zKick();
@@ -749,7 +748,7 @@
     try {
       result = await WW.games.start(kind, {
         name: st.name, freeQuit: true, storyFocus: source === 'act3',
-        darkroom: source !== 'act3', introLabel: source === 'act3' ? '自习室' : '暗室',
+        darkroom: source !== 'act3', introLabel: source === 'act3' ? '自习室' : '提问箱',
         assist,
       });
     } catch (error) {
@@ -3292,7 +3291,8 @@
     const start = WW.clock.streamStart || (Date.now() - 3600000);
     const durSec = Math.max(60, Math.round((+end - start) / 1000));
     const T = D.data.beats?.today_vod || {};
-    V.add({ id: 'today', day, title: fillX(T.title || '陪你自习 · 第{day}天'), lighting: 'night', thumb: T.thumb || './img/room/room_night.jpg', durSec, plays: 0, today: true, endAt: +end }, { top: true });
+    // 怪的是这一条已经是明天那场（第 1031 天）的回放，写的却是今天；用今天的天数就成了第二条「第1030天 今天」
+    V.add({ id: 'today', day, title: fillX((T.title || '陪你自习 · 第{day}天').replace(/\{day\}/g, String(day + 1))), lighting: 'night', thumb: T.thumb || './img/room/room_night.jpg', durSec, plays: 0, today: true, endAt: +end }, { top: true });
     D.aware.did(7);
     return true;
   }

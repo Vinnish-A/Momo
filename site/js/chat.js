@@ -529,7 +529,15 @@
     // 等到演出结束再显示结果。同一条消息只提交一次，避免重复推进状态。
     if (WW.director.peakOn || SCN.peakAt > t0) await peakWait(ep, es);
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
-    const sk = player && !atOther ? scr || scriptOn() : '';
+    let sk = player && !atOther ? scr || scriptOn() : '';
+    // 剧本演出（鸡叫视频这类）中途收到的回复：后端已经当她说过了，等这段演完再打出来，不丢。同桌高潮另走自己的频道
+    if (sk && sk !== 'climax') {
+      for (const e of es) e.wait = 'script ' + sk + ' (reply after it)';
+      for (let k = 0; k < 225 && scriptOn() && ep === C.epoch; k++) await vsleep(400);
+      for (const e of es) e.wait = '';
+      if (ep !== C.epoch || C.muted) return;
+      sk = scriptOn();
+    }
     if (sk) { for (const e of es) scriptHeld(e, sk); if (!es.length) scriptHeld(null, sk); return; }
     // 回复已由服务端审核，stage_outcome 只用于演出。
     const outcome = j?.stage_outcome;
@@ -1257,7 +1265,7 @@
     const segs = [];
     if (today.length > shown) segs.push({ msgs: today.slice(0, today.length - shown) });
     for (const p of (C.data.scrollback.past || [])) {
-      const d = p.day ? WW.clock.dayDate(p.day) : WW.clock.daysAgoDate(p.daysAgo || 1);
+      const d = WW.clock.dayDate(p.day);
       segs.push({ sep: WW.clock.fmtDate(d, d.getFullYear() !== new Date().getFullYear()), msgs: (p.lines || []).map((l) => {
         const [hh, mm] = String(l.time || '21:00').split(':').map(Number);
         const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 21, mm || 0);

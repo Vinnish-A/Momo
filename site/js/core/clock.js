@@ -14,8 +14,10 @@
   function dayNumber() { return streamDay; }
   function nextStream() { streamDay = 1031; }
   WW.bus.on('story:stage', ({ stage }) => { if (stage < 5) streamDay = 1030; });
-  function dayDate(n) { return new Date(today().getTime() - (dayNumber() - n) * DAY); }
-  function daysAgoDate(k) { return new Date(today().getTime() - k * DAY); }
+  // 所有「第几天是哪一天」都从这里算：第 1030 天就是玩家本地的今天（第 1031 天开播以后也不挪）。
+  // 按日历天加减，不用毫秒倒推，跨夏令时也不会差一天。
+  const TODAY = 1030;
+  function dayDate(n) { const d = today(); d.setDate(d.getDate() - (TODAY - n)); return d; }
   const pad = (n) => String(n).padStart(2, '0');
   function fmtDate(d, withYear) {
     const y = d.getFullYear() !== new Date().getFullYear() || withYear;
@@ -27,7 +29,7 @@
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
   }
-  WW.clock = { DAY, today, dayNumber, nextStream, dayDate, daysAgoDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
+  WW.clock = { DAY, today, dayNumber, nextStream, dayDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
     // 这一场开播时间：进站时刻 − 1:47:12。存下来，刷新不变。
     get streamStart() {
       let s = store()?.get('streamStart');

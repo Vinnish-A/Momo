@@ -93,102 +93,6 @@
   font-weight: 700;
 }
 
-/* ---------------------------------------------------------------- 第四幕：暗房红灯对焦锁（.qb-darkroom-gate） */
-.qb-darkroom-gate {
-  margin-bottom: 14px;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 28%, #2a1215, #140b0d 82%);
-  border: 1px solid #4d2227;
-  color: #f0e3e5;
-}
-.qbd-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-  font-size: 12px;
-}
-.qbd-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #f08c84;
-  font-weight: 600;
-  letter-spacing: .04em;
-}
-.qbd-tag .ic { width: 14px; height: 14px; }
-.qbd-quota { color: #cbb6b9; font-size: 11.5px; }
-.qbd-lens {
-  position: relative;
-  height: 92px;
-  border-radius: 6px;
-  background: #0c0708;
-  border: 1px solid #3c1b1f;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-}
-.qbd-frame {
-  position: absolute;
-  padding: 6px 16px;
-  border: 1px dashed rgba(238, 120, 110, .58);
-  border-radius: 4px;
-  font-family: var(--hand);
-  font-size: 24px;
-  letter-spacing: .16em;
-  color: rgba(247, 212, 208, .82);
-  pointer-events: none;
-  transition: border-color .15s, color .15s;
-}
-.qbd-frame.is-b { color: rgba(235, 118, 108, .66); }
-.qbd-lens.is-aligned {
-  border-color: #d67e75;
-  box-shadow: inset 0 0 22px rgba(226, 98, 86, .22);
-}
-.qbd-lens.is-aligned .qbd-frame {
-  border-style: solid;
-  border-color: #f3b5ae;
-  color: #fff3f1;
-}
-.qbd-cross {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 1px solid rgba(255, 180, 172, .35);
-  border-radius: 50%;
-  pointer-events: none;
-}
-.qbd-readout {
-  position: absolute;
-  right: 8px;
-  bottom: 6px;
-  font: 500 10.5px/1 var(--mono);
-  color: #c79a9d;
-}
-.qbd-tip {
-  margin: 9px 0 8px;
-  font-size: 12px;
-  color: #d7c3c6;
-  line-height: 1.5;
-}
-.qbd-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.qbd-slider {
-  flex: 1;
-  accent-color: #cf594f;
-  cursor: pointer;
-}
-.qbd-btn {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12.5px;
-}
-
 /* ---------------------------------------------------------------- 壳层拒答钨丝红冷却（.qb-reject-banner）与预置悬疑问答高亮 */
 .qb-reject-banner {
   display: flex;
@@ -270,3 +174,11 @@
 .mw-darkroom .dlg-darkroom .x { position: absolute; right: 6px; top: 4px; color: inherit; }
 .dlg-qbox .qa .q i { min-width: 2.4em; }
 .qa-forward { margin: 6px 0 0 8px; border: 0; background: transparent; color: var(--accent-ink); font-size: 12px; }
+
+/* 提问箱小游戏第 4 级：右侧列表里三个死者的号同时亮一下 */
+.ww-dead-lit { animation: ww-dead-lit 1.3s ease-out; }
+@keyframes ww-dead-lit {
+  0% { background-color: transparent; filter: none; }
+  18% { background-color: rgba(255, 236, 200, .55); filter: brightness(1.35); }
+  100% { background-color: transparent; filter: none; }
+}

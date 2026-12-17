@@ -132,7 +132,7 @@ Monet 已经重建（Monet `bd2df76`，见 Monet 的 `docs/engine.md`）。旧�
 | POST | `/api/session` | 创建或恢复浏览器会话 |
 | POST | `/api/mogents/turn` | 公屏、常驻弹幕、回调、赠礼、梗检查 |
 | POST | `/api/mogents/v6-step` | 私聊、提问箱、积分动作和剧情窗口 |
-| POST | `/api/mogents/qbox/reopen` | 暗室完成后恢复当前会话的提问箱 |
+| POST | `/api/mogents/qbox/reopen` | 提问箱小游戏玩完后恢复当前会话的提问额度 |
 | POST | `/api/name` | 审核昵称并通知榜单 |
 | GET | `/api/mogents/story/graph` | 前端可读的节点、选择和边 |
 | GET | `/api/mogents/story/{sid}` | 当前节点及可用选择 |

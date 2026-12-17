@@ -332,7 +332,6 @@
   vods.dateOf = function (v) {
     if (v.date != null) return _.midnight(new Date(v.date));
     if (typeof v.day === 'number' && WW.clock) return WW.clock.dayDate(v.day);
-    if (typeof v.daysAgo === 'number' && WW.clock) return WW.clock.daysAgoDate(v.daysAgo);
     return _.midnight(new Date());
   };
   vods.thumbUrl = (v) => v.thumb || _.asset('img/thumbs/' + v.id + '.jpg');
@@ -673,14 +672,11 @@
     if (m.since != null && m.joinedDay == null) return new Date(m.since);
     const d = m.joinedDay != null ? m.joinedDay : typeof m.joined === 'number' ? m.joined : m.day;
     if (typeof d === 'number' && WW.clock) return WW.clock.dayDate(d);
-    const ago = m.joinedDaysAgo != null ? m.joinedDaysAgo : m.daysAgo;
-    if (typeof ago === 'number' && WW.clock) return WW.clock.daysAgoDate(ago);
     return null;
   };
   members.lastDate = function (m) {
     if (m.lastAt != null) return new Date(m.lastAt);
     if (typeof m.lastDay === 'number' && WW.clock) return WW.clock.dayDate(m.lastDay);
-    if (typeof m.lastDaysAgo === 'number' && WW.clock) return WW.clock.daysAgoDate(m.lastDaysAgo);
     return null;
   };
   const REG_AGO = { '27': 192, '夜航': 107, '芝士焗饭': 52, '小满': 38 };

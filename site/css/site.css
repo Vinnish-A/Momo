@@ -287,6 +287,9 @@ input:checked + .sw::after { transform: translateX(13px); }
   border-radius: 8px; box-shadow: var(--shadow-3); background: var(--stage-bg);
 }
 #mini-dock #player { border-radius: 8px; cursor: pointer; box-shadow: none; }
+/* 小窗开着时，提问箱浮球让到小窗上面，不被盖住（回放页、往下翻的直播页） */
+body:has(#mini-dock:not([hidden])) .qbox-orb { bottom: calc(20px + var(--notice-h, 0px) + 189px + 12px); }
+body:has(.members-table):has(#mini-dock:not([hidden])) .qbox-orb { bottom: calc(20px + var(--notice-h, 0px) + clamp(244px, 22vw, 320px) * 9 / 16 + 12px); }
 #mini-dock .ctl, #mini-dock .chip-paused, #mini-dock .big-play { display: none; }
 .mini-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; padding: 6px; opacity: 0; transition: opacity .15s; background: linear-gradient(180deg, rgba(8, 10, 14, .6), rgba(8, 10, 14, 0)); border-radius: 8px 12px 0 0; }
 #mini-dock:hover .mini-bar, #mini-dock:focus-within .mini-bar { opacity: 1; }

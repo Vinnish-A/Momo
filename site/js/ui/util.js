@@ -125,7 +125,6 @@
     if (!o) return null;
     if (o.date != null) { const d = o.date instanceof Date ? o.date : new Date(o.date); if (!isNaN(d)) return _.midnight(d); }
     if (typeof o.day === 'number' && WW.clock) return WW.clock.dayDate(o.day);
-    if (typeof o.daysAgo === 'number' && WW.clock) return WW.clock.daysAgoDate(o.daysAgo);
     if (o.time instanceof Date && !isNaN(o.time)) return _.midnight(o.time);
     if (typeof o.time === 'number' && o.time > 1e11) return _.midnight(new Date(o.time));
     if (typeof o.time === 'string' && /^\d{4}-\d\d-\d\d/.test(o.time)) { const d = new Date(o.time); if (!isNaN(d)) return _.midnight(d); }

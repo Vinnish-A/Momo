@@ -245,7 +245,8 @@
     }
     ui.dm.restoreDialogue(scene.dialogue,!!at && !resumeJump);
     if((at && !resumeJump) || !ui.chat.savedLog().length) {
-      for(const line of scene.dialogue.filter(l=>['public','tablemate'].includes(l.channel)).slice(-50)){
+      // 同桌是两个人的座位，她在同桌里说的话不进公屏记录：重连回来像同桌从没发生过（第五幕正文 2.1）
+      for(const line of scene.dialogue.filter(l=>l.channel==='public').slice(-50)){
         const user=line.actor||st.name;
         const her=user==='寞寞', self=!line.actor;
         const id=ui.chat.push({user,text:line.text,self,kind:her?'her':self?'self':'viewer'},{quiet:true,noLog:!at});

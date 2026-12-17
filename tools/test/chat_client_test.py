@@ -153,6 +153,10 @@ def main() -> None:
                 gamesStarted.push([kind,source]);
                 window.gameResult=resolve;
             });
+            // 提问箱小游戏开场：她看着镜头说一句再弹游戏。这页没有舞台，只记她说了哪句
+            WW.stage ||= new Proxy({performer:{on:()=>()=>{}}}, {get:(t,k)=>k in t ? t[k] : ()=>{}});
+            window.says=[];
+            WW.climax.say=id=>{says.push(id);return Promise.resolve();};
         }""")
         submit('阿柚，第二位是几')
         assert not page.evaluate("WW.ui.vods.isUnlocked('d0655')")
@@ -162,7 +166,9 @@ def main() -> None:
         assert page.evaluate("gamesStarted[0][1]")== "password"
         assert not any(path.endswith('/reopen') for path, _ in calls)
         page.evaluate("gameResult({result:'win'})")
-        page.wait_for_function("WW.ui.qbox.isOpen() && !WW.ui.qbox.isLocked()")
+        page.wait_for_function("!WW.ui.qbox.isLocked() && says.length===2")
+        assert page.evaluate("says") == ['GM01', 'GM05']
+        page.evaluate("WW.ui.qbox.open()")
         assert calls[-1][0] == '/api/mogents/qbox/reopen'
         assert calls[-1][1]['sid']==sid and calls[-1][1]['result']=='win'
         assert calls[-1][1]['game_id']
@@ -171,11 +177,13 @@ def main() -> None:
         assert not page.evaluate('WW.runState.getTaints().qboxSolutionNotAsked')
         assert page.evaluate('WW.qbox.history().length') == count + 1
         submit('第二位是几')
-        assert page.evaluate('WW.ui.qbox.isLocked() && !WW.ui.qbox.isOpen()')
+        # 第 2 级：她先摆好姿势，箱子随后才关
+        page.wait_for_function('WW.ui.qbox.isLocked() && !WW.ui.qbox.isOpen()')
         assert not errors, errors
         page.wait_for_function("gamesStarted.length===2")
         page.evaluate("gameResult({result:'quit'})")
-        page.wait_for_function("WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
+        page.wait_for_function("!WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
+        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02']
         assert sum(path.endswith('/reopen') for path, _ in calls)==1
         page.evaluate("WW.ui.qbox.close(); WW.director.playGame=savedGame")
         # A public warning is erased, while 27's punctuation and live conversation remain.

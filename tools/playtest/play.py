@@ -222,7 +222,7 @@ class Game:
                 )
             box = self.info["box"]
             if s["act"] != "V" and box == "locked":
-                self.notes.append("提问箱锁着，先玩暗室小游戏")
+                self.notes.append("提问箱锁着，先玩提问箱小游戏")
             elif s["act"] != "V" and self.info["quota"]:
                 self.notes.append(f"还可以提问 {self.info['quota']} 次")
         name = s["node"]
@@ -466,7 +466,7 @@ class Game:
                     result="win" if arg == "赢" else "lose",
                     game_id=secrets.token_hex(12),
                 )
-            self.notes.append("模拟暗室小游戏" + arg)
+            self.notes.append("模拟提问箱小游戏" + arg)
         elif cmd == "灭灯":
             if not arg and self.local and self.candidates:
                 delays = self.info.get("waits", {})

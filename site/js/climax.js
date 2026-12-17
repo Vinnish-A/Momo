@@ -67,7 +67,7 @@
   };
   async function playClip(url, maxMs, o = {}) {
     try {
-      const v = await audio()?.voice?.(url, { pan: o.pan, gain: o.gain, close: o.close, behind: o.behind });
+      const v = await audio()?.voice?.(url, { pan: o.pan, gain: o.gain, close: o.close, behind: o.behind, room: o.room });
       if (v?.analyser) stage()?.mouth?.(v.analyser);
       const expired = Symbol();
       if (await Promise.race([v?.ended, sleep(maxMs).then(() => expired)]) === expired) {
@@ -875,7 +875,7 @@
     }
   };
   X.present=async ctx=>{
-    const {s,choose,cleanup,valid}=ctx;
+    const {s,choose,cleanup,valid,send}=ctx;
     const D=WW.director,U=ui(),S=stage();
     if(demand && !waitingForPen.has(s.node)){
       S.cancelClip('chin_rest');
@@ -962,6 +962,8 @@
           WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
         demand ||= askForPen();
+        // 她托腮伸手、爬过来要笔这段演完，玩家才看得懂她要什么：拿笔的时间从这里起算（服务端换票重新计时）
+        if(s.node==='pen')demand.then(()=>{if(valid() && WW.story.current.node==='pen')send('/asked');});
         if(s.choices.includes('drag'))U.vods.unlock('d0001');
         flushAnswers();
         return;

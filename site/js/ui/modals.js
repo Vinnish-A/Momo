@@ -1,4 +1,4 @@
-// 回放播放器、匿名提问箱、暗室小游戏与大图灯箱。
+// 回放播放器、匿名提问箱与大图灯箱。
 // 注意：只有 VOD 回放（及桌面端大图）带 { gap: true } 露出左侧探头缝；提问箱严格居中对称打开，无左侧探头缝！
 (function (root) {
   'use strict';
@@ -467,8 +467,6 @@
 
     if (Q.dlg && Q.dlg.isConnected) {
       Q.dlg.classList.toggle('is-rejected', rejected);
-      Q.dlg.classList.toggle('is-darkroom-locked', !!Q.locked);
-      if (Q.gateBox) Q.gateBox.hidden = !Q.locked || Q.pending;
       if (Q.quotaBadge) {
         Q.quotaBadge.hidden = !Q.unlockQuota;
         Q.quotaBadge.textContent = `还能问 ${Q.unlockQuota} 次`;
@@ -479,24 +477,15 @@
           Q.rejectBanner.innerHTML = icon('shield') + `<span>${esc(Q.rejectReason || '暂时无法提交')}</span><b class="tnum">${left}s</b>`;
         }
       }
-      if (Q.area) Q.area.disabled = rejected || Q.locked;
-      if (Q.submitBtn) Q.submitBtn.disabled = Q.pending || rejected || Q.locked || !Q.area || !Q.area.value.trim();
+      if (Q.area) Q.area.disabled = rejected;
+      if (Q.submitBtn) Q.submitBtn.disabled = Q.pending || rejected || !Q.area || !Q.area.value.trim();
     }
   }
 
-  function buildDarkroomGate() {
-    const box = WW.director.st.qbox;
-    const button = el('button', { type: 'button', class: 'btn btn-primary qbd-btn',
-      text: box.completed ? '重新开锁' : box.attempts ? '换一个游戏' : '进暗室' });
-    button.addEventListener('click', () => qb.challenge());
-    return el('div', { class: 'qb-darkroom-gate', hidden: !Q.locked },
-      el('p', { class: 'qbd-tip', text: box.completed ? '刚才没连上，接着开锁就行。' :
-        box.attempts ? '再陪我玩一局，就让你问。' : '陪我玩一局再问吧。' }), button);
-  }
-
   qb.open = function () {
-    if (Q.modal || WW.games?.running || WW.director.gameOn || Q.playing) return;
-    if (WW.director.st.qbox.closed) Q.locked = true;
+    if (Q.modal || WW.games?.running || WW.director.gameOn) return;
+    // 额度用完以后再来碰提问箱：不开箱，回直播间陪她玩一局（qbox.js invite）
+    if (qb.isLocked()) { WW.qbox.invite(); return; }
     qb.setUnread(false);
     const dlg = el('div', { class: 'dlg-qbox', 'aria-labelledby': 'qb-h' });
     const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
@@ -513,14 +502,13 @@
     const submit = el('button', { class: 'btn btn-primary', type: 'button', text: t('qboxSubmit'), disabled: Q.draft.trim() ? null : true });
     const queue = el('span', { class: 'qb-queue' });
     const sent = el('div', { class: 'qb-sent', hidden: true });
-    const gateBox = buildDarkroomGate();
 
     let composing = false;
     const sync = () => {
       if (!composing && [...area.value].length > MAXQ) area.value = [...area.value].slice(0, MAXQ).join('');
       Q.draft = area.value;
       cc.textContent = [...area.value].length + '/' + MAXQ;
-      submit.disabled = Q.pending || rejectionSecLeft() > 0 || Q.locked || !area.value.trim();
+      submit.disabled = Q.pending || rejectionSecLeft() > 0 || !area.value.trim();
       hint.textContent = '';
     };
     area.addEventListener('compositionstart', () => { composing = true; });
@@ -528,9 +516,11 @@
     area.addEventListener('input', () => { sync(); if (!composing) emit('qbox:draft', { value: area.value }); });
     area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit.click(); } });
     submit.addEventListener('click', () => {
-      if (rejectionSecLeft() > 0 || Q.locked) return;
+      if (rejectionSecLeft() > 0) return;
       const text = area.value.trim();
       if (!text) return;
+      // 刚问完最后一次、箱子还开着时又提交：问题留在草稿里，先去陪她玩
+      if (qb.isLocked()) { WW.qbox.invite(); return; }
       hint.textContent = '';
       emit('qbox:submit', { text });
       if (hint.textContent) return;
@@ -545,7 +535,6 @@
     const write = el('div', { class: 'qb-write' },
       rejectBanner,
       el('div', { class: 'lead' }, el('span', { class: 'qb-ic', html: icon('mail') }), el('p', { html: `<b class="qb-entry">${esc(t('qboxEntry'))}</b>` })),
-      gateBox,
       el('div', { class: 'qb-area' }, area, el('span', { class: 'anon', html: icon('user') + esc(t('qboxAnon')) }), cc),
       el('p', { class: 'qb-note', text: t('qboxNote') }),
       hint,
@@ -553,14 +542,14 @@
       sent);
     const histBox = el('div', { class: 'qb-hist' });
     dlg.append(el('div', { class: 'qb-body' }, write, histBox));
-    Object.assign(Q, { dlg, area, hint, queueEl: queue, histBox, sentEl: sent, submitBtn: submit, gateBox, rejectBanner, quotaBadge });
+    Object.assign(Q, { dlg, area, hint, queueEl: queue, histBox, sentEl: sent, submitBtn: submit, rejectBanner, quotaBadge });
     renderQueue();
     renderHistory();
     syncQboxVisualState();
     // 严格居中双栏弹窗（不传 gap: true，绝不露出左侧探头缝）
     Q.modal = _.modal.open('qbox', dlg, {
       backdropClose: true,
-      focus: Q.locked ? (gateBox.querySelector('.qbd-btn') || xBtn) : area,
+      focus: area,
       onClose: () => {
         Q.modal = null;
         Q.dlg = null;
@@ -575,6 +564,7 @@
   qb.isOpen = () => !!Q.modal;
   qb.setQueue = (n) => { Q.queue = n; renderQueue(); };
   qb.hint = (text) => { if (Q.hint) Q.hint.textContent = (text || ''); if (Q.sentEl && text) Q.sentEl.hidden = true; };
+  qb.draft = () => Q.draft;
   qb.restoreDraft = (text) => { if (!Q.draft) qb.setDraft(text); };
   qb.setDraft = (s) => { Q.draft = String(s || ''); if (Q.area) { Q.area.value = Q.draft; Q.area.dispatchEvent(new Event('input')); } };
   qb.setHistory = (list) => { Q.history = (list || []).map((it) => it); renderHistory(); };
@@ -586,18 +576,6 @@
     return Q.unread;
   };
   qb.unread = () => !!Q.unread;
-  qb.challenge = async function () {
-    if (Q.playing || WW.games?.running || WW.director.gameOn) return;
-    Q.playing = true;
-    const box = WW.director.st.qbox;
-    qb.close();
-    try {
-      await WW.qbox.challenge();
-    } finally {
-      Q.playing = false;
-      if (box === WW.director.st.qbox && !WW.director.st.ended) qb.open();
-    }
-  };
   qb.consume = function (remaining) {
     if (!Q.autoRelock) return;
     // 同一次回复也可能先经过剧情同步，直接使用服务端余额，不能在本地再扣一次。
@@ -614,11 +592,6 @@
     Q.locked = !!on;
     Q.autoRelock = !!opts.autoRelock;
     Q.unlockQuota = Q.autoRelock && !Q.locked ? opts.quota : 0;
-    if (Q.locked && Q.dlg && Q.dlg.isConnected && Q.gateBox) {
-      const freshGate = buildDarkroomGate();
-      Q.gateBox.replaceWith(freshGate);
-      Q.gateBox = freshGate;
-    }
     ensureOrb();
     syncQboxVisualState();
     emit('qbox:lockState', { locked: Q.locked });

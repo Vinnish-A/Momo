@@ -171,11 +171,6 @@ def build(model):
         async with stage_routes.locked(sid) as room:
             if not turns.report(room, event, body["id"]):
                 raise HTTPException(409, "当前不能提交这项回执")
-            if event in {"dark_done", "dark_lost"} and room.session.state.active == (
-                "insert",
-                "dark_room",
-            ):
-                room.apply(dict(op="finish", name="dark_room"))
             return room.view()
 
     harness.mount("/", app)

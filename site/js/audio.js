@@ -1262,6 +1262,19 @@
     if (opts.pan && ctx.createStereoPanner) {            // 从一侧传来（戴耳机像在你身后）
       const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, +opts.pan)); an.connect(pn); pn.connect(g);
     } else an.connect(g);
+    // room: 0–1，房间回声的量。照 v2 manifest processing.wet 的楼道混响在播放端现做：
+    // 高通 90 Hz、低通 5.2 kHz 发闷，五级回声 43/79/127/191/263 ms
+    const room = Math.max(0, Math.min(1, +opts.room || 0));
+    if (room > 0) {
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+      an.connect(hp); hp.connect(lp);
+      [[43, .34], [79, .26], [127, .19], [191, .13], [263, .08]].forEach(([ms, k]) => {
+        const d = ctx.createDelay(0.5); d.delayTime.value = ms / 1000;
+        const dg = gainNode(k * room * 1.6, g);
+        lp.connect(d); d.connect(dg);
+      });
+    }
     let src = null, stopped = false, resolveEnd;
     const ended = new Promise((r) => { resolveEnd = r; });
     const VL = voiceLine(srcIn, opts);
@@ -1270,7 +1283,7 @@
       const t = ctx.currentTime + (+opts.delay || 0.005);
       src = ctx.createBufferSource(); src.buffer = buf;
       src.connect(an);
-      src.onended = () => { voiceDuck(false); VL.end(); resolveEnd(!stopped); setTimeout(() => { try { an.disconnect(); g.disconnect(); } catch (e) { /* ignore */ } }, 50); };
+      src.onended = () => { voiceDuck(false); VL.end(); resolveEnd(!stopped); setTimeout(() => { try { an.disconnect(); g.disconnect(); } catch (e) { /* ignore */ } }, room ? 400 : 50); };
       voiceDuck(true);
       if (opts.close) buzz(30);
       src.start(t);

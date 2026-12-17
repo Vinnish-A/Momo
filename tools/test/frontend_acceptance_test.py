@@ -395,15 +395,13 @@ def main() -> None:
         assert_true(qbox_text, "Q-Box Stage 2 must use anonymous text")
         snap(cdp, page, "04b_desktop_qbox_text_stage2.png")
 
-        darkroom_ok = page.evaluate(
+        locked_ok = page.evaluate(
             """() => {
             WW.bus.emit('story:stage', { stage: 4 });
-            const dlg = document.querySelector('.dlg-qbox');
-            const gate = dlg ? dlg.querySelector('.qb-darkroom-gate') : null;
-            return Boolean(dlg && dlg.classList.contains('is-darkroom-locked') && gate && !gate.hidden);
+            return WW.ui.qbox.isLocked() && !document.querySelector('.qb-darkroom-gate');
         }"""
         )
-        assert_true(darkroom_ok, "Q-Box Stage 4 Darkroom focus lock gate must render cleanly")
+        assert_true(locked_ok, "Q-Box Stage 4 locks without a darkroom gate; touching it invites the minigame")
         snap(cdp, page, "04c_desktop_qbox_darkroom_stage4.png")
         page.evaluate("WW.ui.qbox.setLocked(false); WW.ui.qbox.close();")
         print("  [PASS] AC-06: Q-Box dual entry + centered modal with ZERO left-gap peeking + Stage 2 anonymous text + Stage 4 Darkroom gate")

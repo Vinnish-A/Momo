@@ -8,7 +8,7 @@ SHOTS = {
   'd1029': dict(lighting='night', pose='tick_todo', t=1.6, expr='soft_smile', w=0.22),
   'd1024': dict(lighting='dusk', pose='underline', t=1.8),
   'd1019': dict(lighting='night', pose='chin_rest', t=3.5),
-  'd1001': dict(lighting='night', pose='small_laugh', t=0.9, expr='soft_smile', w=0.3),
+  'd1000': dict(lighting='night', pose='small_laugh', t=0.9, expr='soft_smile', w=0.3),
   'd0869': dict(lighting='day', pose='look_window', t=2.0),
   'd0868': dict(lighting='night', pose='think_pen_chin', t=2.5),
   'd0671': dict(lighting='dusk', pose='sip', t=2.6),
