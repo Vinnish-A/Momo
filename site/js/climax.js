@@ -970,9 +970,14 @@
       case 'day1031': {
         // 正文 2.4：先给 3–4 秒没有声音的空镜。座位空着，侧屏屏保上的时间停在第二天晚上 21:00；
         // 然后柔和地切回正常的第 1031 天，钢琴曲这时才响。答应同桌和还笔两条路都从这里进迎新
-        const A=audio(), penWas=A.state().pen;
+        const A=audio(), penWas=A.state().pen, badge=doc.querySelector('.ov-badge');
+        // 答应同桌的那条路还在同桌全屏里：先退出来、清空输入框，两条路的空镜一样
+        U.endings.tablemateClear({active:false});
+        U.chat.setInput({enabled:false,value:'',placeholder:''});
+        S.leanIn(false);S.gaze(null);
         A.music.stop();A.pen(false);A.cut('silence');
         S.hideHer(true,{ms:0});
+        if(badge)badge.hidden=true;   // 空镜里角标不显示天数；切回直播间时 nextStream 换成第 1031 天、21:00 起
         const saver=WW.sidescreen.show('saver',{time:'21:00'});
         await sleep(3600);
         U.live.nextStream();

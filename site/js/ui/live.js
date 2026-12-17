@@ -50,7 +50,9 @@
     const sec = Math.floor(now / 1000);
     if (sec === lastSec) return;
     lastSec = sec;
-    if (st.start != null) $.up.textContent = fmtDur((now - st.start) / 1000);
+    // 第 1031 天是新的一场：角标从晚上 21:00 起走钟点，和空镜里侧屏的 21:00 接上
+    if (st.clockAt != null) { const d = new Date(st.clockAt + now - st.start); $.up.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+    else if (st.start != null) $.up.textContent = fmtDur((now - st.start) / 1000);
     if (st.pomo) {
       const left = Math.max(0, Math.ceil((st.pomo.endsAt - now) / 1000));
       $.pomoTime.textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
@@ -88,9 +90,10 @@
     $.badge.classList.toggle('is-away', away);
     $.badge.querySelector('.live').lastChild.textContent = away ? label : t('badgeLive');
   };
-  live.setBadge = function ({ day, start } = {}) {
+  live.setBadge = function ({ day, start, clockAt = null } = {}) {
     if (day != null) st.day = day;
     if (start != null) st.start = +start;
+    st.clockAt = clockAt;
     $.badgeText.textContent = t('badgeText', { day: _.fmtNum(st.day ?? WW.clock.dayNumber()) });
     $.badge.hidden = false;
     if (ui.info && st.day != null) ui.info.setDay(st.day);
@@ -100,10 +103,12 @@
     if (st.day === 1031 && WW.clock.dayNumber() === 1031) return;
     WW.clock.nextStream();
     ui.info.setTitle(null);
-    live.setBadge({ day: WW.clock.dayNumber(), start: Date.now() });
+    const at21 = new Date(); at21.setHours(21, 0, 0, 0);
+    live.setBadge({ day: WW.clock.dayNumber(), start: Date.now(), clockAt: at21.getTime() });
   };
   _.on('story:node', ({ node }) => {
-    if (node === 'day1031' || node === 'welcome_back' || /^erase\d+$/.test(node)) live.nextStream();
+    // day1031 本身是空镜：climax 在空镜结束、切回直播间的那一刻才换到第 1031 天
+    if (node === 'welcome_back' || /^erase\d+$/.test(node)) live.nextStream();
   });
   _.on('story:stage', ({ stage }) => {
     if (stage < 5 && st.day === 1031) {
