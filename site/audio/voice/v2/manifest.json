@@ -458,6 +458,41 @@
    "group": "minigame",
    "subgroup": "minigame",
    "duration": 3.06
+  },
+  {
+   "id": "GM02",
+   "text": "又是你呀，坐过来吧。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 2.28
+  },
+  {
+   "id": "GM03",
+   "text": "你想知道的，赢了我就告诉你。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 2.97
+  },
+  {
+   "id": "GM04",
+   "text": "他们以前也陪我玩过，橘子汽水，阿柚，小林，都玩得很好。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 6.26
+  },
+  {
+   "id": "GM05",
+   "text": "你赢了呀，问吧。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 1.8
+  },
+  {
+   "id": "GM06",
+   "text": "那今天就问到这儿。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 1.58
   }
  ]
 }
