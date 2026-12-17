@@ -84,10 +84,10 @@
       S.nextPage = now + R(45000, 90000);
     }
   }
-  function drawSaver(now) {
+  function drawSaver(now, o = {}) {
     c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
     const t = now / 1000, x = W / 2 + Math.sin(t * 0.13) * 170, y = H / 2 + Math.sin(t * 0.21 + 1) * 110;
-    const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const d = new Date(), hm = o.time || String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     c.fillStyle = 'rgba(120,140,170,.45)'; c.font = `300 44px ${FONT()}`; c.textAlign = 'center'; c.fillText(hm, x, y);
     c.textAlign = 'left';
   }
@@ -232,7 +232,7 @@
     if (S.cur && now > S.cur.until) clear();
     const m = mode(), o = S.cur ? S.cur.opts : {};
     if (m === 'study') drawStudy(now);
-    else if (m === 'saver') drawSaver(now);
+    else if (m === 'saver') drawSaver(now, o);
     else if (m === 'dance') drawDance(o, now);
     else if (m === 'typist') drawTypist(now);
     else if (m === 'qbox') drawQbox(o, now);

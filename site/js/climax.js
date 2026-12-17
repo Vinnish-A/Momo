@@ -967,7 +967,21 @@
         return;
       case 'good':return retrievePen(D);
       case 'diary':await WW.pressure.paper();return runHandCamDiary(D);
-      case 'day1031':U.live.nextStream();return;
+      case 'day1031': {
+        // 正文 2.4：先给 3–4 秒没有声音的空镜。座位空着，侧屏屏保上的时间停在第二天晚上 21:00；
+        // 然后柔和地切回正常的第 1031 天，钢琴曲这时才响。答应同桌和还笔两条路都从这里进迎新
+        const A=audio(), penWas=A.state().pen;
+        A.music.stop();A.pen(false);A.cut('silence');
+        S.hideHer(true,{ms:0});
+        const saver=WW.sidescreen.show('saver',{time:'21:00'});
+        await sleep(3600);
+        U.live.nextStream();
+        WW.sidescreen.clear(saver);
+        A.cut('restore');
+        await S.hideHer(false,{ms:1400});
+        A.music.play();A.pen(penWas);
+        return;
+      }
       case 'welcome_back':return runUnstoppableWelcome(D);
       case 'resist':return;
       case 'A':return finishEndingA(D);
