@@ -2629,8 +2629,17 @@ html.ib-portal-entering body {
 }
 .ci-ghost-mirror .cg-typed { color: transparent; pointer-events: none; }
 .ci-ghost-mirror .cg-rest {
-  color: var(--ink-4); pointer-events: auto; cursor: text;
+  color: var(--ink-4); pointer-events: none;
   overflow: hidden; text-overflow: ellipsis;
+}
+/* 触屏没有 Tab：灰字末尾给一个明确的「收下」，电脑上不显示 */
+.ci-ghost-mirror .cg-take { display: none; }
+@media (pointer: coarse) {
+  .ci-ghost-mirror .cg-take {
+    display: inline-block; flex: none; margin-left: 6px; padding: 0 6px; pointer-events: auto;
+    border: 1px solid var(--line, #e3d9dd); border-radius: 4px; background: transparent;
+    color: var(--ink-4); font-size: 11px; line-height: 18px;
+  }
 }
 .gift-btn.is-cold { opacity: .52; filter: saturate(.3); }
 .mc-dm-btn { width: 100%; margin-top: 12px; height: 32px; font-size: 12.5px; }

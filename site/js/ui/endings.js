@@ -1,5 +1,5 @@
 // 四大结局与 Dead End 结算视图（WW.ui.endings）：
-// - Dead End：极简深黑中断画面 + 一键 6 槽位读档 / 当前节点重试（自动记录纯白终章回档标记）
+// - Dead End：极简深黑中断画面 + 一键 6 槽位读档（读档自动记录纯白终章回档标记）。死亡页之后不回直播间，重试只靠读档
 // - 结局 A《一直都在》：document.title = '一直都在'，温暖沉静双人晚自习结算卡
 // - 结局 B《正在输入》：document.title = '正在输入…'，锁定输入框、停止热可可蒸汽、驱动 3.0s 亮 / 0.5s 灭永恒底部「寞寞 正在输入……」脉冲
 // - 结局 C《意义的荒原》：直播已结束、四位已故旧账号全灭离线灰、私聊更新三态余波（生还下线 / 犹豫失联 / 失联）
@@ -207,20 +207,6 @@
       slotGrid.append(btn);
     }
 
-    const retryBtn = el('button', {
-      type: 'button',
-      class: 'btn btn-primary de-retry-btn',
-      html: icon('refresh') + '<span>重试</span>',
-      onclick: () => {
-        if (ui.launcher && ui.launcher.markApexTainted) ui.launcher.markApexTainted('dead_end_retry');
-        else if (WW.runState && WW.runState.patch) WW.runState.patch({ apexTainted: true, apex_tainted: true });
-        closeEndings();
-        if (WW.stage && WW.stage.setVisible) WW.stage.setVisible(true);
-        if (ui.chat && ui.chat.setInput) ui.chat.setInput({ enabled: true });
-        _.emit('endings:retry', { reason: reasonKey, apexTainted: true });
-      },
-    });
-
     // 冻结的在线列表：出事那一刻谁的灯灭了、谁的还亮着
     const {online, departed=[], broken={}} = p.ledger || {};
     const ranks = ui.intimacy.ranks().map(r=>({
@@ -240,7 +226,6 @@
       frozen,
       ...messages,
       el('div', { class: 'de-actions' },
-        retryBtn,
         el('button', {
           type: 'button',
           class: 'btn de-home-btn',

@@ -827,6 +827,9 @@
     if (cur.sawPalm) setTimeout(ui().live.curtainReturn, 900);
     cur.layer?.remove(); cur.heat?.remove(); cur.note?.remove(); cur.slate?.remove();
     cur.deadBtn?.remove();
+    // 回放里给旧号发私信的浮卡属于这场回放，回放关掉就一起收走
+    V.dmCard?.querySelector('.dm-x').click();
+    V.dmCard = null;
     for (const el of cur.ctlEls || []) el.remove();
     if (cur.rev) reverseOff(cur, false);
     cur.track?.pause(); cur.track = null;
@@ -1835,6 +1838,7 @@
       },
     });
     const card = doc.querySelector(`.dm-card[data-id="${id}"]`);
+    V.dmCard = card;
     card.querySelector('.dm-inp').focus();
   };
 

@@ -538,9 +538,8 @@
       if (toViewer !== '小林' && toViewer !== '橘子汽水') ghostEcho(toViewer);
       return;
     }
-    // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接
+    // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接。话照样交给后端：剧情和常驻都要知道玩家说了什么
     const scr = PLAYER_KEYS.has(key) && !atOther ? (recs.map((r) => r.scr).find(Boolean) || scriptOn()) : '';
-    if (scr) { for (const e of es) scriptHeld(e, scr); if (!es.length) scriptHeld(null, scr); return; }
     const aboutHer = atOther && recs.some((r) => /寞寞|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
     const player = PLAYER_KEYS.has(key);
     const direct = key === 'first' || key === 'must' || key === 'goodbye' || (!toViewer && recs.some((r) => r.toHer || /寞寞|主播|@/.test(r.text) || ASK_RX.test(r.text)));
@@ -548,7 +547,7 @@
     // 吓人的那一下进行中：先等它过去再问（回的话得知道刚才发生了什么）
     await peakWait(ep, es);
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
-    if (!gazeHeld() && !herAway()) WW.stage?.gaze?.('monitor');            // 先瞟一眼副屏
+    if (!scr && !gazeHeld() && !herAway()) WW.stage?.gaze?.('monitor');            // 先瞟一眼副屏
     const t0 = now();
     const kind = data.kind || 'chat';
     const lastText = String(recs[recs.length - 1]?.text || '').trim();
@@ -593,8 +592,8 @@
     // 等到演出结束再显示结果。同一条消息只提交一次，避免重复推进状态。
     if (WW.director.peakOn || SCN.peakAt > t0) await peakWait(ep, es);
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
-    const sk = player && !atOther ? scriptOn() : '';
-    if (sk) { for (const e of es) scriptHeld(e, sk); return; }
+    const sk = player && !atOther ? scr || scriptOn() : '';
+    if (sk) { for (const e of es) scriptHeld(e, sk); if (!es.length) scriptHeld(null, sk); return; }
     // 回复已由服务端审核，stage_outcome 只用于演出。
     const outcome = j?.stage_outcome;
     const blocked = j?.safety || (j?.insult && j.insult_conf >= 0.8) || j?.harass === 'clear' ;

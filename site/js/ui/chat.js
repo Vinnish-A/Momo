@@ -249,7 +249,8 @@
   const input = el('textarea', { rows: 1, placeholder: t('inputPh'), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': t('inputPh') });
   const ghostTypedEl = el('span', { class: 'cg-typed' });
   const ghostRestEl = el('span', { class: 'cg-rest' });
-  const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
+  const ghostTake = el('button', { type: 'button', class: 'cg-take', tabindex: '-1', text: '收下' });
+  const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl, ghostTake);
   const ciField = el('div', { class: 'ci-field' }, input, ghostMirror);
   const messageLimit = 2000;
   const cc = el('span', { class: 'cc tnum', text: '0/' + messageLimit });
@@ -508,10 +509,9 @@
   };
   chat.ghostState = () => ({ mode: ghost.mode, list: ghost.list.slice(), index: ghost.idx, current: currentGhostCandidate() });
 
-  // 灰字盖在输入框上：第一下点击只是把光标放进去，光标已经在框里时再点灰字才收下
-  let ghostArmed = false;
-  ghostMirror.addEventListener('mousedown', (e) => { e.preventDefault(); ghostArmed = doc.activeElement === input; input.focus(); });
-  ghostMirror.addEventListener('click', () => { if (ghostArmed) completeGhost(); });
+  // 灰字只在玩家明确收下时才填进输入框：电脑上按 Tab，触屏上点灰字末尾的「收下」。点输入框本身只是放光标
+  ghostTake.addEventListener('mousedown', (e) => e.preventDefault());
+  ghostTake.addEventListener('click', () => completeGhost());
 
   _.on('mogents:ghost_hint', (p) => {
     if (!p) return;

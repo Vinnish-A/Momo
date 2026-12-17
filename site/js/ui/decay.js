@@ -261,15 +261,22 @@
     clearTimeout(rise);delete de.dataset.stall;
     S.climax = true;
     de.classList.add('story-climax');
-    // 高潮一定要看得见：播放器不在屏幕上就滚回去（手机上播放器本来就吸在顶上）
-    const slot = doc.getElementById('player-slot');
-    if (slot && doc.body.classList.contains('route-live') && !(_.modal && _.modal.top && _.modal.top())) {
-      const r = slot.getBoundingClientRect();
-      if (r.bottom < innerHeight * 0.4 || r.top > innerHeight * 0.6) slot.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }
+    showPlayer();
     clearTimeout(S.timer);
     if (S.lurking) poke();
   });
+  // 第三幕敲桌也一定要看得见：玩家刚往下翻过回放列表，敲桌开始时把播放器滚回来
+  _.on('action:start', (a) => { if (a && a.id === 'act3_tapping') showPlayer(); });
+  // 播放器不在屏幕上就滚回去（手机上播放器本来就吸在顶上）
+  function showPlayer() {
+    const slot = doc.getElementById('player-slot');
+    if (slot && doc.body.classList.contains('route-live') && !(_.modal && _.modal.top && _.modal.top())) {
+      const r = slot.getBoundingClientRect();
+      // 顶栏是浮在上面的：滚到顶栏下面，不让它压住画面上沿
+      const bar = doc.getElementById('topbar');
+      if (r.bottom < innerHeight * 0.4 || r.top > innerHeight * 0.6) root.scrollBy({ top: r.top - (bar ? bar.offsetHeight : 0) - 14, behavior: 'smooth' });
+    }
+  }
   _.on('story:ended', setEnded);
   _.on('endc:phase', () => { clearTimeout(S.timer); for (const el of S.swaps) el.classList.remove('dz-swap'); apply(); });
   // S1 那一下：追踪第一次卡住时，整页跟着闪一帧、画面抖一下

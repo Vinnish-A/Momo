@@ -192,13 +192,17 @@
       const btn = el('button', { class: 'dm-send', type: 'button', text: '发送' });
       const form = el('form', { class: 'dm-reply' }, inp, btn);
       form.addEventListener('click', (e) => e.stopPropagation());
+      let replied = false;
       inp.addEventListener('focus', () => { if (timer) clearTimeout(timer); });
+      // 点开输入框又没回就离开：卡片照常收走，不一直挡在私聊上面
+      inp.addEventListener('blur', () => { if (!replied && !inp.value.trim()) { clearTimeout(timer); timer = setTimeout(() => close('timeout'), 8000); } });
       form.addEventListener('submit', (e) => {
         e.preventDefault(); e.stopPropagation();
         const val = (inp.value || '').trim();
         if (!val) return;
         if ([...val].length > 2000) { ui.toast('私聊最多能发2000个字，请删短一些'); return; }
         inp.value = '';
+        replied = true;
         txBox.append(el('p', { class: 'dm-me', text: '我：' + val }));
         if (typeof dmObj.send === 'function') dmObj.send(from, val);
         else {
