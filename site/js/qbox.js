@@ -114,35 +114,33 @@
   // 额度用完、玩家又来碰提问箱（打开或提交）：箱子关掉，回到直播间，她看着镜头叫玩家陪她玩，说完弹出提问箱小游戏。
   // 按玩家揭开了多少分五级（docs/voice-lines.md 第四节），同一级不重复，第 5 级之后每次都是它。
   // 不碰提问箱就什么都不发生，剧情也不等这一局。
-  // act 是外包的新动作没注册前代替用的现成动作；sound 是她声音的远近：前两级带房间回声，往后越来越干、越来越近
+  // sound 是她声音的远近：前两级带房间回声，往后越来越干、越来越近
   const INVITE = {
-    1: { act: 'chin_rest', voice: 'GM01', sound: { room: 1, gain: -5 } },
-    2: { act: 'chin_rest', voice: 'GM02', sound: { room: 0.6, gain: -3 }, posed: true, draft: true },
-    3: { act: 'tablemate_closeup_push_cup2', voice: 'GM03', sound: { room: 0.2, gain: -1 }, early: true, hush: true },
-    4: { act: 'smirk_freeze_iris_lock', voice: 'GM04', sound: { close: true, pan: 0 }, early: true, hush: true, lights: true },
-    5: { act: 'fourth_wall_lean_close_whisper', voice: null, hush: true },
+    1: { voice: 'GM01', sound: { room: 1, gain: -5 } },
+    2: { voice: 'GM02', sound: { room: 0.6, gain: -3 }, posed: true, draft: true },
+    3: { voice: 'GM03', sound: { room: 0.2, gain: -1 }, early: true, hush: true },
+    4: { voice: 'GM04', sound: { close: true, pan: 0 }, early: true, hush: true, lights: true },
+    5: { voice: null, hush: true },
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  // 先试 qbox_invite_tN；还没注册（slot）就退回代替的动作。新动作在 invite_ready 那一帧放配音，代替的动作没有这个事件，开演约 1.2 秒后放
-  // 返回 { ready: 可以开口的那一刻, done: 动作做完 }
+  // 第二级在动作初始化时就绪，所以要先监听再发起。第三级等杯子停稳再开游戏。
   function pose(tier, control) {
-    const S = WW.stage;
-    let ready;
-    const atReady = new Promise((r) => { ready = r; });
-    const off = S.performer.on('invite_ready', () => ready());
-    atReady.then(off);
-    const run = (id, args) => WW.action.perform({ id, args });
-    const done = (async () => {
-      // 她手上的小动作（揉眼睛之类）先做完，最多等 3 秒
-      await Promise.race([WW.action.settled(), sleep(3000)]);
-      let r = run('qbox_invite_t' + tier, { control });
-      const first = await Promise.race([r, sleep(50).then(() => null)]);
-      if (first?.slot) r = run(INVITE[tier].act, {});
-      if (first?.slot || first?.busy) setTimeout(ready, 1200);
-      setTimeout(ready, 4000);
-      return r;
-    })();
-    return { ready: atReady, done };
+    const id = 'qbox_invite_t' + tier;
+    const performer = WW.stage.performer;
+    let ready, forward;
+    const atReady = new Promise(resolve => { ready = resolve; });
+    const atCup = new Promise(resolve => { forward = resolve; });
+    const off = performer.on('invite_ready', () => ready(true));
+    const done = WW.action.perform({ id, args: { control, onCupForward: () => forward(true) } });
+    const stopped = done.then(result => {
+      if (result.error || result.busy) throw new Error(id + ': ' + (result.error || 'busy'));
+      return false;
+    });
+    return {
+      ready: Promise.race([atReady, stopped]).finally(off),
+      cup: () => Promise.race([atCup, stopped]),
+      done,
+    };
   }
   // 第 4 级：右侧列表里橘子汽水、阿柚、小林的号同时亮一下
   function lightTheDead() {
@@ -160,6 +158,8 @@
     if (inviting || WW.games?.running || director.gameOn) return;
     inviting = true;
     const box = state();
+    const stage = director.st.stage;
+    const current = () => state() === box && !director.st.ended && stage === director.st.stage;
     const S = WW.stage, D = director, C = WW.chat, U = WW.ui;
     const control = { release: false };
     const leave = () => { ui.close(); U.go('/'); };
@@ -179,8 +179,6 @@
       }
       const tier = Math.min(5, Math.max((box.inviteTier || 0) + 1, WW.story.current?.qbox_reveal || 1));
       const T = INVITE[tier];
-      box.inviteTier = tier;
-      D.save();
       const draft = ui.draft();
       if (T.hush) {
         hushed = C.chatterOn;
@@ -189,36 +187,36 @@
         WW.bus.emit('story:peak', { on: true, key: 'qbox_invite' });
       }
       S.gaze('camera', { hold: -1, blink: tier !== 4 });
-      let p;
-      if (T.posed) {
-        // 切回直播间时她已经托着下巴在看镜头
-        p = pose(tier, control);
-        await p.ready;
-        leave();
-        await sleep(500);
-      } else if (T.early) {
-        // 提问箱还没关完，她的声音先响起来
-        p = pose(tier, control);
-        await p.ready;
-      } else {
+      if (!T.posed && !T.early) {
         leave();
         await sleep(400);
-        p = pose(tier, control);
-        await p.ready;
       }
+      await WW.action.settled();
+      if (!current()) return;
+      const p = pose(tier, control);
       posing = p.done;
+      if (!await p.ready || !current()) return;
+      box.inviteTier = tier;
+      D.save();
+      if (T.posed) {
+        leave();
+        await sleep(500);
+      }
       if (T.draft && draft) U.chat.setInput({ value: draft });
       if (T.lights) setTimeout(lightTheDead, 900);
       if (T.voice) {
         const line = WW.climax.say(T.voice, T.sound);
-        if (T.early) setTimeout(leave, 450);
+        if (T.early) {
+          await sleep(450);
+          if (current()) leave();
+        }
         await line;
+        if (tier === 3 && !await p.cup()) return;
       } else {
         await sleep(2600);
-        leave();
       }
       unhush();
-      await finish(await challenge());
+      if (current() && WW.action.current()?.id === 'qbox_invite_t' + tier) await finish(await challenge());
     } finally {
       unhush();
       control.release = true;

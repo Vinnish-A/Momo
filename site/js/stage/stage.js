@@ -652,6 +652,7 @@ export async function createStage(host, opts = {}) {
     applyCamera();
     if (bgInfo && r.width >= 4 && r.height >= 4) { drawPatch(); drawHide(); } // player hidden (ended, no mini-player): nothing to patch yet
   }
+  let inviteZ = 0;
   function applyCamera() {
     camera.fov = camState.fov; camera.aspect = 16 / 9;
     const isStreamBase = camState.shot === 'stream' && !dolly.anim;
@@ -678,6 +679,14 @@ export async function createStage(host, opts = {}) {
       effLook.x += joltX * 0.7;
       effLook.y += -0.022 * ibZoom - joltY * 0.65;
       effLook.z += 0.08 * ibZoom;
+    }
+    if (isStreamBase && inviteZ) {
+      // 和 Motions 正面预览共用前倾动作给出的镜头位移。
+      const k = Math.min(1, -inviteZ / 0.22);
+      effPos.z += inviteZ;
+      effPos.y -= 0.042 * k;
+      effLook.y -= 0.022 * k;
+      effLook.z += 0.08 * k;
     }
     camera.position.copy(effPos); camera.lookAt(effLook);
     // keepFaceSize(): a crop-zoom around her head (exact for the drawing too: it is the same projection, cropped)
@@ -992,6 +1001,11 @@ export async function createStage(host, opts = {}) {
     }
     if (camDirty && camState.shot === 'stream' && !dolly.anim) applyCamera();
     if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
+    const nextInviteZ = perf.layers.body?.name === 'qbox_invite_t5' ? rig._ibCameraDeltaZ ?? 0 : 0;
+    if (inviteZ !== nextInviteZ) {
+      inviteZ = nextInviteZ;
+      if (camState.shot === 'stream' && !dolly.anim) applyCamera();
+    }
     penHolder.updateDeskShake(dt);
     orchPostRig(dt);
     if (deskJolt.t >= 0 && deskJolt.t < 0.48 && rig) {

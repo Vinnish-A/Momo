@@ -315,7 +315,7 @@
 - 本幕复用 Motions 现有资产，不新增重资产。
   - 3D 效果：`curtain_cloth_press`（空椅时窗帘向里贴出轮廓）、`curtain_peek_hand`（412 回放里窗帘上的手掌）、`mic_ghost_meter`（空椅时话筒电平持续微弱、规律地跳动）、`momo_pen_hard_freeze`、`lamp_tungsten_red`、`momo_face_scan_tear`、`input_ghost_echo`。
   - 灰字读心：`mind_read_half` / `input_ghost_echo`。
-  - 现有的小游戏库轮换着用作提问箱小游戏：额度用完、玩家再碰提问箱时，提问箱关掉，她在直播间里看着镜头叫玩家陪她玩，说完直接弹出，五级开场见阶段一。开场动作 `qbox_invite_t1`–`t5` 已交外包（Motions `docs/motion-list.md` 第十九节），注册前网页用现成动作代替。
+  - 现有的小游戏库轮换着用作提问箱小游戏：额度用完、玩家再碰提问箱时，提问箱关掉，她在直播间里看着镜头叫玩家陪她玩，说完直接弹出，五级开场见阶段一。开场动作 `qbox_invite_t1`–`t5` 已在 Motions 注册，详见其 `docs/motion-list.md` 第十九节。
 - 空椅时边缘偷看和回放里的鬼影，按 `docs/immersion-rules.md` 里"鬼不穿当代流行衣服"那一条：只露湿头发和一只没有高光的眼睛，或者半张灰白的脸，不露全身。
 - 四种反应对应 `momo_stance`：① `clingy_plea`、② `contract_stillness`、③ `alien_curiosity`、④ `shell_rejection`。
 - 分数线：松口是 `SHAKY`，坚定是 `SOLID`。代码现在用 0.55 / 0.85，待换成整数。

@@ -154,7 +154,20 @@ def main() -> None:
                 window.gameResult=resolve;
             });
             // 提问箱小游戏开场：她看着镜头说一句再弹游戏。这页没有舞台，只记她说了哪句
-            WW.stage ||= new Proxy({performer:{on:()=>()=>{}}}, {get:(t,k)=>k in t ? t[k] : ()=>{}});
+            const listeners = new Map();
+            WW.stage ||= new Proxy({
+                performer:{on:(key,fn)=>{listeners.set(key,fn);return ()=>listeners.delete(key)}},
+                has:id=>id.startsWith('qbox_invite_t'),
+                play:(id,{control}={})=>{
+                    if (!id.startsWith('qbox_invite_t')) return Promise.resolve({done:false});
+                    return new Promise(resolve=>{
+                        listeners.get('invite_ready')();
+                        const timer=setInterval(()=>{
+                            if (control.release) { clearInterval(timer); resolve({done:true}); }
+                        }, 10);
+                    });
+                }
+            }, {get:(t,k)=>k in t ? t[k] : ()=>{}});
             window.says=[];
             WW.climax.say=id=>{says.push(id);return Promise.resolve();};
         }""")
