@@ -16,7 +16,8 @@
   "arrive": "同桌：我来找你了",
   "filler": "同桌：自由对话垫话",
   "corridor": "筒子楼：走廊碎念",
-  "door": "筒子楼：临门那 1 秒"
+  "door": "筒子楼：临门那 1 秒",
+  "minigame": "提问箱小游戏：叫你回来玩"
  },
  "runtime": {
   "note": "TM10、TM11、TM18 带玩家数据，由 site/js/climax.js 用 /api/tts 运行时合成，不在这里。"
@@ -450,6 +451,13 @@
     "file": "CH22_wet.mp3",
     "duration": 3.5
    }
+  },
+  {
+   "id": "GM01",
+   "text": "你都问了这么多了，陪我玩个游戏吧。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 3.06
   }
  ]
 }
