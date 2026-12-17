@@ -57,13 +57,10 @@
   const inMoment = () => { const t = now(); return W.away() || t - lastDarkAt < 12000 || t - lastDelAt < 12000; };
   function wire() {
     const B = bus(); if (!B || wire.on) return; wire.on = true;
-    B.on('story:memeGuess', () => cnt('meme'));
-    B.on('story:chuan', () => cnt('chuan'));
     B.on('story:insult', () => cnt('insult'));
     B.on('meta:shot', () => cnt('shot'));
     B.on('story:nameAnswered', () => cnt('nameAns'));
     B.on('story:rung', () => cnt('rung'));
-    B.on('story:bujing', () => cnt('bujing'));                 // 戏言成谶（xiyan.js）：梗的第三次起 = 不敬
     B.on('meta:returned', (p) => { awaySecs = Math.round(+p?.secs || 0); act('away'); });
     B.on('player:sound', (p) => act(p && p.on === false ? 'mute' : 'unmute'));
     B.on('games:end', () => act('game'));
@@ -154,7 +151,6 @@
     if ((d.kickTier?.() || 0) >= 3) return false;                       // 常驻进来就走了
     return true;
   }
-  // extra：戏言成谶（xiyan.js）给场景卡加的路人字段 {passer, passer_opts}；返回后端的结果（passer_saved / passer_pick）
   async function tick(why = 'tick', extra) {
     if (tickBusy || !canTick()) return null;
     const C = chat(), d = D();

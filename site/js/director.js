@@ -373,7 +373,6 @@
       if (!D.musicGlitching) { D.musicGlitching=true; musicGlitches(); }
     }
     if (n === 4) {
-      WW.style?.setActive?.(true);
       stage().idleExclude?.(['look_window','look_window_long']);
       stage().keepFaceSize?.(true);
       st.stickyLine ||= pickStickyLine(st.msgs.map(m=>m.text));
@@ -2411,14 +2410,6 @@
     chat().viewerSays(user, chat().fill(typeof v === 'string' ? v : v.text));
   }
 
-  function xiaomanCut() {
-    if (st.said.xiaomanCut || chat().silent.has('小满')) return;
-    st.said.xiaomanCut = true; save();
-    const id = chat().viewerSays('小满', chat().data.chatter?.xiaoman_cut || '她是不是——', { now: true });
-    if (id == null) return;
-    setTimeout(() => ui().chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' }), rand(1600, 2400));
-  }
-
   // 某人最后说一句很平常的话，然后不再说话；名字变灰，过一会儿又亮起「观看中」
   function goQuiet(user) {
     if (chat().silent.has(user)) return;
@@ -2627,7 +2618,6 @@
     else if (st.firstMsg && !usableLine(st.firstMsg) && usableLine(text) && st.stage < 5) { st.firstMsg = text; }   // 第一句是骂人/串子的话，换成后面一句正常的
     st.lastMsg = text;
     save();
-    WW.style?.analyze?.(text);
     D.lastActivity = now();
     if (WW.climax?.running) return;
     if (p.gameQuit) return;
@@ -2817,7 +2807,6 @@
     return false;
   }
   D.onIntent = onIntent;
-  D.onChuan = onChuan;
 
   // 她带梗的说法（her.json meme_lines）：第一到第三段并进对应的池子，第四段和高潮拿掉（池子是 chat.js 和导演共用的那一份）
   function herMemePools(n) {
@@ -3377,10 +3366,10 @@
     watchHalfScroll();
     watchKeyboard();
   }
-  // ---------- 冒犯的阶梯（用户 2026-12-08）：玩梗和骂人（脏话、骚扰、骂她或骂常驻）共用一个计数 st.offence ----------
+  // ---------- 冒犯的阶梯（用户 2026-12-08）：骂人（脏话、骚扰、骂她或骂常驻）计数 st.offence；玩梗不在这里，由模型按人设冷淡地回 ----------
   //   骂人 1 你那条一秒多后被删，她放下笔，硬切盯着你 8 秒，聊天全停；然后冷冷一句「{名字} 你刚说什么」，一个常驻跟一句
   //   骂人 2 删掉，「主播设置了：禁止发送不友善言论」，她「恶心」，27「。」
-  //   3 / 4 / 5 和梗的阶梯同一套：网暴刷屏（人数暴涨）→ 拉长 + 喉音；最后一次警告；移出直播间
+  //   3 / 4 / 5：网暴刷屏（人数暴涨）→ 拉长 + 喉音；最后一次警告；移出直播间
   //   高潮里、结束以后都不算。后端判出 insult 也走这里（D.onInsult），同一条消息只算一次
   const offenceOff = () => st.stage >= 5 || !!WW.climax?.running || !!st.ended || !!D.hold;
   const offenceSeen = new Set();
@@ -3443,27 +3432,6 @@
     const u = pick(who), line = pick(D.data.beats?.oddity || ['?', '刚什么声音']);
     setTimeout(() => { if (!C.silent.has(u) && !D.peakQuiet() && !offenceOff() && creepWait() <= 0 && !figOn()) C.viewerSays(u, line); }, rand(4000, 6000));
   }
-  // ---------- 串子 ----------
-  // 不接茬，但每一次都往前推：大家围上来骂；第三段起她把你那条删了；第四段没人帮腔了，她直直看着你说一句只有你懂的话
-  function chuanCrowd(first, isMeme) {
-    const C = chat(); const n = st.chuan || 1;
-    const R = C.data.chatter?.reactions || {};
-    const pool = (first ? R.chuan_first : n >= 2 ? R.chuan2 : isMeme ? R.meme : R.chuan) || R.chuan || [];
-    const seen = new Set(), picked = [];
-    for (const v of pool.slice().sort(() => Math.random() - 0.5)) {
-      if (C.silent.has(v.user) || seen.has(v.user)) continue;
-      seen.add(v.user); picked.push(v); if (picked.length >= (n >= 2 ? 3 : 2)) break;
-    }
-    // 梗百科里这条有认得出来的一句（「醒来了是吧」）：第一个开口的人用它，显得大家都认得这个梗、只是不接
-    const jab = isMeme && D.lastMeme?.jab?.length ? pick(D.lastMeme.jab) : '';
-    if (jab && picked.length) picked[0] = Object.assign({}, picked[0], { text: jab });
-    D.lastMeme = null;
-    let t = rand(900, 2200);
-    for (const v of picked) { C.later(t, () => { if (!C.silent.has(v.user)) C.viewerSays(v.user, C.fill(v.text)); }); t += rand(1400, 3400); }
-    return t;
-  }
-  // 只许她玩梗：鸡叫那一下之后，你一玩梗，还在的人一起骂你，她删掉、盯着你；她自己照样玩梗
-  function memeBanned() { return !!st.said.chicken || st.stage >= 3; }
   // 第四段的人群：刷屏骂你，最后整齐地刷「去死吧」，然后一个字一个字变成「她在你后面」，停住
   function mobAttack(o = {}) {
     if (D.mobBusy) return; D.mobBusy = true;
@@ -3494,38 +3462,7 @@
   }
   const C_fill = (x) => chat().fill(String(x || '').replace(/\{last\}/g, st.lastMsg || '…'));
   D.mobAttack = mobAttack;
-  // 戏言成谶（xiyan.js）用的几样：全场静、路人的号、系统行、在线人数；判定拿不准时等后端深查（chat.js 调）
-  D.chatHush = chatHush; D.crowdId = crowdId; D.sysLine = sysLine; D.setViewers = setViewers; D.vnow = vnow;
-  D.memePending = (tok, rec) => (WW.xiyan?.pending ? WW.xiyan.pending(tok, rec) : Promise.resolve(null));
-  // ---------- 梗的阶梯（用户 2026-12-08）：哪一段都算，重复的也算；高潮里、结束以后不算 ----------
-  //   1 她「梗小鬼退散」，常驻跟着骂  2 删掉，「主播设置了：禁止刷梗」，她只一句「恶心谁呢」，硬切盯你 8 秒，聊天全停
-  //   3 立刻出事：人群（人少也来）涌进来刷屏，人数暴涨，整齐的「去死吧」变成「她在你后面」，定住；定住底下她被拉长、一声喉音
-  //   4 最后一次警告：盯着你、一闪，不说话  5 移出直播间（和「在吗」同一条路，只记次数）
-  // 2026-12-09 站长批的新设计（lore §8 戏言成谶 / 学舌）：玩梗不再走「梗小鬼退散 → 恶心谁呢 → 围攻 → 踢出」，
-  // 交给 xiyan.js：第一次静场 + 她把梗写在纸上圈起来；第二次全场复读、一下全撤回；第三次起名字闪成梗、她用你的名字念一遍、算不敬。
-  // 下面的旧阶梯只在 xiyan.js 没载入时兜底
-  function memeRound(id, text, info) {
-    if (WW.xiyan?.round) { if (!offenceOff()) WW.xiyan.round(id, text, info || D.lastMeme || null); D.lastMeme = null; return; }
-    const C = chat(), H = D.data.her?.chuan || {}, M = D.data.beats?.meme_ladder || {};
-    const n = offenceStep(id); if (!n) return;
-    bus().emit('story:chuan', { text, meme: true, n });
-    const del = (ms) => delMsg(id, ms);
-    if (n === 1) {
-      const t = chuanCrowd(false, true);
-      C.later(t + rand(1000, 2200), () => C.herType(H.meme1 || '梗小鬼退散', { raw: true }));
-      return;
-    }
-    if (n === 2) {
-      del(rand(1200, 2000));
-      const was = C.chatterOn; C.chatterOn = false; C.stopChatter?.();
-      ui().live?.danmaku?.hush?.(24000);
-      setTimeout(() => { if (!C.chatterOn && !D.peakOn && !WW.climax?.running && !st.ended) C.chatterOn = was; }, 24000);
-      C.later(rand(2400, 3200), () => { sysLine(M.ban || '主播设置了：禁止刷梗', 'notice'); C.herType(H.ban || '恶心谁呢', { raw: true, force: true }); });
-      C.later(rand(5600, 6600), () => whenWatching(() => snapStare(8000), 3, 1200));
-      return;
-    }
-    offenceTop(n, id);
-  }
+  D.vnow = vnow;
   // 硬切到看着你：同一帧卡一下、配卡顿声；定住 ms，不眨眼
   async function snapStare(ms) {
     const S = stage(), A = audio();
@@ -3593,36 +3530,6 @@
       if (!D.peakOn && !WW.climax?.running && !st.ended) C.chatterOn = was;
     }
   }
-  function onChuan(id, text, isMeme, info) {
-    if (isMeme) { if (offenceOff()) return; memeRound(id, text, info); return; }
-    const C = chat(); const H = D.data.her?.chuan || {};
-    st.chuan = (st.chuan || 0) + 1; save();
-    const n = st.chuan;
-    bus().emit('story:chuan', { text, meme: !!isMeme, n });     // 后端闲聊别接这句、别解释、别说「没听过」
-    // 还在的常驻观众一起骂你（每段都骂，次数越多越凶）
-    const t = chuanCrowd(false, isMeme);
-    if (memeBanned() && id != null) {
-      C.later(rand(1800, 3000), () => ui().chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' }));
-    }
-    if (st.stage <= 2) {
-      if (n === 1 || Math.random() < 0.4) C.later(t + rand(1200, 2600), () => C.herType(n === 1 ? (isMeme ? '梗小鬼退散' : '串子去死吧') : pick(isMeme ? H.meme : H.early) || '串子去死吧', { raw: true }));
-    } else if (st.stage === 3) {
-      if (id != null) C.later(rand(2600, 4200), () => ui().chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' }));
-      if (n === 1) C.later(t + rand(2200, 3600), () => C.herType(pick(H.mid) || '不聊这个'));
-      // 她删人了：第三段的「删消息」从小满那条开始，你这条让它早一点
-      if (!st.said.xiaomanCut && n >= 2) C.later(rand(9000, 14000), () => xiaomanCut());
-    } else {
-      // 第四段：还在的人也不接了。你那条被删，她抬头看你，打一句把你往故事里拽的话
-      if (id != null) C.later(rand(1800, 3000), () => ui().chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' }));
-      const lines = (H.late || []).filter((l) => !(st.said.chuanLate || []).includes(l));
-      const line = lines.length ? pick(lines) : '';
-      if (line) { st.said.chuanLate = [...(st.said.chuanLate || []), line]; save(); C.later(rand(3600, 5200), () => C.herType(C.fill(line), { raw: true })); }
-      setTimeout(() => whenWatching(() => stare(2, 5000), 4, 1500), rand(6500, 8500));
-    }
-    D.lastActivity = now();
-    void text;
-  }
-
   function profane(t) {
     if (!t) return false;
     // 梗百科那边的整句脏话匹配（谐音、缩写都认）；「卧槽」「我靠」这种吓一跳的口头禅（mild）不算
@@ -3964,8 +3871,6 @@
     const card = box.querySelector('.ww-safety-card');
     Object.assign(card.style, { background: '#fff', color: '#222', maxWidth: '420px', padding: '24px 28px', borderRadius: '10px', font: '15px/1.7 system-ui, sans-serif' });
     document.body.append(box);
-    // 这一场之后不再有任何吓人的东西
-    chat().mimic = false;
   }
 
   // ---------- 回访：每次只用两三个 ----------
@@ -3990,7 +3895,7 @@
   if (DEV) {
     const BEATS = { fakeBuffer, neckSnapBeat, dm27DesyncBeat, tablemateBeat, firstCroak, rustWater, hotpotPost, hotpotTwist, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, calm, underDeskBeat, armInputShape, hushThenTwo,
       climbBack, waterGo, crowdArrive, giftTip, day1Unlock, camTile, chapterCard, dolls, n27Leave, eyecareBeat, rustPayoff, stopMotionLoop,
-      memeRound: (t) => memeRound(null, t || '鸡你太美'), memeHorror, memeWarn, snapStare, freezeBeat, chickenBeat, captionName,
+      memeHorror, memeWarn, snapStare, freezeBeat, chickenBeat, captionName,
       fingersBeat, hairOnPanel, peekAt, screamHit, onInsult, precedentHello, precedentBeat, returnedBeat, kickedEntry, afterKickVod,
       rule27Beat, juziHint, crowdImage, sendRuleOk };
     D.dev = {

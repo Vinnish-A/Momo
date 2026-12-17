@@ -395,7 +395,7 @@ These come from an independent review of the livestream copy, which scored it 73
   - The page now sends the real result of each game, including how and when it was won or lost. The backend gives her these as fixed facts and drops any line that reverses the winner.
   - A claim from the player is not a fact. She holds to her own version calmly: `你动了`, `是你输了`, `我没说过`, `没答应`.
   - She takes one stance per reply, and makes no meme jokes right after a game or a scare.
-- **Memes got a joke back.** Lines such as 「梗小鬼退散」 and 「恶心谁呢」 answered a meme in kind, so the room played along. Now nobody laughs, explains or replies with a meme. She takes the words literally: she writes them on the paper, repeats them, or says them back with his name. The regulars never use memes or mock him.
+- **Memes got a joke back.** Lines such as 「梗小鬼退散」 and 「恶心谁呢」 answered a meme in kind, so the room played along. Now nobody laughs, explains or replies with a meme. Everyone is cold: she brushes it off in one flat line or ignores it, and never repeats it. The regulars don't play along either; they stay cold, or take it uneasily at face value (`你看到什么了`). The model writes these from the persona cards; no fixed lines and no staging (2026-12-17: writing the meme on paper, the room parroting it and her saying it back with his name were all cut as too deliberate).
 - **She bantered about stickers in the middle of the S4 sequence.** The user, with a screenshot: 「这里剧情正在推进，还能接梗」. Right after 「寞寞 拍了拍 大春 的肩膀」, the player sent two 摸鱼 stickers. She typed 「我知道」 (the S4 fallback line) and then 「摸鱼摸到这儿来了嘛」.
   - While any scripted sequence is running (a peak, a rescue window, the climax), nothing the player sends gets a casual reply from her, and the same holds for a few seconds after each one ends.
   - At most she stays in the scene. Usually that means silence; from S4 there is now and then a single `…`, `嘘` or `别出声` after the scene ends.
@@ -416,7 +416,6 @@ These come from an independent review of the livestream copy, which scored it 73
 - **A cocoa gift interrupted the 在吗 ladder.** No gifts or regulars' chatter land during a ladder or a kick.
 - **Something the player didn't do was put under his name.** 「{名字} 送出热可可×1」 appeared without the player doing anything. Nothing the player didn't do is ever attributed to him. The S4 phantom gift now comes from the 在吗 account.
 - **One name signed every crowd line,** and two crowd lines differed by a single character (「二十秒还没动」 and 「二十秒还不动」). When there are few real names, generated nicknames are mixed in, and the same name never signs two lines in a row. Lines that differ by one edit count as duplicates.
-- **A voice with nothing to see.** 「阿青 是你呀」 was voice only. A voiced line still needs something to look at: as she says it, 「是你」 is pencilled on the paper.
 
 ## 14. Spaces for commas, reciting props, and the tutor voice
 
@@ -432,7 +431,7 @@ These come from an independent review of the livestream copy, which scored it 73
 
 - After any change to Chinese text, rerun `python3 tools/zhfonts.py` from the project root.
 - Section 14: both the backend (`clean_v6_line`, `ChineseSurfaceLinter`, `llm.chat_punct`) and the frontend (`chat.chatty`, `perks.tidy`) keep grammatical `，` and repair stray spaces between Chinese characters instead of turning commas into spaces.
-- Her TTS lines in `site/js/volume.js` separate the name with a space (`我知道你听得见的 {n}`), and so does the voiced line in `site/js/xiyan.js` (`${nm} 是你呀`). Sections 7 and 13 quote them as they are in the code.
+- Her TTS lines in `site/js/volume.js` separate the name with a space (`我知道你听得见的 {n}`). Sections 7 and 13 quote them as they are in the code.
 
 ## Revision log
 
@@ -441,3 +440,4 @@ These come from an independent review of the livestream copy, which scored it 73
 - 2026-12-09, Momo: the art audit after the user's 「粗糙…甚至有点搞笑」 and the art content pass; daylight reflections and lamp-off plates; photographed glass and hands; the scare cut-out in the 3D corridor; figures only on lightning frames; no hoodies on ghosts, from the day-868 replay; the croak line over a silent change, chain-post copy, one-frame flashes, the share button, the settings copy and the struck-through 「忽略」; image and sound landing together, longer TTS lines, AI captions only when unheard, shuffled voice pools; beats waiting out the mute sequence; the replay that opened on black and the squeezed captions; everything in sections 12 and 13.
 - 2026-12-13: the comma rule in section 8 was refined, and section 14 was added after the user flagged spaces used as commas, prop-reciting and the tutor voice.
 - 2026-12-15: the question box and evidence entries in section 4. The whole file was rewritten against [the Chinese writing standard](chinese-writing.md): the rules in sections 1, 8 and 14 that required short lines, fewer commas or a fixed share of one-breath lines now point to the standard; dates and sources moved from the body to this log; the piano-site and Momo entries are marked; counterexamples are labelled. The study-flavoured example 数一真题确实磨人 was dropped from section 14.
+- 2026-12-17: memes get a cold response from everyone, written by the model from the persona cards; the meme-on-paper, parrot and name-echo staging and her mimicry of the player were removed.

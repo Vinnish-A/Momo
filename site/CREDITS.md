@@ -46,7 +46,7 @@
 | `thunder_2.mp3` | "Distant Thunder 4"，https://freesound.org/s/581125/ | Fission9 |
 | `thunder_3.mp3` | "Distant Thunder"，https://freesound.org/s/361401/ | richwise |
 | `pen.mp3` | "사각사각 필기 소리"（自动铅笔写字），https://freesound.org/s/833488/ | Ban_cheong |
-| `pencil_glide_1`–`pencil_glide_6.mp3`（戏言成谶题字的一笔一划） | 从上面 `pen.mp3` 同一段录音里切出的 0.36–0.48 秒，https://freesound.org/s/833488/ | Ban_cheong |
+| `pencil_glide_1`–`pencil_glide_6.mp3`（铅笔划纸的一笔一划） | 从上面 `pen.mp3` 同一段录音里切出的 0.36–0.48 秒，https://freesound.org/s/833488/ | Ban_cheong |
 | `keys.mp3` | "quiet typing on laptop computer"，https://freesound.org/s/721033/ | lmz36 |
 | `erase_1.mp3` `erase_2.mp3` | "Pencil Eraser Erasing"，https://freesound.org/s/383861/ | （已注销的 Freesound 用户） |
 | `cup_down_1.mp3` `cup_down_2.mp3` | "Mug On Table: Setting Down and Picking Up"，https://freesound.org/s/839346/ | haus.the.child |

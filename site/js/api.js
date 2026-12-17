@@ -261,31 +261,6 @@
     });
   }
 
-  function runChatParrotAndRetract(text) {
-    const line = String(text || '666').slice(0, 20);
-    const regulars = ['芝士焗饭', '小满', '夜航'];
-    const inserted = [];
-    if (doc) {
-      const feed = doc.querySelector('#chat .chat-list, #chat .msgs, #chat');
-      if (feed) {
-        for (const name of regulars) {
-          const row = doc.createElement('div');
-          row.className = 'mogents-sync-parrot';
-          row.textContent = `${name}：${line}`;
-          Object.assign(row.style, { opacity: '0.86', fontSize: '12.5px', padding: '2px 8px' });
-          feed.appendChild(row);
-          inserted.push(row);
-        }
-      }
-    }
-    WW.bus?.emit?.('mogents:sync_parrot', { regulars, text: line, phase: 'emit' });
-    schedule(1350, () => {
-      playMappedSound('eraser_wipe');
-      for (const el of inserted) el.remove();
-      WW.bus?.emit?.('mogents:sync_parrot', { regulars, text: line, phase: 'retract' });
-    });
-  }
-
   function applyVisage(visageId) {
     const v = VISAGE_STAGE_MAP[String(visageId || '').toUpperCase()];
     const S = WW.stage;
@@ -401,11 +376,6 @@
         S?.glitch?.('tear', 420, { sound: false });
         break;
       }
-      case 'pencil_inscribe': {
-        const word = String(opts.text || '').slice(0, 14);
-        if (word) WW.inscription.inscribe(word);
-        break;
-      }
       case 'ui_coin_josspaper': {
         flashTopbarJossPaper();
         break;
@@ -416,10 +386,6 @@
       }
       case 'audio_delayed_knock': {
         try { WW.audio?.sfx?.('knock_hit_2'); } catch (_) { /* ignore */ }
-        break;
-      }
-      case 'chat_sync_parrot_retract': {
-        runChatParrotAndRetract(opts.text || '');
         break;
       }
       case 'input_ghost_echo': {

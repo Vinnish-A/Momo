@@ -1,14 +1,13 @@
-// 本地梗百科：玩家的话先在这里匹配（data/memes.json），对上了就按「玩梗」处理，不交给模型去猜。
-// 对上以后怎么演：js/xiyan.js（戏言成谶 / 学舌，docs/lore.md §8）。M.learn：后端学会的梗（server/memelearn.py），管理面板可收进本表
+// 本地梗百科：认出玩家在玩梗，给后端和模型当输入，不在前端演任何「接梗」。
+// M.learn：后端认出的新梗（server/memelearn.py），管理面板可收进本表
 // 收「借来的话」：抽象梗、二创宇宙、引战口号、整句的名梗，以及烂梗（yyds、绝绝子、典孝急乐绷赢、麻了、绝了、破防……，标 lit:true =
 // 只按字面认，不参与相似度猜测）。只有一小撮没有梗味的日常用语（点赞、早八、摸鱼、内卷、笑死、886、无语、离谱）标 kind:'slang'：
 // 能认出来，但 M.match 不返回它们，导演不会当成玩梗去骂。
-// 条目：{ id, name, kind: 'meme'|'chuan'|'slang', since, exact[], contains[], regex[], jab[], note }
+// 条目：{ id, name, kind: 'meme'|'chuan'|'slang', since, exact[], contains[], regex[], note }
 // 另有：拼音表（data/pinyin_map.json，谐音 / 拼音输入）和脏话表（data/profanity.json，M.profane）
 //   exact    规范化后整句等于它（单字、短词只放这里，免得误伤）
 //   contains 规范化后包含它（至少两个汉字或四个字母，要是别处几乎不会出现的组合）
 //   regex    对原句（小写、去首尾空白）测；写得越窄越好
-//   jab      常驻观众认出这个梗时的一句（可选，没有就用通用的骂串子）
 //   note     团队备注：出处、什么时候火的。页面上不显示
 (function (root) {
   'use strict';
@@ -22,7 +21,7 @@
       .replace(/[\s\p{P}\p{S}]/gu, '')
       .replace(/[嘛么地得喽]/g, (c) => VARIANT[c]);
   }
-  // 同一套规范化，但记住每个留下来的字在原句里是第几个字：对上的那一截（span）要原样写出来（戏言成谶，lore §8）
+  // 同一套规范化，但记住每个留下来的字在原句里是第几个字：对上的那一截（span）按原样返回
   function normMap(s) {
     const src = [...String(s || '')], out = [], idx = [];
     src.forEach((c, i) => { const n = norm(c); for (const x of n) { out.push(x); idx.push(i); } });
@@ -48,7 +47,7 @@
       const exact = (e.exact || []).map(norm).filter(Boolean), contains = (e.contains || []).map(norm).filter((w) => w.length >= 2);
       const samples = (e.samples || []).map(String).filter(Boolean), chain = (e.chain || []).map(String).filter(Boolean);
       out.push({
-        id: e.id, name: e.name || e.id, kind: e.kind === 'chuan' || e.kind === 'slang' ? e.kind : 'meme', jab: e.jab || [], lit: !!e.lit, q: !!e.q,   // lit：只按字面认（从日常用语里挑出来的烂梗，换一个字就是正常话）
+        id: e.id, name: e.name || e.id, kind: e.kind === 'chuan' || e.kind === 'slang' ? e.kind : 'meme', lit: !!e.lit, q: !!e.q,   // lit：只按字面认（从日常用语里挑出来的烂梗，换一个字就是正常话）
         exact: new Set(exact), exactBare: new Set(exact.map(bare).filter(Boolean)), contains, rx,
         long: contains.filter((w) => w.length >= 8),   // 长台词：玩家只打了一半也认（见 match）
         // guess 用：所有能拿来比的字串（规范化后），和发给后端的原样例句
@@ -163,7 +162,7 @@
     if (minFuzzy || all) { const f = scan(true); if (f) return f; }
     return all ? out : null;
   }
-  // → { id, name, kind, jab, via? } 或 null。opts.py === false：只用字面规则（校验用）
+  // → { id, name, kind, via? } 或 null。opts.py === false：只用字面规则（校验用）
   function match(text, entries, opts) {
     const list = entries || M.entries;
     if (!list.length) return null;
@@ -182,13 +181,13 @@
           if (r) { const mm = raw.match(r); span = mm && mm[0].trim() ? String(text).trim().slice(mm.index, mm.index + mm[0].length).trim() : wholeSpan(text); }
         }
       }
-      if (span != null) return { id: e.id, name: e.name, kind: e.kind, jab: e.jab, span: span || wholeSpan(text), q: !!e.q };
+      if (span != null) return { id: e.id, name: e.name, kind: e.kind, span: span || wholeSpan(text), q: !!e.q };
     }
     if (PY.ready && !(opts && opts.py === false) && n.length <= 40) {
       const h = pyFind(n, list, 5, false);                       // 同音直接认；模糊音只认 5 个音节以上的长词
       if (h) {
         const e = h.t.e, m = h.i !== undefined ? normMap(text) : null;
-        return { id: e.id, name: e.name, kind: e.kind, jab: e.jab, via: h.fuzzy ? 'pinyin~' : 'pinyin', span: (m && spanBack(m, h.i, h.L)) || wholeSpan(text), q: !!e.q };
+        return { id: e.id, name: e.name, kind: e.kind, via: h.fuzzy ? 'pinyin~' : 'pinyin', span: (m && spanBack(m, h.i, h.L)) || wholeSpan(text), q: !!e.q };
       }
     }
     return null;
@@ -325,7 +324,7 @@
       const near = ago !== undefined && n.length <= 12 && (score >= 0.35 || bareOk);
       if (near && score < 0.35) bare.get(e.id).used = true;
       if (near && score < 0.45) { score = 0.45; why = 'recent'; }
-      if (strong) return { decide: 'hit', hit: { id: e.id, name: e.name, kind: e.kind, jab: e.jab }, via: ctxHit ? 'context' : 'fuzzy', cands: [] };
+      if (strong) return { decide: 'hit', hit: { id: e.id, name: e.name, kind: e.kind }, via: ctxHit ? 'context' : 'fuzzy', cands: [] };
       if (score > 0) scored.push({ e, score, ctx: ctxHit || near, why });
     }
     // 模糊音对上的短词（3–4 个音节，不够直接认）：当候选，交给后端判
@@ -372,7 +371,7 @@
     const e = r.cands.find((c) => c.e.id === j.id)?.e;
     if (!e) return null;
     M.stats.hits++; noteHit(e.id, text);
-    return { id: e.id, name: e.name, kind: e.kind, jab: e.jab, conf: j.conf, via: 'llm' };
+    return { id: e.id, name: e.name, kind: e.kind, conf: j.conf, via: 'llm' };
   }
   // 直播间里谁发了梗（她、人群、常驻观众）：记下来，接下来 90 秒里有人接梗也认得出
   M.note = function (text) { const h = match(text); if (h) noteHit(h.id, text); return h; };
@@ -437,9 +436,8 @@
 
   M.norm = norm;
   M.compile = compile;
-  // ---------- 梗积累（后端 memelearn.py，GET /api/memes/learned）：她从别人那里学会的梗，下次本地立刻认出来 ----------
+  // ---------- 梗积累（后端 memelearn.py，GET /api/memes/learned）：后端认出的新梗，下次本地立刻认出来 ----------
   // 只拿梗本身 {k: 规范化的词, s: 写出来的样子, q: 问句}；2 个字的只按整句认，3 个字以上按包含认。都标 lit（不参与相似度猜）
-  M.learned = [];
   M.learn = function (items) {
     const keep = new Set(M.entries.filter((e) => !String(e.id).startsWith('L:')).map((e) => e.id));
     const have = new Set();
@@ -450,21 +448,15 @@
       if (match(it.s || k, M.entries.filter((e) => keep.has(e.id)), { py: false })) continue;   // 梗百科本来就认得
       have.add(k);
       const two = k.length <= 2;
-      add.push({ id: 'L:' + k, name: String(it.s || k).slice(0, 16), kind: 'meme', jab: [], lit: true, q: !!it.q, learned: true,
+      add.push({ id: 'L:' + k, name: String(it.s || k).slice(0, 16), kind: 'meme', lit: true, q: !!it.q, learned: true,
         exact: new Set(two ? [k] : []), exactBare: new Set(), contains: two ? [] : [k], rx: [], long: [], strs: [], chain: [], samplesRaw: [String(it.s || k)], chainRaw: [], note: '' });
     }
     M.entries = M.entries.filter((e) => keep.has(e.id)).concat(add);
-    M.learned = add.map((e) => ({ k: e.id.slice(2), s: e.name, q: e.q }));
     return add.length;
   };
   M.loadLearned = function () {
     if (typeof module === 'object' || !root.fetch) return Promise.resolve(0);
     return root.fetch('./api/memes/learned', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? M.learn(j.items) : 0)).catch(() => 0);
-  };
-  // 本地对上了一条学会的梗：告诉后端记一次（只发那个词，不发整句）
-  M.reportHit = function (id) {
-    if (!String(id || '').startsWith('L:') || typeof module === 'object' || !root.fetch) return;
-    Promise.resolve(root.WW?.api?.session?.()).then((sid) => root.fetch('./api/memes/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: sid || '', k: String(id).slice(2) }) })).catch(() => {});
   };
   // 给导演用：对上 kind:'slang'（我麻了、绝了、破防了这种日常网络用语）不算玩梗，返回 null，再看同一句里有没有真梗。
   // 要连日常用语一起认，传 { slang: true }；校验脚本和 chat.js 的「要不要联网查」用 matchIn（原样返回）

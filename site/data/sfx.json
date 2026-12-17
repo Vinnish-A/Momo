@@ -1259,7 +1259,7 @@
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -4.0,
-   "proc": "戏言成谶题字 0.36-0.48 s cuts of pen.mp3 (same recording), hp300, levelled to -31 dB mean, 6/90 ms fades",
+   "proc": "pencil stroke 0.36-0.48 s cuts of pen.mp3 (same recording), hp300, levelled to -31 dB mean, 6/90 ms fades",
    "variants": [
     {
      "file": "pencil_glide_1.mp3"

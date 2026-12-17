@@ -27,7 +27,6 @@ class BoardProgress(BaseModel):
     stage: int = 0
     ending: str = ''
     kicks: int = 0
-    bujing: int = 0                 # 不敬（梗的第三次起，lore §8）：只报次数，从不报说了什么
     cocoa_add: int = 0
     title: str | None = None        # 图鉴称号: only the exact title is kept; anything else is '' (= none); absent = unchanged
 
@@ -57,7 +56,7 @@ class BoardProgress(BaseModel):
     @classmethod
     def _e(cls, v): return v if v in ('A', 'B', 'C', 'OMEGA') else ''   # C：后端还要对过 regs 才认（board.progress）
 
-    @field_validator('kicks', 'bujing', mode='before')
+    @field_validator('kicks', mode='before')
     @classmethod
     def _k(cls, v):
         try: return max(0, min(99, int(v)))

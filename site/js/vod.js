@@ -1522,22 +1522,19 @@
     const words = yourWords(S, extra && extra.at ? extra.at + (extra.dur || 184) * 1000 : 0);
     const ok = WW.director?.usableLine || ((x) => !!x);
     const first = S.firstMsg && ok(S.firstMsg) ? String(S.firstMsg).trim() : '';
-    const prof = WW.style?.profile?.() || {};
-    const cat = (prof.catchphrases || []).find((c) => ok(c) && c.length >= 2) || '';
     const used = new Set();
     let wi = 0;
     const out = [];
     for (const l of track) {
       let miss = false;
-      const text = String(l.text).replace(/\{(w|first|catch|name|away)\}/g, (_, k) => {
+      const text = String(l.text).replace(/\{(w|first|name|away)\}/g, (_, k) => {
         let v = '';
         if (k === 'w') { while (wi < words.length && used.has(words[wi])) wi++; v = words[wi++] || ''; }
         else if (k === 'first') v = first && !used.has(first) ? first : '';
-        else if (k === 'catch') v = cat && !used.has(cat) ? cat : '';
         else if (k === 'name') v = S.name || '';
         else if (k === 'away') v = extra && extra.away && WW.clock ? WW.clock.fmtTime(new Date(extra.away)) : '';
         if (!v) miss = true;
-        if (k === 'w' || k === 'first' || k === 'catch') used.add(v);
+        if (k === 'w' || k === 'first') used.add(v);
         return v;
       });
       if (!miss) out.push({ t: l.t, user: '寞寞', text, kind: 'her' });

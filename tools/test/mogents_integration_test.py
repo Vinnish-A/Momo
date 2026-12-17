@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 
 def verify_node_frontend_modules() -> None:
-    """Verifies `nickname.js` and `api.js` load and actuate all 16 effectors cleanly in Node."""
+    """Verifies `nickname.js` and `api.js` load and actuate all 14 effectors cleanly in Node."""
     js_code = r"""
     const fs = require('fs');
     const path = require('path');
@@ -31,14 +31,13 @@ def verify_node_frontend_modules() -> None:
     if (!N.check(C, '林晓雨').ok) throw new Error('林晓雨 should pass');
     if (N.check(C, '小林').ok) throw new Error('小林 should fail');
 
-    // 2. api.js 16-effector actuation check
+    // 2. api.js 14-effector actuation check
     const stageCalls = [];
     const sfxCalls = [];
     global.window = global;
     global.WW = {
       bus: { emit: () => {} },
       audio: { sfx: (id) => sfxCalls.push(id) },
-      inscription: { inscribe: (w) => stageCalls.push('inscribe:' + w) },
       sidescreen: { show: (k) => stageCalls.push('sidescreen:' + k) },
       stage: {
         lights: (m) => stageCalls.push('lights:' + m),
@@ -55,25 +54,24 @@ def verify_node_frontend_modules() -> None:
       },
     };
     const MC = require(path.join(root, 'site/js/api.js'));
-    const all16 = [
+    const all14 = [
       'lamp_cold_out', 'lamp_tungsten_red', 'curtain_cloth_press', 'curtain_peek_hand',
       'monitor_flash_text', 'mic_ghost_meter', 'cocoa_steam_stop', 'momo_smile_eye_desync',
-      'momo_pen_hard_freeze', 'momo_face_scan_tear', 'pencil_inscribe', 'ui_coin_josspaper',
-      'ui_board_memorial', 'audio_delayed_knock', 'chat_sync_parrot_retract', 'input_ghost_echo',
+      'momo_pen_hard_freeze', 'momo_face_scan_tear', 'ui_coin_josspaper',
+      'ui_board_memorial', 'audio_delayed_knock', 'input_ghost_echo',
     ];
-    for (const eid of all16) {
+    for (const eid of all14) {
       MC.triggerEffector(eid, { text: '测试词', sound_id: 'cd_tick' });
     }
-    if (!stageCalls.includes('inscribe:测试词')) throw new Error('Meme inscription did not run');
     MC.clearScheduled();
-    if (MC.history().length !== 16) throw new Error('Expected 16 effector records');
+    if (MC.history().length !== 14) throw new Error('Expected 14 effector records');
     const frame = MC.collectProprioceptiveFrame();
     if (frame.posture !== 'seated') throw new Error('Expected default seated posture');
     MC.applyOutcome({ ok: true, motions_v2_plan: { version: 2, exclude_idle_groups: ['drink'] }, scheduled_effectors: [] });
     if (!stageCalls.includes('idleExclude:drink:true')) throw new Error('Expected WW.stage.idleExclude([drink], {add:true})');
     const frame2 = MC.collectProprioceptiveFrame();
     if (!frame2.cocoa_cold || !frame2.suppressed_idle_groups.includes('drink')) throw new Error('Expected persistent drink suppression');
-    console.log('  [PASS] Node frontend modules: nickname.js & api.js (16/16 effectors + proprioceptive frame + drink suppression)');
+    console.log('  [PASS] Node frontend modules: nickname.js & api.js (14/14 effectors + proprioceptive frame + drink suppression)');
     """
     subprocess.run(["node", "-e", js_code], cwd=str(REPO_ROOT), check=True)
 
@@ -249,8 +247,6 @@ def verify_integration():
                 )
             assert memelearn.learn("星河饼干")
             assert client.get("/api/memes/learned").json()["items"]
-            assert call("memes/hit", k="星河饼干")["ok"]
-            assert not call("memes/pending", t="missing")["ok"]
             assert call("board/forget")["ok"]
             print(
                 "PASS session, NPC, gift, crowd, callback, ghost, ledger, ending guard, board, memes, log and stub TTS"

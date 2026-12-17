@@ -36,7 +36,7 @@
     flushVis();
     const watch = Math.min(15, visMs / 60000);
     const body = Object.assign({ pid: pid(), ev, name: s.name || '', avatar: s.avatar && s.avatar !== 'default' ? s.avatar : '', watch_add: +watch.toFixed(2),
-      stage: stageNow(), ending: s.ended ? (s.ending || 'A') : '', kicks: kicks(), bujing: +(WW.store && WW.store.get('bujing')) || 0, cocoa_add: 0,
+      stage: stageNow(), ending: s.ended ? (s.ending || 'A') : '', kicks: kicks(), cocoa_add: 0,
       title: WW.dex && WW.dex.title && WW.dex.title() ? WW.dex.titleText() : '' }, extra);
     visMs = Math.max(0, visMs - watch * 60000);
     lastSend = Date.now();
@@ -217,10 +217,10 @@
     body.innerHTML = '';
     body.append(el('p', { class: 'lbn-intro', text: '以下观众未遵守自习室规则，已记录或移出直播间。' }));
     const tb = el('table', { class: 'lbn-t' });
-    tb.append(el('thead', {}, el('tr', {}, el('th', { text: '昵称' }), el('th', { text: '原因' }), el('th', { text: '移出次数' }), el('th', { text: '不敬' }), el('th', { text: '最近一次' }))));
+    tb.append(el('thead', {}, el('tr', {}, el('th', { text: '昵称' }), el('th', { text: '原因' }), el('th', { text: '移出次数' }), el('th', { text: '最近一次' }))));
     const tbody = el('tbody');
     for (const r of (data && data.notice) || []) {
-      tbody.append(el('tr', {}, el('td', { class: 'nm', text: r.name }), el('td', { text: r.times ? '未遵守自习室规则' : '不敬' }), el('td', { class: 'tnum', text: r.times ? r.times + '次' : '–' }), el('td', { class: 'tnum', text: r.bj ? r.bj + '次' : '–' }), el('td', { class: 'tnum', text: r.at ? when(r.at) : '' })));
+      tbody.append(el('tr', {}, el('td', { class: 'nm', text: r.name }), el('td', { text: '未遵守自习室规则' }), el('td', { class: 'tnum', text: r.times + '次' }), el('td', { class: 'tnum', text: r.at ? when(r.at) : '' })));
     }
     tb.append(tbody); body.append(tb);
     body.append(el('p', { class: 'lbn-foot', text: '自习室管理' }));

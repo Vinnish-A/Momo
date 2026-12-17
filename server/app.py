@@ -74,34 +74,6 @@ async def memes_learned():
     return JSONResponse({'ok': True, 'items': memelearn.public()}, headers={'Cache-Control': 'max-age=60'})
 
 
-@app.post('/api/memes/pending')
-async def memes_pending(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        return {'ok': False}
-    return await memelearn.wait(str(body.get('t', ''))[:40], str(body.get('sid', ''))[:40], 6.0)
-
-
-_HITS: dict[str, int] = {}
-
-
-@app.post('/api/memes/hit')
-async def memes_hit(request: Request):
-    """the page matched a learned meme locally: count it (per session at most 20)"""
-    try:
-        body = await request.json()
-    except Exception:
-        return {'ok': False}
-    sid = str(body.get('sid', ''))[:40]
-    if not sid or _HITS.get(sid, 0) >= 20:
-        return {'ok': False}
-    _HITS[sid] = _HITS.get(sid, 0) + 1
-    if len(_HITS) > 5000:
-        _HITS.clear()
-    return {'ok': memelearn.hit(str(body.get('k', ''))[:24])}
-
-
 # ---------- 陪伴榜(board.py): numbers and the nickname per random player id; never chat text ----------
 @app.post('/api/board/progress')
 async def board_progress(req: BoardProgress):

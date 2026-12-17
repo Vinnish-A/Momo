@@ -34,7 +34,6 @@
     lastSend: 0, lastSendText: '', spam: [], slowUntil: 0,
     busy: false, queue: [],   // 一次只回一拍，期间来的弹幕合并到下一拍
     epoch: 0,                 // 导演换段时 +1，旧的回复丢掉
-    mimic: false,             // 第四段起，她的话用你的口气
     muted: false,             // 高潮以后她不再回
     chatterOn: true,
     typoAt: 0,
@@ -92,9 +91,6 @@
     if (d < 0) return null;
     if (d > 120) { const ep = C.epoch; later(d, () => { if (ep !== C.epoch || WW.climax?.running || WW.director?.st?.ended || C.silent.has(user)) return; show(user, text, Object.assign({}, extra, { now: true })); }); return null; }
     if (extra.now) { extra = Object.assign({}, extra); delete extra.now; }
-    // 她打出你以前说过的一句（便利贴、电脑念的、高潮里）：要让人看出是在学你，不是乱说（blind3 #5）
-    const echoSrc = isHerName(user) && !extra.self && typeof text === 'string' ? echoOf(text) : null;
-    if (echoSrc && (WW.director?.st?.stage || 0) >= 4 && !extra.time && echoSrc.at) extra = Object.assign({}, extra, { time: new Date(echoSrc.at) });   // 第四段：时间也是你说那句的时间
     const m = msgOf(user, text, extra);
     const id = ui()?.chat?.push(m);
     // 平时也偶尔有弹幕飘过画面（用户：「别的地方偶尔也要出现弹幕」）：观众的话三成左右同时飘一条，最密 4 秒一条
@@ -107,36 +103,7 @@
     if (!rec.self && atsMe(text)) C.atMe = { user, at: rec.at, her: rec.her, q: ASK_RX.test(text) || /还是/.test(text) };
     if (!extra.self && !extra.silentPing) bus().emit('chat:arrived', rec);
     if (id != null && !rec.self) ledgerSeen(user, typeof text === 'string' ? text : '');
-    if (id != null && echoSrc) frameEcho(echoSrc);
     return id;
-  }
-  // 她这句是不是你以前说过的原话（4 个字以上；刚发的那句不算，挨着就看得出她在学你）
-  function echoOf(text) {
-    const k = normLine(text); if ([...k].length < 4) return null;
-    const t = now(), mine = C.recent.filter((r) => r.self), lastMine = mine[mine.length - 1];
-    for (let i = mine.length - 1; i >= 0; i--) {
-      const r = mine[i];
-      if (r === lastMine && t - r.at < 25000) continue;
-      if (normLine(r.text) === k) return { text: r.text, at: r.at };
-    }
-    for (const m of (WW.director?.st?.msgs || []).slice().reverse()) if (t - (m.at || 0) > 25000 && normLine(m.text) === k) return { text: m.text, at: m.at };
-    return null;
-  }
-  // 有人看出来了：常驻打个问号、说一句「这不是他说过的吗」；人群在就人群说；吓人的那一下里先不说，过了再说
-  function frameEcho(src) {
-    const go = (n) => {
-      const d = WW.director, nm = d?.st?.name || '';
-      if (WW.climax?.running || d?.st?.ended || C.muted) return;
-      if (d?.peakQuiet?.() || d?.herStaring || (C.uncannyUntil || 0) > now()) { if (n < 12) later(2500, () => go(n + 1)); return; }
-      if (d?.crowdOn && d.crowdSay) { d.crowdSay(pick(['这句不是他刚才说的吗', '她在学他说话', '这不是他发过的吗']), true); return; }
-      const who = ['芝士焗饭', '小满'].filter((u) => !C.silent.has(u));
-      if (!who.length) return;
-      const u = pick(who);
-      viewerSays(u, u === '小满' ? '？' : '?', { now: true });
-      later(rand(1800, 2600), () => viewerSays(u, pick([`这不是@${nm}说过的吗`, `这句不是${nm}发的吗`]), { now: true }));
-    };
-    void src;
-    later(rand(1800, 2800), () => go(0));
   }
   // 她在你发出去之前就回了（第三段起的「没发就回」，导演调）：有人打一个问号，看得出是故意的
   C.frameEarly = function () {
@@ -187,35 +154,11 @@
     try { for (const r of WW.nickname?.rejected?.(localStorage) || []) if (r?.name && r.name !== name) out.push(r.name); } catch (e) { /* ignore */ }
     return out.map((t) => String(t || '').trim()).filter((t) => [...t].length >= 2);
   }
-  // 玩梗的弹幕（导演 onChuan 发 bus 'story:chuan'）：发给模型时标 chuan，模型看不到内容、也不接（只许她玩梗，§11.3）。
-  // 紧跟在后面、只在聊这个梗的几条（「没听过」「专也要考试」）也不发，免得模型顺着聊下去
-  const CHUAN = [];
-  const MEME_TALK_RX = /(什么|啥)梗|没听过|这个梗|梗的意思|听不懂|什么意思|啥意思/;
-  function trackChuan() {
-    const b = bus(); if (!b?.on || trackChuan.on) return; trackChuan.on = true;
-    b.on('story:chuan', (e) => { const t = String(e?.text || '').trim(); if (t) { CHUAN.push({ text: t, at: now() }); if (CHUAN.length > 20) CHUAN.shift(); } });
-  }
-  function isChuan(text, at) { const t = String(text || '').trim(); return CHUAN.some((c) => c.text === t && Math.abs(c.at - (at || c.at)) < 600000); }
-  function memeTalk(text, meme) {
-    if (MEME_TALK_RX.test(text)) return true;
-    const own = (x) => new Set([...String(x || '')].filter((c) => /[\u4e00-\u9fff]/.test(c) && !STOP_CH.has(c) && c !== '梗'));
-    const a = own(text), b = own(meme);
-    for (const c of a) if (b.has(c)) return true;
-    return false;
-  }
   function recentForApi(n = 12) {
-    trackChuan();
     const priv = privateBits(), out = [];
-    let after = null;
     for (const r of C.recent) {
       if (!r.self && priv.some((x) => String(r.text || '').includes(x))) continue;
-      const line = { id: String(r.id ?? ''), user: r.user, text: r.text, self: r.self };
-      if (r.self && isChuan(r.text, r.at)) { after = { text: r.text, at: r.at, left: 3 }; out.push(Object.assign(line, { chuan: true })); continue; }
-      if (after && after.left > 0 && r.at - after.at < 45000) {
-        after.left--;
-        if (memeTalk(r.text, after.text)) continue;
-      }
-      out.push(line);
+      out.push({ id: String(r.id ?? ''), user: r.user, text: r.text, self: r.self });
     }
     return out.slice(-n);
   }
@@ -259,14 +202,11 @@
     if (body) { stage?.typing?.(false); if (!stage) WW.audio?.typing?.(false); }
     if (ep !== C.epoch && !opts.force) return;
     if (WW.climax?.running && !opts.climax) return;      // 高潮有自己的编排：别的地方排着的她的话一律不出
-    let out = C.mimic && !opts.raw ? WW.style.like(text) : text;
-    if (C.mimic && !opts.raw && WW.director?.distort) out = WW.director.distort(out);
-    // 第四段：她的消息时间戳，有时和你上一条在同一秒
-    if (C.mimic && !opts.extra?.time && Math.random() < 0.4) { const me = [...C.recent].reverse().find((r) => r.self); if (me) opts = Object.assign({}, opts, { extra: Object.assign({}, opts.extra || {}, { time: new Date(me.at) }) }); }
-    // 打错字（不在模仿期、不在原话里）
+    let out = text;
+    // 打错字（不在原话里）
     let fix = null;
     C.herCount = (C.herCount || 0) + 1;
-    if (!opts.raw && !C.mimic && C.herCount > 3 && now() - C.typoAt > 60000 && Math.random() < 0.13) {
+    if (!opts.raw && C.herCount > 3 && now() - C.typoAt > 60000 && Math.random() < 0.13) {
       const t = typoOf(out); if (t) { out = t.bad; fix = t.fix; C.typoAt = now(); }
     }
     const id = show('寞寞', out, opts.extra || {});
@@ -382,8 +322,6 @@
   function trackLadder() {
     const b = bus(); if (!b?.on || trackLadder.on) return; trackLadder.on = true;
     const mark = (k) => (p) => { const t = String(p?.text || '').trim(); if (t) { LADDER.set(t, { k, at: now() }); if (LADDER.size > 40) LADDER.delete(LADDER.keys().next().value); } };
-    b.on('story:chuan', mark('meme/chuan ladder'));
-    b.on('story:memeGuess', mark('meme ladder'));
     b.on('story:insult', mark('insult ladder'));
   }
   function exemptWhy(e) {
@@ -423,7 +361,6 @@
     b.on('story:zaima', () => add('zaima'));
     b.on('meta:shot', (p) => act('shot', +p?.n || 0));
     b.on('story:insult', () => act('insult'));
-    b.on('story:chuan', () => act('meme'));
     b.on('story:kicked', () => act('kicked'));
     b.on('story:nameAnswered', () => act('answered'));
     document.addEventListener('visibilitychange', () => {
@@ -632,9 +569,8 @@
     if (atOther) { b.react = aboutHer && b.react === 'think' ? 'think' : 'none'; b.gesture = null; b.expression = null; }   // 说的是她：最多笔抵着下巴想一下，不抬头
     if (!direct) lines = lines.slice(0, 1);
     let unc = uncannyKind(b);
-    const bodyOnly = !!unc && unc !== 'echo';                   // 第三段起：盯着你、笑太久、笔停住，本身就是回答
+    const bodyOnly = !!unc;                                     // 第三段起：盯着你、笑太久、笔停住，本身就是回答
     if (j && j.meme_used && lines.length) roomMeme(j.meme_used, lines.join(' '));   // 只记她真打出来的那句里的梗
-    if (unc === 'echo' && !lines.length) unc = null;           // 话被克制掉了，就没有可学的了
     // 看副屏到反应出现，中间正好盖住模型的延迟
     const waited = now() - t0;
     if (waited < 700) await sleep(700 - waited);
@@ -815,9 +751,9 @@
     return Promise.all([done, sleep(Math.max(0, look - 250))]);
   }
 
-  // ---------- 第三段起的异样：看着你不眨眼、笑得太久、笔停住、学你说话 ----------
+  // ---------- 第三段起的异样：看着你不眨眼、笑得太久、笔停住 ----------
   // 后端只在 uncanny_ok 时才可能给；这里再查一遍（回复回来的这几秒里情况可能变了）。90 秒最多一次
-  const UNC_KINDS = ['stare', 'smile_hold', 'pen_stop', 'echo'];
+  const UNC_KINDS = ['stare', 'smile_hold', 'pen_stop'];
   const UNC_GAP = 90000;
   C.uncannyAt = 0; C.uncannyUntil = 0;
   function gazeHeld() { return C.uncannyUntil > now(); }
@@ -869,12 +805,6 @@
     };
     const until = (ms) => sleep(Math.max(0, t0 + ms - now()));
     try {
-      if (kind === 'echo') {
-        // 把你刚说的话原样打出来；发出去那一刻她抬眼看你一下
-        await typeAll({ raw: true });                            // 一个字都不改（不过模仿口气、不打错字）
-        if (ep === C.epoch && bodyFree()) S.gaze?.('camera', { hold: 1800, blink: false });
-        return;
-      }
       if (kind === 'stare') {
         // 抬头看着镜头 8 秒不眨眼；要回的话，她看着你打（眼睛没离开镜头）
         const ms = 8000;
@@ -1094,7 +1024,7 @@
     [['夜航','嗯'],['27','。']]
   ];
   function startChatter() {
-    stopChatter(); trackGames(); trackChuan();
+    stopChatter(); trackGames();
     const loop = async () => {
       chatterTimer = setTimeout(loop, rand(18000, 30000));
       if (!C.chatterOn || document.hidden || peakQuiet() || quietRoom()) return;
@@ -1238,8 +1168,7 @@
     if (CROWD.inflight) return CROWD.inflight;
     const st = WW.director?.st || {}, name = st.name || '';
     const n0 = now();
-    trackChuan();
-    const msgs = (st.msgs || []).slice(-6).filter((m) => factFree('msg:' + normLine(m.text), n0) && !isChuan(m.text)).map((m, i) => ({ id: 'm' + i, user: name, text: String(m.text || ''), self: true }));
+    const msgs = (st.msgs || []).slice(-6).filter((m) => factFree('msg:' + normLine(m.text), n0)).map((m, i) => ({ id: 'm' + i, user: name, text: String(m.text || ''), self: true }));
     const place = st.place && factFree('place', n0) ? st.place : '';
     CROWD.askedAt = now();
     CROWD.inflight = Promise.resolve(WW.api?.turn?.('crowd', 'crowd', { name, place, msgs, flags: crowdFlags(ctx), seen: SAID.crowdRaw.slice(-24), stage: st.stage || 0 }, 9500))
@@ -1289,8 +1218,7 @@
   function callbackLine() {
     const d = WW.director || {}, st = d.st || {};
     const ok = (t) => t && [...t.trim()].length >= 2 && !ZAIMA_RX.test(t.trim()) && (!d.usableLine || d.usableLine(t));
-    trackChuan();
-    const msgs = (st.msgs || []).map((m) => String(m.text || '')).filter((t) => ok(t) && !isChuan(t)).slice(-14);
+    const msgs = (st.msgs || []).map((m) => String(m.text || '')).filter((t) => ok(t)).slice(-14);
     if (!msgs.length) return Promise.resolve(null);
     const key = msgs.length + '|' + msgs[msgs.length - 1];
     if (CB.key === key) return Promise.resolve(CB.line);
@@ -1344,8 +1272,8 @@
     };
   }
 
-  try { trackScene(); trackLadder(); trackChuan(); } catch (e) { /* bus 还没有：第一次 beat 时再挂 */ }
-  { let n = 0; const re = () => { try { trackScene(); trackLadder(); trackChuan(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
+  try { trackScene(); trackLadder(); } catch (e) { /* bus 还没有：第一次 beat 时再挂 */ }
+  { let n = 0; const re = () => { try { trackScene(); trackLadder(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
     show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, startChatter, stopChatter,
     recentForApi, aliveList, shunned, later, lastOpeners, initialHistory, historyProvider, line, herLine, fill, canSpeak,

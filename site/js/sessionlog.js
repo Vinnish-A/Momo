@@ -87,8 +87,6 @@
     'story:kickTier': P(['tier', 'n']),
     'story:rung': P(['n', 'ms'], 'ladder'),
     'story:insult': P(['n'], 'insult'),
-    'story:memeGuess': P(['id', 'via', 'text'], 'meme'),
-    'story:chuan': P(['meme', 'n'], 'chuan'),
     'story:zaima': P(['kicked', 'flood'], 'zaima'),
     'story:zaimaLevel': P(['level'], 'zaima:level'),
     'story:stare': P(['level', 'from'], 'stare'),
@@ -117,10 +115,6 @@
     'regs:stay': P(['name'], 'regs:stay'),
     'endc:attempt': P(['verdict'], 'endc:attempt'),
     'endc:phase': P(['phase', 'helper'], 'endc:phase'),
-    'xiyan:round': P(['n', 'tier', 'q', 'via'], 'xiyan'),              // 戏言成谶（xiyan.js）：梗的第几次、走了哪一档
-    'xiyan:passer': P(['phase', 'name', 'judged'], 'xiyan:passer'),
-    'xiyan:deep': P(['meme', 'ms'], 'xiyan:deep'),
-    'story:bujing': P(['n'], 'bujing'),
   };
   const VOLUME = {
     'meta:volume': ['volume', ['value', 'was', 'muted']],

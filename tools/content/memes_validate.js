@@ -6,7 +6,6 @@
 //      fuzzy 样例：确认它确实不靠规则命中（只给 guess 认）
 //   3. 误伤：chatter.json、beats.json、her.json、qa.json、members.json 首句/末句、meme_negatives.json —— 一条都不许命中
 //      另外报 guess 本地打分（scoreLocal）在玩家句子上直接判 'hit' 的（应为 0），'ask' 的只计数
-//   4. jab：1–3 句，每句 3–8 字，不带～、引号、书名号，不以句号结尾，不和这条梗自己的词共用两个字
 //   5. contains 里两个字的词逐个列出（要人看过：必须是几乎只在玩梗时出现的组合）
 'use strict';
 const fs = require('fs');
@@ -108,22 +107,6 @@ for (const { src, t } of corpus) {
     const r = M.scoreLocal(t, {}, all);
     if (r.decide === 'hit') { guessHit++; err(`guess would hit [negatives] "${t}" → ${r.hit.id} (${r.via})`); }
     else if (M.wouldAsk(t, {})) asked++;   // the same decision guess() makes, the ≤4-character guard included
-  }
-}
-
-// ---- 4. jabs
-const BAD_JAB = /[～~"'“”‘’「」『』《》〈〉]/;
-for (const e of list) {
-  const keys = [...(e.exact || []), ...(e.contains || [])].map(M.norm);
-  const jabs = e.jab || [];
-  if (jabs.length > 3) warn(`${e.id}: more than 3 jabs`);
-  for (const j of jabs) {
-    const L = [...j.replace(/\s/g, '')].length;
-    if (L < 3 || L > 8) err(`${e.id}: jab "${j}" is ${L} chars (3–8)`);
-    if (BAD_JAB.test(j)) err(`${e.id}: jab "${j}" has ～ / quotes / 书名号`);
-    if (/[。.]$/.test(j)) err(`${e.id}: jab "${j}" ends with a full stop`);
-    const n = M.norm(j);
-    for (let i = 0; i + 2 <= n.length; i++) { const bg = n.slice(i, i + 2); if (keys.some((k) => k.includes(bg))) { err(`${e.id}: jab "${j}" reuses the meme's words (${bg})`); break; } }
   }
 }
 

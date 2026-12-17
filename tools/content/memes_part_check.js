@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 梗百科分卷自检：node tools/content/memes_part_check.js <part.json> [more parts…]
-// 给扩写梗百科的人用：分卷是一个 JSON 数组（或 {entries:[…]}），条目格式同 data/memes.json（不用写 jab）。
+// 给扩写梗百科的人用：分卷是一个 JSON 数组（或 {entries:[…]}），条目格式同 data/memes.json。
 // 用运行时同一份 js/memes.js 匹配。检查：
 //   结构（id/name/kind/since/note/samples、样例 ≤24 字、正则能编译）
 //   每条的 samples（fuzzy 里的除外）被这一条自己命中；fuzzy 里的确实不靠规则命中
@@ -45,7 +45,6 @@ for (const e of list) {
   for (const r of e.regex || []) { try { new RegExp(r, 'iu'); } catch (x) { err(`${at}: bad regex ${r}`); } }
   if (!(e.exact || []).length && !(e.contains || []).length && !(e.regex || []).length) err(`${at}: no exact/contains/regex`);
   for (const w of e.contains || []) { const n = M.norm(w); if (n.length < 2) err(`${at}: contains "${w}" <2 chars after norm — use exact`); else if (n.length === 2) warn(`${at}: 2-char contains "${n}" — only if it basically never appears in sincere chat`); }
-  if (e.jab) warn(`${at}: jab is assigned at merge; leave it out`);
 }
 
 // samples

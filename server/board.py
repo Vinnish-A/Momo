@@ -137,8 +137,6 @@ async def progress(req):
         p['kn'] = p.get('n', '') or p.get('kn', '')
     elif req.ev == 'kick' and p.get('n'):
         p['kn'] = p['n']
-    if req.bujing > p.get('bj', 0):               # 不敬：只有次数（自习室公示上显示），说了什么从来不记
-        p['bj'] = req.bujing; p['bja'] = int(now)
     if req.avatar: p['av'] = req.avatar
     if req.title is not None:                     # 图鉴称号 (schemas.BoardProgress only lets the exact title through)
         if req.title: p['t'] = 1
@@ -206,8 +204,8 @@ def boards(pid='', top=20):
               'grad': mine.get('e') in ('A', 'C'), 'kicked': mine.get('k', 0) > 0}
         if mine.get('t'): me['title'] = TITLE
     now = time.time()
-    notice = [{'name': v.get('kn') or v.get('n'), 'times': v.get('k', 0), 'bj': v.get('bj', 0), 'at': max(v.get('ka', 0), v.get('bja', 0))}
-              for v in P.values() if (v.get('k') or v.get('bj')) and (v.get('kn') or v.get('n'))]
+    notice = [{'name': v.get('kn') or v.get('n'), 'times': v.get('k', 0), 'at': v.get('ka', 0)}
+              for v in P.values() if v.get('k') and (v.get('kn') or v.get('n'))]
     names = {x['name'] for x in notice}
     for nm, *_r in SEED:
         if nm in SEED_KICK_AGE and nm not in names:

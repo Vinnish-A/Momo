@@ -1,4 +1,4 @@
-"""梗积累：她从玩家那里学会的梗（docs/lore.md §8「戏言成谶 / 学舌」）。
+"""梗积累：从玩家那里认出来的新梗，只用来识别玩家的意图，下次本地直接认出。
 
 存什么：只有梗本身。每条 = 规范化后的词（key）、写出来的样子（span）、意思（≤20 字）、是不是问句、第一次见到的日期、命中次数。
 不存：玩家整句话、名字、pid、sid、时间戳以外的任何东西。文件在 MOMO_STATE/memes_learned.json（原子写）。
@@ -15,7 +15,6 @@ import json
 import logging
 import os
 import re
-import secrets
 import shutil
 import tempfile
 import time
@@ -191,7 +190,7 @@ def admin_list():
 # ---------------------------------------------------------------- deep look-up, async
 DEEP_N: dict[str, int] = {}             # sid -> 本会话深查了几次（内存）
 DEEP_DAYS: dict[str, int] = {}          # 日期 -> 全站次数（内存）
-PENDING: dict[str, dict] = {}           # token -> {sid, fut, t}
+TASKS: set[asyncio.Task] = set()        # 正在跑的深查（留着引用，跑完自己移走）
 STATS = {'deep': 0, 'deep_meme': 0, 'deep_ms': 0}
 
 
@@ -200,10 +199,10 @@ def deep_allowed(sid: str) -> bool:
     return DEEP_N.get(sid, 0) < DEEP_PER_SESSION and DEEP_DAYS.get(day, 0) < DEEP_DAY
 
 
-def start_deep(sid: str, line: str, span: str, meaning: str, q: bool, name: str = '') -> str:
-    """开一次深查（不等它）。返回 token；页面拿 token 来等结果。超过上限返回 ''"""
+def start_deep(sid: str, line: str, span: str, meaning: str, q: bool, name: str = '') -> bool:
+    """开一次深查（不等它），查实是梗就记下来。超过上限返回 False"""
     if not deep_allowed(sid):
-        return ''
+        return False
     day = time.strftime('%Y-%m-%d')
     DEEP_N[sid] = DEEP_N.get(sid, 0) + 1
     DEEP_DAYS[day] = DEEP_DAYS.get(day, 0) + 1
@@ -211,7 +210,6 @@ def start_deep(sid: str, line: str, span: str, meaning: str, q: bool, name: str 
         DEEP_DAYS.pop(d, None)
     if len(DEEP_N) > 5000:
         DEEP_N.clear()
-    tok = secrets.token_urlsafe(9)
     probe = (span or line).strip()[:30]
 
     async def run():
@@ -227,24 +225,11 @@ def start_deep(sid: str, line: str, span: str, meaning: str, q: bool, name: str 
             STATS['deep_meme'] += 1
             learn(span or line, meaning, q, name)
         log.info('memelearn deep %.2fs n=%d meme=%s', ms / 1000, n, meme)
-        return {'meme': meme, 'span': span or line.strip()[:16], 'q': bool(q), 'ms': ms}
 
-    PENDING[tok] = {'sid': sid, 'fut': asyncio.ensure_future(run()), 't': time.time()}
-    for k in [k for k, v in PENDING.items() if time.time() - v['t'] > 120]:
-        PENDING.pop(k, None)
-    return tok
-
-
-async def wait(tok: str, sid: str, timeout: float = 6.0):
-    p = PENDING.get(tok or '')
-    if not p or p['sid'] != sid:
-        return {'ok': False, 'why': 'unknown'}
-    try:
-        v = await asyncio.wait_for(asyncio.shield(p['fut']), timeout=timeout)
-    except asyncio.TimeoutError:
-        return {'ok': True, 'done': False}
-    PENDING.pop(tok, None)
-    return {'ok': True, 'done': True, **v}
+    task = asyncio.ensure_future(run())
+    TASKS.add(task)
+    task.add_done_callback(TASKS.discard)
+    return True
 
 
 # ---------------------------------------------------------------- admin: promote into the 梗百科
@@ -271,7 +256,7 @@ def promote(key: str) -> dict:
     span = e.get('span') or k
     ent = {'id': eid, 'name': span, 'kind': 'meme', 'since': (e.get('first') or '')[:7], 'lit': True,
            ('exact' if len(k) <= 2 else 'contains'): [span],
-           'jab': [], 'note': ((e.get('meaning') or '') + '（她学会的梗，管理面板收录）')[:80], 'samples': [span]}
+           'note': ((e.get('meaning') or '') + '（后台认出的梗，管理面板收录）')[:80], 'samples': [span]}
     if e.get('q'):
         ent['q'] = True
     ents.append(ent)
