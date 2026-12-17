@@ -228,7 +228,9 @@ def verify_integration():
                     .json()
                 )
 
-            assert call("regs/tick", alive=["27"])["lines"]
+            # 27 never starts talking on his own; with no fresh line nobody does.
+            line = dict(user="寞寞", text="27你还在吗", her=True, new=True)
+            assert call("regs/tick", alive=["27"], card=dict(lines=[line]))["lines"] == []
             assert call("regs/attempt")["verdict"] == "no"
             assert not call("regs/ended", ending="C")["ok"]
             assert call("log", ev=[dict(t=int(time.time() * 1000), k="test")])["ok"]
