@@ -1044,7 +1044,6 @@
       await sleep(i === vIdx ? 1100 : (it.stay || rand(2400, 3100)));
     }
     // 停在树上的鸡。
-    S.expression('neutral', 0, 300);
     scroll?.stop?.(); SP?.watch?.({ ms: 30000 });
     await C.herType(B.stop || '就这个', { raw: true });
     await sleep(1400);
@@ -1059,6 +1058,7 @@
     await Promise.race([h1?.ended || sleep(2800), sleep(4600)]);
     PC?.pause?.();
     await sleep(700);
+    S.expression('neutral', 0, 300);
     const src = feed[vIdx]?.img || './img/photo/chicken_hen.jpg';
     const id = await C.herType(B.her_post || '笑死', { raw: true, extra: { kind: 'photo', src, caption: B.her_post || '笑死' } });
     await sleep(2200);

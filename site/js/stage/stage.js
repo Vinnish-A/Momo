@@ -6337,6 +6337,15 @@ vec3 wwBangs(vec3 p) {
         const dx=hr.width*.14, dy=hr.height*.16;
         return {left:cx-dx,right:cx+dx,top:cy-dy,bottom:cy+dy,cx,cy};
       }
+      // 双手伸出来时，接笔区跟随手腕在当前机位的投影。
+      if (window.WW.story?.current?.node === 'pen_wait') {
+        const hands = rig.nb('leftHand').getWorldPosition(new V3())
+          .lerp(rig.nb('rightHand').getWorldPosition(new V3()), 0.5).project(camera);
+        const cx = hr.left + (1 + hands.x) * hr.width / 2;
+        const cy = hr.top + (1 - hands.y) * hr.height / 2 - hr.height * 0.035;
+        const dx = Math.max(90, hr.width * 0.14), dy = Math.max(54, hr.height * 0.13);
+        return {left:cx-dx, right:cx+dx, top:cy-dy, bottom:cy+dy, cx, cy};
+      }
       const cPt = new V3(0.0, 1.06, 0.64).project(camera);
       const cx = hr.left + ((cPt.x + 1) / 2) * hr.width;
       const cy = hr.top + ((1 - cPt.y) / 2) * hr.height;
@@ -6352,15 +6361,6 @@ vec3 wwBangs(vec3 p) {
     desyncSnapshot(sopt = {}) {
       step(0);
       const W = sopt.width || 480, Hh = sopt.height || 270;
-      // 双手伸出来时，接笔区跟随手腕在当前机位的投影。
-      if (window.WW.story?.current?.node === 'pen_wait') {
-        const hands = rig.nb('leftHand').getWorldPosition(new V3())
-          .lerp(rig.nb('rightHand').getWorldPosition(new V3()), 0.5).project(camera);
-        const cx = hr.left + (1 + hands.x) * hr.width / 2;
-        const cy = hr.top + (1 - hands.y) * hr.height / 2 - hr.height * 0.035;
-        const dx = Math.max(90, hr.width * 0.14), dy = Math.max(54, hr.height * 0.13);
-        return {left:cx-dx, right:cx+dx, top:cy-dy, bottom:cy+dy, cx, cy};
-      }
       const savedPose = makePose(); copyPose(savedPose, perf.P);
       const savedSteam = fxState.steamOn;
       const savedPenVis = rig.pen.visible;
