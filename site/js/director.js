@@ -3682,7 +3682,8 @@
       D.draftDel = false; D.draftBack = false; D.lastInput = '';
       if (st.ended) return;
       if (WW.climax?.running) {
-        chat().show(st.name || '我', text, { self: true, kind: 'self', avatar: st.avatar });
+        // 同桌是你和她两个人的座位：说的话只在同桌框里回显，不进公屏
+        if (WW.climax.phase !== 'tablemate') chat().show(st.name || '我', text, { self: true, kind: 'self', avatar: st.avatar });
         st.msgs.push({ text, at: now() });
         WW.climax.send(text);
         save();

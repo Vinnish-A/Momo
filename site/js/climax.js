@@ -813,6 +813,7 @@
 
   // 清场到翻旧账期间已有输入框。等 Monet 给出第一问，再按发送顺序交给她。
   const pendingAnswers=[];
+  let spokeAtTable=false;   // 这一问之后玩家说过话没有：没说话被超时推进的，放「沉默」那句，不放「又在说别的」
   let sending=false;
   async function flushAnswers(){
     if(sending)return;
@@ -830,6 +831,7 @@
   }
   X.send=text=>{
     if(X.phase==='tablemate'){
+      spokeAtTable=true;
       const echo=doc.createElement('div');
       echo.className='tablemate-echo';
       echo.textContent='我　'+text;
@@ -851,7 +853,8 @@
       first=true;
     });
     try{
-      const res=await WW.api.v6Step({channel:'public',text},{deferStory:true});
+      // 同桌里的话走同桌频道；重连回到直播间以后（喊暗号）才是公屏
+      const res=await WW.api.v6Step({channel:X.phase==='tablemate'?'tablemate':'public',text},{deferStory:true});
       if(live && res.decision==='accept' && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn);
       await WW.story.update(res);
       if(live && answering===turn && res.stage.node===view.node && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn && WW.story.current.ticket===view.ticket);
@@ -901,10 +904,8 @@
         cleanup(()=>controller.abort());
         try {
           for(const line of s.lines)await sayLive(line.text,valid);
-          // 贴玻璃的动画长 21.5 秒。动作中断只结束这段演出，不重放摄像头对白。
-          const stop=_st(()=>controller.abort(),26000);
-          try { await WW.pressure.press(controller.signal); }
-          finally { _ct(stop); }
+          // 等贴玻璃的动作真的演完（帧率低时比 21.5 秒长）。离开这一拍才中断，不重放摄像头对白。
+          await WW.pressure.press(controller.signal);
         } catch(error) { console.warn('同桌贴近演出中断',error); }
         return;
       }
@@ -913,6 +914,8 @@
         X.phase='tablemate';
         breath ||= audio().sfx('tablemate_close_breath_loop',{loop:true,gain:-2});
         const tier=s.tablemate_evasion_count;
+        const spoke=spokeAtTable;
+        spokeAtTable=false;
         if(tier){
           bus().emit('story:tablemateEvasion',{round:tier});
           S.play(s.motion.name,{now:true,force:true,tier});
@@ -925,7 +928,7 @@
           if(s.live_reaction) {
             const line=s.lines.find(x=>x.channel==='tablemate');
             if(line) await sayLive(line.text,valid);
-          } else await say(['TM20','TM21','TM24'][tier]);
+          } else await say(['TM20',spoke?'TM21':'TM23','TM24'][tier]);
         }
         catch (error) {
           console.warn('同桌提问配音未能播放',error.name);

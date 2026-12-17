@@ -688,6 +688,8 @@ export async function createStage(host, opts = {}) {
       offX = clamp(f[0] * frame.vw * (Z - 1) + frame.ox, 0, frame.vw * Z - frame.hw); offY = clamp(f[1] * frame.vh * (Z - 1) + frame.oy, 0, frame.vh * Z - frame.hh);
     }
     camera.setViewOffset(frame.vw * Z, frame.vh * Z, offX, offY, frame.hw, frame.hh);
+    // 手部机位只拍纸面往上 15 cm：她低头、前倾时垂下来的头发和脸不会贴在镜头上糊满画面
+    camera.near = camState.shot === 'hand' ? Math.max(0.03, effPos.distanceTo(effLook) - 0.15) : 0.03;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     // room layer follows the camera: for any camera other than the stream one, the drawing is re-projected as the
     // plane it mostly is (the back wall; the desk for the paper shot) with a CSS homography
@@ -2551,6 +2553,9 @@ export async function createStage(host, opts = {}) {
     juEmit('creep', 'set', { k });
     return k;
   }
+  // Sitting at the lens is a resting pose, not a hold: a requested action (WW.action plays with force, Motions plans)
+  // takes her back to the desk first. Without this every story action after atmos step 7 was refused as 'busy'.
+  function creepYield() { if (perf.special?.creep) creepPose(0); }
 
   // ---------- shots ----------
   // close: the climax shot. Her whole face, a little hair above the crown and the top of her shoulders, centred,
@@ -5590,6 +5595,7 @@ vec3 wwBangs(vec3 p) {
     const spec = typeof query === 'object' && query ? query : o.cat.getRequestedActionSpec(query);
     if (!spec) return { name: String(query), done: false, error: 'unknown plan' };
     if (orch.run) return { name: spec.id, done: false, error: 'busy' };
+    creepYield();
     const opts = { variant:popt.variant || 'normal', skipLearn:popt.learn !== true };
     const plan = popt.combination
       ? (await import('/motions/orchestration/parallel-decomposer.js')).compileParallelBreakdownPlan(
@@ -5681,6 +5687,7 @@ vec3 wwBangs(vec3 p) {
         case 'cursor_glance': if (popt.x != null) return api.cursorGlance(popt.x, popt.y); break;
       }
       if (perf.exclude.has(name) && !popt.force && ACTIONS.find((a) => a.name === name)?.group !== 'director') return Promise.resolve({ name, done: false, error: 'excluded' });
+      if (popt.force) creepYield();
       return perf.play(name, popt);
     },
     // idle(false) stops the whole idle brain (she just sits); idle.on()/idle.off() pause only the ambient layer

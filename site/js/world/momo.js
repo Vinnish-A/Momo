@@ -89,8 +89,11 @@
   function frame() {
     const env = WW.env?.snapshot?.() || {};
     const writing = IDLE_WRITE.has(body.clip);
+    // 画面上看得见的位置：舞台把她藏起来（空椅）时是 away，坐到镜头正前方（atmos 第 7 步）时是 at_lens
+    const S = WW.stage;
+    const posture = S?.herHidden ? 'away' : +S?.creep > 0.45 ? 'at_lens' : body.posture;
     return {
-      posture: body.posture,
+      posture,
       active_clip: body.clip || 'write',
       activity_loop_sec: Math.round((now() - body.clipSince) / 100) / 10,
       recent_idle_clips: body.recent.slice(),
