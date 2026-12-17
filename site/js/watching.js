@@ -65,6 +65,11 @@
     if (ONCE.has(name)) { usedSet().add(name); WW.store.set('watching:' + M.sid, [...M.used]); }
     note(name, 'start', extra);
   }
+  // 这一招没演成（动作被占着、或者还没伸出画面就被打断）：不算用过，下次还能出
+  function unuse(name) {
+    usedSet().delete(name);
+    WW.store.set('watching:' + M.sid, [...M.used]);
+  }
   function end(name, extra) {
     if (M.busy !== name) return;
     M.busy = null; M.lastEnd = now();
@@ -160,7 +165,12 @@
   async function chair(region) {
     begin('chair', { region });
     const side = region === 'dm' || region === 'public' || region === 'board' ? 'right' : 'down';
-    const r = await WW.action.perform({ id: 'empty_chair_yaw', args: { deg: side === 'right' ? 15 : 0, ms: 3000 } });
+    let r = await WW.action.perform({ id: 'empty_chair_yaw', args: { deg: side === 'right' ? 15 : 0, ms: 3000 } });
+    while (r.busy) {                         // act4_empty_turn 之类正在演：等它演完再转
+      await WW.action.settled();
+      if (!emptyNow() || quiet('chair')) { unuse('chair'); end('chair', { side, skipped: true }); return; }
+      r = await WW.action.perform({ id: 'empty_chair_yaw', args: { deg: side === 'right' ? 15 : 0, ms: 3000 } });
+    }
     if (r.slot) {
       for (let i = 0; i < 2; i++) { WW.audio.sfx('chair', { gain: -16, room: true }); await sleep(R(1100, 1500)); }
     }
@@ -591,14 +601,17 @@
     begin('fingers');
     const control = { release: false };
     let offframe = false;
+    let over = false;                        // 动作已经结束：做完、被打断，或者根本没开始（在忙）
     const r = WW.action.perform({ id: 'hand_below_frame', args: { hold: 25000, control, onOffframe: () => { offframe = true; } } });
+    r.then(() => { over = true; });
     const slot = (await Promise.race([r, sleep(50).then(() => null)]))?.slot;
     if (slot) {
       const box = doc.querySelector('#chat .ci-box').getBoundingClientRect();
       S().lookAtPage(box.left + box.width / 2, box.top, { head: 0.25, hold: 30000, slow: 0.8 });
       await sleep(1500);
       offframe = true;
-    } else while (!offframe) await sleep(50);
+    } else while (!offframe && !over) await sleep(50);
+    if (!offframe) { unuse('fingers'); end('fingers', { skipped: true }); return; }   // 手还没伸出画面就停了：指尖不出来
     const b = doc.querySelector('#chat .ci-box').getBoundingClientRect();
     const W = 80, E = 14, Hh = 52, dpr = 3, SC = 1.4;   // 画在 80×52 的格子里，放大到和输入框比例像真手
     const cv = doc.createElement('canvas');
@@ -635,7 +648,8 @@
     let sent = false;
     const offSent = bus.on('attention:sent', ({ channel }) => { if (channel === 'dm') sent = true; });
     const t0 = now();
-    while (!sent && !(A().idleMs() > 6000 && now() - t0 > 8000) && now() - t0 < 40000) await sleep(200);
+    // 动作被别的演出打断时她的手已经回到画面里，指尖跟着缩回去
+    while (!sent && !(over && !slot) && !(A().idleMs() > 6000 && now() - t0 > 8000) && now() - t0 < 40000) await sleep(200);
     offKey(); offSent();
     st.want = 0; st.gone = now();
     control.release = true;
