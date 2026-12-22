@@ -2755,28 +2755,9 @@ html.ending-modal-open { overflow: hidden; }
 .des-top { display: flex; justify-content: space-between; font-size: 12px; }
 .des-top small { color: #b59aa3; }
 
-/* 2 & 4. Ending A & Ending C Cards */
-.endings-root.is-ending-a {
-  display: grid; place-items: center; padding: 20px;
-  background: rgba(18, 14, 17, .76); overflow-y: auto;
-}
-.end-card {
-  width: min(520px, calc(100vw - 28px)); padding: 26px 28px 22px;
-  border-radius: 12px; background: var(--card); border: 1px solid var(--line-2);
-  box-shadow: var(--shadow-3); color: var(--ink);
-}
-.ec-title { margin: 0; font-size: 22px; font-weight: 700; }
-.ec-lead { margin: 10px 0 16px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
-.ec-kv {
-  margin: 0 0 18px; padding: 12px 14px; border-radius: 8px;
-  background: var(--paper-2); border: 1px solid var(--line);
-  display: grid; grid-template-columns: 96px 1fr; gap: 7px 12px; font-size: 13px;
-}
-.ec-kv dt { color: var(--ink-3); }
-.ec-kv dd { margin: 0; font-weight: 600; color: var(--ink); }
+/* 《意义的荒原》：从楼里回来时盖着的那层暖白 */
 .dawn { position: fixed; inset: 0; z-index: 99999; background: #fff6e6; transition: opacity 3.4s ease-out; }
 .dawn.is-gone { opacity: 0; pointer-events: none; }
-.ec-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 /* 3. Ending B Non-Blocking Floating Badge + Exact 3.0s/0.5s Eternal Typing Pulse */
 .endings-root.is-ending-b { pointer-events: none; }
@@ -2789,13 +2770,14 @@ html.ending-modal-open { overflow: hidden; }
 }
 .efb-top { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
 .efb-min { margin-left: auto; width: 26px; height: 26px; }
-.efb-desc { margin: 0 0 10px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
 .efb-actions { display: flex; gap: 8px; }
 .efb-btn { height: 28px; padding: 0 10px; font-size: 12px; }
 .momo-eternal-typing.is-exact-pulse {
   animation: none !important;
   transition: opacity .12s ease;
 }
+
+html.is-tablemate-clear .momo-eternal-typing { bottom: 92px; }   /* 同桌画面里输入框在底边正中，让开它 */
 
 /* 5. Ending Apex Porcelain-White Architectural Ledger */
 .endings-root.is-ending-apex {

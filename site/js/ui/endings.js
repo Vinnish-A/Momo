@@ -203,44 +203,6 @@
     if (ui.setTitle) ui.setTitle('一直都在');
     doc.title = '一直都在';
     if (ui.chat && ui.chat.setInput) ui.chat.setInput({ enabled: false, placeholder: '一直都在' });
-
-    const truth = getRunTruth();
-    const host = ensureHost();
-    host.innerHTML = '';
-    host.className = 'endings-root is-ending-a';
-    host.hidden = false;
-
-    const card = el('div', { class: 'end-card end-card-a', role: 'dialog', 'aria-label': '一直都在' },
-      el('h2', { class: 'ec-title', text: '《一直都在》' }),
-      el('p', { class: 'ec-lead', text: '桌角的第二只马克杯还冒着温热白气。在线名单里，你的绿点安静地排进了24小时常亮的那一列。' }),
-      el('dl', { class: 'ec-kv tnum' },
-        el('dt', { text: '登记同桌' }), el('dd', { text: truth.playerName }),
-        el('dt', { text: '在线状态' }), el('dd', { text: '观看中 · 从未离开' }),
-        el('dt', { text: '下一场晚自习' }), el('dd', { text: '每晚 21:00 · 准时开始' })
-      ),
-      el('div', { class: 'ec-actions' },
-        el('button', {
-          type: 'button',
-          class: 'btn',
-          text: '收起卡片，留在自习室',
-          onclick: () => { host.hidden = true; },
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn',
-          html: icon('save') + '<span>存档</span>',
-          onclick: openLauncherSaves,
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn-primary',
-          html: icon('home') + '<span>返回标题页</span>',
-          onclick: () => { closeEndings(); openLauncherHome(); },
-        })
-      )
-    );
-    host.append(card);
-    return card;
   }
 
   // ---------------------------------------------------------------- 3. Ending B 《正在输入》
@@ -250,7 +212,7 @@
     if (ui.setTitle) ui.setTitle('正在输入…');
     doc.title = '正在输入…';
     if (ui.chat && ui.chat.setInput) {
-      ui.chat.setInput({ enabled: false, value: '', placeholder: '寞寞 正在输入……' });
+      ui.chat.setInput({ enabled: false, value: '', placeholder: '' });
     }
     if (ui.chat && ui.chat.gifts && typeof ui.chat.gifts.stopSteam === 'function') {
       ui.chat.gifts.stopSteam(true);
@@ -275,7 +237,6 @@
           onclick: () => { host.hidden = true; },
         })
       ),
-      el('p', { class: 'efb-desc', text: '热可可的白气已停在最后一帧。她低下头继续演算第十七题，底部状态栏每亮三秒、灭半秒，周而复始永不发出。' }),
       el('div', { class: 'efb-actions' },
         el('button', {
           type: 'button',

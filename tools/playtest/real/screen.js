@@ -7,7 +7,7 @@
   const read=(selector,limit=1200)=>Array.from(document.querySelectorAll(selector))
     .filter(visible).map(e=>clean(e.innerText)).filter(Boolean).join('\n').slice(-limit);
   const modal=read('.mwrap, .wwg-panel, #endings-root, .overlay-backdrop.open, .sys-tip, .toast',2500);
-  const ending=read('.end-card .ec-title,.end-float-b,.om-title,.de-title,#ending-modal.open #ending-title',120);
+  const ending=read('.cv-endcard,.end-float-b,.om-title,.de-title,#ending-modal.open #ending-title',120);
   const controls=[...document.querySelectorAll('button')].filter(visible)
     .filter(e=>{const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0&&r.right>0&&r.left<innerWidth;})
     .map(e=>clean(e.innerText||e.getAttribute('aria-label')||e.title||'')).filter(Boolean);

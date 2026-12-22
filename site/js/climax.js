@@ -699,7 +699,7 @@
     A?.pen?.(true);
 
     doc.title = '正在输入…';
-    U?.chat?.setInput?.({ enabled: false, value: '', placeholder: '寞寞 正在输入……' });
+    U?.chat?.setInput?.({ enabled: false, value: '', placeholder: '' });
     U?.chat?.typing?.(true, '寞寞');
     // Pulse 3.0s on -> 0.5s off forever ("每停三秒灭半秒又重新亮起，周而复始永不发出")
     _st(function keepTyping() {
@@ -728,7 +728,7 @@
     X.done = true;
   }
 
-  // ---------- Ending C & Ending APEX Settlement Helpers ----------
+  // ---------- Ending C《意义的荒原》 ----------
   async function finishEndingC(D) {
     X.phase = 'ending_C';
     const effD = D || WW.director || { st: {} };
@@ -758,27 +758,6 @@
     }
   }
   X.finishEndingC = finishEndingC;
-
-  async function finishEndingApex(D, opts = {}) {
-    X.phase = 'ending_APEX';
-    const effD = D || WW.director || { st: {} };
-    const st = effD.st || (effD.st = {});
-    const ledger = opts.ledger || (await resolveLedgerSnapshot(effD, { true_room_opened: true }));
-    st.ended = true;
-    st.endedAt = now();
-    st.ending = 'APEX';
-    effD.hold = true;
-    effD.save?.();
-    audio()?.music?.stop?.();
-    audio()?.pen?.(false);
-    doc.title = '光荣的进化';
-    const payload = { ending: 'APEX', title: '《光荣的进化》', ledger };
-    bus()?.emit?.('story:ended', payload);
-    X.running = false;
-    X.done = true;
-    return 'APEX';
-  }
-  X.finishEndingApex = finishEndingApex;
 
   // ---------- Main Act 5 Entrypoint ----------
   let ledger=[], answering=false, breath;
@@ -989,7 +968,6 @@
       case 'B':return finishEndingB(D);
       case 'dead':return deadEnd(D,{ledger:s.death});
       case 'C':return finishEndingC(D);
-      case 'Ω':return finishEndingApex(D);
       case 'landing':case 'shortcut':
         if(s.node==='landing'){
           U.endings.tablemateClear({active:false});
@@ -1037,7 +1015,7 @@
     L?.cover?.('endcard');
     L?.endcard?.show?.({
       durText: `${o.statusText ? o.statusText + ' · ' : ''}直播已结束 · 本次直播${h}小时${m}分`,
-      next: o.ending !== 'C' && o.ending !== 'APEX',
+      next: o.ending !== 'C',
       total: o.ending === 'C' ? 2 : 1,
       top: o.ending === 'C' && WW.endc?.endTop ? WW.endc.endTop(st, watched) : [{ name: '在吗', dur: '24744小时' }, { name: st.name || '你', dur: watched }],
     });
@@ -1048,7 +1026,6 @@
     if (o.docTitle) doc.title = o.docTitle;
     else if (st.ending === 'A') doc.title = '一直都在';
     else if (st.ending === 'B') doc.title = '正在输入…';
-    else if (st.ending === 'APEX') doc.title = '光荣的进化';
 
     const ledger = o.ledger || X.lastLedger;
     const payload = {
@@ -1075,14 +1052,14 @@
       U.qbox.retire();
       if (!st.lastWords) afterwords(D).catch((e) => console.error('[climax] 停播后的私聊', e));
     }
-    if ((st.ending === 'C' || st.endingC || st.ending === 'APEX') && WW.endc?.aftermath) return WW.endc.aftermath({ revisit, left });
+    if (st.ending === 'C') return WW.endc.aftermath({ revisit, left });
     if (left && !st.ended) { st.ended = true; st.left = true; st.endedAt = st.lastLeave || now(); D.save?.(); }
     U?.members?.set?.((D.data.members || []).concat([meAsMember(st)]));
     WW.vod?.init?.(D, { aftermath: true, left: !!st.left });
     WW.haunt?.init?.(D, { aftermath: true });
     if (st.ending === 'B') {
       doc.title = '正在输入…';
-      U?.chat?.setInput?.({ enabled: false, placeholder: '寞寞 正在输入……' });
+      U?.chat?.setInput?.({ enabled: false, placeholder: '' });
       U?.chat?.typing?.(true, '寞寞');
       if (!doc.querySelector('.momo-eternal-typing')) {
         const bar = doc.createElement('div');

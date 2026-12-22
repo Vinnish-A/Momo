@@ -425,7 +425,7 @@
     if (!cand) {
       ghostMirror.hidden = true;
       if (activeTab === 'public' && !input.classList.contains('is-tug-war') && input.placeholder === '') {
-        input.placeholder = publicPhSaved || t('inputPh');
+        input.placeholder = publicPhSaved ?? t('inputPh');
       }
       return;
     }
