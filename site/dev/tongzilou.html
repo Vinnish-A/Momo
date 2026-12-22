@@ -241,8 +241,9 @@
     #ending-modal {
       background: #020304;
     }
-    #ending-modal.ending-c-dawn {
-      background: radial-gradient(circle at 50% 38%, rgba(28, 34, 42, 0.96) 0%, rgba(7, 9, 12, 0.99) 85%);
+    #dawn {
+      position: fixed; inset: 0; z-index: 999; pointer-events: none;
+      background: #fff6e6; opacity: 0; transition: opacity 2.6s ease-in;
     }
     #ending-inner {
       max-width: 500px; text-align: center; padding: 24px;
@@ -373,15 +374,14 @@
     </div>
   </div>
 
-  <!-- Independent Minimalist Dead End & Ending C 《意义的荒原》 Off-Air Screen -->
+  <!-- 死亡黑屏页 -->
   <div class="overlay-backdrop" id="ending-modal" role="dialog" aria-modal="true" aria-labelledby="ending-title">
     <div id="ending-inner">
-      <div id="ending-status-badge">直播已结束</div>
-      <h2 id="ending-title">《意义的荒原》</h2>
+      <div id="ending-status-badge"></div>
+      <h2 id="ending-title"></h2>
       <p id="ending-desc"></p>
       <div id="ending-messages"></div>
       <div class="ending-actions">
-        <button type="button" class="ghost-link-btn" id="ending-continue-btn">留在屋内</button>
         <button type="button" class="ghost-link-btn" id="ending-restart-btn">从节点重试</button>
       </div>
     </div>
@@ -4605,13 +4605,6 @@
     let holdSprintBtn = false;
     let holdInteractLmb = false;
 
-    const SURVIVOR_DM_LINES = {
-      '27':       '27: 结束了？  /  谢了',
-      '小满':     '小满: 刚才门外突然没声了  /  没事了？',
-      '芝士焗饭': '芝士焗饭: 我靠 刚才外面声音停了...',
-      '夜航':     '夜航: 行 算你有本事'
-    };
-
     async function triggerEnding(kind, reason, extraPayload) {
       if(state.endingPending||state.endingTriggered)return;
       state.endingPending=true;
@@ -4628,6 +4621,16 @@
       state.modalOpen = true;
       holdInteractLmb = false;
       if (document.pointerLockElement) document.exitPointerLock();
+      if (kind === 'C') {   // 暖光过曝，直接切回已经停播的直播间
+        const dawn = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'dawn' }));
+        requestAnimationFrame(() => requestAnimationFrame(() => { dawn.style.opacity = 1; }));
+        if (runConfig.sid) setTimeout(() => {
+          sessionStorage.setItem('resume-story', '1');   // 不经过标题页，也不再开播
+          sessionStorage.setItem('broadcast-over', '1');
+          window.location.href = '../';
+        }, 2900);
+        return;
+      }
 
       const modal = document.getElementById('ending-modal');
       const badgeEl = document.getElementById('ending-status-badge');
@@ -4646,50 +4649,21 @@
           messages.append(line);
         }
       }
-      const contBtn = document.getElementById('ending-continue-btn');
       const restartBtn = document.getElementById('ending-restart-btn');
-      modal.classList.remove('ending-c-dawn');
       descEl.style.display = 'block';
 
-      if (kind === 'C') {
-        modal.classList.add('ending-c-dawn');
-        const surviving = state.screamRuntime.queue.slice();
-        const harvested = state.screamRuntime.harvested.slice();
-        const dmLines = [];
-        surviving.forEach((name) => {
-          dmLines.push('· ' + (SURVIVOR_DM_LINES[name] || (name + ': 外面终于没声了')));
-        });
-        harvested.forEach((name) => {
-          dmLines.push('· ' + name + '：头像已灰，再无回应');
-        });
-        const dmBlock = dmLines.length > 0
-          ? ('\n\n私聊残局：\n' + dmLines.join('\n'))
-          : '\n\n私聊残局：\n· 零人退网掩护，外面无人知晓你曾踏入第 0 天。';
-
-        badgeEl.textContent = '直播已结束 · 持续 1030 天的第 1 天终于停下';
-        titleEl.textContent = '《意义的荒原》';
-        descEl.textContent =
-          '笔尖越过泛黄笔仙纸边缘落定木桌的一瞬，直播间显示器啪地断电黑屏，亮了 1030 天的摄像头红灯终于熄灭。\n' +
-          '常驻列表里，原主播寞寞、橘子汽水、阿柚、小林四个常亮死号全部离线变灰。' +
-          dmBlock;
-        contBtn.textContent = '留在屋内';
-        contBtn.style.display = 'inline-block';
-        restartBtn.textContent = '重新开始';
-      } else {
-        // Independent Minimalist Dead End Black Death Page (convenient retry, NO 40s Ending A diary cutscene!)
-        audio.hardCutLoop('door_pound_frantic_metal', 0.03);
-        audio.hardCutLoop('pen_scribble_frantic', 0.03);
-        badgeEl.textContent = '';
-        titleEl.textContent = '死 亡';
-        descEl.textContent =
-          reason === 'drag_release_3_strikes'
-            ? '第三次松手，笔尖猛地弹回笔仙纸心——身后反锁的铁门锁舌彻底崩断。'
-            : (reason === 'true_room_23s_idle_breach'
-                ? '迟疑太久，身后狂暴撞击的铁门锁芯崩开，门缝冷雾瞬间吞没了书桌。'
-                : '刺耳的划纸声骤然截断，披散的湿冷黑发在黑暗里贴上了你的后颈。');
-        contBtn.style.display = 'none';
-        restartBtn.textContent = '再试一次';
-      }
+      // Independent Minimalist Dead End Black Death Page (convenient retry, NO 40s Ending A diary cutscene!)
+      audio.hardCutLoop('door_pound_frantic_metal', 0.03);
+      audio.hardCutLoop('pen_scribble_frantic', 0.03);
+      badgeEl.textContent = '';
+      titleEl.textContent = '死 亡';
+      descEl.textContent =
+        reason === 'drag_release_3_strikes'
+          ? '第三次松手，笔尖猛地弹回笔仙纸心——身后反锁的铁门锁舌彻底崩断。'
+          : (reason === 'true_room_23s_idle_breach'
+              ? '迟疑太久，身后狂暴撞击的铁门锁芯崩开，门缝冷雾瞬间吞没了书桌。'
+              : '刺耳的划纸声骤然截断，披散的湿冷黑发在黑暗里贴上了你的后颈。');
+      restartBtn.textContent = '再试一次';
       modal.classList.add('open');
     }
 
@@ -4974,10 +4948,6 @@
       if (e.target === this || e.target.id === 'carrier-modal-img') closeCarrierModal();
     });
 
-    document.getElementById('ending-continue-btn').addEventListener('click', function () {
-      document.getElementById('ending-modal').classList.remove('open');
-      state.modalOpen = false;
-    });
     document.getElementById('ending-restart-btn').addEventListener('click', async function () {
       if(runConfig.sid){
         if(view.node!=='dead'){window.location.href='../';return;}

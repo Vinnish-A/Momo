@@ -176,6 +176,7 @@
     if (st.ended) { WW.climax.aftermath({ revisit, left: st.s5 && !st.ended }); return; }
 
     D.hold = true;     // 起好名字之前剧情不开始，吓人的、插曲、截图反应都不出
+    if (sessionStorage.getItem('broadcast-over')) return fromTower(day);
     setupLive(day, revisit);
     wireUi();
     WW.vod?.init(D);
@@ -196,6 +197,22 @@
     }
     const g = !audio()?.started && ui().live?.gate ? ui().live.gate({ text: '进入自习室', sub, headphones: true, notify: true }) : null;
     if (g && g.then) g.then(go); else go();
+  }
+
+  // 她在楼里被送走了：暖光褪掉，直播间已经停播，公屏停在进楼前那一刻
+  async function fromTower(day) {
+    sessionStorage.removeItem('broadcast-over');
+    const dawn = document.createElement('div');
+    dawn.className = 'dawn';
+    document.body.append(dawn);
+    stage().setVisible(false);
+    ui().live.setBadge({ day, start: WW.clock.streamStart });
+    ui().members.set(D.data.members);
+    for (const m of ui().chat.savedLog()) ui().chat.push(m, { quiet: true, noLog: true });
+    wireUi();
+    await WW.story.start();
+    dawn.classList.add('is-gone');
+    setTimeout(() => dawn.remove(), 3600);
   }
 
   function setupLive(day, revisit) {

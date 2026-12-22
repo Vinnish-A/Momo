@@ -862,20 +862,6 @@ export function syncTongzilouBackend(sid, endpoint, payload = {}) {
   }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
 
-export function writeBackMainSiteEnding(endingCode, extra = {}) {
-  try {
-    const raw = localStorage.getItem('momo:st');
-    const st = (raw && JSON.parse(raw)) || {};
-    st.ended = true;
-    st.endedAt = Date.now();
-    st.ending = endingCode;
-    st.endingC = (endingCode === 'C');
-    st.left = false;
-    Object.assign(st, extra);
-    localStorage.setItem('momo:st', JSON.stringify(st));
-  } catch (_) {}
-}
-
 export function parseAct5RunConfig(defaultSeed = 20261213) {
   let lsObj = {};
   try {
@@ -1123,7 +1109,6 @@ export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
   try {
     localStorage.setItem('momo_run_state', JSON.stringify(nextState));
   } catch (_) {}
-  writeBackMainSiteEnding('C', { survivingActors: surviving, harvestedActors: harvested });
   return nextState;
 }
 

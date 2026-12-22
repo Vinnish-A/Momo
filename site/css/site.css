@@ -2756,7 +2756,7 @@ html.ending-modal-open { overflow: hidden; }
 .des-top small { color: #b59aa3; }
 
 /* 2 & 4. Ending A & Ending C Cards */
-.endings-root.is-ending-a, .endings-root.is-ending-c {
+.endings-root.is-ending-a {
   display: grid; place-items: center; padding: 20px;
   background: rgba(18, 14, 17, .76); overflow-y: auto;
 }
@@ -2774,25 +2774,8 @@ html.ending-modal-open { overflow: hidden; }
 }
 .ec-kv dt { color: var(--ink-3); }
 .ec-kv dd { margin: 0; font-weight: 600; color: var(--ink); }
-.ec-fate-list {
-  list-style: none; margin: 0 0 18px; padding: 0;
-  display: grid; gap: 7px;
-}
-.ecf-row {
-  display: flex; align-items: center; gap: 10px; padding: 8px 11px;
-  border-radius: 8px; border: 1px solid var(--line); background: var(--paper-2);
-}
-.ecf-row img { width: 30px; height: 30px; border-radius: 50%; flex: none; }
-.ecf-main { flex: 1; min-width: 0; }
-.ecf-main b { display: block; font-size: 13px; }
-.ecf-main span { display: block; font-size: 11.5px; color: var(--ink-3); }
-.ecf-badge {
-  flex: none; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
-  background: var(--paper-3); color: var(--ink-2);
-}
-.ecf-row.is-safe .ecf-badge { background: rgba(61, 154, 106, .13); color: #2b7a52; }
-.ecf-row.is-warn .ecf-badge { background: rgba(196, 122, 44, .14); color: #995817; }
-.ecf-row.is-lost img { filter: grayscale(1); opacity: .6; }
+.dawn { position: fixed; inset: 0; z-index: 99999; background: #fff6e6; transition: opacity 3.4s ease-out; }
+.dawn.is-gone { opacity: 0; pointer-events: none; }
 .ec-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 /* 3. Ending B Non-Blocking Floating Badge + Exact 3.0s/0.5s Eternal Typing Pulse */

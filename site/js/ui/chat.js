@@ -929,25 +929,6 @@
     return entry.id;
   };
   // Ending C 三态余波更新私聊会话
-  dmApi.applyEndingCAftermath = function (summary = {}) {
-    const exited = new Set(summary.exited || (WW.runState && WW.runState.get().exitedActors) || []);
-    const agreed = new Set(summary.agreed || (WW.runState && WW.runState.get().agreedActors) || []);
-    for (const who of ['27', '芝士焗饭', '小满', '夜航']) {
-      if (exited.has(who)) {
-        appendDmMessage(who, { text: '我退出来了……手还在抖。谢谢你在公屏发那句信号，活下来了。' });
-        dmApi.setStatus(who, 'offline');
-      } else if (agreed.has(who) && summary.coward) {
-        appendDmMessage(who, { text: '不是说好发信号一起走吗……你自己在那扇门里跑掉了。' });
-        dmApi.setStatus(who, 'blocked');
-      } else if (summary.endedC) {
-        if (ensureThread(who).msgs.length) appendDmMessage(who, { kind: 'deleted', text: '[该账号无响应 · 会话已归档]' });
-        dmApi.setStatus(who, 'deleted');
-      }
-    }
-    for (const dead of ['橘子汽水', '阿柚', '小林']) {
-      if (dmState.threads.has(dead)) dmApi.setStatus(dead, 'deleted');
-    }
-  };
   dmApi.clear = function () { hideDmBanner(); };
 
   _.on('mogents:trust', (p) => {
@@ -1086,7 +1067,6 @@
   _.on('story:ended', (p) => {
     if (p && p.ending === 'C') {
       ui.intimacy.setAllDeceasedGrey(true);
-      dmApi.applyEndingCAftermath({ endedC: true });
     }
   });
   paintIntimacy();

@@ -620,6 +620,8 @@
     emit('qbox:unread', { unread: Q.unread });
     return Q.unread;
   };
+  // 她被送走了，提问箱也跟着没了
+  qb.retire = () => { ensureOrb(); Q.orb.style.display = 'none'; };
   qb.unread = () => !!Q.unread;
   qb.refreshHistory = renderHistory;
   qb.pending = () => Q.pending;

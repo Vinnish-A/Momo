@@ -729,19 +729,33 @@
   }
 
   // ---------- Ending C & Ending APEX Settlement Helpers ----------
-  async function finishEndingC(D, opts = {}) {
+  async function finishEndingC(D) {
     X.phase = 'ending_C';
     const effD = D || WW.director || { st: {} };
-    const ledger = opts.ledger || (await resolveLedgerSnapshot(effD, { returned_pen_to_origin_host: true, completed_ending_c_before: true }));
-    end(effD, {
-      ending: 'C',
-      docTitle: '直播已结束',
-      statusText: '《意义的荒原》',
-      ledger,
-      survivors: opts.survivors || [],
-      sacrificed: opts.sacrificed || [],
-    });
+    const U = ui();
+    U.endings.tablemateClear({ active: false });
+    stage().prop('cup2', false);
+    end(effD, { ending: 'C', docTitle: '直播已结束', statusText: '《意义的荒原》', ledger: {} });
+    U.qbox.retire();
+    if (!effD.st.lastWords) afterwords(effD).catch((e) => console.error('[climax] 停播后的私聊', e));
     return 'C';
+  }
+  // 停播几秒以后，活下来的人和没退的人各私聊一句，再不吭声；死了的人只剩灰头像
+  async function afterwords(D) {
+    const quiet = sleep(5000);
+    const last = await WW.api.ledger({ timeoutMs: 50000 });
+    await quiet;
+    const U = ui(), said = [];
+    for (const who of last.dead) U.dm.setStatus(who, 'offline');
+    for (const [who, text] of Object.entries(last.survived)) said.push([who, text]);
+    for (const [who, item] of Object.entries(last.broken)) said.push([who, item.message]);
+    D.st.lastWords = true; D.save();
+    for (const [who, text] of said) {
+      if (!text) continue;
+      U.dm.show(who, text, { reply: true });
+      await sleep(3200 + Math.random() * 3000);
+      U.dm.setStatus(who, 'offline');
+    }
   }
   X.finishEndingC = finishEndingC;
 
@@ -1017,7 +1031,7 @@
     D.hold = true;
     const durMin = Math.max(1, Math.round((now() - (WW.clock?.streamStart || now())) / 60000));
     const h = Math.floor(durMin / 60), m = durMin % 60;
-    const watched = fmtDur(now() - (D.sessionT0 || now()));
+    const watched = fmtDur(now() - ((o.ending === 'C' ? st.firstAt : D.sessionT0) || now()));
     stage()?.setVisible?.(false);
     stage()?.shot?.('empty');
     L?.cover?.('endcard');
@@ -1057,6 +1071,10 @@
 
   X.aftermath = async function ({ revisit, left } = {}) {
     const D = WW.director, st = D.st, U = ui(), L = U?.live;
+    if (st.ending === 'C') {
+      U.qbox.retire();
+      if (!st.lastWords) afterwords(D).catch((e) => console.error('[climax] 停播后的私聊', e));
+    }
     if ((st.ending === 'C' || st.endingC || st.ending === 'APEX') && WW.endc?.aftermath) return WW.endc.aftermath({ revisit, left });
     if (left && !st.ended) { st.ended = true; st.left = true; st.endedAt = st.lastLeave || now(); D.save?.(); }
     U?.members?.set?.((D.data.members || []).concat([meAsMember(st)]));
