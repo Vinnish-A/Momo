@@ -373,7 +373,7 @@
 
   // ---------- 1030 天全量归档确定性合成场次（供 #/vods 点击任意一天播放） ----------
   const ARCHIVE_THUMBS_NIGHT = ['./img/thumbs/d1030.jpg', './img/thumbs/d1029.jpg', './img/thumbs/d1019.jpg', './img/thumbs/d1000.jpg', './img/thumbs/d0869.jpg', './img/thumbs/d0671.jpg', './img/thumbs/d0656.jpg', './img/thumbs/d0413.jpg'];
-  const ARCHIVE_THUMBS_DAY = ['./img/thumbs/d1024.jpg', './img/room/room_day.jpg'];
+  const ARCHIVE_THUMBS_DAY = ['./img/thumbs/d0869.jpg', './img/thumbs/d0413.jpg', './img/thumbs/extra_day.jpg'];
   function buildSyntheticVod(dayNum) {
     const d = Math.max(1, Math.min(1030, Math.round(+dayNum || 1)));
     const id = 'd' + String(d).padStart(4, '0');

@@ -20,7 +20,8 @@ const V3 = THREE.Vector3;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // ---------------------------------------------------------------------------
-// Everything that has to line up with the room drawing lives here. Re-tune when the art changes.
+// Everything that has to line up with the room picture lives here. The picture is baked from Motions/site/room.js by
+// Motions/tools/room_bake; img/room/room.json (written by the same run) says where the window, monitor and chair are in it.
 // Frame coordinates are normalized to the 16:9 stream frame (0..1, origin top-left).
 // ---------------------------------------------------------------------------
 export const STAGE_CONFIG = {
@@ -32,31 +33,18 @@ export const STAGE_CONFIG = {
   mug: { x: -0.36, z: 0.36, r: 0.042, h: 0.095, color: 0xe9e2d4, handleYaw: 2.4 },
   // the second cup (prop('cup2')): where it ends up on the empty side of the desk, and how far she pushes it there [dx, dz]
   cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04] },
-  // The drawn mug in the room picture. While the 3D mug rests, the 3D one is hidden and the drawing shows;
-  // while she holds it, `rect` is covered by a patch: a clean plate image if there is one
-  // (img/room/room_<lighting>_plate.jpg or `plate`), else a per-row fill from the pixels either side.
-  // rect/opening in frame coords. Set drawnMug: null if the drawing has no mug (then the 3D mug is always shown).
-  drawnMug: { rect: [0.1625, 0.8222, 0.0938, 0.1778], opening: [0.1995, 0.838], plate: null },
-  // pos: the drawn monitor (cool fill light). look: where her eyes go to read it; nudged forward of the drawing
+  // pos: the monitor (cool fill light). look: where her eyes go to read it; nudged forward of it
   // so she turns about 60 degrees (a three-quarter face) instead of showing the back of her head.
-  monitor: { pos: [0.6, 1.25, -0.08], look: [0.5, 1.28, 0.3], glow: [[0.776, 0.344], [1.0, 0.37]], glowR: 0.09 }, // glow: the top edge we see, frame coords
+  monitor: { pos: [0.54, 1.24, 0.06], look: [0.5, 1.28, 0.3], glowR: 0.09 },
   window: {
     pos: [-0.98, 1.62, -1.39],
-    rect: [0, 0, 0.2802, 0.4056],
-    panes: [[[0.0005, 0], [0.1281, 0], [0.1354, 0.4019], [0.0104, 0.4019]], [[0.1422, 0], [0.276, 0], [0.2802, 0.4046], [0.1495, 0.4046]]],
   },
-  phone: { pos: [0.33, 1.004, 0.5], screen: [0.7646, 0.9167, 0.075, 0.0833], tilt: -0.26, // screen: x, y, w, h (frame coords)
-    // the 3D phone (stage.phone.*): rest = [x, z] of its centre where the drawn one lies, yaw, size [w, h, d] m.
-    // rect: the drawn phone (+ its shadow) in frame coords, painted over while the 3D one is off its spot
-    rest: [0.371, 0.352], yaw: 0.03, size: [0.074, 0.158, 0.0085], rect: [1446 / 1920, 972 / 1080, 190 / 1920, 108 / 1080],
-    land: { x: 0.375, z: 0.335, yaw: 0.38 } }, // where drop() lands it, face down (over the drawn one's spot)
-  // drawn props that would double her 3D ones; painted out with a row fill (the page's ruled lines are horizontal,
-  // so a left/right blend keeps them). Default: the pencil lying on the notebook in room_*.jpg (1920x1080 px / size).
-  // Second polygon: the drawn scribbles on her writing page (her own ink replaces them, see ink.js).
-  hide: [[[1064 / 1920, 999 / 1080], [1121 / 1920, 996 / 1080], [1338 / 1920, 1.0], [1186 / 1920, 1.0]], // pencil + its soft shadow
-    [[708 / 1920, 1003 / 1080], [905 / 1920, 1003 / 1080], [905 / 1920, 1053 / 1080], [708 / 1920, 1053 / 1080]]],
+  phone: { pos: [0.33, 1.004, 0.5],
+    // the phone (stage.phone.*): rest = [x, z] of its centre on the desk, yaw, size [w, h, d] m
+    rest: [0.371, 0.352], yaw: 0.03, size: [0.074, 0.158, 0.0085],
+    land: { x: 0.375, z: 0.335, yaw: 0.38 } }, // where drop() lands it, face down
   keyboard: [0.03, 1.025, 0.36], // in front of her, below the frame: elbows bent, not reaching
-  lamp: [0.24, 1.44, -0.12],
+  lamp: [0.22, 1.42, 0.1],
   wallZ: -1.42,
 };
 
@@ -67,7 +55,7 @@ const LIGHTS = {
   dusk: { hemi: [0x8c96a8, 0x26282e, 0.6], lamp: [0xe6e6e2, 0.14], bounce: [0x9aa2b0, 0.08], mon: [0x9ab4ff, 0.32], rim: [0x8494b8, 0.55], key: [0xc2cad8, 0.16], rain: 0.85, monGlow: 0.6, glow: 0.3, fig: 0x0d0e11, figK: 0.4 },
   day: { hemi: [0xd6dce6, 0x585a5e, 0.86], lamp: [0xf0f0f0, 0.0], bounce: [0xc8ccd4, 0.1], mon: [0xc8d8ff, 0.12], rim: [0xdde4ee, 0.42], key: [0xdfe5ee, 0.26], rain: 0.6, monGlow: 0.22, glow: 0.45, fig: 0x1e2024, figK: 0.26 },
 };
-// lights(mode): multipliers over the time-of-day table. room = brightness of the drawing; out = the lamp-off drawing.
+// lights(mode): multipliers over the time-of-day table. room = brightness of the room picture; out = the lamp-off picture.
 const LMODES = {
   normal: { lamp: 1, hemi: 1, rim: 1, key: 1, bounce: 1, mon: 1, glow: 1, room: 1, out: 0, monFx: 1 },
   dim: { lamp: 0.4, hemi: 0.55, rim: 0.6, key: 0.4, bounce: 0.45, mon: 0.9, glow: 0.6, room: 0.62, out: 0, monFx: 0.9 },
@@ -84,35 +72,13 @@ const EXCLUDE_GROUPS = {
 
 function merge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') merge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
-// Read the art sidecar (img/room/room.json) into frame-normalized config. Unknown layouts fall back to
-// looking for any key named like window/glass with a rect.
-export function applyRoomSidecar(cfg, j) {
-  if (!j || typeof j !== 'object') return false;
-  const size = Array.isArray(j.size) ? j.size : typeof j.size === 'string' ? j.size.split('x').map(Number) : [j.width || 1920, j.height || 1080];
-  const [W, H] = size; const P = (p) => [p[0] / W, p[1] / H];
-  const box = (b) => [b[0] / W, b[1] / H, (b[2] - b[0]) / W, (b[3] - b[1]) / H]; // [x0,y0,x1,y1] -> [x,y,w,h]
-  let any = false;
-  const w = j.window;
-  if (w && typeof w === 'object') {
-    if (Array.isArray(w.glass_bbox)) { cfg.window.rect = box(w.glass_bbox); any = true; }
-    if (Array.isArray(w.panes_poly)) { cfg.window.panes = w.panes_poly.map((poly) => poly.map(P)); any = true; }
-    else if (Array.isArray(w.panes_bbox)) { cfg.window.panes = w.panes_bbox.map((b) => { const [x, y, ww, hh] = box(b); return [[x, y], [x + ww, y], [x + ww, y + hh], [x, y + hh]]; }); }
-  }
-  if (j.plates && typeof j.plates === 'object') { cfg.drawnMug = cfg.drawnMug || {}; cfg.drawnMug.plates = j.plates; } // {night:'room_night_plate.jpg', ...}
-  if (Array.isArray(j.mug)) { cfg.drawnMug = cfg.drawnMug || {}; cfg.drawnMug.rect = box(j.mug); if (j.mug_opening?.centre) cfg.drawnMug.opening = P(j.mug_opening.centre); any = true; }
-  if (Array.isArray(j.phone_screen)) { const [x, y, ww, hh] = box(j.phone_screen); cfg.phone.screen = [x, y, ww, hh]; }
-  if (Array.isArray(j.phone)) { const b = j.phone; cfg.phone.rect = box([b[0] - 12, b[1] - 11, b[2] + 12, Math.min(H, b[3] + 11)]); }
-  const g = j.monitor_glow_anchor;
-  if (g && Array.isArray(g.edge_top)) cfg.monitor.glow = g.edge_top.map(P);
-  if (typeof j.desk_far_edge_y === 'number') cfg.deskFarEdgeY = j.desk_far_edge_y / H;
-  if (!any) {
-    // generic: any window/glass key holding a rect
-    const seen = new Set();
-    const norm = (r) => (Array.isArray(r) && r.length === 4 && r.every((v) => typeof v === 'number') ? (r[2] > r[0] && r[3] > r[1] && r[2] > 2 ? box(r) : [r[0] / W, r[1] / H, r[2] / W, r[3] / H]) : null);
-    const walk = (o) => { if (!o || typeof o !== 'object' || seen.has(o)) return null; seen.add(o); for (const k of Object.keys(o)) { if (/window|glass/i.test(k)) { const r = norm(o[k]) || norm(o[k]?.rect); if (r) return r; } } for (const k of Object.keys(o)) { const r = walk(o[k]); if (r) return r; } return null; };
-    const r = walk(j); if (r) { cfg.window.rect = r; cfg.window.panes = null; any = true; }
-  }
-  return any;
+// img/room/room.json (picture px) into frame-normalized config
+export function applyRoom(cfg, j) {
+  const [W, H] = j.size, P = (p) => [p[0] / W, p[1] / H], [x0, y0, x1, y1] = j.window.glass_bbox;
+  cfg.window.rect = [x0 / W, y0 / H, (x1 - x0) / W, (y1 - y0) / H];
+  cfg.window.panes = j.window.panes_poly.map((poly) => poly.map(P));
+  cfg.monitor.glow = j.monitor_glow.map(P); cfg.monitor.glass = j.monitor_glass.map(P);
+  cfg.occluders = Object.values(j.occluders).map((poly) => poly.map(P));
 }
 
 export async function createStage(host, opts = {}) {
@@ -143,24 +109,14 @@ export async function createStage(host, opts = {}) {
   const bg = new Image(); bg.decoding = 'async'; bg.alt = '';
   Object.assign(bg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', userSelect: 'none', pointerEvents: 'none' });
   room.appendChild(bg);
-  const patch = document.createElement('canvas');
-  Object.assign(patch.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
-  room.appendChild(patch);
-  const hidePatch = document.createElement('canvas');
-  Object.assign(hidePatch.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' });
-  room.insertBefore(hidePatch, patch);
+  applyRoom(cfg, await fetch(new URL('img/room/room.json', SITE)).then((r) => r.json()));
+  if (o.config) merge(cfg, o.config);
   const rain = new Rain(room, cfg.window, makeRng(rng() * 1e9));
   let rainHeld = false; // rainHold()
-  // the lamp-off drawing (lights 'out' / 'monitor'), with its own paint-out of the drawn pencil and scribbles
+  // the lamp-off picture (lights 'out' / 'monitor')
   const outImg = new Image(); outImg.decoding = 'async'; outImg.alt = '';
   Object.assign(outImg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
-  const outHide = document.createElement('canvas');
-  Object.assign(outHide.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
-  room.insertBefore(outImg, rain.cv); room.insertBefore(outHide, rain.cv);
-  // the drawn phone painted out while the 3D one is in her hand / lies elsewhere (one per drawing)
-  const phPatch = document.createElement('canvas'), phPatchOut = document.createElement('canvas');
-  for (const cv of [phPatch, phPatchOut]) Object.assign(cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
-  room.insertBefore(phPatch, patch); room.insertBefore(phPatchOut, rain.cv);
+  room.insertBefore(outImg, rain.cv);
   const outInfo = { ok: false, img: null, w: 0, h: 0 };
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: o.mode === 'vod' ? 'low-power' : 'default' });
@@ -580,50 +536,21 @@ export async function createStage(host, opts = {}) {
 
   // ---------- room background ----------
   let lighting = LIGHTS[o.lighting] ? o.lighting : 'night';
-  const bgCandidates = (name) => {
-    if (o.background && o.background !== 'auto') return [o.background];
-    return [`img/room/room_${name}.jpg`, `img/room/room_${name}.png`, 'img/room/room_night.jpg', 'img/room/_blockout.png'].map((p) => new URL(p, SITE).href);
-  };
+  const loadImg = (url) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
   async function loadBackground(name) {
-    if (o.background === 'none' || o.background === null) { bg.style.display = 'none'; hidePatch.style.display = 'none'; root.style.background = 'transparent'; return; }
-    for (const url of bgCandidates(name)) {
-      const ok = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-      if (ok) {
-        bg.src = url; bgInfo = { url, w: ok.naturalWidth, h: ok.naturalHeight, img: ok };
-        // the art sidecar carries the window panes, the drawn mug and the phone screen
-        if (/_blockout\.png$/.test(url)) {
-          // dev blockout (1536x864 render, no mug, no pencil): its own window panes
-          cfg.drawnMug = null; cfg.hide = []; cfg.phone.rect = null; // no drawn phone either: the 3D one always shows
-          cfg.window.rect = [0, 0, 432 / 1536, 351 / 864];
-          cfg.window.panes = [[[0, 0], [215 / 1536, 0], [215 / 1536, 351 / 864], [0, 351 / 864]], [[220 / 1536, 0], [432 / 1536, 0], [432 / 1536, 351 / 864], [220 / 1536, 351 / 864]]];
-          rain.win = cfg.window; if (o.config) merge(cfg, o.config);
-        } else if (!o.config?.noSidecar && /room_[a-z]+\.(jpg|png|webp)$/i.test(url)) {
-          for (const side of [new URL('img/room/room.json', SITE).href]) {
-            try { const j = await fetch(side).then((r) => (r.ok ? r.json() : null)); if (j && applyRoomSidecar(cfg, merge(j, {}))) { rain.win = cfg.window; break; } } catch (e) { /* no sidecar */ }
-          }
-          if (o.config) merge(cfg, o.config);
-        }
-        // the lamp-off picture of the same room, if the art has one
-        outInfo.ok = false; outImg.removeAttribute('src');
-        if ((!o.background || o.background === 'auto') && (name === 'night' || name === 'dusk')) { // daylight needs no lamp-off plate
-          const outUrl = new URL(`img/room/room_${name}_out.jpg`, SITE).href;
-          const oi = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = outUrl; });
-          if (oi) { outImg.src = outUrl; Object.assign(outInfo, { ok: true, img: oi, w: oi.naturalWidth, h: oi.naturalHeight }); }
-        }
-        // a clean plate (the same picture without the mug) makes the lifted-mug patch exact
-        bgInfo.plate = null;
-        const plateRel = cfg.drawnMug?.plates?.[name] ? 'img/room/' + cfg.drawnMug.plates[name] : cfg.drawnMug?.plate;
-        if (plateRel) {
-          const plateUrl = new URL(plateRel, SITE).href;
-          bgInfo.plate = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = plateUrl; });
-        }
-        plateOv.base = bgInfo; plateOv.outBase = { ok: outInfo.ok, img: outInfo.img, w: outInfo.w, h: outInfo.h, src: outInfo.ok ? outImg.src : null };
-        const ov = plateOv.byL[name]; // setPlate() for this lighting (another lighting's override stays with that lighting)
-        if (ov?.img) { bg.src = ov.url; bgInfo = { ...plateOv.base, url: ov.url, w: ov.img.naturalWidth, h: ov.img.naturalHeight, img: ov.img }; }
-        if (ov?.outImg) { outImg.src = ov.outUrl; Object.assign(outInfo, { ok: true, img: ov.outImg, w: ov.outImg.naturalWidth, h: ov.outImg.naturalHeight }); }
-        layout(); applyRoomLook(); return;
-      }
-    }
+    if (o.background === 'none' || o.background === null) { bg.style.display = 'none'; root.style.background = 'transparent'; return; }
+    const own = o.background && o.background !== 'auto', url = own ? o.background : new URL(`img/room/room_${name}.jpg`, SITE).href;
+    const outUrl = !own && name !== 'day' ? new URL(`img/room/room_${name}_out.jpg`, SITE).href : null; // daylight needs no lamp-off picture
+    const [im, oi] = await Promise.all([loadImg(url), outUrl && loadImg(outUrl)]);
+    if (!im) { console.error('[stage] room picture', url); return; }
+    bg.src = url; await bg.decode(); bgInfo = { url, w: im.naturalWidth, h: im.naturalHeight, img: im };
+    outInfo.ok = false; outImg.removeAttribute('src');
+    if (oi) { outImg.src = outUrl; Object.assign(outInfo, { ok: true, img: oi, w: oi.naturalWidth, h: oi.naturalHeight }); }
+    plateOv.base = bgInfo; plateOv.outBase = { ok: outInfo.ok, img: outInfo.img, w: outInfo.w, h: outInfo.h, src: outInfo.ok ? outImg.src : null };
+    const ov = plateOv.byL[name]; // setPlate() for this lighting (another lighting's override stays with that lighting)
+    if (ov?.img) { bg.src = ov.url; bgInfo = { ...plateOv.base, url: ov.url, w: ov.img.naturalWidth, h: ov.img.naturalHeight, img: ov.img }; }
+    if (ov?.outImg) { outImg.src = ov.outUrl; Object.assign(outInfo, { ok: true, img: ov.outImg, w: ov.outImg.naturalWidth, h: ov.outImg.naturalHeight }); }
+    layout(); applyRoomLook();
   }
   let bgInfo = null;
   const plateOv = { byL: {}, base: null, outBase: null, tok: 0 };
@@ -645,7 +572,6 @@ export async function createStage(host, opts = {}) {
     updateFaceKeep(); if (camState.shot === 'stream') camState.zoom = faceKeep.z;
     applyCamera();
     if (paused) { rain.draw(0); drawFx(0); }
-    if (bgInfo && r.width >= 4 && r.height >= 4) { drawPatch(); drawHide(); } // player hidden (ended, no mini-player): nothing to patch yet
   }
   let inviteZ = 0;
   function applyCamera() {
@@ -755,92 +681,6 @@ export async function createStage(host, opts = {}) {
     return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
   }
   const cssMatrix = (h) => `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].map((v) => +v.toFixed(9)).join(',')})`;
-  // paint out polygons of the drawing with a per-row blend of the pixels just outside them
-  function rowFill(c, poly, W, H, src0 = bgInfo) {
-    const img = src0.img, sx = src0.w / W, sy = src0.h / H;
-    const pts = poly.map(([u, v]) => [u * W, v * H]);
-    const y0 = Math.max(0, Math.floor(Math.min(...pts.map((q) => q[1])))), y1 = Math.min(H, Math.ceil(Math.max(...pts.map((q) => q[1]))));
-    const x0 = Math.max(0, Math.floor(Math.min(...pts.map((q) => q[0]))) - 6), x1 = Math.min(W, Math.ceil(Math.max(...pts.map((q) => q[0]))) + 6);
-    const bw = x1 - x0, bh = y1 - y0; if (bw < 2 || bh < 1) return;
-    const src = document.createElement('canvas'); src.width = bw; src.height = bh; const sc = src.getContext('2d');
-    sc.drawImage(img, x0 * sx, y0 * sy, bw * sx, bh * sy, 0, 0, bw, bh);
-    const d = sc.getImageData(0, 0, bw, bh).data, out = sc.createImageData(bw, bh);
-    const px = (x, y, k) => d[(Math.min(bh - 1, Math.max(0, y)) * bw + Math.min(bw - 1, Math.max(0, x))) * 4 + k];
-    for (let yy = 0; yy < bh; yy++) {
-      const y = y0 + yy + 0.5; const xs = [];
-      for (let i = 0; i < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length]; if ((ay <= y && by > y) || (by <= y && ay > y)) xs.push(ax + (y - ay) / (by - ay) * (bx - ax)); }
-      if (xs.length < 2) continue;
-      const l = Math.floor(Math.min(...xs)) - x0, r = Math.ceil(Math.max(...xs)) - x0;
-      const L = [0, 0, 0], R = [0, 0, 0];
-      for (let k = 0; k < 3; k++) { for (let dy = -1; dy <= 1; dy++) { L[k] += (px(l - 2, yy + dy, k) + px(l - 3, yy + dy, k)) / 6; R[k] += (px(r + 2, yy + dy, k) + px(r + 3, yy + dy, k)) / 6; } }
-      for (let x = Math.max(0, l - 1); x <= Math.min(bw - 1, r + 1); x++) {
-        const u = clamp((x - l) / Math.max(1, r - l), 0, 1), o4 = (yy * bw + x) * 4;
-        const edge = x < l || x > r ? 0.5 : 1;
-        for (let k = 0; k < 3; k++) out.data[o4 + k] = L[k] * (1 - u) + R[k] * u;
-        out.data[o4 + 3] = 255 * edge;
-      }
-    }
-    sc.putImageData(out, 0, 0); c.drawImage(src, x0, y0);
-  }
-  function drawHide() {
-    hidePatch.width = Math.round(frame.vw); hidePatch.height = Math.round(frame.vh);
-    const c = hidePatch.getContext('2d'); c.clearRect(0, 0, hidePatch.width, hidePatch.height);
-    if (!bgInfo || !Array.isArray(cfg.hide)) return;
-    for (const poly of cfg.hide) rowFill(c, poly, hidePatch.width, hidePatch.height);
-    outHide.width = hidePatch.width; outHide.height = hidePatch.height;
-    const c2 = outHide.getContext('2d'); c2.clearRect(0, 0, outHide.width, outHide.height);
-    if (outInfo.ok) for (const poly of cfg.hide) rowFill(c2, poly, outHide.width, outHide.height, outInfo);
-    drawPhonePatch();
-  }
-  function drawPhonePatch() {
-    const r = cfg.phone.rect; if (!r || !bgInfo) return;
-    for (const [cv, src] of [[phPatch, bgInfo], [phPatchOut, outInfo.ok ? outInfo : null]]) {
-      cv.width = Math.round(frame.vw); cv.height = Math.round(frame.vh); const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
-      if (!src) continue;
-      const px = Math.round(r[0] * cv.width), py = Math.round(r[1] * cv.height), pw = Math.round(r[2] * cv.width), ph = Math.min(cv.height - py, Math.ceil(r[3] * cv.height));
-      membrane(c, src, px, py, pw, ph, cv.width, cv.height, 91);
-    }
-  }
-  // cover the drawn mug while the 3D one is lifted
-  function drawPatch() {
-    const m = cfg.drawnMug; if (!m || !m.rect || !bgInfo) return;
-    patch.width = Math.round(frame.vw); patch.height = Math.round(frame.vh);
-    const c = patch.getContext('2d'); c.clearRect(0, 0, patch.width, patch.height);
-    const [x, y, w, h] = m.rect, sx = bgInfo.w, sy = bgInfo.h;
-    const px = Math.round(x * patch.width), py = Math.round(y * patch.height), pw = Math.round(w * patch.width), ph = Math.ceil(h * patch.height);
-    if (bgInfo.plate) { c.drawImage(bgInfo.plate, x * bgInfo.plate.naturalWidth, y * bgInfo.plate.naturalHeight, w * bgInfo.plate.naturalWidth, h * bgInfo.plate.naturalHeight, px, py, pw, ph); return; }
-    // no plate: a smooth membrane fill (Laplace) from the pixels around the mug, on a coarse grid, then upscaled.
-    // Blurry next to a real clean plate, but no ghost outline. Ask the art for room_<lighting>_plate.jpg.
-    membrane(c, bgInfo, px, py, pw, ph, patch.width, patch.height, 77);
-  }
-  // fill frame-pixel rect (px, py, pw, ph) of canvas c (W x H) from the picture src's pixels around it
-  function membrane(c, src0, px, py, pw, ph, W, H, seed) {
-    const sx = src0.w, sy = src0.h;
-    const f = 4, gw = Math.ceil(pw / f) + 2, gh = Math.ceil(ph / f) + 2;
-    const src = document.createElement('canvas'); src.width = gw; src.height = gh; const sc = src.getContext('2d');
-    sc.imageSmoothingQuality = 'high';
-    sc.drawImage(src0.img, (px - f) * sx / W, (py - f) * sy / H, gw * f * sx / W, gh * f * sy / H, 0, 0, gw, gh);
-    const img = sc.getImageData(0, 0, gw, gh), d = img.data;
-    const bottomOpen = py + ph >= H - 1; // the mug runs off the frame: no pixels below it
-    const fixed = (x, y) => x === 0 || x === gw - 1 || y === 0 || (y === gh - 1 && !bottomOpen);
-    const A = [0, 1, 2].map((k) => { const a = new Float32Array(gw * gh); for (let i = 0; i < gw * gh; i++) a[i] = d[i * 4 + k]; return a; });
-    for (const a of A) {
-      for (let y = 1; y < gh; y++) for (let x = 1; x < gw - 1; x++) if (!fixed(x, y)) { const u = x / (gw - 1); a[y * gw + x] = a[y * gw] * (1 - u) + a[y * gw + gw - 1] * u; }
-      for (let it = 0; it < 220; it++) for (let y = 1; y < gh; y++) for (let x = 1; x < gw - 1; x++) {
-        if (fixed(x, y)) continue; const i = y * gw + x;
-        a[i] = (a[i - 1] + a[i + 1] + a[i - gw] + (y < gh - 1 ? a[i + gw] : a[i - gw])) / 4;
-      }
-    }
-    for (let i = 0; i < gw * gh; i++) { d[i * 4] = A[0][i]; d[i * 4 + 1] = A[1][i]; d[i * 4 + 2] = A[2][i]; d[i * 4 + 3] = 255; }
-    sc.putImageData(img, 0, 0);
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    c.drawImage(src, 1, 1, gw - 2, gh - 2, px, py, pw, ph);
-    // fine grain so the fill is not glassy
-    const gimg = c.getImageData(px, py, pw, ph), gd = gimg.data, R = makeRng(seed);
-    for (let i = 0; i < gd.length; i += 4) { const n = (R() - 0.5) * 7; gd[i] += n; gd[i + 1] += n; gd[i + 2] += n; }
-    c.putImageData(gimg, px, py);
-  }
-
   // ---------- lighting ----------
   // light state = time-of-day table x lights() mode mix x coldLight()
   const lstate = { mode: 'normal', mix: { ...LMODES.normal }, cold: 0, anim: null };
@@ -899,7 +739,7 @@ export async function createStage(host, opts = {}) {
     room.style.filter = roomFilter();
     const ibK = clamp(ib.mix || 0, 0, 1);
     const k = outInfo.ok ? Math.max(lstate.mix.out, ibK) : 0;
-    outImg.style.opacity = String(k); outHide.style.opacity = String(k);
+    outImg.style.opacity = String(k);
     if (!outInfo.ok && lstate.mix.out > 0) room.style.filter = (room.style.filter + ` brightness(${(1 - 0.55 * lstate.mix.out).toFixed(2)})`).trim();
   }
 
@@ -1044,11 +884,7 @@ export async function createStage(host, opts = {}) {
     L.mon.intensity = (L.mon.userData.base ?? 1) * monK;
     fxState.phone = Math.max(0, fxState.phone - dt / 6);
     rig.phoneFlare = ease.out2(Math.min(1, fxState.phone * 3));
-    const joltRattle = deskJolt.t >= 0 && deskJolt.t < 0.42;
-    const phAway = rig.phoneState !== 'rest' || joltRattle, phDrawn = !!(cfg.phone.rect && bgInfo && bg.style.display !== 'none');
-    rig.phone.visible = (phAway || !phDrawn) && !(absent.on && rig.phoneState === 'held');
-    phPatch.style.opacity = phAway && phDrawn && camState.shot === 'stream' ? '1' : '0';
-    phPatchOut.style.opacity = phPatch.style.opacity === '1' ? outImg.style.opacity : '0';
+    rig.phone.visible = !(absent.on && rig.phoneState === 'held');
     if (rig.phoneGlow > 0.001) {
       // in her hand: the screen lights her face from below; each flick shifts the light a little (the feed moving)
       // decay 1 while held: a screen is a soft area light, not a bulb; 1/d^2 this close burnt a spot on her shirt
@@ -1063,7 +899,6 @@ export async function createStage(host, opts = {}) {
     L.rim.intensity = (L.rim.userData.base ?? 1) * (1 + fxState.flashLight * 2.5);
     if (!rainHeld) rain.draw(dt);
     drawFx(dt);
-    // lights out: the lamp-off drawing has no mug in it, so the 3D mug stands in
     const ibDark = !!(ib.on && ib.mix > 0.12);
     if (ibDark) {
       penHolder.setHidden(true);
@@ -1071,17 +906,11 @@ export async function createStage(host, opts = {}) {
       if (rig.mug) rig.mug.visible = false;
       if (rig.phone) rig.phone.visible = false;
       if (rig.page) rig.page.visible = false;
-      patch.style.opacity = '0';
-      phPatch.style.opacity = '0';
-      phPatchOut.style.opacity = '0';
       updateIbUnderLightTarget();
     } else {
       if (penHolder.hidden) penHolder.setHidden(false);
       if (rig.pen && loop.visible) rig.pen.visible = true;
-      const drawn = !!(cfg.drawnMug && cfg.drawnMug.rect && bgInfo && bg.style.display !== 'none') && !(outInfo.ok && lstate.mix.out >= 0.5);
-      const mugDown = (rig.mugOnDesk && !joltRattle) || absent.on || bo.on;
-      rig.mug.visible = !drawn || !mugDown;
-      patch.style.opacity = drawn && !mugDown && camState.shot === 'stream' ? '1' : '0';
+      rig.mug.visible = true;
     }
   }
   // Her MToon materials are ShaderMaterials: three.js points their light uniforms at the light arrays of whichever
@@ -1134,7 +963,7 @@ export async function createStage(host, opts = {}) {
     const H = frame.vh * frame.dpr;
     if (camState.shot === 'stream') {
       // monitor spill along the top edge we can see (matching LMODES.monitor cold blue rim in image_94ab85.jpg)
-      const P = LIGHTS[lighting], G = cfg.monitor.glow, gr = (cfg.monitor.glowR || 0.09) * H * (frame.vh ? (camState.zoom || 1) : 1);
+      const P = LIGHTS[lighting], G = cfg.monitor.glow, GL = cfg.monitor.glass, gr = (cfg.monitor.glowR || 0.09) * H * (frame.vh ? (camState.zoom || 1) : 1);
       fxState.flick = (fxState.flick ?? 0.5) + ((fxState.flickT = (fxState.flickT ?? 0) - dt) < 0 ? ((fxState.flickT = 0.4 + rng() * 2.2), (rng() - 0.5) * 0.35) : 0);
       fxState.flick = clamp(fxState.flick + (0.5 - fxState.flick) * dt * 0.8, 0.2, 0.8);
       const ibMonMult = (ib.on && ib.mix > 0.12) ? (ib.pageBlackout ? 0.38 : 1.18) : lstate.mix.monFx;
@@ -1143,8 +972,8 @@ export async function createStage(host, opts = {}) {
       if (a > 0.004 && Array.isArray(G) && Array.isArray(G[0])) {
         const blob = (u, v, r, al) => { const [mx, my] = toHost(u, v), rr = r * H; const g = c.createRadialGradient(mx, my, 0, mx, my, rr); g.addColorStop(0, `rgba(118,142,255,${al})`); g.addColorStop(0.55, `rgba(110,134,240,${al * 0.35})`); g.addColorStop(1, 'rgba(110,134,240,0)'); c.fillStyle = g; c.fillRect(mx - rr, my - rr, rr * 2, rr * 2); };
         for (let i = 0; i <= 5; i++) { const u = i / 5; blob(G[0][0] + (G[1][0] - G[0][0]) * u, G[0][1] + (G[1][1] - G[0][1]) * u - 0.01, gr / H, a * 0.5); }
-        for (let i = 0; i <= 4; i++) blob(0.774, 0.37 + i * 0.05, 0.045, a * 0.28); // round the left edge, towards her
-        blob(0.74, 0.74, 0.11, a * 0.3); // the side desk under the screen
+        for (let i = 0; i <= 4; i++) blob(...[0, 1].map((k) => GL[0][k] + (GL[3][k] - GL[0][k]) * i / 4), 0.045, a * 0.28); // round the left edge, towards her
+        blob(GL[3][0] - 0.03, GL[3][1] + 0.16, 0.11, a * 0.3); // the desk under the screen
       }
       if (ib.on && ib.mix > 0.12) return;
       // phone screen (face up on the desk) lighting up
@@ -1156,16 +985,12 @@ export async function createStage(host, opts = {}) {
         c.fillStyle = g4; c.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
       }
       if (fxState.phone > 0 && rig.phoneState === 'rest') {
-        const [x, y, w, h] = cfg.phone.screen, k = ease.out2(Math.min(1, fxState.phone * 3)) * (fxState.phone < 0.15 ? fxState.phone / 0.15 : 1);
-        const [x0, y0] = toHost(x, y), [x1, y1] = toHost(x + w, y + h), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + (y1 - y0) * 0.25;
-        c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip();
-        c.translate(cx, cy); c.rotate(cfg.phone.tilt || 0);
-        const sw = (x1 - x0) * 0.78, sh = (y1 - y0) * 1.7;
-        const g2 = c.createLinearGradient(0, -sh / 2, 0, sh / 2); g2.addColorStop(0, `rgba(196,214,255,${0.75 * k})`); g2.addColorStop(1, `rgba(150,176,235,${0.55 * k})`);
-        c.fillStyle = g2; c.fillRect(-sw / 2, -sh / 2, sw, sh);
-        c.fillStyle = `rgba(255,255,255,${0.35 * k})`; c.fillRect(-sw * 0.36, -sh * 0.38, sw * 0.5, sh * 0.035); c.fillRect(-sw * 0.36, -sh * 0.3, sw * 0.32, sh * 0.03);
-        c.restore();
-        const pr = (x1 - x0) * 1.2; const g3 = c.createRadialGradient(cx, cy, 0, cx, cy, pr); g3.addColorStop(0, `rgba(170,200,255,${0.22 * k})`); g3.addColorStop(1, 'rgba(170,200,255,0)');
+        const k = ease.out2(Math.min(1, fxState.phone * 3)) * (fxState.phone < 0.15 ? fxState.phone / 0.15 : 1), [pw, ph, pd] = cfg.phone.size;
+        const Q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => projHost(rig.phone.localToWorld(new V3(sx * pw * 0.46, sy * ph * 0.47, pd / 2))));
+        c.beginPath(); Q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
+        c.fillStyle = `rgba(178,200,246,${0.62 * k})`; c.fill();
+        const cx = (Q[0][0] + Q[2][0]) / 2, cy = (Q[0][1] + Q[2][1]) / 2, pr = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) * 1.5;
+        const g3 = c.createRadialGradient(cx, cy, 0, cx, cy, pr); g3.addColorStop(0, `rgba(170,200,255,${0.22 * k})`); g3.addColorStop(1, 'rgba(170,200,255,0)');
         c.fillStyle = g3; c.fillRect(cx - pr, cy - pr, pr * 2, pr * 2);
       }
       c.globalCompositeOperation = 'source-over';
@@ -2553,22 +2378,23 @@ export async function createStage(host, opts = {}) {
   function resetStreamCam() { camState.pos.set(...cfg.camera.pos); camState.look.set(...cfg.camera.look); camState.fov = cfg.camera.fov; camState.panX = 0; camState.roomT = null; camState.blur = 0; camState.dim = 1; camState.plane = 'wall'; camState.zoom = faceKeep.on ? faceKeep.z : 1; }
 
   // ---------- the monitor screen she reads ----------
-  // It is turned to her; the audience sees it from the side. In the stream shot the drawing has the monitor and monFace is
-  // its glass (four corners measured on the drawing, in frame coordinates). The 3D one below is only for the dolly.
-  const MON = { c: new V3(0.6, 1.29, -0.12), w: 0.5, h: 0.29, yaw: -0.7, scale: 0.85, glass: [[0.78525, 0.35143], [0.99704, 0.39143], [0.99203, 0.69227], [0.77779, 0.59979]] };
-  const monitor3d = new THREE.Group(); monitor3d.visible = false; scene.add(monitor3d);
-  const monDefault = document.createElement('canvas'); monDefault.width = 512; monDefault.height = 296;
+  // It is turned to her; the audience sees it from the side. The room picture has the monitor (room.js secondary_monitor)
+  // with dark glass; monFace is her live screen at the same place in 3D. The one with a bezel below is only for the dolly.
+  const MON = { c: new V3(0.555, 1.2315, 0.06), w: 0.381, h: 0.22, yaw: -1.28, pitch: -0.055 };
+  const monitor3d = new THREE.Group(); monitor3d.visible = false;
+  const monDefault = document.createElement('canvas'); monDefault.width = 768; monDefault.height = 444; // the paper she is on (sidescreen.js draws the live one in the room; replays and stills show this)
   {
     const c = monDefault.getContext('2d');
-    c.fillStyle = '#121822'; c.fillRect(0, 0, 512, 296);
-    c.fillStyle = '#1b2433'; c.fillRect(352, 0, 160, 296);
-    for (let i = 0; i < 12; i++) { c.fillStyle = `rgba(190,205,230,${0.18 + (i % 3) * 0.05})`; c.fillRect(364, 20 + i * 22, 40 + ((i * 37) % 90), 7); }
-    c.fillStyle = 'rgba(190,205,230,0.12)'; c.fillRect(364, 268, 136, 16);
+    c.fillStyle = '#1b1f27'; c.fillRect(0, 0, 768, 444); c.fillStyle = '#262b35'; c.fillRect(0, 0, 768, 40);
+    c.fillStyle = '#9aa6b8'; c.font = '18px sans-serif'; c.fillText('数学二 · 第 3 套模拟卷', 22, 27);
+    c.fillStyle = '#232833'; c.fillRect(48, 56, 672, 340); c.fillStyle = '#d4dae4'; c.font = '23px sans-serif';
+    ['17.（本题满分 10 分）', '    计算 ∫₀^π eˣ sin x dx。', '', '18.（本题满分 12 分）', '    设 f(x) = x ln x，求 f(x) 的单调区间与极值。', '', '19.（本题满分 12 分）', '    求 lim (sin x − x) / x³（x → 0）。'].forEach((l, i) => c.fillText(l, 74, 98 + i * 40));
+    c.fillStyle = '#6c7586'; c.font = '16px sans-serif'; c.fillText('4 / 6', 650, 426);
   }
   const monTex = { tex: null, canvas: null, live: false, w: 0, h: 0, dirty: true, last: 0, fps: 30 };
   const monScreenMat = new THREE.MeshBasicMaterial({ toneMapped: false });
   let monScr = null;
-  const monFace = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 24, 16), monScreenMat);
+  const monFace = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), monScreenMat);
   // (re)bind a canvas: a new texture whenever the canvas or its size changes (WebGL2 storage is immutable)
   function monBind(cv) {
     if (monTex.canvas === cv && monTex.w === cv.width && monTex.h === cv.height) return;
@@ -2587,25 +2413,12 @@ export async function createStage(host, opts = {}) {
   }
   function monContentSize() { return monScr ? [MON.w * monScr.scale.x, MON.h * monScr.scale.y] : [MON.w, MON.h]; }
   {
-    const toHer = new V3(0.05, 1.42, 0.2).sub(MON.c);
-    monitor3d.position.copy(MON.c); monitor3d.rotation.set(-Math.atan2(toHer.y, Math.hypot(toHer.x, toHer.z)), MON.yaw, 0, 'YXZ'); monitor3d.scale.setScalar(MON.scale);
+    for (const m of [monitor3d, monFace]) { m.rotation.set(MON.pitch, MON.yaw, 0, 'YXZ'); m.position.set(0, 0, 0.0085).applyQuaternion(m.quaternion).add(MON.c); scene.add(m); }
     const bez = new THREE.Mesh(new THREE.BoxGeometry(MON.w + 0.026, MON.h + 0.026, 0.028), new THREE.MeshLambertMaterial({ color: 0x0b0c0f }));
     bez.position.z = -0.0145; monitor3d.add(bez);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), new THREE.MeshBasicMaterial({ color: 0x050608, toneMapped: false })); glass.position.z = 0.0001; monitor3d.add(glass);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), monScreenMat); scr.position.z = 0.0003; monitor3d.add(scr); monScr = scr;
     monBind(monDefault);
-    const [a, b, c, e] = MON.glass, dx1 = b[0] - c[0], dy1 = b[1] - c[1], dx2 = e[0] - c[0], dy2 = e[1] - c[1];
-    const sx = a[0] - b[0] + c[0] - e[0], sy = a[1] - b[1] + c[1] - e[1], den = dx1 * dy2 - dx2 * dy1;
-    const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
-    const lens = new THREE.PerspectiveCamera(cfg.camera.fov, 16 / 9, 0.03, 30); lens.position.set(...cfg.camera.pos); lens.lookAt(...cfg.camera.look); lens.updateMatrixWorld();
-    const at = monFace.geometry.attributes, p = new V3();
-    for (let i = 0; i < at.position.count; i++) {
-      const u = at.uv.getX(i), v = 1 - at.uv.getY(i), w = g * u + h * v + 1;
-      const x = ((b[0] - a[0] + g * b[0]) * u + (e[0] - a[0] + h * e[0]) * v + a[0]) / w, y = ((b[1] - a[1] + g * b[1]) * u + (e[1] - a[1] + h * e[1]) * v + a[1]) / w;
-      p.set(x * 2 - 1, 1 - y * 2, 0.5).unproject(lens).sub(lens.position); p.multiplyScalar((-0.12 - lens.position.z) / p.z).add(lens.position);
-      at.position.setXYZ(i, p.x, p.y, p.z);
-    }
-    monFace.frustumCulled = false; scene.add(monFace);
     const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.03), new THREE.MeshLambertMaterial({ color: 0x0b0c0f })); stand.position.set(0, -MON.h / 2 - 0.1, -0.03); monitor3d.add(stand);
   }
 
@@ -2651,8 +2464,8 @@ export async function createStage(host, opts = {}) {
   const mixN = (a, b, k) => a + (b - a) * k;
 
   // ---------- figures: everyone still "watching" now has her shape ----------
-  // slots: [x, z] on the floor (her feet are at y 0), tuned against room_night.jpg so each one stands in a dark
-  // part of the room. Drawn furniture in front of them is reproduced as depth-only cut-outs.
+  // slots: [x, z] on the floor (her feet are at y 0), so each one stands in a dark
+  // part of the room. Furniture in front of them is reproduced as depth-only cut-outs (room.json occluders).
   const FIG_SLOTS = {
     corner1: [-1.2, -1.3], corner_in: [-1.0, -1.32], window_l: [-1.0, -1.05], window_r: [-0.66, -1.18], curtain: [-0.42, -1.05],
     behind: [-0.24, -0.6], behind_r: [0.24, -0.66], chair_l: [-0.4, -0.86], chair_r: [0.4, -0.95],
@@ -2663,14 +2476,6 @@ export async function createStage(host, opts = {}) {
     few: ['corner1', 'behind', 'window_r'],
     crowd: ['corner1', 'window_l', 'window_r', 'curtain', 'chair_l', 'behind', 'behind_r', 'chair_r', 'lamp', 'shelf', 'monitor', 'near', 'back'],
   };
-  const DRAWN_OCC = [
-    // [x0, y0, x1, y1] in room px (1920x1080), corner radius
-    { r: [667, 293, 1237, 873], round: 58 }, // chair back
-    { r: [1204, 262, 1362, 420] }, { r: [1296, 400, 1336, 760] }, { r: [1250, 728, 1430, 792] }, // lamp shade, pole, base
-    { r: [1484, 366, 1920, 650] }, { r: [1630, 630, 1780, 780] }, // monitor panel, stand
-    { r: [1237, 745, 1920, 1080] }, // side desk return
-    { r: [36, 712, 444, 1080], poly: [[36, 1080], [36, 890], [55, 830], [120, 718], [415, 716], [440, 770], [444, 1080]] }, // book stack (traced: a black figure behind it shows the cut-out's edge)
-  ];
   function unprojectZ(u, v, z) {
     const p = new V3(u * 2 - 1, 1 - v * 2, 0.5).unproject(streamCam), o = streamCam.position, d = p.sub(o).normalize();
     return o.clone().add(d.multiplyScalar((z - o.z) / d.z));
@@ -2678,15 +2483,8 @@ export async function createStage(host, opts = {}) {
   function buildOccluders() {
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ colorWrite: false });
     const Z = -0.4;
-    for (const { r: [x0, y0, x1, y1], round, poly } of DRAWN_OCC) {
-      const pts = [];
-      const add = (x, y) => pts.push(unprojectZ(x / 1920, y / 1080, Z));
-      if (poly) poly.forEach(([x, y]) => add(x, y));
-      else if (round) {
-        add(x0, y1); add(x1, y1);
-        for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; add(x1 - round + Math.sin(a) * round, y0 + round - Math.cos(a) * round); }
-        for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; add(x0 + round - Math.cos(a) * round, y0 + round - Math.sin(a) * round); }
-      } else { add(x0, y1); add(x1, y1); add(x1, y0); add(x0, y0); }
+    for (const poly of cfg.occluders) {
+      const pts = poly.map(([u, v]) => unprojectZ(u, v, Z));
       const ctr = pts.reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / pts.length);
       const pos = [ctr.x, ctr.y, ctr.z, ...pts.flatMap((p) => [p.x, p.y, p.z])], idx = [];
       for (let i = 0; i < pts.length; i++) idx.push(0, 1 + i, 1 + ((i + 1) % pts.length));
@@ -5239,11 +5037,8 @@ vec3 wwBangs(vec3 p) {
   // draw the whole stream picture (room drawing + rain + 3D + fx) into a 2D canvas
   function drawRoomLayers(c) {
     c.drawImage(bg, 0, 0, frame.vw, frame.vh);
-    c.drawImage(hidePatch, 0, 0, frame.vw, frame.vh);
-    if (patch.style.opacity === '1') c.drawImage(patch, 0, 0, frame.vw, frame.vh);
-    if (phPatch.style.opacity === '1') c.drawImage(phPatch, 0, 0, frame.vw, frame.vh);
     const ko = +outImg.style.opacity || 0;
-    if (ko > 0.001 && outInfo.ok) { c.globalAlpha = ko; c.drawImage(outImg, 0, 0, frame.vw, frame.vh); c.drawImage(outHide, 0, 0, frame.vw, frame.vh); if (phPatch.style.opacity === '1') c.drawImage(phPatchOut, 0, 0, frame.vw, frame.vh); c.globalAlpha = 1; }
+    if (ko > 0.001 && outInfo.ok) { c.globalAlpha = ko; c.drawImage(outImg, 0, 0, frame.vw, frame.vh); c.globalAlpha = 1; }
     const rr = cfg.window.rect; c.drawImage(rain.cv, rr[0] * frame.vw, rr[1] * frame.vh, rr[2] * frame.vw, rr[3] * frame.vh);
   }
   function composeInto(c, W, Hh, sopt = {}) {
@@ -5581,7 +5376,7 @@ vec3 wwBangs(vec3 p) {
         bg.after(ghost); ghost.style.transition = `opacity ${popt.fade ?? 2500}ms linear`;
         requestAnimationFrame(() => { ghost.style.opacity = '0'; setTimeout(() => ghost.remove(), (popt.fade ?? 2500) + 100); });
       }
-      drawPatch(); drawHide(); render();
+      render();
       return true;
     },
     get plate() { return plateOv.byL[lighting]?.url || null; },
@@ -6137,11 +5932,11 @@ vec3 wwBangs(vec3 p) {
       }
       const W0 = sopt.width || Math.round(frame.hw * frame.dpr), H0 = sopt.height || Math.round(frame.hh * frame.dpr);
       const unStare = sopt.pose === 'stare' && rig.vrm.scene.visible ? poseStare(sopt, W0, H0) : null;
-      const keep = { vis: rig.vrm.scene.visible, pen: rig.pen.position.clone(), penQ: rig.pen.quaternion.clone(), mug: rig.mug.visible, mugP: rig.mug.position.clone(), mugQ: rig.mug.quaternion.clone(), patch: patch.style.opacity };
+      const keep = { vis: rig.vrm.scene.visible, pen: rig.pen.position.clone(), penQ: rig.pen.quaternion.clone(), mug: rig.mug.visible, mugP: rig.mug.position.clone(), mugQ: rig.mug.quaternion.clone() };
       if (sopt.hideHer) { rig.vrm.scene.visible = false; rig.pen.position.copy(rig.penRest.pos); rig.pen.quaternion.copy(rig.penRest.q); rig.mug.position.copy(rig.mugRest.pos); rig.mug.quaternion.copy(rig.mugRest.q); }
-      if (sopt.cup === false) { rig.mug.visible = false; if (bgInfo?.plate) patch.style.opacity = '1'; }
+      if (sopt.cup === false) rig.mug.visible = false;
       render();
-      const restore = () => { if (unStare) { unStare(); if (!sopt.hideHer && sopt.cup !== false) { render(); return; } } if (!sopt.hideHer && sopt.cup !== false) return; rig.vrm.scene.visible = keep.vis; rig.pen.position.copy(keep.pen); rig.pen.quaternion.copy(keep.penQ); rig.mug.visible = keep.mug; rig.mug.position.copy(keep.mugP); rig.mug.quaternion.copy(keep.mugQ); patch.style.opacity = keep.patch; render(); };
+      const restore = () => { if (unStare) { unStare(); if (!sopt.hideHer && sopt.cup !== false) { render(); return; } } if (!sopt.hideHer && sopt.cup !== false) return; rig.vrm.scene.visible = keep.vis; rig.pen.position.copy(keep.pen); rig.pen.quaternion.copy(keep.penQ); rig.mug.visible = keep.mug; rig.mug.position.copy(keep.mugP); rig.mug.quaternion.copy(keep.mugQ); render(); };
       const W = sopt.width || Math.round(frame.hw * frame.dpr), Hh = sopt.height || Math.round(frame.hh * frame.dpr);
       const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c = cv.getContext('2d');
       composeInto(c, W, Hh, sopt); unStare?.paint?.(c); restore();

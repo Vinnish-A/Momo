@@ -295,7 +295,7 @@ async function build(W, S) {
   const ceramicM = W.mat({ color: 0xd8d2c6, roughness: 0.28, metalness: 0.04 });
 
   // ---- 窗：精细双扇木塑窗框、金属锁扣、积水内窗台、外面的雨夜与立体波浪褶皱布帘
-  const outT = await W.tex('img/room/room_night.jpg', { crop: [24, 20, 530, 430], max: 640 });
+  const outT = await W.tex('img/room/room_night.jpg', { crop: [20, 0, 525, 500], max: 640 });
   S.glassU = { tOut: { value: outT }, uTime: { value: 0 }, uFlash: { value: 0 }, uFig: { value: 0 } };
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(WIN.a1 - WIN.a0, WIN.y1 - WIN.y0), new THREE.ShaderMaterial({ uniforms: S.glassU, vertexShader: GLASS_VS, fragmentShader: GLASS_FS, fog: false }));
   glass.position.set((WIN.a0 + WIN.a1) / 2, (WIN.y0 + WIN.y1) / 2, ROOM.z0 - 0.09); W.scene.add(glass);

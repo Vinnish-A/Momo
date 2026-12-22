@@ -2501,7 +2501,7 @@
     const day = WW.clock.dayNumber();
     const lib = await fetch('./data/lib.json').then((r) => (r.ok ? r.text() : '')).catch(() => '');
     const door = light === 'night' && lib.includes('room_night_door') ? './img/room/room_night_door.jpg' : '';
-    const plate = `./img/room/room_${light}_plate.jpg`;
+    const plate = `./img/room/room_${light}.jpg`;
     const acts = [{ do: 'cover', dt: 0, v: 1, img: plate }];
     for (const [k, c] of [[0.14, 4], [0.38, 3], [0.63, 2], [0.86, 1]]) acts.push({ do: 'count', dt: Math.round(dur * k), n: c });
     if (door) acts.push({ do: 'cover', dt: dur - 5, v: 1, img: door });
