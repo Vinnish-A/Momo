@@ -5803,7 +5803,7 @@ vec3 wwBangs(vec3 p) {
     // penHand('L'|'R'): which hand she writes with, at once (the pen jumps to that hand, the pose snaps)
     penHand(side = 'R') {
       const L = side === 'L'; if ((rig.penSide || 'R') === (L ? 'L' : 'R')) return rig.penSide || 'R';
-      rig.penSide = L ? 'L' : 'R'; perf.penHand = rig.penSide; rig.s.R.glide = null; rig.s.L.glide = null; rig.penTipTarget = null; rig.penFlex = 0;
+      rig.penSide = L ? 'L' : 'R'; perf.penHand = rig.penSide;
       if (!perf.special && !rig.frozen) { snapPose(30); rig.syncPen(); render(); }
       return rig.penSide;
     },
