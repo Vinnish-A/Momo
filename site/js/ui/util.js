@@ -115,10 +115,11 @@
   };
   _.hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
   _.timeLabel = function (t) {
-    if (t == null) return _.hm(new Date());
+    const at = (d) => (WW.clock ? WW.clock.streamTime(d) : d);
+    if (t == null) return _.hm(at(new Date()));
     if (typeof t === 'string') return t;
     const d = t instanceof Date ? t : new Date(t);
-    return isNaN(d) ? '' : _.hm(d);
+    return isNaN(d) ? '' : _.hm(at(d));
   };
   _.midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   _.dateOf = function (o) {

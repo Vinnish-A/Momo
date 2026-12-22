@@ -22,7 +22,7 @@ async function session(initial) {
     store: {get: noop, set: noop}, runState: {get: () => ({})},
     ui: {launcher: {activeSlot: () => 1, slots: () => []}, vods: {unlock: noop}},
     director: {st: {qbox: {}}, save: noop, presentStage: noop, present: noop},
-    climax: {present: c => {ctx = c;}}, bus: {emit: noop},
+    climax: {present: c => {ctx = c;}}, bus: {emit: noop, on: () => noop},
   };
   vm.runInNewContext(source, {
     window: {WW, addEventListener: noop}, document: {addEventListener: noop},

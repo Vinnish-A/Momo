@@ -32,11 +32,17 @@
     return (await post('mogents/' + endpoint, body, timeoutMs)).json();
   }
 
+  // 被问到「第几天是哪天」时，后端用页面上同一个函数算出的日期作答
+  const DATED = [1, 412, 655, 868, 1000, 1029, 1030];
+  function dayDates() {
+    return Object.fromEntries(DATED.map((n) => [n, WW.clock.fmtDate(WW.clock.dayDate(n))]));
+  }
+
   async function turn(kind, key, data = {}, timeoutMs = 7500) {
     const sid = await session().catch(() => null);
     if (!sid) return null;
     const clock = { hour: new Date().getHours(), light: WW.lightNow() };
-    const body = { ...data, sid, kind, key, clock, message_id: root.crypto?.randomUUID?.() };
+    const body = { ...data, sid, kind, key, clock, dates: dayDates(), message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
@@ -571,6 +577,7 @@
       ...payload,
       sid,
       act: payload.act ?? st.stage ?? 1,
+      dates: dayDates(),
       player_name: payload.player_name ?? st.name ?? '',
       day0_seen: payload.day0_seen ?? Boolean(unlocked.includes('d0001') || st.sawDay0),
       visited_underworld: payload.visited_underworld ?? Boolean(st.visitedUnderworld || st.saw1fNotice || rs.saw1fInnerNotice),
@@ -583,11 +590,16 @@
     body.message_id = root.crypto?.randomUUID?.();
     let res;
     try {
-      res = await postMogents('v6-step', body, opts.timeoutMs ?? 14000);
+      // 事实核对可能需要先判定、再生成和独立复核。计时剧情仍由服务端推进。
+      const checked = body.channel === 'qbox' || body.channel?.startsWith('dm:');
+      res = await postMogents('v6-step', body, opts.timeoutMs ?? (checked ? 26000 : 14000));
     } catch (error) {
       console.warn('消息未送达', error.name);
       WW.ui?.chat?.system?.('消息没发出去，请再试一次');
       throw error;
+    }
+    if (res.failure && body.channel.startsWith('dm:')) {
+      WW.ui?.chat?.system?.('私聊回复没能加载，请稍后再试。');
     }
     if (opts.deferStory) return res;
     if(res.stage?.active?.[0]==='action' && res.stage.ticket!==WW.story?.current?.ticket && body.channel.startsWith('dm:'))res.reply=[];
@@ -618,9 +630,7 @@
       catch (e) { sid = previous; throw e; }
     },
     async reopenQbox(result,game_id) {
-      const res=await postMogents('qbox/reopen',{sid:await session(),result,game_id});
-      WW.story?.update(res);
-      return res;
+      return postMogents('qbox/reopen', { sid: await session(), result, game_id });
     },
     turn,
     session,

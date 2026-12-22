@@ -104,6 +104,7 @@
     WW.clock.nextStream();
     ui.info.setTitle(null);
     const at21 = new Date(); at21.setHours(21, 0, 0, 0);
+    WW.clock.shiftTo(at21.getTime());
     live.setBadge({ day: WW.clock.dayNumber(), start: Date.now(), clockAt: at21.getTime() });
   };
   _.on('story:node', ({ node }) => {

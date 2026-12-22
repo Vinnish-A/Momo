@@ -5,48 +5,54 @@
   const state = () => director.st.qbox;
   const history = () => state().history;
 
+  // 锁和余额彼此独立：逐位套问可能还有余额就被锁，第一幕零余额也能问。
+  function sync({ qbox_closed, qbox_quota }) {
+    const box = state();
+    if (box.closed === qbox_closed && box.quota === qbox_quota) return;
+    box.closed = qbox_closed;
+    box.quota = qbox_quota;
+    ui.setLocked(box.closed, { quota: box.quota });
+  }
+
   async function ask({ text }) {
     const box = state();
+    const stage = director.st.stage;
     if (box.closed || ui.isLocked() || ui.pending()) return;
     ui.setPending(true);
     try {
       let outcome;
       try {
-        outcome = await WW.api.v6Step({ channel: 'qbox', text }, { autoApply: false });
+        outcome = await WW.api.v6Step({ channel: 'qbox', text }, { deferStory: true });
       } catch (error) {
-        if (state() === box && !director.st.ended) {
+        if (state() === box && !director.st.ended && director.st.stage === stage) {
           ui.restoreDraft(text);
           ui.hint('没连上，等一下再发吧。');
         }
         return;
       }
-      if (state() !== box || director.st.ended) return;
+      if (state() !== box || director.st.ended || director.st.stage !== stage) return;
+      WW.story.update(outcome);
       if (outcome.safety) { WW.bus.emit('safety'); return; }
       if (!outcome.ok) { ui.hint('没有收到回复'); return; }
       if (outcome.mutations?.qbox_solution_clean === 'TAINTED_ASKED') {
         WW.runState.taint({ qboxSolutionNotAsked: false });
         director.st.askedQboxSolution = true;
       }
-      if (outcome.qbox_closed && !outcome.reply.length) {
-        box.closed = true;
-        box.quota = 0;
-        ui.setLocked(true, { autoRelock: director.st.stage === 4 });
-        director.save();
+      sync(outcome);
+      director.save();
+      if (outcome.failure) {
+        ui.restoreDraft(text);
+        ui.hint('没有收到回复，稍后再试。');
+        return;
+      }
+      if (box.closed && !outcome.reply.length) {
         invite();
         return;
       }
-      ui.consume(outcome.qbox_quota);
-      director.save();
       WW.api.applyOutcome(outcome, text);
       const answer = outcome.reply.join(' ');
       if (!answer) return;
       box.history.push({ q: text, a: answer, at: Date.now() });
-      // 这一问用掉了最后的额度：答案照常给，箱子随后上锁，等玩家再来碰它时才陪她玩一局
-      if (outcome.qbox_closed) {
-        box.closed = true;
-        box.quota = 0;
-        ui.setLocked(true, { autoRelock: director.st.stage === 4 });
-      }
       director.save();
       ui.refreshHistory();
       ui.setUnread(true);
@@ -63,12 +69,15 @@
     const stage = director.st.stage;
     const current = () => state() === box && !director.st.ended && stage === director.st.stage;
     if (!box.completed) {
-      const pool = ['diff', 'muto', 'hanky', 'bixian'].filter(k => k !== 'bixian' || WW.games?.available(k));
-      const kind = pool[(pool.indexOf(box.lastGame) + 1) % pool.length];
+      // 在当前可玩的游戏里选最久没玩的一种。白天跳过请笔仙，晚上再加入。
+      const pool = ['diff', 'muto', 'hanky', 'bixian'].filter(k => k !== 'bixian' || WW.games.available(k));
+      const recent = box.recentGames || [];
+      const kind = pool.sort((a, b) => recent.indexOf(a) - recent.indexOf(b))[0];
       const r = await director.playGame(kind, box.closed ? 'password' : 'darkroom', !!box.attempts);
       if (!current() || r.reason === 'busy' || r.detail?.error) return null;
-      box.lastGame = kind;
-      if (r.result === 'quit' && r.reason !== 'timeout') {
+      box.recentGames = recent.filter(k => k !== kind).concat(kind);
+      // 挂机不玩（ignored）和超时都算输；自己点退出不算一局
+      if (r.result === 'quit' && r.reason !== 'timeout' && r.reason !== 'ignored') {
         director.save();
         return null;
       }
@@ -89,25 +98,9 @@
     if (!current() || !response?.ok) return null;
     const result = box.result;
     box.completed = false;
-    // 输了不给额度，箱子还锁着，再碰提问箱直接再玩一局
-    if (result === 'lose') {
-      box.retry = true;
-      director.save();
-      return result;
-    }
-    // 额度为零时保留最后一条回答，提问箱仍上锁。
-    const gated = stage === 4;
-    const quota = gated ? response.qbox_quota : 0;
-    if (gated && (!Number.isInteger(quota) || quota < 0)) {
-      console.error('[qbox] invalid qbox_quota');
-      return null;
-    }
-    box.attempts = 0;
-    box.retry = false;
-    box.closed = gated && quota === 0;
-    box.quota = quota;
-    director.save();
-    ui.setLocked(box.closed, { autoRelock: gated, quota });
+    WW.story.update(response);
+    sync(response.stage);
+    if (result === 'win') box.attempts = 0;
     return result;
   }
 
@@ -171,10 +164,10 @@
       WW.bus.emit('story:peak', { on: false, key: 'qbox_invite' });
     };
     try {
-      // 输了以后再来：她已经叫过了，直接再玩一局；回执没送到的那一局只补回执
+      // 上一局没赢（输了、挂机、中途退出）：不升级、不说话，直接再开一局；回执没送到的那一局只补回执
       if (box.retry || box.completed) {
         leave();
-        await finish(await challenge());
+        if (current()) await finish();
         return;
       }
       const tier = Math.min(5, Math.max((box.inviteTier || 0) + 1, WW.story.current?.qbox_reveal || 1));
@@ -216,7 +209,7 @@
         await sleep(2600);
       }
       unhush();
-      if (current() && WW.action.current()?.id === 'qbox_invite_t' + tier) await finish(await challenge());
+      if (current() && WW.action.current()?.id === 'qbox_invite_t' + tier) await finish();
     } finally {
       unhush();
       control.release = true;
@@ -224,13 +217,17 @@
       S.gaze(null);
       inviting = false;
     }
-  }
-  // 小游戏结束：赢了 GM05，额度回来；输了 GM06，要再玩一局
-  async function finish(result) {
-    if (result === 'win') await WW.climax.say('GM05');
-    else if (result === 'lose') await WW.climax.say('GM06');
+
+    async function finish() {
+      const result = await challenge();
+      if (!current()) return;
+      box.retry = result !== 'win';
+      director.save();
+      if (result === 'win') await WW.climax.say('GM05');
+      else if (result === 'lose') await WW.climax.say('GM06');
+    }
   }
 
   WW.bus.on('qbox:submit', ask);
-  WW.qbox = { history, invite };
+  WW.qbox = { history, invite, sync };
 })(window);

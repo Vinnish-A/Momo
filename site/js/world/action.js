@@ -29,6 +29,7 @@
 
   const windows = new Map();     // id -> { id, allow, used, mode, openedAt, waiters: Set }
   let current = null;            // 正在执行的动作
+  let tapRec = null;             // 第三幕敲桌（不占 current，点播动作要能叫开它）
   let settleWaiters = [];
   let twistedMode = false;
   const PAID_SOURCES = new Set(['story', 'perk', 'command']);
@@ -104,7 +105,7 @@
       interrupted: false,
     });
     const tapping = rec.id === 'act3_tapping';
-    if (!tapping) current = rec;
+    if (!tapping) current = rec; else tapRec = rec;
     rec.interrupt = () => {
       rec.interrupted = true;
       if (rec.plan) stage()?.cancelPlan?.();
@@ -137,7 +138,7 @@
       if (rec.interrupted && res) res = {...res,done:false,interrupted:true};
       const end = Object.assign(publicView(rec), { ms: now() - rec.startedAt, done: !!(res && res.done), interrupted: rec.interrupted || !!(res && res.done === false && !res.slot) });
       log.push(end); if (log.length > 30) log.shift();
-      if (!tapping) current = null;
+      if (!tapping) current = null; else if (tapRec === rec) tapRec = null;
       const ws = tapping ? [] : settleWaiters;
       if (!tapping) settleWaiters = [];
       emit('action:end', end);
@@ -282,6 +283,8 @@
     waitStart,
     window: (id) => (id ? windows.get(id) || null : openWindow()),
     current: () => (current ? publicView(current) : null),
+    // 第三幕敲桌：剧情动作，聊天里的小反应不能打断它（点播动作照样能把她叫开）
+    tapping: () => !!tapRec,
     busy: () => !!current,
     interrupt: () => { if (current) current.interrupt(); },
     setTwisted: (on) => { twistedMode = !!on; },

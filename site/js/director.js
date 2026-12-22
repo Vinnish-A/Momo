@@ -990,6 +990,8 @@
     const C = chat(), was = C.chatterOn;
     C.chatterOn = false;
     bus().emit('story:beat', {key:'chicken'});
+    // 鸡叫视频从拿起手机到收尾的静默都算演出：这期间收到的回复等它彻底演完再打出来
+    bus().emit('story:scripted', {key:'chicken', on:true});
     try {
       await chickenRun();
       // 这段静默属于演出。等它结束，才交给剧本发小满的收尾台词。
@@ -997,6 +999,7 @@
       await sleep(21000);
     } finally {
       C.chatterOn = was;
+      bus().emit('story:scripted', {key:'chicken', on:false});
     }
   }
   async function chickenRun() {

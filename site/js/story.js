@@ -68,7 +68,12 @@
     });
   }
   WW.bus.on('vod:open',()=>recordActivity('replay_open'));
+  WW.bus.on('vod:seek',()=>recordActivity('replay_control'));
+  for (const key of ['vod:play','vod:pause']) {
+    WW.bus.on(key,({manual})=>{if(manual)recordActivity('replay_control');});
+  }
   WW.bus.on('games:start',({opts})=>{if(opts.darkroom)recordActivity('game_start');});
+  WW.bus.on('games:end',({darkroom})=>{if(darkroom)recordActivity('game_end');});
   const delivered = new Set();
   function sync(s) {
     clearTimeout(nextCheck);
@@ -103,9 +108,7 @@
     if (s.saved !== undefined) st.cheeseAlive = s.saved;
     WW.ui.vods.unlock(s.unlocked);
     if (s.qbox_closed!==st.qbox.closed || s.qbox_quota!==st.qbox.quota) {
-      st.qbox.quota=s.qbox_quota;
-      st.qbox.closed=s.qbox_closed;
-      WW.ui.qbox.setLocked(s.qbox_closed,{autoRelock:s.act==='IV'||s.qbox_quota>0,quota:s.qbox_quota});
+      WW.qbox.sync(s);
     }
     WW.director.save();
     WW.bus.emit('story:sync', s);

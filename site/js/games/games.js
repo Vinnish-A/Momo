@@ -1143,7 +1143,7 @@ html.wwg-fs-stage #player{box-shadow:none}
       const lab = res.result === 'win' ? '你赢了' : res.result === 'lose' ? '你输了' : res.reason === 'ignored' ? '没有玩完' : g.quitting === 'stop' ? '超时结束' : /^(button|esc|chat)$/.test(res.reason) ? '已退出' : '已结束';
       try { ui().chat?.system?.(`互动结束：${g._title}（${lab}）`); } catch (e) { /* ignore */ }
     }
-    emit('games:end', { kind, result: res.result, reason: res.reason, detail: res.detail });
+    emit('games:end', { kind, darkroom: !!opts.darkroom, result: res.result, reason: res.reason, detail: res.detail });
     return res;
   };
   G.stop = function () { if (G._cur) G._cur.quit('stop'); else if (G.running) G._stopPending = true; };

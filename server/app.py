@@ -58,6 +58,11 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.include_router(router.create_router(record=sessionlog.srv, memes=memelearn, on_name=board.note_verdict))
 
 
+@app.api_route('/data/vods.json', methods=['GET', 'HEAD'])
+def replay_data():
+    return FileResponse(ROOT / 'Monet/assets/vods.json', media_type='application/json')
+
+
 @app.api_route('/data/profanity.json', methods=['GET', 'HEAD'])
 def profanity_data():
     return FileResponse(ROOT / 'Mogents/mogents/data/profanity.json', media_type='application/json')

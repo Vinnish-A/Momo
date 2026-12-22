@@ -157,8 +157,8 @@
 | 27 提醒离开座位的玩家 | `别关 手机带着` | 两个命令靠空格并排，前一句没说关什么，后一句又突然换成手机。 | [`site/data/beats.json:732`](../site/data/beats.json#L732) |
 | 芝士焗饭讲室友 | `手机一直开着这个 室友以为我追星w` | 主语从手机变为室友，中间没有停顿。 | [`site/data/beats.json:728`](../site/data/beats.json#L728) |
 | 小游戏开始前 | `心诚则灵笔别松手` | 熟语后直接拼出“笔别松手”，字面上成了笔在松手。两截并排像临时编出的口诀。 | [`site/data/beats.json:525`](../site/data/beats.json#L525) |
-| 回放简介，vods[11].desc | `今天写数学。第三套。` | 第二个句号围住的是补充说明套数的三个字，原本一个意思被硬拆成两句。 | [`site/data/vods.json:2566`](../site/data/vods.json#L2566) |
-| 第1030天回放简介 | `中间打了好大一个雷笔都掉了（小声）` | 打雷和掉笔之间没有停顿，“雷笔”容易连读。末尾还附了表演提示。 | [`site/data/vods.json:13`](../site/data/vods.json#L13) |
+| 回放简介，vods[11].desc | `今天写数学。第三套。` | 第二个句号围住的是补充说明套数的三个字，原本一个意思被硬拆成两句。 | [`Monet/assets/vods.json:2566`](../Monet/assets/vods.json#L2566) |
+| 第1030天回放简介 | `中间打了好大一个雷笔都掉了（小声）` | 打雷和掉笔之间没有停顿，“雷笔”容易连读。末尾还附了表演提示。 | [`Monet/assets/vods.json:13`](../Monet/assets/vods.json#L13) |
 
 ## 和角色台词相邻的页面文字
 

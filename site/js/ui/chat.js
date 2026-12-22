@@ -800,7 +800,7 @@
     if (!cleanTxt) return;
     const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(cleanTxt);
 
-    const sendOpts = Object.assign({ autoApply: true, timeoutMs: 15000 }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
+    const sendOpts = Object.assign({ autoApply: true }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
     const res = await WW.api.sendDm(to, cleanTxt, sendOpts);
     if (!res.ok || th.status !== 'online' || taken(to)) return;
     const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];

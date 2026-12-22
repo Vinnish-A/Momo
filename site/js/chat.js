@@ -183,16 +183,17 @@
     const len = [...text].length;
     const ms = opts.typingMs || Math.max(900, (len / rand(4, 6)) * 1000 + rand(300, 900));
     const stage = WW.stage;
-    const body = !opts.noBody;                // noBody：字自己出来，她的手不在键盘上（异样用）
+    // noBody：字自己出来，她的手不在键盘上（异样用）。第三幕敲桌时手还在敲，打字不把它叫停
+    const body = !opts.noBody && !WW.action?.tapping?.();
     if (opts.glance !== false && !gazeHeld()) stage?.gaze?.('monitor');
     await sleep(rand(250, 600));
     if (body) { stage?.typing?.(true); if (!stage) WW.audio?.typing?.(true); }
     if (opts.hesitate) {
       ui()?.chat?.typing(true); await sleep(rand(700, 1400)); ui()?.chat?.typing(false);
-      stage?.typing?.(false); if (!stage) WW.audio?.typing?.(false);
+      if (body) { stage?.typing?.(false); if (!stage) WW.audio?.typing?.(false); }
       await sleep(rand(900, 2200));
       if (ep !== C.epoch) return;
-      stage?.typing?.(true); if (!stage) WW.audio?.typing?.(true);
+      if (body) { stage?.typing?.(true); if (!stage) WW.audio?.typing?.(true); }
     }
     ui()?.chat?.typing(true);
     await sleep(ms);
@@ -355,6 +356,7 @@
     const act = (k, n) => { const a = SCN.acts.get(k) || { n: 0, at: 0 }; a.n = n || a.n + 1; a.at = now(); SCN.acts.set(k, a); };
     b.on('story:beat', (p) => { if (p?.on && p.key) add(p.key === '芝士焗饭:last' ? '芝士焗饭:leave' : p.key); if (p?.key && p.key in SCRIPT_TAIL) SCR.set(p.key, p.on ? Infinity : now() + SCRIPT_TAIL[p.key]); });
     b.on('story:cheeseHelp', () => add('芝士焗饭:last'));
+    b.on('story:scripted', (p) => { if (p?.key) SCR.set(p.key, p.on ? Infinity : now() + 1500); });
     b.on('story:peak', (p) => { if (p?.on) { SCN.peakAt = now(); if (p.key) add(p.key); } SCR.set('peak:' + (p?.key || ''), p?.on ? Infinity : now() + 6000); });
     b.on('story:stare', () => add('stare'));
     b.on('voice:named', () => add('named'));
@@ -533,7 +535,7 @@
     // 剧本演出（鸡叫视频这类）中途收到的回复：后端已经当她说过了，等这段演完再打出来，不丢。同桌高潮另走自己的频道
     if (sk && sk !== 'climax') {
       for (const e of es) e.wait = 'script ' + sk + ' (reply after it)';
-      for (let k = 0; k < 225 && scriptOn() && ep === C.epoch; k++) await vsleep(400);
+      for (let k = 0; k < 400 && scriptOn() && ep === C.epoch; k++) await vsleep(400);
       for (const e of es) e.wait = '';
       if (ep !== C.epoch || C.muted) return;
       sk = scriptOn();
@@ -725,6 +727,7 @@
   function bodyFree() {
     const S = WW.stage, d = WW.director;
     if (!S || C.muted || WW.climax?.running || d?.herStaring || d?.peakOn || d?.gameOn || WW.games?.running || gazeHeld()) return false;
+    if (WW.action?.tapping?.()) return false;   // 敲桌是剧情动作，聊天里的小反应不打断它
     if ((S.breakoutMode && S.breakoutMode !== 'none') || S.herHidden || S.phone?.holding) return false;
     return true;
   }
@@ -770,7 +773,7 @@
     if (!S || !d || stg < 3 || stg >= 5 || C.muted) return false;
     if (now() - C.uncannyAt < UNC_GAP) return false;
     if (d.rungOn?.() || d.calm || d.hold || d.gameOn || d.peakOn || WW.games?.running || WW.climax?.running || d.herStaring || d.modalOpen || d.mini || document.hidden) return false;
-    if ((S.breakoutMode && S.breakoutMode !== 'none') || S.herHidden || S.phone?.holding) return false;
+    if ((S.breakoutMode && S.breakoutMode !== 'none') || S.herHidden || S.phone?.holding || WW.action?.tapping?.()) return false;
     return true;
   }
   function uncannyKind(b) {

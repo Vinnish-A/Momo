@@ -3310,20 +3310,12 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.18);
     }
 
-    // --- B. WITHIN 10m OF TRUE DOOR (OR REVERSED ONTO TRAP/DECOY DOORS WHEN `reverseSenseActive` IS ACTIVE!) ---
-    let trueDoorGlowAmt = 0.0;
-    const revSense = Boolean(playerState.reverseSenseActive);
-    if (revSense) {
-      // Reverse-insight pollution: steady warm pen glow is diverted onto trap/decoy doors while True Door stays cold!
-      if (closestDecoyDist < 8.5 && !rt.fourFoldCutTriggered) {
-        const dProx = clamp01(1.0 - closestDecoyDist / 8.5);
-        trueDoorGlowAmt = clamp01(0.32 + dProx * 0.68);
-      }
+    // 这里只控制灯管和划纸声。笔与门缝共用 pen-glow.js 的距离、朝向和门类判定。
+    if (playerState.reverseSenseActive) {
       audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.2);
       if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
     } else if (onTrueFloor && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
       const prox10 = clamp01(1.0 - distToTrueDoor / 10.0);
-      trueDoorGlowAmt = clamp01(0.28 + prox10 * 0.72);
 
       if (pZone === 'corridor') {
         const panTD = ctx.computeStereoPanTo(trueRoom.x, trueRoom.z);
@@ -3346,7 +3338,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.2);
       if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
     }
-    playerState._trueDoorSteadyGlow = trueDoorGlowAmt;
 
     // --- C. 1.0s HEAVY VISCOUS RESISTANCE TRUE DOOR PUSH + PERIPHERAL LEFT-SHOULDER WRAITH ---
     const aimedAtTrueDoor = Boolean(

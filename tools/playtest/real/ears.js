@@ -6,7 +6,7 @@
     [/rain_behind|rain_window/, '隔着一道门似的雨声'],
     [/rain|storm/, '雨声'], [/thunder/, '雷声'], [/drip/, '滴水声'],
     [/pen_scribble|scribbl/, '笔尖飞快划过纸面'], [/pen_roll/, '笔在桌面滚动'],
-    [/pen_|writ|pencil/, '笔尖摩擦声'], [/paper|page_/, '纸张响动'],
+    [/(?:^|[^a-z])pen_|writ|pencil/, '笔尖摩擦声'], [/paper|page_/, '纸张响动'],
     [/door_pound_muffled/, '隔着门的闷响'], [/pound|door_knock|knock/, '敲门声'],
     [/tap|finger_desk/, '轻敲桌面'], [/deadbolt|unlock|key_|lock_/, '金属锁响'],
     [/mailbox/, '金属盒响动'], [/door_slam|slam_/, '砰的一声关门'],
@@ -64,7 +64,8 @@
       if (n instanceof AudioDestinationNode) return pan;
       for (const to of edges.get(n)||[]) {
         queue.push([to,n.pan?.value ?? n.positionX?.value ?? pan,
-          gain*Math.abs(n.gain?.value ?? 1)]);
+          // BiquadFilterNode 的 gain 是分贝，低通滤波器的 0 dB 不代表静音。
+          gain*(n instanceof GainNode ? Math.abs(n.gain.value) : 1)]);
       }
     }
   }

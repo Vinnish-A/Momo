@@ -81,6 +81,8 @@ def build(model):
                 stats.get()["retry"] += 1
         if model:
             return await original(system, data, *args, speech=speech, **kw)
+        if system == dialogue.REVIEW:
+            return {"issue": ""}
         if not speech:
             if isinstance(data,dict) and "候选台词" in data:return {"ok":True}
             if isinstance(data, dict):

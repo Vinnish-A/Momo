@@ -394,7 +394,7 @@
     import * as corridorMotions from '/motions/motions/corridor.js';
     import { ceremonySound, danceReprise } from '../js/room-reprises.js';
     import { thirdFloor } from '../js/third-floor.js';
-    import { penLight } from '../js/pen-glow.js';
+    import { penLight, doorCue } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
     import { driveWraith } from '/motions/motions/corridor.js';
     import * as THREE from 'three';
@@ -5119,6 +5119,7 @@
     document.getElementById('btn-audio-toggle').addEventListener('click', toggleAudio);
 
     const isDevInspectorAllowed = new URLSearchParams(window.location.search).has('dev');
+    const previewShortcut = isDevInspectorAllowed && new URLSearchParams(location.search).get('shortcut') === '1';
     if (!isDevInspectorAllowed) {
       const inspBtn = document.getElementById('btn-inspector-toggle');
       if (inspBtn) inspBtn.style.display = 'none';
@@ -5610,17 +5611,9 @@
         persistAct5SessionTaint(runConfig, state);
       }
 
-      // PR #20 Plan A 2F+ Dynamic Reverse-Insight Pollution (`reverseSenseActive`):
-      if (
-        !state.reverseSenseActive &&
-        state.floor >= 2 &&
-        state.qboxSolutionNotAsked === true &&
-        runConfig.initialExited.length === 0 &&
-        state.door1fFirstTry === true
-      ) {
-        state.reverseSenseActive = true;
-        persistAct5SessionTaint(runConfig, state);
-      }
+      // 反向感官由 Monet 的捷径分支决定，与输密码的次数和退网人数无关。
+      state.reverseSenseActive = state.floor >= 2 &&
+        (runConfig.sid ? view?.reverse_sense === true : previewShortcut);
 
       // Corridor trap-door psychological interference (`door_pound_muffled`)
       if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor') {
@@ -5894,26 +5887,17 @@
 
       if (it.type === 'room_door') {
         const r = it.room;
-        if (r.isTrueTarget && !r.unlocked && (!state.listeningHeld || backstageSystem.rt.trueDoorPushProgress > 0.001)) {
+        if (r.isTrueTarget && !r.unlocked && backstageSystem.rt.trueDoorPushProgress > 0.001) {
           const pushPct = Math.round(backstageSystem.rt.trueDoorPushProgress * 100);
-          hintEl.textContent = pushPct > 0
-            ? `${r.code} · 硬挤推门中 (${pushPct}%)`
-            : `${r.code} · 按住 [E] / 左键 1秒强推沉重铁门  [F] 贴门听`;
+          hintEl.textContent = `${r.code} · 硬挤推门中 (${pushPct}%)`;
         } else if (state.listeningHeld) {
           state.listenProgress = Math.min(1.0, state.listenProgress + dt * 1.15);
           hintEl.textContent = r.code;
           if (state.listenProgress >= 0.85 && state.listenRevealedFor !== r.code) {
             state.listenRevealedFor = r.code;
-            if (state.reverseSenseActive) {
-              // 2F+ Reverse-Insight Pollution: trap/decoy doors play clear Day-1 rain + Math-17 writing, while True Door sounds cold/silent!
-              if (r.isTrueTarget) audio.playDoorListenCue('cold_silent');
-              else if (r.isDecoyAjar || r.isTrapRoom || r.isAdjacentTrueDecoy) audio.playDoorListenCue('true_target');
-              else audio.playDoorListenCue('empty');
-            } else {
-              if (r.isTrueTarget) audio.playDoorListenCue('true_target');
-              else if (r.isDecoyAjar || r.isTrapRoom) { audio.playDoorListenCue('trap'); r.peepEyeMat.opacity = 0.88; }
-              else audio.playDoorListenCue('empty');
-            }
+            const cue = doorCue(state, r);
+            audio.playDoorListenCue(cue);
+            if (cue === 'trap') r.peepEyeMat.opacity = 0.88;
           }
         } else {
           state.listenRevealedFor = null;
@@ -5922,9 +5906,9 @@
           } else if (r.isEasterEggReserved) {
             hintEl.textContent = '0314 · [E] 推掩房门';
           } else if (r.isAdjacentTrueDecoy) {
-            hintEl.textContent = r.code.slice(0, 3) + '█ · 门牌末位被水渍广告遮挡 · [E] 推门';
+            hintEl.textContent = r.code.slice(0, 3) + '█ · 按住 [E] 推门  [F] 贴门听';
           } else {
-            hintEl.textContent = r.code + ' · [E] 推门  [F] 贴门听';
+            hintEl.textContent = r.code + ' · 按住 [E] 推门  [F] 贴门听';
           }
         }
       } else {

@@ -29,6 +29,7 @@ def run_live_server():
             '门禁密码第一位是几': 'pin_digit', '阿柚，第二位是几': 'pin_digit',
             '你住的门牌第一位是几': 'room_digit', '第二位是几': 'room_digit',
             '楼下怎么出去': 'dm_655',
+            '小林哪天走的': 'ask_868', '阿柚哪天走的': 'ask_655', '橘子汽水哪天走的': 'ask_412',
         }))
         with patch.dict(os.environ, MOMO_TEST_CHOICES=str(choices)):
             with service(SimpleNamespace(port=None, model=False)) as base:
@@ -42,7 +43,10 @@ def main() -> None:
     def dialogue(route: Route) -> None:
         request = route.request
         path = urlsplit(request.url).path
-        if path == '/api/session':
+        if path == '/api/board/progress':
+            # This offline dialogue fixture has no nickname review model.
+            route.fulfill(json={'ok': False, 'why': 'rate'})
+        elif path == '/api/session':
             calls.append((path, request.post_data_json))
             route.continue_()
         elif path == '/api/mogents/turn':
@@ -66,7 +70,7 @@ def main() -> None:
                 route.continue_()
             else:
                 answer = '私聊回复' if data['channel'].startswith('dm:') else '已经凉了，喝不下了'
-                route.fulfill(json={'ok': True, 'reply': [answer]})
+                route.fulfill(json={'ok': True, 'reply': [answer], 'qbox_closed': False, 'qbox_quota': 0})
         elif path == '/api/mogents/qbox/reopen':
             calls.append((path, request.post_data_json))
             route.continue_()
@@ -198,7 +202,31 @@ def main() -> None:
         page.wait_for_function("!WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
         assert page.evaluate("says") == ['GM01', 'GM05', 'GM02']
         assert sum(path.endswith('/reopen') for path, _ in calls)==1
+        # Abandoning or timing out does not advance the invitation. Each retry rotates the game.
+        for n, result in [(3, "quit"), (4, "win")]:
+            page.evaluate("WW.ui.qbox.open()")
+            page.wait_for_function(f"gamesStarted.length==={n}")
+            assert page.evaluate("WW.director.st.qbox.inviteTier") == 2
+            assert page.evaluate("gamesStarted.at(-1)[0] !== gamesStarted.at(-2)[0]")
+            page.evaluate("result=>gameResult({result,reason:'ignored'})", result)
+            page.wait_for_function(f"says.length==={n+1}")
+        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06', 'GM05']
+        assert page.evaluate("!WW.ui.qbox.isLocked() && WW.director.st.qbox.quota===4")
+        page.evaluate("WW.bus.emit('story:stage',{stage:3}); WW.ui.qbox.open()")
+        assert page.locator('.qb-quota-chip').inner_text() == '还能问 4 次'
         page.evaluate("WW.ui.qbox.close(); WW.director.playGame=savedGame")
+        # Use a real archive checkpoint. Exhausting the budget leaves the answer visible.
+        stage = page.request.post(base + f"/api/mogents/story/{sid}/jump",
+                                  data={"node": "archive"}, timeout=90000).json()
+        assert stage["qbox_quota"] == 3
+        page.evaluate("s=>{WW.qbox.sync(s); WW.ui.qbox.open()}", stage)
+        for index, q in enumerate(("小林哪天走的", "阿柚哪天走的", "橘子汽水哪天走的")):
+            outcome = submit(q)
+            assert outcome["qbox_quota"] == 2 - index and outcome["reply"]
+            assert page.evaluate("WW.ui.qbox.isLocked()") == (index == 2)
+        assert page.evaluate("WW.ui.qbox.isOpen() && gamesStarted.length===4")
+        assert page.locator('.qa .a span').first.inner_text() == outcome["reply"][0]
+        page.evaluate("WW.ui.qbox.close()")
         # A public warning is erased, while 27's punctuation and live conversation remain.
         page.evaluate("""() => {
             WW.director.st.stage = 3;
@@ -295,6 +323,16 @@ def main() -> None:
             page.wait_for_function('window.settled')
             assert len(calls) == before + 1, order
             assert calls[-1][1]['paid'] and calls[-1][1]['window_tag'] == 'tapping_crisis'
+        assert page.evaluate("""() => {
+            const old = Date.now() - 60000;
+            const prior = WW.ui._.timeLabel(old);
+            WW.ui.live.nextStream();
+            const shifted = WW.ui._.timeLabel(Date.now());
+            const unchanged = WW.ui._.timeLabel(old) === prior;
+            WW.bus.emit('story:stage', {stage: 1});
+            const now = new Date();
+            return shifted === '21:00' && unchanged && +WW.clock.streamTime(now) === +now;
+        }""")
         assert not errors, errors
         browser.close()
     print('PASS shared session, reviewed chat, anonymous questions, door and room locks, forwarding, DM deletion and paid rescue')

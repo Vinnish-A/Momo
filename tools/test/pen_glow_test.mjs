@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { penSignal } from '../../site/js/pen-glow.js';
+import { penSignal, doorCue, seamStrength } from '../../site/js/pen-glow.js';
 
 const real = { x: -8, z: -1.55, floor: 4 };
 const across = { x: -8, z: 1.55, floor: 4, isAdjacentTrueDecoy: true };
@@ -34,5 +34,25 @@ for (let x = outside; x >= real.x; x -= .05) {
   const warm = signal(x);
   assert.ok(warm >= previous, '直行接近真门时，邻门不应打断微光');
   previous = warm;
+}
+for (const reverseSenseActive of [false, true]) {
+  const nearDoor = {...state, px:real.x, yaw:0, reverseSenseActive};
+  const turned = {...nearDoor, lookBackBlend:1};
+  assert.equal(seamStrength(nearDoor, real), reverseSenseActive ? 0 : 1);
+  assert.equal(seamStrength(nearDoor, across), 0);
+  assert.equal(seamStrength(turned, real), 0);
+  assert.equal(seamStrength(turned, across), reverseSenseActive ? 1 : 0);
+  assert.equal(doorCue(nearDoor, real), reverseSenseActive ? 'cold_silent' : 'true_target');
+  assert.equal(doorCue(nearDoor, across), reverseSenseActive ? 'true_target' : 'trap');
+  const lit = reverseSenseActive ? turned : nearDoor;
+  const door = reverseSenseActive ? across : real;
+  assert.equal(seamStrength({...lit, floor:3}, door), 0);
+  assert.equal(seamStrength({...lit, zone:'stair'}, door), 0);
+  assert.equal(seamStrength({...lit, px:real.x+3}, door), 0);
+  assert.equal(doorCue(lit, {...fake, floor:2}), 'trap');
+  assert.equal(doorCue(lit, {...fake, isEasterEggReserved:true}), 'empty');
+  door.unlocked = true;
+  assert.equal(seamStrength(lit, door), 0);
+  door.unlocked = false;
 }
 console.log('pen glow OK');

@@ -138,7 +138,7 @@
   // 宽限期只保留原有的暗角和噪点。用服务端剩余时间定位，刷新不会重开一轮。
   let deadline=0, level=-1, rise;
   decay.fourth=seconds=>{
-    deadline=now()+seconds*1000;
+    deadline=seconds===null ? Infinity : now()+seconds*1000;
     clearTimeout(rise);
     function step(){
       const left=(deadline-now())/1000;
@@ -152,7 +152,7 @@
         else if(S.lurking)poke();
         schedule();
       }
-      if(n<thresholds.length)rise=setTimeout(step,Math.ceil((left-thresholds[n])*1000)+10);
+      if(seconds!==null && n<thresholds.length)rise=setTimeout(step,Math.ceil((left-thresholds[n])*1000)+10);
     }
     step();
   };

@@ -162,6 +162,7 @@ python3 tools/test/story_restart_test.py
 python3 tools/test/board_review_test.py
 node tools/content/memes_validate.js
 python3 tools/test/story_questions_test.py
+python3 tools/test/grounded_dialogue_test.py
 python3 tools/test/mogents_integration_test.py
 python3 tools/test/chat_client_test.py
 python3 tools/test/frontend_acceptance_test.py
@@ -170,6 +171,8 @@ python3 tools/test/frontend_acceptance_test.py
 ```
 
 设置 `MOMO_LIVE_TEST=1` 以后再运行 `tools/test/mogents_integration_test.py`，测试会向配置好的模型发送合成的测试输入，检查昵称、公屏、提问箱、付费动作、梗识别、节点执行和日志隐私。
+
+正式验收也要在主仓运行 `MOMO_LIVE_TEST=1 python3 tools/test/grounded_dialogue_test.py`。脚本使用临时状态，串行测试八种合成输入各三次。每轮先从第四幕的证明路线创建独立房间。各次失败分别计入结果，不拿重试覆盖失败。回放页面的 `/data/vods.json` 由主服务从 `Monet/assets/vods.json` 提供。改动后重启测试进程以刷新共享的回放索引。
 
 ## 修订记录
 

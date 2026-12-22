@@ -1,6 +1,7 @@
 """Only interact through player controls."""
 
 import math
+import time
 
 
 def drag(p, x, y, u, v, seconds=0.35):
@@ -8,10 +9,19 @@ def drag(p, x, y, u, v, seconds=0.35):
     mouse.move(x, y)
     mouse.down()
     try:
+        if (x, y) == (u, v):
+            # 原地按住时不要连续发送鼠标移动，低帧率下每次移动都可能多等一帧。
+            p.wait_for_timeout(seconds * 1000)
+            return
+        start = time.monotonic()
         steps = max(3, int(seconds * 15))
-        for k in range(1, steps + 1):
+        k = 0
+        while k < steps:
+            k = min(steps, max(k + 1, int((time.monotonic() - start) * 15)))
             mouse.move(x + (u - x) * k / steps, y + (v - y) * k / steps)
-            p.wait_for_timeout(seconds * 1000 / steps)
+            remaining = start + seconds * k / steps - time.monotonic()
+            if remaining > 0:
+                p.wait_for_timeout(remaining * 1000)
     finally:
         mouse.up()
 
@@ -127,6 +137,13 @@ def act(p, line):
             p.get_by_text(arg, exact=True).first.click()
     elif cmd == "点击":
         p.mouse.click(*map(float, parts))
+    elif cmd == "按下":
+        p.mouse.move(*map(float, parts))
+        p.mouse.down()
+    elif cmd == "移动":
+        p.mouse.move(*map(float, parts))
+    elif cmd == "松开":
+        p.mouse.up()
     elif cmd == "拖动":
         drag(p, *map(float, parts))
     elif cmd == "拖笔":

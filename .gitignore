@@ -30,3 +30,6 @@ node_modules/
 Thumbs.db
 
 /mds/
+
+# 试玩的原始产物（截图、日志、会话记录），只留 reports/ 里的报告
+tools/playtest/runs/

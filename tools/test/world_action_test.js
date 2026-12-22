@@ -98,6 +98,19 @@ async function main() {
     console.log('  [PASS] phase waits on execution state, not a timer');
   }
 
+  {
+    const { WW } = makeWorld({ clips: { act3_tapping: { ms: 60 }, sip: { ms: 10 } } });
+    await WW.action.ready;
+    const tapping = WW.action.perform({ id: 'act3_tapping' });
+    assert.ok(WW.action.tapping());
+    assert.ok(!WW.action.busy());
+    assert.ok((await WW.action.perform({ id: 'sip' })).done);
+    assert.ok(WW.action.tapping());
+    await tapping;
+    assert.ok(!WW.action.tapping());
+    console.log('  [PASS] tapping state follows the clip independently of paid actions');
+  }
+
   // 3. 窗口额度只有一次；做着的时候再点 = busy；窗口外不归行动层
   {
     const { WW, played } = makeWorld({ clips: { sip: { ms: 120 }, wave_small: { ms: 50 } } });

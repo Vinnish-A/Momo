@@ -228,7 +228,7 @@
     st.last = now;
     if (st.playing && !st.buffering) {
       st.t = Math.min(st.dur, st.t + dt * st.rate);
-      if (st.t >= st.dur) { setPlaying(false, true); st.atEnd = true; }
+      if (st.t >= st.dur) { setPlaying(false, "ended"); st.atEnd = true; }
       renderTime();
     }
     const sec = Math.floor(now / 1000);
@@ -252,7 +252,7 @@
     st.playBtn.querySelector('use').setAttribute('href', _.asset('img/ui/icons.svg') + '#i-' + (on ? 'pause' : 'play'));
     st.playBtn.setAttribute('aria-label', on ? t('ctl.pause') : t('ctl.play'));
     st.bigPlay.hidden = !!on;
-    if (user !== false) emit(on ? 'vod:play' : 'vod:pause', { id: st.id, t: st.t, rate: st.rate });
+    if (user !== false) emit(on ? 'vod:play' : 'vod:pause', { id: st.id, t: st.t, rate: st.rate, manual: user === true });
   }
   function setRate(r) {
     const st = V; if (!st) return;
@@ -291,7 +291,7 @@
     st.t = Math.max(0, Math.min(st.dur, tt));
     renderTime();
     if (user) emit('vod:seek', { id: st.id, t: st.t, rate: st.rate });
-    if (user && st.atEnd && st.t < st.dur - 0.2) setPlaying(true, true);
+    if (user && st.atEnd && st.t < st.dur - 0.2) setPlaying(true, "seek");
   };
   vp.setPreview = function (url) {
     const st = V; if (!st || st.pvLock) return;
@@ -576,12 +576,6 @@
     return Q.unread;
   };
   qb.unread = () => !!Q.unread;
-  qb.consume = function (remaining) {
-    if (!Q.autoRelock) return;
-    // 同一次回复也可能先经过剧情同步，直接使用服务端余额，不能在本地再扣一次。
-    WW.director.st.qbox.quota = remaining;
-    qb.setLocked(remaining === 0, { autoRelock: true, quota: remaining });
-  };
   qb.refreshHistory = renderHistory;
   qb.pending = () => Q.pending;
   qb.setPending = (pending) => {
@@ -590,8 +584,7 @@
   };
   qb.setLocked = function (on, opts = {}) {
     Q.locked = !!on;
-    Q.autoRelock = !!opts.autoRelock;
-    Q.unlockQuota = Q.autoRelock && !Q.locked ? opts.quota : 0;
+    Q.unlockQuota = Q.locked ? 0 : opts.quota ?? 0;
     ensureOrb();
     syncQboxVisualState();
     emit('qbox:lockState', { locked: Q.locked });
@@ -676,8 +669,8 @@
   _.on('qbox:reject', (p) => { qb.triggerRejection((p && p.sec) || 12, p && p.reason); });
   _.on('story:stage', ({ stage }) => {
     const box = WW.director.st.qbox;
-    const quota = stage === 4 ? box.quota || 0 : 0;
-    qb.setLocked(box.closed || (stage === 4 && !quota), { autoRelock: stage === 4, quota });
+    const quota = box.quota || 0;
+    qb.setLocked(box.closed || (stage === 4 && !quota), { quota });
   });
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => { ensureOrb(); ensureNavDot(); }, { once: true });
