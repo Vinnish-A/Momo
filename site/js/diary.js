@@ -16,7 +16,7 @@
   }
   function pagesFor(name, history) {
     const t = WW.traces.data();
-    const nick = name && WW.traces.safe(name) ? name : '你';
+    const nick = name || '你';
     const repeated = (nick + ' ').repeat(5).trim();
     const rows = [];
     function add(text, pause = false) {

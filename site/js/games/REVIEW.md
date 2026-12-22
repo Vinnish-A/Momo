@@ -25,7 +25,7 @@
 
 ### 新演出和对照图
 
-按照[恐怖手法研究](../../../docs/horror-craft.md)第四节，先有正常动作和声音，再让画面安静地出错。以下变化不改变胜负和提问次数。
+按照[恐怖手法研究](../../../docs/horror-craft.md)，先有正常动作和声音，再让画面安静地出错。以下变化不改变胜负和提问次数。
 
 - 木头人看 [桌面数数](review/muto-vr-desktop-count1.jpg)、[桌面回头](review/muto-vr-desktop-freeze1.jpg)、[竖屏数数](review/muto-vr-phone-count1.jpg)、[竖屏回头](review/muto-vr-phone-freeze1.jpg)。
 - 丢手绢原来第三轮有人坐进玩家的座位。现在第二轮只听见一声布落地，第一轮捡走的手绢却又在老地方。三维版回头看不见那里时才放回去。替身先低着头，离开视野后才抬头盯人。见 [回头](review/hanky-vr-desktop-turn.jpg) 和 [离座](review/hanky-vr-phone-drop.jpg)。
