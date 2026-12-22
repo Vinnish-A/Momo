@@ -973,9 +973,5 @@
   };
   fanart.list = () => fList.slice();
 
-  // ================================================================ 提问箱区块入口
-  const qbBtn = doc.getElementById('qbox-entry-btn');
-  if (qbBtn) qbBtn.addEventListener('click', () => { if (ui.qbox) ui.qbox.open(); });
-
   vods.set([]); members.set([]); fanart.set([]);
 })(window);

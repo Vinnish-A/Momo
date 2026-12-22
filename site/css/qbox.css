@@ -1,97 +1,80 @@
-/* 居中提问箱弹窗（不走右侧留缝 gap，避免与 3D 舞台争抢半边视口） */
-.mw-qbox .dlg-qbox {
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(820px, calc(100vw - 28px));
-  max-height: min(650px, calc(100vh - 36px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--line-2);
+/* 提问箱面板：从悬浮蛋旁边弹出，不压暗，直播和公屏都看得见。位置由 modals.js 的 placeQbox 给 */
+.mw-qbox .mback { background: transparent; }
+.mw-qbox .dlg-qbox { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line-2); border-radius: 14px; }
+@media (min-width: 761px) {
+  .mw-qbox .dlg-qbox { animation: qbo-pop .24s cubic-bezier(.2, 1.3, .4, 1); }
+  .mw-qbox .dlg-head { padding: 12px 14px 12px 18px; }
+  .mw-qbox .dlg-head h2 { font-size: 16px; }
+  .mw-qbox .qb-body { display: flex; flex-direction: column-reverse; }
+  .mw-qbox .qb-hist { flex: 1; min-height: 0; border: 0; padding: 14px 18px; }
+  .mw-qbox .qb-write { flex: none; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+  .mw-qbox .qb-write :is(.lead, .qb-note) { display: none; }
+  .mw-qbox .qb-area textarea { height: 78px; padding: 10px 12px 26px; font-size: 14px; }
+  .mw-qbox .qb-hint { min-height: 0; margin: 4px 2px 0; }
+  .mw-qbox .qb-actions { justify-content: flex-end; flex-direction: row-reverse; margin-top: 8px; }
+  .mw-qbox .qb-actions .btn { height: 34px; min-width: 88px; }
+  .mw-qbox .qb-sent { margin-top: 10px; padding: 8px 12px; }
 }
-/* ---------------------------------------------------------------- 桌面可拖拽提问箱浮球（#qbox-orb，手机 <=760px 自动隐藏） */
+@keyframes qbo-pop { from { transform: scale(.3); opacity: 0; } }
+
+/* ---------------------------------------------------------------- 悬浮蛋（#qbox-orb，可拖动，手机 <=760px 走底部标签） */
 .qbox-orb {
-  position: fixed;
-  right: 24px;
-  bottom: calc(26px + var(--notice-h, 0px));
-  z-index: 58;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 13px 0 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, .96);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 3px 12px rgba(34, 24, 28, .10), 0 10px 26px -12px rgba(34, 24, 28, .22);
-  cursor: pointer;
-  user-select: none;
-  touch-action: none;
-  transition: border-color .16s, box-shadow .16s, background .16s, transform .12s;
+  --tilt: 0deg;
+  position: fixed; right: 24px; bottom: calc(26px + var(--notice-h, 0px)); z-index: 58;
+  width: 60px; height: 75px; padding: 0; border: 0; background: none; color: var(--ink);
+  cursor: grab; user-select: none; touch-action: none;
 }
-.qbox-orb:hover {
-  border-color: var(--accent);
-  background: #fff;
-  box-shadow: 0 4px 16px rgba(149, 91, 109, .18);
+.qbo-body { display: block; transform: rotate(var(--tilt)); transform-origin: 50% 90%; transition: transform .28s cubic-bezier(.3, 1.8, .5, 1); }
+.qbo-egg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 5px 7px rgba(34, 24, 28, .28)); transform-origin: 50% 92%; }
+.qbo-s1 { stop-color: #fffdf9; } .qbo-s2 { stop-color: #f6e6e2; } .qbo-s3 { stop-color: #cf9fac; }
+.qbo-spk { fill: #b9798a; opacity: .5; }
+.qbo-in { fill: #ffd98c; opacity: 0; filter: drop-shadow(0 0 7px #ffc861); transition: opacity .2s; }
+.qbo-cap { transform-box: view-box; transform-origin: 58px 36px; transition: transform .3s cubic-bezier(.3, 1.7, .5, 1); }
+.qbo-peep { transform: translateY(2px); transition: transform .34s cubic-bezier(.3, 1.7, .5, 1); }
+.qbo-hair { fill: #2a2329; } .qbo-face { fill: #fff1ea; } .qbo-blush { fill: #f2a3ad; opacity: .75; }
+.qbo-lit { fill: #fff; }
+.qbo-eyes { fill: #2a1f25; transform: translate(var(--ex, 0px), var(--ey, 0px)); }
+.qbo-eyes > g { transform-box: fill-box; transform-origin: center; animation: qbo-blink 4.2s infinite; }
+.qbo-squint, .qbo-mouth { fill: none; stroke: #2a1f25; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.qbo-squint { display: none; }
+.qbo-egg { animation: qbo-breathe 3.4s ease-in-out infinite; }
+/* 探头：蛋壳像小帽子一样顶在头上 */
+.qbox-orb:is(:hover, :focus-visible) .qbo-peep { transform: translateY(-20px); }
+.qbox-orb:is(:hover, :focus-visible) .qbo-cap { transform: translateY(-19px) rotate(6deg); }
+.qbox-orb.is-open .qbo-peep { transform: translateY(-22px); }
+.qbox-orb.is-open .qbo-cap { transform: translateY(-20px) rotate(-7deg); }
+.qbox-orb:is(:hover, :focus-visible, .is-open) .qbo-in { opacity: 1; }
+.qbox-orb:hover .qbo-egg { animation: qbo-hop .55s ease-out 1; }
+/* 有新回复：晃两下，偷偷冒个头 */
+.qbox-orb.is-unread:not(:hover, .is-open) .qbo-egg { animation: qbo-rock 3.6s ease-in-out infinite; }
+.qbox-orb.is-unread:not(:hover, .is-open) .qbo-peep { animation: qbo-peek 3.6s ease-in-out infinite; }
+.qbox-orb.is-unread:not(:hover, .is-open) .qbo-cap { animation: qbo-peek-cap 3.6s ease-in-out infinite; }
+.qbox-orb.is-dragging .qbo-eyes { display: none; }
+.qbox-orb.is-dragging .qbo-squint { display: block; }
+.qbox-orb.is-landed .qbo-egg { animation: qbo-land .6s ease-out 1; }
+.qbox-orb.is-dragging { cursor: grabbing; }
+.qbox-orb.is-dragging .qbo-body { transition-duration: .1s; }
+.qbox-orb:focus-visible { outline: none; }
+@keyframes qbo-rock { 0%, 26%, 100% { transform: rotate(0); } 5%, 15% { transform: rotate(-9deg); } 10%, 20% { transform: rotate(9deg); } }
+@keyframes qbo-peek { 0%, 30%, 88%, 100% { transform: translateY(2px); } 40%, 78% { transform: translateY(-17px); } }
+@keyframes qbo-peek-cap { 0%, 30%, 88%, 100% { transform: none; } 40%, 78% { transform: translateY(-16px) rotate(5deg); } }
+@keyframes qbo-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
+@keyframes qbo-breathe { 50% { transform: scale(1.025, .975); } }
+@keyframes qbo-hop { 0% { transform: scale(1.12, .86); } 35% { transform: translateY(-9px) scale(.94, 1.07); } 65% { transform: scale(1.07, .93); } 100% { transform: none; } }
+@keyframes qbo-land { 0% { transform: scale(1.2, .78); } 30% { transform: translateY(-7px) scale(.93, 1.08); } 60% { transform: scale(1.08, .92); } 100% { transform: none; } }
+.qbo-label {
+  position: absolute; left: 50%; bottom: 100%; margin-bottom: 30px; padding: 4px 9px; display: flex; gap: 6px; align-items: center;
+  border-radius: 7px; background: #2b2226; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, 5px); transition: opacity .15s, transform .15s; pointer-events: none;
 }
-.qbox-orb.is-dragging {
-  cursor: grabbing;
-  transform: scale(1.02);
-}
-.qbox-orb .qbo-ic {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.qbox-orb .qbo-ic .ic { width: 14px; height: 14px; }
-.qbox-orb .qbo-key {
-  display: inline-grid;
-  place-items: center;
-  height: 18px;
-  min-width: 18px;
-  padding: 0 4px;
-  border-radius: 4px;
-  border: 1px solid var(--line-2);
-  background: var(--paper-2);
-  color: var(--ink-3);
-  font: 600 10.5px/1 var(--mono);
-}
-.qbox-orb .qbo-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--live);
-  box-shadow: 0 0 0 2px #fff;
-}
-.qbox-orb.is-locked {
-  background: #1c191b;
-  border-color: #463b40;
-  color: #efe9ec;
-}
-.qbox-orb.is-locked .qbo-ic { background: rgba(217, 71, 58, .18); color: #ea786c; }
-.qbox-orb.is-locked .qbo-key { background: #2a2427; border-color: #493e43; color: #b8aab0; }
-.qbox-orb.is-rejected {
-  border-color: #b83b34;
-  background: #fdf2f1;
-  color: #8f2923;
-  animation: qbo-tremor .38s ease-in-out 2;
-}
-.qbox-orb .qbo-cd {
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: rgba(184, 59, 52, .14);
-  color: #a62f29;
-  font-size: 11.5px;
-  font-weight: 700;
-}
+.qbox-orb:is(:hover, :focus-visible):not(.is-dragging, .is-open) .qbo-label { opacity: 1; transform: translate(-50%, 0); }
+.qbo-key { padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .16); font: 600 10.5px/1.4 var(--mono); }
+.qbo-dot { position: absolute; right: 4px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 2px #fff; }
+.qbo-cd { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 1px 6px; border-radius: 99px; background: #a62f29; color: #fff; font-size: 11.5px; font-weight: 700; }
+.qbox-orb.is-locked .qbo-s1 { stop-color: #5a4a50; } .qbox-orb.is-locked .qbo-s2 { stop-color: #2c2327; } .qbox-orb.is-locked .qbo-s3 { stop-color: #120d0f; }
+.qbox-orb:is(.is-locked, .is-rejected) .qbo-in { fill: #d9281c; filter: drop-shadow(0 0 7px #ff3b2c); }
+.qbox-orb.is-locked .qbo-face { fill: #b9a9ad; } .qbox-orb.is-locked .qbo-eyes { fill: #c5170d; } .qbox-orb.is-locked :is(.qbo-blush, .qbo-lit, .qbo-mouth) { display: none; }
+.qbox-orb.is-locked .qbo-eyes > g { animation: none; }
 
 /* ---------------------------------------------------------------- 壳层拒答钨丝红冷却（.qb-reject-banner）与预置悬疑问答高亮 */
 .qb-reject-banner {
@@ -115,9 +98,9 @@
   animation: qbo-tremor .36s ease-in-out 1;
 }
 @keyframes qbo-tremor {
-  0%, 100% { transform: translate(-50%, -50%); }
-  25% { transform: translate(calc(-50% - 3px), -50%); }
-  75% { transform: translate(calc(-50% + 3px), -50%); }
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
 }
 .qbox-orb.is-rejected {
   animation: qbo-orb-shake .34s ease-in-out 2;

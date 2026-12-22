@@ -530,7 +530,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .hw-vods { margin: 6px 0 0 4px; }
 .hw-fanart { margin: 6px 0 0 4px; height: 27px; }
 .hw-members { display: block; height: 22px; margin: -6px 0 6px 2px; }
-.hw-qbox { height: 24px; margin: 0 0 -4px 14px; transform: rotate(-3deg); vertical-align: baseline; }
 
 .vod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 20px 16px; }
 .vod-card { display: block; color: inherit; text-decoration: none !important; border-radius: 8px; cursor: pointer; outline-offset: 4px; }
@@ -586,14 +585,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .pf-rows b { color: var(--ink); font-weight: 500; }
 .pf-more { display: inline-flex; align-items: center; gap: 2px; margin-top: 12px; font-size: 13px; }
 .pf-more .ic { width: 15px; height: 15px; }
-
-.qbox-card { position: relative; display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
-.qbox-card .qbox-doodle { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
-.qbox-card .qbox-doodle .ic { width: 22px; height: 22px; }
-.qbox-card .qbox-txt { flex: 1; }
-.qbox-card .sec-title { font-size: 17px; }
-.qbox-card p { margin: 6px 0 0; color: var(--ink-2); font-size: 13.5px; }
-.qbox-card .btn { height: 38px; padding: 0 18px; }
 
 .fanart-strip { display: flex; gap: 18px; overflow-x: auto; padding: 8px 6px 18px; margin: -8px -6px 0; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .fa { flex: none; width: 180px; scroll-snap-align: start; text-decoration: none !important; color: inherit; }
@@ -848,7 +839,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
   .live-row, .below { grid-template-columns: minmax(0, 1fr); }
   .chat-col { height: 560px; }
   .below-side { grid-template-columns: 1fr 1fr; align-items: start; }
-  .hw-qbox { display: none; }
   .vod-body { grid-template-columns: minmax(0, 1fr) 260px; }
 }
 @media (max-width: 760px) {
@@ -875,9 +865,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
   .below { margin-top: 24px; }
   .below-side { grid-template-columns: 1fr; }
   .vod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; }
-  .qbox-card { flex-wrap: wrap; padding: 16px; }
-  .qbox-card .qbox-doodle { width: 44px; height: 44px; }
-  .qbox-card .btn { width: 100%; }
   .footer-in { padding: 18px 14px 24px; }
   .foot-note { margin: 0; }
   #mini-dock { width: 200px; right: 10px; bottom: calc(10px + var(--notice-h)); }
@@ -2384,11 +2371,10 @@ html.ib-portal-entering body {
 }
 .launcher-top-btn:hover { background: #fff; color: var(--ink); border-color: #cbb8bf; }
 .launcher-top-btn .ic { width: 15px; height: 15px; color: var(--accent); }
-.nav a .nav-dot, .qbox-sec-dot {
+.nav a .nav-dot {
   display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   background: var(--live); margin-left: 4px; vertical-align: super;
 }
-.qbox-sec-dot { margin-left: 6px; vertical-align: middle; }
 .ib-fold-btn { display: none; }
 .mobile-tabs { display: none; }
 

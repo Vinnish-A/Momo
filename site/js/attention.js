@@ -44,7 +44,7 @@
   function regionOf(el) {
     if (!el || !el.closest) return { region: 'page', to: null };
     if (el.closest('.dlg-vod, #sec-vods')) return { region: 'vod', to: null };
-    if (el.closest('.dlg-qbox, #sec-qbox, #qbox-orb')) return { region: 'qbox', to: null };
+    if (el.closest('.dlg-qbox, #qbox-orb')) return { region: 'qbox', to: null };
     if (el.closest('#chat')) return chatRegion();
     if (el.closest('#player')) return { region: 'stream', to: null };
     return { region: 'page', to: null };

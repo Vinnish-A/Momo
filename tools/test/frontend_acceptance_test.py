@@ -363,7 +363,7 @@ def main() -> None:
         page.evaluate("WW.ui.chat.setTab('public');")
         print(f"  [PASS] AC-05: Public/DM/Intimacy tabs, Tab ghost-text Composer, and 1-9 Intimacy Board (1F PIN={board_res['pin']})")
 
-        # AC-06: Q-Box Dual Entry, ZERO Left-Gap Peeking on Q-Box, Anonymous Text & Act 4 Lock
+        # AC-06: Q-Box Egg, Panel Beside It, Anonymous Text & Act 4 Lock
         qbox_geom = page.evaluate(
             """() => {
             if (WW.ui._ && WW.ui._.modal) WW.ui._.modal.close('nick');
@@ -371,17 +371,20 @@ def main() -> None:
             const dlg = document.querySelector('.dlg-qbox');
             const r = dlg.getBoundingClientRect();
             const gap = WW.ui.modalGapRect ? WW.ui.modalGapRect() : null;
-            return { left: r.left, right: r.right, vw: window.innerWidth, gap };
+            const egg = document.querySelector('#qbox-orb').getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: innerWidth, vh: innerHeight, gap,
+                eggX: egg.left + egg.width / 2, eggTop: egg.top, eggBottom: egg.bottom,
+                back: getComputedStyle(document.querySelector('.mw-qbox .mback')).backgroundColor };
         }"""
         )
-        left_margin = qbox_geom["left"]
-        right_margin = qbox_geom["vw"] - qbox_geom["right"]
+        g = qbox_geom
         assert_true(
-            abs(left_margin - right_margin) < 48,
-            f"Q-Box modal must be centered with NO left peeking gap! left={left_margin}, right={right_margin}",
+            0 <= g["left"] <= g["eggX"] <= g["right"] <= g["vw"] and 0 <= g["top"] and g["bottom"] <= g["vh"]
+            and (g["bottom"] <= g["eggTop"] or g["top"] >= g["eggBottom"]) and g["back"] == "rgba(0, 0, 0, 0)",
+            f"Q-Box panel must open beside the egg without dimming the room: {g}",
         )
         assert_true(qbox_geom["gap"] is None, f"Q-Box modal must NOT expose modalGapRect peeking strip, got {qbox_geom['gap']}")
-        snap(cdp, page, "04_desktop_qbox_centered_no_peek.png")
+        snap(cdp, page, "04_desktop_qbox_egg.png")
 
         qbox_text = page.evaluate(
             """() => {
@@ -404,7 +407,7 @@ def main() -> None:
         assert_true(locked_ok, "Q-Box Stage 4 locks without a darkroom gate; touching it invites the minigame")
         snap(cdp, page, "04c_desktop_qbox_darkroom_stage4.png")
         page.evaluate("WW.ui.qbox.setLocked(false); WW.ui.qbox.close();")
-        print("  [PASS] AC-06: Q-Box dual entry + centered modal with ZERO left-gap peeking + Stage 2 anonymous text + Stage 4 Darkroom gate")
+        print("  [PASS] AC-06: Q-Box egg + panel beside it, room not dimmed + Stage 2 anonymous text + Stage 4 Darkroom gate")
 
         # AC-07: Featured VOD Strip (Day 0 pinned #1) + Full 1,030-Day Searchable #/vods Archive
         vod_res = page.evaluate(

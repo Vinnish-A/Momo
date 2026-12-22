@@ -321,7 +321,7 @@
   vp.clearChat = function () { const st = V; if (!st) return; st.list.innerHTML = ''; st.rows = 0; st.waitNote.hidden = false; };
   vp.stageHost = () => (V ? V.stageHost : null);
 
-  // ================================================================ 提问箱（居中双栏弹窗 + 桌面可拖拽 #qbox-orb + E 快捷键）
+  // ================================================================ 提问箱（悬浮蛋 #qbox-orb，面板贴着蛋弹出 + E 快捷键）
   const qb = (ui.qbox = ui.qbox || {});
   const Q = {
     queue: null,
@@ -342,16 +342,27 @@
   };
   const MAXQ = 100;
 
-  function ensureNavDot() {
-    const navA = doc.querySelector('.nav a[data-nav="qbox"]');
-    if (navA && !navA.querySelector('.nav-dot')) {
-      navA.append(el('i', { class: 'nav-dot', hidden: true, 'aria-hidden': 'true' }));
-    }
-    const secBtn = doc.getElementById('qbox-entry-btn');
-    if (secBtn && !secBtn.querySelector('.qbox-sec-dot')) {
-      secBtn.append(el('i', { class: 'qbox-sec-dot', hidden: true, 'aria-hidden': 'true' }));
-    }
-  }
+  // 蛋里住着一只小寞寞：悬停时顶着上半边蛋壳探头，眼睛跟着鼠标，拖着走会眯眼
+  const EGG = 'M32 3C48 3 61 27 61 47C61 65 48 77 32 77C16 77 3 65 3 47C3 27 16 3 32 3Z';
+  const EGG_SVG = `<svg class="qbo-egg" viewBox="0 0 64 80" aria-hidden="true">
+    <defs>
+      <radialGradient id="qbo-shell" cx=".36" cy=".26" r=".85"><stop class="qbo-s1" offset="0"/><stop class="qbo-s2" offset=".55"/><stop class="qbo-s3" offset="1"/></radialGradient>
+      <clipPath id="qbo-top"><path d="M0 0H64V37L55 33L47 41L38 32L29 41L20 33L11 40L0 35Z"/></clipPath>
+      <clipPath id="qbo-bot"><path d="M0 80H64V37L55 33L47 41L38 32L29 41L20 33L11 40L0 35Z"/></clipPath>
+    </defs>
+    <ellipse class="qbo-in" cx="32" cy="38" rx="26" ry="11"/>
+    <g class="qbo-peep">
+      <path class="qbo-hair" d="M32 28C42 28 50 36 50 47C50 57 47 66 45 68H19C17 66 14 57 14 47C14 36 22 28 32 28Z"/>
+      <path class="qbo-face" d="M19 47C19 42 22 40 32 40C42 40 45 42 45 47C45 56 40 61 32 61C24 61 19 56 19 47Z"/>
+      <path class="qbo-hair" d="M17 48C17 36 24 32 32 32C40 32 47 36 47 48C44 47 43 45 42 42C40 45 37 46 34 45L33 42L31 45C27 46 24 45 22 42C21 45 20 47 17 48Z"/>
+      <g class="qbo-blush"><ellipse cx="22.6" cy="53.4" rx="2.6" ry="1.5"/><ellipse cx="41.4" cy="53.4" rx="2.6" ry="1.5"/></g>
+      <g class="qbo-eyes"><g><ellipse cx="26" cy="49.6" rx="2.1" ry="2.9"/><ellipse cx="38" cy="49.6" rx="2.1" ry="2.9"/><g class="qbo-lit"><circle cx="26.8" cy="48.4" r=".8"/><circle cx="38.8" cy="48.4" r=".8"/></g></g></g>
+      <path class="qbo-squint" d="M23.6 47.6L27.6 49.8L23.6 52M40.4 47.6L36.4 49.8L40.4 52"/>
+      <path class="qbo-mouth" d="M30.2 54.2Q32 56 33.8 54.2"/>
+    </g>
+    <g class="qbo-half" clip-path="url(#qbo-bot)"><path d="${EGG}" fill="url(#qbo-shell)"/><g class="qbo-spk"><circle cx="17" cy="56" r="2.4"/><circle cx="44" cy="62" r="3"/><circle cx="50" cy="48" r="1.6"/><circle cx="29" cy="68" r="1.5"/></g></g>
+    <g class="qbo-cap"><g clip-path="url(#qbo-top)"><path d="${EGG}" fill="url(#qbo-shell)"/><g class="qbo-spk"><circle cx="40" cy="18" r="2.2"/><circle cx="22" cy="25" r="1.6"/><circle cx="50" cy="30" r="1.8"/></g></g></g>
+  </svg>`;
 
   function ensureOrb() {
     if (Q.orb && Q.orb.isConnected) return Q.orb;
@@ -363,11 +374,9 @@
       class: 'qbox-orb',
       type: 'button',
       'aria-label': '打开提问箱（快捷键 E）',
-      title: '匿名提问箱（按 E 打开 / 可拖动位置）',
     },
-    el('span', { class: 'qbo-ic', html: icon('mail') }),
-    el('span', { class: 'qbo-label', text: '提问箱' }),
-    el('kbd', { class: 'qbo-key', text: 'E' }),
+    el('span', { class: 'qbo-body', html: EGG_SVG }),
+    el('span', { class: 'qbo-label' }, el('span', { text: '提问箱' }), el('kbd', { class: 'qbo-key', text: 'E' })),
     timeTag,
     dot);
 
@@ -375,7 +384,7 @@
     const saved = _.get('qboxOrbPos', null);
     function clampOrbPos(x, y) {
       const vw = root.innerWidth || 1280, vh = root.innerHeight || 720;
-      const w = orb.offsetWidth || 116, h = orb.offsetHeight || 44;
+      const w = orb.offsetWidth, h = orb.offsetHeight;
       return {
         x: Math.max(12, Math.min(vw - w - 14, x)),
         y: Math.max(64, Math.min(vh - h - 18, y)),
@@ -393,7 +402,7 @@
     orb.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
       const r = orb.getBoundingClientRect();
-      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, lx: e.clientX, moved: false };
       try { orb.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
     orb.addEventListener('pointermove', (e) => {
@@ -405,6 +414,8 @@
       }
       if (!drag.moved) return;
       const p = clampOrbPos(drag.ox + dx, drag.oy + dy);
+      orb.style.setProperty('--tilt', Math.max(-24, Math.min(24, (e.clientX - drag.lx) * 2.2)) + 'deg');
+      drag.lx = e.clientX;
       Object.assign(orb.style, { left: p.x + 'px', top: p.y + 'px', right: 'auto', bottom: 'auto' });
     });
     const finishDrag = (e) => {
@@ -412,10 +423,13 @@
       const wasMoved = drag.moved;
       drag = null;
       orb.classList.remove('is-dragging');
+      orb.style.removeProperty('--tilt');
       if (wasMoved) {
         const r = orb.getBoundingClientRect();
         _.set('qboxOrbPos', { x: Math.round(r.left), y: Math.round(r.top) });
         orb.dataset.justDragged = '1';
+        orb.classList.add('is-landed');
+        setTimeout(() => orb.classList.remove('is-landed'), 620);
         setTimeout(() => { delete orb.dataset.justDragged; }, 80);
       }
     };
@@ -425,11 +439,19 @@
       if (orb.dataset.justDragged === '1') { e.preventDefault(); e.stopPropagation(); return; }
       if (qb.isOpen()) qb.close(); else qb.open();
     });
-    root.addEventListener('resize', () => {
-      if (!orb.style.left) return;
+    doc.addEventListener('pointermove', (e) => {
       const r = orb.getBoundingClientRect();
-      const p = clampOrbPos(r.left, r.top);
-      Object.assign(orb.style, { left: p.x + 'px', top: p.y + 'px' });
+      const dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 3, d = Math.max(60, Math.hypot(dx, dy));
+      orb.style.setProperty('--ex', (dx / d * 1.9).toFixed(2) + 'px');
+      orb.style.setProperty('--ey', (dy / d * 1.5).toFixed(2) + 'px');
+    }, { passive: true });
+    root.addEventListener('resize', () => {
+      if (orb.style.left) {
+        const r = orb.getBoundingClientRect();
+        const p = clampOrbPos(r.left, r.top);
+        Object.assign(orb.style, { left: p.x + 'px', top: p.y + 'px' });
+      }
+      placeQbox();
     });
 
     doc.body.append(orb);
@@ -440,29 +462,35 @@
     return orb;
   }
 
+  // 面板贴着蛋：蛋在下半屏就往上开，在上半屏就往下开；左右也朝屏幕里侧展开
+  function placeQbox() {
+    if (!Q.dlg || root.innerWidth <= 760) return;
+    const r = Q.orb.getBoundingClientRect(), vw = root.innerWidth, vh = root.innerHeight;
+    const w = 380, up = r.top + r.height / 2 > vh / 2, right = r.left + r.width / 2 > vw / 2;
+    const h = Math.min(560, up ? r.top - 46 : vh - r.bottom - 24);
+    const x = Math.max(12, Math.min(vw - w - 12, right ? r.right - w : r.left));
+    Object.assign(Q.dlg.style, { left: x + 'px', top: (up ? r.top - 34 - h : r.bottom + 12) + 'px', width: w + 'px', height: h + 'px',
+      transformOrigin: `${r.left + r.width / 2 - x}px ${up ? '100%' : '0'}` });
+  }
+
   function rejectionSecLeft() {
     return Math.max(0, Math.ceil((Q.rejectUntil - Date.now()) / 1000));
   }
 
   function syncQboxVisualState() {
-    ensureNavDot();
     const left = rejectionSecLeft();
     const rejected = left > 0;
     if (Q.orb) {
       Q.orb.classList.toggle('is-locked', !!Q.locked);
       Q.orb.classList.toggle('is-rejected', rejected);
-      const icEl = Q.orb.querySelector('.qbo-ic');
-      if (icEl) icEl.innerHTML = icon(Q.locked ? 'lock' : 'mail');
+      Q.orb.classList.toggle('is-unread', Q.unread);
+      Q.orb.classList.toggle('is-open', !!Q.modal);
       if (Q.orbDot) Q.orbDot.hidden = !Q.unread;
       if (Q.orbTime) {
         Q.orbTime.hidden = !rejected;
         if (rejected) Q.orbTime.textContent = left + 's';
       }
     }
-    const navDot = doc.querySelector('.nav a[data-nav="qbox"] .nav-dot');
-    if (navDot) navDot.hidden = !Q.unread;
-    const secDot = doc.querySelector('#qbox-entry-btn .qbox-sec-dot');
-    if (secDot) secDot.hidden = !Q.unread;
     if (ui.mobileTabs && ui.mobileTabs.setDot) ui.mobileTabs.setDot('qbox', Q.unread);
 
     if (Q.dlg && Q.dlg.isConnected) {
@@ -545,8 +573,6 @@
     Object.assign(Q, { dlg, area, hint, queueEl: queue, histBox, sentEl: sent, submitBtn: submit, rejectBanner, quotaBadge });
     renderQueue();
     renderHistory();
-    syncQboxVisualState();
-    // 严格居中双栏弹窗（不传 gap: true，绝不露出左侧探头缝）
     Q.modal = _.modal.open('qbox', dlg, {
       backdropClose: true,
       focus: area,
@@ -557,6 +583,8 @@
         emit('qbox:close', { draft: Q.draft });
       },
     });
+    placeQbox();
+    syncQboxVisualState();
     emit('qbox:open');
   };
 
@@ -673,8 +701,8 @@
     qb.setLocked(box.closed || (stage === 4 && !quota), { quota });
   });
 
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => { ensureOrb(); ensureNavDot(); }, { once: true });
-  else { ensureOrb(); ensureNavDot(); }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ensureOrb, { once: true });
+  else ensureOrb();
 
   // ================================================================ 看大图（弹幕与私聊截图共用灯箱）
   let lbId = null, lbImg = null;

@@ -213,4 +213,5 @@ app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 
 if __name__ == '__main__':
     import uvicorn
-    uvicorn.run(app, host='127.0.0.1', port=int(os.environ.get('MOMO_PORT', '8970')), log_level='warning')
+    uvicorn.run(app, host='127.0.0.1', port=int(os.environ.get('MOMO_PORT', '8970')), log_level='warning',
+                ssl_certfile=os.environ.get('MOMO_CERT'), ssl_keyfile=os.environ.get('MOMO_CERT_KEY'))

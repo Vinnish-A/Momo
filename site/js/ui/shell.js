@@ -759,8 +759,6 @@
     initBell();
     initMobileTabs();
     initLauncherLinks();
-    const qn = _.$('.nav a[data-nav="qbox"]');
-    if (qn) qn.addEventListener('click', (e) => { e.preventDefault(); if (ui.qbox) ui.qbox.open(); });
     // 已经在直播页时点「直播」，哈希不变，不会触发路由：直接回到页顶的播放器
     const ln = _.$('.nav a[data-nav="live"]');
     if (ln) ln.addEventListener('click', () => { if (!route) root.scrollTo(0, 0); });
