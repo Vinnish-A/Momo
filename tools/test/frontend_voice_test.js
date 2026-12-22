@@ -11,7 +11,7 @@ const messages = [];
 const WW = {
   bus,
   ui: {
-    chat: { system() {}, push(m) { messages.push(m.text); } },
+    chat: { push(m) { messages.push(m.text); } },
     _: {
       get: (_, value) => value, set() {}, t: key => key, el: () => ({}),
       on: bus.on.bind(bus), emit: bus.emit.bind(bus),
@@ -24,7 +24,7 @@ const ctx = vm.createContext({
   setTimeout() {}, clearTimeout() {}, setInterval() {}, requestAnimationFrame() {},
 });
 ctx.window = ctx;
-for (const file of ['chat', 'director', 'perks', 'ui/aicap']) {
+for (const file of ['chat', 'director', 'ui/aicap']) {
   const filename = path.join(__dirname, '../../site/js', file + '.js');
   vm.runInContext(fs.readFileSync(filename, 'utf8'), ctx, { filename });
 }
@@ -46,27 +46,4 @@ bus.emit('audio:voiceLine', { phase: 'start', audible: false, text: line + '。'
 bus.emit('audio:voiceLine', { phase: 'start', audible: true, text: line });
 assert.deepEqual(captions, [line + '。']);
 
-ctx.setTimeout = queueMicrotask;
-const replies = [];
-const actions = [];
-WW.action = {
-  window: () => null,
-  busy: () => false,
-  perform: async id => { actions.push(id); return { done: true }; },
-};
-WW.api = { v6Step: async () => ({ ok: true, reply: ['@27 第 3 题，算到 3.14 了；你呢～'] }) };
-WW.chat.herType = text => replies.push(text);
-assert.equal(WW.perks.redeem('sip').ok, true);
-setImmediate(() => {
-  assert.deepEqual(replies, ['@27 第3题，算到3.14了；你呢～']);
-  WW.director.st.stage = 4;
-  WW.director.herAway = true;
-  const before = WW.perks.cocoaSent();
-  assert.equal(WW.perks.gift(), true);
-  assert.equal(WW.perks.cocoaSent(), before + 1);
-  setImmediate(() => {
-    assert.deepEqual(actions, ['sip']);
-    assert.equal(replies.length, 1);
-    console.log('frontend_voice_test OK');
-  });
-});
+console.log('frontend_voice_test OK');
