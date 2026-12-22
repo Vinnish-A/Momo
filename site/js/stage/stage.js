@@ -1032,7 +1032,8 @@ export async function createStage(host, opts = {}) {
     ink.update(perf.P.penHeld >= 0.999 && !rig.frozen && !paused && !penR.on && !bst.on && !(ef.on && ef.lift) && !split.on && !absent.on && !bo.on && !apr.on && !wt.job && !(performance.now() < (wt.quietUntil || 0)));
     if (absent.on || bo.on || apr.on) { rig.pen.position.copy(rig.penRest.pos); rig.pen.quaternion.copy(rig.penRest.q); rig.mug.position.copy(rig.mugRest.pos); rig.mug.quaternion.copy(rig.mugRest.q); }
     stepDolly(dt); updateFigures(dt); stepLights(dt); uncStep(dt); htStep(dt); efStep(dt);
-    if (monitor3d.visible && monTex.live) {
+    monFace.visible = !monitor3d.visible && camState.shot === 'stream' && !dolly.anim && !bo.on && !apr.on;
+    if ((monitor3d.visible || monFace.visible) && monTex.live) {
       const cv = monTex.canvas, now = performance.now();
       if (cv.width !== monTex.w || cv.height !== monTex.h) monBind(cv);
       if (monTex.dirty || now - monTex.last >= 1000 / monTex.fps - 2) { monTex.tex.needsUpdate = true; monTex.dirty = false; monTex.last = now; }
@@ -2629,8 +2630,9 @@ export async function createStage(host, opts = {}) {
   function resetStreamCam() { camState.pos.set(...cfg.camera.pos); camState.look.set(...cfg.camera.look); camState.fov = cfg.camera.fov; camState.panX = 0; camState.roomT = null; camState.blur = 0; camState.dim = 1; camState.plane = 'wall'; camState.zoom = faceKeep.on ? faceKeep.z : 1; }
 
   // ---------- the monitor screen she reads ----------
-  // In the stream shot the drawing shows its back: it faces her, not the audience. This 3D one is only for the dolly.
-  const MON = { c: new V3(0.6, 1.29, -0.12), w: 0.5, h: 0.29, yaw: -0.7, scale: 0.85 };
+  // It is turned to her; the audience sees it from the side. In the stream shot the drawing has the monitor and monFace is
+  // its glass (four corners measured on the drawing, in frame coordinates). The 3D one below is only for the dolly.
+  const MON = { c: new V3(0.6, 1.29, -0.12), w: 0.5, h: 0.29, yaw: -0.7, scale: 0.85, glass: [[0.78525, 0.35143], [0.99704, 0.39143], [0.99203, 0.69227], [0.77779, 0.59979]] };
   const monitor3d = new THREE.Group(); monitor3d.visible = false; scene.add(monitor3d);
   const monDefault = document.createElement('canvas'); monDefault.width = 512; monDefault.height = 296;
   {
@@ -2643,6 +2645,7 @@ export async function createStage(host, opts = {}) {
   const monTex = { tex: null, canvas: null, live: false, w: 0, h: 0, dirty: true, last: 0, fps: 30 };
   const monScreenMat = new THREE.MeshBasicMaterial({ toneMapped: false });
   let monScr = null;
+  const monFace = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 24, 16), monScreenMat);
   // (re)bind a canvas: a new texture whenever the canvas or its size changes (WebGL2 storage is immutable)
   function monBind(cv) {
     if (monTex.canvas === cv && monTex.w === cv.width && monTex.h === cv.height) return;
@@ -2668,6 +2671,18 @@ export async function createStage(host, opts = {}) {
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), new THREE.MeshBasicMaterial({ color: 0x050608, toneMapped: false })); glass.position.z = 0.0001; monitor3d.add(glass);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), monScreenMat); scr.position.z = 0.0003; monitor3d.add(scr); monScr = scr;
     monBind(monDefault);
+    const [a, b, c, e] = MON.glass, dx1 = b[0] - c[0], dy1 = b[1] - c[1], dx2 = e[0] - c[0], dy2 = e[1] - c[1];
+    const sx = a[0] - b[0] + c[0] - e[0], sy = a[1] - b[1] + c[1] - e[1], den = dx1 * dy2 - dx2 * dy1;
+    const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+    const lens = new THREE.PerspectiveCamera(cfg.camera.fov, 16 / 9, 0.03, 30); lens.position.set(...cfg.camera.pos); lens.lookAt(...cfg.camera.look); lens.updateMatrixWorld();
+    const at = monFace.geometry.attributes, p = new V3();
+    for (let i = 0; i < at.position.count; i++) {
+      const u = at.uv.getX(i), v = 1 - at.uv.getY(i), w = g * u + h * v + 1;
+      const x = ((b[0] - a[0] + g * b[0]) * u + (e[0] - a[0] + h * e[0]) * v + a[0]) / w, y = ((b[1] - a[1] + g * b[1]) * u + (e[1] - a[1] + h * e[1]) * v + a[1]) / w;
+      p.set(x * 2 - 1, 1 - y * 2, 0.5).unproject(lens).sub(lens.position); p.multiplyScalar((-0.12 - lens.position.z) / p.z).add(lens.position);
+      at.position.setXYZ(i, p.x, p.y, p.z);
+    }
+    monFace.frustumCulled = false; scene.add(monFace);
     const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.03), new THREE.MeshLambertMaterial({ color: 0x0b0c0f })); stand.position.set(0, -MON.h / 2 - 0.1, -0.03); monitor3d.add(stand);
   }
 
@@ -4197,7 +4212,7 @@ export async function createStage(host, opts = {}) {
       const ctr = eyes.clone().add(new V3(0, -(0.5 - 0.25) * vis + jy, 0)).addScaledVector(right, jx); // eyes high in the frame: the long jaw and the chin are in it
       Object.assign(camState, { shot: 'scream', fov, panX: 0, zoom: 1, plane: 'wall', blur: 2.6, dim: 0.55 });
       camState.pos.copy(ctr).addScaledVector(fwd, d); camState.look.copy(ctr);
-      monitor3d.visible = false; applyCamera();
+      monitor3d.visible = monFace.visible = false; applyCamera();
     };
     let n = 0, hold = 0, i = 0, step = -1, clean = 0;
     const roll0 = dir * (sf ? 0.12 : 0.19 + 0.06 * R()); // 10-15 degrees over to one side

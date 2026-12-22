@@ -652,7 +652,7 @@
       el('div', { class: 'lh-brand-head' },
         el('img', { class: 'lh-av', src: _.avatarUrl('her'), alt: '' }),
         el('div', { class: 'lh-titles' },
-          el('h1', { class: 'lh-title', text: '寞寞的自习室' }),
+          el('h1', { class: 'lh-title', text: '寞寞自习' }),
           el('p', { class: 'lh-sub', text: '雨夜陪伴自习 · 21:00' })
         )
       ),
@@ -822,7 +822,7 @@
       class: 'launcher-home',
       role: 'dialog',
       'aria-modal': 'true',
-      'aria-label': '寞寞的自习室 · 标题与存档',
+      'aria-label': '寞寞自习 · 标题与存档',
       hidden: true,
     },
       el('div', { class: 'launcher-bg-wrap' }, canvasEl, el('div', { class: 'launcher-scrim' })),

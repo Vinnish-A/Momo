@@ -1,5 +1,5 @@
 // 界面文案。所有页面上能看到的字都从这里取，方便统一改。
-// 统一使用「寞寞 / 寞寞的自习室」，零 Emoji，全部配合细线 SVG 图标。
+// 统一使用「寞寞 / 寞寞自习」，零 Emoji，全部配合细线 SVG 图标。
 // data/site.json 里如果有 strings 字段，会按 key 覆盖这里。
 (function (root) {
   'use strict';
@@ -7,7 +7,7 @@
 
   WW.uiStrings = {
     // ---- 站点 / 顶栏 -------------------------------------------------------
-    siteName: '寞寞的自习室',
+    siteName: '寞寞自习',
     titleLive: '{site} · 直播中',
     titlePage: '{page} · {site}',
     offAir: '未开播',
@@ -130,7 +130,7 @@
     privacyText: '你在本站的聊天和观看记录会存在服务器上，长期保存，用来改进作品，也用来排陪伴榜。不存 IP 地址。「清除本站观看记录」会把这些一起删掉。本作品在终局演出中可能请求一次浏览器摄像头权限以呈现剧情效果；即使点击允许，前端亦在首行立即关闭轨道，绝不采集、录制、存储或上传任何音视频画面。',
     clearData: '清除本站在浏览器里保存的数据',
     clearHistory: '清除本站观看记录',
-    ipnAt: '@了你', ipnDm: '私信了你', ipnMore: '还有{n}条', ipnClose: '关闭',
+    ipnAt: '@了你', ipnDm: '私聊了你', ipnMore: '还有{n}条', ipnClose: '关闭',
     chatAt: '有人@你', titleAt: '【有人@你】',
     shareToast: '同桌 {host} 向你共享了她的屏幕', shareKicker: '同桌模式', shareView: '查看', shareIgnore: '忽略',
     shareTitle: '{host}的屏幕 · 共享中', shareVisible: '对方的共享画面对直播间可见', shareBack: '返回',
@@ -165,7 +165,6 @@
 
     // ---- 弹幕区 / 私聊 / 亲密度榜 --------------------------------------------
     tabPublic: '公屏',
-    tabDm: '私聊',
     tabIntimacy: '亲密度榜',
     pinned: '主播平时打字回复',
     blocked: '内容含有屏蔽词，发送失败',
@@ -280,7 +279,7 @@
     gateHeadphones: '建议戴耳机',
     ntTip: '建议打开浏览器通知，体验更完整', ntOpen: '打开', ntWhere: '在哪打开？',
     ntOn: '通知已打开', ntBlocked: '通知被拦截了', ntUnsupported: '这个浏览器收不到通知',
-    notifyTestTitle: '通知已打开', notifyTestBody: '以后开播提醒和私信会出现在这里',
+    notifyTestTitle: '通知已打开', notifyTestBody: '以后开播提醒和私聊会出现在这里',
     nhTitle: '在哪打开通知', nhYou: '你在用', nhFoot: '改完以后刷新一下页面就好',
     nhRows: [
       { k: 'chrome', name: 'Chrome / Edge', text: '点地址栏左边的图标 → 通知 → 允许' },

@@ -111,7 +111,7 @@
       const isDeadAcc = !!(WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(uName));
       const whoEl = el('div', { class: 'who' + (isDeadAcc ? ' is-dm-clickable' : ''), text: uName });
       if (isDeadAcc) {
-        const pill = el('button', { type: 'button', class: 'vod-dm-pill', text: '私信', 'data-dm-user': uName });
+        const pill = el('button', { type: 'button', class: 'vod-dm-pill', text: '私聊', 'data-dm-user': uName });
         pill.addEventListener('click', (ev) => { ev.stopPropagation(); WW.vod.openDeadAccountDm(uName); });
         whoEl.addEventListener('click', () => WW.vod.openDeadAccountDm(uName));
         whoEl.append(pill);
@@ -133,14 +133,14 @@
     if (!(vod.comments || []).length) cm.append(el('li', { style: { color: 'var(--ink-3)' }, text: t('vodNoComments') }));
     infoBox.append(el('section', null, el('h3', { text: t('vodComments') + ((vod.comments || []).length ? ' · ' + vod.comments.length : '') }), cm));
     const left = el('div', { class: 'vod-left' }, video, ctl, infoBox);
-    // 弹幕回放 + E19 历史回放常驻观众私信入口（d0412 橘子汽水 / d0655 阿柚 / d0868 小林）
+    // 弹幕回放 + E19 历史回放旧观众私聊入口（d0412 橘子汽水 / d0655 阿柚 / d0868 小林）
     const list = el('div', { class: 'chat-list', role: 'log' });
     const offNote = el('div', { class: 'off-note', hidden: true, text: t('vodChatOff') });
     const waitNote = el('div', { class: 'chat-empty', text: t('vodChatWait') });
     const focalDead = WW.vod && WW.vod.focalDeadAccountForVod ? WW.vod.focalDeadAccountForVod(vod.id) : null;
     let focalStrip = null;
     if (focalDead) {
-      const dmBtn = el('button', { type: 'button', class: 'vod-dm-pill', 'data-vod-dead-dm': focalDead, text: '发私信' });
+      const dmBtn = el('button', { type: 'button', class: 'vod-dm-pill', 'data-vod-dead-dm': focalDead, text: '私聊' });
       const nameSpan = el('span', { class: 'who is-dm-clickable', 'data-vod-dead-user': focalDead, text: focalDead, style: { fontWeight: '600', cursor: 'pointer' } });
       const trigger = (ev) => { ev.stopPropagation(); WW.vod.openDeadAccountDm(focalDead); };
       dmBtn.addEventListener('click', trigger);

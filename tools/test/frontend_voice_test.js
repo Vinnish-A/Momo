@@ -11,7 +11,7 @@ const messages = [];
 const WW = {
   bus,
   ui: {
-    chat: { push(m) { messages.push(m.text); } },
+    chat: { system() {}, push(m) { messages.push(m.text); } },
     _: {
       get: (_, value) => value, set() {}, t: key => key, el: () => ({}),
       on: bus.on.bind(bus), emit: bus.emit.bind(bus),

@@ -651,7 +651,7 @@
     if (cur.sawPalm) setTimeout(ui().live.curtainReturn, 900);
     cur.layer?.remove(); cur.heat?.remove(); cur.note?.remove(); cur.slate?.remove();
     cur.deadBtn?.remove();
-    // 回放里给旧号发私信的浮卡属于这场回放，回放关掉就一起收走
+    // 回放里给旧号发私聊的浮卡属于这场回放，回放关掉就一起收走
     V.dmCard?.querySelector('.dm-x').click();
     V.dmCard = null;
     for (const el of cur.ctlEls || []) el.remove();
@@ -1477,7 +1477,7 @@
     c.fillStyle = '#f7f3f5'; c.fillRect(0, 0, W, H);
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, 60); c.fillStyle = '#eadfe3'; c.fillRect(0, 60, W, 1);
     circleImg(c, recIm(_?.avatarUrl?.('her')), 24, 14, 32);
-    c.fillStyle = '#221e20'; c.font = `700 22px ${f}`; c.fillText(T('siteName', null, '寞寞的自习室'), 66, 38);
+    c.fillStyle = '#221e20'; c.font = `700 22px ${f}`; c.fillText(T('siteName', null, '寞寞自习'), 66, 38);
     c.font = `17px ${f}`; c.fillStyle = '#5a5155';
     ['直播', '回放', '提问箱', '会员', '关于'].forEach((n, i) => c.fillText(n, 300 + i * 74, 37));
     c.fillStyle = '#955b6d'; c.fillRect(300, 57, 34, 3);
@@ -1634,7 +1634,7 @@
       ms: 28000,
       repliedMs: 10000,
       reply: true,
-      replyPh: '发私信给 ' + account + '…',
+      replyPh: '发私聊给 ' + account + '…',
       onReply: () => {
         const rs = runStateApi.get();
         if (rs.deadDmIntercepted[account]) return;

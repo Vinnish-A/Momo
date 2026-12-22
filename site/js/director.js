@@ -2611,7 +2611,6 @@
     setTimeout(() => WW.climax.say(id), 1150);
   };
 
-  D.openRegularDm = who => ui().dm.openThread(who);
 
   function onSaid(p = {}) {
     const { id, text, rec } = p;

@@ -405,14 +405,13 @@
       'data-missing-id': id,
       tabindex: '0',
       role: 'button',
-      'aria-label': `第 ${dayNum} 天 · 未找到公开回放记录`,
+      'aria-label': `第 ${dayNum} 天`,
     });
     const th = el('div', { class: 'vod-thumb is-gap-thumb' },
       el('div', { class: 'gap-center' },
-        el('span',{html:icon('lock')}),
-        el('span', { class: 'tnum', text: 'ARCHIVE #' + String(dayNum).padStart(4, '0') })));
-    const title = el('h3', { class: 'vod-title', text: `第 ${dayNum} 天 · 未找到公开回放记录` });
-    const meta = el('div', { class: 'vod-meta' }, el('span', { text: '该场次未公开归档' }));
+        el('span',{html:icon('lock')})));
+    const title = el('h3', { class: 'vod-title', text: `第 ${dayNum} 天` });
+    const meta = el('div', { class: 'vod-meta' }, el('span', { text: '回放未公开' }));
     box.append(th, title, meta);
     const tryRecover = () => ui.toast(`第 ${dayNum} 天的回放已被房主设为不公开`);
     box.addEventListener('click', tryRecover);
@@ -469,7 +468,7 @@
 
   // ================================================================ 1,030 天全量归档页（#/vods）
   const archState = {
-    range: 'all', // 'all' | 'key' | '1030-901' | '900-701' | '700-501' | '500-301' | '300-101' | '100-1'
+    range: 'all', // 'all' | '1030-901' | '900-701' | '700-501' | '500-301' | '300-101' | '100-1'
     query: '',
     page: 1,
     perPage: 24,
@@ -484,27 +483,27 @@
     }
     const items = [];
     // 已生成的特别切片置顶
-    for (const s of specialTop) items.push({ type: 'vod', day: s.day || 1031, vod: s, keyItem: true });
-    // 第 0 天：已解锁则置顶显示，搜索 0 或切到「置顶与异常」时若未解锁则展示缺失记录卡
+    for (const s of specialTop) items.push({ type: 'vod', day: s.day || 1031, vod: s });
+    // 第 0 天：已解锁则置顶显示，没解锁时只有搜 0 才看得到缺失记录卡
     if (unlockedSet.has('d0001')) {
       const d0 = byDay.get(0) || vods.get('d0001');
-      if (d0) items.push({ type: 'vod', day: 0, vod: d0, keyItem: true });
-    } else if (archState.range === 'key' || archState.query.trim() === '0' || /第\s*0\s*天|试播/.test(archState.query)) {
-      items.push({ type: 'gap', day: 0, keyItem: true });
+      if (d0) items.push({ type: 'vod', day: 0, vod: d0 });
+    } else if (archState.query.trim() === '0' || /第\s*0\s*天|试播/.test(archState.query)) {
+      items.push({ type: 'gap', day: 0 });
     }
     // 1030 倒序至 1
     for (let d = 1030; d >= 1; d--) {
       const hid = HIDDEN_DAYS[d];
       if (hid && !unlockedSet.has(hid)) {
-        items.push({ type: 'gap', day: d, keyItem: true });
+        items.push({ type: 'gap', day: d });
         continue;
       }
       const authored = byDay.get(d);
       if (authored) {
-        items.push({ type: 'vod', day: d, vod: authored, keyItem: true });
+        items.push({ type: 'vod', day: d, vod: authored });
       } else {
         const syn = WW.vod && WW.vod.syntheticForDay ? WW.vod.syntheticForDay(d) : { id: 'd' + String(d).padStart(4, '0'), day: d, title: '陪你自习 · 第' + d + '天', durSec: 12600, plays: 300 + d };
-        items.push({ type: 'vod', day: d, vod: syn, keyItem: false });
+        items.push({ type: 'vod', day: d, vod: syn });
       }
     }
     return items;
@@ -513,9 +512,7 @@
   function filterArchiveItems(all) {
     let out = all;
     const r = archState.range;
-    if (r === 'key') {
-      out = out.filter((it) => it.keyItem);
-    } else if (/^\d+-\d+$/.test(r)) {
+    if (/^\d+-\d+$/.test(r)) {
       const [hi, lo] = r.split('-').map(Number);
       out = out.filter((it) => it.day >= lo && it.day <= hi);
     }
@@ -525,7 +522,7 @@
       if (exactNum) {
         const targetDay = +exactNum[1];
         if (targetDay === 0 && !out.some((x) => x.day === 0)) {
-          out = [{ type: unlockedSet.has('d0001') ? 'vod' : 'gap', day: 0, vod: vods.get('d0001'), keyItem: true }];
+          out = [{ type: unlockedSet.has('d0001') ? 'vod' : 'gap', day: 0, vod: vods.get('d0001') }];
         } else {
           out = out.filter((it) => it.day === targetDay || String(it.day).includes(String(targetDay)));
           out.sort((a, b) => (a.day === targetDay ? -1 : b.day === targetDay ? 1 : b.day - a.day));
@@ -533,7 +530,7 @@
       } else {
         const kw = q.toLowerCase();
         out = out.filter((it) => {
-          if (it.type === 'gap') return (`第${it.day}天 未找到公开回放记录`).includes(kw);
+          if (it.type === 'gap') return (`第${it.day}天 回放未公开`).includes(kw);
           const v = it.vod;
           return String(v.title || '').toLowerCase().includes(kw) || String(v.desc || '').toLowerCase().includes(kw) || String(it.day).includes(kw);
         });
@@ -551,8 +548,7 @@
     wrap.innerHTML = '';
 
     const ranges = [
-      ['all', '全部归档'],
-      ['key', '置顶与关键场次'],
+      ['all', '全部'],
       ['1030-901', '1030–901 天'],
       ['900-701', '900–701 天'],
       ['700-501', '700–501 天'],
@@ -581,8 +577,8 @@
       type: 'search',
       class: 'va-search-in',
       value: archState.query,
-      placeholder: '搜索标题，或输入 0–1030 跳至指定天数…',
-      'aria-label': '搜索或跳至第 0 至 1030 天',
+      placeholder: '搜索标题或天数',
+      'aria-label': '搜索标题或天数',
     });
     const jumpBtn = el('button', { type: 'button', class: 'btn va-jump-btn', text: '定位' });
     const clearBtn = el('button', { type: 'button', class: 'btn btn-ghost va-clear-btn', hidden: !archState.query, text: '重置' });
@@ -884,23 +880,16 @@
         dl.append(el('dt', { text: t('cardHome') }), el('dd', null, a, el('small', { text: t('cardHomeNote') })));
       }
       mcard.append(top, s === 'deleted' ? el('p', { class: 'mc-deleted', text: t('cardAccountDeleted') || t('cardDeleted') }) : dl);
-      const canDm = ['27', '芝士焗饭', '小满', '夜航'].includes(name) && ui.dm && ui.dm.openThread;
-      if (canDm) {
-        const dmB = el('button', { type: 'button', class: 'btn mc-dm-btn', html: icon('dm') + `<span>发私聊给 ${esc(name)}</span>` });
-        dmB.addEventListener('click', () => { closeCard(); ui.dm.openThread(name); });
-        mcard.append(dmB);
-      }
       const fol = isSelf ? (ist.following ? 1 : 0) : m.follows != null ? m.follows : days != null ? 1 : null;
       if (s !== 'deleted' && fol != null) mcard.append(el('div', { class: 'mc-follows', text: t('cardFollows', { n: fol }) }));
       const isDeadVod = WW.vod.isDeadVodAccount(name) && vods.isUnlocked(WW.vod.DEAD_VOD_ACCOUNTS[name].vodId);
       const isLiveReg = ['27', '夜航', '芝士焗饭', '小满'].includes(name);
       if (!isSelf && (isDeadVod || (isLiveReg && s !== 'deleted'))) {
-        const dmAct = el('button', { type: 'button', class: 'mc-dm-btn', text: '发私信', 'data-dm-target': name });
+        const dmAct = el('button', { type: 'button', class: 'mc-dm-btn', html: icon('dm') + '<span>私聊</span>', 'data-dm-target': name });
         dmAct.addEventListener('click', () => {
           closeCard();
           if (isDeadVod) WW.vod.openDeadAccountDm(name);
-          else if (WW.director?.openRegularDm) WW.director.openRegularDm(name);
-          else emit('ui:dm:open', { to: name });
+          else ui.dm.openThread(name);
         });
         mcard.append(el('div', { class: 'mc-actions' }, dmAct));
       }

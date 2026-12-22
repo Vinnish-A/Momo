@@ -193,7 +193,6 @@
     onAir = on;
     doc.documentElement.classList.toggle('off-air', !on);
     for (const n of _.$$('.ib-av .lv')) n.textContent = on ? t('liveDot') : t('offAir');
-    const dot = _.$('.live-dot'); if (dot) dot.hidden = !on;
     if (ui.setOnAirTitle) ui.setOnAirTitle(on);
     live.setCount(st.count);
     emit('ui:onAir', { on });

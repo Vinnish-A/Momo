@@ -224,7 +224,7 @@
   function sysNotify(body, o) {
     if (!M.sysNotify()) return false;
     try {
-      const n = new root.Notification(o.title || '寞寞的自习室', { body, icon: notifIcon, tag: o.tag || 'momo', silent: false });
+      const n = new root.Notification(o.title || '寞寞自习', { body, icon: notifIcon, tag: o.tag || 'momo', silent: false });
       n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };
       return true;
     } catch (e) { return false; }     // 安卓 Chrome 只能用 service worker 发：改用页面里的卡片
@@ -264,7 +264,7 @@
     const art = sigilImg
       ? [{ src: './img/ui/sigil.png', sizes: `${sigilImg.naturalWidth}x${sigilImg.naturalHeight}`, type: 'image/png' }]
       : [96, 256, 512].map((s) => ({ src: M.sigil(s), sizes: `${s}x${s}`, type: 'image/png' })).filter((a) => a.src);
-    try { nav.mediaSession.metadata = new root.MediaMetadata({ title: '你还在听吗', artist: '寞寞的自习室', album: '', artwork: art }); M.mediaSet = true; } catch (e) { /* ignore */ }
+    try { nav.mediaSession.metadata = new root.MediaMetadata({ title: '你还在听吗', artist: '寞寞自习', album: '', artwork: art }); M.mediaSet = true; } catch (e) { /* ignore */ }
   }
 
   // ---------------------------------------------------------------- 控制台（开发者工具）：只说一次，不做检测

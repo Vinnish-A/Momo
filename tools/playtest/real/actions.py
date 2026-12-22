@@ -68,12 +68,14 @@ def act(p, line):
         p.wait_for_timeout(float(arg) * 1000)
     elif cmd == "公屏" or cmd == "私聊" or cmd == "点播":
         if cmd == "私聊":
-            click("[data-ctab=dm]")
             who, _, arg = arg.partition(" ")
-            contact = p.locator(".dm-contact").filter(has_text=who).first
-            if not contact.is_visible():
-                click(".dm-more")
-            contact.click()
+            window = p.locator(f'.dm-contact[data-who="{who}"]')
+            if window.count():
+                window.click()
+            else:
+                click("[data-ctab=public]")
+                p.locator(f'#chat .chat-list :has(> .m-av):has([data-user="{who}"]) .m-av').last.click()
+                click(f'.mc-dm-btn[data-dm-target="{who}"]')
         else:
             click("[data-ctab=public]")
             if cmd == "点播":

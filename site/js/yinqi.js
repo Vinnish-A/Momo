@@ -183,7 +183,7 @@
   };
 
   // ================================================================ 2 转发保平安
-  const FU_TEXT = (url) => `【转发保平安】${(U().siteName && U().siteName()) || '寞寞的自习室'} ${url}\n看到的人转发给三个人 不然她今晚来找你`;
+  const FU_TEXT = (url) => `【转发保平安】${(U().siteName && U().siteName()) || '寞寞自习'} ${url}\n看到的人转发给三个人 不然她今晚来找你`;
   const pageUrl = () => root.location.origin + root.location.pathname;
   const alive = (u) => { const C = WW.chat; return !!(C && C.silent && !C.silent.has(u)); };
   // 一条转发。who: '寞寞'（原帖，整张符）| 常驻名字 | 'self'

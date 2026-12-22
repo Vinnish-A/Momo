@@ -541,7 +541,7 @@
     if (WW.meta?.notify) { WW.meta.notify(body, { after: true, tag: 'momo-21' }); return; }
     try {
       if (root.isSecureContext !== false && 'Notification' in root && root.Notification.permission === 'granted') {
-        const n = new root.Notification('寞寞的自习室', { body, icon: './img/ui/av-her.svg', tag: 'momo-21' });
+        const n = new root.Notification('寞寞自习', { body, icon: './img/ui/av-her.svg', tag: 'momo-21' });
         n.onclick = () => { root.focus(); n.close(); };
         return;
       }

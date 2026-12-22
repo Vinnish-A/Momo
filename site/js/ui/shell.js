@@ -438,6 +438,10 @@
   ui.mobileTabs = {
     set: setMobileTab,
     get: () => mTab,
+    setShown(key, on) {
+      const b = doc.querySelector(`#mobile-tabs [data-mtab="${key}"]`);
+      if (b) b.hidden = !on;
+    },
     setDot(kind, on) {
       const d = doc.querySelector(`#mobile-tabs .mtab-dot[data-dot="${kind}"]`);
       if (d) d.hidden = !on;
@@ -466,6 +470,7 @@
       for (const [key, label, dot] of defs) {
         const b = el('button', { type: 'button', class: 'mtab-btn', role: 'tab', 'data-mtab': key },
           el('span', { text: label }));
+        b.hidden = key === 'dm' && !(ui.dm?.threads?.() || []).some((th) => th.messages.length);
         if (dot) b.append(el('i', { class: 'mtab-dot', 'data-dot': dot, hidden: true, 'aria-hidden': 'true' }));
         bar.append(b);
       }

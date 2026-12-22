@@ -194,6 +194,7 @@
 
 ## 字体
 
+- 左上角「寞寞自习」四个字：站酷快乐体 ZCOOL KuaiLe（https://github.com/googlefonts/zcool-kuaile ），SIL Open Font License 1.1，全文见 `fonts/ZCOOLKuaiLe-OFL.txt`。只留了用到的几个字，存为 `fonts/kuaile-brand.woff2`。
 - 手写字（便利贴、提问箱、会员区标题、她本子上的字和手部机位里的笔记）：龙藏体 Long Cang（© 2018 The Long Cang Project Authors，https://github.com/googlefonts/longcang ），SIL Open Font License 1.1，全文见 `fonts/LongCang-OFL.txt`。用 fonttools 子集化为 GB2312 一级字（3755 字）加常用标点、数字和字母，共 3980 个字形，存为 `fonts/longcang-gb1.woff2`。不在字库里的生僻字（比如观众名字里的）落到系统楷体。
 
 ## 图片

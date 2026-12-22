@@ -1,4 +1,4 @@
-// 右侧 340px 互动栏：顶栏三段切换（公屏 / 私聊 / 亲密度榜）+ 在线观众按钮、
+// 右侧 340px 互动栏：顶栏切换（公屏 / 亲密度榜 / 聊过的人各一个窗口）+ 在线观众按钮、
 // 公屏弹幕列表（置顶、醒目留言、自动滚动、历史回翻、拍一拍、@提及）、
 // 私聊工作区（27 / 芝士焗饭 / 小满 / 夜航 + 回放已故账号会话、截图附件灯箱、信号约定系统提示、100% 兼容 WW.ui.dm.show）、
 // 亲密度榜 1–9 名（4 个 24h 在线已故老账号 × 出事时间线 = 1F 密码，Act 5「救我」0.4–2.2s 错落熄灯）、
@@ -192,17 +192,16 @@
     }
   }
 
-  // ================================================================ 骨架：三标签顶栏 + 公屏 / 私聊 / 亲密度榜 + 底部轻盈输入框
+  // ================================================================ 骨架：公屏 / 亲密度榜 / 聊过的人各一个窗口 + 底部输入框
   box.innerHTML = '';
   box.dataset.tab = 'public';
   const head = el('div', { class: 'chat-head' });
   const tabBar = el('div', { class: 'chat-tabs', role: 'tablist', 'aria-label': '互动栏切换' });
   const tabPublicBtn = el('button', { class: 'ctab is-on', type: 'button', role: 'tab', 'data-ctab': 'public', 'aria-selected': 'true', text: t('tabPublic') || '公屏' });
-  const dmTabDot = el('i', { class: 'tab-dot', hidden: true, 'aria-hidden': 'true' });
-  const tabDmBtn = el('button', { class: 'ctab', type: 'button', role: 'tab', 'data-ctab': 'dm', 'aria-selected': 'false' },
-    el('span', { text: t('tabDm') || '私聊' }), dmTabDot);
   const tabIntBtn = el('button', { class: 'ctab', type: 'button', role: 'tab', 'data-ctab': 'intimacy', 'aria-selected': 'false', text: t('tabIntimacy') || '亲密度榜' });
-  tabBar.append(tabPublicBtn, tabDmBtn, tabIntBtn);
+  // 聊过的人一人一个窗口，和公屏并排；没聊过就没有
+  const dmTabs = el('div', { class: 'dm-tabs' });
+  tabBar.append(tabPublicBtn, tabIntBtn, dmTabs);
   const vwBtn = el('button', { class: 'vw-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'vw-panel' });
   head.append(tabBar, vwBtn);
 
@@ -222,16 +221,9 @@
 
   // 私聊工作区（#dm-panel + .dm-msgs.dm-list.dm-feed 以原生兼容 api.js findBubbleHost('dm')）
   const dmPanel = el('div', { id: 'dm-panel', class: 'dm-panel', hidden: true });
-  const dmContactsBar = el('div', { class: 'dm-contacts', role: 'tablist', 'aria-label': '私聊联系人' });
   const dmThreadHead = el('div', { class: 'dm-thread-head' });
   const dmFeed = el('div', { class: 'dm-msgs dm-list dm-feed', role: 'log', 'aria-live': 'polite' });
-  const moreContacts = el('button', { type: 'button', class: 'dm-more', text: '更多', 'aria-expanded': 'false' });
-  moreContacts.addEventListener('click', () => {
-    const open = dmContactsBar.classList.toggle('is-expanded');
-    moreContacts.textContent = open ? '收起' : '更多';
-    moreContacts.setAttribute('aria-expanded', String(open));
-  });
-  dmPanel.append(el('div', { class: 'dm-directory' }, dmContactsBar, moreContacts), dmThreadHead, dmFeed);
+  dmPanel.append(dmThreadHead, dmFeed);
 
   // 亲密度榜（#intimacy-panel：1–9 名，4 个 24h 在线已故账号 + 常驻，1F 密码来源 & Act 5 错落熄灯）
   const intPanel = el('div', { id: 'intimacy-panel', class: 'intimacy-panel', hidden: true });
@@ -265,8 +257,7 @@
   const giftRing = giftBtn.querySelector('.g-ring-fg');
   const likeBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('likeAria'), title: t('likeAria'), html: icon('heart') });
   const likeN = el('span', { class: 'like-n tnum' });
-  const dmTargetChip = el('span', { class: 'ci-dm-target', hidden: true });
-  const tools = el('div', { class: 'ci-tools' }, emoBtn, giftBtn, likeBtn, likeN, dmTargetChip, el('span', { class: 'grow' }));
+  const tools = el('div', { class: 'ci-tools' }, emoBtn, giftBtn, likeBtn, likeN, el('span', { class: 'grow' }));
   const emoPop = el('div', { class: 'chat-pop', hidden: true, role: 'dialog', 'aria-label': t('emotePanel') });
   const giftPop = el('div', { class: 'chat-pop', hidden: true, role: 'dialog', 'aria-label': t('giftTitle') });
   const opts = el('div', { class: 'ci-opts', role: 'group', 'aria-label': t('optionsAria'), hidden: true });
@@ -276,7 +267,7 @@
 
   box.append(head, vwPanel, dmBanner, pin, scArea, bodyWrap, dmPanel, intPanel, inputArea);
 
-  // ================================================================ 三段切换控制器（公屏 | 私聊 | 亲密度榜）
+  // ================================================================ 切换控制器（公屏 | 亲密度榜 | 私聊窗口）
   let activeTab = 'public'; // 'public' | 'dm' | 'intimacy'
   let publicPhSaved = t('inputPh');
   let publicDisabledSaved = false;
@@ -285,8 +276,6 @@
     if (activeTab === 'dm') {
       const curContact = dmState.current;
       const th = ensureThread(curContact);
-      dmTargetChip.hidden = false;
-      dmTargetChip.innerHTML = icon('dm') + `<span>私聊：<b>${esc(curContact)}</b></span>`;
       if (th.status === 'blocked') {
         input.disabled = true;
         input.placeholder = t('dmBlockedPh') || '对方已拒收你的私聊';
@@ -301,7 +290,6 @@
         input.placeholder = t('dmInputPh', { who: curContact }) || ('发私聊给 ' + curContact + '…');
       }
     } else {
-      dmTargetChip.hidden = true;
       input.disabled = publicDisabledSaved;
       input.placeholder = publicPhSaved;
     }
@@ -314,10 +302,14 @@
     if (typeof o === 'string') o = { contact: o };
     if (next === 'board') next = 'intimacy';
     if (!['public', 'dm', 'intimacy'].includes(next)) next = 'public';
+    if (next === 'dm') {
+      const who = o.contact || dmState.current || dmOpened()[0];
+      if (who) dmState.current = who; else next = 'public';
+    }
     if(next!==activeTab)withdraw();
     activeTab = next;
     box.dataset.tab = next;
-    for (const [b, k] of [[tabPublicBtn, 'public'], [tabDmBtn, 'dm'], [tabIntBtn, 'intimacy']]) {
+    for (const [b, k] of [[tabPublicBtn, 'public'], [tabIntBtn, 'intimacy']]) {
       const on = k === next;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -329,12 +321,12 @@
     intPanel.hidden = next !== 'intimacy';
     if (next === 'dm') {
       hideDmBanner();
-      if (o && o.contact && dmState.threads.has(o.contact)) dmState.current = o.contact;
-      selectDmThread(dmState.current, { silent: true });
-    } else if (next === 'intimacy') {
-      paintIntimacy();
-    } else if (stick) {
-      scrollBottom();
+      selectDmThread(dmState.current, { silent: !o.contact });
+    } else {
+      dmState.current = null;
+      paintDmTabs();
+      if (next === 'intimacy') paintIntimacy();
+      else if (stick) scrollBottom();
     }
     syncComposerForTab();
     emit('ui:chatTab', { tab: next, fromMobile: !!o.fromMobile });
@@ -343,7 +335,6 @@
   chat.switchTab = (next, contactOrOpts) => chat.setTab(next, contactOrOpts);
   chat.tab = () => activeTab;
   tabPublicBtn.addEventListener('click', () => chat.setTab('public'));
-  tabDmBtn.addEventListener('click', () => chat.setTab('dm'));
   tabIntBtn.addEventListener('click', () => chat.setTab('intimacy'));
 
   // ================================================================ 五幕幽灵灰字补全（Tab Ghost-Text Mirror）
@@ -422,10 +413,6 @@
       const th = dmState.threads.get(dmState.current);
       if (th && th.status !== 'online') return '';
       if (dmGhostOverride.has(dmState.current)) return dmGhostOverride.get(dmState.current);
-      if (dmState.current === '27') return dmState.agreedSignal.has('27') ? '记住信号：救我' : '你那边画面也是卡住的吗？';
-      if (dmState.current === '芝士焗饭') return '第868天和第655天的原片还在吗？';
-      if (dmState.current === '夜航') return '亲密度榜上那四个号怎么一直在线？';
-      if (dmState.current === '小满') return '如果待会儿不对劲，记得看公屏信号撤';
       return '';
     }
     const arr = ghost.list || [];
@@ -526,15 +513,9 @@
   });
 
   // ================================================================ 私聊工作区（WW.ui.dm）
-  const DM_CORE_CONTACTS = [
-    { name: '27', role: '常驻 · 夜班考公', status: 'online', seedMsg: '今晚雨声有点闷，你那边画面顺畅吗？有事私聊说。' },
-    { name: '芝士焗饭', role: '常驻 · 录播切片', status: 'online', seedMsg: '欢迎来晚自习，往期录播我整理了一部分，有些旧场次找不到了。' },
-    { name: '小满', role: '常驻 · 备考学生', status: 'online', seedMsg: '小声打个招呼，一起加油写完今晚的计划。' },
-    { name: '夜航', role: '常驻 · 深夜陪读', status: 'online', seedMsg: '别刷太快，安心看书就好。榜上有些老名字挂了很久了。' },
-  ];
+  const DM_REGULARS = ['27', '芝士焗饭', '小满', '夜航'];
   const dmState = {
-    current: '27',
-    order: DM_CORE_CONTACTS.map((c) => c.name),
+    current: null,   // 正开着的私聊窗口
     threads: new Map(),
     pendingOnReply: new Map(),
     agreedSignal: new Set(),
@@ -543,43 +524,31 @@
   };
 
   function ensureThread(who) {
-    who = String(who || '27');
+    who = String(who);
     if (!dmState.threads.has(who)) {
-      const preset = DM_CORE_CONTACTS.find((c) => c.name === who);
-      const isDead = ['橘子汽水', '阿柚', '小林', '原主播'].includes(who);
-      const th = {
-        name: who,
-        role: preset ? preset.role : (isDead ? '往期老观众 · 历史回放' : '直播间观众'),
-        status: preset ? preset.status : 'online', // 'online' | 'blocked' | 'deleted' | 'offline'
-        unread: 0,
-        msgs: [],
-      };
-      if (preset && preset.seedMsg) {
-        th.msgs.push({ id: 'dms' + (++dmState.seq), from: who, text: preset.seedMsg, kind: 'text', time: Date.now() - 180000 });
-      }
-      dmState.threads.set(who, th);
-      if (!dmState.order.includes(who)) dmState.order.push(who);
+      dmState.threads.set(who, { name: who, status: 'online', unread: 0, msgs: [] }); // 'online' | 'blocked' | 'deleted' | 'offline'
     }
     return dmState.threads.get(who);
   }
+  const dmOpened = () => [...dmState.threads.values()].filter((th) => th.msgs.length || th.name === dmState.current).map((th) => th.name);
   // Only regular contacts survive a reload. Replay secrets and callbacks are transient.
   function restoreDm() {
-    const saved = _.get('dmHistory', null);
+    const saved = _.get('dmThreads', null);
     dmState.threads.clear();
     dmState.seq = Number(saved?.seq) || 0;
     dmState.agreedSignal = new Set(Array.isArray(saved?.signals) ? saved.signals : []);
-    for (const {name} of DM_CORE_CONTACTS) {
+    for (const name of DM_REGULARS) {
       const th = ensureThread(name);
       const row = saved?.threads?.[name];
       if (Array.isArray(row?.msgs)) Object.assign(th, row, {name, msgs: row.msgs.slice(-80)});
     }
   }
   function saveDm() {
-    const threads = Object.fromEntries(DM_CORE_CONTACTS.map(({name}) => [name, ensureThread(name)]));
-    _.set('dmHistory', {threads, seq: dmState.seq, signals: [...dmState.agreedSignal]});
+    const threads = Object.fromEntries(DM_REGULARS.map((name) => [name, ensureThread(name)]));
+    _.set('dmThreads', {threads, seq: dmState.seq, signals: [...dmState.agreedSignal]});
   }
   restoreDm();
-  _.on('launcher:fresh', () => { restoreDm(); syncDmDots(); paintDmContacts(); paintDmThread(); });
+  _.on('launcher:fresh', () => { dmState.current = null; restoreDm(); chat.setTab('public'); syncDmDots(); });
 
   function totalDmUnread() {
     let n = 0;
@@ -589,7 +558,6 @@
 
   function syncDmDots() {
     const unread = totalDmUnread() > 0;
-    dmTabDot.hidden = !unread;
     if (ui.mobileTabs && ui.mobileTabs.setDot) ui.mobileTabs.setDot('dm', unread);
   }
 
@@ -600,35 +568,20 @@
     return { text: '在线', cls: 'is-online' };
   }
 
-  function paintDmContacts() {
-    dmContactsBar.innerHTML = '';
-    const names = [...dmState.order];
-    moreContacts.hidden = names.length <= 4;
-    if (!moreContacts.hidden && names.indexOf(dmState.current) >= 3) {
-      names.splice(2, 0, ...names.splice(names.indexOf(dmState.current), 1));
-    }
-    for (const name of names) {
-      const th = ensureThread(name);
-      const sm = statusMeta(th.status);
-      const on = dmState.current === name;
-      const b = el('button', {
-        type: 'button',
-        role: 'tab',
-        'aria-selected': on ? 'true' : 'false',
-        class: 'dm-contact' + (on ? ' is-on' : '') + ' ' + sm.cls,
-        'data-who': name,
-      },
-      el('span', { class: 'dmc-av' },
+  function paintDmTabs() {
+    const names = dmOpened();
+    dmTabs.replaceChildren(...names.map((name) => {
+      const th = ensureThread(name), on = activeTab === 'dm' && dmState.current === name;
+      const b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(on), 'data-who': name,
+        class: 'ctab dm-contact ' + statusMeta(th.status).cls + (on ? ' is-on' : '') },
         el('img', { src: _.avatarUrl(null, name), alt: '' }),
-        el('i', { class: 'dmc-st ' + sm.cls })),
-      el('span', { class: 'dmc-name', text: name }),
-      el('i', { class: 'dmc-dot', hidden: !(th.unread > 0) }));
-      b.addEventListener('click', () => {
-        if (dmContactsBar.classList.contains('is-expanded')) moreContacts.click();
-        selectDmThread(name);
-      });
-      dmContactsBar.append(b);
-    }
+        el('span', { text: name }),
+        el('i', { class: 'dmc-dot', hidden: !(th.unread > 0) }));
+      b.addEventListener('click', () => chat.setTab('dm', { contact: name }));
+      return b;
+    }));
+    dmTabs.querySelector('.is-on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    ui.mobileTabs?.setShown('dm', names.length > 0);
   }
 
   function renderDmBubble(m) {
@@ -665,6 +618,7 @@
   }
 
   function paintDmThread() {
+    if (!dmState.current) return;
     const th = ensureThread(dmState.current);
     const sm = statusMeta(th.status);
     dmThreadHead.innerHTML = '';
@@ -677,12 +631,9 @@
         })
       : null;
     if (fwdBtn) fwdBtn.addEventListener('click', () => dmApi.forwardLatestQbox(th.name));
-    dmThreadHead.append(
-      el('div', { class: 'dmth-l' },
-        el('b', { text: th.name }),
-        el('span', { class: 'dmth-role', text: th.role })),
-      ...(fwdBtn ? [fwdBtn] : []),
-      el('span', { class: 'dmth-badge ' + sm.cls }, el('i'), el('span', { text: sm.text })));
+    if (fwdBtn) dmThreadHead.append(fwdBtn);
+    if (th.status !== 'online') dmThreadHead.append(el('span', { class: 'dmth-badge ' + sm.cls, text: sm.text }));
+    dmThreadHead.hidden = !dmThreadHead.children.length;
     dmFeed.innerHTML = '';
     for (const m of th.msgs) dmFeed.append(renderDmBubble(m));
     requestAnimationFrame(() => { dmFeed.scrollTop = dmFeed.scrollHeight; });
@@ -694,7 +645,7 @@
     th.unread = 0;
     saveDm();
     syncDmDots();
-    paintDmContacts();
+    paintDmTabs();
     paintDmThread();
     syncComposerForTab();
     if (!o.silent) emit('dm:thread', { user: th.name });
@@ -720,10 +671,8 @@
       hideDmBanner();
       if (ui.mobileTabs && root.matchMedia('(max-width: 760px)').matches && doc.body.classList.contains('route-live')) {
         ui.mobileTabs.set('dm');
-      } else {
-        chat.setTab('dm');
       }
-      selectDmThread(from);
+      chat.setTab('dm', { contact: from });
     });
     xBtn.addEventListener('click', (e) => { e.stopPropagation(); hideDmBanner(); });
     dmBanner.append(openBtn, xBtn);
@@ -770,12 +719,10 @@
       th.unread = (th.unread || 0) + 1;
       syncDmDots();
     }
-    if (activeTab === 'dm') {
-      paintDmContacts();
-      if (dmState.current === th.name) {
-        dmFeed.append(renderDmBubble(entry));
-        requestAnimationFrame(() => { dmFeed.scrollTop = dmFeed.scrollHeight; });
-      }
+    paintDmTabs();
+    if (viewingThis) {
+      dmFeed.append(renderDmBubble(entry));
+      requestAnimationFrame(() => { dmFeed.scrollTop = dmFeed.scrollHeight; });
     }
     saveDm();
     return entry;
@@ -888,7 +835,7 @@
       dmState.agreedSignal.clear();
       chatLog.reset();
     }
-    for (const {name} of DM_CORE_CONTACTS) {
+    for (const name of DM_REGULARS) {
       const th=ensureThread(name);
       const history=lines.filter(l=>l.channel==='dm:'+name);
       if (!history.length || (!replace && th.msgs.length)) continue;
@@ -896,7 +843,7 @@
         from:l.actor||self.name,self:!l.actor,text:l.text,time:Date.now()-(history.length-i)*3000}));
     }
     saveDm();
-    paintDmContacts();
+    paintDmTabs();
     paintDmThread();
   };
   dmApi.show = function (from, text, o = {}) {
@@ -904,31 +851,23 @@
   };
   dmApi.push = (who, msg) => appendDmMessage(who, msg || {});
   dmApi.openThread = function (who) {
-    ensureThread(who);
-    chat.setTab('dm');
-    selectDmThread(who);
+    chat.setTab('dm', { contact: who });
   };
   dmApi.setStatus = function (who, status) {
     const th = ensureThread(who);
     const mapped = status === 'HOSTILE_LOCKED' ? 'blocked' : (['online', 'blocked', 'deleted', 'offline'].includes(status) ? status : 'online');
     th.status = mapped;
     saveDm();
-    paintDmContacts();
+    paintDmTabs();
     if (dmState.current === th.name) paintDmThread();
     syncComposerForTab();
     emit('dm:status', { user: th.name, status: mapped });
-  };
-  dmApi.setUnread = function (on) {
-    if (!on) { for (const th of dmState.threads.values()) th.unread = 0; }
-    else { ensureThread(dmState.current).unread = Math.max(1, ensureThread(dmState.current).unread); }
-    syncDmDots();
-    paintDmContacts();
   };
   dmApi.threads = () => Array.from(dmState.threads.values()).map((th) => ({
     name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
   }));
   dmApi.send = function (to, text, dmOpts = {}) {
-    const target = String(to || dmState.current || '27');
+    const target = String(to || dmState.current);
     const th = ensureThread(target);
     const val = String(text || '').trim();
     if (!val || th.status !== 'online') return false;
@@ -954,7 +893,7 @@
     return true;
   };
   dmApi.forwardLatestQbox = function (to, idxFromEnd = 0) {
-    const target = String(to || dmState.current || '27');
+    const target = String(to || dmState.current);
     const history = WW.director.st.qbox.history;
     if (!history.length) return false;
     return dmApi.forwardQbox(target, history.at(-1 - idxFromEnd));
@@ -969,7 +908,6 @@
     const name = String(who || '橘子汽水');
     const th = ensureThread(name);
     th.status = 'online';
-    th.role = '历史回放观众 · 第 ' + String(vodId || '').replace(/^d0*/, '') + ' 天';
     const entry = appendDmMessage(name, { text: secretText, time: Date.now() });
     th.status = 'offline';
     syncComposerForTab();
@@ -980,7 +918,7 @@
       th.status = 'deleted';
       const domNode = dmFeed.querySelector(`[data-mid="${entry.id}"]`);
       if (domNode) domNode.replaceWith(renderDmBubble(entry));
-      paintDmContacts();
+      paintDmTabs();
       if (dmState.current === name) paintDmThread();
       syncComposerForTab();
       if (typeof onWipe === 'function') { try { onWipe(); } catch (e) { /* ignore */ } }
@@ -1000,7 +938,7 @@
         appendDmMessage(who, { text: '不是说好发信号一起走吗……你自己在那扇门里跑掉了。' });
         dmApi.setStatus(who, 'blocked');
       } else if (summary.endedC) {
-        appendDmMessage(who, { kind: 'deleted', text: '[该账号无响应 · 会话已归档]' });
+        if (ensureThread(who).msgs.length) appendDmMessage(who, { kind: 'deleted', text: '[该账号无响应 · 会话已归档]' });
         dmApi.setStatus(who, 'deleted');
       }
     }
@@ -2271,7 +2209,7 @@
     emit('viewers:open');
   });
   renderViewers();
-  paintDmContacts();
+  paintDmTabs();
   paintDmThread();
   syncGhostMirror();
   updCount();
