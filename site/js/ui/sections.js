@@ -301,7 +301,7 @@
         plays: 1,
         lighting: 'night',
         thumb: _.asset('img/thumbs/d0001.jpg'),
-        desc: '试播留档（360p 原始画质 · 无背景配乐）',
+        desc: '试播留档 · 无背景配乐',
       };
     }
     const meta = {

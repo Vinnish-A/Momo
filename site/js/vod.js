@@ -344,7 +344,7 @@
         id: 'd0001',
         day: 0,
         title: '陪你自习 · 第0天',
-        desc: '试播 · 无背景音乐 · 原始 360p 采集流',
+        desc: '试播 · 无背景音乐',
         music: null,
         viewers: 1,
         durSec,
