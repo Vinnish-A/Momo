@@ -517,9 +517,9 @@
 
   async function story(path = '', body) {
     const route = 'story/' + encodeURIComponent(await session()) + path;
-    const result = await (path && path !== '/ring' ? postMogents(route, body || {},path==="/jump"?120000:20000) : getMogents(route, 20000));
-
-    return result;
+    // 同步剧情时后端可能正在写迟到的回话或遗言，跟普通回话等一样久；等久了演成直播卡顿
+    if (path === '/jump') return postMogents(route, body, 120000);
+    return WW.lag.cover(path && path !== '/ring' ? postMogents(route, body || {}, REPLY_MS) : getMogents(route, REPLY_MS));
   }
 
 
