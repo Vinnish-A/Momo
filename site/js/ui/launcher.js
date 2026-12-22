@@ -310,7 +310,7 @@
     applySnapshotToRuntime(record);
     _.emit('launcher:loaded', { slot:idx+1,record });
     sessionStorage.setItem('resume-story','1');
-    if (WW.story.at) history.replaceState(null,'',location.pathname);
+    if (WW.story.at) history.replaceState(null,'',location.pathname+'?dev');
     location.reload();
     return record;
   }

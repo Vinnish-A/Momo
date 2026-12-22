@@ -75,6 +75,7 @@
     if (WW.climax && WW.climax.running) return 'climax';
     if ((WW.games && WW.games.running) || d.gameOn) return 'game';
     if (s.ended || s.left) return 'offair';
+    if (d.hold) return 'hold';
     return '';
   }
   const blocked = () => !!why();

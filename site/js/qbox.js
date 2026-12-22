@@ -18,6 +18,7 @@
     const box = state();
     const stage = director.st.stage;
     if (box.closed || ui.isLocked() || ui.pending()) return;
+    if (!director.st.name) { ui.restoreDraft(text); director.askName(); return; }
     ui.setPending(true);
     try {
       let outcome;

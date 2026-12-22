@@ -378,6 +378,7 @@
   M.shots = () => +st().shots || 0;
   function onShot(kind) {
     if (RG.on) return;                            // 她已经在捶屏幕了
+    if (!nameOf()) return;                       // 还没起名字：不算张数，也没有反应
     if (since(lastShot) < 2000) return;          // 同一张：keydown 和 keyup、组合键和随后的失焦
     lastShot = now();
     if (offAir()) {                              // 下播以后：只悄悄记一张，不出声、不看、不盖卡、不打字

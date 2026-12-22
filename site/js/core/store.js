@@ -2,6 +2,8 @@
 (function (root) {
   const WW = (root.WW = root.WW || {});
   const P = 'momo:';
+  // 管理员模式（?dev 跳段、?at= 跳节点）的进度只留在这个标签页里：截图次数、名字、存档都不和正常游玩混在一起
+  if (/[?&](dev\b|at=)/.test(root.location.search)) Object.defineProperty(root, 'localStorage', { value: root.sessionStorage });
   let ls = null;
   try { ls = root.localStorage; ls.setItem(P + '_t', '1'); ls.removeItem(P + '_t'); } catch (e) { ls = null; }
   const mem = new Map();

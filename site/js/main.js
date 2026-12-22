@@ -34,10 +34,6 @@ async function boot() {
     WW.bus.on('music:ended', () => WW.ui.live?.setMusic?.({ ended: true }));
     WW.stage?.on?.('lightning', () => {});
   } catch (e) { console.warn('audio wiring', e); }
-  if (WW.ui?.launcher?.isOpen?.() && WW.director) {
-    WW.director.hold = true;
-    WW.bus?.on?.('launcher:close', () => { WW.director.hold = false; });
-  }
   try { await WW.director.start(); } catch (e) { console.error('director', e); }
   // 直播里的歌单：从随便哪一首开始（下播以后和余波由 climax.js 管）
   if (!WW.director?.st?.ended) WW.audio?.music?.play?.(Math.floor(Math.random() * 8), { list: 'now' });

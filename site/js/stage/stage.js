@@ -30,7 +30,6 @@ export const STAGE_CONFIG = {
   desk: { top: 1.0, front: 0.75, depth: 0.72, width: 2.4, x: 0 },
   notebook: { x: 0.04, z: 0.42, rotY: 0.1, top: 1.012, w: 0.42, d: 0.3 },
   mug: { x: -0.36, z: 0.36, r: 0.042, h: 0.095, color: 0xe9e2d4, handleYaw: 2.4 },
-  inkHair: true, // the shared rig recolours hair, brows and irises to Momo's ink black
   // the second cup (prop('cup2')): where it ends up on the empty side of the desk, and how far she pushes it there [dx, dz]
   cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04] },
   // The drawn mug in the room picture. While the 3D mug rests, the 3D one is hidden and the drawing shows;
@@ -212,14 +211,9 @@ export async function createStage(host, opts = {}) {
   L.phone.position.set(cfg.phone.pos[0], cfg.phone.pos[1] + 0.05, cfg.phone.pos[2]);
   for (const l of Object.values(L)) { scene.add(l); if (l.target) scene.add(l.target); }
 
-  // depth-only desk occluder, drawn first
-  const d = cfg.desk;
-  const occ = new THREE.Mesh(new THREE.BoxGeometry(d.width, 1.2, d.depth), new THREE.MeshBasicMaterial({ colorWrite: false }));
-  occ.position.set(d.x, d.top - 0.6, d.front - d.depth / 2); occ.renderOrder = -10;
-  scene.add(occ);
-
   // ---------- the girl ----------
   const rig = await loadRig(o.model, scene, cfg, rng);
+  const d = cfg.desk, occ = rig.deskMask; // the shared desk: hides and cuts her at its rear edge (rig.js)
   // Keep the desk lamp's warm cheek and the monitor's cool shadow separate.
   rig.vrm.scene.traverse(mesh => {
     if (!mesh.isMesh) return;
@@ -637,6 +631,7 @@ export async function createStage(host, opts = {}) {
 
   // ---------- layout: a 16:9 frame that covers the host ----------
   const frame = { hw: 1, hh: 1, vw: 1, vh: 1, ox: 0, oy: 0, dpr: 1 };
+  let paused = false, stir = false;   // stir：暂停以后只有她还在动（第四幕起慢慢抬头）
   function layout() {
     const r = host.getBoundingClientRect();
     const hw = Math.max(2, Math.round(r.width)), hh = Math.max(2, Math.round(r.height));
@@ -650,6 +645,7 @@ export async function createStage(host, opts = {}) {
     rain.layout(vw, vh);
     updateFaceKeep(); if (camState.shot === 'stream') camState.zoom = faceKeep.z;
     applyCamera();
+    if (paused) { rain.draw(0); drawFx(0); }
     if (bgInfo && r.width >= 4 && r.height >= 4) { drawPatch(); drawHide(); } // player hidden (ended, no mini-player): nothing to patch yet
   }
   let inviteZ = 0;
@@ -910,7 +906,6 @@ export async function createStage(host, opts = {}) {
 
   // ---------- frame loop ----------
   const loop = { running: false, last: 0, acc: 0, cap: o.fps || (o.mode === 'vod' ? 24 : 60), hidden: document.hidden, inView: true, raf: 0, frozenUntil: 0, speed: o.speed || 1, visible: true, jumped: false };
-  let paused = false;
   // §6.3 (all silent): split = PiP open, the page's player shows the empty chair; penR = the pen stopped, eyes up (#5);
   // bfz = the fake buffering freeze (#8); ef = eyes alone follow a cursor resting on her (#4); sfl = scroll-follow (#3)
   const split = { on: false }, penR = { on: false, g: null }, bfz = { h: null, t: 0, pending: null };
@@ -968,6 +963,7 @@ export async function createStage(host, opts = {}) {
   }
   function step(dt) {
     syncPaused();
+    if (paused && !bo.on && !apr.on && !ib.on) { if (stir) perf.update(dt); return; }   // 暂停：热气、雨、显示器、光全停在这一帧
     if (voice.an) {
       // mouth from the voice: RMS of the analyser's waveform, fast attack, slower release, capped
       const an = voice.an; if (!voice.buf || voice.buf.length !== an.fftSize) voice.buf = new Float32Array(an.fftSize);
@@ -2634,8 +2630,9 @@ export async function createStage(host, opts = {}) {
 
   // ---------- the monitor screen she reads ----------
   // The drawing shows its back. With sideScreen(true) the 3D panel also stands in the stream shot, over the drawn one
-  // and turned a little towards the lens, so what is on it can be read at an angle; otherwise only the dolly sees it.
-  const MON = { c: new V3(0.6, 1.29, -0.12), w: 0.5, h: 0.29, yaw: -0.7, scale: 0.85 };
+  // turned a little towards her and upright like the furniture around it (no pitch: that skews the whole screen in the
+  // lens). It has to cover the drawn monitor, whose back would show behind it; otherwise only the dolly sees it.
+  const MON = { c: new V3(0.612, 1.238, -0.12), w: 0.5, h: 0.29, yaw: -0.24, scale: 0.94 };
   const monitor3d = new THREE.Group(); monitor3d.visible = false; scene.add(monitor3d);
   const monDefault = document.createElement('canvas'); monDefault.width = 512; monDefault.height = 296;
   {
@@ -2666,8 +2663,7 @@ export async function createStage(host, opts = {}) {
   }
   function monContentSize() { return monScr ? [MON.w * monScr.scale.x, MON.h * monScr.scale.y] : [MON.w, MON.h]; }
   {
-    const toHer = new V3(0.05, 1.42, 0.2).sub(MON.c);
-    monitor3d.position.copy(MON.c); monitor3d.rotation.set(-Math.atan2(toHer.y, Math.hypot(toHer.x, toHer.z)), MON.yaw, 0, 'YXZ'); monitor3d.scale.setScalar(MON.scale);
+    monitor3d.position.copy(MON.c); monitor3d.rotation.y = MON.yaw; monitor3d.scale.setScalar(MON.scale);
     const bez = new THREE.Mesh(new THREE.BoxGeometry(MON.w + 0.026, MON.h + 0.026, 0.028), new THREE.MeshLambertMaterial({ color: 0x0b0c0f }));
     bez.position.z = -0.0145; monitor3d.add(bez);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), new THREE.MeshBasicMaterial({ color: 0x050608, toneMapped: false })); glass.position.z = 0.0001; monitor3d.add(glass);
@@ -5721,6 +5717,7 @@ vec3 wwBangs(vec3 p) {
     mouth(analyser) { voice.an = analyser && typeof analyser.getFloatTimeDomainData === 'function' ? analyser : null; if (!voice.an) voice.v = 0; },
     gaze(target, gopt = {}) {
       if (target == null || target === 'auto') { perf.gaze(null); return; }
+      if (gopt.whilePaused) stir = paused;
       let pt;
       if (target === 'camera') pt = () => camera.position;
       else if (target === 'monitor') pt = points.monitor.clone();
@@ -5729,7 +5726,7 @@ vec3 wwBangs(vec3 p) {
       else if (target === 'desk') pt = () => perf.penFix.clone();
       else if (typeof target === 'object' && 'x' in target) { const ray = clientRay(target.x, target.y); const depth = 0.6; pt = ray.o.clone().add(ray.d.multiplyScalar(depth / Math.max(0.2, -ray.d.z))); }
       else return;
-      perf.gaze(pt, { ...gopt, cam: target === 'camera', follow: gopt.follow ?? (target === 'camera' && gopt.blink === false ? 1 : undefined) });
+      perf.gaze(pt, { ...gopt, cam: target === 'camera', follow: gopt.follow ?? (target === 'camera' && gopt.blink === false ? 1 : target === 'monitor' ? 0.88 : undefined) });
       if (perf.gazeOv) perf.gazeOv.cam = target === 'camera';
       if (wantSnap(target === 'camera', gopt.snap)) gazeSnap();
     },
@@ -6245,7 +6242,7 @@ vec3 wwBangs(vec3 p) {
       return p;
     },
     setRealEyeTexture(url) { o.realEyeUrl = url; realTex = null; return getRealTex(); },
-    pause(b) { paused = !!b; syncPaused(); },
+    pause(b) { paused = !!b; stir = false; syncPaused(); },
     setLighting(name) { setLighting(name); return loadBackground(name); },
     setSpeed(k) { loop.speed = Math.max(0.05, +k || 1); },
     setFpsCap(n) { loop.cap = Math.max(5, +n || 60); },

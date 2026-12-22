@@ -170,6 +170,7 @@
     // 两种结局之后：余波
     if (st.ended) { WW.climax.aftermath({ revisit, left: st.s5 && !st.ended }); return; }
 
+    D.hold = true;     // 起好名字之前剧情不开始，吓人的、插曲、截图反应都不出
     setupLive(day, revisit);
     wireUi();
     WW.vod?.init(D);
@@ -178,6 +179,8 @@
     if (!/[?&]nowarm=1\b/i.test(location.search)) setTimeout(() => stage()?.breakoutPrepare?.(), 25000);
     const go = async () => {
       if (ui().launcher.isOpen()) await new Promise(resolve=>bus().once('launcher:close', resolve));
+      if (!WW.story.at) await named();
+      D.hold = false;
       D.enteredAt=vnow();
       await WW.story.start();
     };
@@ -256,7 +259,7 @@
     try { const keep = WW.store.get('st', null); WW.store.clear(); if (keep) WW.store.set('st', keep); } catch (e) { /* ignore */ }
     try { if (pid != null) localStorage.setItem('momo:pid', pid); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)
     try { for (const k of Object.keys(localStorage)) if ((/^(ww[._]|momo[:_])/.test(k)) && k !== 'momo:st' && k !== 'momo:pid') localStorage.removeItem(k); } catch (e) { /* ignore */ }
-    try { for (const k of Object.keys(sessionStorage)) if (/^(ww[._]|momo[:_])/.test(k)) sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
+    try { for (const k of Object.keys(sessionStorage)) if (/^(ww[._]|momo[:_])/.test(k) && k !== 'momo:st' && k !== 'momo:pid') sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
   }
   function kickReset(e) {
     const why = (e && e.why) || 'zaima';
@@ -549,8 +552,6 @@
     switch(node) {
       case 'welcome':
         st.said.zaima=true;
-        if(!st.name) await askName();
-        if(!valid())return;
         U.chat.setOptions?.(['我在准备期末考试','我在考研','路过，随便看看']);
         cleanup(()=>U.chat.setOptions?.(null));
         break;
@@ -1002,6 +1003,7 @@
     }
   }
   async function chickenRun() {
+    const sleep = ui().live.sleep;     // 玩家暂停画面，手机上放的东西也停在那儿
     try { WW.fx?.preload?.([CHICK_HIT, './img/photo/chicken_hen.jpg']); audio()?.preload?.(['scream_hit', 'scream_tail']); } catch (e) { /* ignore */ }
     const S = stage(), C = chat(), A = audio(), U = ui(), B = D.data.beats?.chicken || {};
     const dm = U.live?.danmaku, SP = S?.phone, PC = await ensurePhonecast();
@@ -3545,6 +3547,13 @@
 
   // ---------- 取名 ----------
   let pendingText = null, naming = false;
+  // 关掉取名框可以先看看房间，过半分钟再问；故事从起好名字开始
+  async function named() {
+    while (!st.name) {
+      await askName();
+      if (!st.name) await Promise.race([new Promise((r) => bus().once('story:named', r)), sleep(30000)]);
+    }
+  }
   async function askName() {
     if (naming || st.name) return !!st.name;
     naming = true;
@@ -3776,9 +3785,10 @@
   // ---------- 暂停：第四段起，她的头慢慢抬起来看镜头 ----------
   function onPause({ paused }) {
     stage()?.pause?.(!!paused);
+    clearTimeout(D.pauseT);
     if (paused && st.stage >= 4 && !st.pauseStare && !WW.climax?.running) {
       st.pauseStare = true; save();
-      setTimeout(() => stage()?.gaze?.('camera', { hold: 600000, blink: false, slow: true }), 900);
+      D.pauseT = setTimeout(() => stage()?.gaze?.('camera', { hold: 600000, blink: false, slow: true, whilePaused: true }), 900);
       D.pauseStaring = true;
     } else if (!paused && D.pauseStaring) {
       D.pauseStaring = false; stage()?.gaze?.('desk');
@@ -3870,6 +3880,7 @@
   D.whenWatching = whenWatching;
   D.goQuiet = goQuiet;
   D.sticky = sticky;
+  D.askName = askName;
   D.crowdSay = crowdSay;
   D.crowdIds = () => [...(D._seen || [])].slice(-40);
   // ?dev 才有：跳段、单跑一拍、直接进高潮、强制某个结局（配 &pace=0.2 缩短等待）
@@ -3883,7 +3894,7 @@
       pace: DEVK,
       st: () => st,
       skipIntro(name) {
-        if (!st.name) { st.name = name || '阿青'; save(); ui().chat?.setSelf?.({ name: st.name, avatar: st.avatar }); }
+        if (!st.name) { st.name = name || '阿青'; save(); ui().chat?.setSelf?.({ name: st.name, avatar: st.avatar }); ui().nick.close(); bus().emit('story:named', { name: st.name }); }
         Object.assign(st.said, { youth: true, hello: true, zaima: true, penDrop: true });
         st.beat5_completed = true; WW.runState?.patch?.({ beat5_completed: true });
         st.firstMsg = st.firstMsg || '你好'; save();
@@ -3893,9 +3904,9 @@
       },
       stage(n, o = {}) {
         D.dev.skipIntro(o.name);
-        clearStageTimers(); D.hold = false;
-
-        enter(n, { resume: true });
+        const jump = () => { clearStageTimers(); D.hold = false; enter(n, { resume: true }); };
+        jump();
+        if (!WW.story.current) bus().once('story:node', () => setTimeout(jump));     // 故事刚接上时会先进第一幕，再跳一次
         return st.stage;
       },
       beat(name, ...a) { const f = BEATS[name]; if (!f) throw new Error('no beat ' + name); return f(...a); },

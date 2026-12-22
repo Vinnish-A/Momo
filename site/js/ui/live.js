@@ -577,6 +577,10 @@
     const was = cs.paused;
     cs.paused = on;
     P.classList.toggle('is-paused', on);
+    if (on !== was) {
+      if (!DM.frozen) for (const it of DM.items) it.anim[on ? 'pause' : 'play']();
+      WW.bus.emit(on ? 'player:held' : 'player:resumed');
+    }
     setIcon(bPlay, on ? 'play' : 'pause', on ? t('ctl.play') : t('ctl.pause'));
     clearTimeout(resumeT);
     chipPaused.classList.remove('fade-out');
@@ -592,6 +596,17 @@
     }
   };
   live.isPaused = () => cs.paused;
+  // 只在画面没暂停的时候走的等待：画面里正在演的东西用它
+  live.sleep = async function (ms) {
+    while (ms > 0) {
+      if (cs.paused) await new Promise((r) => WW.bus.once('player:resumed', r));
+      const t0 = performance.now();
+      let off, tm;
+      await new Promise((r) => { tm = setTimeout(r, ms); off = WW.bus.on('player:held', r); });
+      clearTimeout(tm); off();
+      ms -= performance.now() - t0;
+    }
+  };
   live.soundChip = function (show) { chipSound.hidden = !show || gate.open; };
 
   let loadAuto = true;
@@ -945,7 +960,7 @@
     if (dmFloor.length) dmFloorT = setTimeout(dmFlushFloor, Math.max(16, dmFloor[0].due - now));
   }
   dm.push = function (text, o = {}) {
-    if (DM.frozen || text == null || text === '') return null;
+    if (DM.frozen || cs.paused || text == null || text === '') return null;
     if (dmHushed() && !o.force && !o.peak) return null;
     if (!o.now && !o.urgent && !o.peak && !(WW.climax && WW.climax.running) && ui.stimulus && ui.stimulus.at) {
       const now = performance.now();

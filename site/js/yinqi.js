@@ -30,7 +30,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const safe = () => !!WW.safeMode;
   const climax = () => !!(WW.climax && WW.climax.running);
-  const live = () => !doc.hidden && !climax() && !st().ended;
+  const live = () => !doc.hidden && !climax() && !st().ended && !D()?.hold;
   const modalUp = () => { try { const u = _(); return !!(u && u.modal && u.modal.top && u.modal.top()); } catch (e) { return false; } };
 
   // ---------------------------------------------------------------- 次数（这一次打开页面里）

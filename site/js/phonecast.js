@@ -115,8 +115,8 @@
       c.classList.remove('is-paused');
       return new Promise((resolve) => {
         let done = false;
-        const finish = () => { if (done) return; done = true; clearTimeout(tm); resolve(); };
-        const tm = setTimeout(finish, fallbackMs + 400);
+        const finish = () => { if (done) return; done = true; resolve(); };
+        WW.ui.live.sleep(fallbackMs + 400).then(finish);
         const startBar = (durMs) => {
           if (!bar) return;
           bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth;
@@ -205,5 +205,18 @@
       w.classList.remove('is-on'); setTimeout(() => w.remove(), 500);
     },
   };
+  // 玩家暂停直播：滑动、进度条、视频都停在那一帧，继续时从那儿接着放
+  let playing = [];
+  WW.bus.on('player:held', () => {
+    if (!win) return;
+    win.getAnimations({ subtree: true }).forEach((a) => a.pause());
+    playing = [...win.querySelectorAll('video')].filter((v) => !v.paused);
+    playing.forEach((v) => v.pause());
+  });
+  WW.bus.on('player:resumed', () => {
+    if (!win) return;
+    win.getAnimations({ subtree: true }).forEach((a) => a.play());
+    playing.forEach((v) => v.play());
+  });
   WW.phonecast = P;
 })();

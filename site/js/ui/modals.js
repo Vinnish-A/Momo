@@ -456,6 +456,21 @@
 
     doc.body.append(orb);
     Q.orb = orb;
+    // 没拖过的时候，蛋摆在她桌上：笔筒左边那块空桌面，控制条上面
+    const player = doc.getElementById('player');
+    const onDesk = () => {
+      if (_.get('qboxOrbPos', null) || orb.classList.contains('is-dragging')) return;
+      const r = player.getBoundingClientRect(), top = r.bottom - 62 - orb.offsetHeight;
+      const shown = r.width && !player.closest('#mini-dock') && top > 90 && top + orb.offsetHeight < root.innerHeight - 8;
+      Object.assign(orb.style, shown
+        ? { left: Math.round(r.left + r.width * .66) + 'px', top: Math.round(top) + 'px', right: 'auto', bottom: 'auto' }
+        : { left: '', top: '', right: '', bottom: '' });
+      placeQbox();
+    };
+    new ResizeObserver(onDesk).observe(player);
+    root.addEventListener('scroll', onDesk, { passive: true });
+    root.addEventListener('hashchange', () => requestAnimationFrame(onDesk));
+    onDesk();
     Q.orbDot = dot;
     Q.orbTime = timeTag;
     syncQboxVisualState();
@@ -466,9 +481,11 @@
   function placeQbox() {
     if (!Q.dlg || root.innerWidth <= 760) return;
     const r = Q.orb.getBoundingClientRect(), vw = root.innerWidth, vh = root.innerHeight;
-    const w = 380, up = r.top + r.height / 2 > vh / 2, right = r.left + r.width / 2 > vw / 2;
+    const w = 380, up = r.top + r.height / 2 > vh / 2, right = r.left + w > vw - 12;
     const h = Math.min(560, up ? r.top - 46 : vh - r.bottom - 24);
-    const x = Math.max(12, Math.min(vw - w - 12, right ? r.right - w : r.left));
+    const chat = doc.querySelector('.chat-col').getBoundingClientRect().left;
+    const edge = chat > r.right ? chat - 8 : vw - 12;     // 别压住公屏
+    const x = Math.max(12, Math.min(edge - w, right ? r.right - w : r.left));
     Object.assign(Q.dlg.style, { left: x + 'px', top: (up ? r.top - 34 - h : r.bottom + 12) + 'px', width: w + 'px', height: h + 'px',
       transformOrigin: `${r.left + r.width / 2 - x}px ${up ? '100%' : '0'}` });
   }
