@@ -12,7 +12,7 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 // 1. EXACT PR #20 `0314` UNINTERRUPTED MECHANICAL DANCE CAROUSEL CATALOG
 //    Order:
 //      1) Suite `disco`    (`safe314_track_disco`)   : M85 -> ape_scratch_head_groove -> M86..M90
-//      2) Suite `hiphop`   (`safe314_track_hiphop`)  : M71..M76
+//      2) Suite `hiphop`   (`safe314_track_hiphop`)  : M71, M73..M76
 //      3) Suite `electro`  (`safe314_track_electro`) : M82 -> M83 -> M84
 //      4) Suite `fortnite` (`safe314_track_fortnite`): M91..M108 -> loops!
 // ============================================================================
@@ -31,7 +31,6 @@ export const SAFE314_DANCE_CAROUSEL = [
 
   // --- Suite 2: Street / Hip-Hop Breakbeat (`safe314_track_hiphop.mp3`) ---
   { code: 'M71', id: 'street_thomas_groove', zh: 'M71 街舞摇滚下潜回旋步', track: 'safe314_track_hiphop', dur: 3.4, bpm: 108 },
-  { code: 'M72', id: 'street_windmill_freeze', zh: 'M72 街舞旋身接斜踢比耶定格', track: 'safe314_track_hiphop', dur: 3.4, bpm: 108 },
   { code: 'M73', id: 'street_toprock_sixstep', zh: 'M73 街舞交叉摇滚步 Toprock', track: 'safe314_track_hiphop', dur: 3.4, bpm: 108 },
   { code: 'M74', id: 'street_locking_point', zh: 'M74 街舞 Locking 绕腕锁肩指镜头', track: 'safe314_track_hiphop', dur: 3.5, bpm: 108 },
   { code: 'M75', id: 'street_waacking_vogue', zh: 'M75 街舞 Waacking 轮臂接 Vogue 画框', track: 'safe314_track_hiphop', dur: 3.5, bpm: 108 },
@@ -71,14 +70,14 @@ const ALL_314_TRACKS = [
 ];
 
 // ============================================================================
-// 2. TRUE 2-BONE ANALYTICAL ARM + LEG IK 34-DANCE SOLVER (`solveLimbIK`)
+// 2. TRUE 2-BONE ANALYTICAL ARM + LEG IK DANCE SOLVER (`solveLimbIK`)
 //    Works identically on BOTH `external_three_vrm` (`momo-aloof.vrm`) AND
 //    `builtin_momo_aloof_vrm_bundle`!
 //    - Enforces `interiorElbow >= 60°` (strictly >= 58°), pure 1-DOF elbow &
 //      knee hinges (`0` axial twist on `lowerArm` / `lowerLeg`), humerus twist
 //      coupling, and clamped wrist twist `<= 44°` (ZERO candy-wrapper sleeves!).
 //    - Drives `footL`, `footR`, `hips`, `spine/chest`, `head`, `handL`, `handR`
-//      and 30-bone finger grips in real 3D stage meters across all 34 dances!
+//      and 30-bone finger grips in real 3D stage meters across all dances!
 // ============================================================================
 
 function s5(x) {
@@ -748,7 +747,7 @@ function danceFrame(THREE, charAdapter, item, localT, resetSprings) {
     }
 
     // =========================================================================
-    // SUITE 2: STREET / HIP-HOP BREAKBEAT (6 Dances: M71 - M76)
+    // SUITE 2: STREET / HIP-HOP BREAKBEAT (M71, M73 - M76)
     // =========================================================================
     case 'street_thomas_groove': {
       // M71 街舞托马斯回旋步: Toprock entry -> deep crouch floor hand-plant (hipDy = -0.38m, palms near floor!)
@@ -801,45 +800,6 @@ function danceFrame(THREE, charAdapter, item, localT, resetSprings) {
         handR = [0.10 * pu - 0.18 * (1 - pu), lerp(0.82, 1.20, pu), 0.27];
         palmL = [0, 0, -1]; palmR = [0, 0, -1];
         poleL = [0.58, -0.60, -0.20]; poleR = [-0.58, -0.60, -0.20];
-      }
-      break;
-    }
-
-    case 'street_windmill_freeze': {
-      // M72 街舞旋身接斜踢定格: Fast 360° B-Girl cross-step spin -> low angled side-lean Nike Peace-V Freeze
-      // (right leg kicked high-diagonal 0.30m+ off floor, held rock-still for 0.85s!)
-      smileMorph = 0.42;
-      if (u < 0.46) {
-        const su = u / 0.46;
-        gripL = 'fist'; gripR = 'fist';
-        spinYaw = s5(su) * Math.PI * 2;
-        hipDy = -0.08 - 0.06 * Math.sin(su * Math.PI);
-        footL = [0.12, 0.04 * Math.sin(su * Math.PI * 2), 0.04];
-        footR = [-0.08 + 0.22 * Math.sin(su * Math.PI), 0.14 * Math.sin(su * Math.PI), 0.18 * Math.sin(su * Math.PI)];
-        handL = [0.36 - 0.20 * su, 1.18 + 0.26 * Math.sin(su * Math.PI), 0.24];
-        handR = [-0.36 + 0.20 * su, 1.18 + 0.22 * Math.sin(su * Math.PI), 0.24];
-      } else {
-        // True ~156° Inverted One-Handed Handstand B-Boy Nike Checkmark Freeze (`✓`)!
-        const fk = s5((u - 0.46) / 0.14);
-        gripL = 'fist'; gripR = 'flat';
-        hipDy = lerp(-0.10, -0.13, fk); // Hips HIGH at y ≈ 0.77m over floor-planted Right Palm!
-        hipDx = 0.02 * fk;
-        hipsRz = 2.46 * fk;
-        spineRz = 0.14 * fk;
-        chestRz = 0.08 * fk;
-        headRx = -0.16 * fk;
-        // Hooked Left Swoosh Check (`✓`) + 1.34m Razor-Straight Skyward Right Swoosh Tail!
-        footL = [lerp(0.16, -0.08, fk), lerp(0.0, 1.18, fk), lerp(0.02, 0.14, fk)];
-        footR = [lerp(-0.16, 0.55, fk), lerp(0.0, 1.34, fk), lerp(0.02, -0.04, fk)];
-        kneePoleL = [-0.92, 0.16, 0.34];
-        kneePoleR = [0.48, -0.25, 0.84];
-        // Right palm planted flat on floor directly under Right Shoulder & CoM; Left balance wing out!
-        handR = [lerp(-0.22, 0.02, fk), lerp(1.05, 0.03, fk), 0.05];
-        palmR = [0, -1, 0.05]; fingerR = [-0.38, -0.02, 0.92];
-        poleR = [-0.35, -0.25, -0.90];
-        handL = [lerp(0.24, -0.46, fk), lerp(1.15, 0.52, fk), lerp(0.16, -0.08, fk)];
-        palmL = [0.20, -0.88, 0.42];
-        poleL = [-0.65, -0.55, -0.52];
       }
       break;
     }

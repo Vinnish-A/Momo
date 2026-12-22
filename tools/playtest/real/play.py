@@ -100,7 +100,7 @@ class Game:
             if cmd == "新档":
                 if p.locator("#launcher-home").is_visible():
                     p.click("#launcher-saves-btn")
-                    p.click('.lh-slot[data-slot="1"] .lhs-btn.btn-primary')
+                    p.click('.lh-slot[data-slot="1"] .lhs-open')
                     p.wait_for_function("!WW.ui.launcher.isOpen()", timeout=30000)
                 if p.locator(".gt-btn").is_visible():
                     p.click(".gt-btn")

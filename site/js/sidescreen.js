@@ -1,5 +1,5 @@
-// 她的侧屏（WW.sidescreen）：直播画面右边那台显示器上放的东西，跟着她正在做的事走。
-// 舞台用 sideScreen(true) 把显示器斜着摆进直播机位，屏面上就是这里的画布（monitorScreen）。
+// 她的侧屏（WW.sidescreen）：她右手边那台显示器上放的东西，跟着她正在做的事走。
+// 屏幕朝着她，直播机位从斜侧面看得见；画的就是这里的画布（monitorScreen）。
 //
 // 底色：她在座位上时是正在做的题（隔一阵翻页，角上一个计时器）；她不在座位上时是屏保。
 // 临时画面 show(mode, opts)，到 opts.ms 自己翻回底色：
@@ -226,7 +226,7 @@
   // ---------------------------------------------------------------- 主循环
   function draw() {
     if (!WW.stage) return;
-    if (!S.bound) { WW.stage.sideScreen(true); WW.stage.monitorScreen(cv, { fps: 12 }); S.bound = true; }
+    if (!S.bound) { WW.stage.monitorScreen(cv, { fps: 12 }); S.bound = true; }
     if (doc.hidden) return;
     const now = performance.now();
     if (S.cur && now > S.cur.until) clear();

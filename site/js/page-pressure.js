@@ -292,7 +292,6 @@
   async function age(){
     const S=WW.stage;
     S.shot('stream');
-    S.sideScreen(false);
     S.penHolder.setHeroOffscreen(false);
     let dust,token;
     try{

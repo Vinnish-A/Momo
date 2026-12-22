@@ -661,7 +661,7 @@
       if (uiMatch) {
         const avBase = uiMatch[1].toLowerCase();
         if (avBase === 'av-her' || avBase === 'av-her-eye' || avBase === 'av-her-closed') {
-          const target = m[1].replace(/av-her(?:-(?:eye|closed))?$/i, 'av-her_x') + '.svg';
+          const target = m[1].replace(/av-her(?:-(?:eye|closed))?$/i, avBase === 'av-her-eye' ? 'av-her-eye_x' : 'av-her_x') + '.svg';
           p = loadImg(target).then((ok) => (ok ? target : null));
         } else if (UI_X_AVATARS.has(avBase)) {
           const target = m[1] + '_x.png';

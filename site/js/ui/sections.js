@@ -139,6 +139,7 @@
   const costText = (n) => n + ptsWord();
   function renderPts() {
     const q = WW.perks && WW.perks.queue ? WW.perks.queue().length : 0;
+    ptsBtn.hidden = !_.named();
     ptsBtn.innerHTML = icon('gift-coin') + `<span>${esc(t('points', { n: '' }).trim())}</span><b class="tnum">${esc(_.fmtNum(points.n))}</b>` + (q ? `<i class="pts-q" title="${esc(t('redeemQueueHead', { n: q }))}">${esc(t('redeemQueueChip'))}</i>` : '') + icon('chev-d', 'chev');
   }
   points.get = () => points.n;
@@ -154,6 +155,7 @@
     }
     emit('points:change', { n: points.n, delta: n });
   };
+  _.on('story:named', () => renderPts());
   points.setItems = (items) => { points.items = items; };
   const itemsNow = () => (WW.perks && WW.perks.items ? WW.perks.items() : points.items || t('redeem'));
   async function subMenu(it) {
@@ -230,7 +232,7 @@
   });
   let visSec = 0;
   setInterval(() => {
-    if (!points.auto || doc.visibilityState !== 'visible') return;
+    if (!points.auto || doc.visibilityState !== 'visible' || !_.named()) return;
     if (++visSec % 60 === 0) points.add(WW.director?.st?.beat5_completed ? 5 : 10, { silent: true });   // 第一幕之后减半（perks.js 头注释）
   }, 1000);
   renderPts();

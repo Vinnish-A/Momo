@@ -196,13 +196,9 @@
         },
       },
         el('span', { class: 'des-top tnum' },
-          el('b', { text: `存档位 ${i + 1}` }),
-          el('small', { text: s.empty ? '新开一局' : `第 ${s.day || 1031} 天` })
-        ),
-        el('span', {
-          class: 'des-sub',
-          text: s.empty ? '空白 · 一镜到底新种子' : `${s.playerName || '未署名'} · 读取继续`,
-        })
+          el('b', { text: s.empty ? '新开一局' : (s.playerName || '还没起名') }),
+          el('small', { text: String(i + 1) })
+        )
       );
       slotGrid.append(btn);
     }
@@ -278,7 +274,7 @@
         el('button', {
           type: 'button',
           class: 'btn',
-          html: icon('save') + '<span>存档管理</span>',
+          html: icon('save') + '<span>存档</span>',
           onclick: openLauncherSaves,
         }),
         el('button', {
@@ -331,7 +327,7 @@
         el('button', {
           type: 'button',
           class: 'btn efb-btn',
-          html: icon('save') + '<span>存档位</span>',
+          html: icon('save') + '<span>存档</span>',
           onclick: openLauncherSaves,
         }),
         el('button', {
@@ -660,7 +656,7 @@
         el('button', {
           type: 'button',
           class: 'btn',
-          html: icon('save') + '<span>写入 / 管理存档</span>',
+          html: icon('save') + '<span>存档</span>',
           onclick: openLauncherSaves,
         }),
         el('button', {

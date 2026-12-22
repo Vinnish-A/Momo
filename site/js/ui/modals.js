@@ -669,8 +669,7 @@
     for (const it of list) {
       const q = (it.q || it.question || ''), a = (it.a || it.answer || '');
       const d = _.dateOf(it);
-      const ominous = /隐藏的视频|868|一直都在|有的哦/.test(q + a);
-      const row = el('div', { class: 'qa' + (ominous ? ' is-ominous' : '') },
+      const row = el('div', { class: 'qa' },
         el('div', { class: 'q' }, el('i', { text: t('qboxAnon') }), el('span', { text: q })),
         el('div', { class: 'a' }, el('i', { text: t('qboxA') }), el('span', { text: a })));
       if (d) row.append(el('time', { text: _.dateLabel(d) }));

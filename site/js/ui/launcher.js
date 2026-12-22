@@ -212,6 +212,7 @@
       apexTainted,
       ending: (WW.director && WW.director.st && WW.director.st.ending) || '',
       storageSnap: collectSessionSnapshot(),
+      shot: WW.stage ? WW.stage.snapshot({ width: 384, height: 216, type: 'image/jpeg', quality: .72 }) : prev.shot,
     };
     if(!await WW.api.checkpoint('save',idx+1)){
       ui.toast('剧情存档失败，请重试');
@@ -221,7 +222,7 @@
     writeSlots(slots);
     setActiveSlotIdx(idx);
     if (openState && currentView === 'saves') renderPanel();
-    if (!opts.silent && ui.toast) ui.toast(`已保存至 存档位 ${idx + 1}`);
+    if (!opts.silent && ui.toast) ui.toast('存好了');
     _.emit('launcher:saved', { slot: idx + 1, record });
     return record;
   }
@@ -380,7 +381,6 @@
     }
     if (ui.endings && ui.endings.isOpen && ui.endings.isOpen()) ui.endings.close();
     closeLauncher();
-    if (!opts.silent && ui.toast) ui.toast(`已在 存档位 ${idx + 1} 开启新自习记录`);
     _.emit('launcher:fresh', { slot: idx + 1, record });
     if (opts.reload) {
       const url = new URL(root.location.href);
@@ -396,7 +396,7 @@
     slots[idx] = emptySlotRecord(idx);
     writeSlots(slots);
     if (openState && currentView === 'saves') renderPanel();
-    if (ui.toast) ui.toast(`已清空 存档位 ${idx + 1}`);
+    if (ui.toast) ui.toast('删掉了');
     return slots[idx];
   }
 
@@ -599,7 +599,6 @@
 
   // ---------------------------------------------------------------- Foreground Views
   function fmtSaveTime(ms) {
-    if (!ms) return '尚未写入';
     const d = new Date(ms);
     const pad = (n) => String(n).padStart(2, '0');
     return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -637,9 +636,7 @@
 
   function renderHomeMenu() {
     const activeIdx = getActiveSlotIdx();
-    const slots = readSlots();
-    const filledCount = slots.filter((s) => !s.empty).length;
-    const activeRec = slots[activeIdx];
+    const filledCount = readSlots().filter((s) => !s.empty).length;
 
     const box = el('div', { class: 'lh-card lh-home-card' },
       el('div', { class: 'lh-badge-row' },
@@ -671,7 +668,7 @@
           type: 'button',
           class: 'lh-btn',
           id: 'launcher-saves-btn',
-          html: icon('save') + `<span>读取 / 管理存档（6 个独立存档位）</span><small class="lh-count tnum">${filledCount}/6</small>`,
+          html: icon('save') + `<span>存档</span>` + (filledCount ? `<small class="lh-count tnum">${filledCount}</small>` : ''),
           onclick: () => { currentView = 'saves'; renderPanel(); },
         }),
         el('button', {
@@ -681,107 +678,56 @@
           html: icon('shield') + '<span>设置与隐私说明</span>',
           onclick: () => { currentView = 'settings'; renderPanel(); },
         })
-      ),
-      el('div', { class: 'lh-foot-meta' },
-        el('span', {
-          text: activeRec && !activeRec.empty
-            ? `当前槽位：存档位 ${activeIdx + 1} · 第 ${activeRec.day || 1031} 天 · ${stageLabel(activeRec.stage, activeRec.ending)}`
-            : `当前槽位：存档位 ${activeIdx + 1} · 新自习会话`,
-        }),
-        el('span', { class: 'lh-ver tnum', text: 'MOMO STUDY ROOM' })
       )
     );
     return box;
   }
 
+  // 覆盖和删除要点两下：第一下按钮变红，三秒不点就算了
+  function twice(btn, run) {
+    btn.addEventListener('click', () => {
+      if (btn.classList.contains('is-armed')) { run(); return; }
+      btn.classList.add('is-armed'); btn.dataset.say = '再点一次';
+      setTimeout(() => { btn.classList.remove('is-armed'); delete btn.dataset.say; }, 3000);
+    });
+    return btn;
+  }
+
   function renderSavesPanel() {
-    const slots = readSlots();
     const activeIdx = getActiveSlotIdx();
-
+    const playing = _.named();
     const grid = el('div', { class: 'lh-slots-grid' });
-    slots.forEach((s, idx) => {
-      const isAct = idx === activeIdx;
-      const card = el('div', {
-        class: 'lh-slot' + (s.empty ? ' is-empty' : '') + (isAct ? ' is-active' : '') + (s.apexTainted ? ' is-tainted' : ''),
-        'data-slot': String(idx + 1),
+    readSlots().forEach((s, idx) => {
+      const no = el('i', { class: 'lhs-no tnum', text: String(idx + 1) });
+      const tool = (name, label) => el('button', { type: 'button', class: 'lhs-tool', 'aria-label': label, title: label, html: icon(name) });
+      const card = el('div', { class: 'lh-slot' + (s.empty ? ' is-empty' : '') + (idx === activeIdx && !s.empty ? ' is-active' : '') + (s.apexTainted ? ' is-tainted' : ''), 'data-slot': String(idx + 1) });
+      const open = el('button', {
+        type: 'button', class: 'lhs-open',
+        onclick: (e) => slotAction(e.currentTarget, () => (s.empty ? startFreshSlot(idx) : loadSlot(idx))),
       });
-
-      const head = el('div', { class: 'lhs-head' },
-        el('span', { class: 'lhs-num tnum', text: s.label }),
-        isAct ? el('span', { class: 'lhs-tag is-cur', text: '当前使用' }) : null,
-        !s.empty
-          ? el('span', {
-              class: 'lhs-tag ' + (s.apexTainted ? 'is-taint' : 'is-pure'),
-              text: s.apexTainted ? '已回档' : '一镜到底',
-            })
-          : el('span', { class: 'lhs-tag', text: '空白槽位' })
-      );
-
-      const body = s.empty
-        ? el('div', { class: 'lhs-body is-empty-body' },
-            el('p', { class: 'lhs-empty-tx', text: '独立随机种子与亲密度排位将在开启时生成' })
-          )
-        : el('div', { class: 'lhs-body' },
-            el('div', { class: 'lhs-main-line' },
-              el('b', { text: s.playerName ? `同桌：${s.playerName}` : '未署名访客' }),
-              el('span', { class: 'tnum', text: `第 ${s.day || 1031} 天` })
-            ),
-            el('div', { class: 'lhs-sub-line' },
-              el('span', { text: stageLabel(s.stage, s.ending) }),
-              el('span', { class: 'tnum', text: `回放解锁 ${(s.unlockedVods || []).length}/4` })
-            ),
-            el('div', { class: 'lhs-seed-line tnum' },
-              el('span', { text: `SEED #${String(s.runSeed || '').slice(0, 8).toUpperCase()}` }),
-              el('time', { text: fmtSaveTime(s.savedAt) })
-            )
-          );
-
-      const acts = el('div', { class: 'lhs-actions' },
-        el('button', {
-          type: 'button',
-          class: 'btn btn-primary lhs-btn',
-          text: s.empty ? '在此槽新开' : '读取存档',
-          onclick: e => slotAction(e.currentTarget, () => s.empty ? startFreshSlot(idx) : loadSlot(idx)),
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn lhs-btn',
-          text: '存入当前',
-          onclick: e => slotAction(e.currentTarget, () => saveSlot(idx)),
-        }),
-        !s.empty
-          ? el('button', {
-              type: 'button',
-              class: 'btn btn-ghost lhs-btn lhs-del',
-              title: '清空此存档位',
-              text: '清空',
-              onclick: () => { if (!slotBusy) deleteSlot(idx); },
-            })
-          : null
-      );
-
-      card.append(head, body, acts);
+      const tools = el('div', { class: 'lhs-tools' });
+      if (s.empty) {
+        open.append(el('span', { class: 'lhs-new', html: icon('plus') + '<b>新开一局</b>' }), no);
+        if (playing) { const b = tool('save', '存到这里'); b.addEventListener('click', () => slotAction(b, () => saveSlot(idx))); tools.append(b); }
+      } else {
+        open.append(
+          el('img', { class: 'lhs-pic', src: s.shot || _.asset('img/thumbs/d1030.jpg'), alt: '' }), no,
+          el('span', { class: 'lhs-cap' },
+            el('b', { text: s.playerName || '还没起名' }),
+            el('span', { text: stageLabel(s.stage, s.ending) }),
+            el('time', { class: 'tnum', text: fmtSaveTime(s.savedAt) })));
+        if (playing) { const b = tool('save', '覆盖'); tools.append(twice(b, () => slotAction(b, () => saveSlot(idx)))); }
+        tools.append(twice(tool('trash', '删除'), () => { if (!slotBusy) deleteSlot(idx); }));
+      }
+      card.append(open, tools);
       grid.append(card);
     });
 
     return el('div', { class: 'lh-card lh-wide-card' },
       el('div', { class: 'lh-subhead' },
-        el('button', {
-          type: 'button',
-          class: 'btn btn-ghost lh-back-btn',
-          html: icon('chev-l') + '<span>返回标题</span>',
-          onclick: () => { currentView = 'home'; renderPanel(); },
-        }),
-        el('div', { class: 'lh-subhead-tx' },
-          el('h2', { text: '读取 / 管理存档（6 个独立存档位）' }),
-          el('p', { text: '每个存档位独立保存当前自习进度与房间状态；中途读档会留下回档记录。' })
-        ),
-        el('button', {
-          type: 'button',
-          class: 'btn lh-enter-mini',
-          html: icon('play') + '<span>返回直播间</span>',
-          onclick: enterLiveRoom,
-        })
+        el('button', { type: 'button', class: 'icon-btn', 'aria-label': '返回', html: icon('chev-l'), onclick: () => { currentView = 'home'; renderPanel(); } }),
+        el('h2', { text: '存档' }),
+        el('button', { type: 'button', class: 'icon-btn', 'aria-label': '关闭', html: icon('close'), onclick: enterLiveRoom })
       ),
       grid
     );

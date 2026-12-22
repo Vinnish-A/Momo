@@ -2067,6 +2067,7 @@
   const giftClosed = () => gift.steamStopped || !!(WW.perks && WW.perks.canGift && !WW.perks.canGift());
   function updGift() {
     const n = avail(), closed = giftClosed();
+    giftBtn.hidden = !_.named();
     giftCnt.hidden = n <= 0 || closed; giftCnt.textContent = n;
     giftRing.style.strokeDashoffset = String(100 - Math.round(progress() * 100));
     giftBtn.classList.toggle('is-ready', n > 0 && !closed);
@@ -2078,12 +2079,13 @@
     else if (!giftPop.hidden) paintGiftPop();
   }
   setInterval(() => {
-    if (doc.visibilityState !== 'visible' || gift.steamStopped) return;
+    if (doc.visibilityState !== 'visible' || gift.steamStopped || !_.named()) return;
     gift.watch++;
     if (gift.watch % 10 === 0) _.set('watchSec', gift.watch);
     updGift();
   }, 1000);
   _.on('story:climax', () => updGift());
+  _.on('story:named', () => updGift());
   _.on('perks:closed', () => updGift());
   function logGift(m) {
     gift.log.unshift({ user: m.user, gift: m.gift || t('cocoa'), n: m.count || 1, time: _.timeLabel(m.time) });

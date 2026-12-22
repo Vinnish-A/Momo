@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 // the rig, the performer, every clip and the pen holder are the shared Motions stage (served at /motions)
 import { loadRig, makeRng, copyPose, makePose, ease } from '/motions/stage/rig.js';
-import { Performer, ACTIONS, ALIASES, FACES, handHang, AMB_EXTRA, NEW_CLIPS } from '/motions/stage/actions.js';
+import { Performer, ACTIONS, ALIASES, FACES, handHang } from '/motions/stage/actions.js';
 import '/motions/motions/index.js'; // every Motions clip suite, incl. the storyline clips and their catalogue rows
 import { installIbHoldHooks } from '/motions/motions/live-room-suite.js';
 import { clearBranchAndIbState } from '/motions/motions/branch-and-ib-suite.js';
@@ -151,7 +151,7 @@ export async function createStage(host, opts = {}) {
   Object.assign(hidePatch.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' });
   room.insertBefore(hidePatch, patch);
   const rain = new Rain(room, cfg.window, makeRng(rng() * 1e9));
-  let rainHeld = false, sideOn = false; // rainHold(), sideScreen()
+  let rainHeld = false; // rainHold()
   // the lamp-off drawing (lights 'out' / 'monitor'), with its own paint-out of the drawn pencil and scribbles
   const outImg = new Image(); outImg.decoding = 'async'; outImg.alt = '';
   Object.assign(outImg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
@@ -1031,7 +1031,7 @@ export async function createStage(host, opts = {}) {
     if (nbk?.on) nbk.update();
     ink.update(perf.P.penHeld >= 0.999 && !rig.frozen && !paused && !penR.on && !bst.on && !(ef.on && ef.lift) && !split.on && !absent.on && !bo.on && !apr.on && !wt.job && !(performance.now() < (wt.quietUntil || 0)));
     if (absent.on || bo.on || apr.on) { rig.pen.position.copy(rig.penRest.pos); rig.pen.quaternion.copy(rig.penRest.q); rig.mug.position.copy(rig.mugRest.pos); rig.mug.quaternion.copy(rig.mugRest.q); }
-    stepDolly(dt); updateFigures(dt); stepLights(dt); uncStep(dt); ambStep(dt); htStep(dt); efStep(dt);
+    stepDolly(dt); updateFigures(dt); stepLights(dt); uncStep(dt); htStep(dt); efStep(dt);
     if (monitor3d.visible && monTex.live) {
       const cv = monTex.canvas, now = performance.now();
       if (cv.width !== monTex.w || cv.height !== monTex.h) monBind(cv);
@@ -2616,23 +2616,21 @@ export async function createStage(host, opts = {}) {
       camera.up.copy(c.up); monitor3d.visible = false; applyCamera(); return;
     }
     if (hcam.on) handShot(false);
-    if (name === 'empty') { rig.vrm.scene.visible = false; rig.pen.visible = false; camState.shot = 'stream'; resetStreamCam(); monitor3d.visible = sideOn; applyCamera(); return; }
+    if (name === 'empty') { rig.vrm.scene.visible = false; rig.pen.visible = false; camState.shot = 'stream'; resetStreamCam(); monitor3d.visible = false; applyCamera(); return; }
     rig.vrm.scene.visible = loop.visible && !absent.on; rig.pen.visible = loop.visible;
     if (SHOTS[name]) {
       const spec = SHOTS[name], c = faceCam(spec);
       camState.shot = name; camState.fov = c.fov; camState.panX = 0; camState.zoom = 1; camState.plane = 'wall';
       camState.pos.copy(c.pos); camState.look.copy(c.look); camState.blur = spec.blur; camState.dim = spec.dim;
     } else { camState.shot = 'stream'; resetStreamCam(); }
-    monitor3d.visible = sideOn && camState.shot === 'stream';
+    monitor3d.visible = false;
     applyCamera();
   }
   function resetStreamCam() { camState.pos.set(...cfg.camera.pos); camState.look.set(...cfg.camera.look); camState.fov = cfg.camera.fov; camState.panX = 0; camState.roomT = null; camState.blur = 0; camState.dim = 1; camState.plane = 'wall'; camState.zoom = faceKeep.on ? faceKeep.z : 1; }
 
   // ---------- the monitor screen she reads ----------
-  // The drawing shows its back. With sideScreen(true) the 3D panel also stands in the stream shot, over the drawn one
-  // turned a little towards her and upright like the furniture around it (no pitch: that skews the whole screen in the
-  // lens). It has to cover the drawn monitor, whose back would show behind it; otherwise only the dolly sees it.
-  const MON = { c: new V3(0.612, 1.238, -0.12), w: 0.5, h: 0.29, yaw: -0.24, scale: 0.94 };
+  // In the stream shot the drawing shows its back: it faces her, not the audience. This 3D one is only for the dolly.
+  const MON = { c: new V3(0.6, 1.29, -0.12), w: 0.5, h: 0.29, yaw: -0.7, scale: 0.85 };
   const monitor3d = new THREE.Group(); monitor3d.visible = false; scene.add(monitor3d);
   const monDefault = document.createElement('canvas'); monDefault.width = 512; monDefault.height = 296;
   {
@@ -2663,7 +2661,8 @@ export async function createStage(host, opts = {}) {
   }
   function monContentSize() { return monScr ? [MON.w * monScr.scale.x, MON.h * monScr.scale.y] : [MON.w, MON.h]; }
   {
-    monitor3d.position.copy(MON.c); monitor3d.rotation.y = MON.yaw; monitor3d.scale.setScalar(MON.scale);
+    const toHer = new V3(0.05, 1.42, 0.2).sub(MON.c);
+    monitor3d.position.copy(MON.c); monitor3d.rotation.set(-Math.atan2(toHer.y, Math.hypot(toHer.x, toHer.z)), MON.yaw, 0, 'YXZ'); monitor3d.scale.setScalar(MON.scale);
     const bez = new THREE.Mesh(new THREE.BoxGeometry(MON.w + 0.026, MON.h + 0.026, 0.028), new THREE.MeshLambertMaterial({ color: 0x0b0c0f }));
     bez.position.z = -0.0145; monitor3d.add(bez);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), new THREE.MeshBasicMaterial({ color: 0x050608, toneMapped: false })); glass.position.z = 0.0001; monitor3d.add(glass);
@@ -2707,7 +2706,7 @@ export async function createStage(host, opts = {}) {
     applyCamera();
     if (u >= 1) {
       dolly.anim = null; dolly.at = a.kind;
-      if (to.back) { monitor3d.visible = sideOn; camState.shot = 'stream'; resetStreamCam(); applyCamera(); }
+      if (to.back) { monitor3d.visible = false; camState.shot = 'stream'; resetStreamCam(); applyCamera(); }
       a.res({ name: 'dolly', kind: a.kind, done: true });
     }
   }
@@ -3949,19 +3948,7 @@ export async function createStage(host, opts = {}) {
     if (u >= 1) { wt.job = null; wt.quietUntil = performance.now() + 900; j.res({ name: 'writeText', done: true }); }
   }
 
-  // ---------- ambient idle: small study-stream motions between beats, so she is never a statue ----------
-  // Every 8-25 s (sim time) one visible action from AMB, played as an idle clip so any directed play() takes over at
-  // once. Anything directed (a held gaze / headTo, freeze, stare, glassLook, phone, leanIn, turnAway, scareFace,
-  // breakout, hideHer, dolly, uncanny, chat.js reactions...) makes it wait until that ends plus 3-6 s.
-  const AMB = {
-    // name: [weight, cooldown s, opts]
-    write_fast: [3, 25, { ms: 5000 }], think_pen_chin: [1.2, 270], chin_rest: [6, 70], page_turn: [5, 55], look_window: [7, 45],
-    neck_stretch: [4, 90], shoulder_roll: [4, 90], sip: [7, 60], tap_pen: [2, 30], hair_tuck: [6, 40], settle_in: [5, 50],
-    sit_back: [5, 75], eyes_up_think: [3, 30], erase: [1.5, 45], underline: [1.5, 45], read_monitor: [4, 45], glance_monitor: [2, 25],
-    stretch: [1.2, 240], rub_eyes: [1, 180], yawn_cover: [1, 200],
-  };
-  for (const n in AMB_EXTRA) if (!AMB[n]) AMB[n] = AMB_EXTRA[n]; // motion pass 2: the study-life clips
-  const amb = { on: true, next: 6 + rng() * 8, quiet: 0, last: {}, recent: [], cur: null, why: '' };
+  // ---------- when the idle brain may move her ----------
   // the idle brain (actions.js) asks these: no interludes while any of this is on (break/typing/phone/queued/directed
   // have their own handling there); horror variants only from S3, never in safe mode, a calm, a beat, a game, a peak
   perf.idleBlock = o.mode === 'vod' ? null : () => { const w = ambBusyWhy(); return !w || /^(break|typing|phone|queued|paused|directed)/.test(w) ? '' : w; };
@@ -3977,7 +3964,7 @@ export async function createStage(host, opts = {}) {
     if (P.gazeOv) return 'gaze'; if (P.glassOv) return 'glass'; if (P.leanOv) return 'lean'; if (P.turnOv) return 'turn';
     if (P.ph) return 'phone'; if (P.typingOn) return 'typing'; if (P.queue.length) return 'queued';
     if (o.mode !== 'vod') { const D = window.WW?.director; if (D?.beatOn) return 'beat'; if (D?.gameOn || window.WW?.games?.running) return 'game'; } // (a replay keeps its own clock)
-    if (b && !b.fromIdle && b !== amb.cur) return 'directed:' + b.name; if (h && !h.fromIdle && h !== amb.cur) return 'directed:' + h.name;
+    if (b && !b.fromIdle) return 'directed:' + b.name; if (h && !h.fromIdle) return 'directed:' + h.name;
     if (dolly.anim || camState.shot !== 'stream') return 'camera'; if (wt.job) return 'writing-text';
     if (unc.level > 0 || performance.now() < unc.spikeUntil) return 'uncanny';
     if (P.mode === 'break') return 'break';
@@ -3985,36 +3972,6 @@ export async function createStage(host, opts = {}) {
     if (W?.chat?.uncannyUntil > Date.now()) return 'chat-uncanny'; if (W?.climax?.running) return 'climax';
     return '';
   }
-  function ambStep(dt) {
-    if (!amb.on || dt <= 0) return;
-    const why = ambBusyWhy(); amb.why = why;
-    if (why) { amb.quiet = Math.max(amb.quiet, perf.time + 3 + rng() * 3); return; }
-    if (perf.time < amb.quiet) return;
-    amb.next -= dt; if (amb.next > 0) return;
-    const b = perf.layers.body;
-    // only out of the base loop (writing / reading), never cutting another idle interlude short
-    if (b && !perf.brain.isBase(b.name) && b !== amb.cur) { amb.next = 1; return; }
-    const now = perf.time, cands = [];
-    for (const n in AMB) {
-      if (!CLIPS_OK(n) || perf.exclude.has(n) || amb.recent.includes(n) || (amb.last[n] ?? -1e9) > now - AMB[n][1]) continue;
-      if (perf.brain.allowed && !perf.brain.allowed(n, now)) continue; // the brain's cooldowns and last picks too: never twice in a row
-      if (n === 'page_turn' && !perf.penInHand && rng() < 0.5) continue;
-      cands.push([n, AMB[n][0] * (NEW_CLIPS.has(n) && perf.brain.newBoost ? perf.brain.newBoost() : 1)]);
-    }
-    amb.next = 8 + rng() * 17; amb.cands = cands; // (dev: WW.stage._amb())
-    if (!cands.length) return;
-    let x = rng() * cands.reduce((a, c) => a + c[1], 0), name = cands[cands.length - 1][0];
-    for (const [n, w] of cands) { x -= w; if (x <= 0) { name = n; break; } }
-    amb.last[name] = now; amb.recent.push(name); if (amb.recent.length > 3) amb.recent.shift();
-    const hz = ACTIONS_LAYER(name) === 'body' && perf.brain.horror ? perf.brain.horror(name, now) : { name };
-    if (hz.name !== name || hz.opts?.glitch) { name = hz.name; amb.last[name] = now; }
-    const layer = ACTIONS_LAYER(name), opts = { ...(AMB[name]?.[2] || {}), ...(hz.opts || {}) };
-    if (layer === 'head') { if (perf.layers.head) return; perf._start('head', { name, opts }, true); amb.cur = perf.layers.head; }
-    else { if (b) perf._stop('body', false); perf._start('body', { name, opts }, true); amb.cur = perf.layers.body; perf.brain.prev = name; perf.brain.note(name); }
-    emit('idle', { name });
-  }
-  const CLIPS_OK = (n) => perf.has ? perf.has(n) : true;
-  const ACTIONS_LAYER = (n) => (perf.layerOf ? perf.layerOf(n) : 'body');
 
 
   // ---------- corrupt(): 崩坏. Six looks from mature horror, each paired with a sound on the same frame ----------
@@ -5669,7 +5626,7 @@ vec3 wwBangs(vec3 p) {
     get _orch() { return orch; },
     warm: () => warmFx(), get _warm() { return warmSt.done ? { ms: warmSt.ms } : null; },
     get lighting() { return lighting; },
-    get _rig() { return rig; }, get _L() { return L; }, get _perf() { return perf; }, _amb() { return amb; }, get _bo() { return bo; }, get _cam() { return camera; }, get _nb() { return nbk; }, _manual(on = true) { loop.manual = !!on; }, get _teye() { return teye; }, _pkaBusy() { return { shot: camState.shot, special: perf.special && (perf.special.type || 1), frozen: !!rig.frozen, absent: absent.on, bo: bo.on, apr: apr.on, pnd: pnd.on, scare: scare.on, stare: !!lstate.stare, corr: Object.keys(corr.act), bodyFrozen: !!perf.bodyFrozen, pka: pka.on }; }, _pe() { const g = peGeom(curProj, ['left', 'right']); const W = Math.hypot(g[0].O[0] - g[0].I[0], g[0].O[1] - g[0].I[1]); const im = peIrisImg(W * 0.21); return { g, W, im: im && [im.width, im.height], plates: !!teye.plates }; }, _tick(dt = 1 / 30) { step(dt); render(); }, // dev only
+    get _rig() { return rig; }, get _L() { return L; }, get _perf() { return perf; }, get _bo() { return bo; }, get _cam() { return camera; }, get _nb() { return nbk; }, _manual(on = true) { loop.manual = !!on; }, get _teye() { return teye; }, _pkaBusy() { return { shot: camState.shot, special: perf.special && (perf.special.type || 1), frozen: !!rig.frozen, absent: absent.on, bo: bo.on, apr: apr.on, pnd: pnd.on, scare: scare.on, stare: !!lstate.stare, corr: Object.keys(corr.act), bodyFrozen: !!perf.bodyFrozen, pka: pka.on }; }, _pe() { const g = peGeom(curProj, ['left', 'right']); const W = Math.hypot(g[0].O[0] - g[0].I[0], g[0].O[1] - g[0].I[1]); const im = peIrisImg(W * 0.21); return { g, W, im: im && [im.width, im.height], plates: !!teye.plates }; }, _tick(dt = 1 / 30) { step(dt); render(); }, // dev only
     _act(name, aopt = {}) { return api.play(name, { now: true, force: true, ...aopt }); }, // dev: play any clip now, e.g. _act('sip', {glitch: 'twice'})
     on(evt, fn) { (listeners[evt] ||= new Set()).add(fn); return () => listeners[evt]?.delete(fn); },
     off(evt, fn) { listeners[evt]?.delete(fn); },
@@ -5702,7 +5659,7 @@ vec3 wwBangs(vec3 p) {
       if (popt.force) creepYield();
       return perf.play(name, popt);
     },
-    // idle(false) stops the whole idle brain (she just sits); idle.on()/idle.off() pause only the ambient layer
+    // idle(false) stops the whole idle brain (she just sits)
     idle(on, iopt = {}) { perf.idle(on, iopt); },
     activity(name, aopt = {}) { perf.setActivity(name, aopt); },
     mode(name) { perf.setMode(name); },
@@ -5988,8 +5945,6 @@ vec3 wwBangs(vec3 p) {
     figureSlots: () => ({ slots: Object.keys(FIG_SLOTS), presets: Object.fromEntries(Object.entries(FIG_PRESETS).map(([k, v]) => [k, [...v]])) }),
     // her monitor shows cv (e.g. ui.live.mirror's live page canvas, ~15 fps, 16:10 or portrait). It is uploaded at up
     // to mopt.fps (30) while the screen is in view; calling monitorScreen(cv) again with the same canvas uploads at once.
-    // sideScreen(on): the side monitor stands in the stream shot, its screen turned a little towards the lens
-    sideScreen(on = true) { sideOn = !!on; monitor3d.visible = sideOn && camState.shot === 'stream'; return sideOn; },
     monitorScreen(cv, mopt = {}) {
       if (mopt.fps) monTex.fps = clamp(+mopt.fps, 1, 60);
       if (cv && cv.getContext) { monBind(cv); monTex.live = true; monTex.dirty = true; }
@@ -6226,8 +6181,8 @@ vec3 wwBangs(vec3 p) {
       const close = on && perf.leanOv.amt > 1;
       if (close) { // an idle hand-to-face clip would put a foreshortened arm in front of the lens
         const b = perf.layers.body, h = perf.layers.head;
-        if (b && (b.fromIdle || b === amb.cur) && !perf.brain.isBase(b.name)) perf._stop('body', false);
-        if (h && (h.fromIdle || h === amb.cur)) perf._stop('head', false);
+        if (b && b.fromIdle && !perf.brain.isBase(b.name)) perf._stop('body', false);
+        if (h && h.fromIdle) perf._stop('head', false);
       }
       // hidden: pose her now (hideHer(false) renders at once); hair reset once, then ~1 s for it to settle
       if (absent.on) { const n = close ? 60 : 3; Object.assign(perf.leanOv, { snap: n + 3, hairReset: true }); for (let i = 0; i < n; i++) perf.update(1 / 60); }
@@ -6568,10 +6523,6 @@ vec3 wwBangs(vec3 p) {
     const go = () => { if (!warmSt.done) warmFx(); };
     setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : go()), o.warmDelay ?? 3000);
   }
-  // S.idle.on() / S.idle.off(): the ambient idle layer (keeps running in calm stretches; pauses itself for anything directed)
-  api.idle.on = () => { amb.on = true; amb.next = Math.min(amb.next, 4 + rng() * 6); };
-  api.idle.off = () => { amb.on = false; };
-  Object.defineProperty(api.idle, 'state', { get: () => ({ on: amb.on, next: +amb.next.toFixed(1), waitingFor: amb.why || null, quietFor: +Math.max(0, amb.quiet - perf.time).toFixed(1), last: amb.recent[amb.recent.length - 1] || null }) });
   // 玩一会手机: the live stream's own phone break (phonebreak.js; never in a replay)
   if (o.mode !== 'vod' && o.phoneBreak !== false) { try { api.phoneBreak = startPhoneBreak(api); } catch (e) { console.warn('phonebreak', e); } }
   return api;

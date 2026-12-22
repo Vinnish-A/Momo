@@ -1,39 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<defs><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e3e8f0"/><stop offset="100%" stop-color="#cfd7e3"/></linearGradient></defs>
-<g clip-path="url(#c)">
-  <rect width="64" height="64" fill="url(#bg)"/>
-  <!-- Back sleek ink-black long straight hair -->
-  <path d="M13.2 64L15.0 31C15.4 17.2 22.2 10.6 32 10.6C41.8 10.6 48.6 17.2 49.0 31L50.8 64Z" fill="#181920"/>
-  <path d="M15.2 64L16.8 31.5C17.2 18.6 23.2 12.0 32 12.0C40.8 12.0 46.8 18.6 47.2 31.5L48.8 64Z" fill="#1f2026"/>
-  <!-- Study Henley tee & dusty-rose/slate ribbed collar -->
-  <path d="M15.2 64C16.8 54.6 22.6 50.6 32 50.6C41.4 50.6 47.2 54.6 48.8 64Z" fill="#f1f2f6"/>
-  <path d="M24.2 51.3C26.4 54.8 37.6 54.8 39.8 51.3L38.3 50.5C36.5 53.1 27.5 53.1 25.7 50.5Z" fill="#8e808c"/>
-  <rect x="30.7" y="53.4" width="2.6" height="9.2" rx="0.8" fill="#e5e3ea" stroke="#9b8e99" stroke-width="0.45"/>
-  <circle cx="32" cy="55.8" r="0.62" fill="#fbf9f6" stroke="#8e808c" stroke-width="0.35"/>
-  <circle cx="32" cy="59.4" r="0.62" fill="#fbf9f6" stroke="#8e808c" stroke-width="0.35"/>
-  <!-- Porcelain neck & softly rounded natural oval face -->
-  <path d="M28.8 44.5H35.2V51.8C33.8 53.0 30.2 53.0 28.8 51.8Z" fill="#e7dbd5"/>
-  <path d="M28.8 45.2C30.4 47.2 33.6 47.2 35.2 45.2V47.6C33.5 48.9 30.5 48.9 28.8 47.6Z" fill="#d9c9c2" opacity=".65"/>
-  <path d="M20.3 31.8C20.3 22.6 25.1 18.6 32 18.6C38.9 18.6 43.7 22.6 43.7 31.8C43.7 39.7 38.5 46.1 32 46.2C25.5 46.1 20.3 39.7 20.3 31.8Z" fill="#f5ede8"/>
-  <!-- Subtle eyebrows & muted blush -->
-  <path d="M24.2 30.8C25.8 30.3 27.9 30.3 29.5 30.7M34.5 30.7C36.1 30.3 38.2 30.3 39.8 30.8" stroke="#25262e" stroke-width="0.78" fill="none" stroke-linecap="round" opacity=".78"/>
-  <ellipse cx="23.8" cy="38.5" rx="2.1" ry="1.05" fill="#e7b6b2" opacity=".28"/>
-  <ellipse cx="40.2" cy="38.5" rx="2.1" ry="1.05" fill="#e7b6b2" opacity=".28"/>
-  <path d="M31.8 37.2L31.5 38.1L32.2 38.3" stroke="#ccb7b0" stroke-width="0.55" fill="none" stroke-linecap="round"/>
-    <path d="M23.9 35.1C25.5 35.9 28.4 35.9 30.0 35.0M34.0 35.0C35.6 35.9 38.5 35.9 40.1 35.1" stroke="#1c1d24" stroke-width="1.25" fill="none" stroke-linecap="round"/>
-  <path d="M24.8 35.6L24.3 36.5M26.9 35.8L26.7 36.8M37.1 35.8L37.3 36.8M39.2 35.6L39.7 36.5" stroke="#1c1d24" stroke-width="0.65" stroke-linecap="round"/>
-    <path d="M30.2 41.4H33.8" stroke="#b27d77" stroke-width="1.0" fill="none" stroke-linecap="round"/>
-  <!-- Hime straight side-locks & parted bangs -->
-  <path d="M17.2 27.5C17.2 17.8 23.0 12.0 32 12.0C41.0 12.0 46.8 17.8 46.8 27.5L46.4 61.5H43.1L42.8 33.2C41.2 30.8 36.8 29.0 31.8 25.2C29.7 28.0 28.4 30.2 27.9 31.8C27.2 29.6 27.1 27.2 27.5 24.8C24.8 27.4 22.4 30.2 21.2 33.2L20.9 61.5H17.6Z" fill="#1f2026"/>
-  <path d="M21.0 33.5L21.7 48.5H19.4L19.6 31.5ZM43.0 33.5L42.3 48.5H44.6L44.4 31.5Z" fill="#17181e"/>
-  <!-- Subtle ink-sheen crown arc -->
-  <path d="M21.2 21.0C24.2 17.8 28.2 16.6 32.0 16.6C35.8 16.6 39.8 17.8 42.8 21.0C39.6 19.3 35.8 18.4 32.0 18.4C28.2 18.4 24.4 19.3 21.2 21.0Z" fill="#323542" opacity=".62"/>
-  <!-- Champagne-silver double-bar pearl hairpin on right temple -->
-  <g transform="rotate(-13 21.8 27.5)">
-    <rect x="18.6" y="26.7" width="5.8" height="0.72" rx="0.36" fill="#d8dde6"/>
-    <rect x="18.6" y="27.8" width="5.8" height="0.68" rx="0.34" fill="#bfc6d4"/>
-    <circle cx="23.7" cy="27.3" r="0.82" fill="#fbfaf7" stroke="#9ea6b5" stroke-width="0.25"/>
-    <circle cx="22.1" cy="27.35" r="0.64" fill="#f5f4f0" stroke="#9ea6b5" stroke-width="0.22"/>
-  </g>
-</g>
-</svg>
+<defs><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="64" height="64" fill="#e3e8ed"/><path d="M12 64c0-18 6-34 20-38 14 4 20 20 20 38z" fill="#7b4a2b"/>
+<path d="M18 64c2-8 7-12 14-12s12 4 14 12z" fill="#f7f2ea"/>
+<ellipse cx="32" cy="33" rx="12.5" ry="13.5" fill="#f6dcc6"/>
+<path d="M19 33c-1-12 5-19 13-19s14 7 13 19c-2-5-4-8-6-9-3 3-9 5-15 4-2 1-4 3-5 5z" fill="#8a5432"/>
+<path d="M24.6 35.4c1.4-.5 2.9-.5 4.4 0M35 35.4c1.4-.5 2.9-.5 4.4 0" stroke="#5a321c" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M25.4 35.7l-.5 1.1M27.4 35.6l-.2 1.2M36.6 35.6l.2 1.2M38.6 35.7l.5 1.1" stroke="#5a321c" stroke-width=".7" stroke-linecap="round"/>
+<path d="M30.6 41.2h2.8" stroke="#b56d55" stroke-width="1.2" fill="none" stroke-linecap="round"/></g></svg>

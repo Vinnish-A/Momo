@@ -42,10 +42,11 @@
   };
 
   // 内联扩展细线 SVG 图标（stroke-width="1.7"，与 icons.svg 完全一致；若当前页面如 dev/ 尚未挂载则自动注入）
-  const EXTRA_ICONS = new Set(['save', 'lock', 'unlock', 'search', 'dm', 'rank', 'shield', 'home', 'refresh', 'camera-off', 'key', 'download']);
+  const EXTRA_ICONS = new Set(['save', 'trash', 'lock', 'unlock', 'search', 'dm', 'rank', 'shield', 'home', 'refresh', 'camera-off', 'key', 'download']);
   const EXTRA_SVG_MARKUP = [
     '<svg id="ui-extra-icons" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">',
-    '<symbol id="i-save" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M5 4.5h11.2L19.5 7.8V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V6A1.5 1.5 0 0 1 6 4.5z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 4.5v5h7v-5M7.5 20.5v-6.5h9v6.5"/></symbol>',
+    '<symbol id="i-save" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" x="5" y="3.5" width="14.5" height="17" rx="2.4"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8.6 3.5v17M3.4 8h3M3.4 12h3M3.4 16h3"/><path fill="currentColor" d="M12.3 3.5h4.2v7.2l-2.1-1.7-2.1 1.7z"/></symbol>',
+    '<symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4.5 6.8h15M9.3 6.8V5a1.3 1.3 0 0 1 1.3-1.3h2.8A1.3 1.3 0 0 1 14.7 5v1.8M6.5 6.8l.8 11.9A1.7 1.7 0 0 0 9 20.3h6a1.7 1.7 0 0 0 1.7-1.6l.8-11.9M10.3 10.8v5.6M13.7 10.8v5.6"/></symbol>',
     '<symbol id="i-lock" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" x="5" y="10.5" width="14" height="10" rx="2"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle fill="currentColor" cx="12" cy="15.5" r="1.2"/></symbol>',
     '<symbol id="i-unlock" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" x="5" y="10.5" width="14" height="10" rx="2"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 10.5V7.5a4 4 0 0 1 7.5-1.8"/></symbol>',
     '<symbol id="i-search" viewBox="0 0 24 24"><circle fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" cx="11" cy="11" r="6.5"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M16 16l4.2 4.2"/></symbol>',
@@ -95,6 +96,7 @@
     'momo': 'her', 'host': 'her',
   };
   _.herAvatar = null;
+  _.named = () => !!WW.director?.st?.name;   // 没起名字：没有热可可和积分，也不攒
   _.avatarUrl = function (av, name) {
     let k = av;
     if (k && /[./:]/.test(k)) return k;
