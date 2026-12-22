@@ -249,6 +249,7 @@ async def sample(i, g, text, t, allowed):
         ),
     )
     list(steps)
+    await r.finish_messages()   # 真服务每推进一步都会补发迟到的回话
     hit = counted(r, g)
     return dict(
         goal=g,
