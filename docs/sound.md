@@ -64,7 +64,7 @@
 | 对照组：网上现成的 lo-fi | CC0 / CC-BY / CC-BY-NC / Pixabay，避开有名的曲子 | 各曲记录在 `art/audio/candidates/music/manifest.json` | — |
 | 雨、笔、翻页、橡皮、杯子、椅子、键盘、雷、滴落、白噪音（篝火、咖啡馆、图书馆） | 网上找真实录音：BBC 音效库、Freesound、Mixkit、Pixabay | 各条记录在 `art/audio/candidates/sfx/manifest.json` | — |
 | 房间底噪、台灯嗡嗡（100 Hz，国内电网 50 Hz 的两倍）、电流声、手机干扰声、弹幕提示音、礼物提示、番茄钟铃、合成滴落 | 代码合成（脚本已移除，见 git 历史） | 原创 | 本机 |
-| 她的人声 | MiniMax 语音（speech-2.8-hd / 2.6-hd 耳语）+ 按人设设计的音色；运行时叫玩家昵称由后端实时合成 | — | 云端 |
+| 她的人声 | MiniMax 语音（speech-2.8-turbo）+ 固定的复刻音色，见 [server/tts](../server/tts/README.md)；带玩家昵称和数据的句子由后端实时合成 | — | 云端 |
 | 机械声 | 浏览器自带的语音合成 | — | 玩家浏览器 |
 
 不用的东西有三类：现成的知名 lo-fi 曲子，因为一听就能认出来，玩家立刻出戏；任何平台的提示音；恐怖音效库。

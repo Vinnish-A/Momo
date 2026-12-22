@@ -199,6 +199,7 @@ def main():
             MOMO_PER_MIN="5000",
             MOMO_SCRIPT=str(ROOT / "Monet/scripts/momo"),
         )
+        os.environ.setdefault("MOMO_TTS_URL", "http://127.0.0.1:1")  # 真合成按字收费，试玩默认不出声
         if not args.model:
             os.environ["MOMO_SECRETS_PATH"] = str(Path(state) / "unconfigured")
             for key in ("MOMO_LLM_API_KEY", "MOMO_LLM_BASE_URL"):

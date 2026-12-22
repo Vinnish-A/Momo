@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SERVER_DIR = REPO_ROOT / "server"
 sys.path.insert(0, str(SERVER_DIR))
 
+import numpy as np  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 
@@ -238,13 +239,20 @@ def verify_integration():
                 "httpx.AsyncClient.post",
                 AsyncMock(
                     return_value=httpx.Response(
-                        200, content=b"sample", headers={"content-type": "audio/mpeg"}
+                        200,
+                        request=httpx.Request("POST", "http://tts"),
+                        json=dict(
+                            base_resp=dict(status_code=0),
+                            data=dict(audio=(9000 * np.sin(np.arange(24000) * np.pi / 60)).astype("<i2").tobytes().hex()),
+                            extra_info=dict(usage_characters=4),
+                        ),
                     )
                 ),
-            ):
-                assert (
-                    client.post("/api/tts", json=dict(text="你好")).content == b"sample"
-                )
+            ) as synth:
+                clips = [client.post("/api/tts", json=dict(text="你好")) for _ in range(2)]
+                assert clips[0].headers["content-type"] == "audio/mpeg"
+                assert clips[0].content and clips[0].content == clips[1].content
+                assert synth.await_count == 1
             assert memelearn.learn("星河饼干")
             assert client.get("/api/memes/learned").json()["items"]
             assert call("board/forget")["ok"]

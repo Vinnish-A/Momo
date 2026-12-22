@@ -65,8 +65,8 @@
     return result;
   }
 
-  async function tts(text, reading, style = 'call') {
-    const response = await post('tts', { text, reading, style }, style === 'soft' ? 6000 : 42000);
+  async function tts(text, reading) {
+    const response = await post('tts', { text, reading }, 6000);
     const blob = await response.blob();
     if (!blob.size || !blob.type.startsWith('audio/')) return null;
     const url = URL.createObjectURL(blob);

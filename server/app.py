@@ -9,7 +9,6 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -24,9 +23,9 @@ import board
 import memelearn
 import sessionlog
 from schemas import BoardProgress, BoardForget
+from tts import speech
 
 SITE = Path(os.environ.get('MOMO_SITE', ROOT / 'site'))
-TTS_URL = os.environ.get('MOMO_TTS_URL', 'http://127.0.0.1:8971')
 MOTIONS = ROOT / 'Motions'
 MOMO_MODEL = MOTIONS / 'site/models/momo-aloof.vrm'
 MOMO_WRAITH_MODEL = MOTIONS / 'site/models/momo-wraith.vrm'
@@ -126,29 +125,16 @@ async def forget(req: BoardForget):
     return {'ok': True, 'files': n}
 
 
-tts_queue = asyncio.Lock()
-
-
 @app.post('/api/tts')
 async def tts(request: Request):
+    body = await request.json()
     try:
-        body = await request.json()
-        text = str(body.get('text', ''))[:48]
-        reading = str(body.get('reading', ''))[:60].strip().lower()
-        # 只认「每个汉字一个带声调的拼音」，别的（英文名照抄、数字）交给 TTS 自己读
-        han = len(re.findall(r'[\u4e00-\u9fff]', text))
-        syl = reading.split()
-        if not han or len(syl) != han or not all(re.fullmatch(r'(?:[a-zü]+[1-5]!?|_)', x) for x in syl):
-            reading = ''
-        style = body.get('style') if body.get('style') in ('call', 'soft') else 'call'
-        async with tts_queue, httpx.AsyncClient(timeout=40) as c:
-            r = await c.post(TTS_URL + '/tts', json={'text': text, 'reading': reading, 'style': style})
-        if r.status_code != 200:
-            return Response(status_code=204)
-        return Response(content=r.content, media_type=r.headers.get('content-type', 'audio/mpeg'))
+        clip = await speech.speak(body['text'][:48], body.get('reading', ''))
     except Exception as exc:
-        logging.getLogger('momo').warning('tts failed error=%s', type(exc).__name__)
-        return Response(status_code=204)   # no voice: the page falls back to the pre-recorded clip, without a console error
+        log.warning('tts failed error=%s %s', type(exc).__name__, exc)
+        clip = None
+    # 204: she stays silent and the page only shows the caption
+    return Response(clip, media_type='audio/mpeg') if clip else Response(status_code=204)
 
 
 # ---------- static site ----------

@@ -31,7 +31,7 @@ with server() as base, sync_playwright() as pw:
     print(
         "tts offline",
         ev(
-            """async()=>{try{return !!(await WW.api.tts('还在吗','','soft'))}catch(e){return e.name}}"""
+            """async()=>{try{return !!(await WW.api.tts('还在吗',''))}catch(e){return e.name}}"""
         ),
     )
     patterns.append({"urlPattern": "*/api/tts"})
@@ -39,7 +39,7 @@ with server() as base, sync_playwright() as pw:
     print(
         "tts timeout",
         ev(
-            """async()=>{const t=performance.now();try{await WW.api.tts('还在吗','','soft')}catch(e){return [e.name,performance.now()-t]}}"""
+            """async()=>{const t=performance.now();try{await WW.api.tts('还在吗','')}catch(e){return [e.name,performance.now()-t]}}"""
         ),
     )
     p.wait_for_timeout(6000)

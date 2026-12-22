@@ -2304,7 +2304,7 @@
     text = String(text || '').trim();
     if (!text || !(WW.api && WW.api.tts)) return Promise.resolve(null);
     if (!mechCache.has(text)) {
-      const p = Promise.resolve(WW.api.tts(text, '', 'soft')).then((u) => {
+      const p = Promise.resolve(WW.api.tts(text, '')).then((u) => {
         if (!u) return null;
         return fetch(u).then((r) => r.arrayBuffer()).finally(() => { try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } });
       }).catch(() => null);

@@ -49,6 +49,7 @@ def run_live_server():
     tmp = tempfile.TemporaryDirectory(prefix='momo_browser_')
     env['MOMO_STATE'] = tmp.name
     env['MOMO_PORT'] = str(port)
+    env.setdefault('MOMO_TTS_URL', 'http://127.0.0.1:1')  # 真合成按字收费，测试不花这个钱
     proc = subprocess.Popen(
         [
             sys.executable,

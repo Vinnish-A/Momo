@@ -59,7 +59,7 @@
     if (!name || !WW.api?.tts) return Promise.resolve(null);
     if (X.voiceP && X.voiceFor === name) return X.voiceP;
     X.voiceFor = name; X.lines = {}; X.voiceUrl = null;
-    const say = (key) => WW.api.tts(NAMED[key].replace(/\{n\}/g, name), readingFor(NAMED[key], reading || ''), 'soft')
+    const say = (key) => WW.api.tts(NAMED[key].replace(/\{n\}/g, name), readingFor(NAMED[key], reading || ''))
       .then((u) => { if (u && X.voiceFor === name) X.lines[key] = u; return u; }).catch(() => null);
     X.voiceP = say('call').then((u) => (X.voiceUrl = u));
     X.voiceP.then(() => say('here'));
@@ -130,7 +130,7 @@
   const estMs = (text) => 600 + hanCount(text) * 230;
   async function sayLive(text,valid) {
     ui().live.caption(text,16000);
-    const url=await WW.api.tts(text,'','soft').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
+    const url=await WW.api.tts(text,'').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
     if(!valid()) return;
     if(url) await sayUrl(url,text,estMs(text),{captionShown:true});
     else await sleep(estMs(text));
@@ -155,7 +155,7 @@
     const out = [];
     let pending=Promise.resolve();
     function live(id,text,caption) {
-      pending=pending.then(()=>WW.api.tts(text,'','soft')).catch(error=>console.warn('翻旧账配音失败',error.name));
+      pending=pending.then(()=>WW.api.tts(text,'')).catch(error=>console.warn('翻旧账配音失败',error.name));
       out.push({id,text,caption,p:pending,url:null});
     }
     if (st.comforted27) out.push({id:'TM16'});

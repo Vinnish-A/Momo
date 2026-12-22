@@ -59,7 +59,7 @@
 
 ## 人声
 
-`audio/voice/` 里的两段备用人声（「喂……」「……你还在吗」）和现场合成的昵称，都是本机用 Fun-CosyVoice3-0.5B 合成的。
+现场合成的句子（昵称和带玩家数据的话）用 MiniMax speech-2.8-turbo。`audio/voice/` 里的预录台词是本机用 Fun-CosyVoice3-0.5B 合成的。
 
 - 模型：Fun-CosyVoice3-0.5B（FunAudioLLM / 通义实验室），Apache License 2.0，https://github.com/FunAudioLLM/CosyVoice
 - 音色：用 MiniMax 的音色设计功能生成的虚拟声音，当作零样本提示音，不是任何真人的录音，也没有克隆任何人。

@@ -69,5 +69,5 @@ python "$d/idle_room.py"
 python "$d/idle.py"
 python "$d/buttons.py"
 python "$d/interfaces.py"
-MOMO_TTS_URL=http://127.0.0.1:1 MOMO_ACCEPTANCE_SHOTS="$PWD/$d/acceptance-final" python tools/test/frontend_acceptance_test.py
+MOMO_ACCEPTANCE_SHOTS="$PWD/$d/acceptance-final" python tools/test/frontend_acceptance_test.py
 ```
