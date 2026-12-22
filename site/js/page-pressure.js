@@ -104,6 +104,27 @@
     if(act!=='V'||['dead','A','B','C','Ω'].includes(node))clearPrints();
     else if(WW.store.get('oilPalm'))prints(WW.store.get('oilPalm'));
   });
+  // 整个网页从 (x,y) 处向外鼓，x、y 是视口比例。
+  function bulge(cx,cy){
+    const map=document.createElement('canvas');map.width=map.height=192;
+    const g=map.getContext('2d'), im=g.createImageData(192,192);
+    for(let n=0;n<192*192;n++){
+      const x=n%192/192-cx,y=Math.floor(n/192)/192-cy;
+      const k=560*Math.exp(-4.3*(x*x+y*y));
+      im.data.set([128-x*k,128-y*k,0,255],n*4);
+    }
+    g.putImageData(im,0,0);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.style.cssText='position:fixed;width:0;height:0';
+    svg.innerHTML='<filter id="face-pressure" filterUnits="userSpaceOnUse" x="0" y="0" width="'+innerWidth+'" height="'+innerHeight+'" color-interpolation-filters="sRGB"><feImage href="'+map.toDataURL()+'" preserveAspectRatio="none" result="curve"/><feDisplacementMap in="SourceGraphic" in2="curve" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    document.body.append(svg);
+    const bend=svg.querySelector('feDisplacementMap'), saved=root.style.filter;
+    root.style.filter='url(#face-pressure)';
+    return {
+      set(k){bend.setAttribute('scale',Math.min(155,innerWidth*.2)*k);},
+      remove(){root.style.filter=saved;svg.remove();}
+    };
+  }
   // 位移量从脸中央向外衰减，同一个滤镜跨过画框和右栏。
   function contact({palms}){
     prints(palms);
@@ -122,30 +143,17 @@
     const {L,R}=palms;
     const cx=(r.left+(L[0]+R[0])*.5*r.width)/innerWidth;
     const cy=(r.top+(L[1]+R[1])*.5*r.height)/innerHeight;
-    const map=document.createElement('canvas');map.width=map.height=192;
-    const g=map.getContext('2d'), im=g.createImageData(192,192);
-    for(let n=0;n<192*192;n++){
-      const x=n%192/192-cx,y=Math.floor(n/192)/192-cy;
-      const k=560*Math.exp(-4.3*(x*x+y*y));
-      im.data.set([128-x*k,128-y*k,0,255],n*4);
-    }
-    g.putImageData(im,0,0);
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.style.cssText='position:fixed;width:0;height:0';
-    svg.innerHTML='<filter id="face-pressure" filterUnits="userSpaceOnUse" x="0" y="0" width="'+innerWidth+'" height="'+innerHeight+'" color-interpolation-filters="sRGB"><feImage href="'+map.toDataURL()+'" preserveAspectRatio="none" result="curve"/><feDisplacementMap in="SourceGraphic" in2="curve" xChannelSelector="R" yChannelSelector="G"/></filter>';
-    document.body.append(svg);
-    const bend=svg.querySelector('feDisplacementMap'), saved=root.style.filter;
-    root.style.filter='url(#face-pressure)';
+    const bend=bulge(cx,cy);
     const breath=A.sfx('leak_near_mic_breath',{bus:'fx',loop:true,gain:-5});
     const start=performance.now();
     let raf;
     function swell(){
       const t=(performance.now()-start)/1000;
-      bend.setAttribute('scale',Math.min(155,innerWidth*.2)*smooth(t/2.6));
+      bend.set(smooth(t/2.6));
       raf=requestAnimationFrame(swell);
     }
     swell();
-    return ()=>{glass.forEach(mark=>mark.remove());cancelAnimationFrame(raf);root.style.filter=saved;svg.remove();breath?.stop();};
+    return ()=>{glass.forEach(mark=>mark.remove());cancelAnimationFrame(raf);bend.remove();breath?.stop();};
   }
   async function press(signal){
     WW.stage.shot('stream');
@@ -231,15 +239,39 @@
       life.abort();retract?.();pen?.stop();A.focusPen(null);WW.stage.rig.releaseEmptyChair?.();
     };
   }
+  // 画面、撞击声和网页的震动落在同一帧。手印留给第五幕。
+  function slam(){
+    const r=WW.stage.host.getBoundingClientRect();
+    const bend=bulge((r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight);
+    A.sfx('pound_heavy',{bus:'fx',gain:3});
+    A.sting({pre:0});
+    const start=performance.now();
+    let raf;
+    function ring(){
+      const t=(performance.now()-start)/1000;
+      bend.set(.62+.75*Math.exp(-5*t)*Math.cos(34*t));
+      raf=requestAnimationFrame(ring);
+    }
+    ring();
+    const shake=document.body.animate([
+      {transform:'translate(0,0)'},{transform:'translate(-13px,9px)'},{transform:'translate(11px,-8px)'},
+      {transform:'translate(-7px,4px)'},{transform:'translate(4px,-2px)'},{transform:'translate(0,0)'}
+    ],420);
+    return ()=>{cancelAnimationFrame(raf);shake.cancel();bend.remove();};
+  }
   async function rise(){
     const S=WW.stage,token=WW.fx.hush();
+    let release;
+    const lift=()=>{release?.();release=null;};
+    S.shot('stream');
     S.hideHer(true,{ms:0});
     try{
       await motion('act4_underdesk_return',{
         desk_silent(){A.focusPen(null);A.pen(false);},
-        desk_grip(){S.hideHer(false,{ms:0});}
+        glass_slam(){S.hideHer(false,{ms:0});release=slam();},
+        glass_release:lift
       });
-    }finally{WW.fx.unhush(token);}
+    }finally{lift();WW.fx.unhush(token);}
   }
   function lost(...names){
     const t=WW.traces.data();
