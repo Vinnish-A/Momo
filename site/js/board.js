@@ -108,7 +108,6 @@
   };
 
   // ---------------------------------------------------------------- 界面：全站陪伴记录 / 毕业名单浮层（挂载在亲密度榜副按钮上，不挤占 .chat-head）
-  const ZAIMA_DAYS = 1030;
   let btn = null, panel = null, tab = 'main', closeP = () => {};
   function avatarOf(av, name) { const u = _(); return u ? u.avatarUrl(av || null, name) : ''; }
   function label(r) { return r.grad ? '已毕业' : '陪伴' + Math.max(1, r.min || 0) + '分钟'; }

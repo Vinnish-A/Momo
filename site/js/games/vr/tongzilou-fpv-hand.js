@@ -13,7 +13,6 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, pbrOrRustTex) {
 
   function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
   function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
-  function lerp(a, b, t) { return a + (b - a) * t; }
   function smoothstep(e0, e1, x) {
     const t = clamp01((x - e0) / ((e1 - e0) || 1e-6));
     return t * t * (3 - 2 * t);
@@ -1197,14 +1196,6 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, pbrOrRustTex) {
       bones[b2].rotation.set(-clamp(dipFlex, -0.10, 1.32), 0, 0);
     }
 
-    function setThumbPose(cmcOpp, cmcFlex, mcpFlex, ipFlex, cmcRoll) {
-      const qOpp = new THREE.Quaternion().setFromAxisAngle(thumbOppAxis, cmcOpp * sgn);
-      const qFlx = new THREE.Quaternion().setFromAxisAngle(thumbFlexAxis, cmcFlex);
-      const qRol = new THREE.Quaternion().setFromAxisAngle(thDir, (cmcRoll || 0) * sgn);
-      bones[2].quaternion.copy(qOpp).multiply(qFlx).multiply(qRol);
-      bones[3].quaternion.setFromAxisAngle(thumbFlexAxis, mcpFlex);
-      bones[4].quaternion.setFromAxisAngle(thumbFlexAxis, ipFlex);
-    }
 
     const _vCmc = new THREE.Vector3(THUMB_SPEC.cmc[0] * sgn, THUMB_SPEC.cmc[1], THUMB_SPEC.cmc[2]);
     function aimThumbChain(mcpTargetR, ipTargetR, tipTargetR, pronateRoll) {
@@ -1235,7 +1226,7 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, pbrOrRustTex) {
 
     return {
       armRoot, handPivot, bones, skeleton, handMesh, nailMesh,
-      setWristCurve, setFingerCurl, setThumbPose, aimThumbChain
+      setWristCurve, setFingerCurl, aimThumbChain
     };
   }
 
@@ -1251,7 +1242,6 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, pbrOrRustTex) {
 function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
   'use strict';
 
-  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
   function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
   function lerp(a, b, t) { return a + (b - a) * t; }
 

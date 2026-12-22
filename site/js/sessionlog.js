@@ -87,8 +87,6 @@
     'story:kickTier': P(['tier', 'n']),
     'story:rung': P(['n', 'ms'], 'ladder'),
     'story:insult': P(['n'], 'insult'),
-    'story:zaima': P(['kicked', 'flood'], 'zaima'),
-    'story:zaimaLevel': P(['level'], 'zaima:level'),
     'story:stare': P(['level', 'from'], 'stare'),
     'story:peak': P(['on', 'key'], 'peak'),
     'story:goneQuiet': P(['user', 'muted']),
@@ -112,7 +110,6 @@
     'regs:said': P(['name', 'piece', 'del', 'to'], 'regs:said'),     // 结局 C（ending_c.js）：常驻 agent 说的（字在 chat:arrived 里）
     'regs:armed': P(['helper'], 'regs:armed'),
     'regs:stay': P(['name'], 'regs:stay'),
-    'endc:attempt': P(['verdict'], 'endc:attempt'),
     'endc:phase': P(['phase', 'helper'], 'endc:phase'),
   };
   const VOLUME = {

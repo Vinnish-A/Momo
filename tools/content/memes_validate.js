@@ -3,9 +3,8 @@
 // 用运行时同一份 js/memes.js 来匹配（norm / exact / contains / regex 完全一致），检查：
 //   1. 结构：id 不重复、kind、since、note 一行、samples/chain ≤24 字、正则能编译
 //   2. 每条的 samples（fuzzy 列表里的除外）都被这一条自己的 exact/contains/regex 命中
-//      fuzzy 样例：确认它确实不靠规则命中（只给 guess 认）
+//      fuzzy 样例：确认它确实不靠规则命中
 //   3. 误伤：chatter.json、beats.json、her.json、qa.json、members.json 首句/末句、meme_negatives.json —— 一条都不许命中
-//      另外报 guess 本地打分（scoreLocal）在玩家句子上直接判 'hit' 的（应为 0），'ask' 的只计数
 //   5. contains 里两个字的词逐个列出（要人看过：必须是几乎只在玩梗时出现的组合）
 'use strict';
 const fs = require('fs');
@@ -47,7 +46,7 @@ for (const e of list) {
 
 // ---- 2. samples
 const all = M.compile(data);
-M.load(data); M.forget();   // M.wouldAsk / M.match read the loaded list; forget: nobody has just played a meme
+M.load(data);   // M.match reads the loaded list
 const byId = new Map(all.map((c) => [c.id, c]));
 let sampleN = 0, fuzzyN = 0, fuzzyPy = 0;
 for (const e of list) {
@@ -84,8 +83,7 @@ walk(read('data/qa.json'), 'qa');
 for (const m of read('data/members.json')) { if (m.first) corpus.push({ src: 'members.first', t: m.first }); if (m.last) corpus.push({ src: 'members.last', t: m.last }); }
 const negs = read('data/meme_negatives.json');
 for (const t of negs) corpus.push({ src: 'negatives', t });
-let fp = 0, asked = 0, guessHit = 0, scanned = 0, siteHits = 0, slangHits = 0, pfMild = 0, pfHard = 0;
-const seenT = new Set();
+let fp = 0, scanned = 0, siteHits = 0, slangHits = 0, pfMild = 0, pfHard = 0;
 const allNS = all.filter((c) => c.kind !== 'slang');
 const times = [];
 for (const { src, t } of corpus) {
@@ -94,20 +92,12 @@ for (const { src, t } of corpus) {
   const t0 = process.hrtime.bigint();
   const h = M.matchIn(t, all);
   const pr = hasPf ? M.profane(t) : null;
-  if (!h) M.scoreLocal(t, {}, all);
   times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   if (src !== 'negatives') { if (h) { siteHits++; info(`site line uses a meme [${src}] "${t}" → ${h.id}`); } continue; }
   if (pr && pr.hit) { if (pr.mild) pfMild++; else { pfHard++; err(`profanity false positive [negatives] "${t}" → ${pr.category}:${pr.word}`); } }
   const hn = h && h.kind === 'slang' ? M.matchIn(t, allNS) : h;
   if (h && h.kind === 'slang' && !hn) slangHits++;
   if (hn) { fp++; err(`false positive [${src}] "${t}" → ${hn.id}${hn.via ? ' (' + hn.via + ')' : ''}`); continue; }
-  if (h) continue;
-  if (src === 'negatives' && !seenT.has(t)) {
-    seenT.add(t);
-    const r = M.scoreLocal(t, {}, all);
-    if (r.decide === 'hit') { guessHit++; err(`guess would hit [negatives] "${t}" → ${r.hit.id} (${r.via})`); }
-    else if (M.wouldAsk(t, {})) asked++;   // the same decision guess() makes, the ≤4-character guard included
-  }
 }
 
 // ---- 5. must-hit: lines players typed (or the team named) that have to be caught by rule
@@ -140,13 +130,11 @@ if (hasPf) {
 const ln = TESTS.lan || {};
 for (const t of ln.pos || []) { const h = M.match(t); if (!h) err(`烂梗 not counted by M.match: "${t}"`); else T.lpos++; }
 for (const t of ln.neg || []) { const h = M.match(t); if (h) err(`literal use counted as 烂梗: "${t}" → ${h.id}`); else T.lneg++; }
-// ---- 6b. short ordinary messages (test lines like 第一条, 好的, 晚安): no match, no local hit, and nothing offered to memecheck
+// ---- 6b. short ordinary messages (test lines like 第一条, 好的, 晚安): no match
 const sh = TESTS.short || [];
 for (const t of sh) {
-  const h = M.match(t), r = M.scoreLocal(t, {}), w = M.wouldAsk(t, {});
+  const h = M.match(t);
   if (h) err(`short ordinary line matched: "${t}" → ${h.id}`);
-  else if (r.decide === 'hit') err(`short ordinary line: guess would hit "${t}" → ${r.hit.id}`);
-  else if (w) err(`short ordinary line offered to memecheck: "${t}" → ${w.join(',')}`);
   else T.short++;
 }
 times.sort((x, y) => x - y);
@@ -167,10 +155,9 @@ console.log(`pinyin map ${hasPy ? 'loaded' : 'MISSING'}, profanity list ${hasPf 
 console.log(`homophone set: ${T.hpos}/${(hs.pos || []).length} caught (${T.hpy} via pinyin), ${T.hneg}/${(hs.neg || []).length} sincere twins left alone`);
 console.log(`abbreviation/number set: ${T.apos}/${(ab.pos || []).length} caught, ${T.aneg}/${(ab.neg || []).length} ordinary lines left alone`);
 console.log(`profanity set: ${T.ppos}/${(pf.pos || []).length} caught with the right category, ${T.pneg}/${(pf.neg || []).length} sincere lines clean, ${T.pmild}/${(pf.mild || []).length} mild`);
-console.log(`time per message (match + profane + guess scoring), ${times.length} lines: p50 ${pct(0.5)} ms, p95 ${pct(0.95)} ms, max ${pct(1)} ms`);
+console.log(`time per message (match + profane), ${times.length} lines: p50 ${pct(0.5)} ms, p95 ${pct(0.95)} ms, max ${pct(1)} ms`);
 console.log(`烂梗 set (M.match, as the director sees it): ${T.lpos}/${(ln.pos || []).length} counted, ${T.lneg}/${(ln.neg || []).length} literal uses left alone`);
-console.log(`short ordinary lines: ${T.short}/${sh.length} left alone (no match, no local hit, nothing sent to memecheck)`);
-console.log(`guess on negatives: ${guessHit} local 'hit' (errors), ${asked} would go to the judge (memecheck)`);
+console.log(`short ordinary lines: ${T.short}/${sh.length} left alone (no match)`);
 console.log(`two-character contains (review, ${two.length}): ${VERBOSE || two.length <= 40 ? two.join(' ') : two.slice(0, 40).join(' ') + ' … (-v for all)'}`);
 console.log(`must-hit lines: ${MUST.length - missed.length}/${MUST.length} caught; ${infos.length} info notes (sample caught by an earlier entry, shared keys: ${dupKeys})${VERBOSE ? '' : ' — run with -v to list'}`);
 if (VERBOSE) for (const m of infos) console.log('INFO ' + m);

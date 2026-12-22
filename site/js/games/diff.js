@@ -317,7 +317,6 @@
 
     const res = await g.wait(ended);
     g.detail = res.detail;
-    const say = (u, t, ms) => g.later(ms, () => { if (g.present(u)) g.viewer(u, t); });
     // ---- 后手（面板收掉，在直播画面里，至少 8 秒）
     const why = res.detail.ignored ? 'ignored' : res.detail.path;
     g.closePanel();

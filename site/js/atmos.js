@@ -1,4 +1,4 @@
-// 氛围：它只在你不看的时候动（docs/rethink.md §3、§4.1、§4.3）。WW.atmos
+// 氛围：它只在你不看的时候动。WW.atmos
 //
 // 1 第二幕从缓冲后开始。离开标签或看回放满四秒，在私聊输入框满八秒，每次只动一处。
 //   1 她近了一点，2 窗帘裂开，3 椅背影子拖到窗帘，4 空椅、眼睛和笔声。
@@ -139,7 +139,7 @@
   // ---------------------------------------------------------------- 资源
   let J = null, jP = null;
   function loadJson() {
-    if (!jP) jP = fetch(CREEP + 'creep.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => (J = j));
+    if (!jP) jP = fetch(CREEP + 'creep.json').then((r) => { if (!r.ok) throw Error('creep.json ' + r.status); return r.json(); }).then((j) => (J = j)).catch((e) => { console.error('[atmos]', e); return null; });
     return jP;
   }
   const lightOf = () => (S()?.lighting || 'night');
@@ -186,7 +186,7 @@
     if (st !== applied.state || L !== applied.light || o.force) {
       applied.state = st; applied.light = L;
       const url = plateUrl(st, L);
-      plateBusy = plateBusy.then(() => setPlate(url, withOut(st, L, { hard: true }))).catch(() => false);
+      plateBusy = plateBusy.then(() => setPlate(url, withOut(st, L, { hard: true }))).catch((e) => { console.error('[atmos] 换房间图', e); return false; });
       await plateBusy;
     }
     const k = POSE(n);

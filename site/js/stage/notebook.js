@@ -102,7 +102,6 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     }
     c.restore(); return { w: px - x, ends: out };
   }
-  function lineText(pg, i) { return pg.lines[i] ?? ''; }
   const mx = document.createElement('canvas').getContext('2d');
   function measure(text) { // about what hand() will take for it (canvas px)
     const fs = W.pitch * K * 0.86; mx.font = `${fs.toFixed(1)}px ${S.fam}`; let w = 0;

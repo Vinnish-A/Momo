@@ -13,8 +13,8 @@
 //   吞掉真的 visibilitychange，以及 target 是 window 本身的 blur / focus（点进小窗、点进 Word 都不算「去看别的了」）。
 //   没开过小窗时什么都不装，一行别的代码都不用改。关小窗时撤掉遮罩；那一刻页面其实藏着的话补发一次 visibilitychange（从这一刻起算你走开），
 //   窗口没焦点就补发一次 blur。真实状态：WW.pip.realHidden()。
-//   例外（照常暂停，像标签页藏起来一样）：页面真的藏着，而且出现了必须动手的东西（小游戏弹窗、对话框、取名框……），或者视频小窗里
-//   「在吗」的规矩在走（视频小窗里打不了字）且导演没有 holdInteractive。这时发的 visibilitychange 也是这里合成的，合成的那一下
+//   例外（照常暂停，像标签页藏起来一样）：页面真的藏着，而且出现了必须动手的东西（小游戏弹窗、对话框、取名框……）。
+//   这时发的 visibilitychange 也是这里合成的，合成的那一下
 //   不让舞台的旧小窗凝视（stage.pipMode + document.hidden）起来。
 //
 // 画面：舞台每画好一帧发 'frame'，在同一个任务里 S.compose() 到小窗的画布（GL 画布不留缓冲，晚一个任务就是空的）。
@@ -62,10 +62,7 @@
   // 那些必须动手的东西（出现在主页面上）
   const SURF = '.wwg-panel, .wwg-intro, .wwg-pop, .mwrap, .rr, .ww-share-pop, [data-needs-hands]';
   function suspendWanted() {
-    if (!realHidden()) return false;
-    if (P.surface) return true;
-    const d = D();
-    return P.tier === 'video' && !!(d && d.zaimaOn) && !(d && d.holdInteractive);
+    return realHidden() && !!P.surface;
   }
   function effHidden() { return P.on ? suspendWanted() : realHidden(); }
   function shadowOn() {
@@ -536,7 +533,7 @@ body.ww-pipw { min-height: 0; padding: 0; }
     emit('pip:look', { hold });
   }
 
-  // ---------------------------------------------------------------- 小窗里才有她（docs/ending-v2.md §6.3 第 2 条）
+  // ---------------------------------------------------------------- 小窗里才有她
   // 小窗开着、你从别处回到网页：网页里的直播画面椅子是空的，她只在小窗里，木着脸从眉毛底下看镜头（舞台的空白凝视预设，
   // 冷光、不眨眼）。舞台 splitHer(on)：屏幕上那一帧不画她，compose（小窗的画面）照画。不配声音。
   // 频率归导演管（D.aware.may(2) / start / end）；导演没有这个接口时自己兜底：第一次必定，之后约三成、冷却三分钟。

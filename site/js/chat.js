@@ -7,7 +7,7 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  // 排着的剧情台词（later）只数「页面看得见的时间」：切出去就停在原地，回来接着数（用户 2026-12-09，docs/ending-v2.md §0）。
+  // 排着的剧情台词（later）只数「页面看得见的时间」：切出去就停在原地，回来接着数（用户 2026-12-09）。
   // 闲聊循环照常用 setTimeout（不算剧情）
   const _st = root.setTimeout.bind(root), _ct = root.clearTimeout.bind(root);
   const VT = new Map(); let vtN = 0;
@@ -392,7 +392,7 @@
   // ---------- 剧本正在演：他说什么、发什么表情，她都不闲聊（用户 2026-12-09「这里剧情正在推进 还能接梗」）----------
   // 吓人的那一下（peakQuiet）、第四段那一串（人群贴图、芝士焗饭下楼、倒水、全静 → 机械音 → 敲门 → 我在你后面 → 拍肩 → 爬回来、别回头、第0001天）、高潮。
   // 拍子演完还留一小段：那口气还没缓过来。最多她留在戏里：不回，或者第四段起很偶尔一句「…」「嘘」
-  const SCRIPT_TAIL = { crowd: 16000, '芝士焗饭:last': 8000, '夜航:last': 5000, waterGo: 6000, hushed: 8000, climb: 9000, rust2: 5000, 'photo:rain': 4000, '27:muted': 8000, day1: 10000 };
+  const SCRIPT_TAIL = { crowd: 16000, '芝士焗饭:last': 8000, '夜航:last': 5000, climb: 9000, rust2: 5000, 'photo:rain': 4000, '27:muted': 8000, day1: 10000 };
   const SCR = new Map();                     // key → until（演着的是 Infinity）；几段叠在一起也不互相盖掉
   function scriptOn() {
     try { trackScene(); } catch (e) { /* bus 还没有 */ }
@@ -403,7 +403,6 @@
     if (d?.beatOn && d.beatOn in SCRIPT_TAIL) return d.beatOn;
     for (const [k, u] of SCR) { if (now() < u) return k; SCR.delete(k); }
     if ((st.stage || 0) >= 4 && d?.herAway) return 'away';
-    if (d?.crowdLoud) return 'hushed';
     return '';
   }
   function scriptHeld(x, key) {

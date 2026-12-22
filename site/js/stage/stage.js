@@ -127,7 +127,6 @@ export async function createStage(host, opts = {}) {
   const ud = { mesh: null, timer: null, k: 0, to: 0 };
   const ht = { cv: null, c: null, to: 0, k: 0, locks: null, t: 0, seed: 7 };
   const cur = { cv: null, c: null, k: 0, to: 0, part: 0, strands: null, seed: 3 };
-  const pnd = { on: false, tear: null, timers: [], jolt: { x: 0, y: 0, r: 0 } };
   const bang = { k: 0, to: 0, on: false };
   const listeners = {};
   const emit = (evt, p = {}) => { for (const fn of [...(listeners[evt] || [])]) { try { fn(p); } catch (e) { console.error('[stage]', evt, e); } } };
@@ -1114,7 +1113,7 @@ export async function createStage(host, opts = {}) {
       L.hemi.intensity=Math.max(fill,1.05);
       try { renderer.render(scene, planCamera); } finally { occ.visible = visible; L.hemi.intensity=fill; }
     } else renderer.render(scene, camera);
-    if (corr.act.tear || pnd.on || scr.on) tearDraw();
+    if (corr.act.tear || scr.on) tearDraw();
   }
 
   // ---------- foreground: steam, phone glow, monitor glow ----------
@@ -1357,7 +1356,6 @@ export async function createStage(host, opts = {}) {
   const PEEK_WARP = [0.84, 0, 0.42, 'cut'];
   // the tilt (replay peek): wider, flatter, no hint of the smile the model's rest mouth has; smaller pupils
   const TILT_FACE = { Fcl_EYE_Spread: 0.34, Fcl_EYE_Surprised: 0.3, Fcl_EYE_HighlightHide: 1, Fcl_MTH_A: 0.04, Fcl_MTH_Sorrow: 0.32, Fcl_MTH_Down: 0.12, Fcl_BRW_Angry: 0.12 }; // = the stare + the scare's wide lids
-  const TILT_WARP = [0.74, 0, 0.32, 'cut'];
   function peekFace(on, sx = 0, fo = {}) {
     if (on) {
       if (pka.keep) peekFace(false);
@@ -1379,7 +1377,7 @@ export async function createStage(host, opts = {}) {
     herDim(K.dim[0], K.dim[1]); rig.hairFront = K.hf; rig.hairFrontDir = K.hfd; rig.hairFall = K.fall; bangsTo(K.bang, true);
     if (K.cold != null) { lstate.coldHer = K.cold; applyLights(); }
   }
-  function pkaBusy() { return camState.shot !== 'stream' || !!perf.special || rig.frozen || absent.on || bo.on || apr.on || pnd.on || scare.on || lstate.stare || Object.keys(corr.act).length > 0 || perf.bodyFrozen; }
+  function pkaBusy() { return camState.shot !== 'stream' || !!perf.special || rig.frozen || absent.on || bo.on || apr.on || scare.on || lstate.stare || Object.keys(corr.act).length > 0 || perf.bodyFrozen; }
   function pkaSolve(C, want, o = {}) {
     const hr = hostRect(), e = eyeClient(), iod = Math.max(6, Math.hypot(e.left.x - e.right.x, e.left.y - e.right.y));
     const room = { left: C.l - hr.left, right: hr.right - C.r, top: C.t - hr.top, bottom: hr.bottom - C.b };
@@ -1649,7 +1647,7 @@ export async function createStage(host, opts = {}) {
     if (g && g.cam && g.lock && !ef.on && !bst.on) { g.peAt = g.peAt || now; }
     const camHold = !!(g && g.cam && g.lock && g.peAt && now - g.peAt > 1500 && !ef.on && !bst.on);
     const st = !!(lstate.stare && lstate.stareAt && now - lstate.stareAt > 1500);
-    const want = (st || camHold) && !safe() && !pka.tilt && !hang.on && pe.auto !== false && !(now < (pe.noAuto || 0));
+    const want = (st || camHold) && !safe() && !pka.tilt && !hang.on && pe.auto !== false;
     if (want !== pe.req.has('stare')) peSet('stare', want);
   }
   // photoEyes' grade of a plate (the tilt keeps the approved one): the white a cold off-white with its red veins kept
@@ -1889,81 +1887,6 @@ export async function createStage(host, opts = {}) {
     }
   }
 
-  function getShiftedApprovedSmallPlate(tear, shiftBucket) {
-    pe2.ibShiftCache = pe2.ibShiftCache || new Map();
-    const key = `${tear ? 'T' : 'P'}:${shiftBucket}`;
-    if (pe2.ibShiftCache.has(key)) return pe2.ibShiftCache.get(key);
-    const raw = tear ? (teye.ibRaw?.tear || teye.ibRaw?.plain) : (teye.ibRaw?.plain || teye.ibRaw?.tear);
-    if (!raw) return null;
-    const { im, m } = raw;
-    const W = im.naturalWidth, H = im.naturalHeight, ic = m.iris_centre_px, ri = m.iris_r_px || 62;
-    const Np = m.corner_l_px, Op = m.corner_r_px, E = Math.abs(Op[0] - Np[0]), dir = Math.sign(Op[0] - Np[0]) || 1;
-    const topY = m.lid_top_y + E * 0.012, botY = m.lid_bot_y - E * 0.01;
-    // If bucket === 0, use the exact approved `teyeComposeSmall` + `peGrade` plate directly!
-    if (shiftBucket === 0) {
-      const baseP = tear ? (teye.plates?.eye_stare_tear || teye.plates?.eye_stare) : (teye.plates?.eye_stare || teye.plates?.eye_stare_tear);
-      if (baseP) {
-        const graded = peGrade(baseP);
-        const res = {
-          im: graded.im,
-          E,
-          openH: botY - topY,
-          cx: (Np[0] + Op[0]) * 0.5,
-          topY,
-          cy: (topY + botY) * 0.5,
-          noseLeft: graded.noseLeft,
-        };
-        pe2.ibShiftCache.set(key, res);
-        return res;
-      }
-    }
-    // Horizontal-only iris shift inside the exact `teyeComposeSmall` almond opening (`shiftFrac = shiftBucket / 100`)
-    const shiftFrac = shiftBucket / 100;
-    const shiftPx = shiftFrac * E;
-    const mk = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; };
-    const patched = mk(), pc = patched.getContext('2d');
-    pc.drawImage(im, 0, 0);
-    // Cover original central iris with adjacent real sclera from the opposite side before placing shifted iris disc
-    {
-      const sPatch = mk(), spc = sPatch.getContext('2d');
-      const srcDir = shiftPx >= 0 ? -1 : 1;
-      spc.drawImage(im, srcDir * ri * 1.65, 0);
-      spc.globalCompositeOperation = 'destination-in';
-      const sg = spc.createRadialGradient(ic[0], ic[1], ri * 0.85, ic[0], ic[1], ri * 1.55);
-      sg.addColorStop(0, 'rgba(0,0,0,1)');
-      sg.addColorStop(1, 'rgba(0,0,0,0)');
-      spc.fillStyle = sg;
-      spc.fillRect(0, 0, W, H);
-      pc.drawImage(sPatch, 0, 0);
-
-      const d = mk(), d2 = d.getContext('2d'), rr = ri * 1.68;
-      d2.drawImage(im, 0, 0);
-      d2.globalCompositeOperation = 'destination-in';
-      const g = d2.createRadialGradient(ic[0], ic[1], ri * 1.02, ic[0], ic[1], rr);
-      g.addColorStop(0, 'rgba(0,0,0,1)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      d2.fillStyle = g;
-      d2.fillRect(0, 0, W, H);
-      pc.drawImage(d, shiftPx, 0);
-    }
-    patched.naturalWidth = W;
-    patched.naturalHeight = H;
-    const shiftedMeta = { ...m, iris_centre_px: [ic[0] + shiftPx, ic[1]] };
-    const composed = teyeComposeSmall(patched, shiftedMeta, tear);
-    const graded = peGrade(composed);
-    const res = {
-      im: graded.im,
-      E,
-      openH: botY - topY,
-      cx: (Np[0] + Op[0]) * 0.5,
-      topY,
-      cy: (topY + botY) * 0.5,
-      noseLeft: composed.noseLeft,
-    };
-    if (pe2.ibShiftCache.size > 48) pe2.ibShiftCache.clear();
-    pe2.ibShiftCache.set(key, res);
-    return res;
-  }
 
   function peDrawIbPhotoEyes(c, proj, camPos, act, dpr = 1) {
     const head = rig.nb('head');
@@ -2420,7 +2343,7 @@ export async function createStage(host, opts = {}) {
     const sx = sol0.side === 'left' ? -1 : sol0.side === 'right' ? 1 : 0, sy = sol0.side === 'top' ? 1 : sol0.side === 'bottom' ? -1 : 0;
     if (!re) peekFace(true, sx, o.face ? { face: o.face, warp: o.warp, cold: o.cold, dim: o.dim } : {});
     if (!o.silent) juEmit('peek', 'out', { side: sol0.side, ms });
-    if (!re && !safe() && o.photoEyes !== false && !(performance.now() < (pe.noAuto || 0))) peSet('peek', true, { both: sol0.side === 'top' || sol0.side === 'bottom' });
+    if (!re && !safe() && o.photoEyes !== false) peSet('peek', true, { both: sol0.side === 'top' || sol0.side === 'bottom' });
     return new Promise((resolve) => {
       pka.res = resolve;
       perf.beginPeek({ from, to: sol.to, dur: ms / 1000, blink: false, solution: sol, stop: o.stop ?? 0.8, blank: true, drift: o.drift === false ? null : [0.012 * sx, 0.008 * sy, 0.035], resolve: () => {
@@ -3416,7 +3339,6 @@ export async function createStage(host, opts = {}) {
   }
   const boU = () => clamp(bo.t * 1000 / (bo.opts.ms ?? 700), 0, 1);
   // dev: render the overlay at a fixed time t (s) into the breakout, null hands back to the clock
-  function boAt(t) { bo.fixedT = t; if (bo.on && !bo.flat) { perf.update(1 / 60); boRender(0); } }
   function boRender(dt) {
     if (!bo.on) return;
     bo.t = bo.fixedT != null ? bo.fixedT : (performance.now() - bo.t0) / 1000;
@@ -4069,7 +3991,7 @@ export async function createStage(host, opts = {}) {
     } else if (a.kind === 'stretch') {
       stretchSet(0, 1); for (const k in SMILE_WIDE) rig.setMorph(k, scare.smile === 'wide' ? SMILE_WIDE[k] : 0); rig.setMorph('Fcl_MTH_A', 0);
       if (a.dead && !scare.on) rig.setIrisWarp(null);
-      if (a.mouthDark && !apr.on && !pnd.on) herDim(1);
+      if (a.mouthDark && !apr.on) herDim(1);
       perf.gaze(null); if (!scare.on) stareFace(false);
     } else if (a.kind === 'tear') {
       gl.style.visibility = ''; if (tcv) { tcv.style.display = 'none'; tc.clearRect(0, 0, tcv.width, tcv.height); }
@@ -4356,7 +4278,7 @@ vec3 wwStretch(vec3 p) {
   }
   const TEAR_SEQ = ['slice', 'rgb', 'streak', 'slice', 'mosh', 'slice', 'rgb', 'clean', 'slice', 'streak', 'mosh', 'rgb', 'clean'];
   function tearDraw() {
-    const a = (scr.on ? scr.tear : null) || corr.act.tear || (pnd.on ? pnd.tear : null); if (!a || !tcv) return;
+    const a = (scr.on ? scr.tear : null) || corr.act.tear; if (!a || !tcv) return;
     const W = gl.width, H = gl.height; if (!W || !H) return;
     for (const c of [tcv, tbuf.src, tbuf.prev]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const sc = tbuf.srcc; sc.clearRect(0, 0, W, H); sc.drawImage(gl, 0, 0);
@@ -5058,137 +4980,6 @@ vec3 wwBangs(vec3 p) {
   }
   const _cf = new V3();
 
-  // ---- pound(n): she lunges to the lens and beats on the glass with both hands, faster and faster ----
-  // Each impact: hands flat on the glass, big; her face behind them coming apart; the camera jolts; 'stage:corrupt'
-  // { kind: 'pound', phase: 'step', i } on that very frame. Safe mode: three slow hits, no tearing, small jolt.
-  function ik2(side, T, poleW) {
-    const pre = side === 'L' ? 'left' : 'right', ax = side === 'L' ? 1 : -1;
-    const S = rig.nb(pre + 'UpperArm').getWorldPosition(new V3()), l1 = rig.lenU, l2 = rig.lenL;
-    const D = T.clone().sub(S), d = clamp(D.length(), 0.05, (l1 + l2) * 0.995); D.normalize();
-    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-    const perp = poleW.clone().addScaledVector(D, -poleW.dot(D)).normalize();
-    const E = S.clone().addScaledVector(D, a).addScaledVector(perp, h);
-    aimB(pre + 'UpperArm', E.clone().sub(S), ax);
-    const W = S.clone().addScaledVector(D, d);
-    aimB(pre + 'LowerArm', W.sub(E), ax);
-    // the palm flat to the lens, fingers up and a little out
-    const hand = rig.nb(pre + 'Hand'), m = new THREE.Matrix4();
-    // rest: the bone axis (+x left, -x right) runs along the fingers, the palm faces -y. Wanted: fingers up, palm to the lens (+z)
-    const X = new V3(0.22 * ax, 1, 0).normalize(), xL = side === 'L' ? X.clone() : X.clone().negate(), yL = new V3(0, 0, -1), zL = xL.clone().cross(yL);
-    m.makeBasis(xL, yL, zL);
-    const qw = new THREE.Quaternion().setFromRotationMatrix(m), pq = hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-    hand.quaternion.copy(pq.multiply(qw));
-  }
-  function pndPose() {
-    const P0 = pnd.P; if (!P0) return;
-    const w = pnd.w; if (w <= 0.001) return;
-    const keep = w < 0.999 ? ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'].map((b) => [b, rig.nb(b).quaternion.clone()]) : null;
-    const hipKeep = rig.nb('hips').position.clone();
-    const cam = camera.position, u = pnd.u, thrust = pnd.thrust;
-    const hips = rig.nb('hips');
-    hips.position.copy(rig.hipRest).add(P0.off).add(new V3(0, -0.02 * thrust, 0.1 * thrust)); // the whole body behind each blow
-    hips.quaternion.identity();
-    setB('spine', 0.12 + 0.08 * thrust, 0, 0); setB('chest', 0.1 + 0.06 * thrust, 0, 0); setB('upperChest', 0.05, 0, 0);
-    setB('leftShoulder', 0, 0, 0.12 + 0.1 * pnd.raise); setB('rightShoulder', 0, 0, -0.12 - 0.1 * pnd.raise);
-    setB('neck', 0, 0, 0); setB('head', 0, 0, 0);
-    // the head square to the lens, tilted, lurching in on each hit
-    const head = rig.nb('head'), hp = head.getWorldPosition(new V3()), tl = pnd.tilt * (1 + 0.6 * thrust), mm = new THREE.Matrix4().lookAt(cam.clone().add(new V3(0, -0.12 * thrust, 0)), hp, new V3(Math.sin(tl), Math.cos(tl), 0)); // the head drives in with the blow, chin down
-    const qa = new THREE.Quaternion().setFromRotationMatrix(mm), pq = head.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-    head.quaternion.copy(pq.multiply(qa));
-    const pole = (ax) => new V3(0.9 * ax, -0.7, -0.35).normalize();
-    ik2('L', pnd.hL, pole(1)); ik2('R', pnd.hR, pole(-1));
-    if (keep) { // the lunge out of her chair: blended from where she was
-      const tgt = keep.map(([b]) => [b, rig.nb(b).quaternion.clone()]);
-      for (let i = 0; i < keep.length; i++) rig.nb(keep[i][0]).quaternion.copy(keep[i][1]).slerp(tgt[i][1], w);
-      hips.position.lerpVectors(hipKeep, hips.position.clone(), w);
-    }
-    rig.root.updateMatrixWorld(true);
-    aprEyes();
-  }
-  function pndHands(u, i) {
-    // one hit: 0..0.5 wind up (hands back by her head), 0.5..0.72 the blow, 0.72 impact, ..0.84 flat on the glass, then back
-    const cam = camera.position, zi = cam.z - pnd.zi, zb = zi - 0.3, side = pnd.alt && i % 2 ? 1 : pnd.alt ? -1 : 0;
-    const imp = (ax) => new V3(cam.x + ax * 0.07, cam.y - 0.125 + (ax > 0 ? 0.012 : -0.006), zi); // the wrists: the palms (above them) land mid-frame
-    const back = (ax) => new V3(cam.x + ax * 0.21, cam.y - 0.03, zb);
-    let k;
-    if (u < 0.5) k = pnd.first && i === 0 ? 0 : (1 - ease.io(u / 0.5)) * 0.45; // from the glass (last hit) back to the wind-up
-    else if (u < 0.72) { const v = (u - 0.5) / 0.22; k = v * v * v; } // accelerating into the glass
-    else if (u < 0.84) k = 1;
-    else k = 1 - ease.io((u - 0.84) / 0.16) * 0.55;
-    const kL = side > 0 ? k * 0.4 : k, kR = side < 0 ? k * 0.4 : k;
-    pnd.hL.lerpVectors(back(1), imp(1), kL); pnd.hR.lerpVectors(back(-1), imp(-1), kR);
-    pnd.raise = 1 - k; pnd.thrust = k;
-    pnd.tear.blur = (u > 0.5 && u < 0.72) || (u > 0.84 && u < 0.95) ? (pnd.safe ? 0 : 0.5) : 0;
-  }
-  function pndStep(dt) {
-    if (!pnd.on) return;
-    const now = performance.now();
-    // the lunge in, the hits, the drop back
-    if (pnd.phase === 'in') { pnd.w = clamp((now - pnd.t0) / pnd.inMs, 0, 1); pnd.w = pnd.w * pnd.w; if (pnd.w >= 1) { pnd.phase = 'hit'; pnd.i = 0; pnd.c0 = now; } pndHands(0.5, 0); }
-    else if (pnd.phase === 'hit') {
-      const d = pnd.cycles[pnd.i], u = clamp((now - pnd.c0) / d, 0, 1.0001);
-      if (!pnd.hit && u >= 0.72) { // the impact frame: everything lands on this frame
-        pnd.hit = true; pndHands(0.72, pnd.i); pndImpact(pnd.i);
-      } else pndHands(Math.min(u, 1), pnd.i);
-      if (u >= 1) { pnd.i++; pnd.hit = false; pnd.c0 = now; if (pnd.i >= pnd.cycles.length) { pnd.phase = 'out'; pnd.t0 = now; } }
-    } else if (pnd.phase === 'out') {
-      pnd.w = 1 - clamp((now - pnd.t0) / pnd.outMs, 0, 1);
-      if (pnd.w <= 0) { pndEnd(); return; }
-    }
-    // the corruption grows with the hits; at each impact a frame or two torn
-    const g = (pnd.safe ? 0.1 : 0.35) + clamp((pnd.i + (pnd.hit ? 1 : 0)) / Math.max(1, pnd.cycles.length), 0, 1) * (pnd.safe ? 0.25 : 0.8); // already wrong when she arrives
-    stretchSet(g, 1, 2.6, 1.2 + 0.8 * g);
-    rig.setMorph('Fcl_MTH_Fun', 1.3 * g); rig.setMorph('Fcl_MTH_E', 0.6 * g); rig.setMorph('Fcl_MTH_A', 0.35 * g);
-    if (pnd.tearUntil && now > pnd.tearUntil) { pnd.tear.mode = 'clean'; pnd.tearUntil = 0; }
-    // the camera jolt, decaying
-    const J = pnd.jolt, dk = Math.exp(-dt * 22);
-    J.x *= dk; J.y *= dk; J.r *= dk;
-    root.style.transform = Math.abs(J.x) + Math.abs(J.y) > 0.3 ? `translate(${J.x.toFixed(1)}px, ${J.y.toFixed(1)}px) rotate(${J.r.toFixed(2)}deg) scale(1.02)` : '';
-  }
-  function pndImpact(i) {
-    const a = (pnd.safe ? 5 : 26) * (frame.hh / 568) * (0.8 + 0.4 * i / Math.max(1, pnd.cycles.length - 1));
-    pnd.jolt.x = (rng() - 0.5) * 2 * a * 0.6; pnd.jolt.y = a * (0.6 + rng() * 0.4); pnd.jolt.r = (rng() - 0.5) * (pnd.safe ? 0.4 : 2.6);
-    if (!pnd.safe) {
-      pnd.tear.mode = i % 3 === 2 ? 'rgb' : 'slice'; pnd.tear.seed = (rng() * 1e9) >>> 0; pnd.tearUntil = performance.now() + (i % 2 ? 70 : 45);
-    }
-    juEmit('pound', 'step', { i, n: pnd.cycles.length, last: i === pnd.cycles.length - 1 });
-  }
-  function pound(n = 6, o = {}) {
-    if (n === null || n === false) { pndEnd(true); return Promise.resolve({ name: 'pound', done: false }); }
-    pndEnd(true);
-    const sf = safe();
-    n = clamp(Math.round(sf ? Math.min(n, 3) : n), 1, 14);
-    const first = o.ms ?? (sf ? 1300 : 820), cycles = [];
-    for (let i = 0; i < n; i++) cycles.push(Math.max(sf ? 1100 : 250, first * Math.pow(sf ? 0.95 : 0.8, i)));
-    Object.assign(pnd, { on: true, safe: sf, cycles, i: 0, hit: false, phase: 'in', t0: performance.now(), inMs: o.inMs ?? (sf ? 600 : 230), outMs: o.outMs ?? 450, w: 0, u: 0, thrust: 0, raise: 1, tilt: (o.tilt ?? 0.22) * (rng() < 0.5 ? -1 : 1), zi: o.glass ?? 0.235, alt: !!o.alternate, first: true, hL: new V3(), hR: new V3(), tearUntil: 0 });
-    pnd.tear = { mode: 'clean', seed: 1, next: Infinity, n: 0, k: 1.2, safe: sf, blur: 0 };
-    // where she is: her head ~0.56 m from the lens, square to it
-    for (const l of ['head', 'body']) if (perf.layers[l]) perf._stop(l, false);
-    perf.gaze(null); perf.leanOv = null; perf.corrOv = null; perf.bodyFrozen = false; if (rig.frozen) perf.recover({});
-    perf.special = { type: 'pose', fill: aprFill, pound: true };
-    const P0 = { off: new V3() }; pnd.P = P0; pnd.w = 1;
-    const save = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head'].map((b) => [b, rig.nb(b).quaternion.clone()]), hipSave = rig.nb('hips').position.clone();
-    pndHands(0.5, 0); pndPose();
-    const h = rig.nb('head').getWorldPosition(new V3());
-    P0.off.set(camera.position.x - h.x, camera.position.y - 0.06 - h.y - 0.09, camera.position.z - (o.face ?? 0.74) - h.z);
-    for (const [b, q] of save) rig.nb(b).quaternion.copy(q); rig.nb('hips').position.copy(hipSave); rig.root.updateMatrixWorld(true);
-    pnd.w = 0; rig.poseHook = pndPose;
-    stretchInstall(); stareFace(true, 'stare'); rig.unc.claw = sf ? 0 : 0.5; herDim(1, mouthDark); if (!sf) rig.setIrisWarp(...DEAD_WARP);
-    tearInit(); gl.style.visibility = 'hidden'; tcv.style.display = '';
-    juEmit('pound', 'start', { n, ms: cycles.reduce((x, y) => x + y, 0) });
-    return new Promise((res) => { pnd.res = res; });
-  }
-  function pndEnd(quiet) {
-    if (!pnd.on) return;
-    pnd.on = false; rig.poseHook = apr.on ? aprHook : null; root.style.transform = '';
-    stretchSet(0, 1); for (const k of ['Fcl_MTH_A', 'Fcl_MTH_Fun', 'Fcl_MTH_E']) rig.setMorph(k, 0);
-    rig.setIrisWarp(null); stareFace(false); rig.unc.claw = 0; if (!apr.on) herDim(1);
-    if (!corr.act.tear) { gl.style.visibility = ''; if (tcv) { tcv.style.display = 'none'; tc.clearRect(0, 0, tcv.width, tcv.height); } }
-    perf.special = null; perf.recover({}); rig.resetPhysics?.(); snapPose(30);
-    juEmit('pound', 'end', { cancelled: !!quiet });
-    const r = pnd.res; pnd.res = null; r?.({ name: 'pound', done: !quiet });
-  }
-
   // ---- underDesk(ms): while she writes, her face again, down in the dark at the edge of the desk, looking at you ----
   function udBuild() {
     if (ud.mesh) return;
@@ -5281,7 +5072,7 @@ vec3 wwBangs(vec3 p) {
     return Promise.resolve({ name: 'hair_top', on: !!on });
   }
   function htStep(dt) {
-    hofStep(dt); udStep(dt); aprStep(); pndStep(dt); bangStep(dt); curDraw(dt); crnDraw(dt); closeFocus(); hangDraw(); peStareStep(); teyeDraw(); // the other Ju-On pieces step here too
+    hofStep(dt); udStep(dt); aprStep(); bangStep(dt); curDraw(dt); crnDraw(dt); closeFocus(); hangDraw(); peStareStep(); teyeDraw(); // the other Ju-On pieces step here too
     if (!ht.cv) return;
     if (!ht.to && !ht.k) { if (ht.drawn) { ht.c.clearRect(0, 0, ht.cv.width, ht.cv.height); ht.drawn = false; } return; }
     ht.drawn = true;
@@ -5525,7 +5316,7 @@ vec3 wwBangs(vec3 p) {
   // ---------- API ----------
   // ---------- warm-up: everything a scare builds or compiles on its first call is done once, at idle after load ----------
   // (the face/hair vertex patches, the dead-eye iris texture, the shadow's white override pass, the under-desk figure),
-  // so the first pound/approach/stretch frame lands on its sound instead of after a shader compile.
+  // so the first approach/stretch frame lands on its sound instead of after a shader compile.
   const warmSt = { done: false, ms: 0 };
   function warmFx() {
     if (warmSt.done) return warmSt; warmSt.done = true;
@@ -5635,13 +5426,12 @@ vec3 wwBangs(vec3 p) {
     // run a catalogued Motions action by code or id (M71, b01_..., a spec object); resolves when the plan settles
     runPlan,
     cancelPlan: () => (orch.run ? orch.executor.cancel(orch.run.id) : false),
-    planRunning: () => !!orch.run,
     // is there a catalogued plan for this code or id? (false until the catalog has loaded, a moment after start)
     hasPlan: (q) => !!(q && orch.catalog?.getRequestedActionSpec(q)),
     get _orch() { return orch; },
     warm: () => warmFx(), get _warm() { return warmSt.done ? { ms: warmSt.ms } : null; },
     get lighting() { return lighting; },
-    get _rig() { return rig; }, get _L() { return L; }, get _perf() { return perf; }, get _bo() { return bo; }, get _cam() { return camera; }, get _nb() { return nbk; }, _manual(on = true) { loop.manual = !!on; }, get _teye() { return teye; }, _pkaBusy() { return { shot: camState.shot, special: perf.special && (perf.special.type || 1), frozen: !!rig.frozen, absent: absent.on, bo: bo.on, apr: apr.on, pnd: pnd.on, scare: scare.on, stare: !!lstate.stare, corr: Object.keys(corr.act), bodyFrozen: !!perf.bodyFrozen, pka: pka.on }; }, _pe() { const g = peGeom(curProj, ['left', 'right']); const W = Math.hypot(g[0].O[0] - g[0].I[0], g[0].O[1] - g[0].I[1]); const im = peIrisImg(W * 0.21); return { g, W, im: im && [im.width, im.height], plates: !!teye.plates }; }, _tick(dt = 1 / 30) { step(dt); render(); }, // dev only
+    get _rig() { return rig; }, get _L() { return L; }, get _perf() { return perf; }, get _bo() { return bo; }, get _cam() { return camera; }, get _nb() { return nbk; }, _manual(on = true) { loop.manual = !!on; }, get _teye() { return teye; }, _pkaBusy() { return { shot: camState.shot, special: perf.special && (perf.special.type || 1), frozen: !!rig.frozen, absent: absent.on, bo: bo.on, apr: apr.on, scare: scare.on, stare: !!lstate.stare, corr: Object.keys(corr.act), bodyFrozen: !!perf.bodyFrozen, pka: pka.on }; }, _pe() { const g = peGeom(curProj, ['left', 'right']); const W = Math.hypot(g[0].O[0] - g[0].I[0], g[0].O[1] - g[0].I[1]); const im = peIrisImg(W * 0.21); return { g, W, im: im && [im.width, im.height], plates: !!teye.plates }; }, _tick(dt = 1 / 30) { step(dt); render(); }, // dev only
     _act(name, aopt = {}) { return api.play(name, { now: true, force: true, ...aopt }); }, // dev: play any clip now, e.g. _act('sip', {glitch: 'twice'})
     on(evt, fn) { (listeners[evt] ||= new Set()).add(fn); return () => listeners[evt]?.delete(fn); },
     off(evt, fn) { listeners[evt]?.delete(fn); },
@@ -5728,7 +5518,7 @@ vec3 wwBangs(vec3 p) {
     // face clear of it, the rest still behind; eyes on you, head a little tilted. rect: the covered part, player
     // fractions {x, y, w, h} (or {left, top, right, bottom}; a DOMRect / element / selector in px also works).
     // side: 'left' | 'right' (out past that edge of it), 'top' (up over its top edge), 'bottom' (down under its bottom
-    // edge); default: the free side nearest her face. hold: ms she stays (default: until unpeekAround / the obstacle
+    // edge); default: the free side nearest her face. hold: ms she stays (default: until the obstacle
     // goes); snap back is a hard cut to writing, as if she never moved.
     peekAround(rect, popt = {}) { return peekAround(rect, popt); },
     // renderOnce(): one loop frame now, even with the tab hidden (pip.js: rAF has stalled). Keeps the frame cap, the
@@ -5819,7 +5609,7 @@ vec3 wwBangs(vec3 p) {
       // 'empty': the cup stays, the cocoa in it is gone (and its steam); true: full and hot (steam on unless {steam: false})
       const empty = on === 'empty'; if (rig.cocoa2) rig.cocoa2.visible = !empty;
       api.steam(!empty && popt.steam !== false, { cup: 'cup2' });
-      const busy = perf.special || rig.frozen || apr.on || pnd.on || bo.on || absent.on || scr.on;
+      const busy = perf.special || rig.frozen || apr.on || bo.on || absent.on || scr.on;
       if (popt.animate === false || popt.instant || busy || cup.visible) { cup.visible = true; cup.position.set(cf.x, cfg.desk.top, cf.z); cup.quaternion.identity(); if (cup.userData.shadow) cup.userData.shadow.visible = true; return Promise.resolve({ name, done: true }); }
       cup.visible = false;
       return perf.play('cup2_give', { force: true, ...popt });
@@ -5851,7 +5641,6 @@ vec3 wwBangs(vec3 p) {
     },
     // eyeshine({ms, at}): two tiny points of light at eye height in a dark corner of the room, there and gone on one frame
     eyeshine(eopt = {}) { return eyeshine(eopt); },
-    unpeekAround(popt = {}) { return pkaBack(popt.snap !== false); },
     // peekAuto(on, {p, after}): follow ui:occlude by itself. p: chance per occlusion (0.25), after: ms the obstacle has
     // to stay up first (4000). Moved or closed obstacle: hard cut back.
     peekAuto(on = true, aopt = {}) { pka.auto = !!on; if (aopt.p != null) pka.p = clamp(aopt.p, 0, 1); if (aopt.after != null) pka.after = Math.max(0, aopt.after); if (!on) { clearTimeout(pka.timer); pka.wait = null; } return { on: pka.auto, p: pka.p, after: pka.after }; },
@@ -5919,8 +5708,7 @@ vec3 wwBangs(vec3 p) {
     underDesk(ms = 2400, uopt = {}) { return underDesk(ms, uopt); }, // {at: [x, z], above}
     hairTop(on = true, hopt = {}) { return hairTop(on, hopt); }, // {cx, span, seed, ms (in/out time), snap}
     snapStare(ms = 12000, sopt = {}) { return snapStare(ms, sopt); },
-    // pound(n, {ms (first hit's cycle), alternate, glass (m from the lens), face (m), tilt}); pound(null) stops. Resolves after.
-    // glassStill(on, {amount, blood}): replaces pound() (retired: the face on the glass read as comic). One still close
+    // glassStill(on, {amount, blood}): one still close
     // frame: she is right at the lens (leanIn close), dead still (body and head frozen), the photo eyes on both eyes
     // (blood 1: the red line on one), mouth closed, no hands in frame, cold dim light. off: back as she was.
     glassStill(on = true, go = {}) {
@@ -5932,8 +5720,6 @@ vec3 wwBangs(vec3 p) {
       perf.bodyFrozen = true; render(); emit('glass_still', { on: true });
       return Promise.resolve({ name: 'glass_still', on: true });
     },
-    // test hook: hold the pound at hit i, phase u (0..1; 0.72 = impact)
-    _pndAt(i, u) { if (!pnd.on) return null; pnd.phase = 'test'; pnd.w = 1; pnd.i = i; pnd.hit = false; pnd.tear.mode = 'clean'; pnd.tearUntil = 0; pndHands(u, i); if (Math.abs(u - 0.72) < 0.01) { pnd.hit = true; pndImpact(i); pnd.tearUntil = 0; } for (let j = 0; j < 3; j++) perf.update(1 / 60); render(); return { i, u }; },
     // test hook: approach({manual: true}) then _aprAt(step) to cut to a step; lift 0..1 holds the last step's lift there
     _aprAt(k, lift = null) {
       if (!apr.on) return null; const n = apr.steps.length; k = clamp(k, 0, n - 1);
@@ -5944,16 +5730,6 @@ vec3 wwBangs(vec3 p) {
         for (let i = 0; i < 40; i++) { aprStep(); perf.update(1 / 60); } render();
       }
       return { k, n };
-    },
-    // test hook: put a running corruption at u (0..1) and hold it there; x: {mode} for tear, {wrong} for jerk
-    _corrAt(kind, u, x = {}) {
-      const a = corr.act[kind]; if (!a) return null;
-      clearTimeout(a.timer); a.timer = null; const span = a.ms > 0 ? a.ms : 6000; a.t0 = performance.now() - u * span; a.fixedU = u;
-      if (kind === 'closer') { for (const t of a.timers || []) clearTimeout(t); a.timers = []; const n = Math.max(1, a.o.steps ?? (a.safe ? 1 : 3)); const i = Math.min(n, Math.floor(u * (n + 1) + 1e-6)); if (i > (a.cut || 0)) { a.cut = i; closerCut(a, i, n); } }
-      if (kind === 'tear' && x.mode) { a.mode = x.mode; a.seed = x.seed ?? 12345; a.next = Infinity; }
-      if (kind === 'jerk') { if (x.wrong) { jerkWrong(a.k); corr.jk.wrong = 1e9; } else corr.jk.wrong = 0; }
-      if (x.settle) for (let i = 0; i < x.settle; i++) { perf.update(1 / 60); corrStep(1 / 60); }
-      render(); return { u: +corrU(a).toFixed(2) };
     },
     get corruptState() { return Object.fromEntries(Object.entries(corr.act).map(([k, a]) => [k, { u: +corrU(a).toFixed(2), k: a.k, steps: a.steps }])); },
     scareLook(name) { if (name === 'void') SCARE_LOOK = null; else if (SCARE_LOOKS[name]) SCARE_LOOK = SCARE_LOOKS[name]; return SCARE_LOOK ? Object.keys(SCARE_LOOKS).find((k) => SCARE_LOOKS[k] === SCARE_LOOK) : 'void'; }, // what scareFace({eyes:'void'}) shows outside safe mode: 'void' (default) | 'pinpoint' | 'real' | 'dead'
@@ -6057,7 +5833,6 @@ vec3 wwBangs(vec3 p) {
     breakout(mode = 'none', bopt = {}) { return breakout(mode, bopt); },
     breakoutPrepare() { return boPrepare(); },
     get breakoutMode() { return bo.on ? bo.mode : 'none'; },
-    _breakoutAt(t) { boAt(t); },
 
     // --- 一二三木头人 (she only moves when nobody is looking) ---
     // the chair is empty, the room goes on. ms > 0: a soft fade (emits 'creak' at the start for the chair sound)
@@ -6088,13 +5863,10 @@ vec3 wwBangs(vec3 p) {
     // photoEyes(on, {plate: 'plain'|'tear', both, blood, light, key}): the photo eyes over hers (see peSet)
     photoEyes(on = true, popt = {}) { peSet(popt.key || 'api', !!on, popt); return pe.req.size > 0; },
     get photoEyesOn() { return [...pe.req.keys()]; },
-    // noPhotoEyes(ms = 15000): for ms, her stares (and default peeks) keep her own drawn eyes; the automatic photo eyes
-    // stay off and any on now go. Explicit photoEyes()/scareFace('real')/glassStill calls still work. 0: back to normal
     // photoEyesAuto(on): the automatic rule (any stare / locked look at the lens held > 1.5 s) on or off for good.
     // Off: only explicit photoEyes(), scareFace('real'), peekAround, glassStill, the approach and the breakout draw them
     photoEyesAuto(on = true) { pe.auto = !!on; if (!on) peSet('stare', false); return pe.auto; },
     get photoEyesAutoOn() { return pe.auto !== false; },
-    noPhotoEyes(ms = 15000) { pe.noAuto = ms > 0 ? performance.now() + ms : 0; if (ms > 0) { peSet('stare', false); peSet('peek', false); } return pe.noAuto; },
     // blankStare(on, {cam: true, lower: 0.2}): the snapshot stare's face, live (see blankStare above). cam false: the
     // face and light only, the caller aims her
     blankStare(on = true, bopt = {}) { return blankStare(on, bopt); },
@@ -6211,7 +5983,6 @@ vec3 wwBangs(vec3 p) {
       setTimeout(() => { if (!perf.gazeOv) perf.gaze(perf.ph ? () => rig.phoneScreenWorld(new V3()) : points.phone, { hold: 900 }); }, 260);
       return p;
     },
-    setRealEyeTexture(url) { o.realEyeUrl = url; realTex = null; return getRealTex(); },
     pause(b) { paused = !!b; stir = false; syncPaused(); },
     setLighting(name) { setLighting(name); return loadBackground(name); },
     setSpeed(k) { loop.speed = Math.max(0.05, +k || 1); },
@@ -6286,30 +6057,6 @@ vec3 wwBangs(vec3 p) {
       setHeroOffscreen: (off) => { penHolder.setHeroOffscreen(off); render(); },
       state: () => penHolder.snapshot(),
     },
-    bonePositions: () => {
-      const fmt = (v) => [+v.x.toFixed(5), +v.y.toFixed(5), +v.z.toFixed(5)];
-      const bp = (n) => { const b = rig.nb(n); return b ? fmt(b.getWorldPosition(new V3())) : null; };
-      const eyeDir = (n) => { const b = rig.nb(n); return b ? fmt(new V3(0, 0, 1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()))) : null; };
-      return {
-        hips: bp('hips'),
-        spine: bp('spine'),
-        chest: bp('chest'),
-        upperChest: bp('upperChest'),
-        head: bp('head'),
-        leftShoulder: bp('leftUpperArm'),
-        rightShoulder: bp('rightUpperArm'),
-        leftElbow: bp('leftLowerArm'),
-        rightElbow: bp('rightLowerArm'),
-        leftHand: bp('leftHand'),
-        rightHand: bp('rightHand'),
-        leftPalm: fmt(rig.effectorWorld('L', 'palm', new V3())),
-        rightPalm: fmt(rig.effectorWorld('R', 'palm', new V3())),
-        leftEyeDir: eyeDir('leftEye'),
-        rightEyeDir: eyeDir('rightEye'),
-        vrmVisible: !!rig?.vrm?.scene?.visible,
-      };
-    },
-    jointMetrics: () => rig.jointMetrics(),
     setPenTrackClient(clientX, clientY) {
       if (clientX == null || clientY == null) { rig.penTrackTarget = null; return; }
       const ray = clientRay(clientX, clientY);
@@ -6343,11 +6090,6 @@ vec3 wwBangs(vec3 p) {
       return { left: cx - w / 2, right: cx + w / 2, top: cy - h * 0.55, bottom: Math.max(hr.bottom + 24, cy + h * 0.45), cx, cy };
     },
     setTapTier(tier = 1) { perf.tapTier = tier === 2 ? 2 : 1; return perf.tapTier; },
-    interruptTap(nextClip = 'sip', popt = {}) {
-      stopKnockAudioNow();
-      perf._fastStop = true;
-      return api.play(nextClip, { now: true, force: true, prio: 10, ...popt });
-    },
     desyncSnapshot(sopt = {}) {
       step(0);
       const W = sopt.width || 480, Hh = sopt.height || 270;
@@ -6425,39 +6167,7 @@ vec3 wwBangs(vec3 p) {
         if (popt.gaze) api.gaze(popt.gaze, { hold: -1, blink: popt.blink });
       } });
     },
-    setManualLoop: (on) => { loop.manual = !!on; },
-    stepSim: (dt) => step(dt),
     step: (dt) => { step(dt); render(); if (ib.boOn) ibBoRender(); else if (bo.on) boRender(dt || 0); },
-    ibOverlaySnapshot(sopt = {}) {
-      if (!ib.boOn || ib.blackoutFlash || !bo.cv) return null;
-      ibBoRender();
-      const W = sopt.width || innerWidth, H = sopt.height || innerHeight;
-      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      const c = cv.getContext('2d');
-      const isRightExit = false;
-      c.drawImage(bo.cv, 0, 0, W, H);
-      if (bo.ecv && bo.edrawn && bo.ecv.style.display !== 'none') {
-        c.drawImage(bo.ecv, 0, 0, W, H);
-      }
-      if (isRightExit) {
-        const hr = (host.closest('#player') || host).getBoundingClientRect();
-        const sy = H / Math.max(1, innerHeight);
-        const y0 = Math.max(0, (hr.bottom - 6) * sy), y1 = Math.max(y0 + 2, (hr.bottom + 28) * sy);
-        const g = c.createLinearGradient(0, y0, 0, y1);
-        g.addColorStop(0, 'rgba(0,0,0,0)');
-        g.addColorStop(1, 'rgba(0,0,0,1)');
-        c.save();
-        c.globalCompositeOperation = 'destination-out';
-        c.fillStyle = g;
-        c.fillRect(0, y0, W, y1 - y0);
-        if (y1 < H) {
-          c.fillStyle = 'rgba(0,0,0,1)';
-          c.fillRect(0, y1, W, H - y1);
-        }
-        c.restore();
-      }
-      return cv.toDataURL('image/png');
-    },
     // dev: advance sim time without drawing every frame (contact sheets over minutes)
     _advance(sec, dt = 1 / 30) { for (let i = 0, n = Math.round(sec / dt); i < n; i++) step(dt); render(); },
     setIbCrawlMode: (on, iopt = {}) => setIbCrawlMode(on, iopt),
@@ -6496,26 +6206,6 @@ vec3 wwBangs(vec3 p) {
       }
       return perf.play('ib_spot_escape_brace_frame_exit', { now: true, force: true, allowFromOffscreen: true, ...iopt });
     },
-    ibState: () => ({
-      active: ib.on,
-      mix: +ib.mix.toFixed(3),
-      dollyK: +ib.dollyK.toFixed(3),
-      blackoutFlash: !!ib.blackoutFlash,
-      phase: ib.phase,
-      horrorStage: ib.horrorStage,
-      boOn: ib.boOn,
-      aftermath: ib.aftermath,
-      sillReach: ib.sillReach,
-      pageBlackout: ib.pageBlackout,
-      bezelGripped: ib.bezelGripped,
-      glassPressed: ib.glassPressed,
-      frameOverflow: ib.frameOverflow,
-      offscreen: ib.offscreen || perf.ibHold === 'offscreen',
-      gripSide: ib.gripSide,
-      gripY: +ib.gripY.toFixed(3),
-      jointMetrics: rig.jointMetrics(),
-    }),
-    jointMetrics: () => rig.jointMetrics(),
     frameInfo: () => ({ ...frame, shot: camState.shot, panX: camState.panX }),
     debugOccluder(on) { occ.material.colorWrite = !!on; occ.material.color.set(0xff0040); occ.material.transparent = !!on; occ.material.opacity = 0.35; occ.material.needsUpdate = true; },
     destroy() {

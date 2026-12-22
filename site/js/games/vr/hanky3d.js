@@ -85,21 +85,6 @@ const css = `
 // 侧脸（朝右）：额头、眼窝那一下凹、鼻尖、嘴那道褶、下巴；后面全被湿头发盖着
 
 // ------------------------------------------------------------------ 画人（低分辨率的剪影，canvas）
-// 坐在地上盘着腿的人：front / back / side（侧面朝右）。hair: spiky 小满 · hood 芝士焗饭 · long 夜航 · plain 在吗 · bob 它
-// 没有脸的小孩，站着（跟 2D 版那个 SVG 同一个人形）：swing = 腿和胳膊摆多少（-1..1），hk = 手里有没有手绢，face = 正面看见那张空白的脸
-const KIDP = {
-  torso: 'M22 44 Q32 40.5 42 44 L46.5 92 Q32 97 17.5 92 Z', neck: 'M28.6 36 h6.8 v9 h-6.8 Z',
-  head: 'M16.5 27 C16.5 10.5 24.5 4 32 4 C39.5 4 47.5 10.5 47.5 27 L47.5 35.5 C47.5 38.6 45.6 40 43.2 40 L20.8 40 C18.4 40 16.5 38.6 16.5 35.5 Z',
-  hk: 'M41 78.5 C46 77 50 80 52.5 79 L54 93 C50 95.5 46.5 92 42 94.5 Z',
-};
-// 一点颗粒（低分辨率贴图不要太干净），只动不透明的地方
-function grit(c, w, h, amt) {
-  try {
-    const im = c.getImageData(0, 0, w, h), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 10) continue; const n = (Math.random() - 0.5) * 255 * amt; d[i] = clamp(d[i] + n, 0, 255); d[i + 1] = clamp(d[i + 1] + n, 0, 255); d[i + 2] = clamp(d[i + 2] + n, 0, 255); }
-    c.putImageData(im, 0, 0);
-  } catch (e) { /* ignore */ }
-}
 
 export async function play(g) {
   const G = WW.games, A = G.audio, el = G._el;
@@ -570,7 +555,7 @@ export async function play(g) {
     S.wraith = null;
     const [skelMod, wVrmLoaded, aloofLoaded] = await Promise.all([
       import('three/addons/utils/SkeletonUtils.js'),
-      loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true }).catch(() => null),
+      loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true }),
       loadVRM(W, MOMO_MODEL_URL, { pbr: true }).catch(() => null),
     ]);
     S.SkeletonUtils = skelMod;
@@ -691,9 +676,7 @@ export async function play(g) {
         });
         S.wraith = { vrm: wVrm, root: wRoot, handCloth, crouched: false, settle, placeFacing };
       }
-    } catch (e) {
-      S.wraith = null;
-    }
+    } catch (e) { throw Error('女鬼模型没装好', { cause: e }); }
 
     // 6. 地上的潮湿残缺粉笔圈与圈心唯一残烛（去掉旧版 4x4 像素方格光斑，改为真实柔和烛芯火苗与深衰减动态阴影）
     const ringTex = W.canvasTex(512, 512, (c, w, h) => {
@@ -879,26 +862,14 @@ export async function play(g) {
       await makeSeated(W, p, look);
     }
 
-    // 8. 圈外绕圈的「它」：优先直接驱动 3D 白衣女鬼实体在暗处跛行（压暗至逆光剪影亮度，只让烛火勾出破白裙摆与5米长影）；无 VRM 时退回 3D 黑影替身
-    const fallbackWalker = new THREE.Group();
-    if (!S.wraith) {
-      const fbP = { blank: true };
-      build3DSeatedHuman(W, fbP, { hairStyle: 'long', h: 1.15, body: '#12151a' });
-      fbP.tag.remove();
-      fallbackWalker.add(fbP.rig);
-      scene.add(fallbackWalker);
-    }
+    // 8. 圈外绕圈的「它」：优先直接驱动 3D 白衣女鬼实体在暗处跛行（压暗至逆光剪影亮度，只让烛火勾出破白裙摆与5米长影）。模型载不出来就整个退回平面版
     S.kid = {
       ang: 0.25, x: Math.cos(0.25) * RW, z: Math.sin(0.25) * RW, vx: 0, vz: 0,
       hk: true, walking: false, face: false, phase: 0, dir: 1, vis: true,
       bb: {
         pos: new THREE.Vector3(0, 0, -RW),
         show: (v) => {
-          if (S.wraith) {
-            if (!S.wraith.crouched) S.wraith.root.visible = !!v;
-          } else {
-            fallbackWalker.visible = !!v;
-          }
+          if (!S.wraith.crouched) S.wraith.root.visible = !!v;
         },
       },
     };

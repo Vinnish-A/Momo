@@ -15,24 +15,6 @@
    ]
   },
   {
-   "id": "A12",
-   "title": "500-day hotpot photo: every face goes still and stares into the lens",
-   "used": "S2 after the clip, 芝士焗饭 posts it; profile album (T13 + J12)",
-   "verdict": "strong",
-   "files": [
-    {
-     "src": "./img/lib/A12/A12_clean.jpg",
-     "size": "1536x1024",
-     "note": "第500天线下聚会合照，正常版（小林在正中拿筷子，他第486天加入；芝士焗饭在最右边、头发乱）"
-    },
-    {
-     "src": "./img/lib/A12/A12_post.jpg",
-     "size": "1536x1024",
-     "note": "扭曲版：同一张照片，六张脸的笑都没了，表情空白，全部直直盯着镜头；眼白有一点血丝、下眼睑发红，眼睛里没有反光；整张照片的光变冷、变平（比V手势和筷子都还在原处）。不说是谁（橘子汽水第412天以后就没再来，不在这张合照里）"
-    }
-   ]
-  },
-  {
    "id": "A35",
    "title": "Hotpot photo, aftermath: 芝士焗饭 drained grey, a hand on his shoulder",
    "used": "Aftermath profile album; clip comments",
@@ -42,24 +24,6 @@
      "src": "./img/lib/A35/A35_post.jpg",
      "size": "1536x1024",
      "note": "余波版：在 A12 扭曲版上，最右边乱头发的芝士焗饭脸色灰白没有血色，镜片后面两道细细的黑泪，一只苍白的手从他身后搭在他肩上（看不到手的主人）"
-    }
-   ]
-  },
-  {
-   "id": "A13",
-   "title": "Ceiling IR cam: a woman facing the corner",
-   "used": "S3 multi-cam (CH02); S4 water break: desk empty, corner empty too (T24)",
-   "verdict": "strong",
-   "files": [
-    {
-     "src": "./img/lib/A13/A13_c1.jpg",
-     "size": "1536x1024",
-     "note": "her room (corkboard, shelf, window, lamp, monitor) from the ceiling; figure in the corner reads at once"
-    },
-    {
-     "src": "./img/lib/A13/A13_e1_x.jpg",
-     "size": "1536x1024",
-     "note": "S4 version: same frame, corner empty (masked removal, composited)"
     }
    ]
   },
@@ -131,79 +95,6 @@
      "src": "./img/lib/A22/A22_c3.jpg",
      "size": "1536x1024",
      "note": "face and hair column read instantly at modal size; blank, eyes on the lens"
-    }
-   ]
-  },
-  {
-   "id": "A23",
-   "title": "Crowd avatars: everyone turns round (6 x 2)",
-   "used": "S4 crowd floods in, avatars swap one by one (T07); aftermath \"在线 2 人\"",
-   "verdict": "strong",
-   "files": [
-    {
-     "src": "./img/lib/A23/A23_b1.jpg",
-     "size": "1024x1024",
-     "note": "1 bus stop (before)"
-    },
-    {
-     "src": "./img/lib/A23/A23_t1_1_x.jpg",
-     "size": "1024x1024",
-     "note": "1 after: turned, facing the lens"
-    },
-    {
-     "src": "./img/lib/A23/A23_t1_2_x.jpg",
-     "size": "1024x1024",
-     "note": "1 closest (S4, no caption): same man right at the lens, soaked, head and shoulders half the frame"
-    },
-    {
-     "src": "./img/lib/A23/A23_b2.jpg",
-     "size": "1024x1024",
-     "note": "2 lecture hall (before)"
-    },
-    {
-     "src": "./img/lib/A23/A23_t2c_2_x.jpg",
-     "size": "1024x1024",
-     "note": "2 after: the whole hall has turned round"
-    },
-    {
-     "src": "./img/lib/A23/A23_b3.jpg",
-     "size": "1024x1024",
-     "note": "3 cat + hallway (before)"
-    },
-    {
-     "src": "./img/lib/A23/A23_t3_1_x.jpg",
-     "size": "1024x1024",
-     "note": "3 after"
-    },
-    {
-     "src": "./img/lib/A23/A23_b5.jpg",
-     "size": "1024x1024",
-     "note": "4 umbrella (before)"
-    },
-    {
-     "src": "./img/lib/A23/A23_t5_2_x.jpg",
-     "size": "1024x1024",
-     "note": "4 after: face in umbrella shadow"
-    },
-    {
-     "src": "./img/lib/A23/A23_b6.jpg",
-     "size": "1024x1024",
-     "note": "5 bus window reflection (before)"
-    },
-    {
-     "src": "./img/lib/A23/A23_t6_2_x.jpg",
-     "size": "1024x1024",
-     "note": "5 after: reflection looks at you"
-    },
-    {
-     "src": "./img/lib/A23/A23_b7.jpg",
-     "size": "1024x1024",
-     "note": "6 dorm sinks (before)"
-    },
-    {
-     "src": "./img/lib/A23/A23_t7_1_x.jpg",
-     "size": "1024x1024",
-     "note": "6 after"
     }
    ]
   },

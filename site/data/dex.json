@@ -1,5 +1,5 @@
 {
- "_about": "图鉴（隐藏在在吗的个人主页「相册」里）。bit 是 cookie ww_dex 里的位号：只往后加，永远不改、不挪、不复用。src/also 按路径匹配（去掉 @2x/_sq/_16x9/_day/_lift/_thumb 后缀），由 js/dex.js 在图真的露出来、声音真的放出来的那一刻解锁。不收结局C的素材；结局B没有专属素材。thumb/full 由 scratchpad 的 build_dex.py 生成。",
+ "_about": "图鉴（隐藏在在吗的个人主页「相册」里）。bit 是 cookie ww_dex 里的位号：只往后加，永远不改、不挪、不复用（0、10、23 空着）。src/also 按路径匹配（去掉 @2x/_sq/_16x9/_day/_lift/_thumb 后缀），由 js/dex.js 在图真的露出来、声音真的放出来的那一刻解锁。不收结局C的素材；结局B没有专属素材。thumb/full 由 scratchpad 的 build_dex.py 生成。",
  "title": "赤石英雄",
  "need": 0.75,
  "groups": [
@@ -29,15 +29,6 @@
   ]
  ],
  "items": [
-  {
-   "id": "ch02",
-   "bit": 0,
-   "type": "image",
-   "group": "live",
-   "src": "img/lib/A13/A13_c1.jpg",
-   "title": "CH02",
-   "thumb": "img/dex/t_ch02.jpg"
-  },
   {
    "id": "realcam",
    "bit": 1,
@@ -120,23 +111,6 @@
    ],
    "full": "img/dex/full_fig_window.jpg",
    "thumb": "img/dex/t_fig_window.jpg"
-  },
-  {
-   "id": "crowd_av",
-   "bit": 10,
-   "type": "image",
-   "group": "live",
-   "src": "img/lib/A23/A23_t1_1_x.jpg",
-   "title": "头像",
-   "also": [
-    "img/lib/A23/A23_t1_2_x.jpg",
-    "img/lib/A23/A23_t2c_2_x.jpg",
-    "img/lib/A23/A23_t3_1_x.jpg",
-    "img/lib/A23/A23_t5_2_x.jpg",
-    "img/lib/A23/A23_t6_2_x.jpg",
-    "img/lib/A23/A23_t7_1_x.jpg"
-   ],
-   "thumb": "img/dex/t_crowd_av.jpg"
   },
   {
    "id": "chicken",
@@ -294,15 +268,6 @@
     "img/vol/reach.webp"
    ],
    "thumb": "img/dex/t_vol_hand.jpg"
-  },
-  {
-   "id": "hotpot",
-   "bit": 23,
-   "type": "image",
-   "group": "posts",
-   "src": "img/lib/A12/A12_post.jpg",
-   "title": "火锅",
-   "thumb": "img/dex/t_hotpot.jpg"
   },
   {
    "id": "a20",

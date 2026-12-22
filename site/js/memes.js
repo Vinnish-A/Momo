@@ -50,7 +50,6 @@
         id: e.id, name: e.name || e.id, kind: e.kind === 'chuan' || e.kind === 'slang' ? e.kind : 'meme', lit: !!e.lit, q: !!e.q,   // lit：只按字面认（从日常用语里挑出来的烂梗，换一个字就是正常话）
         exact: new Set(exact), exactBare: new Set(exact.map(bare).filter(Boolean)), contains, rx,
         long: contains.filter((w) => w.length >= 8),   // 长台词：玩家只打了一半也认（见 match）
-        // guess 用：所有能拿来比的字串（规范化后），和发给后端的原样例句
         strs: [...exact.map((s) => ({ s, k: 'exact' })), ...contains.map((s) => ({ s, k: 'contains' })),
           ...samples.map(norm).filter((s) => s.length >= 2).map((s) => ({ s, k: 'sample' })),
           ...chain.map(norm).filter((s) => s.length >= 2).map((s) => ({ s, k: 'chain' }))],
@@ -123,7 +122,7 @@
     return false;
   }
   // 在 n（规范化后的整句）里找同音的词：minFuzzy = 模糊音要几个音节以上才认（0 = 不用模糊音）
-  // → { t, fuzzy } 或 null；all = true 时返回全部（给 guess 当候选）
+  // → { t, fuzzy } 或 null；all = true 时返回全部
   function pyFind(n, list, minFuzzy, all) {
     if (!PY.ready || n.length < 2) return all ? [] : null;
     const ix = pyIndex(list), out = [];
@@ -192,190 +191,8 @@
     }
     return null;
   }
-  // ---------- guess：没精确对上的时候，猜是不是变体（雾建国 ↔ 灭建国）或者在接梗 ----------
-  // 先在本地打分，不联网：像得很就直接认（fuzzy / context）；有点像、刚有人玩过梗、或者像在接梗，才把最像的 5 条
-  // 发给后端判一下（kind 'memecheck'，最多 2.2 秒）；都不像就 null，不发请求。长的、正经的句子直接放过
+  // 最常用的字：拼音表没载入时拿它判断「不常见」
   const COMMON = new Set([...'的一是不了人我在有他这中大来上个们到说国和地也子时道出而要于就下得可你年生自会那后能对着事其里所去行过家十用发天如然作方成者多日都三小二无同么经法当起与好看学进种将还分此心前面又定见只主没公从吗呢吧啊哦嗯呀啦哈谁啥怎样点些今明昨想知真太很最再才刚已被把给让跟或嘛咋咱您她它题写做吃喝睡玩走等问回打开关买卖叫听写读想找换完']);
-  const STOP_WORDS = new Set(['主播', '寞寞', '直播', '弹幕', '宿舍', '考研', '学习', '写题', '自习', '室友', '作业', '老师', '同学', '名字', '时候', '东西', '问题', '感觉', '朋友', '喜欢', '觉得', '已经', '因为', '所以', '但是', '哈哈', '嘿嘿', '呜呜']);
-  const RECENT = [];                     // 直播间里刚出现过的梗（谁发的都算）{id, at}
-  const GAP = 90000;
-  function noteHit(id, text) {
-    const key = norm(text || ''), now = Date.now();
-    if (key && RECENT.some((r) => r.id === id && r.key === key && now - r.at < GAP)) return;   // 同一句（页面记过、导演又带来）只算一次
-    RECENT.push({ id, at: now, key }); while (RECENT.length > 12) RECENT.shift();
-  }
-  function bigr(s) { const o = new Set(); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); return o; }
-  function dice(a, b) {
-    if (a.length < 2 || b.length < 2) return a === b ? 1 : 0;
-    const A = bigr(a), B = bigr(b); let n = 0; for (const x of A) if (B.has(x)) n++;
-    return (2 * n) / (A.size + B.size);
-  }
-  let SIX = new WeakMap();
-  function strIndex(list) {
-    let ix = SIX.get(list);
-    if (ix && ix.n === list.length) return ix;
-    ix = { n: list.length, map: new Map() };
-    list.forEach((e, ei) => {
-      if (e.kind === 'slang' || e.lit) return;
-      e.strs.forEach((st, si) => { if (si > 4095) return; for (const ch of new Set(st.s)) { if (COMMON.has(ch)) continue; let a = ix.map.get(ch); if (!a) ix.map.set(ch, a = []); a.push((ei << 12) | si); } });
-    });
-    SIX.set(list, ix);
-    return ix;
-  }
-  function diceB(a, A, b, B) {
-    if (a.length < 2 || b.length < 2) return a === b ? 1 : 0;
-    let n = 0; for (const x of A) if (B.has(x)) n++;
-    return (2 * n) / (A.size + B.size);
-  }
-  const rare = (c) => /[一-鿿]/.test(c) && !COMMON.has(c);
-  // 等长换字：文本里有一段和 s 一样长、只差一个字（s 至少 3 个字）→ { strong }：换的是「雾」，或者没换的字里至少两个不常见
-  function subst(n, s) {
-    if (s.length < 3 || n.length < s.length || !HANS.test(s)) return null;    // 只比汉字：siu ↔ sin、dab ↔ dax 这种字母碰巧差一个不算
-    let out = null;
-    for (let i = 0; i + s.length <= n.length; i++) {
-      let diff = 0, at = -1;
-      for (let j = 0; j < s.length && diff <= 1; j++) if (n[i + j] !== s[j]) { diff++; at = j; }
-      if (diff === 1) {
-        const same = [...s].filter((c, j) => j !== at);
-        // 3 个字的梗换掉一个字，剩下两个字常常就是个普通词（扎啤吧→扎啤好喝吗、鸡排哥→鸡排好吃）：只有换成「雾」才算数，别的交给后端判
-        const strong = n[i + at] === '雾' || (s.length >= 4 && same.filter(rare).length >= 2);
-        if (strong) return { strong };
-        // 换掉的字和换上的字都是最常用的那一小撮（体→传、养→吃、了→万）：多半是一句正常话恰好挨着梗里的两个字，不问
-        const R = PY.ready ? PY.rank : COMMON;
-        if (R.has(n[i + at]) && R.has(s[at])) continue;
-        out = { strong: false };
-      }
-    }
-    return out;
-  }
-  // 有没有它的一个特别的片段（3 字以上至少两个不常见字；或者 2 个都不常见的字，只从 exact/contains 里取）
-  function fragment(n, s, k) {
-    for (let L = Math.min(5, s.length); L >= 2; L--) {
-      for (let i = 0; i + L <= s.length; i++) {
-        const f = s.slice(i, i + L);
-        if (STOP_WORDS.has(f) || !n.includes(f)) continue;
-        const r = [...f].filter(rare).length;
-        if ((L >= 3 && r >= 2) || (L === 2 && r === 2 && (k === 'exact' || k === 'contains'))) return true;
-      }
-    }
-    return false;
-  }
-  // 纯本地，不联网：→ { decide: 'hit'|'ask'|'none', hit?, via?, cands: [{e, score}] }
-  function scoreLocal(text, ctx = {}, entries) {
-    const list = entries || M.entries, n = norm(String(text || '').replace(/@\S+\s*/g, ''));   // @谁 不算话的内容
-    if (!list.length || n.length < 2) return { decide: 'none', cands: [] };
-    const now = Date.now();
-    for (const r of (ctx.recent || [])) { if (r && !r.self) { const h = match(r.text, list); if (h) noteHit(h.id, r.text); } }   // 最近 8 条里别人刚刷的
-    const recentAt = new Map(), bare = new Map();                 // 梗 id → 最近一次出现（毫秒前）；bare：还能凭「刚出现」问一次的那条
-    for (const r of RECENT) if (now - r.at < GAP) { recentAt.set(r.id, now - r.at); if (!r.used) bare.set(r.id, r); }
-    // (b) 他上一句 + 这一句连起来就是梗
-    const prev = (ctx.prev || []).slice(-1)[0];
-    // 回答问题的话（点快捷回复、答「宿舍还是家里」）不猜梗
-    if (ctx.answer) return { decide: 'none', cands: [] };
-    // 两句各自都不是梗，连起来才是（「专是专」+「本是本」）。只按字面认，不用谐音：
-    // 「寞寞在写哪一套呀」+「宿舍」接起来「呀宿」读着像「亚索」，被当成玩梗（blind3：点「宿舍」得了一句「梗小鬼退散」）
-    if (prev && !match(prev, list) && !match(text, list)) {
-      const h = match(String(prev) + String(text), list, { py: false });
-      if (h && !match(String(prev), list, { py: false }) && h.kind !== 'slang') return { decide: 'hit', hit: h, via: 'context', cands: [] };
-    }
-    if (n.length > 24) return { decide: 'none', cands: [] };        // 长句、正经话：放过
-    const scored = [];
-    const nset = new Set(n);
-    // 先粗筛：每种信号（相似、换字、片段、接梗）都要求和这一句至少有两个字对得上，对不上的字串直接跳过（梗百科上千条时省下大半时间）
-    // 至少两个字对得上，而且其中至少一个不是最常用的那一小撮字（只靠「我」「了」「是」对上的不算沾边）
-    const touch = (s) => { let c = 0, r = false; for (const ch of s) if (nset.has(ch)) { c++; if (!COMMON.has(ch)) r = true; if (c >= 2 && r) return true; } return false; };
-    const nbi = bigr(n), nbs = n.replace(TAIL, "") || null;
-    const keyNear = (e) => {
-      if (!e.keyBi) { e.keyBi = new Set(); for (const w of [...e.exact, ...e.contains]) for (const b of bigr(w)) e.keyBi.add(b); }
-      for (const b of nbi) if (e.keyBi.has(b)) return true;
-      return false;
-    };
-    // 倒排索引：只看和这句话有共同「不常用字」的字串（梗百科近两千条，逐条扫太慢），外加刚出现过的梗
-    const six = strIndex(list), cand = new Map();
-    for (const ch of nset) { const a = six.map.get(ch); if (a) for (const v of a) { const ei = v >> 12; let c = cand.get(ei); if (!c) cand.set(ei, c = []); c.push(v & 4095); } }
-    const order = [...cand.keys()];
-    if (recentAt.size) list.forEach((e, ei) => { if (recentAt.has(e.id) && !cand.has(ei)) order.push(ei); });
-    order.sort((a, b) => a - b);
-    for (const ei of order) {
-      const e = list[ei];
-      if (e.kind === 'slang' || e.lit) continue;                   // 日常网络用语、lit 烂梗只按字面认：「我麻了」「太绝了」这种三个字的词，换一个字就是正常话
-      let score = 0, strong = false, ctxHit = false, why = '';
-      const up = (v, w) => { if (v > score) { score = v; why = w; } };
-      for (const si of new Set(cand.get(ei) || [])) {
-        const st = e.strs[si], { s, k } = st;
-        if (!touch(s)) continue;
-        // 样例句、下半句常带着普通的话（我在宿舍葛优瘫、今天星期四v我50）：只有和这条梗的关键词也沾边，相似度才算数
-        // 这句话整个是原句的一截（安全第一 ⊂ 安全第一条、第一条、这是什么）：那多半是正常话，交给下面的「片段」规则（要有人刚玩过才问）
-        const part = s.includes(n) || (nbs && s.includes(nbs));
-        const d = part ? 0 : (k === 'exact' || k === 'contains' || keyNear(e)) ? diceB(n, nbi, s, st.bi || (st.bi = bigr(s))) : 0;
-        if (n.length >= 5 && d >= 0.8) strong = true;             // 四个字以内太容易碰上，不直接算命中
-        if (d >= 0.6) up(d, 'dice:' + s); else if (d >= 0.5) up(0.35, 'dice:' + s);   // 0.5 多半是两三个字碰巧一样（你好 ↔ 你好蒸蚌）
-        if ((k === 'sample' || k === 'chain') && s.length >= 4 && n.includes(s)) { strong = true; ctxHit = ctxHit || k === 'chain'; }
-        const sb = k !== 'chain' && !(nbs && s.includes(nbs)) ? subst(n, s) : null;   // 安全第一嘛：去掉语气词是「安全第一」，原句的一截，不算换字
-        if (sb) { if (sb.strong) strong = true; up(0.6, 'subst:' + s); }
-        if (fragment(n, s, k)) up(0.35, 'frag:' + s);          // 片段单独不算（加油、星期四、北京这种词太常见），配上「刚有人玩过」才问
-        if (k === 'chain' && d >= 0.4 && recentAt.has(e.id)) { up(0.5, 'chain:' + s); ctxHit = true; }   // 像下半句：得是刚有人刷过上半句
-        if (k === 'chain' && n === s && recentAt.has(e.id)) { strong = true; ctxHit = true; }   // (c) 刚有人刷了这个梗，他原样接下一句
-      }
-      // (a) 刚有人玩过这个梗：这句和它沾点边，或者 30 秒内的一句很短的话，才可能是在接梗（不然梗一出现，接下来每句都要等判定）
-      const ago = recentAt.get(e.id);
-      // 光凭「刚出现」（不沾边）只问一次：梗出现后他紧跟着的那一句
-      const bareOk = bare.has(e.id) && n.length <= 8 && ago < 30000;
-      const near = ago !== undefined && n.length <= 12 && (score >= 0.35 || bareOk);
-      if (near && score < 0.35) bare.get(e.id).used = true;
-      if (near && score < 0.45) { score = 0.45; why = 'recent'; }
-      if (strong) return { decide: 'hit', hit: { id: e.id, name: e.name, kind: e.kind }, via: ctxHit ? 'context' : 'fuzzy', cands: [] };
-      if (score > 0) scored.push({ e, score, ctx: ctxHit || near, why });
-    }
-    // 模糊音对上的短词（3–4 个音节，不够直接认）：当候选，交给后端判
-    for (const { t } of pyFind(n, list, 0, true)) if (t.e.kind !== 'slang' && !t.e.lit && !scored.some((c) => c.e === t.e)) scored.push({ e: t.e, score: 0.5, ctx: false, why: 'pinyin:' + t.k });
-    scored.sort((a, b) => b.score - a.score);
-    const top = scored.slice(0, 5);
-    const ask = top.length && (top[0].score >= 0.5 || top.some((c) => c.ctx && c.score >= 0.35));
-    return { decide: ask ? 'ask' : 'none', cands: top };
-  }
-  const CACHE = new Map();
-  M.stats = { guesses: 0, asked: 0, hits: 0 };
-  function askable(text, r) {
-    const nt = norm(text);
-    return !([...nt].length <= 4 && !r.cands.some((c) => c.ctx || (c.e.samplesRaw || []).concat(c.e.chainRaw || [], [c.e.name]).some((x) => norm(x) === nt)));
-  }
-  // 校验用：这句话会不会被拿去问模型（返回会给模型的候选，或 null）。和 guess 走同一套判断，但不联网
-  function wouldAsk(text, ctx = {}) {
-    const r = scoreLocal(text, ctx);
-    return r.decide === 'ask' && askable(text, r) ? r.cands.map((c) => c.e.id) : null;
-  }
-  async function guess(text, ctx = {}) {
-    M.stats.guesses++;
-    const r = scoreLocal(text, ctx);
-    if (r.decide === 'hit') { M.stats.hits++; noteHit(r.hit.id, text); return Object.assign({ conf: 0.9, via: r.via }, r.hit); }
-    if (r.decide !== 'ask' || !root.WW?.api?.turn) return null;
-    // 很短的一句（四个字以内）只是和某个梗撞了几个字：不问模型（「第一条」不是「道路千万条 安全第一条」）。
-    // 除非它本身就是那个梗的一句原话，或者刚有人玩过这个梗（接梗）
-    if (!askable(text, r)) return null;
-    const cands = r.cands.map(({ e }) => ({ id: e.id, name: e.name, note: e.note, samples: e.samplesRaw, chain: e.chainRaw }));
-    // 同一句话、同一批候选、同样的「刚有人玩过梗/上一句」：结果一样，问一次就够
-    const key = norm(text) + '|' + r.cands.map((c) => c.e.id + (c.ctx ? '*' : '')).join(',') + '|' + norm((ctx.prev || []).slice(-1)[0] || '');
-    M.stats.asked++;
-    if (!CACHE.has(key)) {
-      CACHE.set(key, Promise.resolve(root.WW.api.turn('memecheck', 'memecheck', {
-        msgs: [{ id: 'm', user: 'p', text: String(text).slice(0, 60), self: true }],
-        recent: (ctx.recent || []).slice(-8).map((x, i) => ({ id: 'r' + i, user: x.user || '?', text: String(x.text || '').slice(0, 60), self: !!x.self })),
-        prev: (ctx.prev || []).slice(-3).map((x) => String(x).slice(0, 40)), cands,
-      }, 5000)).catch(() => null));
-      if (CACHE.size > 300) CACHE.delete(CACHE.keys().next().value);
-    }
-    const j = await CACHE.get(key);
-    if (!j || !j.ok) CACHE.delete(key);                                // 超时/出错不记，下次再问
-    if (!j || !j.ok || !j.meme || !(j.conf >= 0.8)) return null;   // 0.6 太松：普通话被当成梗（用户在测试里被误判）
-    const e = r.cands.find((c) => c.e.id === j.id)?.e;
-    if (!e) return null;
-    M.stats.hits++; noteHit(e.id, text);
-    return { id: e.id, name: e.name, kind: e.kind, conf: j.conf, via: 'llm' };
-  }
-  // 直播间里谁发了梗（她、人群、常驻观众）：记下来，接下来 90 秒里有人接梗也认得出
-  M.note = function (text) { const h = match(text); if (h) noteHit(h.id, text); return h; };
-  M.forget = () => { RECENT.length = 0; CACHE.clear(); };   // 测试用：当作直播间里最近没人玩过梗
 
   // ---------- 脏话（data/profanity.json）：WW.memes.profane(text) → { hit, category, word, mild } ----------
   // 看整句（不截断）。category：sexual 黄 / mom 骂妈 / insult 骂人 / curse 爆粗 / mild 口头禅（卧槽、我靠、草——游戏自己决定理不理）
@@ -465,12 +282,8 @@
   M.match = (text, opts) => {
     let h = match(text);
     if (h && h.kind === 'slang' && !(opts && opts.slang)) h = match(text, nonSlang());
-    if (h) noteHit(h.id, text);
     return h;
   };
-  M.guess = guess;
-  M.wouldAsk = wouldAsk;
-  M.scoreLocal = scoreLocal;
   M.matchIn = match;
   M.loadPinyin = loadPinyin;
   M.loadProfanity = loadProfanity;

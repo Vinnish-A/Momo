@@ -6,7 +6,7 @@
 // 3. 每次静音大约四成的概率，一只手从直播画面的下沿伸出来，捏住音量滑块，一直拖到最大，松手，缩回画面里（不会连着两次）。
 //    手拖过 10% 的那一刻和自己调回来一样，但她不打字：手已经替她说完了。
 //    手机上没有音量滑块：手捏住静音按钮，按回有声。
-// 可选的短视频层（?vsv=1 或 shortVideo(true)）：静音期间房间里有人在刷短视频，静音开始时响，调回来的同一帧停。
+// 可选的短视频层（?vsv=1）：静音期间房间里有人在刷短视频，静音开始时响，调回来的同一帧停。
 // 高潮、小游戏、下播以后、安全暂停的时候都不做。标签页藏起来就停，回来还静音就接着来。没有闪烁。
 // 只记一个数：本局静音了几次（st.volMutes），和上一次有没有出手（st.volHandLast）。
 (function (root) {
@@ -425,12 +425,6 @@
     // listeners of the same 'player:volume' may run before ours). meta.js's S4 volume reaction and the director check it.
     busy: () => !!V.hand || V.pend > 0 || now() < silenceUntil || (effVol() <= 0 && !why()),
     // the 短视频 layer (off unless ?vsv=1 or this): a phone playing short videos somewhere in the room while muted
-    shortVideo: (on) => {
-      if (on == null) return SV.on;
-      SV.on = !!on;
-      if (!SV.on) svEnd();
-      return SV.on;
-    },
     // ?dev only: the next mute gets the hand (if the last one didn't: the no-repeat rule still holds)
     _force: /[?&]dev\b/.test(location.search) ? () => { V.force = true; } : undefined,
     // ?dev only: hold the hand at u seconds (null lets it run on); for frame sheets

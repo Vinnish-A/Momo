@@ -345,41 +345,6 @@ html.wwg-fs-stage #player{box-shadow:none}
     if (shape === 'exp') g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); else g.gain.linearRampToValueAtTime(0, t + a + dec);
   }
   A.synth = {
-    // 八音盒（自己写的小调，3/4 拍）：一个音 = 基音 + 金属感的高泛音（衰得快）+ 很轻的机械咔哒
-    musicBox(o = {}) {
-      const bpm = o.bpm || 104, det = o.detune || 0, k = Math.pow(2, det / 1200);
-      const beat = 60 / bpm;
-      const N = { E3: 164.81, F3: 174.61, G3: 196, A3: 220, D3: 146.83, E4: 329.63, F4: 349.23, G4: 392, Gs4: 415.3, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25 };
-      const mel = [['A4', 1], ['C5', 1], ['E5', 1], ['D5', 2], ['C5', 1], ['B4', 1], ['Gs4', 1], ['B4', 1], ['E4', 3],
-        ['F4', 1], ['A4', 1], ['C5', 1], ['B4', 1.5], ['A4', 0.5], ['Gs4', 1], ['A4', 1], ['E5', 1], ['D5', 0.5], ['C5', 0.5], ['A4', 3]];
-      const bass = ['A3', 'F3', 'E3', 'E3', 'D3', 'E3', 'A3', 'A3'];
-      const total = mel.reduce((s, m) => s + m[1], 0) * beat + 2.6;
-      return A.render('mbox:' + bpm + ':' + det, total, (oc) => {
-        const out = oc.createGain(); out.gain.value = 0.55;
-        const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.dull ? 3200 : 6500;
-        // 旧八音盒有点走音：慢慢的抖
-        out.connect(lp); lp.connect(oc.destination);
-        const tine = (f, t, amp, pan) => {
-          const p = oc.createStereoPanner(); p.pan.value = pan; p.connect(out);
-          for (const [mul, a, dec] of [[1, 1, 1.6], [2.0, 0.22, 0.55], [5.4, 0.12, 0.12], [8.9, 0.05, 0.05]]) {
-            const os = oc.createOscillator(); os.type = 'sine';
-            const wob = 1 + Math.sin(t * 1.7) * 0.0025;
-            os.frequency.setValueAtTime(f * mul * k * wob, t);
-            const g = oc.createGain(); env(oc, g, t, 0.003, amp * a, dec); os.connect(g); g.connect(p); os.start(t); os.stop(t + dec + 0.1);
-          }
-          const nb = oc.createBufferSource(); nb.buffer = noise(oc, 0.03);
-          const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3800; bp.Q.value = 2;
-          const ng = oc.createGain(); env(oc, ng, t, 0.001, amp * 0.06, 0.02); nb.connect(bp); bp.connect(ng); ng.connect(p); nb.start(t);
-        };
-        let t = 0.05, bar = 0, inBar = 0;
-        for (const [n, len] of mel) {
-          if (inBar === 0 && bass[bar]) tine(N[bass[bar]], t, 0.18, -0.2);
-          tine(N[n], t, 0.32, 0.15);
-          t += len * beat; inBar += len;
-          if (inBar >= 3 - 1e-6) { inBar = 0; bar++; }
-        }
-      });
-    },
     // 手绢落地：一小团布的声音
     cloth() {
       return A.render('cloth', 0.6, (oc) => {

@@ -2971,12 +2971,6 @@
         peekPhase(phase, o);
         return true;
       }
-      case 'pound': {
-        // the stage's own impact frames (S.pound): start {n, ms} warms the layers; step {i, n, last} is the hit itself
-        if (phase === 'start') { poundWarm(); return true; }
-        if (phase === 'step') { pound(+o.i || 0, { n: o.n, last: !!o.last, gain: o.gain, cutMs: o.cutMs }); return true; }
-        return true;
-      }
       case 'shadow': {
         if (phase === 'end') return true;
         // one wrong note, inside the music (or alone in the room if nothing plays)
@@ -3313,11 +3307,6 @@
     b.on('meta:shot', (p) => { if (p && +p.step >= 5) poundWarm(); });
     b.on('meta:rageready', () => poundWarm());
     b.on('meta:rage', (p) => { if (p && p.phase === 'start') poundWarm(); });
-    // the stage's pound frames: play pound(i) unless the director already called it for this hit (direct calls win)
-    b.on('stage:corrupt', (p) => {
-      if (!p || p.kind !== 'pound' || (p.phase && p.phase !== 'step')) return;
-      setTimeout(() => { if (performance.now() - poundLast.at < 300) return; pound(+p.i || 0, { n: p.n, last: !!p.last, fromStage: true }); }, 30);
-    });
     // the stage's peek (peekAround), when it only reaches the bus (Stage also calls A.corrupt('peek'); peekPhase dedupes)
     b.on('stage:corrupt', (p) => { if (p && p.kind === 'peek') setTimeout(() => peekPhase(p.phase, p), 20); });
     // her phone landing on the desk (S.phone.drop(): the chicken cut): the thud through her mic

@@ -1,7 +1,6 @@
-// 常驻观众 agent + 结局 C（隐藏：两个人一起送走）。设计：docs/ending-c.md。站内任何地方都不提有 C。
+// 常驻观众 agent + 结局 C（隐藏：两个人一起送走）。站内任何地方都不提有 C。
 // - 场景卡：屏幕上现在什么样、他刚做了什么、最近 20 条弹幕（只有文字，不发图）→ /api/regs/tick，后端一次替四个常驻决定说不说。
 // - 谁能帮、什么时候、哪句话、信不信他：都在后端。页面只拿到常驻说出口的话，和「有人答应了」。
-// - 有人答应了、你打的像那句话：问后端这一下算不算（/api/regs/attempt），算就演 C。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -10,7 +9,6 @@
   const bus = () => WW.bus, D = () => WW.director, chat = () => WW.chat, ui = () => WW.ui, stage = () => WW.stage, audio = () => WW.audio;
   const now = () => Date.now();
   const rand = (a, b) => a + Math.random() * (b - a);
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const REGS = ['夜航', '芝士焗饭', '小满', '27'];
   const DAYS = { 夜航: 1031, 芝士焗饭: 1031, 小满: 1027, 27: 1029 };
   const DEV = /[?&]dev\b/.test(location.search);
@@ -211,201 +209,9 @@
     evTimer = setTimeout(() => tick('ask'), wait);
   }
 
-  // ---------------------------------------------------------------- 送走（导演 onSaid 里先问这里）
-  function norm(s) { return String(s || '').replace(/[\s，,。.!！?？…、~～\-—"“”'‘’@]+/g, ''); }
-  function similar(a, b) {
-    a = norm(a); b = norm(b); if (!a || !b) return false; if (a.includes(b)) return true;
-    const bg = (x) => { const o = new Set(); for (let i = 0; i < x.length - 1; i++) o.add(x.slice(i, i + 2)); return o; };
-    const A = bg(a), B = bg(b); let n = 0; for (const x of B) if (A.has(x)) n++;
-    return B.size > 0 && n / B.size >= 0.85;
-  }
+  // ---------------------------------------------------------------- 留下来的人和结束页
   E.keeps = (u) => { const e = S0(); return !!(e.armed && e.helper === u && !e.withdrawn && !st().ended); };
   E.stay = (u) => bus().emit('regs:stay', { name: u });
-  E.onSaid = (text, rec) => {
-    const e = S0(), s = st(), d = D();
-    if (!e.armed || e.withdrawn || !e.words || E.running || s.ended || s.s5 || WW.climax?.running) return false;
-    if (!(s.stage === 3 || s.stage === 4) || d?.sendoffPhase === 'ask') return false;
-    if (!similar(text, e.words)) return false;
-    attempt(text, rec);
-    return true;
-  };
-  async function attempt(text, rec) {
-    const d = D(), C = chat(), e = S0(), t = now();
-    const typed = draftAt || sentDraftAt || 0; draftAt = 0; sentDraftAt = 0;
-    const off = (at) => (at && typed ? typed - at : null);
-    const awayTyped = !!(typed && awayFrom && typed >= awayFrom && (!awayTo || awayTo < awayFrom || typed <= awayTo) && (!awayTo || t - awayTo < 10000));
-    const facts = { text, stage: st().stage, alive: REGS.filter((n) => !C.silent?.has(n)), away: W.away(), away_typed: awayTyped,
-      dark_ms: lastDarkAt ? t - lastDarkAt : null, del_ms: lastDelAt ? t - lastDelAt : null, dark_typed_ms: off(lastDarkAt), del_typed_ms: off(lastDelAt) };
-    const j = await post('attempt', facts, 6000);
-    const v = j?.verdict || 'no';
-    bus()?.emit('endc:attempt', { verdict: v });
-    if (v === 'c') return runC(j.helper || e.helper, j.words || e.words, text);
-    if (v === 'early' || v === 'withdraw') {
-      // 时机不对：他不跟着打。她停笔，看镜头
-      const h = j.helper || e.helper;
-      const id = C.viewerSays(h, v === 'early' ? '不是现在' : '我不敢了', { now: true }) ?? C.show(h, v === 'early' ? '不是现在' : '我不敢了', { now: true });
-      setTimeout(() => ui()?.chat?.replace?.(id, h === '27' ? { kind: 'deleted', text: '该消息已被主播删除' } : { kind: 'recall', text: `${h} 撤回了一条消息`, time: new Date() }), rand(900, 1300));
-      const S = stage(), A = audio();
-      A?.pen?.(false); S?.typing?.(false);
-      try { S?.freezeBody?.(8200, { target: 'camera' }); S?.gaze?.('camera', { hold: 8200, blink: false }); } catch (err) { /* ignore */ }
-      await vsleep(8400);
-      S?.typing?.(true); A?.pen?.(true);
-      if (v === 'withdraw') {
-        e.withdrawn = true; e.armed = false; save();
-        await vsleep(rand(2500, 3500));
-        C.silent?.add(h); C.system?.(`${h} 离开了直播间`);
-        ui()?.viewers?.setState?.(h, 'grey');
-        bus()?.emit('story:goneQuiet', { user: h });
-      }
-      return;
-    }
-    // 不算：当没发生，她照常接你这句
-    try { C.respond?.(rec, 'chat'); } catch (err) { /* ignore */ }
-  }
-
-  // ---------------------------------------------------------------- 结局 C 的过程（docs/ending-c.md §5）
-  function fakeCursor() {
-    const fine = (() => { try { return matchMedia('(pointer:fine)').matches; } catch (e) { return true; } })();
-    if (!fine) return null;
-    const css = doc.createElement('style'); css.textContent = '*{cursor:none!important}';
-    const c = doc.createElement('div');
-    c.setAttribute('aria-hidden', 'true');
-    c.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;width:18px;height:26px;will-change:transform';
-    c.innerHTML = '<svg width="18" height="26" viewBox="0 0 18 26"><path d="M1 1 L1 20 L6 15.5 L9.5 24 L12.5 22.7 L9 14.5 L15.5 14.5 Z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>';
-    let x = E.mx ?? innerWidth * 0.62, y = E.my ?? innerHeight * 0.55, off = false;
-    const place = () => { c.style.transform = `translate(${x}px,${y}px)`; };
-    const mv = (ev) => { if (off) return; x += (ev.movementX || 0) * 0.18; y += (ev.movementY || 0) * 0.18; place(); };
-    doc.head.append(css); doc.body.append(c); place();
-    addEventListener('mousemove', mv, true);
-    return {
-      // 被另一只手往直播画面里拖：慢，一顿一顿；你拽它只动一点点
-      async drag(tx, ty, ms) {
-        const t0 = performance.now();
-        while (performance.now() - t0 < ms && !off) {
-          const k = Math.min(1, (performance.now() - t0) / ms);
-          const pull = 0.018 + 0.03 * k;
-          x += (tx - x) * pull + (Math.random() - 0.5) * 0.6; y += (ty - y) * pull + (Math.random() - 0.5) * 0.6;
-          place();
-          await new Promise((r) => setTimeout(r, Math.random() < 0.08 ? 180 : 33));
-        }
-      },
-      hide() { c.style.opacity = '0'; },
-      gone() { off = true; removeEventListener('mousemove', mv, true); c.remove(); css.remove(); },
-    };
-  }
-  addEventListener('mousemove', (e) => { E.mx = e.clientX; E.my = e.clientY; }, { passive: true });
-  // 黑屏里你肩膀后面那张侧脸（同高潮里的镜子），这次它往后退、淡掉
-  function mirrorFace() {
-    const d = doc.createElement('div');
-    d.setAttribute('aria-hidden', 'true');
-    d.style.cssText = 'position:fixed;inset:0;z-index:2147483050;pointer-events:none;opacity:0;transition:opacity 3.2s ease-in;background:radial-gradient(ellipse 22% 34% at 46% 62%, rgba(26,27,30,.9), rgba(0,0,0,0) 70%)';
-    const im = new Image();
-    im.src = WW.safeMode ? './img/scare/peek_side_void.png' : './img/scare/peek_side.png';
-    im.style.cssText = 'position:absolute;left:55%;top:20%;height:52%;filter:grayscale(1) blur(1.6px) brightness(.42) contrast(.85);opacity:.6;transform:scaleX(-1);transition:transform 5s ease-out, opacity 5s ease-out, filter 5s';
-    d.append(im); doc.body.append(d);
-    return {
-      show() { d.style.opacity = '1'; },
-      back() { im.style.transform = 'scaleX(-1) scale(.72) translate(-10%,6%)'; im.style.opacity = '0'; im.style.filter = 'grayscale(1) blur(4px) brightness(.3)'; },
-      gone() { d.remove(); },
-    };
-  }
-  const setViewers = (n) => { const U = ui(); if (U.viewers?.setCount) U.viewers.setCount(n, { ms: 0 }); else { U.viewers?.setHeadCount?.(n); U.live?.setCount?.(n); } if (D()) D().viewN = n; };
-
-  async function runC(helper, words, said) {
-    if (E.running) return; E.running = true;
-    const d = D(), s = d.st, C = chat(), U = ui(), S = stage(), A = audio(), L = U.live, X = WW.climax, dm = L?.danmaku;
-    // 从这一刻起导演的拍子、高潮都停（director 认 st.s5 和 climax.running）
-    if (X) X.running = true;
-    s.s5 = true; s.endingC = { helper, at: now() }; d.hold = true; save();
-    gate = 'hard'; clearTimeout(evTimer); pendingAsk = 0;
-    // 番茄钟、休息倒计时都停（椅子空了还在走就不对了）
-    try { d.pomo = null; L?.setPomodoro?.(null); } catch (e) { /* ignore */ }
-    // 播放器滚到眼前：她要看着你
-    try {
-      const slot = doc.getElementById('player-slot') || doc.getElementById('player');
-      const r = slot?.getBoundingClientRect?.();
-      if (r && (r.top < 0 || r.bottom > innerHeight)) slot.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    } catch (e) { /* ignore */ }
-    bus()?.emit('endc:phase', { phase: 'start', helper });
-    bus()?.emit('story:climax', { phase: 'start', from: 'two' });   // 播放器滚回屏幕、背景里的人收掉、兑换队列关掉（和高潮一样）
-    C.chatterOn = false; C.stopChatter?.(); U.chat?.setOptions?.(null);
-    // ① 他跟着你打了同一句
-    await vsleep(rand(650, 950));
-    const hid = own(() => C.show(helper, words, { now: true, raw2: true }));
-    if (helper === '27') setTimeout(() => U.chat?.replace?.(hid, { kind: 'deleted', text: '该消息已被主播删除' }), 1100);
-    await vsleep(300);
-    // 同一帧：弹幕冻住、音乐断、笔停。全场硬静
-    C.bumpEpoch?.(); dm?.freeze?.(); U.chat?.typing?.(false);
-    A?.music?.stop?.(); A?.pen?.(false); A?.setRain?.(false); A?.cut?.('silence');
-    S?.typing?.(false);
-    U.chat?.setInput?.({ enabled: false, placeholder: '' });
-    try { S?.peekAuto?.(false); } catch (e) { /* ignore */ }
-    // ② 定住：她慢慢抬头看镜头，不眨眼，一直定到灯灭（鼠标被拖的时候也不动；她在倒水就是空椅子）
-    const away = !!(d.herAway || S?.herHidden);
-    if (!away) {
-      // 先停下手上的动作（伸懒腰、喝可可…）坐好，再定住：不然会定在半个动作里
-      try { S?.idle?.(false); S?.eyeFollow?.(false); } catch (e) { /* ignore */ }   // 眼睛也不跟鼠标：只看镜头
-      try { await Promise.race([S?.play?.('settle_in', { now: true, force: true }), vsleep(1600)]); } catch (e) { /* ignore */ }
-      // 头先慢慢抬起来（定住以后头就不动了，只有眼睛），抬到了再定
-      try { S?.headTo?.('camera', { ms: 2600, hold: -1, blink: false }); S?.gaze?.('camera', { hold: 30000, blink: false }); } catch (e) { /* ignore */ }
-      await vsleep(2800);
-      try { S?.freezeBody?.(24000, { target: 'camera', glance: false }); } catch (e) { /* ignore */ }
-      await vsleep(6400);
-    } else await vsleep(9200);
-    // ③ 鼠标被另一只手往画面里拖（两只手按着同一支笔）。房间的底噪回来，雨没有回来
-    A?.cut?.('restore'); A?.setRain?.(false); A?.music?.stop?.();
-    const cur = fakeCursor();
-    const box = doc.getElementById('player')?.getBoundingClientRect?.();
-    if (cur && box) {
-      A?.pen?.(true);
-      await cur.drag(box.left + box.width * 0.5, box.top + box.height * 0.56, 8600);
-      A?.pen?.(false);
-      await vsleep(1800);
-    } else await vsleep(5000);
-    // ④ 灯灭，全黑。镜子里你肩膀后面那张脸；脚步先在你身后停住，然后一步一步往外走，门轻轻带上
-    cur?.hide();
-    S?.lights?.('out', 0); U.blackout?.(true); A?.cut?.('silence');
-    S?.unfreezeBody?.();
-    await vsleep(1800);
-    const mf = mirrorFace();
-    mf.show();
-    A?.steps?.({ from: 'approach', n: 3, breath: true, onStep: () => { try { WW.meta?.buzz?.(30); } catch (e) { /* ignore */ } } });
-    await vsleep(8200);                                   // 停 8 秒：你看得见它
-    A?.steps?.({ from: { pan: 0.12, dist: 0.18 }, to: { pan: -0.75, dist: 1.25 }, n: 6, interval: 0.72 });
-    mf.back();
-    await vsleep(5200);
-    A?.sfx?.('door_handle', { gain: -12 });
-    await vsleep(2600);
-    mf.gone(); cur?.gone();
-    // ⑤ 灯回来：椅子空了，台灯亮着，雨停了。12 秒只有房间的底噪
-    S?.hideHer?.(true, { ms: 0 }); S?.headTo?.(null);
-    S?.lights?.('normal', 0);
-    U.blackout?.(false); A?.cut?.('restore'); A?.setRain?.(false); A?.music?.stop?.();
-    dm?.clear?.(0);
-    await vsleep(12000);
-    // ⑥ 在吗走了（第一次），帮你的那个人也走了
-    own(() => C.system?.('在吗 离开了直播间'));
-    bus()?.emit('story:goneQuiet', { user: '在吗' });
-    setViewers(2);
-    await vsleep(rand(5200, 6400));
-    C.silent?.add(helper);
-    own(() => C.system?.(`${helper} 离开了直播间`));
-    U.viewers?.setState?.(helper, 'grey');
-    bus()?.emit('story:goneQuiet', { user: helper });
-    setViewers(1);
-    await vsleep(rand(4200, 5200));
-    own(() => C.system?.(d.data?.beats?.ending_b?.off || '主播已下播'));
-    L?.setOnAir?.(false);
-    await vsleep(3200);
-    bus()?.emit('endc:phase', { phase: 'end', helper });
-    post('ended', { ending: 'C' });
-    gate = 'soft';
-    E.running = false;
-    s.ending = 'C';
-    if (X?.end) X.end(d, { ending: 'C' });
-  }
-  E.runC = runC;
-
   // 结束页（climax.end 里 ending === 'C' 时来拿）：观看最久只有你和帮你的那个人，没有在吗；没有下一场
   E.endTop = (s, watched) => {
     const h = s.endingC?.helper || '';
@@ -454,7 +260,6 @@
     for (const m of (s.msgs || []).slice(-24)) own(() => U.chat?.push?.({ user: s.name, text: m.text, self: true, kind: 'self', time: new Date(m.at), avatar: s.avatar }, { quiet: true }));
     U.chat?.notice?.('直播已结束');
     A?.far?.(true); A?.music?.stop?.();
-    try { WW.climax?.keepRestart?.('offline'); } catch (e) { /* ignore */ }
   };
 
   // ---------------------------------------------------------------- 启动
@@ -465,6 +270,6 @@
     setTimeout(go, 800);
     loop();
   }
-  if (DEV) E.dev = { state: () => Object.assign({}, S0(), { runId: runId(), lastDarkAt, lastDelAt }), tick: (w) => { dirty = true; lastTickAt = Math.min(lastTickAt, now() - 9000); return tick(w || 'tick'); }, card: () => card(scripted()), runC: (h, w) => runC(h || '夜航', w || '雨停了 回去吧') };
+  if (DEV) E.dev = { state: () => Object.assign({}, S0(), { runId: runId(), lastDarkAt, lastDelAt }), tick: (w) => { dirty = true; lastTickAt = Math.min(lastTickAt, now() - 9000); return tick(w || 'tick'); }, card: () => card(scripted()) };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })(window);

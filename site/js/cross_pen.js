@@ -430,10 +430,6 @@
       st.signalSent = !!sent;
       return st.signalSent;
     },
-    setCatchEnabled(enabled = true) {
-      st.allowCatch = !!enabled;
-      return st.allowCatch;
-    },
     drop(opts = {}) {
       ensureDom();
       if (opts.mode) st.mode = opts.mode;

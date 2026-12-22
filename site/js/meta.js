@@ -1,4 +1,4 @@
-// 页面之外的那几下：浏览器本身成了她看你的地方（docs/plan-final.md §9、§18）。
+// 页面之外的那几下：浏览器本身成了她看你的地方。
 // 只在页面里：不读剪贴板（只在从本页复制时改写）、不碰摄像头麦克风、不弹系统对话框、
 // 不拦你走（没有 beforeunload，不劫持返回键），不读浏览器和电脑的任何东西，只用你自己填的名字。
 //
@@ -65,7 +65,6 @@
     return '你走了好久';
   }
   M.approxAway = approxAway;
-  function fill(t, x = {}) { return String(t || '').replace(/\{sec\}/g, String(x.sec != null ? x.sec : '')).replace(/\{name\}|\{名字\}/g, nameOf()); }
 
   // ---------------------------------------------------------------- 她的几个动作（都可能不存在）
   const gaze = (t, o) => { try { WW.stage?.gaze?.(t, o); } catch (e) { /* ignore */ } };
@@ -140,7 +139,7 @@
     try { return !!nav.vibrate(pattern); } catch (e) { return false; }
   };
 
-  // ---------------------------------------------------------------- 铅笔眼睛（§8.4：铅笔画的眼睛，瞳孔里写着 17）
+  // ---------------------------------------------------------------- 铅笔眼睛（铅笔画的眼睛，瞳孔里写着 17）
   // 给标签页图标和系统媒体面板用。有 img/ui/sigil.png 就用那张（闭眼是把它压扁成一条缝），没有就在 canvas 上画。
   const sigilCache = new Map();
   let sigilImg = null;     // 加载成功的 sigil.png
@@ -348,15 +347,13 @@
   //   被移出以后再回来：导演把这一局清空了（只留 st.shotKicked），从第一级重新走；回来后的第一张，你从截图里回来时
   //   她已经在盯着你，打「你又拍」，然后才是这一级本来的反应
   // 只计数、不出声的只有：高潮、小游戏进行中（她在游戏里，看一眼会坏了规则）、下播以后、安全暂停（D.hold）。
-  let comboAt = 0, lastShot = 0, armed = null, hcOn = false, winOut = false, zLvl = -1, pend = null;
+  let comboAt = 0, lastShot = 0, armed = null, hcOn = false, winOut = false, pend = null;
   M.shotBusyUntil = 0;
   const ZH = ['零', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十'];
   const zhNum = (n) => (n >= 0 && n <= 10 ? ZH[n] : String(n));
-  const zaimaOn = () => !!(M.D && M.D.zaimaOn);     // 导演的「在吗」升级正在进行
-  const zaimaLoud = () => zaimaOn() && zLvl >= 2;   // 刷屏、弹窗、盯人、踢人那几级（前面几级只是弹幕在催）
   const shotMute = () => !react('shot') || offAir() || climax() || !!(WW.games && WW.games.running) || !!(M.D && (M.D.gameOn || M.D.hold));
-  // 这一级现在能开始吗（上一级演完了、遮挡卡和空椅子都过去了、「在吗」没在刷屏 / 弹窗 / 盯人）
-  const shotFree = (step) => now() >= M.shotBusyUntil && !RG.on && !hcOn && !M.herHidden && !zaimaLoud();
+  // 这一级现在能开始吗（上一级演完了、遮挡卡和空椅子都过去了）
+  const shotFree = (step) => now() >= M.shotBusyUntil && !RG.on && !hcOn && !M.herHidden;
   const shotReady = () => !shotMute() && !pend && shotFree(nextStep());
   const busy = (ms) => { M.shotBusyUntil = Math.max(M.shotBusyUntil, now() + ms); };   // rage() 用
   // 你不在看这个页面：截图工具盖着（窗口失焦）或者切走了
@@ -639,10 +636,10 @@
   // 用户：「截图截多了就开始捶屏幕，表情崩坏，开始频繁闪烁，我说你去死吧你去死吧各种话，用自然语夹着机械音，开始说，把玩家推出踢出游戏」
   //       「动静动作都大一点，音乐声效动效合作的好」
   // 0 s 一下子全静（数字零），她已经贴在镜头上、一动不动（S.glassStill），第三下和最后一下各撕一道很短的（不用 stretch）；0.5 s 起从里面捶屏幕 5–7 下、越来越快：
-  // 每一下同一刻 = 她的拳（S.pound 的 'pound' 事件；没有就是画面一跳）+ 重重的一声（A.pound；没有就是 sting）+ 整页一震 +
+  // 每一下同一刻 = 画面一跳 + 重重的一声（A.pound）+ 整页一震 +
   // 盖在你页面上的裂纹长一截 + 音乐卡一下（A.corrupt jerk）；两下之间闪（安全模式不闪、震得轻、少几下）。她不出声，麦亮着。
   // 最后一下：一道白裂纹横过一切 → 硬切全黑、数字零 →「你已被移出直播间」→ 关页面（只记次数 st.shotKicked）。
-  // 高潮、下播以后、「在吗」刷屏、小游戏、导演的安静段里都不会走到这一级（那些时候截图只算轻的或只计数）。
+  // 高潮、下播以后、小游戏、导演的安静段里都不会走到这一级（那些时候截图只算轻的或只计数）。
   const RG = { ready: false, on: false, timers: [] };
   // 第五级起就在后台备好：玻璃上的手、掌印、照片裂纹的图先解码好；音频那边听 meta:rageready 把捶打的录音解码好
   function prepRage() {
@@ -699,9 +696,9 @@
     };
   }
   async function rage() {
-    if (RG.on || offAir() || climax() || zaimaLoud()) return;
+    if (RG.on || offAir() || climax()) return;
     RG.on = true; setN('shotStep', 6);
-    const S = WW.stage, A = WW.audio, U = WW.ui, safe = !!WW.safeMode, pounding = !!(S && S.pound);
+    const S = WW.stage, A = WW.audio, U = WW.ui, safe = !!WW.safeMode;
     const T = (ms, fn) => RG.timers.push(setTimeout(() => { try { fn(); } catch (e) { console.warn('rage', e); } }, ms));
     prepRage();
     // 新的玻璃（js/ragefx.js）：真手拍在玻璃上、掌印、照片裂纹、最后碎成几片。图没备好就走下面的老路（裂纹线）
@@ -709,11 +706,12 @@
     try { const fx = WW.rageFx; if (fx && fx.prep && (await Promise.race([fx.prep(), sleep(900)])) === true) FX = fx; } catch (e) { FX = null; }
     rageStyle();
     lockStare(20000); busy(30000); disarm();
-    emit('meta:rage', { phase: 'start', safe, pounding, fx: !!FX });
-    let n = safe ? 4 : 5 + Math.floor(Math.random() * 3), fin = false;
-    // 舞台没有 pound 时用的节拍表（毫秒，从现在起）：0.5 s 第一下，越来越快
+    emit('meta:rage', { phase: 'start', safe, fx: !!FX });
+    const n = safe ? 4 : 5 + Math.floor(Math.random() * 3);
+    let fin = false;
+    // 节拍表（毫秒，从现在起）：0.5 s 第一下，越来越快
     const at = []; for (let i = 0, t = FX ? 1000 : 500, g = safe ? 800 : 720; i < n; i++, t += g, g *= safe ? 0.9 : 0.8) at.push(Math.round(t));
-    // 0 s：一下子全静；她已经贴在镜头上（有 pound 就是舞台自己扑上来：230 ms），脸开始坏
+    // 0 s：一下子全静；她已经贴在镜头上，脸开始坏
     try { WW.fx?.hushForget?.(); M.faceHush = 0; } catch (e) { /* ignore */ }
     try { A?.cut?.('silence'); } catch (e) { /* ignore */ }
     let restored = false;
@@ -721,7 +719,7 @@
     T(FX ? 1500 : 1200, restore);                   // 第一下捶打时声音回来（保险：最晚 1.2 / 1.5 秒）
     // 新玻璃：她已经在镜头后面、贴着玻璃，一秒钟一动不动、一点声音没有，然后才开始捶
     if (FX) FX.start({ safe });
-    else if (!pounding) {
+    else {
       // 她贴在镜头上、一动不动的一帧（S.glassStill：身体和头冻住，两只真人照片的眼睛，冷光）。没有就是凑近 + 直勾勾地盯 + 照片眼睛
       let still = false;
       try { still = !!(S && S.glassStill && S.glassStill(true, { blood: 1 }) !== false); } catch (e) { still = false; }
@@ -751,50 +749,20 @@
       if (!safe) try { PL?.animate?.([{ transform: 'scale(1)' }, { transform: `scale(${last ? 1.04 : 1.018})` }, { transform: 'scale(1)' }], { duration: 160, easing: 'ease-out' }); } catch (e) { /* ignore */ }
     };
     // 一下捶打：拳（舞台那一帧）、声、震、裂、音乐卡，同一刻
-    const done = new Set(); let src = pounding ? 'stage' : 'timer';
     const onHit = (i, last) => {
       if (i === 0) restore();
       try { if (!last) A?.corrupt?.('jerk', { phase: 'step' }); } catch (e) { /* ignore */ }
-      // 重的那一声：舞台每一下都会自己调 A.corrupt('pound', {phase:'step', i, n, last})；没有舞台的拳时这里补
-      if (src === 'timer') {
-        try {
-          if (A && A.pound) A.pound(i, { n, last, safe });
-          else { A?.sting?.({ pre: 0, dur: last ? 0.6 : 0.22, gain: last ? 0 : -3 }); A?.glitch?.(last ? 'tear' : 'hiccup', last ? 260 : 90); }
-        } catch (e) { /* ignore */ }
-        try { S?.glitch?.('hiccup', 90); } catch (e) { /* ignore */ }
-      }
+      if (A && A.pound) A.pound(i, { n, last, safe });
+      S?.glitch?.('hiccup', 90);
       shake(i, last);
       cr.hit(i, n, last);
-      emit('meta:rage', { phase: 'hit', i, n, last, src });
-      if (!last && !safe) {                         // 两下之间：页面闪（舞台自己有撕裂帧；没有舞台的拳时画面也跳）
-        T(70, () => { if (src === 'timer') { try { S?.glitch?.(i % 2 && !FX ? 'tear' : 'hiccup', 80); } catch (e) { /* ignore */ } } flash(50, i % 2 ? '#000' : '#fff'); });
+      emit('meta:rage', { phase: 'hit', i, n, last });
+      if (!last && !safe) {                         // 两下之间：页面闪、画面也跳
+        T(70, () => { S?.glitch?.(i % 2 && !FX ? 'tear' : 'hiccup', 80); flash(50, i % 2 ? '#000' : '#fff'); });
       }
       if (last) finale();
     };
-    const hit = (i, nn, last, from) => {
-      if (fin || from !== src || done.has(i) || i < 0) return;
-      if (nn) n = nn;
-      done.add(i); onHit(i, last != null ? !!last : i >= n - 1);
-    };
-    const byTimer = (from0) => {                    // 按节拍表捶（舞台没有 pound，或者它两秒半都没落下第一下）
-      src = 'timer';
-      const base = at[0];
-      at.forEach((ms, i) => { if (!done.has(i)) T(from0 + ms - base, () => hit(i, n, i === n - 1, 'timer')); });
-    };
-    let offPound = null, gotStage = false, stageStart = false;
-    if (pounding) {
-      try {
-        offPound = S.on?.('corrupt', (p) => {
-          if (!RG.on || !p || p.kind !== 'pound') return;
-          if (p.phase === 'start') stageStart = true;
-          if (p.phase === 'step') { gotStage = true; hit(+p.i, +p.n || n, p.last, 'stage'); }
-        });
-      } catch (e) { /* ignore */ }
-      try { Promise.resolve(S.pound(n, safe ? {} : { ms: 760 })).catch(() => null); } catch (e) { /* ignore */ }
-      // 舞台不发事件：马上按节拍表；发了 start 却一直不落第一下：6 秒后按节拍表补完
-      if (!stageStart) byTimer(at[0]);
-      else T(6000, () => { if (!gotStage && !fin) byTimer(0); });
-    } else byTimer(at[0]);
+    at.forEach((ms, i) => T(ms, () => { if (!fin) onHit(i, i === n - 1); }));
     // 捶打的时候她的麦亮着
     T(560, () => { try { U?.live?.setMic?.(true); } catch (e) { /* ignore */ } });
     // 最后一下：白裂纹横过一切 → 硬切全黑、数字零 → 移出直播间
@@ -803,10 +771,9 @@
       cr.final(); if (!FX) flash(90, '#fff');        // 新玻璃：碎开的那一帧本身就是冲击，不再盖白
       T(320, () => {
         try { A?.cut?.('silence'); A?.music?.stop?.(); } catch (e) { /* ignore */ }
-        try { if (pounding) S.pound(null); S?.glassStill?.(false); S?.photoEyes?.(false); S?.corrupt?.('none'); S?.freeze?.(); } catch (e) { /* ignore */ }
+        try { S?.glassStill?.(false); S?.photoEyes?.(false); S?.corrupt?.('none'); S?.freeze?.(); } catch (e) { /* ignore */ }
         try { U?.live?.setMic?.(false); } catch (e) { /* ignore */ }
         try { U?.blackout?.(true, { text: '你已被移出直播间', delay: 700 }); } catch (e) { /* ignore */ }
-        try { offPound && offPound(); } catch (e) { /* ignore */ }
         cr.remove(); fl.remove();
         emit('meta:rage', { phase: 'black' });
         rageKick();
@@ -1167,7 +1134,7 @@
     if (p.pip) return;          // 你一直在小窗里看着她：回来时她接着写，像什么都没发生过
     // haunt.js 回来时做了大的那一下（她冻住盯着你 / 她站在空椅子后面）：她从不承认，这边什么都不加
     if (p.beat) { mark('away27'); return; }
-    // 走开 8 秒以上（你不在时一直有动静，docs/rethink.md §6）：第一帧她已经在直勾勾地看着屏幕，盯 8 秒；短的不看（不做转头看一眼）
+    // 走开 8 秒以上（你不在时一直有动静）：第一帧她已经在直勾勾地看着屏幕，盯 8 秒；短的不看（不做转头看一眼）
     const stared = !p.stare && ms >= 8000;
     if (stared) snapStare(8000);
     const wait = stared ? 8400 : 0;
@@ -1188,7 +1155,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- 控制台留言（docs/ending-v2.md §6.3 第 10 条）
+  // ---------------------------------------------------------------- 控制台留言
   // 打开开发者工具的控制台：一行她留的话，像开发者的注释，灰色、很淡；一串数字（第17题；橘子汽水、阿柚、小林各自最后一天；今天）。
   // 每到一段多一行（刷新页面时把已经到过的几段补上）。不检测开没开开发者工具，不刷屏，不报错。现在这一段的她：软、短、很少句号，不带「～」。
   const CONSOLE = {
@@ -1252,8 +1219,6 @@
       B.on('story:ended', () => mediaMeta());
       B.on('chat:input', onInput);
       B.on('player:volume', onVolume);
-      B.on('story:zaimaLevel', (e) => { zLvl = +(e && e.level); if (!isFinite(zLvl)) zLvl = -1; });
-      B.on('story:zaima', () => { zLvl = -1; });
       B.on('meta:returned', onReturned);
       B.on('meta:returned', clearCard);
       B.on('meta:away', onAwayCard);
