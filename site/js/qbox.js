@@ -56,6 +56,12 @@
       director.save();
       ui.refreshHistory();
       ui.setUnread(true);
+      // 当面说破了她：她赖不掉，托着腮玩味地笑着看你，箱子锁上
+      if (outcome.decision === 'found_out' && box.closed) {
+        box.foundOut = true;
+        director.save();
+        WW.action.perform({ id: 'taunt_lonely_chuckle' });
+      }
       WW.bus.emit('story:qboxAnswered', { text, stage: director.st.stage });
     } finally {
       ui.setPending(false);
@@ -170,7 +176,7 @@
         if (current()) await finish();
         return;
       }
-      const tier = Math.min(5, Math.max((box.inviteTier || 0) + 1, WW.story.current?.qbox_reveal || 1));
+      const tier = Math.min(5, Math.max((box.inviteTier || 0) + 1, WW.story.current?.qbox_reveal || 1, box.foundOut ? 4 : 1));
       const T = INVITE[tier];
       const draft = ui.draft();
       if (T.hush) {
@@ -222,8 +228,11 @@
       const result = await challenge();
       if (!current()) return;
       box.retry = result !== 'win';
+      // 说破过她，转头还得来求她：赢了的这一次，她拿这句嘲讽你
+      const line = box.foundOut ? 'GM07' : 'GM05';
+      if (result === 'win') box.foundOut = false;
       director.save();
-      if (result === 'win') await WW.climax.say('GM05');
+      if (result === 'win') await WW.climax.say(line);
       else if (result === 'lose') await WW.climax.say('GM06');
     }
   }

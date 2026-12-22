@@ -547,6 +547,7 @@
     const outcome = j?.stage_outcome;
     const decision = outcome?.ok ? outcome.decision : '';
     if (decision === 'shell_rejection') WW.frights.tear();
+    if (outcome?.wipe) await wipe(es);
     if (outcome?.ok) {
       WW.api.applyOutcome(outcome, lastText);
       if (decision === 'betrayal_27_muted') {
@@ -1017,6 +1018,15 @@
     }
   }
   function fill(s) { return String(s || '').replace(/\{name\}/g, WW.director?.st?.name || '新来的'); }
+
+  // 你在公屏上说破了她：够全屋看清，然后笔一停，她把它删了
+  async function wipe(es) {
+    await sleep(Math.max(0, 2600 - (now() - es[0].at)));
+    WW.stage.freezeBody(1500, { glance: true });
+    await sleep(500);
+    for (const e of es) ui().chat.replace(e.id, { kind: 'deleted', text: '该消息已被主播删除' });
+    await sleep(1000);
+  }
 
   async function recall(user, text) {
     const id = viewerSays(user, text, { now: true }); if (id == null) return;
