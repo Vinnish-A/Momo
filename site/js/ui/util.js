@@ -144,14 +144,6 @@
     const y = d.getFullYear() !== today.getFullYear();
     return (y ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日';
   };
-  _.watchDur = function (ms) {
-    let s = Math.max(0, Math.floor(ms / 1000));
-    const days = Math.floor(s / 86400); s -= days * 86400;
-    const y = Math.floor(days / 365), d = days % 365;
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return (y ? _.t('durY', { n: y }) : '') + (y || d ? _.t('durD', { n: d }) : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
-  };
-
   _.badgeHtml = function (b) {
     if (Array.isArray(b)) return b.map((x) => _.badgeHtml(x)).join('');
     if (b == null || b === false || b === '') return '';

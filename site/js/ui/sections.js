@@ -95,12 +95,6 @@
     renderInfo();
   };
   info.state = () => Object.assign({}, ist);
-  ui.setFollowers = function (v) {
-    if (typeof v === 'string' && /^[+-]\d+$/.test(v.trim())) ist.followers = (+ist.followers || 0) + parseInt(v, 10);
-    else if (isFinite(+v)) ist.followers = +v;
-    renderInfo();
-    return ist.followers;
-  };
   followBtn.addEventListener('click', async () => {
     const PK = WW.perks;
     if (!ist.following) {

@@ -4657,17 +4657,17 @@
         const harvested = state.screamRuntime.harvested.slice();
         const dmLines = [];
         surviving.forEach((name) => {
-          dmLines.push('· [幸存] ' + (SURVIVOR_DM_LINES[name] || (name + ': 外面终于没声了')));
+          dmLines.push('· ' + (SURVIVOR_DM_LINES[name] || (name + ': 外面终于没声了')));
         });
         harvested.forEach((name) => {
-          dmLines.push('· [离线] ' + name + ' · 头像已灰，再无回应');
+          dmLines.push('· ' + name + '：头像已灰，再无回应');
         });
         const dmBlock = dmLines.length > 0
           ? ('\n\n私聊残局：\n' + dmLines.join('\n'))
           : '\n\n私聊残局：\n· 零人退网掩护，外面无人知晓你曾踏入第 0 天。';
 
         badgeEl.textContent = '直播已结束 · 持续 1030 天的第 1 天终于停下';
-        titleEl.textContent = '结局 C · 《意义的荒原》';
+        titleEl.textContent = '《意义的荒原》';
         descEl.textContent =
           '笔尖越过泛黄笔仙纸边缘落定木桌的一瞬，直播间显示器啪地断电黑屏，亮了 1030 天的摄像头红灯终于熄灭。\n' +
           '常驻列表里，原主播寞寞、橘子汽水、阿柚、小林四个常亮死号全部离线变灰。' +
@@ -4679,7 +4679,7 @@
         // Independent Minimalist Dead End Black Death Page (convenient retry, NO 40s Ending A diary cutscene!)
         audio.hardCutLoop('door_pound_frantic_metal', 0.03);
         audio.hardCutLoop('pen_scribble_frantic', 0.03);
-        badgeEl.textContent = 'DEAD END';
+        badgeEl.textContent = '';
         titleEl.textContent = '死 亡';
         descEl.textContent =
           reason === 'drag_release_3_strikes'
@@ -4688,7 +4688,7 @@
                 ? '迟疑太久，身后狂暴撞击的铁门锁芯崩开，门缝冷雾瞬间吞没了书桌。'
                 : '刺耳的划纸声骤然截断，披散的湿冷黑发在黑暗里贴上了你的后颈。');
         contBtn.style.display = 'none';
-        restartBtn.textContent = '从最近节点重试';
+        restartBtn.textContent = '再试一次';
       }
       modal.classList.add('open');
     }

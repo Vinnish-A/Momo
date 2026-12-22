@@ -522,14 +522,6 @@
     return result;
   }
 
-  async function ghostPen(opts = {}) {
-    const sid = await session();
-    const res = await postMogents('ghost-pen', { sid, use_llm: Boolean(opts.useLlm) }, opts.timeoutMs || 4500);
-    if (res && Array.isArray(res.candidates) && res.candidates[0] && opts.autoApply !== false) {
-      applyGhostHint(res.candidates[0]);
-    }
-    return res;
-  }
 
   // Keep the old session live until the server has accepted the new slot.
   async function createSlot(seed, slot) {
@@ -550,9 +542,6 @@
     });
   }
 
-  async function verifyDoor(payload) {
-    return postMogents('verify-door', { ...payload, sid: await session() }, 4500);
-  }
 
   async function syncSessionState(payload) {
     return postMogents('session-state', { ...payload, sid: await session() }, 15000);
@@ -638,10 +627,8 @@
     getSid: () => sid,
     tts,
     story,
-    ghostPen,
     createSlot,
     checkpoint,
-    verifyDoor,
     syncSessionState,
     getSessionState: () => getMogents('session-state', 4500),
     ledger,

@@ -31,12 +31,10 @@
   // ---------------------------------------------------------------- 取数
   const D = () => WW.director || null;
   const st = () => (D() && D().st) || {};
-  function myName() { return st().name || (ui.chat && ui.chat.self && ui.chat.self().name) || ''; }
   function usable(t) { try { return !!(t && D() && D().usableLine && D().usableLine(t)); } catch (e) { return false; } }
   function myLines(max = 10) {
     return (st().msgs || []).map((m) => (typeof m === 'string' ? m : m && m.text)).filter((t) => t && [...t].length <= max && usable(t));
   }
-  function day() { const d = WW.clock && WW.clock.dayNumber ? WW.clock.dayNumber() : 1031; return d || 1031; }
 
   // ---------------------------------------------------------------- 能不能动
   const isC = () => st().ending === 'C' || !!st().endingC;   // 结局 C（ending_c.js）：送走了，页面不再坏

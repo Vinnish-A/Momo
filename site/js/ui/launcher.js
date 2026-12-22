@@ -2,8 +2,8 @@
 // - Minecraft 风格像素化微糊平移自习室全景背景（<canvas id="launcher-pano">，~260p 最近邻像素缓冲 + 柔焦 + 像素雨丝 + 台灯暖光呼吸）
 // - 干净克制的前景菜单（零昵称弹窗、零 Emoji、全细线 SVG 图标）：
 //   1. 「进入自习室」
-//   2. 「读取 / 管理存档（6 个独立存档位）」（localStorage momo:save_slots，含独立 runSeed / 纯白终章 回档污染标记 E20）
-//   3. 「设置与隐私说明」（含终局演出摄像头权限首行即关安全声明）
+//   2. 「存档」（六格画面卡片）
+//   3. 「设置」（音乐、雨声、减少画面闪烁，和直播间播放器里的开关是同一份）
 // - URL 含 ?skipHome=1 / ?fast=1 / ?dev=1 / ?demo / ?bench / ?ending= 或直达子路由（如 #/vods）时自动跳过主页直入现场。
 (function (root) {
   'use strict';
@@ -333,21 +333,7 @@
       for (const k of toRemove) root.localStorage.removeItem(k);
     } catch (e) { /* ignore */ }
 
-    if (WW.runState && typeof WW.runState.resetForSeed === 'function') {
-      WW.runState.reset(parseInt(seed,16), {resetTaints:true,slot:idx+1});
-    } else if (WW.runState && typeof WW.runState.patch === 'function') {
-      WW.runState.patch({
-        runSeed: seed,
-        apexTainted: false,
-        apex_tainted: false,
-        unlockedVods: [],
-        exitedActors: [],
-        watched_vod_0: false,
-        qbox_solution_not_asked: true,
-        door_1f_first_try: true,
-        non_true_rooms_entered: 0,
-      });
-    }
+    WW.runState.reset(parseInt(seed, 16), { resetTaints: true, slot: idx + 1 });
     if (ui.vods && typeof ui.vods.setUnlocked === 'function') ui.vods.setUnlocked([]);
     if (ui.intimacy && typeof ui.intimacy.refresh === 'function') ui.intimacy.refresh();
 
@@ -400,17 +386,6 @@
     return slots[idx];
   }
 
-  function markApexTainted(reason) {
-    const idx = getActiveSlotIdx();
-    const slots = readSlots();
-    if (WW.runState && typeof WW.runState.patch === 'function') {
-      WW.runState.patch({ apexTainted: true, apex_tainted: true, apexTaintReason: reason || 'reload' });
-    }
-    if (slots[idx] && !slots[idx].empty) {
-      slots[idx].apexTainted = true;
-      writeSlots(slots);
-    }
-  }
 
   // ---------------------------------------------------------------- Panorama Pixel Canvas
   function loadFirstAvailableImage(list, cb) {
@@ -675,7 +650,7 @@
           type: 'button',
           class: 'lh-btn',
           id: 'launcher-settings-btn',
-          html: icon('shield') + '<span>设置与隐私说明</span>',
+          html: icon('shield') + '<span>设置</span>',
           onclick: () => { currentView = 'settings'; renderPanel(); },
         })
       )
@@ -734,18 +709,13 @@
   }
 
   function renderSettingsPanel() {
-    const bgmOn = _.get('launcherBgm', true) !== false;
-    const rainOn = _.get('launcherRain', true) !== false;
-    const safeOn = Boolean((ui.live && ui.live.isSafeMode && ui.live.isSafeMode()) || _.get('safeMode', false));
-
-    const makeToggleRow = (title, desc, checked, onChange) => {
+    const makeToggleRow = (title, checked, onChange) => {
       const inp = el('input', { type: 'checkbox' });
       inp.checked = checked;
       inp.addEventListener('change', () => onChange(inp.checked));
       return el('label', { class: 'lh-toggle-row' },
         el('div', { class: 'lht-tx' },
-          el('b', { text: title }),
-          el('span', { text: desc })
+          el('b', { text: title })
         ),
         inp,
         el('span', { class: 'sw', 'aria-hidden': 'true' })
@@ -761,44 +731,22 @@
           onclick: () => { currentView = 'home'; renderPanel(); },
         }),
         el('div', { class: 'lh-subhead-tx' },
-          el('h2', { text: '设置与隐私说明' }),
-          el('p', { text: '音频环境偏好与浏览器权限透明披露' })
+          el('h2', { text: '设置' })
         )
       ),
       el('div', { class: 'lh-toggles' },
-        makeToggleRow('自习室钢琴与轻音乐', '开启直播间伴读背景钢琴曲循环', bgmOn, (v) => {
-          _.set('launcherBgm', v);
-          try { if (WW.audio && WW.audio.music) { if (v) WW.audio.music.resume?.(); else WW.audio.music.stop?.(); } } catch (e) { /* ignore */ }
-        }),
-        makeToggleRow('窗外夜雨环境音', '开启窗外细雨与房间环境底噪', rainOn, (v) => {
-          _.set('launcherRain', v);
-          try { if (WW.audio && typeof WW.audio.setRain === 'function') WW.audio.setRain(v); } catch (e) { /* ignore */ }
-        }),
-        makeToggleRow('减少画面闪烁（温和模式）', '减弱后期故障噪点与强对比闪烁效果', safeOn, (v) => {
-          _.set('safeMode', v);
-          WW.safeMode = v;
-          doc.documentElement.classList.toggle('safe-mode', v);
-          if (ui.live && typeof ui.live.setSafeMode === 'function') ui.live.setSafeMode(v);
-        })
+        makeToggleRow('音乐', ui.live.sound('music'), (v) => ui.live.sound('music', v)),
+        makeToggleRow('雨声', ui.live.sound('rain'), (v) => ui.live.sound('rain', v)),
+        makeToggleRow('减少画面闪烁', ui.live.safeMode(), (v) => ui.live.safeMode(v))
       ),
-      el('div', { class: 'lh-privacy-box', role: 'note', 'aria-label': '摄像头权限安全声明' },
-        el('div', { class: 'lhp-head' },
-          el('span', { class: 'lhp-ic', html: icon('camera-off') }),
-          el('strong', { text: '浏览器摄像头权限隐私与安全声明' })
-        ),
-        el('p', {
-          text: '本作品在后期演出中可能申请一次浏览器摄像头权限以配合剧情表现；即使点击允许，页面也会在接通瞬间立即关闭摄像头，绝不开启画面预览，也绝不采集、录制、保存或上传任何影像。点击拒绝同样可以正常体验完整剧情。',
-        }),
-        el('p', {
-          class: 'lhp-sub',
-          text: '全部存档与自习记录仅保存在您本地浏览器的 localStorage 中，可随时在存档管理或页脚一键清除。',
-        })
+      el('div', { class: 'lh-privacy-box' },
+        el('p', { text: '玩到后面会请求一次摄像头。允许后马上关闭，不看也不存。不允许也能玩到底。' })
       ),
       el('div', { class: 'lh-settings-foot' },
         el('button', {
           type: 'button',
           class: 'btn btn-primary',
-          html: icon('check') + '<span>确认并进入自习室</span>',
+          html: icon('check') + '<span>进入自习室</span>',
           onclick: enterLiveRoom,
         })
       )
@@ -873,7 +821,6 @@
     loadSlot,
     startFreshSlot,
     deleteSlot,
-    markApexTainted,
   };
 
   // Initial entry check

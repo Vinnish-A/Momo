@@ -1,5 +1,5 @@
-// 平台自己的声音（提示卡、青少年/同桌模式弹窗、双人自习确认、浏览器通知、推荐直播间弹窗、第二个鼠标、夜间模式、黑屏、缩小页面时页边的眼睛）。
-// 都挂在 WW.ui 上：mascot / ad / recs / anniv / scare / fraud / dm / sys / notify / notifyState / popup / ghostCursor / nightMode / blackout。
+// 平台自己的声音（提示卡、青少年/同桌模式弹窗、双人自习确认、浏览器通知、推荐直播间弹窗、夜间模式、黑屏、缩小页面时页边的眼睛）。
+// 都挂在 WW.ui 上：mascot / ad / recs / anniv / scare / fraud / dm / sys / notify / notifyState / popup / nightMode / blackout。
 // 注意：ui.dm 与 js/ui/chat.js 的私聊工作区无缝融合，绝不覆盖 chat.js 挂载的会话/状态方法！
 (function (root) {
   'use strict';
@@ -9,9 +9,7 @@
   if (!_) return;
   const doc = root.document, de = doc.documentElement;
   const { el, esc, t, icon, emit } = _;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const imgCache = new Map();
-  const isTouch = () => !!(root.matchMedia && root.matchMedia('(hover: none)').matches);
   const isDay = () => { try { return (WW.stage && WW.stage.lighting || (WW.lightNow && WW.lightNow()) || 'night') === 'day'; } catch (e) { return false; } };
 
   ui.banner = { set() {}, hide() {}, state: () => null };
@@ -648,91 +646,6 @@
     hide() { const c = cutCur; if (!c) return; cutCur = null; clearTimeout(c.t); c.box.remove(); c.res(true); },
   };
 
-  // ---------------------------------------------------------------- 头像、表情、粉丝作品的「坏掉的」版本
-  const xCache = new Map();
-  const UI_X_AVATARS = new Set(['av-cat', 'av-chair', 'av-cocoa', 'av-default', 'av-lamp', 'av-star', 'av-umbrella', 'av-xiaoman', 'av-yehang', 'av-zaima', 'av-zhishi']);
-  function xVariant(url) {
-    if (xCache.has(url)) return xCache.get(url);
-    const m = /^(.*?)(\.(?:svg|png|jpe?g|webp))(\?.*)?$/i.exec(url);
-    let p;
-    if (!m) p = Promise.resolve(null);
-    else {
-      const uiMatch = /\/img\/ui\/(av-[a-z0-9-]+)$/i.exec(m[1]);
-      if (uiMatch) {
-        const avBase = uiMatch[1].toLowerCase();
-        if (avBase === 'av-her' || avBase === 'av-her-eye' || avBase === 'av-her-closed') {
-          const target = m[1].replace(/av-her(?:-(?:eye|closed))?$/i, avBase === 'av-her-eye' ? 'av-her-eye_x' : 'av-her_x') + '.svg';
-          p = loadImg(target).then((ok) => (ok ? target : null));
-        } else if (UI_X_AVATARS.has(avBase)) {
-          const target = m[1] + '_x.png';
-          p = loadImg(target).then((ok) => (ok ? target : null));
-        } else {
-          p = Promise.resolve(null);
-        }
-      } else {
-        const cands = [m[1] + '_x' + m[2]];
-        if (!/\.png$/i.test(m[2]) && !/\/img\/fanart\//i.test(m[1])) cands.push(m[1] + '_x.png');
-        p = (async () => { for (const c of cands) if (await loadImg(c)) return c; return null; })();
-      }
-    }
-    xCache.set(url, p);
-    return p;
-  }
-  async function corruptImgs(imgs, ms, cls) {
-    const list = [...imgs].filter((im) => !im.dataset.xOrig);
-    await Promise.all(list.map(async (im) => {
-      const orig = im.getAttribute('src');
-      if (!orig) return;
-      im.dataset.xOrig = orig;
-      const x = await xVariant(im.src);
-      if (x) im.setAttribute('src', x); else im.classList.add(cls);
-    }));
-    setTimeout(() => {
-      for (const im of list) {
-        if (im.dataset.xOrig) { if (im.classList.contains(cls)) im.classList.remove(cls); else im.setAttribute('src', im.dataset.xOrig); delete im.dataset.xOrig; }
-      }
-    }, ms);
-    return list.length;
-  }
-  const avatarUrlsOf = (user) => {
-    user = user;
-    const u = new Set([_.avatarUrl(null, user)]);
-    if (user === t('host')) { u.add(_.asset('img/ui/av-her.svg')); u.add(_.asset('img/ui/av-her-eye.svg')); }
-    for (const m of (ui.members && ui.members.list ? ui.members.list() : [])) if (m.name === user && m.avatar) u.add(_.avatarUrl(m.avatar, user));
-    return u;
-  };
-  if (ui.chat) {
-    ui.chat.corruptAvatar = function (user, ms = 2000) {
-      user = user;
-      const me = (WW.director && WW.director.st && WW.director.st.name) || (ui.chat.self && ui.chat.self().name) || '';
-      if (me && user === me) return 0;
-      const urls = avatarUrlsOf(user);
-      const mine = (im) => im.closest('.msg.is-self, .dlg-nick') || (me && im.closest('[data-name], [data-user]') && (im.closest('[data-name], [data-user]').dataset.name || im.closest('[data-name], [data-user]').dataset.user) === me);
-      const imgs = [...doc.querySelectorAll('img')].filter((im) => (urls.has(im.getAttribute('src')) || urls.has(im.src)) && !mine(im));
-      emit('ui:corrupt', { what: 'avatar', user, ms });
-      return corruptImgs(imgs, ms, 'av-corrupt');
-    };
-    ui.chat.corruptEmotes = function (ms = 2000) {
-      const imgs = [...doc.querySelectorAll('img')].filter((im) => /\/img\/emotes\/[^/]+\.png/.test(im.src) && !/_x\.png/.test(im.src));
-      emit('ui:corrupt', { what: 'emotes', ms });
-      return corruptImgs(imgs, ms, 'emo-corrupt');
-    };
-  }
-  let faOn = false;
-  if (ui.fanart) ui.fanart.corrupt = (on) => { faOn = !!on; emit('ui:corrupt', { what: 'fanart', on: faOn }); return faOn; };
-  doc.addEventListener('mouseover', async (e) => {
-    if (!faOn) return;
-    const im = e.target.closest && e.target.closest('.fa-pic img');
-    if (!im || im.dataset.xOrig) return;
-    const orig = im.getAttribute('src');
-    const x = await xVariant(im.src);
-    if (!x || !faOn) return;
-    im.dataset.xOrig = orig;
-    im.setAttribute('src', x);
-    const back = () => { if (im.dataset.xOrig) { im.setAttribute('src', im.dataset.xOrig); delete im.dataset.xOrig; } };
-    (im.closest('.fa') || im).addEventListener('mouseleave', back, { once: true });
-  });
-
   // ================================================================ 青少年模式 / 同桌模式弹窗
   sys.youth = function (o = {}) {
     if (_.gameBusy && _.gameBusy()) return _.afterGame().then(() => sys.youth(o));
@@ -978,119 +891,6 @@
     return p;
   };
   popup.redroom.close = () => { if (rr) rr.done('close'); };
-
-  // ================================================================ 第二个鼠标
-  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
-  const ARROW = MAC
-    ? '<svg viewBox="0 0 14 22" width="14" height="22"><path d="M1 1v16.2l3.9-3.7 2.6 6.1 2.4-1-2.6-6h5.4z" fill="#000" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>'
-    : '<svg viewBox="0 0 13 20" width="13" height="20"><path d="M.5.5v15.8l3.8-3.7 2.7 6.4 2.3-1-2.6-6.2h5.3z" fill="#fff" stroke="#000" stroke-width="1" stroke-linejoin="miter"/></svg>';
-  const gc = el('div', { class: 'ghost-cursor', hidden: true, 'aria-hidden': 'true', html: ARROW });
-  doc.body.append(gc);
-  const G = { x: -50, y: -50, on: false, vanish: true, run: 0, hoverEl: null };
-  function place(x, y) { G.x = x; G.y = y; gc.style.transform = `translate(${x}px, ${y}px)`; }
-  function ptOf(target) {
-    if (!target) return null;
-    if (Array.isArray(target)) return { x: +target[0], y: +target[1] };
-    if (target.nodeType === 1) {
-      const r = target.getBoundingClientRect();
-      return { x: r.left + r.width * (0.38 + Math.random() * 0.24), y: r.top + r.height * (0.4 + Math.random() * 0.2) };
-    }
-    return { x: +target.x, y: +target.y };
-  }
-  function playerCenter() {
-    const P = doc.getElementById('player');
-    const r = P ? P.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
-    return { x: r.left + r.width * 0.55, y: r.top + r.height * 0.55 };
-  }
-  function vanish() {
-    if (!G.on) return;
-    G.run++; G.on = false; gc.hidden = true;
-    unhover();
-    emit('ui:ghost', { action: 'vanish' });
-  }
-  root.addEventListener('pointermove', (e) => { if (G.on && G.vanish && e.isTrusted && e.pointerType === 'mouse') vanish(); }, { passive: true, capture: true });
-  function fire(elm, type, x, y) { try { elm.dispatchEvent(new MouseEvent(type, { bubbles: type !== 'mouseenter' && type !== 'mouseleave', cancelable: true, clientX: x, clientY: y, view: root })); } catch (e) { /* ignore */ } }
-  function unhover() {
-    const h = G.hoverEl; G.hoverEl = null;
-    if (!h) return;
-    h.classList.remove('ghost-hover');
-    fire(h, 'mouseout', G.x, G.y); fire(h, 'mouseleave', G.x, G.y);
-  }
-  const ghost = (ui.ghostCursor = {
-    touch: isTouch,
-    show(x, y, o = {}) {
-      if (isTouch()) return false;
-      const p = x == null ? playerCenter() : { x: +x, y: +y };
-      G.vanish = o.vanishOnMove !== false;
-      place(p.x, p.y); gc.hidden = false; G.on = true; gc.classList.remove('is-down');
-      emit('ui:ghost', { action: 'show' });
-      return true;
-    },
-    moveTo(target, ms = 900) {
-      if (isTouch()) return Promise.resolve(false);
-      const to = ptOf(target);
-      if (!to) return Promise.resolve(false);
-      if (!G.on) ghost.show();
-      const run = ++G.run;
-      const from = { x: G.x, y: G.y };
-      const bend = (Math.random() - 0.5) * 0.35;
-      const cx = (from.x + to.x) / 2 + (to.y - from.y) * bend, cy = (from.y + to.y) / 2 - (to.x - from.x) * bend;
-      const t0 = performance.now();
-      return new Promise((res) => {
-        function step(now) {
-          if (run !== G.run || !G.on) return res(false);
-          const k = Math.min(1, (now - t0) / Math.max(1, ms));
-          const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-          const x = (1 - e) * (1 - e) * from.x + 2 * (1 - e) * e * cx + e * e * to.x;
-          const y = (1 - e) * (1 - e) * from.y + 2 * (1 - e) * e * cy + e * e * to.y;
-          place(x, y);
-          if (k < 1) requestAnimationFrame(step); else res(true);
-        }
-        requestAnimationFrame(step);
-      });
-    },
-    async hover(elm, ms = 1400) {
-      if (!elm || isTouch()) return false;
-      const ok = await ghost.moveTo(elm, 850);
-      if (!ok) return false;
-      unhover();
-      G.hoverEl = elm;
-      elm.classList.add('ghost-hover');
-      fire(elm, 'mouseover', G.x, G.y); fire(elm, 'mouseenter', G.x, G.y);
-      emit('ui:ghost', { action: 'hover' });
-      await sleep(ms);
-      if (G.hoverEl === elm) unhover();
-      return G.on;
-    },
-    async click(elm, o = {}) {
-      if (!elm) return false;
-      if (isTouch()) { const p = ptOf(elm); ghost.tap(p.x, p.y); await sleep(160); elm.click(); emit('ui:ghost', { action: 'click', touch: true }); return true; }
-      const ok = await ghost.moveTo(elm, o.ms || 800);
-      if (!ok) return false;
-      unhover();
-      G.hoverEl = elm; elm.classList.add('ghost-hover');
-      await sleep(o.wait != null ? o.wait : 380);
-      if (!G.on) return false;
-      gc.classList.add('is-down');
-      fire(elm, 'mousedown', G.x, G.y);
-      await sleep(110);
-      gc.classList.remove('is-down');
-      fire(elm, 'mouseup', G.x, G.y);
-      elm.click();
-      setTimeout(() => { if (G.hoverEl === elm) unhover(); }, 500);
-      emit('ui:ghost', { action: 'click' });
-      return true;
-    },
-    tap(x, y) {
-      const r = el('i', { class: 'ghost-tap', 'aria-hidden': 'true' });
-      r.style.left = x + 'px'; r.style.top = y + 'px';
-      doc.body.append(r);
-      setTimeout(() => r.remove(), 650);
-      emit('ui:ghost', { action: 'tap' });
-    },
-    hide() { G.run++; G.on = false; gc.hidden = true; unhover(); },
-    isOn: () => G.on,
-  });
 
   // ================================================================ 夜间模式 / 黑屏 / 缩小页边眼睛
   ui.nightMode = function (on) {

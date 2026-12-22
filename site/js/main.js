@@ -17,13 +17,14 @@ async function boot() {
     WW.momo?.bindStage?.(WW.stage);   // 寞寞自己的身体状态跟着舞台走（js/world/momo.js）
     if (WW.ui?.launcher?.isOpen?.()) { WW.stage._manual?.(true); WW.stage.pause?.(true); }
   } catch (e) {
-    console.warn('stage failed', e);
+    console.error('stage failed', e);
     WW.stage = null;
   }
   WW.ui.live?.loading?.(0.8);
   try {
     WW.audio?.bindStage?.(WW.stage);
     WW.audio?.bindUI?.();
+    for (const key of ['music', 'rain']) WW.bus.emit('player:' + key, { on: WW.ui.live.sound(key) });   // 上次关掉的还是关着
     WW.audio?.ambience?.(true);
     // 音乐条跟着歌单走
     const LABEL = { now: '寞寞的歌单', break: '休息一下' };
@@ -33,7 +34,7 @@ async function boot() {
     WW.bus.on('music:loopmode', ({ loop }) => last && show(Object.assign({}, last, { loop })));
     WW.bus.on('music:ended', () => WW.ui.live?.setMusic?.({ ended: true }));
     WW.stage?.on?.('lightning', () => {});
-  } catch (e) { console.warn('audio wiring', e); }
+  } catch (e) { console.error('audio wiring', e); }
   try { await WW.director.start(); } catch (e) { console.error('director', e); }
   // 直播里的歌单：从随便哪一首开始（下播以后和余波由 climax.js 管）
   if (!WW.director?.st?.ended) WW.audio?.music?.play?.(Math.floor(Math.random() * 8), { list: 'now' });

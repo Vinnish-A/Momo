@@ -591,7 +591,7 @@
 
   // ---------------------------------------------------------------- 页面内容
   ui.pages = {
-    setData(d) { siteData = d || null; if (siteData && siteData.strings && ui.applyStrings) ui.applyStrings(siteData.strings); if (route) renderPage(route); _.emit('ui:siteData', siteData); },
+    setData(d) { siteData = d || null; if (route) renderPage(route); _.emit('ui:siteData', siteData); },
     data: () => siteData,
     rerender() { if (route) renderPage(route); },
   };
@@ -698,8 +698,6 @@
       const w = pageShell('privacy');
       const c = el('div', { class: 'card page-card' });
       const baseParas = [].concat(p.paragraphs || p.body || p.text || [t('privacyText')]);
-      const camDisclosure = '摄像头权限安全声明：本作品在终局演出中可能请求一次浏览器摄像头权限以呈现剧情效果；即使点击允许，前端亦在首行立即关闭轨道，绝不采集、录制、存储或上传任何音视频画面。';
-      if (!baseParas.some((x) => /首行立即关闭轨道/.test(String(x)))) baseParas.push(camDisclosure);
       c.append(paras(baseParas));
       const btn = el('button', { class: 'btn', type: 'button', text: t('clearData') });
       btn.addEventListener('click', async () => {

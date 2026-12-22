@@ -202,8 +202,8 @@ def main() -> None:
         }"""
         )
         assert_true(
-            "stream.getTracks()" in priv_text or "摄像头权限" in priv_text,
-            "Settings view must disclose zero-capture camera privacy policy",
+            "摄像头" in priv_text and "不看也不存" in priv_text,
+            "Settings view must say the camera is never watched or stored",
         )
         print("  [PASS] AC-08a: Launcher Home Screen (pixel study-room canvas, 6 save slots, camera privacy disclosure, zero home nickname prompt)")
 

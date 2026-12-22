@@ -5,7 +5,6 @@
   const doc = root.document;
   const ui = () => WW.ui, chat = () => WW.chat, stage = () => WW.stage, audio = () => WW.audio, bus = () => WW.bus;
   const now = () => Date.now();
-  const rand = (a, b) => a + Math.random() * (b - a);
 
   const _st = root.setTimeout.bind(root), _ct = root.clearTimeout.bind(root);
   const DEV = /[?&]dev\b/.test(location.search);
@@ -136,7 +135,6 @@
     else await sleep(estMs(text));
     ui().live.caption(null);
   }
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
   // TTS 把阿拉伯数字一位一位地念，分钟数先换成汉字
   function cnNum(n) {
     const d = '零一二三四五六七八九';
@@ -191,13 +189,6 @@
   }
   X.say = say;
 
-  function mechLine(st, draft) {
-    const ok = (t) => t && (WW.director?.usableLine ? WW.director.usableLine(t) : true);
-    if (ok(draft) && [...draft].length >= 2) return draft;
-    if (ok(st?.callback) && [...st.callback].length >= 2) return st.callback;
-    return WW.director?.echoLine ? WW.director.echoLine([], 2) : '';
-  }
-  X.mechLine = mechLine;
 
   function firstImage(urls) {
     return new Promise((res) => {
@@ -244,18 +235,17 @@
     const S = stage(), U = ui();
 
     // Beat 1.1: Silent public-chat lock & progressive green-dot dimming (zero jarring quiz / shared-screen popups!)
-    try { if (chat()) chat().chatterOn = false; } catch (e) { /* ignore */ }
-    try { U?.live?.danmaku?.freeze?.(); } catch (e) { /* ignore */ }
+    try { if (chat()) chat().chatterOn = false; } catch (e) { console.error('[climax]', e); }
+    try { U?.live?.danmaku?.freeze?.(); } catch (e) { console.error('[climax]', e); }
     const clearPayload = { active: true, phase: 'enter', player: D?.st?.name || '' };
     bus()?.emit?.('story:tablemate_clear', clearPayload);
-    try { U?.endings?.tablemateClear?.(clearPayload); } catch (e) { /* ignore */ }
 
     const dimList = ['夜航', '芝士焗饭', '小满', '27', '小林', '阿柚', '橘子汽水', '在吗'];
     dimList.forEach((who, idx) => {
-      _st(() => { try { U?.viewers?.setState?.(who, 'grey'); } catch (e) { /* ignore */ } }, Math.round(140 * idx * DEVK));
+      _st(() => { try { U?.viewers?.setState?.(who, 'grey'); } catch (e) { console.error('[climax]', e); } }, Math.round(140 * idx * DEVK));
     });
 
-    try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { /* ignore */ }
+    try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { console.error('[climax]', e); }
     ledger = ledgerPlan(D);          // 带玩家数据的那几句现在就开始合成
     await say('TM01');
     await sleep(400);
@@ -281,7 +271,7 @@
     const chars = [...msg];
     let idx = 0;
     U?.chat?.setInput?.({ enabled: true, value: '', placeholder: '' });
-    if (inp) { inp.classList.add('is-tug-war'); try { inp.focus(); } catch (e) { /* ignore */ } }
+    if (inp) { inp.classList.add('is-tug-war'); try { inp.focus(); } catch (e) { console.error('[climax]', e); } }
 
     await new Promise((resolve) => {
       let finished = false;
@@ -340,8 +330,8 @@
     const line=ctx.s.lines?.find(x=>x.channel==='tablemate');
     if(line) await sayLive(line.text,ctx.valid);
     // "破纸弹手" breach + heavy door pounding!
-    try { S?.breach?.('fingers', { ms: 1600 }); } catch (e) { /* ignore */ }
-    try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { /* ignore */ }
+    try { S?.breach?.('fingers', { ms: 1600 }); } catch (e) { console.error('[climax]', e); }
+    try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { console.error('[climax]', e); }
     await sleep(1100);
 
   }
@@ -366,9 +356,8 @@
     const S = stage(), U = ui();
     const exitClearPayload = { active: false, phase: 'exit', player: D?.st?.name || '' };
     bus()?.emit?.('story:tablemate_clear', exitClearPayload);
-    try { U?.endings?.tablemateClear?.(exitClearPayload); } catch (e) { /* ignore */ }
 
-    try { S?.leanIn?.(false); } catch (e) { /* ignore */ }
+    try { S?.leanIn?.(false); } catch (e) { console.error('[climax]', e); }
     S?.shot?.('stream');
     S.gaze(null);
     await WW.action.perform({id:'write',args:{ms:2700}});
@@ -380,7 +369,7 @@
     // 1) Momo locks eyes with a cold smirk and deliberately tips the 3D pen holder with one finger!
     const result=await WW.action.perform({id:'tease_tip_pen_holder',args:{dropHeroOffscreen:true}});
     if(!result.done)throw Error('笔筒演出中断');
-    try { if (chat()) chat().chatterOn = false; } catch (e) { /* ignore */ }
+    try { if (chat()) chat().chatterOn = false; } catch (e) { console.error('[climax]', e); }
     if (WW.crossPen && !WW.crossPen.active) {
       S?.penHolder?.setHeroOffscreen?.(true);
       WW.crossPen.spawn({ mode: 'act5', allowPortal: false });
@@ -404,7 +393,7 @@
     X.phase = 'diary';
     const S = stage();
     const nm = D.st.name || '你';
-    try { S?.setIbCrawlMode?.(false); } catch (e) { /* ignore */ }
+    try { S?.setIbCrawlMode?.(false); } catch (e) { console.error('[climax]', e); }
     const rsNow = WW.runState ? WW.runState.get() : {};
     const hadSignalOrExit = Boolean(D._reconnectSignalFired || (Array.isArray(rsNow.exitedActors) && rsNow.exitedActors.length > 0));
     const retrieveClip = hadSignalOrExit ? 'patronizing_retrieve_pen' : 'reconnect_cold_snatch_insert';
@@ -578,7 +567,7 @@
 
       inp.addEventListener('keydown', onKey, true);
       inp.addEventListener('input', onInput, true);
-      try { inp.focus(); } catch (e) { /* ignore */ }
+      try { inp.focus(); } catch (e) { console.error('[climax]', e); }
       inp.value = '';
       startNextBurst();
     });
@@ -599,7 +588,7 @@
     else if (!D.st.said.cheeseTakenAt) viewerSay('芝士焗饭', '刚点完外卖，坐着写吧', '#d9822b');
     void A;
     U?.chat?.setInput?.({ enabled: true, value: '', placeholder: '' });
-    if (inp) { inp.classList.add('is-tug-war'); try { inp.focus(); } catch (e) { /* ignore */ } }
+    if (inp) { inp.classList.add('is-tug-war'); try { inp.focus(); } catch (e) { console.error('[climax]', e); } }
 
     // Mobile/mouse clear helper × button so touch devices can also fight all 11 rounds!
     let clearBtn = null;
@@ -634,17 +623,13 @@
     const ledger = opts.ledger || (await resolveLedgerSnapshot(D));
     const payload = {
       reason: opts.reason || 'caught',
-      ending: opts.ending || null,
+      ending: 'DEAD_END',
       title: opts.title || '连接中断',
       canRetry: opts.canRetry !== false,
       ledger,
       self: opts.self || null,
     };
     bus()?.emit?.('story:dead_end', payload);
-    try {
-      if (typeof U?.endings?.showDeadEnd === 'function') U.endings.showDeadEnd(payload);
-      else if (typeof U?.endings?.deadEnd === 'function') U.endings.deadEnd(payload);
-    } catch (e) { /* ignore */ }
     X.running = false;
     return 'DEAD_END';
   }
@@ -739,7 +724,6 @@
 
     const payload = { ending: 'B', title: '《正在输入》', ledger };
     bus()?.emit?.('story:ended', payload);
-    try { U?.endings?.show?.(payload); } catch (e) { /* ignore */ }
     X.running = false;
     X.done = true;
   }
@@ -776,10 +760,6 @@
     doc.title = '光荣的进化';
     const payload = { ending: 'APEX', title: '《光荣的进化》', ledger };
     bus()?.emit?.('story:ended', payload);
-    try {
-      if (typeof ui()?.endings?.showApex === 'function') ui().endings.showApex(payload);
-      else if (typeof ui()?.endings?.show === 'function') ui().endings.show(payload);
-    } catch (e) { /* ignore */ }
     X.running = false;
     X.done = true;
     return 'APEX';
@@ -1065,11 +1045,10 @@
       sacrificed: o.sacrificed,
     };
     bus()?.emit?.('story:ended', payload);
-    try { U?.endings?.show?.(payload); } catch (e) { /* ignore */ }
     if (!o.ledger && WW.api?.ledger) {
       resolveLedgerSnapshot(D).then((fresh) => {
-        try { U?.endings?.updateLedger?.(fresh); } catch (e) { /* ignore */ }
-      }).catch(() => {});
+        U.endings.updateLedger(fresh);
+      }).catch((e) => console.error('[climax] 结局账本', e));
     }
     X.running = false;
     X.done = true;

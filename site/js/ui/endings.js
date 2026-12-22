@@ -28,13 +28,6 @@
     door_1f_lockout: '一楼防盗铁门密码连续输入错误，整栋楼的声控灯同时熄灭。',
   };
 
-  const DECEASED_TIMELINE = [
-    { dayLabel: '第0天', dayNum: 0, name: '原主播寞寞', note: '筒子楼试播源头 · 黄杆圆珠笔原主' },
-    { dayLabel: '第412天', dayNum: 412, name: '橘子汽水', note: '第412夜留存 · 回放私聊残影' },
-    { dayLabel: '第655天', dayNum: 655, name: '阿柚', note: '第655夜留存 · 雨夜伞下失联记录' },
-    { dayLabel: '第868天', dayNum: 868, name: '小林', note: '第868夜留存 · 台灯熄灭前的撤回消息' },
-  ];
-
   const REGULARS_META = [
     { name: '27', role: '时差抓拍者', desc: '最早察觉直播画面与喝水动作存在 3 秒非同步延迟的夜猫观测者。' },
     { name: '芝士焗饭', role: '楼道夜归者', desc: '总在深夜点外卖伴读，曾听见宿舍走廊外不属于本层的脚步声。' },
@@ -59,46 +52,8 @@
 
   function getRunTruth() {
     const rs = (WW.runState && typeof WW.runState.get === 'function' ? WW.runState.get() : null) || {};
-    const rawRanks = (ui.intimacy && typeof ui.intimacy.ranks === 'function' ? ui.intimacy.ranks() : null)
-      || rs.intimacyRanks || rs.intimacy_ranks || { 原主播寞寞: 1, 橘子汽水: 3, 阿柚: 6, 小林: 8 };
-    const ranks = {};
-    if (Array.isArray(rawRanks)) {
-      for (const item of rawRanks) {
-        if (item && item.name) ranks[item.name] = Number(item.rank) || 1;
-      }
-    } else if (rawRanks && typeof rawRanks === 'object') {
-      Object.assign(ranks, rawRanks);
-    }
-    const r1 = ranks['原主播寞寞'] || 1;
-    const r2 = ranks['橘子汽水'] || 3;
-    const r3 = ranks['阿柚'] || 6;
-    const r4 = ranks['小林'] || 8;
-    const pin1F = String(rs.pin1F || rs.doorPin || `${r1}${r2}${r3}${r4}`);
-
-    const durSec = Number((rs.trueRoom && rs.trueRoom.vodDurSec) || rs.day0DurationSec) || 251;
-    const mm = Math.floor(durSec / 60);
-    const ss = durSec % 60;
-    const durText = (rs.trueRoom && rs.trueRoom.durText) || rs.day0DurationText || `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-    const floor = (rs.trueRoom && rs.trueRoom.floor) || Math.max(2, Math.min(6, mm || 4));
-    const roomNum = (rs.trueRoom && rs.trueRoom.room) || ss || 7;
-    const roomCode = (rs.trueRoom && rs.trueRoom.code) || `${floor}${String(roomNum).padStart(2, '0')}`;
-    const roomLabel = (rs.trueRoom && rs.trueRoom.label) || `${floor}F · ${roomCode} 室`;
-    const apexTainted = Boolean(rs.apexTainted || rs.apex_tainted || (WW.director && WW.director.st && WW.director.st.apexTainted));
     const playerName = String((WW.director && WW.director.st && WW.director.st.name) || (WW.nickname && WW.nickname.get && WW.nickname.get()) || rs.playerName || '观测者');
-
-    return {
-      rs,
-      ranks,
-      pinDigits: [r1, r2, r3, r4],
-      pin1F,
-      durSec,
-      durText,
-      floor,
-      roomCode,
-      roomLabel,
-      apexTainted,
-      playerName,
-    };
+    return { rs, playerName };
   }
 
   function stopEternalTypingLoop() {
@@ -255,8 +210,7 @@
     host.className = 'endings-root is-ending-a';
     host.hidden = false;
 
-    const card = el('div', { class: 'end-card end-card-a', role: 'dialog', 'aria-label': '结局 A · 一直都在' },
-      el('div', { class: 'ec-kicker tnum', text: 'ENDING A · DAY 1031' }),
+    const card = el('div', { class: 'end-card end-card-a', role: 'dialog', 'aria-label': '一直都在' },
       el('h2', { class: 'ec-title', text: '《一直都在》' }),
       el('p', { class: 'ec-lead', text: '桌角的第二只马克杯还冒着温热白气。在线名单里，你的绿点安静地排进了24小时常亮的那一列。' }),
       el('dl', { class: 'ec-kv tnum' },
@@ -309,9 +263,8 @@
     host.hidden = false;
 
     // Non-blocking floating badge card at top-left so 3D stage & bottom 3s/0.5s eternal typing bar remain 100% unobstructed
-    const banner = el('aside', { class: 'end-float-b', role: 'region', 'aria-label': '结局 B · 正在输入' },
+    const banner = el('aside', { class: 'end-float-b', role: 'region', 'aria-label': '正在输入' },
       el('div', { class: 'efb-top' },
-        el('span', { class: 'efb-tag tnum', text: 'ENDING B' }),
         el('strong', { text: '《正在输入》' }),
         el('button', {
           type: 'button',
@@ -390,8 +343,7 @@
       );
     }
 
-    const card = el('div', { class: 'end-card end-card-c', role: 'dialog', 'aria-label': '结局 C · 意义的荒原' },
-      el('div', { class: 'ec-kicker tnum', text: 'ENDING C · STREAM TERMINATED' }),
+    const card = el('div', { class: 'end-card end-card-c', role: 'dialog', 'aria-label': '意义的荒原' },
       el('h2', { class: 'ec-title', text: '《意义的荒原》' }),
       el('p', {
         class: 'ec-lead',
@@ -430,128 +382,21 @@
     return card;
   }
 
-  // ---------------------------------------------------------------- 5. Ending纯白终章《光荣的进化》 Porcelain-White Architectural Ledger
+  // ---------------------------------------------------------------- 5. Ending纯白终章《光荣的进化》 总账
   function buildApexLedgerDom(rawInput) {
     const ledger = (rawInput && rawInput.ledger) ? rawInput.ledger : (rawInput || {});
     const truth = getRunTruth();
 
-    const oneShotClean = !truth.apexTainted && (ledger.qbox_solution_not_asked !== false);
-    const day0TrueDoorClean = (ledger.watched_vod_0 !== false) && (Number(ledger.non_true_rooms_entered || 0) === 0);
-    const pinFirstTryClean = ledger.door_1f_first_try !== false;
     const exited = Array.isArray(ledger.exited_actors) ? ledger.exited_actors : (truth.rs.exitedActors || []);
     const zeroSacrificeClean = exited.length === 0 || ledger.apex_eligible === true;
 
-    const gates = [
-      {
-        code: 'GATE 01',
-        title: '一镜到底 · 零回档纯度核验',
-        pass: oneShotClean,
-        metric: oneShotClean ? 'UNTAINTED · 0 ROLLBACK' : 'ROLLBACK RECORDED',
-        desc: '全程未触发中途读档回溯，且未向提问箱索取直球通关解答。',
-      },
-      {
-        code: 'GATE 02',
-        title: '第 0 天母带 · 真门房号一次校准',
-        pass: day0TrueDoorClean,
-        metric: `${truth.durText} → ${truth.roomCode} 室`,
-        desc: `调阅第 0 天 360p 试播总时长 ${truth.durText}，零误闯推开 ${truth.roomLabel}。`,
-      },
-      {
-        code: 'GATE 03',
-        title: '一楼防盗门 · 四位逝者时间线复原',
-        pass: pinFirstTryClean,
-        metric: `PIN ${truth.pin1F}`,
-        desc: '按出事时间线串联亲密度榜名次，一楼门禁一次验证通过。',
-      },
-      {
-        code: 'GATE 04',
-        title: '零常驻替死 · 孤身直面追逐',
-        pass: zeroSacrificeClean,
-        metric: zeroSacrificeClean ? '0 人替死 · 独立破局' : `已牵连 ${exited.length} 人断网`,
-        desc: '重连窗口未发求救暗号拉常驻观众垫背，独自携旧圆珠笔直面走廊全程追逐。',
-      },
-    ];
-
-    const gatesGrid = el('div', { class: 'om-gates-grid' });
-    for (const g of gates) {
-      gatesGrid.append(
-        el('div', { class: 'om-gate-card ' + (g.pass ? 'is-pass' : 'is-warn') },
-          el('div', { class: 'omg-top tnum' },
-            el('span', { class: 'omg-code', text: g.code }),
-            el('span', { class: 'omg-badge', text: g.pass ? 'VERIFIED' : 'PARTIAL' })
-          ),
-          el('h4', { class: 'omg-title', text: g.title }),
-          el('div', { class: 'omg-metric tnum', text: g.metric }),
-          el('p', { class: 'omg-desc', text: g.desc })
-        )
-      );
-    }
-
-    // Dynamic Run Truth Table: 1F PIN + Day 0 Room
-    const pinTbody = el('tbody');
-    DECEASED_TIMELINE.forEach((item, idx) => {
-      const rk = truth.ranks[item.name] || truth.pinDigits[idx];
-      pinTbody.append(
-        el('tr', null,
-          el('td', { class: 'tnum', text: item.dayLabel }),
-          el('td', null, el('b', { text: item.name }), el('small', { class: 'om-td-note', text: ' ' + item.note })),
-          el('td', { class: 'tnum', text: `第 #${rk} 名` }),
-          el('td', { class: 'tnum om-digit', text: `第 ${idx + 1} 位 → ${rk}` })
-        )
-      );
-    });
-
-    const truthSection = el('section', { class: 'om-sec' },
-      el('div', { class: 'om-sec-head' },
-        el('span', { class: 'om-sec-num tnum', text: '02' }),
-        el('h3', { text: '本局动态真值对照表（亲密度排位 × 出事时间线 / 第 0 天母带时长）' })
-      ),
-      el('div', { class: 'om-truth-layout' },
-        el('div', { class: 'om-table-wrap' },
-          el('table', { class: 'om-table' },
-            el('thead', null,
-              el('tr', null,
-                el('th', { text: '出事时间线' }),
-                el('th', { text: '驻留旧账号' }),
-                el('th', { text: '本局亲密度名次' }),
-                el('th', { text: '1F 门禁映射' })
-              )
-            ),
-            pinTbody
-          ),
-          el('div', { class: 'om-pin-summary tnum' },
-            el('span', { text: '本局一楼防盗铁门合成密码' }),
-            el('strong', { text: truth.pin1F })
-          )
-        ),
-        el('div', { class: 'om-room-box' },
-          el('div', { class: 'omr-kicker tnum', text: 'DAY 0 MASTER TAPE · 0F:RR MAPPING' }),
-          el('div', { class: 'omr-equation tnum' },
-            el('div', { class: 'omr-part' },
-              el('small', { text: '第 0 天试播总时长' }),
-              el('b', { text: truth.durText })
-            ),
-            el('span', { class: 'omr-arrow', html: icon('arrow-r') }),
-            el('div', { class: 'omr-part' },
-              el('small', { text: '筒子楼真门坐标' }),
-              el('b', { text: truth.roomLabel })
-            )
-          ),
-          el('p', {
-            class: 'omr-note',
-            text: `分钟位 0${truth.floor} 对应筒子楼 ${truth.floor} 层，秒钟位 ${String(truth.durSec % 60).padStart(2, '0')} 对应走廊第 ${String(truth.durSec % 60).padStart(2, '0')} 号真门（${truth.roomCode} 室）。`,
-          })
-        )
-      )
-    );
-
-    // 1:1 Viewer Projection Snapshots
+    // 当晚每个人的下场
     const arcs = ledger.actor_arcs || {};
     const projGrid = el('div', { class: 'om-proj-grid' });
     for (const reg of REGULARS_META) {
       const arcInfo = arcs[reg.name];
       const safe = zeroSacrificeClean || exited.includes(reg.name);
-      const statusTx = (arcInfo && (arcInfo.status || arcInfo.outcome)) || (safe ? '已脱离循环 · 回归现实时间线' : '观测记录归档');
+      const statusTx = (arcInfo && (arcInfo.status || arcInfo.outcome)) || (safe ? '已脱离循环 · 回归现实时间线' : '');
       projGrid.append(
         el('div', { class: 'om-proj-card' },
           el('div', { class: 'omp-head' },
@@ -559,11 +404,10 @@
             el('div', null,
               el('b', { text: reg.name }),
               el('span', { text: reg.role })
-            ),
-            el('em', { class: 'omp-st tnum', text: safe ? 'SAFE' : 'LOGGED' })
+            )
           ),
           el('p', { text: (arcInfo && arcInfo.summary) ? String(arcInfo.summary) : reg.desc }),
-          el('div', { class: 'omp-foot', text: statusTx })
+          statusTx ? el('div', { class: 'omp-foot', text: statusTx }) : ''
         )
       );
     }
@@ -574,18 +418,16 @@
           el('div', null,
             el('b', { text: truth.playerName }),
             el('span', { text: '跨屏观测者 · 归还执行人' })
-          ),
-          el('em', { class: 'omp-st tnum', text: 'APEX' })
+          )
         ),
-        el('p', { text: '未落入同桌挽留与删字拉锯，独自找到第0天试播源头，推开了走廊深处真正的房门。' }),
-        el('div', { class: 'omp-foot tnum', text: `SEED #${String(truth.rs.runSeed || 'APEX').slice(0, 8).toUpperCase()}` })
+        el('p', { text: '未落入同桌挽留与删字拉锯，独自找到第0天试播源头，推开了走廊深处真正的房门。' })
       )
     );
 
-    // 5-Layer Attribution Lineage
+    // 五层来龙去脉
     const rawLineage = Array.isArray(ledger.attribution_lineage) && ledger.attribution_lineage.length === 5
       ? ledger.attribution_lineage.map((item, idx) => ({
-          layer: `LAYER 0${idx + 1}`,
+          layer: DEFAULT_LINEAGE[idx].layer,
           title: item.title || item.layer || DEFAULT_LINEAGE[idx].title,
           detail: item.detail || item.desc || item.summary || DEFAULT_LINEAGE[idx].detail,
         }))
@@ -604,36 +446,21 @@
       );
     }
 
-    return el('article', { class: 'apex-ledger', role: 'dialog', 'aria-modal': 'true', 'aria-label': '结局纯白终章· 光荣的进化' },
+    return el('article', { class: 'apex-ledger', role: 'dialog', 'aria-modal': 'true', 'aria-label': '光荣的进化' },
       el('header', { class: 'om-header' },
         el('div', { class: 'om-h-left' },
-          el('div', { class: 'om-kicker tnum', text: 'ENDING APEX · ARCHITECTURAL OBSERVATION LEDGER' }),
           el('h1', { class: 'om-title', text: '《光荣的进化》' }),
           el('p', { class: 'om-sub', text: '第0天至第1031夜 · 自习室完整来龙去脉与本局记录' })
-        ),
-        el('div', { class: 'om-h-stamp tnum' },
-          el('span', { text: 'ARCHIVE STATUS' }),
-          el('strong', { text: 'CLOSED · CLEAR' })
         )
       ),
       el('section', { class: 'om-sec' },
         el('div', { class: 'om-sec-head' },
-          el('span', { class: 'om-sec-num tnum', text: '01' }),
-          el('h3', { text: '四项纯粹通关核验' })
-        ),
-        gatesGrid
-      ),
-      truthSection,
-      el('section', { class: 'om-sec' },
-        el('div', { class: 'om-sec-head' },
-          el('span', { class: 'om-sec-num tnum', text: '03' }),
           el('h3', { text: '当晚各观众画面与结局记录' })
         ),
         projGrid
       ),
       el('section', { class: 'om-sec' },
         el('div', { class: 'om-sec-head' },
-          el('span', { class: 'om-sec-num tnum', text: '04' }),
           el('h3', { text: '五层来龙去脉' })
         ),
         lineageList
@@ -741,7 +568,7 @@
 
   // Wire WW.bus listeners
   function wireBus() {
-    _.on('story:dead_end', (p) => showByPayload(Object.assign({ ending: 'DEAD_END' }, p || {})));
+    _.on('story:dead_end', (p) => showByPayload(p || {}));
     _.on('story:ended', (p) => showByPayload(p || {}));
     _.on('story:tablemate_clear', (p) => tablemateClear(p || {}));
   }

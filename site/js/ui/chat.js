@@ -964,15 +964,15 @@
       if (Array.isArray(rs.intimacyRanks) && rs.intimacyRanks.length === 9) return rs.intimacyRanks;
     }
     return [
-      { rank: 1, name: '在吗', day: 1, deceased: false, level: 30, hours: 24744, score: 99420 },
+      { rank: 1, name: '在吗', day: 1, deceased: false, level: 1, hours: 24744, score: 99420 },
       { rank: 2, name: '原主播寞寞', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 88310 },
-      { rank: 3, name: '夜航', day: 1, deceased: false, level: 26, hours: 7410, score: 79640 },
-      { rank: 4, name: '橘子汽水', day: 412, deceased: true, level: 16, hours: 14856, score: 71280 },
-      { rank: 5, name: '27', day: 2, deceased: false, level: 24, hours: 6820, score: 64550 },
-      { rank: 6, name: '阿柚', day: 655, deceased: true, level: 19, hours: 9024, score: 58190 },
-      { rank: 7, name: '芝士焗饭', day: 1, deceased: false, level: 21, hours: 5290, score: 51420 },
-      { rank: 8, name: '小林', day: 868, deceased: true, level: 22, hours: 3912, score: 44860 },
-      { rank: 9, name: '小满', day: 5, deceased: false, level: 18, hours: 4180, score: 39210 },
+      { rank: 3, name: '夜航', day: 1, deceased: false, level: 7, hours: 7410, score: 79640 },
+      { rank: 4, name: '橘子汽水', day: 412, deceased: true, level: 3, hours: 14856, score: 71280 },
+      { rank: 5, name: '27', day: 2, deceased: false, level: 12, hours: 6820, score: 64550 },
+      { rank: 6, name: '阿柚', day: 655, deceased: true, level: 4, hours: 9024, score: 58190 },
+      { rank: 7, name: '芝士焗饭', day: 1, deceased: false, level: 5, hours: 5290, score: 51420 },
+      { rank: 8, name: '小林', day: 868, deceased: true, level: 3, hours: 3912, score: 44860 },
+      { rank: 9, name: '小满', day: 5, deceased: false, level: 3, hours: 4180, score: 39210 },
     ];
   }
 
@@ -1568,17 +1568,6 @@
     });
   };
 
-  chat.updatePhoto = function (id, src) {
-    const cur = byId.get(id);
-    if (!cur || !src) return false;
-    cur.msg.src = src;
-    if (cur.msg.thumb) cur.msg.thumb = src;
-    const img = cur.el.querySelector('.m-photo img');
-    if (img) img.src = src;
-    if (ui.lightbox && ui.lightbox.current && ui.lightbox.current() === id) ui.lightbox.swap(src);
-    emit('chat:photoUpdate', { id, src });
-    return true;
-  };
   chat.scrollToBottom = () => { list.scrollTop = list.scrollHeight; stick = true; lastTop = list.scrollTop; setUnseen(0); };
   chat.isAtBottom = () => stick;
 
@@ -2119,18 +2108,6 @@
   let headCount = null;
   viewers.setHeadCount = (n) => { headCount = n; renderViewers(); };
   viewers.headCount = () => (headCount != null ? headCount : vList.length);
-  viewers.addGuest = function (name = '未登录用户', o = {}) {
-    if (vList.some((x) => x.name === name)) return false;
-    vList.push({ name, state: 'watching', guest: true, note: o.note || '', avatar: o.avatar || 'default', color: o.color || '#908489' });
-    if (o.count !== false) {
-      if (headCount != null) headCount += 1;
-      const c = ui.live && ui.live.getCount ? ui.live.getCount() : null;
-      if (typeof c === 'number' && ui.live.setCount) ui.live.setCount(c + 1);
-    }
-    renderViewers();
-    emit('viewers:guest', { name, note: o.note || '' });
-    return true;
-  };
   let cntRaf = 0;
   viewers.setCount = function (n, o = {}) {
     n = Math.max(0, Math.round(+n || 0));

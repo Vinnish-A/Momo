@@ -74,28 +74,22 @@
     return cur;
   }
 
-  const DECEASED_CHRONO = [
-    { name: '原主播寞寞', day: 0, vodId: 'd0001', deceased: true, isOldHost: true, legacyHost: true, avatar: 'emptydoor', level: 0, hours: 24744, note: '初代房主 · 第 0 天' },
-    { name: '橘子汽水', day: 412, vodId: 'd0412', deceased: true, avatar: 'cocoa', level: 16, hours: 14856, note: '第 412 天后静默挂机' },
-    { name: '阿柚', day: 655, vodId: 'd0655', deceased: true, avatar: 'umbrella', level: 19, hours: 9024, note: '第 655 天后静默挂机' },
-    { name: '小林', day: 868, vodId: 'd0868', deceased: true, avatar: 'lamp', level: 22, hours: 3912, note: '第 868 天后失联' },
-  ];
   // Build 9-entry Intimacy Board (ranks 1..9) mixing 5 live regulars + 4 deceased accounts at their exact seeded ranks
   const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411, 286];
   const LIVE_BOARD_ACTORS = [
-    { name: '在吗', av: 'zaima', lv: 30, deceased: false },
-    { name: '27', av: 'n27', lv: 26, deceased: false },
-    { name: '夜航', av: 'yehang', lv: 25, deceased: false },
-    { name: '芝士焗饭', av: 'cheese', lv: 22, deceased: false },
-    { name: '小满', av: 'xiaoman', lv: 19, deceased: false },
+    { name: '在吗', av: 'zaima', lv: 1, deceased: false },
+    { name: '27', av: 'n27', lv: 12, deceased: false },
+    { name: '夜航', av: 'yehang', lv: 7, deceased: false },
+    { name: '芝士焗饭', av: 'cheese', lv: 5, deceased: false },
+    { name: '小满', av: 'xiaoman', lv: 3, deceased: false },
   ];
   function buildIntimacyBoardFromRanks(doorPinRanks, seed) {
     const prng = mulberry32((seed >>> 0) ^ 0x51F2A9);
     const byRank = new Array(10).fill(null);
-    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '原主播寞寞', av: 'default', lv: 28, deceased: true, isOldHost: true, incidentDay: 0 };
-    byRank[doorPinRanks.juzi412] = { rank: doorPinRanks.juzi412, name: '橘子汽水', av: 'default', lv: 24, deceased: true, incidentDay: 412 };
-    byRank[doorPinRanks.ayou655] = { rank: doorPinRanks.ayou655, name: '阿柚', av: 'default', lv: 23, deceased: true, incidentDay: 655 };
-    byRank[doorPinRanks.xiaolin868] = { rank: doorPinRanks.xiaolin868, name: '小林', av: 'default', lv: 21, deceased: true, incidentDay: 868 };
+    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '原主播寞寞', av: 'default', lv: 0, deceased: true, isOldHost: true, incidentDay: 0 };
+    byRank[doorPinRanks.juzi412] = { rank: doorPinRanks.juzi412, name: '橘子汽水', av: 'default', lv: 3, deceased: true, incidentDay: 412 };
+    byRank[doorPinRanks.ayou655] = { rank: doorPinRanks.ayou655, name: '阿柚', av: 'default', lv: 4, deceased: true, incidentDay: 655 };
+    byRank[doorPinRanks.xiaolin868] = { rank: doorPinRanks.xiaolin868, name: '小林', av: 'default', lv: 3, deceased: true, incidentDay: 868 };
 
     const livePool = LIVE_BOARD_ACTORS.slice();
     for (let i = livePool.length - 1; i > 0; i--) {
@@ -117,7 +111,7 @@
       entry.rank = rk;
       entry.days = RANK_DAYS_TABLE[rk - 1];
       entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '原主播寞寞');
-      entry.level = entry.legacyHost ? 0 : (entry.level != null ? entry.level : (entry.lv || 18));
+      entry.level = entry.legacyHost ? 0 : (entry.level != null ? entry.level : entry.lv);
       entry.avatar = AV_BY_NAME[entry.name] || entry.avatar || entry.av || 'default';
       entry.hours = HOURS_BY_NAME[entry.name] || (entry.days * 8);
       entry.score = Math.max(18000, 106800 - rk * 7320);
@@ -252,7 +246,6 @@
 
   const runStateApi = {
     KEY: RUN_STATE_KEY,
-    DECEASED_CHRONO,
     get() { return loadRunState(); },
     patch(p) {
       const cur = loadRunState();
@@ -987,26 +980,26 @@
       count.hidden = true;
       L.append(cover, count);
 
-      // 第 0 天专属 360p 原始试播采集 HUD（试播 · 无背景音乐 · 动态 0F:RR 时长 · 21:44 黄圆珠笔特写 · 仅「在吗」在线）
+      // 第 0 天试播的画面角标（试播 · 无背景音乐 · 动态 0F:RR 时长 · 21:44 黄圆珠笔特写 · 仅「在吗」在线）
       if (isDay0) {
         const rs = runStateApi.get();
         const hud = doc.createElement('div');
         hud.className = 'day0-raw-hud';
-        hud.innerHTML = `<div class="d0-top"><span class="d0-pill">360P RAW · 试播</span><span class="d0-meta">无背景音乐 · 仅「在吗」在线</span></div>`
-          + `<div class="d0-bot"><span class="d0-clock tnum">1999 / DAY 0 · 21:00</span><span class="d0-dur tnum">总时长 ${rs.trueRoom.durText}</span></div>`;
+        hud.innerHTML = `<div class="d0-top"><span class="d0-pill">试播</span><span class="d0-meta">无背景音乐 · 仅「在吗」在线</span></div>`
+          + `<div class="d0-bot"><span class="d0-clock tnum">第0天 · 21:00</span><span class="d0-dur tnum">总时长 ${rs.trueRoom.durText}</span></div>`;
         const penCard = doc.createElement('div');
         penCard.className = 'day0-pen-closeup';
         penCard.hidden = true;
-        penCard.innerHTML = `<div class="d0-pen-tag tnum">21:44 · 桌面近景特写</div>`
+        penCard.innerHTML = `<div class="d0-pen-tag tnum">21:44</div>`
           + `<svg viewBox="0 0 220 34" width="188" height="28" aria-hidden="true"><rect x="12" y="11" width="16" height="11" rx="2.4" fill="#d9c487" stroke="#6c5622" stroke-width="1"/><polygon points="26,10 176,10.4 182,12 182,21 176,22.6 26,23" fill="#e5b935" fill-opacity=".86" stroke="#6a4e11" stroke-width="1"/><rect x="64" y="14.8" width="110" height="3.2" rx="1" fill="#241a12" opacity=".9"/><polygon points="182,12 204,15.2 204,17.8 182,21" fill="#c9a54a" stroke="#5f4716" stroke-width=".9"/><circle cx="206" cy="16.5" r="1.2" fill="#1e1b18"/></svg>`
-          + `<div class="d0-pen-cap">半透明旧黄色圆珠笔停在桌沿（0.7 · 94）</div>`;
+          + `<div class="d0-pen-cap">半透明旧黄色圆珠笔停在桌沿</div>`;
         cur.day0PenCard = penCard;
         L.append(hud, penCard);
         if (scrub && vod.penCloseAt && vod.durSec) {
           const mk = doc.createElement('button');
           mk.type = 'button';
           mk.className = 'day0-scrub-mark';
-          mk.title = '21:44 · 黄色圆珠笔特写';
+          mk.title = '21:44';
           mk.style.left = Math.min(96, Math.max(4, (vod.penCloseAt / vod.durSec) * 100)) + '%';
           mk.addEventListener('pointerdown', (e) => e.stopPropagation());
           mk.addEventListener('click', (e) => { e.stopPropagation(); ui().vodPlayer?.seek?.(vod.penCloseAt, true); });
@@ -1326,12 +1319,6 @@
   }
 
   function hashStr(x) { let h = 2166136261; for (const c of String(x)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }
-  function spread(lines, from, to, seed) {
-    const R = rng(String(seed || 'spread') + lines.join('|'));
-    const n = lines.length; const out = [];
-    for (let i = 0; i < n; i++) out.push({ t: Math.round(from + ((to - from) * (i + R() * 0.6)) / n), user: '寞寞', text: lines[i], kind: 'her' });
-    return out;
-  }
   function yourWords(S, until) {
     const ok = WW.director?.usableLine || ((x) => !!x);
     const out = [];

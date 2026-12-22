@@ -333,7 +333,7 @@
   // ---------------------------------------------------------------- 平台界面（控制条等）
   const ctl = el('div', { class: 'ctl', role: 'toolbar', 'aria-label': t('ctl.settings') });
   const cb = (name, label, onclick) => el('button', { class: 'cb', type: 'button', 'aria-label': label, title: label, html: icon(name), onclick });
-  const cs = { paused: false, volume: 0.8, muted: false, quality: 0, webfull: false, fs: false, music: true, rain: true, latencyAuto: true };
+  const cs = { paused: false, volume: 0.8, muted: false, quality: 0, webfull: false, fs: false, music: _.get('music', true), rain: _.get('rain', true), latencyAuto: true };
   const bPlay = cb('pause', t('ctl.pause'), () => { const on = !cs.paused; live.paused(on); emit('player:pause', { on, paused: on }); });
   const bVol = cb('volume', t('ctl.mute'), () => setVol(cs.volume, !cs.muted, true));
   const volIn = el('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(cs.volume), 'aria-label': t('ctl.volume') });
@@ -348,11 +348,18 @@
   const sMenu = el('div', { class: 'ctl-menu', role: 'menu', hidden: true });
   const tgl = (key, label) => {
     const inp = el('input', { type: 'checkbox', checked: cs[key] ? true : null });
-    inp.addEventListener('change', () => { cs[key] = inp.checked; emit('player:' + key, { on: inp.checked }); });
+    inp.addEventListener('change', () => setSound(key, inp.checked));
     const lab = el('label', null, el('span', { text: label }), inp, el('span', { class: 'sw' }));
     lab.inp = inp;
     return lab;
   };
+  // 音乐、雨声开关：播放器菜单和标题页的设置用同一份，记住选择
+  const setSound = (key, on) => {
+    cs[key] = on; _.set(key, on);
+    (key === 'music' ? tMusic : tRain).inp.checked = on;
+    emit('player:' + key, { on });
+  };
+  live.sound = (key, on) => { if (on != null) setSound(key, !!on); return cs[key]; };
   const tMusic = tgl('music', t('toggleMusic')), tRain = tgl('rain', t('toggleRain'));
   const tSafe = (() => {
     const inp = el('input', { type: 'checkbox' });
