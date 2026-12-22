@@ -888,7 +888,7 @@
         const controller=new AbortController();
         cleanup(()=>controller.abort());
         try {
-          for(const line of s.lines)await sayLive(line.text,valid);
+          for(const id of s.node==='allow'?['TM06','TM07']:['TM08','TM09']){await say(id);if(!valid())return;}
           // 等贴玻璃的动作真的演完（帧率低时比 21.5 秒长）。离开这一拍才中断，不重放摄像头对白。
           await WW.pressure.press(controller.signal);
         } catch(error) { console.warn('同桌贴近演出中断',error); }

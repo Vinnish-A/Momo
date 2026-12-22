@@ -14,7 +14,8 @@ from frontend_acceptance_test import run_live_server
 CLIPS = ("chin_rest chin_rest_read think_pen_chin look_window_long rub_eyes rub_neck rub_temple yawn_cover yawn_stifle "
          "sip_read sip hold_mug check_cup page_back_q page_turn underline lean_in stretch_far stretch_side tuck_hidden "
          "hair_tuck cough_cover shh_finger").split()
-SHAKE, JUMP = 7.5, 7.0  # px; an elbow settling as the hand lands swings about 6
+SHAKE, JUMP = 5.0, 7.0  # px
+ELBOW = 10.0  # an elbow bows a little while the hand sweeps across the desk
 
 SET=r"""async()=>{await WW.ui.ready;WW.ui.launcher.close();const {createStage}=await import('./js/stage/stage.js');window.THREE=await import('/motions/vendor/three/three.module.js');
  const s=WW.stage=await createStage(document.querySelector('#stage-host'),{lighting:'night',mode:'live',warm:false,idle:false,pixelRatio:1,seed:7});WW.ui.live.loading(false);s._manual(true);
@@ -79,7 +80,7 @@ def main():
     for n, T in runs.items():
         for part, v in shake(T).items():
             worst = [max(worst[0], v["shake"][0]), max(worst[1], v["pop"][0])]
-            if v["shake"][0] > SHAKE: bad.append((n, part, "shakes", v["shake"]))
+            if v["shake"][0] > (ELBOW if part.endswith("elb") else SHAKE): bad.append((n, part, "shakes", v["shake"]))
             if v["pop"][0] > JUMP: bad.append((n, part, "jumps", v["pop"]))
     assert not errors, errors[:3]
     assert not bad, bad
