@@ -97,7 +97,6 @@
     'story:sameName': P(['id']),
     'story:pat': P(['user', 'n']),
     'aware:did': P(['n', 'count']),
-    'safety': () => ['safety', {}],
     'vod:open': (p) => ['vod:open', Object.assign(pick(p, ['id', 'fail']), p && p.vod ? pick(p.vod, ['title', 'day']) : {})],
     'vod:clipOpen': P(['id', 'from', 'plays']),
     'vod:clipEnd': P(['id', 'vod']),

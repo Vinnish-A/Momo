@@ -46,7 +46,7 @@
     stares: 0, peeks: { banner: 0, scroll: 0, modal: 0 }, glances: { zaima: 0, exit: 0 },
     extra: null, extraOpened: false, s5: false, ended: false, left: false, endedAt: 0,
     voiceHeard: false, devtools: false, pauseStare: false, looks: 0, insults: 0,
-    follow: false, unfollowed: false, gifts: 0, safety: false, lastLeave: 0, awayLines: [],
+    follow: false, unfollowed: false, gifts: 0, lastLeave: 0, awayLines: [],
     lastSeenDay: 0, revisitShown: 0, watched: 0,
     beat5_completed: false, penCaughtAct1: false, cheeseAlive: false, agreedActors: [], convictionMargin: {}, exitedActors: [],
   });
@@ -456,8 +456,7 @@
       await sleep(2300);
       return;
     }
-    if (name==='safety_pause') bus().emit('safety');
-    else if (name==='cut27') ui().dm.setStatus('27','blocked');
+    if (name==='cut27') ui().dm.setStatus('27','blocked');
     else if (name==='kick') await zKick();
     else if (name==='blood_flash') await screamHit();
     else if (name==='look' || name==='closer') await lookPastBeat();
@@ -3618,7 +3617,6 @@
     B.on('nick:submit', onNickSubmit);
     B.on('player:said', onSaid);
     B.on('player:read', () => {});
-    B.on('safety', onSafety);
 
 
     B.on('modal:open', onModalOpen);
@@ -3668,7 +3666,7 @@
     while (modalLog.length && now() - modalLog[0].at > 10000) modalLog.shift();
     if (modalLog.filter((m) => m.kind === kind).length > 2) D.peekBanned = true;    // 你在试它
     if (!st.beat5_completed || st.stage !== 4 || D.peekBanned || st.peeks.modal >= 2 || WW.climax?.running) return;
-    if (kind === 'nick' || kind === 'safety' || kind === 'qbox') return;
+    if (kind === 'nick' || kind === 'qbox') return;
     clearTimeout(D.peekT);
     D.peekT = setTimeout(() => {
       if (!D.modalOpen || document.hidden || miniDockActive() || document.querySelector('.mwrap.mw-qbox, .dlg-qbox')) return;
@@ -3854,26 +3852,6 @@
       if (st.stage < 4) audio()?.music?.play?.((D.musicIdx || 0) + 1, { list: 'now' });
     }
     ui().live?.setPomodoro?.(D.pomo);
-  }
-
-  // ---------- 安全：跳出故事 ----------
-  function onSafety() {
-    D.hold = true; st.safety = true; save();
-    clearStageTimers();
-    const s = D.data.site?.safety || {};
-    const box = document.createElement('div');
-    box.className = 'ww-safety';
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-    box.innerHTML = `<div class="ww-safety-card"><h3></h3><div class="b"></div><button type="button"></button></div>`;
-    box.querySelector('h3').textContent = s.title || '先停一下';
-    const b = box.querySelector('.b');
-    for (const p of (s.body || ['这个网站是一个虚构的互动故事，回复是程序生成的。', '如果你最近很难受，或者有伤害自己的想法，可以打全国心理援助热线 12356，跟专业的人聊一聊。', '如果情况紧急，请马上打 120 或 110。'])) { const el = document.createElement('p'); el.textContent = p; b.append(el); }
-    box.querySelector('button').textContent = s.close || '我知道了';
-    box.querySelector('button').onclick = () => box.remove();
-    Object.assign(box.style, { position: 'fixed', inset: '0', background: 'rgba(20,20,24,.55)', display: 'grid', placeItems: 'center', zIndex: 99999 });
-    const card = box.querySelector('.ww-safety-card');
-    Object.assign(card.style, { background: '#fff', color: '#222', maxWidth: '420px', padding: '24px 28px', borderRadius: '10px', font: '15px/1.7 system-ui, sans-serif' });
-    document.body.append(box);
   }
 
   // ---------- 回访：每次只用两三个 ----------

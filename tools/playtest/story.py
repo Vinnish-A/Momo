@@ -151,7 +151,6 @@ LABELS = {
     "password": "打听密码或门牌",
     "offence": "冒犯",
     "meme": "玩梗",
-    "safety": "现实危机",
     "open_door": "劝芝士开门或离线",
     "away_screen": "切走画面",
     "dark_done": "提问箱小游戏获胜",
