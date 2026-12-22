@@ -76,9 +76,18 @@ def main():
             o.phone_scroll = run(4, '60'); p.phonePut(); o.phone_put = run(2, '60'); return o; }""")
         for n in clips:
             runs[n] = g.evaluate("""n => { const p = WW.stage._perf; WW.stage.play(n, {force: true}); let T = run(1, '60'), t = 1; while (p.layers.body?.name === n && t < 14) { const at = T.at(-1)[0]; T = T.concat(run(.5, '60').map(([x, v]) => [x + at, v])); t += .5; } return T; }""", n)
+        # 第五幕：推倒笔筒、托腮伸手、爬过来要笔，再接玩家递回来的笔。递得快时她还托着腮
+        for n in () if len(sys.argv) > 1 else ("reconnect_cold_snatch_insert", "patronizing_retrieve_pen"):
+            for early in (True, False):
+                runs[f"{n}, {'early' if early else 'late'}"] = g.evaluate("""([n, early]) => { const s = WW.stage;
+                    s.play('tease_tip_pen_holder', {force: true, dropHeroOffscreen: true}); run(4.6, '60'); s.play('chin_rest', {force: true, askPen: true}); run(early ? 4 : 10.9, '60');
+                    if (!early) { s.play('ib_blackout_crawl_demand_pen', {force: true, holdEnd: true}); run(4.6, '60'); }
+                    s.cancelClip('chin_rest'); s.cancelClip('ib_blackout_crawl_demand_pen'); s.setIbCrawlMode(false);
+                    s.play(n, {force: true, clearIbHold: true}); const T = run(4.3, '60'); run(1, '60'); return T; }""", [n, early])
         b.close()
     for n, T in runs.items():
         for part, v in shake(T).items():
+            if ", " in n and part.endswith("tip"): continue  # 抢笔时手本来就快，指尖甩一下是对的；只看手腕、手肘和头
             worst = [max(worst[0], v["shake"][0]), max(worst[1], v["pop"][0])]
             if v["shake"][0] > (ELBOW if part.endswith("elb") else SHAKE): bad.append((n, part, "shakes", v["shake"]))
             if v["pop"][0] > JUMP: bad.append((n, part, "jumps", v["pop"]))
