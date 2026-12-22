@@ -4,7 +4,7 @@ One append-only JSONL file per page session: state/sessions/YYYY-MM-DD/<pid>.<si
 - pid: the random player id the page keeps in localStorage (momo:pid, js/board.js); sid: the backend session id (/api/session).
 - Lines: {"t": server ms, "k": kind, "sg": stage, "src": "page" | "srv", "d": {...}}; the first line is k="session".
 - Never stored: request IPs or headers, user agents, drafts (the page sends only what was sent/confirmed), keys.
-- POST /api/forget (and /api/board/forget) deletes every file of a pid. No automatic deletion.
+- POST /api/board/forget deletes every file of a pid. No automatic deletion.
 - Nothing here writes player text to the process log; log lines carry counts only.
 Review with tools/sessions.py.
 """

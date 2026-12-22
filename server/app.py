@@ -115,16 +115,6 @@ async def session_log(request: Request):
     return sessionlog.page_batch(raw)
 
 
-@app.post('/api/forget')
-async def forget(req: BoardForget):
-    n = sessionlog.forget(req.pid)
-    regs.forget(req.pid)
-    if req.sid:
-        await stage_routes.forget(req.sid)
-    board.forget(req.pid)
-    return {'ok': True, 'files': n}
-
-
 @app.post('/api/tts')
 async def tts(request: Request):
     body = await request.json()

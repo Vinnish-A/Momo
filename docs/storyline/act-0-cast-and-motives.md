@@ -167,8 +167,8 @@
 
 ## 实现备注
 
-- 运行时，人物卡由 Monet 的剧本数据下发，见 [Monet 设计](../monet-design.md)。真实剧情还没有迁进去。
-- 结局状态：小满被吓到关页记为 `PANIC_OR_COERCED_EXIT`，被温和点破后自己走记为 `WILLING_SACRIFICE`；27 立约断网记为 `WILLING_SACRIFICE`；夜航被硬吓后拉黑记为 `HOSTILE_LOCKED`。
+- 运行时，人物卡由 Monet 的剧本数据下发，见 [Monet 设计](../monet-design.md)。卡片在 `Monet/scripts/momo/script.json`。
+- 常驻各自的结局状态登记在 Monet，见[第四幕](act-4-empty-chair-and-gambits.md)的实现备注。
 - 跨局留下的那盏号，由服务端按玩家记住。
 
 ## 修订记录

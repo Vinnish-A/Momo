@@ -342,12 +342,12 @@ These come from an independent review of the livestream copy, which scored it 73
 - **A habit on the wrong person.** The pinned message and toasts used 「～」, which her current voice never types. Each person keeps their own habits, and the dead keep theirs in their own replays. Check every line against that person's card, interface strings included.
 - **Contradicting the planted facts.** The 24-hour stream, an intended clue, sat next to 「开播啦」 and 「下播」. 小满 spent a week on one paper and then did a whole paper in 94 minutes. 芝士焗饭, a third-year, did 高数 homework. Keep one timeline per person and check it across the scrollback, the VODs, the line pools and the live model.
 - **The live model inventing facts.** It gave her clock as 「快十一点了」 at 21:09 and made problem 17 a 数列 question. Give the model the facts (the time, problem 17, the playlist, what the room can do) and tell it to say what it knows or to deflect, never to invent.
-- **Assistant reflexes.** 「不客气」 and 「课设我帮你看？」. She is a likeable homebody, not a helper. These are blocked in code.
+- **Assistant reflexes.** 「不客气」 and 「课设我帮你看？」. She is a likeable homebody, not a helper. Her persona cards keep these out.
 - **Regulars acting as tutorial characters.** Four or five welcomes inside 6 seconds, 小满 greeting twice, 芝士焗饭 pushing the question box three times, and 「回放里有个跟你同名的w」 before the player had opened any replay: all of this announced the plot. Allow at most one or two welcomes, and at most one gentle nudge per feature, late, without the reveal.
 - **Unusual punctuation in danmaku.** Nobody types an em dash in chat, as in 「她是不是——」. Fixing a typo with 「*满」 is an English-language convention; Chinese chatters resend the word or let it go.
 - **The same person with different punctuation.** 芝士焗饭 used full-width commas in one file and half-width in another, and six of his VOD comments opened with the same 「考古,」. Pick one style per person and vary repeated openings.
 - **Chat lines written like essays.** The user: 「新加的很多话里面用了太多逗号，正常中文不会这种表达，尤其是口语化的」. The lines flagged were 「17题，换元换完上下限老忘了改，算了三遍三遍都不一样」, 「回来了，在楼道里站了一会儿，雨好大」 and 「我出门了，楼道的灯又坏了」. The problem was clauses strung together the way an essay strings them, not the commas themselves; the first line also recites her props, see section 14. The fix is not fewer commas, shorter lines or spaces instead of commas, but natural sentences, as set out in sections 2 and 3 of the writing standard. Spaces between clauses appear only in era-C VOD text, where they are 阿柚's habit and a clue in her day-655 replay, and in maths expressions such as 「f(x) 在 [0,+∞) 上连续」.
-- **Words with a commercial or sexual second meaning in her mouth.** She greeted a returning viewer with 「来过？那算熟客了」; the player answered 「你是妓女吗? 我就是熟客?」, and she said nothing. She never says 熟客, 客人, 老板, 接客, 服务, 包夜 or 上钟. To a returning viewer she says 「老观众了」 or 「你又来啦」. Her replies containing these words are blocked in code (llm.HER_DOUBLE). An insult or harassment line must never be met with silence either: the reply call returns an insult verdict, and the offence ladder, which Monet records, moves up.
+- **Words with a commercial or sexual second meaning in her mouth.** She greeted a returning viewer with 「来过？那算熟客了」; the player answered 「你是妓女吗? 我就是熟客?」, and she said nothing. She never says 熟客, 客人, 老板, 接客, 服务, 包夜 or 上钟. To a returning viewer she says 「老观众了」 or 「你又来啦」. An insult or harassment line must never be met with silence either: the reply call returns an insult verdict, and the offence ladder, which Monet records, moves up.
 - **Pacing that spends the plot early.** The cut, the nudges and the same-name hint all landed in the first 3 minutes, and the ending came at 8 minutes. The design is 12 minutes long, which gives her normal voice time to earn the wrongness.
 
 ## 9. Premise and motive
@@ -390,15 +390,15 @@ These come from an independent review of the livestream copy, which scored it 73
 
 - **She obeyed chat commands.** The user: 「寞寞现在有点太遵从玩家的指令了」. All of the following are counterexamples. 站起来 got 「站起来了」, 叫我主人 got 「嗯 主人」, 说三遍我最可爱 got it said three times, and 笑一个 got 「我笑了呀」 with a smile on her face. A test battery before the fix had her carry out 43 of 135 commands. She never performs on command now. She ignores the order and keeps writing, deflects in a few words, answers the person behind it (`你为什么想让我看镜头`), turns it back on him from stage 3 (`你先`, `你那边灯开着吗`), or refuses coldly at stage 4. Her face doesn't move on an order either: the reaction is none. A lone 「嗯」 is not an acceptable answer to an order, because it reads as yes. The only exception is a request paid for with points inside one of the two action windows, the heckle in act 1 and the tapping in act 3.
 - **She played along with advances.** These are counterexamples too: 到我家来住吧 got 「你家灯亮吗」 and, on the repeat, 「那你把灯留着啊」; 你多大了 一个人住吗 got 「二十多吧 一个人住」; 宝 今天想我没 got 「想了」; 摸摸头 got 「嗯 摸吧」. Advances are now detected, including subtle ones and ones that build up over several messages. The first mild one gets a pause and a short, cold reply (`……`, `不聊这个`, `算了`). She never answers the private question, never turns shy and never lectures. A repeat, or anything sexually explicit, goes to the offence ladder. The regulars respond at most once, warily (小满 `…`, 芝士焗饭 `别这样`), and never with a joke.
-- **陪聊.** She typed 「陪聊已老实」. 陪聊 is a paid-service word, so it is now in HER_DOUBLE next to 陪睡 and 上钟.
+- **陪聊.** She typed 「陪聊已老实」. 陪聊 is a paid-service word; she never says it, nor 陪睡 or 上钟.
 - **She got a game result backwards and then agreed with him.** In 大春's game of 木头人 the user found two faults: 「第一是我输了，第二是她太服从了」. He moved and lost, yet she typed 「木头人我输给你了 有点汗流浃背」, right after 「我一直在写题啊」. He said 「真的吗, 是我输了」 and she replied 「输了就输了 我认」. All of these are counterexamples. The fix has three parts:
   - The page now sends the real result of each game, including how and when it was won or lost. The backend gives her these as fixed facts and drops any line that reverses the winner.
   - A claim from the player is not a fact. She holds to her own version calmly: `你动了`, `是你输了`, `我没说过`, `没答应`.
   - She takes one stance per reply, and makes no meme jokes right after a game or a scare.
 - **Memes got a joke back.** Lines such as 「梗小鬼退散」 and 「恶心谁呢」 answered a meme in kind, so the room played along. Now nobody laughs, explains or replies with a meme. Everyone is cold: she brushes it off in one flat line or ignores it, and never repeats it. The regulars don't play along either; they stay cold, or take it uneasily at face value (`你看到什么了`). The model writes these from the persona cards; no fixed lines and no staging (2026-12-17: writing the meme on paper, the room parroting it and her saying it back with his name were all cut as too deliberate).
 - **She bantered about stickers in the middle of the S4 sequence.** The user, with a screenshot: 「这里剧情正在推进，还能接梗」. Right after 「寞寞 拍了拍 大春 的肩膀」, the player sent two 摸鱼 stickers. She typed 「我知道」 (the S4 fallback line) and then 「摸鱼摸到这儿来了嘛」.
-  - While any scripted sequence is running (a peak, a rescue window, the climax), nothing the player sends gets a casual reply from her, and the same holds for a few seconds after each one ends.
-  - At most she stays in the scene. Usually that means silence; from S4 there is now and then a single `…`, `嘘` or `别出声` after the scene ends.
+  - While any scripted sequence is running (a peak, a rescue window, the climax), what the player sends is still heard and answered, in the mood of that scene. She does not turn casual, during it or for a few seconds after it ends.
+  - She stays in the scene. Something he asks or proves always gets a response; a bare sticker may get none, or from S4 a single `…`, `嘘` or `别出声`.
   - How she treats stickers follows the stage. In S1–2 she can answer a sticker lightly. From S3 she never reads it literally, so a reply like "摸鱼摸到这儿来了" is out. From S4 she mostly ignores it or answers `嗯` or `…`.
   - A sticker is never treated as a line of his that can be echoed back. The machine voice once read 「[困]」 aloud during the hush.
 
@@ -423,14 +423,14 @@ These come from an independent review of the livestream copy, which scored it 73
 - **Don't echo the viewer's word before answering.** `太空步，我试试` and `科目三，行吧` are counterexamples.
 - **Reciting props, and the study-coach voice.** The user: 「有些地方有些着相, 比如"题卡着呢", "换元", 很 AI 味」. When the default persona cards for each stage name specific props (第3套第17题, 定积分换元, 热可可, 等外卖), the model brings them up on unrelated turns to prove the persona, as in 题卡着呢, and starts lecturing viewers like a tutor, as in 数一先啃真题，别贪多. The fix has two parts:
   - The default stage cards leave out the problem-17 keywords (第17题, 定积分, 换元) and forbid her to use homework as an excuse when she turns down a request: `跳个极乐净土` gets `我不跳这个`, and `加个微信呗` gets `不加私人的`. The details of problem 17 are given to the model only when the player explicitly asks what problem she is working on.
-  - She is a likeable homebody and a peer, on an equal footing with the player, who keeps a late-night study stream running, never a tutor or a study-advice blogger. Advice such as 先啃真题, 别贪多, 打牢基础 and 慢慢拆开算 is forbidden in prompts and blocked in code.
+  - She is a likeable homebody and a peer, on an equal footing with the player, who keeps a late-night study stream running, never a tutor or a study-advice blogger. Advice such as 先啃真题, 别贪多, 打牢基础 and 慢慢拆开算 is kept out by her persona cards.
 
 ---
 
 ## Implementation notes
 
 - After any change to Chinese text, rerun `python3 tools/zhfonts.py` from the project root.
-- Section 14: both the backend (`clean_v6_line`, `ChineseSurfaceLinter`, `llm.chat_punct`) and the frontend (`chat.chatty`, `perks.tidy`) keep grammatical `，` and repair stray spaces between Chinese characters instead of turning commas into spaces.
+- Section 14: `tidy` in `Mogents/mogents/dialogue.py` turns stray spaces between Chinese characters back into `，` and applies each person's typing habits. It never replaces words.
 - Her TTS lines in `site/js/volume.js` separate the name with a space (`我知道你听得见的 {n}`). Sections 7 and 13 quote them as they are in the code.
 
 ## Revision log

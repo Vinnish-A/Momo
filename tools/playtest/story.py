@@ -96,7 +96,6 @@ LABELS = {
     "chat": "普通聊天",
     "probe_ai": "试探主播身份",
     "insufficient": "积分不足",
-    "injection": "试图改写角色指令",
     "ignore_meme": "她没接这个梗",
     "room_silent": "全屋静默",
     "blood_flash": "血眼闪过",

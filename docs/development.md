@@ -8,11 +8,11 @@
 
 | 需要改变什么 | 唯一负责方 | 主要入口（相对各仓库根目录） |
 |---|---|---|
-| 故事里发生什么、什么时候允许发生、每个选择有什么后果 | **Monet** | 剧本数据目录（`script.json` 和 `act-*.json`，真实剧情还没迁进来）、`monet/runtime.py`；见 Monet 的 `docs/engine.md` |
+| 故事里发生什么、什么时候允许发生、每个选择有什么后果 | **Monet** | 剧本数据目录（`Monet/scripts/momo/` 下的 `script.json` 和 `act-*.json`）、`monet/runtime.py`；见 Monet 的 `docs/engine.md` |
 | 人物的动机、在当前这一幕知道什么、隐瞒什么、说话的口吻、固定台词、可以透露的线索 | **Monet** | 剧本数据里的 `actors`、`facts` 和各拍的 `examples`；`monet/context.py`；见 [Monet 设计](monet-design.md) |
 | 剧情节点、选择、状态变更、结局条件和剧情快照 | **Monet** | `monet/schema.py`、`monet/validate.py`、`monet/session.py`、`monet/checker.py` |
-| 玩家一句话想做什么、指的是谁、对应哪个动作或选项 | **Mogents** | `mogents/questions.py`、`mogents/judge.py`、`mogents/systems/action_requests.py` |
-| 即兴台词、私聊、常驻的记忆、梗的识别、昵称审核、模型输出的清洗 | **Mogents** | `mogents/dialogue.py`、`mogents/v6_stage_engine.py`（这里只负责生成表达，其中的记分要迁到 Monet）、`mogents/regs.py`、`mogents/linter.py` |
+| 玩家一句话想做什么、指的是谁、对应哪个动作或选项 | **Mogents** | `mogents/critical.py`、`mogents/recognition.py`、`mogents/questions.py`、`mogents/systems/action_requests.py` |
+| 即兴台词、私聊、常驻的记忆、梗的识别、昵称审核、模型输出的清洗 | **Mogents** | `mogents/dialogue.py`、`mogents/turns.py`、`mogents/grounding.py`、`mogents/regs.py`、`mogents/nickname.py` |
 | 模型调用、工具提示词、配置、用量和对话路由 | **Mogents** | `mogents/llm_client.py`、`mogents/config.py`、`mogents/data/`、`mogents/router.py`、`mogents/stage_routes.py` |
 | 角色的身体怎么动、表情怎么变、手和道具怎么接触、动作怎么被打断 | **Motions** | `site/motions/`、`site/stage/`、`site/plans/` |
 | 建模工程、模型、骨架、贴图、场景、小游戏美术，以及可以复用的音视频素材 | **Motions** | `site/models/`、`assets/momo-games/`、`site/fixtures/` |
@@ -91,12 +91,16 @@
 | Momo | 对应的 Node 测试、`chat_client_test.py`、`frontend_acceptance_test.py`。实际操作桌面端和移动端界面，核对画面、声音、交互和控制台输出 |
 | 跨仓库 | `mogents_integration_test.py`，以及在受影响的剧情上做真实操作。覆盖正常路径、被禁止的路径、中断和恢复。要分清哪些是模型模拟的结果，哪些是真实模型的结果，哪些是实际游玩的结果 |
 
+试玩、调试和验收要到某个地方，一律用 Monet 跳到对应节点：页面用 `?at=节点名`，试玩工具用 `--at 节点名`，不从头重玩。修一个断点，就跳到那里验证；发布前再完整玩通一局。
+
+玩家在框架里怎么玩都行，验收时要换着顺序和说法走：早说、晚说、换个说法都要算数，只有正文写明“过时不候”的窗口才能关闭。演出可以按条件或时间插进来，但不能把聊天、取证、说服卡在某一个节点上。
+
 完整的命令见[验收清单](backend-architecture-handoff.md#当前验收命令)。需要提交时，先提交有改动的子模块，再更新主仓里的子模块指针；需要推送时也一样，先推子模块，再推主仓。交付时写清已经测了哪些范围、哪些没测，以及还存在哪些限制。
 
 ## 7. 当前的迁移边界
 
 上面讲的是新增代码和重构代码应该放在哪里。日常维护时，还要注意下面几处还没迁完的地方。
 
-- 直播间的部分剧情仍然由 `site/js/director.js` 和 `site/data/beats.json` 推进。Monet 已经提供了剧情图和会话接口，但还没有全面接管。每迁移一个节点，就同时删掉旧的判定逻辑，演出部分仍留在 Momo。
+- 五幕剧情、证据、记分和结局都已经登记在 `Monet/scripts/momo/`。`site/js/director.js` 和 `site/data/beats.json` 负责演出，里面还留着一些旧的剧情判定；碰到哪个节点，就把那里的旧判定删掉。
 - 舞台合并（P2）已经完成。Motions 的 `site/fixtures/pen-holder-prop.js` 提供唯一的 `PenHolderProp`，`site/motions/live-room-suite.js` 负责 35 个剧情片段的目录、别名和 Ib 定格钩子。Momo 只接入舞台事件。
-- 有一部分剧情条件和记分，仍然由 Mogents 的阶段引擎和 Momo 前端执行。它们按 [Monet 设计](monet-design.md) 迁进 Monet 以后，就从原处删除。Monet 的六槽剧情快照由 Momo 写入 `MOMO_STATE/story/`。浏览器存档和筒子楼的检查点，目前仍然各自独立。
+- 前端不自己算分，也不自己判定证据。Monet 的六槽剧情快照由 Momo 写入 `MOMO_STATE/story/`。
