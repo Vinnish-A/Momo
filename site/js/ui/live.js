@@ -48,7 +48,7 @@
   function tick() {
     const now = Date.now();
     const sec = Math.floor(now / 1000);
-    if (sec === lastSec) return;
+    if (sec === lastSec || cs.paused) return;
     lastSec = sec;
     // 第 1031 天是新的一场：角标从晚上 21:00 起走钟点，和空镜里侧屏的 21:00 接上
     if (st.clockAt != null) { const d = new Date(st.clockAt + now - st.start); $.up.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }

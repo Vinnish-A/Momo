@@ -301,6 +301,22 @@
   }
   const BUS = (b) => (graph && graph[b]) || (graph && graph.actions);
 
+  // ------------------------------------------------------------ 暂停直播：声音停在那一处，继续时接着响
+  let held = false, parked = [];
+  const made = new Set();
+  const media = (el) => { made.add(el); el.addEventListener('ended', () => { if (el !== music.el) made.delete(el); }); return el; };
+  function hold(on) {
+    if (on === held) return;
+    held = on;
+    if (on) { parked = [...made].filter((el) => !el.paused); parked.forEach((el) => el.pause()); if (ctx) ctx.suspend(); }
+    else { if (ctx && started) ctx.resume(); parked.forEach((el) => el.play()); parked = []; }
+  }
+  WW.bus.on('player:held', () => hold(true));
+  WW.bus.on('player:resumed', () => hold(false));
+  // 直播暂停着去看回放：回放照样有声音，回来还是停着
+  WW.bus.on('vod:open', () => { if (held && ctx) ctx.resume(); });
+  WW.bus.on('vod:close', () => { if (held && ctx) ctx.suspend(); });
+
   // ------------------------------------------------------------ start / unlock
   const GESTURES = ['pointerdown', 'pointerup', 'keydown', 'touchend', 'mousedown', 'click'];
   function onGesture(ev) {
@@ -324,7 +340,7 @@
         ctx.onstatechange = () => { if (ctx.state === 'running' && !started) onStarted(); };
       }
       if (ctx.state === 'running') { if (!started) onStarted(); return Promise.resolve(true); }
-      const p = ctx.resume();
+      const p = held ? null : ctx.resume();
       return (p && p.then ? p : Promise.resolve()).then(() => {
         if (ctx.state === 'running' && !started) onStarted();
         return ctx.state === 'running';
@@ -337,7 +353,7 @@
     chip(false);
     // keep a light listener so an OS/browser suspension is undone by the next gesture
     listen(false);
-    for (const t of ['pointerdown', 'keydown', 'touchend']) root.addEventListener(t, () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => null); }, true);
+    for (const t of ['pointerdown', 'keydown', 'touchend']) root.addEventListener(t, () => { if (ctx && ctx.state !== 'running' && !held) ctx.resume().catch(() => null); }, true);
     applyState();
     emit('audio:ready', { sampleRate: ctx.sampleRate });
     Promise.all(PRELOAD_HITS.map((n) => load(n).catch(() => null))).then(() => emit('audio:preloaded', { names: PRELOAD_HITS }));
@@ -733,7 +749,7 @@
   }
   function musicEl() {
     if (music.el) return music.el;
-    const el = new Audio();
+    const el = media(new Audio());
     el.preload = 'auto';
     el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false;
     el.addEventListener('ended', onTrackEnded);
@@ -1221,7 +1237,7 @@
       href = f ? new URL(f, url((manifest && manifest.base) || 'audio/sfx/')).href : url('audio/voice/' + src + '.mp3');   // as fetchRaw / WW.voice.line
       eDb = f ? +(e.gain_db || 0) : 0;
     } else href = new URL(src, BASE).href;
-    const el = new Audio(href), vol = clamp(db((+opts.gain || 0) + eDb + (opts.close ? 1.5 : 0)) * want.vox, 0, 1);
+    const el = media(new Audio(href)), vol = clamp(db((+opts.gain || 0) + eDb + (opts.close ? 1.5 : 0)) * want.vox, 0, 1);
     el.volume = vol;
     el.onended = () => { VL.end(); endRes(true); };
     el.onerror = () => { if (!gone) VL.skipped(0); endRes(false); };
@@ -1234,7 +1250,7 @@
       const e = manifest && entry('breath_in'), fs = filesOf(e);
       const k = typeof opts.breath === 'number' ? clamp(Math.round(opts.breath) - 1, 0, fs.length - 1) : Math.floor(Math.random() * Math.min(2, fs.length));
       if (fs[k]) {
-        br = new Audio(new URL(fs[k], url((manifest && manifest.base) || 'audio/sfx/')).href);
+        br = media(new Audio(new URL(fs[k], url((manifest && manifest.base) || 'audio/sfx/')).href));
         br.volume = clamp(vol * db(-2 + (+opts.breathGain || 0)), 0, 1);
         let fired = false; const fire = () => { if (!fired) { fired = true; go(); } };
         br.ontimeupdate = () => { if (br.duration && br.currentTime >= br.duration - 0.06) fire(); };
@@ -2368,7 +2384,7 @@
   function droneOn(name, gainDb, fadeSec) {
     let D = arc.drones[name];
     if (!D) {
-      const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.preload = 'auto'; el.src = url(DRONES[name]);
+      const el = media(new Audio()); el.crossOrigin = 'anonymous'; el.loop = true; el.preload = 'auto'; el.src = url(DRONES[name]);
       const node = ctx.createMediaElementSource(el), g = gainNode(0, graph.music); node.connect(g);
       D = arc.drones[name] = { el, g, on: false };
     }

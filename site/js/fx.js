@@ -125,7 +125,7 @@
       : x && x.decode ? x.decode().then(() => true, () => false) : Promise.resolve(!!x)));
     const a = A(), waits = [Promise.all(decs).then((r) => r.every(Boolean))];
     if (a && o.sounds && a.preload) waits.push(Promise.resolve(a.preload(arr(o.sounds))).catch(() => null));
-    if (a && a.started && a.ctx && a.ctx.state === 'suspended') { try { waits.push(Promise.race([a.ctx.resume(), new Promise((r) => setTimeout(r, 300))]).catch(() => null)); } catch (e) { /* ignore */ } }
+    if (a && a.started && a.ctx && a.ctx.state === 'suspended' && !WW.ui?.live?.isPaused?.()) { try { waits.push(Promise.race([a.ctx.resume(), new Promise((r) => setTimeout(r, 300))]).catch(() => null)); } catch (e) { /* ignore */ } }
     const cap = new Promise((r) => setTimeout(() => r('timeout'), o.wait != null ? +o.wait : 12000));
     return Promise.race([Promise.all(waits).then((r) => r[0]), cap]).then((ok) => new Promise((res) => {
       const late = ok === 'timeout';

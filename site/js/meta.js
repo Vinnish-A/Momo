@@ -122,7 +122,7 @@
     const A = WW.audio;
     try {
       if (A && A.started) {
-        if (A.ctx && A.ctx.state !== 'running') A.ctx.resume().catch(() => null);
+        if (A.ctx && A.ctx.state !== 'running' && !WW.ui?.live?.isPaused?.()) A.ctx.resume().catch(() => null);
         if (Math.random() < 0.5 && A.glitch) { A.glitch('tear', 300); WW.stage?.glitch?.('tear', 300); }
         else A.sent?.({ enter: false, side: Math.random() < 0.5 ? 'left' : 'right', gain: 1 });
       } else WW.stage?.glitch?.('tear', 300);          // 进来时没开声音：只能让画面撕一下

@@ -1,22 +1,27 @@
 // Monet 选择当前拍，导演只安排这一拍的画面、台词、声音与回执。
 (function (root) {
   const WW = (root.WW = root.WW || {});
-  // 玩家切出去了，剧情就停在原地，直到回来（用户 2026-12-09，docs/ending-v2.md §0）。
-  // 本模块里的 setTimeout / clearTimeout 换成只数「页面看得见的时间」的版本（小窗算在看，只看 document.hidden）：
-  // at()、sleep()、拍子串的间隔、breathe、sinceEntered 都跟着停。vnow() 是同一只钟，节奏上的比较用它；存档和显示用的时间还是 now()
+  // 玩家切出去了，剧情就停在原地，直到回来（用户 2026-12-09）。
+  // 本模块里的 setTimeout / clearTimeout 换成只数「页面看得见、直播没暂停的时间」的版本（小窗算在看，只看 document.hidden）：
+  // at()、sleep()、拍子串的间隔、breathe 都跟着停。vnow() 是同一只钟，节奏上的比较用它；存档和显示用的时间还是 now()
   const _st = root.setTimeout.bind(root), _ct = root.clearTimeout.bind(root);
   // ?dev：给主控测试用的跳段（WW.director.dev）；?dev&pace=0.2：本模块里所有的等待按这个倍数缩短（只在 dev 下）
   const DEV = /[?&]dev\b/.test(location.search);
   const DEVK = DEV ? Math.max(0.05, Math.min(1, +((location.search.match(/[?&]pace=([\d.]+)/) || [])[1] || 1))) : 1;
-  const VT = new Map(); let vtN = 0, hidTotal = 0, hidAt = document.hidden ? Date.now() : 0;
-  const vnow = () => Date.now() - hidTotal - (document.hidden && hidAt ? Date.now() - hidAt : 0);
+  const VT = new Map(); let vtN = 0, hidTotal = 0, hidAt = document.hidden ? Date.now() : 0, held = false;
+  const vnow = () => Date.now() - hidTotal - (hidAt ? Date.now() - hidAt : 0);
   function vArm(id, o) { o.t0 = performance.now(); o.tm = _st(() => { VT.delete(id); o.fn(); }, Math.max(0, o.left)); }
-  function setTimeout(fn, ms = 0) { const id = { vt: ++vtN }; const o = { fn, left: (+ms || 0) * DEVK, t0: 0, tm: null }; VT.set(id, o); if (!document.hidden) vArm(id, o); return id; }
+  function setTimeout(fn, ms = 0) { const id = { vt: ++vtN }; const o = { fn, left: (+ms || 0) * DEVK, t0: 0, tm: null }; VT.set(id, o); if (!hidAt) vArm(id, o); return id; }
   function clearTimeout(id) { const o = VT.get(id); if (o) { if (o.tm) _ct(o.tm); VT.delete(id); } else if (id != null && typeof id !== 'object') _ct(id); }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hidAt = Date.now(); for (const o of VT.values()) if (o.tm) { _ct(o.tm); o.tm = null; o.left -= performance.now() - o.t0; } }
-    else { if (hidAt) { hidTotal += Date.now() - hidAt; hidAt = 0; } for (const [id, o] of VT) if (!o.tm) vArm(id, o); }
-  });
+  function clock() {
+    const stop = document.hidden || held;
+    if (stop === !!hidAt) return;
+    if (stop) { hidAt = Date.now(); for (const o of VT.values()) if (o.tm) { _ct(o.tm); o.tm = null; o.left -= performance.now() - o.t0; } }
+    else { hidTotal += Date.now() - hidAt; hidAt = 0; for (const [id, o] of VT) if (!o.tm) vArm(id, o); }
+  }
+  document.addEventListener('visibilitychange', clock);
+  WW.bus.on('player:held', () => { held = true; clock(); });
+  WW.bus.on('player:resumed', () => { held = false; clock(); });
   const bus = () => WW.bus, ui = () => WW.ui, chat = () => WW.chat, stage = () => WW.stage, audio = () => WW.audio;
   const now = () => Date.now();
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -3784,10 +3789,10 @@
   // ---------- 暂停：第四段起，她的头慢慢抬起来看镜头 ----------
   function onPause({ paused }) {
     stage()?.pause?.(!!paused);
-    clearTimeout(D.pauseT);
+    _ct(D.pauseT);
     if (paused && st.stage >= 4 && !st.pauseStare && !WW.climax?.running) {
       st.pauseStare = true; save();
-      D.pauseT = setTimeout(() => stage()?.gaze?.('camera', { hold: 600000, blink: false, slow: true, whilePaused: true }), 900);
+      D.pauseT = _st(() => stage()?.gaze?.('camera', { hold: 600000, blink: false, slow: true, whilePaused: true }), 900);
       D.pauseStaring = true;
     } else if (!paused && D.pauseStaring) {
       D.pauseStaring = false; stage()?.gaze?.('desk');
