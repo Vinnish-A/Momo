@@ -505,7 +505,6 @@
           && [...lastText].length >= 2 && [...lastText].length <= 30 && !WW.memes?.matchIn?.(lastText)) p.search = true;
       return p;
     };
-    const tmo = 15000;
     const body = mk();
     const activeWinTag = d?.eggWindow?.active
       ? 'egg_window'
@@ -526,7 +525,7 @@
       };
     }
     mark(es, 'api0');
-    const j = await WW.api.turn(kind, reqKey, body, tmo);
+    const j = await WW.api.turn(kind, reqKey, body);
     mark(es, 'api1');
     // 等到演出结束再显示结果。同一条消息只提交一次，避免重复推进状态。
     if (WW.director.peakOn || SCN.peakAt > t0) await peakWait(ep, es);
@@ -543,10 +542,9 @@
     if (sk) { for (const e of es) scriptHeld(e, sk); if (!es.length) scriptHeld(null, sk); return; }
     // 回复已由服务端审核，stage_outcome 只用于演出。
     const outcome = j?.stage_outcome;
-    const blocked = j?.safety || (j?.insult && j.insult_conf >= 0.8) || j?.harass === 'clear' ;
-    const decision = !blocked && outcome?.ok ? outcome.decision : '';
+    const decision = outcome?.ok ? outcome.decision : '';
     if (decision === 'shell_rejection') WW.frights.tear();
-    if (!blocked && outcome?.ok) {
+    if (outcome?.ok) {
       WW.api.applyOutcome(outcome, lastText);
       if (decision === 'betrayal_27_muted') {
         d.st.said['27:muted'] = true;
@@ -562,7 +560,6 @@
     }
     if (!j) for (const e of es) e.note = 'backend failed';
     else if (!j.ok) for (const e of es) e.note = 'backend ' + (j.why || 'not ok');
-    if (j && j.safety) { ledgerDone(es, 'safety'); bus().emit('safety'); return; }
     if (!j?.ok || !j.beat || outcome?.silent) { ledgerDone(es,'silent'); return; }
     let b = j && j.ok ? j.beat : null;
     const read = b?.read || j?.read || null;

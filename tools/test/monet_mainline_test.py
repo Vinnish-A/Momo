@@ -96,6 +96,9 @@ def walk(api):
         "橘子汽水是哪天走的？",
         "还有没有被藏起来的回放？",
     ), strict=True):
+        # Three answers empty the second act's allowance; a won game refills it.
+        if stage()["qbox_closed"]:
+            assert post("qbox/reopen", result="win", game_id="archive")["ok"]
         answer = say(q, "qbox")
         assert answer["decision"] == event and answer["reply"], answer
     choose("pause")

@@ -32,7 +32,6 @@
       }
       if (state() !== box || director.st.ended || director.st.stage !== stage) return;
       WW.story.update(outcome);
-      if (outcome.safety) { WW.bus.emit('safety'); return; }
       if (!outcome.ok) { ui.hint('没有收到回复'); return; }
       if (outcome.mutations?.qbox_solution_clean === 'TAINTED_ASKED') {
         WW.runState.taint({ qboxSolutionNotAsked: false });

@@ -33,12 +33,14 @@
   }
 
   // 被问到「第几天是哪天」时，后端用页面上同一个函数算出的日期作答
+  // 模型偶尔会慢到十几秒，等待由 lag.js 演成直播卡顿
+  const REPLY_MS = 50000;
   const DATED = [1, 412, 655, 868, 1000, 1029, 1030];
   function dayDates() {
     return Object.fromEntries(DATED.map((n) => [n, WW.clock.fmtDate(WW.clock.dayDate(n))]));
   }
 
-  async function turn(kind, key, data = {}, timeoutMs = 7500) {
+  async function turn(kind, key, data = {}, timeoutMs = REPLY_MS) {
     const sid = await session().catch(() => null);
     if (!sid) return null;
     const clock = { hour: new Date().getHours(), light: WW.lightNow() };
@@ -46,7 +48,8 @@
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
-    const result = await postMogents('turn', body, timeoutMs).catch(() => null);
+    const request = postMogents('turn', body, timeoutMs).catch(() => null);
+    const result = await (data.stage_step ? WW.lag.cover(request) : request);
     if (!result) {
       if (kind === 'chat' && data.stage_step) WW.ui.chat.notice('没收到回音，等一会儿再试吧。');
       return null;
@@ -590,9 +593,7 @@
     body.message_id = root.crypto?.randomUUID?.();
     let res;
     try {
-      // 事实核对可能需要先判定、再生成和独立复核。计时剧情仍由服务端推进。
-      const checked = body.channel === 'qbox' || body.channel?.startsWith('dm:');
-      res = await postMogents('v6-step', body, opts.timeoutMs ?? (checked ? 26000 : 14000));
+      res = await WW.lag.cover(postMogents('v6-step', body, opts.timeoutMs ?? REPLY_MS));
     } catch (error) {
       console.warn('消息未送达', error.name);
       WW.ui?.chat?.system?.('消息没发出去，请再试一次');

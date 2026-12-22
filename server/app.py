@@ -146,7 +146,8 @@ async def tts(request: Request):
         if r.status_code != 200:
             return Response(status_code=204)
         return Response(content=r.content, media_type=r.headers.get('content-type', 'audio/mpeg'))
-    except Exception:
+    except Exception as exc:
+        logging.getLogger('momo').warning('tts failed error=%s', type(exc).__name__)
         return Response(status_code=204)   # no voice: the page falls back to the pre-recorded clip, without a console error
 
 

@@ -3349,3 +3349,8 @@ body.ib-page-blackout-on #chat-list > .me:last-child {
   body.pen-replays .act { padding-inline: 7px; gap: 4px; }
   body.pen-replays #stream-title { font-size: 16px; }
 }
+
+/* 直播卡住时的转圈（lag.js） */
+.ww-lag { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; pointer-events: none; background: rgba(0,0,0,.18); }
+.ww-lag::before { content: ''; width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: rgba(255,255,255,.9); animation: ww-lag-spin .9s linear infinite; }
+@keyframes ww-lag-spin { to { transform: rotate(360deg); } }
