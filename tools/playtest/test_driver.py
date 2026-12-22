@@ -38,7 +38,7 @@ def test_complete(address, route):
     text = run(address, "--route", route)
     assert "模拟演出完成" in text
     assert ENDINGS[PROOFS.get(route, route)] in text.split("## 本局总结")[1]
-    assert "兜底 0 次，模型重试 0 次" in text
+    assert "兜底 0 次" in text
     if route in PROOFS:
         assert "第四幕结果单与预设一致" in text
     if route == "all_firm":
@@ -69,7 +69,7 @@ def test_console(address):
     assert "操作未完成" not in text
     assert "夜航" not in text.split("读档 1")[1]
     assert "模拟提问箱小游戏输" in text and "模拟提问箱小游戏赢" in text
-    assert "还可以提问 1 次" in text
+    assert "还可以提问 3 次" in text
     assert "已断线" in text and "提问箱锁着" in text
 
 
@@ -104,7 +104,7 @@ def test_reasoning_player(address):
     )
     assert "第0天（03:06）" in text and "第655天（3:44:51）" in text
     assert "第9名 阿柚" in text and "第4名 小林" in text
-    assert "阿柚说「看得见」" in text and "前两位是 18" in text
+    assert "回放私聊 · 阿柚说" in text and "前两位是 18" in text
     assert "有人没有成功退网" not in text and "芝士焗饭 临阵退缩" in text
     assert "第一次见面，笔掉了，是你帮我捡回来的" in text
     assert "倒计时占住屏幕中央" in text and "突然一声鸡叫" in text

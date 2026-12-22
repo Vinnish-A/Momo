@@ -1037,7 +1037,7 @@
 
   // 闲聊：每 18–30 秒一批，先问模型，失败就从池子里拿
   let chatterTimer = null;
-  const quietNodes=new Set(['pardon','downstairs','borrowed','tapping','taken','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
+  const quietNodes=new Set(['pardon','downstairs','borrowed','tapping','drink','interrupt','thrown','window','taken','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
   const quietRoom=()=>quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
   const lateLines=[
     [['小满','眼睛好酸'],['芝士焗饭','手机快没电了']],

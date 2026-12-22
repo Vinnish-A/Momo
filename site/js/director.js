@@ -435,7 +435,7 @@
         st.said[key]=true;
       }
       if (line.channel.startsWith('dm:')) {
-        const img=ctx.s.node==='compare' && line.text==='我这边是这样的' ? './img/thumbs/desync_27_sip.jpg' : undefined;
+        const img=ui().dm.pictures[line.text];
         ui().dm.show(line.speaker,line.text,{ms:11000,reply:true,img});
       } else if (line.speaker === '寞寞') {
         await chat().herType(line.text,{raw:true,force:true});

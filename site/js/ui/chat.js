@@ -829,6 +829,8 @@
     emit('ui:dm', { id, from, text: cleanText, action: 'show' });
     return id;
   };
+  // 随这句话一起发来的截图。现场演出和刷新、读档都从这里取，证据图不能丢
+  dmApi.pictures = { '我这边是这样的': './img/thumbs/desync_27_sip.jpg' };
   dmApi.restoreDialogue = (lines, replace) => {
     if (replace) {
       dmState.threads.clear();
@@ -840,7 +842,7 @@
       const history=lines.filter(l=>l.channel==='dm:'+name);
       if (!history.length || (!replace && th.msgs.length)) continue;
       th.msgs=history.map((l,i)=>({id:'dms'+(++dmState.seq),kind:'text',
-        from:l.actor||self.name,self:!l.actor,text:l.text,time:Date.now()-(history.length-i)*3000}));
+        from:l.actor||self.name,self:!l.actor,text:l.text,img:(l.actor && dmApi.pictures[l.text]) || null,time:Date.now()-(history.length-i)*3000}));
     }
     saveDm();
     paintDmTabs();

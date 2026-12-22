@@ -80,7 +80,7 @@
     if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
     if(['archive','negotiate'].includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.ceil(s.remaining*1000)+80);
     if(s.node==='negotiate' && !s.away && !s.active && s.choices.includes('done')){
-      finishFourth ||= control('进入第五幕',()=>queue(async()=>{
+      finishFourth ||= control('先不问了',()=>queue(async()=>{
         const next=await api.story('/choose/done',{ticket:current.ticket});
         render(next);
       }));
