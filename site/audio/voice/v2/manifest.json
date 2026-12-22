@@ -1,9 +1,7 @@
 {
  "source": "docs/voice-lines.md",
  "tts": {
-  "service": "server/tts (Fun-CosyVoice3-0.5B, voice d3_close)",
-  "endpoint": "POST /tts",
-  "style": "soft",
+  "service": "server/tts/speech.py (MiniMax speech-2.8-turbo, voice momo-her-turbo-5)",
   "format": "mp3"
  },
  "subgroups": {
@@ -41,7 +39,7 @@
    "filter_complex": "[0:a]atempo=1.4,pan=stereo|c0=0.95*c0|c1=0.3*c0[a];[1:a]atempo=1.4,adelay=280,pan=stereo|c0=0.3*c0|c1=0.95*c0[b];[2:a]atempo=1.4,adelay=560,pan=stereo|c0=0.85*c0|c1=0.45*c0[c];[a][b][c]amix=inputs=3:normalize=0:duration=longest,loudnorm=I=-18:TP=-2:LRA=9,aresample=44100",
    "what": "三句各加速 1.4 倍，依次错开 0/280/560 ms，左、右、偏左摆位后叠在一起；loudnorm -18 LUFS",
    "codec": "libmp3lame 128k stereo",
-   "duration": 2.403
+   "duration": 2.038
   }
  },
  "lines": [
@@ -57,21 +55,21 @@
    "text": "芝士焗饭，你门锁好了吗？",
    "group": "nickname",
    "subgroup": "nickname",
-   "duration": 2.508
+   "duration": 2.56
   },
   {
    "id": "NM03",
    "text": "小满也快考了吧，要早点睡呀。",
    "group": "nickname",
    "subgroup": "nickname",
-   "duration": 2.769
+   "duration": 3.082
   },
   {
    "id": "NM04",
    "text": "二十七，那段回放你还在找吗？",
    "group": "nickname",
    "subgroup": "nickname",
-   "duration": 3.265,
+   "duration": 3.37,
    "caption": "27，那段回放你还在找吗？",
    "reading": "er4 shi2 qi1 _ _ _ _ _ _ _ _ _"
   },
@@ -80,98 +78,98 @@
    "text": "对不起呀，让你看到那些脏东西了。",
    "group": "tablemate",
    "subgroup": "clear",
-   "duration": 2.9
+   "duration": 3.082
   },
   {
    "id": "TM02",
    "text": "有些人下播了也不肯走呢。",
    "group": "tablemate",
    "subgroup": "clear",
-   "duration": 2.194
+   "duration": 2.664
   },
   {
    "id": "TM03",
    "text": "现在清静了，只有我们俩。",
    "group": "tablemate",
    "subgroup": "clear",
-   "duration": 2.926
+   "duration": 2.534
   },
   {
    "id": "TM04",
    "text": "我嗓子不好，平时都不开麦的。今天就我们俩，你凑近一点听。",
    "group": "tablemate",
    "subgroup": "clear",
-   "duration": 5.721
+   "duration": 5.747
   },
   {
    "id": "TM05",
    "text": "我一直让你看我，公平一点好不好。",
    "group": "tablemate",
    "subgroup": "camera",
-   "duration": 3.187
+   "duration": 3.03
   },
   {
    "id": "TM06",
    "text": "谢谢你这么相信我呀。",
    "group": "tablemate",
    "subgroup": "camera",
-   "duration": 1.776
+   "duration": 1.802
   },
   {
    "id": "TM07",
    "text": "不过你还是打字给我吧，你说过的话我都想留着。",
    "group": "tablemate",
    "subgroup": "camera",
-   "duration": 4.78
+   "duration": 4.859
   },
   {
    "id": "TM08",
    "text": "害羞了吗？没关系。",
    "group": "tablemate",
    "subgroup": "camera",
-   "duration": 2.717
+   "duration": 1.985
   },
   {
    "id": "TM09",
    "text": "打字我也喜欢。",
    "group": "tablemate",
    "subgroup": "camera",
-   "duration": 1.332
+   "duration": 1.411
   },
   {
    "id": "TM12",
    "text": "第一次见面，你就没把笔还我呢。",
    "group": "tablemate",
    "subgroup": "ledger",
-   "duration": 2.952
+   "duration": 2.691
   },
   {
    "id": "TM13",
    "text": "笔掉下去那回，你一下就递回来了。那时候我就想，就是你了。",
    "group": "tablemate",
    "subgroup": "ledger",
-   "duration": 6.635
+   "duration": 5.564
   },
   {
    "id": "TM14",
    "text": "芝士那回是你帮的吧。你对谁都这么好，那对我也会吧。",
    "group": "tablemate",
    "subgroup": "ledger",
-   "duration": 5.329
+   "duration": 5.094
   },
   {
    "id": "TM15",
    "text": "芝士的号还亮着，你看见了吧。刚才，你就在旁边看着。",
    "group": "tablemate",
    "subgroup": "ledger",
-   "duration": 5.98
+   "duration": 5.721
   },
   {
    "id": "TM16",
    "text": "二十七那么闷的一个人，你也肯陪他说话。你心软，我知道的。",
    "group": "tablemate",
    "subgroup": "ledger",
-   "duration": 6.844,
+   "duration": 5.93,
    "caption": "27那么闷的一个人，你也肯陪他说话。你心软，我知道的。",
    "reading": "er4 shi2 qi1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _"
   },
@@ -180,122 +178,122 @@
    "text": "公屏上那两个字，你是手滑了吧。可是有人当真了。",
    "group": "tablemate",
    "subgroup": "ledger",
-   "duration": 5.434
+   "duration": 4.702
   },
   {
    "id": "TM20",
    "text": "所以我想问问你。以后每天晚上都来这儿，做我的同桌，好不好？",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 6.4
+   "duration": 6.583
   },
   {
    "id": "TM21",
    "text": "你又在说别的了。我问的不是这个。",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 3.109
+   "duration": 2.978
   },
   {
    "id": "TM22",
    "text": "你一紧张就爱开玩笑，我早就看出来了。",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 3.526
+   "duration": 3.605
   },
   {
    "id": "TM23",
    "text": "不说话的话，我就当你在想。慢慢想，我等得起。",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 6.06
+   "duration": 4.859
   },
   {
    "id": "TM24",
    "text": "你看着我说。留，还是不留？",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 3.605
+   "duration": 2.9
   },
   {
    "id": "TM25",
    "text": "一千多天我都等过来了，不差你这一会儿。",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 4.571
+   "duration": 3.318
   },
   {
    "id": "TM26",
    "text": "那就是愿意了。",
    "group": "tablemate",
    "subgroup": "ask",
-   "duration": 1.385
+   "duration": 1.28
   },
   {
    "id": "TM30",
    "text": "请我来的是你，赶我走的也是你。你家的门，我记住了。",
    "group": "tablemate",
    "subgroup": "curse",
-   "duration": 5.512
+   "duration": 5.329
   },
   {
    "id": "TM31",
    "text": "好啊，你走吧。以后每个下雨的晚上，你都会听见有人敲门。",
    "group": "tablemate",
    "subgroup": "curse",
-   "duration": 6.034
+   "duration": 5.851
   },
   {
    "id": "TM32",
    "text": "你不留，那我去你那儿。你睡哪一边，我就躺另一边。",
    "group": "tablemate",
    "subgroup": "curse",
-   "duration": 5.277
+   "duration": 4.598
   },
   {
    "id": "TM33",
    "text": "你去死吧。死了，就能一直陪我了。",
    "group": "tablemate",
    "subgroup": "curse",
-   "duration": 3.997
+   "duration": 3.579
   },
   {
    "id": "TM34",
    "text": "我来找你了。",
    "group": "tablemate",
    "subgroup": "arrive",
-   "duration": 1.175
+   "duration": 1.097
   },
   {
    "id": "TM40",
    "text": "嗯，你说，我听着呢。",
    "group": "tablemate",
    "subgroup": "filler",
-   "duration": 2.038
+   "duration": 2.56
   },
   {
    "id": "TM41",
    "text": "等一下，我嗓子有点干。",
    "group": "tablemate",
    "subgroup": "filler",
-   "duration": 2.743
+   "duration": 2.455
   },
   {
    "id": "TM42",
    "text": "你慢慢打，我不急。",
    "group": "tablemate",
    "subgroup": "filler",
-   "duration": 2.011
+   "duration": 2.038
   },
   {
    "id": "CH01",
    "text": "你跑什么呀，这楼就这么几层。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.03,
+   "duration": 3.056,
    "wet": {
     "file": "CH01_wet.mp3",
-    "duration": 3.997
+    "duration": 4.049
    }
   },
   {
@@ -303,10 +301,10 @@
    "text": "别回头。回头了，就看见我了。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.474,
+   "duration": 3.683,
    "wet": {
     "file": "CH02_wet.mp3",
-    "duration": 4.441
+    "duration": 4.676
    }
   },
   {
@@ -314,10 +312,10 @@
    "text": "你喘得好大声，我闭着眼睛都找得到你。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.892,
+   "duration": 3.526,
    "wet": {
     "file": "CH03_wet.mp3",
-    "duration": 4.885
+    "duration": 4.519
    }
   },
   {
@@ -325,10 +323,10 @@
    "text": "手电晃得我眼睛疼，你关掉嘛。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.187,
+   "duration": 2.769,
    "wet": {
     "file": "CH04_wet.mp3",
-    "duration": 4.18
+    "duration": 3.762
    }
   },
   {
@@ -336,10 +334,10 @@
    "text": "灯一灭，我就离你近一步。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 2.482,
+   "duration": 2.429,
    "wet": {
     "file": "CH05_wet.mp3",
-    "duration": 3.474
+    "duration": 3.422
    }
   },
   {
@@ -347,10 +345,10 @@
    "text": "你喊呀，喊大声一点。这楼里的人都醒着，就是没人给你开门。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 6.191,
+   "duration": 6.008,
    "wet": {
     "file": "CH06_wet.mp3",
-    "duration": 7.158
+    "duration": 6.975
    }
   },
   {
@@ -358,10 +356,10 @@
    "text": "你家里有人在等你吧？他们等不到你的。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.422,
+   "duration": 3.526,
    "wet": {
     "file": "CH07_wet.mp3",
-    "duration": 4.415
+    "duration": 4.519
    }
   },
   {
@@ -369,10 +367,10 @@
    "text": "你死了以后，号我替你挂着，跟他们一样，一直亮着。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 5.329,
+   "duration": 4.624,
    "wet": {
     "file": "CH08_wet.mp3",
-    "duration": 6.296
+    "duration": 5.616
    }
   },
   {
@@ -380,10 +378,10 @@
    "text": "你去死吧。死了就不用跑了，坐下来陪我写题。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 4.467,
+   "duration": 4.728,
    "wet": {
     "file": "CH09_wet.mp3",
-    "duration": 5.433
+    "duration": 5.695
    }
   },
   {
@@ -391,10 +389,10 @@
    "text": "跑掉了也没用。以后你每次锁门，都要再回头看一眼。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 5.277,
+   "duration": 4.467,
    "wet": {
     "file": "CH10_wet.mp3",
-    "duration": 6.243
+    "duration": 5.46
    }
   },
   {
@@ -402,10 +400,10 @@
    "text": "你一个人在家的时候，别照镜子太久。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.291,
+   "duration": 3.056,
    "wet": {
     "file": "CH11_wet.mp3",
-    "duration": 4.284
+    "duration": 4.023
    }
   },
   {
@@ -413,10 +411,10 @@
    "text": "你答应过要陪我的，你答应过的。",
    "group": "chase",
    "subgroup": "corridor",
-   "duration": 3.213,
+   "duration": 2.664,
    "wet": {
     "file": "CH12_wet.mp3",
-    "duration": 4.206
+    "duration": 3.631
    }
   },
   {
@@ -424,10 +422,10 @@
    "text": "别进去，求你了，别进去。",
    "group": "chase",
    "subgroup": "door",
-   "duration": 3.344,
+   "duration": 2.847,
    "wet": {
     "file": "CH20_wet.mp3",
-    "duration": 4.336
+    "duration": 3.814
    }
   },
   {
@@ -435,10 +433,10 @@
    "text": "回来，你回来陪我。",
    "group": "chase",
    "subgroup": "door",
-   "duration": 2.09,
+   "duration": 1.959,
    "wet": {
     "file": "CH21_wet.mp3",
-    "duration": 3.082
+    "duration": 2.926
    }
   },
   {
@@ -446,10 +444,10 @@
    "text": "你进去了，我也进得去。",
    "group": "chase",
    "subgroup": "door",
-   "duration": 2.508,
+   "duration": 1.933,
    "wet": {
     "file": "CH22_wet.mp3",
-    "duration": 3.5
+    "duration": 2.926
    }
   },
   {
@@ -457,42 +455,49 @@
    "text": "你都问了这么多了，陪我玩个游戏吧。",
    "group": "minigame",
    "subgroup": "minigame",
-   "duration": 3.06
+   "duration": 3.056
   },
   {
    "id": "GM02",
    "text": "又是你呀，坐过来吧。",
    "group": "minigame",
    "subgroup": "minigame",
-   "duration": 2.28
+   "duration": 2.038
   },
   {
    "id": "GM03",
    "text": "你想知道的，赢了我就告诉你。",
    "group": "minigame",
    "subgroup": "minigame",
-   "duration": 2.97
+   "duration": 2.534
   },
   {
    "id": "GM04",
    "text": "他们以前也陪我玩过，橘子汽水，阿柚，小林，都玩得很好。",
    "group": "minigame",
    "subgroup": "minigame",
-   "duration": 6.26
+   "duration": 5.982
   },
   {
    "id": "GM05",
    "text": "你赢了呀，问吧。",
    "group": "minigame",
    "subgroup": "minigame",
-   "duration": 1.8
+   "duration": 1.881
   },
   {
    "id": "GM06",
    "text": "那今天就问到这儿。",
    "group": "minigame",
    "subgroup": "minigame",
-   "duration": 1.58
+   "duration": 1.62
+  },
+  {
+   "id": "GM07",
+   "text": "还是要问我呀。",
+   "group": "minigame",
+   "subgroup": "minigame",
+   "duration": 1.411
   }
  ]
 }

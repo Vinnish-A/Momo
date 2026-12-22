@@ -78,7 +78,7 @@ const LMODES = {
 const EXCLUDE_GROUPS = {
   drink: ['sip', 'blow_cocoa', 'hold_mug', 'check_cup', 'sip_read', 'sip_never'],
   window: ['look_window', 'look_window_long', 'window_linger'],
-  cosy: ['sip', 'blow_cocoa', 'hold_mug', 'check_cup', 'stretch', 'yawn_cover', 'rub_eyes', 'sleepy_sway', 'hair_tuck', 'hair_fiddle', 'rub_hands', 'chin_rest', 'small_laugh', 'cover_mouth_laugh', 'wave_small', 'finger_heart', 'fist_pump_small', 'thumbs_up', 'clap_silent', 'hands_together', 'pout', 'doodle_small', 'look_window_long', 'sit_back', 'neck_stretch', 'shoulder_roll', 'settle_in',
+  cosy: ['sip', 'blow_cocoa', 'hold_mug', 'check_cup', 'stretch', 'yawn_cover', 'rub_eyes', 'sleepy_sway', 'hair_tuck', 'rub_hands', 'chin_rest', 'small_laugh', 'cover_mouth_laugh', 'wave_small', 'finger_heart', 'fist_pump_small', 'thumbs_up', 'clap_silent', 'hands_together', 'pout', 'doodle_small', 'look_window_long', 'sit_back', 'neck_stretch', 'shoulder_roll', 'settle_in',
     'sip_read', 'rub_temple', 'rub_neck', 'neck_roll_full', 'stretch_forward', 'stretch_side', 'sigh_drop', 'yawn_stifle', 'lean_back_ceiling', 'bangs_push', 'pen_twirl'],
 };
 
