@@ -83,7 +83,7 @@
     '夜航': 'yehang', '芝士焗饭': 'zhishi', '小满': 'xiaoman', '27': 'default', '在吗': 'zaima',
     '橘子汽水': 'cocoa', '一颗柠檬': 'default', '北北': 'star', '阿柚': 'umbrella', 'Kiki': 'cat',
     '豆浆油条': 'default', '小林': 'lamp', '七月': 'cat', '陈同学': 'default', '一只鹅': 'umbrella', '南风': 'star',
-    '未登录用户': 'default', '原主播': 'emptydoor', '寞寞': 'her',
+    '未登录用户': 'default', '原主播寞寞': 'emptydoor', '寞寞': 'her',
   };
   const AV_KEYS = new Set(['default', 'zaima', 'yehang', 'zhishi', 'xiaoman', 'cat', 'umbrella', 'lamp', 'cocoa', 'star', 'chair', 'her', 'emptydoor']);
   const AV_FILE = { yehang: 'av-yehang.jpg', zhishi: 'av-zhishi.jpg', xiaoman: 'av-xiaoman.jpg', emptydoor: 'av-emptydoor.jpg' };

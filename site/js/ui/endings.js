@@ -29,7 +29,7 @@
   };
 
   const DECEASED_TIMELINE = [
-    { dayLabel: '第0天', dayNum: 0, name: '原主播', note: '筒子楼试播源头 · 黄杆圆珠笔原主' },
+    { dayLabel: '第0天', dayNum: 0, name: '原主播寞寞', note: '筒子楼试播源头 · 黄杆圆珠笔原主' },
     { dayLabel: '第412天', dayNum: 412, name: '橘子汽水', note: '第412夜留存 · 回放私聊残影' },
     { dayLabel: '第655天', dayNum: 655, name: '阿柚', note: '第655夜留存 · 雨夜伞下失联记录' },
     { dayLabel: '第868天', dayNum: 868, name: '小林', note: '第868夜留存 · 台灯熄灭前的撤回消息' },
@@ -60,7 +60,7 @@
   function getRunTruth() {
     const rs = (WW.runState && typeof WW.runState.get === 'function' ? WW.runState.get() : null) || {};
     const rawRanks = (ui.intimacy && typeof ui.intimacy.ranks === 'function' ? ui.intimacy.ranks() : null)
-      || rs.intimacyRanks || rs.intimacy_ranks || { 原主播: 1, 橘子汽水: 3, 阿柚: 6, 小林: 8 };
+      || rs.intimacyRanks || rs.intimacy_ranks || { 原主播寞寞: 1, 橘子汽水: 3, 阿柚: 6, 小林: 8 };
     const ranks = {};
     if (Array.isArray(rawRanks)) {
       for (const item of rawRanks) {
@@ -69,7 +69,7 @@
     } else if (rawRanks && typeof rawRanks === 'object') {
       Object.assign(ranks, rawRanks);
     }
-    const r1 = ranks['原主播'] || 1;
+    const r1 = ranks['原主播寞寞'] || 1;
     const r2 = ranks['橘子汽水'] || 3;
     const r3 = ranks['阿柚'] || 6;
     const r4 = ranks['小林'] || 8;

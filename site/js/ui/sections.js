@@ -808,7 +808,7 @@
   };
 
   // ================================================================ 会员卡片
-  const REG_DAYS = { '在吗': 1031, '27': 1029, '夜航': 1031, '芝士焗饭': 1031, '小满': 1027, '原主播': 1031 };
+  const REG_DAYS = { '在吗': 1031, '27': 1029, '夜航': 1031, '芝士焗饭': 1031, '小满': 1027, '原主播寞寞': 1031 };
   const leftAt = new Map();
   const markLeft = (name) => { if (name && (REG_DAYS[name] != null || (members.get(name) || {}).watchDays != null) && !leftAt.has(name)) leftAt.set(name, Date.now()); };
   _.on('ui:viewerState', (e) => { if (e && e.state === 'grey') markLeft(e.name); });

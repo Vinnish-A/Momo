@@ -19,7 +19,7 @@
   // ---------------------------------------------------------------- 名字颜色
   const NAME_COLORS = {
     '夜航': '#3f8682', '芝士焗饭': '#c9792b', '小满': '#5c914b', '27': '#7d7478',
-    '在吗': '#8d8488', '原主播': '#7a7074', '橘子汽水': '#c87338', '阿柚': '#b38b2d', '小林': '#5c7fa8',
+    '在吗': '#8d8488', '原主播寞寞': '#7a7074', '橘子汽水': '#c87338', '阿柚': '#b38b2d', '小林': '#5c7fa8',
   };
   const PALETTE = ['#84689e', '#a86476', '#4f809e', '#9c754c', '#648f74', '#ac6b59', '#87755b', '#5d7896'];
   _.nameColor = function (name, c) {
@@ -965,7 +965,7 @@
     }
     return [
       { rank: 1, name: '在吗', day: 1, deceased: false, level: 30, hours: 24744, score: 99420 },
-      { rank: 2, name: '原主播', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 88310 },
+      { rank: 2, name: '原主播寞寞', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 88310 },
       { rank: 3, name: '夜航', day: 1, deceased: false, level: 26, hours: 7410, score: 79640 },
       { rank: 4, name: '橘子汽水', day: 412, deceased: true, level: 16, hours: 14856, score: 71280 },
       { rank: 5, name: '27', day: 2, deceased: false, level: 24, hours: 6820, score: 64550 },
@@ -979,10 +979,10 @@
   function paintIntimacy() {
     const ranks = getIntimacyRanks();
     intList.innerHTML = '';
-    const FALLBACK_HOURS = { '原主播': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
+    const FALLBACK_HOURS = { '原主播寞寞': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
     for (const rawR of ranks) {
       const r = Object.assign({
-        legacyHost: Boolean(rawR.legacyHost || rawR.isOldHost || rawR.name === '原主播'),
+        legacyHost: Boolean(rawR.legacyHost || rawR.isOldHost || rawR.name === '原主播寞寞'),
         avatar: rawR.avatar || rawR.av || null,
         level: rawR.level != null ? rawR.level : (rawR.lv || 0),
         hours: rawR.hours != null ? rawR.hours : (FALLBACK_HOURS[rawR.name] || (rawR.days ? rawR.days * 8 : 3600)),
@@ -1060,7 +1060,7 @@
         if (rs.pin1F) return rs.pin1F;
       }
       const ranks = getIntimacyRanks();
-      return ['原主播', '橘子汽水', '阿柚', '小林'].map((nm) => {
+      return ['原主播寞寞', '橘子汽水', '阿柚', '小林'].map((nm) => {
         const hit = ranks.find((r) => r.name === nm);
         return hit ? String(hit.rank) : '1';
       }).join('');
@@ -1070,7 +1070,7 @@
     setAllDeceasedGrey(on = true) {
       intState.deceasedGrey = !!on;
       paintIntimacy();
-      for (const nm of ['原主播', '橘子汽水', '阿柚', '小林']) {
+      for (const nm of ['原主播寞寞', '橘子汽水', '阿柚', '小林']) {
         viewers.grey(nm, !!on);
         if (ui.members && ui.members.setState) ui.members.setState(nm, on ? 'offline' : 'grey');
       }

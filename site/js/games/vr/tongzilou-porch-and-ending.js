@@ -1117,7 +1117,7 @@ export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
     ending: 'C',
     ending_title: '意义的荒原',
     stream_status: '直播已结束',
-    dead_accounts_offline: ['原主播', '橘子汽水', '阿柚', '小林'],
+    dead_accounts_offline: ['原主播寞寞', '橘子汽水', '阿柚', '小林'],
     completed_at: '2026-12-13'
   });
   try {
@@ -2552,7 +2552,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     monCtx.fillRect(cx, cy, cw, ch);
 
     // Online viewer green dots (4 permanent dead accounts)
-    const deadAccounts = ['原主播', '橘子汽水', '阿柚', '小林'];
+    const deadAccounts = ['原主播寞寞', '橘子汽水', '阿柚', '小林'];
     monCtx.font = '11px "Noto Sans CJK SC", sans-serif';
     deadAccounts.forEach((acc, i) => {
       const ay = cy + 18 + i * 18;

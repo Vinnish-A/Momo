@@ -101,6 +101,21 @@ def main() -> None:
         }""")
         assert page.evaluate("WW.chat.recent.filter(m => m.her).map(m => m.text)") == ['审核后的回复']
         assert page.evaluate("WW.api.history().map(e => e.effectorId)") == ['lamp_cold_out']
+        # 第 0 天的号叫「原主播寞寞」：叫主播不会叫到它，提到它也不算在叫她
+        old = '原主播寞寞'
+        said = {
+            '寞寞你在写什么': '寞寞', '主播看我': '寞寞', '@寞寞 你在写什么': '寞寞', '@主播 在吗': '寞寞',
+            '原主播是寞寞你害的吗': '寞寞', '@原主播寞寞 你还在吗': old, '@原主播寞寞你还在吗': old,
+            '@原主播 你还在吗': old, '@之前那个主播 你还在吗': old, '@第一个寞寞 你还在吗': old,
+            '原主播寞寞的号怎么还亮着': '', '原主播去哪了': '',
+        }
+        got = page.evaluate("ts => { WW.chat.atMe = null; return ts.map(t => WW.chat.addressee(t)); }", list(said))
+        assert dict(zip(said, got)) == said, dict(zip(said, got))
+        page.evaluate("WW.ui.chat.push({user:'原主播寞寞', text:'在吗', kind:'viewer', time:new Date()})")
+        page.wait_for_selector('.m-name[data-user="原主播寞寞"]', state='attached')
+        assert page.evaluate("""() => { const r = document.querySelector('.m-name[data-user="原主播寞寞"]').closest('.msg');
+            return r.classList.contains('is-her') || !!r.querySelector('.tag-host'); }""") is False
+        assert page.evaluate("WW.ui.chat.atNames().filter(n => n.includes('寞寞'))[0]") == '寞寞'
         assert page.evaluate("WW.ui.dm.forwardLatestQbox('27')")
         page.wait_for_function("""WW.ui.dm.threads().find(t => t.name === '27')
             .messages.some(m => m.text === '私聊回复')""", timeout=5000)

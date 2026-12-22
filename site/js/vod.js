@@ -75,7 +75,7 @@
   }
 
   const DECEASED_CHRONO = [
-    { name: '原主播', day: 0, vodId: 'd0001', deceased: true, isOldHost: true, legacyHost: true, avatar: 'emptydoor', level: 0, hours: 24744, note: '初代房主 · 第 0 天' },
+    { name: '原主播寞寞', day: 0, vodId: 'd0001', deceased: true, isOldHost: true, legacyHost: true, avatar: 'emptydoor', level: 0, hours: 24744, note: '初代房主 · 第 0 天' },
     { name: '橘子汽水', day: 412, vodId: 'd0412', deceased: true, avatar: 'cocoa', level: 16, hours: 14856, note: '第 412 天后静默挂机' },
     { name: '阿柚', day: 655, vodId: 'd0655', deceased: true, avatar: 'umbrella', level: 19, hours: 9024, note: '第 655 天后静默挂机' },
     { name: '小林', day: 868, vodId: 'd0868', deceased: true, avatar: 'lamp', level: 22, hours: 3912, note: '第 868 天后失联' },
@@ -92,7 +92,7 @@
   function buildIntimacyBoardFromRanks(doorPinRanks, seed) {
     const prng = mulberry32((seed >>> 0) ^ 0x51F2A9);
     const byRank = new Array(10).fill(null);
-    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '原主播', av: 'default', lv: 28, deceased: true, isOldHost: true, incidentDay: 0 };
+    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '原主播寞寞', av: 'default', lv: 28, deceased: true, isOldHost: true, incidentDay: 0 };
     byRank[doorPinRanks.juzi412] = { rank: doorPinRanks.juzi412, name: '橘子汽水', av: 'default', lv: 24, deceased: true, incidentDay: 412 };
     byRank[doorPinRanks.ayou655] = { rank: doorPinRanks.ayou655, name: '阿柚', av: 'default', lv: 23, deceased: true, incidentDay: 655 };
     byRank[doorPinRanks.xiaolin868] = { rank: doorPinRanks.xiaolin868, name: '小林', av: 'default', lv: 21, deceased: true, incidentDay: 868 };
@@ -103,11 +103,11 @@
       const tmp = livePool[i]; livePool[i] = livePool[j]; livePool[j] = tmp;
     }
     const HOURS_BY_NAME = {
-      '原主播': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024,
+      '原主播寞寞': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024,
       '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912,
     };
     const AV_BY_NAME = {
-      '原主播': 'emptydoor', '在吗': 'zaima', '橘子汽水': 'cocoa', '阿柚': 'umbrella',
+      '原主播寞寞': 'emptydoor', '在吗': 'zaima', '橘子汽水': 'cocoa', '阿柚': 'umbrella',
       '小林': 'lamp', '夜航': 'yehang', '27': 'default', '芝士焗饭': 'zhishi', '小满': 'xiaoman',
     };
     let li = 0;
@@ -116,7 +116,7 @@
       const entry = byRank[rk] || Object.assign({ rank: rk }, livePool[li++]);
       entry.rank = rk;
       entry.days = RANK_DAYS_TABLE[rk - 1];
-      entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '原主播');
+      entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '原主播寞寞');
       entry.level = entry.legacyHost ? 0 : (entry.level != null ? entry.level : (entry.lv || 18));
       entry.avatar = AV_BY_NAME[entry.name] || entry.avatar || entry.av || 'default';
       entry.hours = HOURS_BY_NAME[entry.name] || (entry.days * 8);
@@ -138,7 +138,7 @@
     const code = '0' + F + rrStr;
     const vodDurSec = F * 60 + RR;
 
-    // Pick 4 distinct ranks in 1..9 for Day 0 (原主播), Day 412 (橘子汽水), Day 655 (阿柚), Day 868 (小林)
+    // Pick 4 distinct ranks in 1..9 for Day 0 (原主播寞寞), Day 412 (橘子汽水), Day 655 (阿柚), Day 868 (小林)
     const pool1to9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
     for (let i = pool1to9.length - 1; i > 0; i--) {
       const j = Math.floor(prng() * (i + 1));
@@ -302,7 +302,7 @@
   setTimeout(() => syncRunStateToBackend(_bootRunState), 600);
 
   const REG_INFO = () => WW.director?.REG_INFO || {};
-  const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588', 原主播: '#7d7578' };
+  const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588', 原主播寞寞: '#7d7578' };
   const DECEASED_BY_VOD = { d0412: '橘子汽水', d0655: '阿柚', d0868: '小林' };
   const isHerUser = (u) => u === '寞寞';
 

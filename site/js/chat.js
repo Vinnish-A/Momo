@@ -121,18 +121,22 @@
   }
   // 这句话是对谁说的：明着 @ 了谁就是谁（@ 的必须是聊天里出现过的人）；
   // 没 @、也没叫她，而 60 秒内有观众 @ 过你（之后她没再 @ 你）→ 在回那个观众
+  // 第 0 天那个号叫「原主播寞寞」，名字里带着她的名字：说的是那个号，就不算在叫她
+  const OLD_HOST_AT = /^(原主播|第一个(寞寞|主播)|(之前|以前)(那个|的)?(寞寞|主播))/;
+  const namesHer = (t) => /寞寞|主播/.test(String(t || '').replace(/原主播(寞寞)?/g, ''));
   function addressee(text) {
     const t = String(text || '');
     const m = t.match(/[@＠]\s*([^\s@＠：:，,。！？!?]{1,16})/);
     if (m) {
       const nm = m[1];
       if (/^(寞寞|主播)/.test(nm)) return '寞寞';
+      if (OLD_HOST_AT.test(nm)) return '原主播寞寞';
       const known = [...new Set(C.recent.filter((r) => !r.self).map((r) => r.user))].concat(C.regulars || [], ghostNames(), GONE);
       const hit = known.filter((u) => u && nm.startsWith(u)).sort((a, b) => b.length - a.length)[0];
       if (hit) return hit;
       return nm;                // @了一个不在弹幕记录里的人（导演直接推上去的路人、会员名单里的人）：也是别人，不是她
     }
-    if (/寞寞|主播/.test(t)) return '寞寞';
+    if (namesHer(t)) return '寞寞';
     // 常驻刚问过你（45 秒内）、你回得很短、不是在问直播间的事：多半是在回他（「宿舍」回小满的「宿舍还是家里」，「对 你呢」回「你也考研？」）。
     // 你自己在问问题（「17题是啥题呀」）就不是在回他：那是问她的。他已经不说话了也不算
     const a = C.atMe;
@@ -479,7 +483,7 @@
     }
     // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接。话照样交给后端：剧情和常驻都要知道玩家说了什么
     const scr = PLAYER_KEYS.has(key) && !atOther ? (recs.map((r) => r.scr).find(Boolean) || scriptOn()) : '';
-    const aboutHer = atOther && recs.some((r) => /寞寞|主播|她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
+    const aboutHer = atOther && recs.some((r) => namesHer(r.text) || /她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
     const player = PLAYER_KEYS.has(key);
     const direct = key === 'first' || key === 'must' || key === 'goodbye' || (!toViewer && recs.some((r) => r.toHer || /寞寞|主播|@/.test(r.text) || ASK_RX.test(r.text)));
     const reqKey = key === 'chat' ? (atOther ? 'chat' : direct ? 'must' : 'reply') : key;
@@ -623,7 +627,7 @@
   // 他@了谁，谁先回：常驻观众用后端写的那句（没有就用写好的），夜航只会「嗯」，27 归导演管，路人四成回一个字。
   // 返回有没有人真的回了（排队的弹幕 show 会先返回 null，这里用 now 直接出，不被节奏吃掉）
   // 不会回话的人：回来的那个路人（导演的 st.said.precName）、「在吗」这个老号；小林、橘子汽水只是名字还挂着
-  const GONE = ['小林', '橘子汽水', '阿柚', '原主播'];
+  const GONE = ['小林', '橘子汽水', '阿柚', '原主播寞寞'];
   function ghostNames() { const s = WW.director?.st?.said || {}; return ['在吗'].concat(s.precName ? [s.precName] : []); }
   function isGhost(to) { return !!to && (ghostNames().includes(to) || GONE.includes(to)); }
   function ghostEcho(to) {

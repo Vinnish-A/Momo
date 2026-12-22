@@ -353,7 +353,7 @@ def main() -> None:
         assert_true("undefined" not in board_res["bText"], f"Intimacy Board must never render undefined: {board_res['bText']}")
         assert_true(board_res["count"] == 9, f"Intimacy board must have 9 ranks (1..9), got {board_res['count']}")
         assert_true(
-            set(board_res["deceased"]) == {"原主播", "橘子汽水", "阿柚", "小林"},
+            set(board_res["deceased"]) == {"原主播寞寞", "橘子汽水", "阿柚", "小林"},
             f"Intimacy board must include all 4 deceased accounts, got {board_res['deceased']}",
         )
         assert_true(
