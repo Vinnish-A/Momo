@@ -1,5 +1,5 @@
-// 筒子楼的追逐调度：追、跟丢、搜、守、截，和跟丢以后的几下惊吓。
-// 速度、碰撞和抓人仍在 tongzilou.html 里；这里决定她知不知道玩家在哪、往哪去、什么时候吓人。
+// 筒子楼的追逐调度：追（chase）、不露面（away）、摸近（stalk），和不露面时的几下惊吓。
+// 她始终知道玩家在哪。速度、碰撞和抓人仍在 tongzilou.html 里；这里决定她往哪去、什么时候现身、什么时候吓人。
 import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from '/motions/motions/tower-scares.js';
 
 const LANDING = 19.3;
@@ -28,8 +28,8 @@ export function towerHunt(THREE, deps) {
   const { WW, state, scene, voiceLights, roomsList, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
     monsterRig, audio, pan, pose, playerForward } = deps;
   const m = state.monster;
-  const h = { quest: 'guard', goal: null, unseen: 0, lostFor: 0, quiet: 0, stalkAt: 45, linger: 0,
-    flankCooldown: 0, scareGap: 32, seenAt: null, travel: 0, water: -1 };
+  const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
+    flankCooldown: 0, scareGap: 32, travel: 0, water: -1 };
   const events = [];
   const log = name => { events.push(name); WW.bus?.emit?.('tower:' + name, {}); };
 
@@ -54,7 +54,7 @@ export function towerHunt(THREE, deps) {
     h.water = g;
   }
 
-  // ---------------------------------------------------------------- 她看不看得见
+  // ---------------------------------------------------------------- 两人之间有没有遮挡
   const flat = () => Math.hypot(m.x - state.px, m.z - state.pz);
   function sees() {
     const dy = Math.abs(m.y - state.py), d = flat();
@@ -69,69 +69,113 @@ export function towerHunt(THREE, deps) {
     if (ps || ms) return d < 12;
     return d < (state.floor === 2 ? 16 : 26);   // 二楼的衬衫挡掉一些视线
   }
-  function spots() {
-    if (!sees()) return false;
-    const d = flat();
-    if (d < 4.5) return true;
-    const facing = (Math.sin(m.yaw) * (state.px - m.x) + Math.cos(m.yaw) * (state.pz - m.z)) / d;
-    return d < 17.5 && facing > -.1;
+  // 离真门多近：0 远，1 到门口。越近，她歇得越短、贴得越近、越没耐心。
+  function nearness() {
+    const tr = state.trueTargetRoom;
+    const d = Math.abs(state.floor - tr.floor) * 16 + Math.abs(state.px - tr.x) * (state.floor === tr.floor ? 1 : .3);
+    return Math.max(0, Math.min(1, 1 - (d - 4) / 48));
   }
-
-  function mark() {   // 她进不了空房间，只会找到门口
-    const wash = state.zone === 'washroom', z = Math.abs(state.pz) > 1.6 && !wash ? Math.sign(state.pz) * 1.1 : state.pz;
-    const deep = state.floor === 1 && state.zone !== 'corridor' && state.zone !== 'stair' && !wash;
-    const stairs = Math.abs(state.px) > 18.6;   // 人在楼梯上就记到楼梯口，她站不到台阶中间去
-    h.goal = stairs ? { x: Math.sign(state.px) * 19, z: 0, floor: state.floor }
-      : { x: deep ? 0 : state.px, z: deep ? .8 : z, floor: state.floor };
+  const byDoor = (far, near) => far + (near - far) * nearness();
+  // 玩家正看着她：太远、太黑的不算
+  function watched() {
+    const d = flat(); if (d > 15 || !sees()) return false;
+    const v = playerForward();
+    return (v.x * (m.x - state.px) + v.z * (m.z - state.pz)) / Math.max(.1, d * Math.hypot(v.x, v.z)) > .62;
   }
-  function lose() {
-    m.mode = 'lost'; m.speed = 0; m.losDuration = 0; h.lostFor = between(3.4, 5); h.quiet = 0;
-    h.stalkAt = between(34, 50); h.scareGap = Math.min(h.scareGap, 4);
-    audio.stopGhostSteps();
-    audio.setLoopGain('rain_stairwell_loop', .05, 0, .25);
-    log('lost');
+  function mark() {   // 楼梯上的人记到楼梯口，她站不到台阶中间去
+    const stairs = Math.abs(state.px) > 18.6;
+    h.goal = stairs ? { x: Math.sign(state.px) * 19, z: 0, floor: state.floor } : { x: state.px, z: state.pz, floor: state.floor };
   }
   function resumeRain() { audio.setLoopGain('rain_stairwell_loop', state.zone === 'easter_0314' ? .12 : .26, 0, 1.2); }
-  function seek(quest) {
-    m.mode = 'search'; h.quest = quest; h.linger = 0;
-    resumeRain();
-    log(quest);
+  // 玩家甩开了她：脚步和碎念突然全停，她先站着不动，再往真门那层回
+  function hide() {
+    m.mode = 'away'; m.speed = 0; m.losDuration = 0;
+    h.rest = byDoor(15, 3.5); h.still = 4; h.stare = 0; h.waited = 0; h.breathed = false;
+    h.scareGap = Math.min(h.scareGap, 3);
+    audio.stopGhostSteps();
+    audio.setLoopGain('rain_stairwell_loop', .05, 0, .25);
+    log('away');
   }
+  function stalk() { m.mode = 'stalk'; h.waited = 0; h.breathed = false; resumeRain(); log('stalk'); }
 
-  // 在追：看不见超过三秒多就跟丢。跑得近，她听得见，丢得慢。
+  // 在追：被挡住两秒多，算甩开。hear() 会让她多追一会儿
   function chasing(dt, dist) {
-    h.quiet = 0;
-    if (sees()) { h.unseen = 0; mark(); return; }
-    if (h.unseen < 1.6) mark();
-    h.unseen += dt * (state.measuredSpeed > 2.3 && dist < 8 ? .6 : 1);
-    if (h.unseen > 3.4 && dist > 4) lose();
+    if (sees()) { h.unseen = 0; return; }
+    h.unseen += dt;
+    if (h.unseen > 2.2 && dist > 4) hide();
   }
-  // 巨响和推错门：她知道声音在哪，多追一会儿
-  function hear(patience = 4) { h.unseen = -patience; mark(); if (staging) endStage(false); resumeRain(); }
+  function hear(patience = 4) {
+    h.unseen = -patience; h.stare = 0; h.waited = 0;
+    if (staging) endStage(false);
+    resumeRain();
+  }
 
-  // 不在追时每帧的去处；返回 {x,z,floor,rush}
-  function searching(dt, dist) {
+  // 没在追的时候，这一帧她要不要现身。被看着就站定不动，看够了才扑出来；没被看着就接着摸近。
+  function reveals(dt) {
+    if (state.zone === 'easter_0314') return false;
+    h.watched = watched();
+    if (h.watched) {
+      h.stare += dt;
+      m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
+      if (h.stare > byDoor(1.5, .6) || flat() < 2.6) return true;
+    } else if (m.mode === 'away' && sees() && flat() < 3.2) return true;
+    if (m.mode !== 'stalk' || !h.arrived) return false;
+    // 停在几米外了：先让玩家听见一口气，再现身
+    const patience = byDoor(5, 1.8);
+    h.waited += dt;
+    if (!h.breathed && h.waited > patience - 1.2) {
+      h.breathed = true;
+      audio.playSample('breath_creepy', { gain: .55, offset: 3, maxDur: 1.2, pan: pan(m.x, m.z), wet: .2 });
+    }
+    return h.waited > patience;
+  }
+
+  // 不在追时每帧的去处；返回 {x,z,floor,rush,wait,patrol}
+  function searching(dt) {
     const tr = state.trueTargetRoom;
-    h.quiet += dt;
-    if (h.quest === 'guard' && h.quiet > h.stalkAt && state.zone !== 'easter_0314') {
-      h.goal = { x: state.px * .4, z: 0, floor: state.floor };
-      h.quiet = 0; h.stalkAt = between(34, 50);
-      seek('stalk');
-    }
-    if (h.quest !== 'guard' && h.goal) {
-      const there = m.floor === h.goal.floor && Math.hypot(m.x - h.goal.x, m.z - h.goal.z) < .7;
-      if (there) {
-        h.linger += dt;
-        if (h.linger > 2.6) seek('guard');
-        return { ...h.goal, wait: true };
+    h.arrived = false;
+    if (h.watched) return { wait: true };
+    if (m.mode === 'away') {
+      if (state.zone === 'easter_0314') h.rest = byDoor(15, 3.5);
+      else if (!act) h.rest -= dt;
+      if (h.still > 0) { h.still -= dt; if (h.still <= 0) resumeRain(); }
+      if (h.rest <= 0) stalk();
+      else if (h.still > 0) return { wait: true };
+      else {
+        if (m.floor !== tr.floor) return { x: tr.x, z: 0, floor: tr.floor };
+        const lo = Math.max(-15.8, tr.x - 9.5), hi = Math.min(15.8, tr.x + 9.5);
+        if (m.x > hi) m.patrolDir = -1;
+        if (m.x < lo) m.patrolDir = 1;
+        return { x: m.x + m.patrolDir * 4, z: 0, floor: tr.floor, patrol: true };
       }
-      return { ...h.goal, rush: m.floor !== state.floor && dist > 9 };
     }
-    if (m.floor !== tr.floor) return { x: tr.x, z: 0, floor: tr.floor, rush: m.floor !== state.floor && dist > 9 };
-    const lo = Math.max(-15.8, tr.x - 9.5), hi = Math.min(15.8, tr.x + 9.5);
-    if (m.x > hi) m.patrolDir = -1;
-    if (m.x < lo) m.patrolDir = 1;
-    return { x: m.x + m.patrolDir * 4, z: 0, floor: tr.floor, patrol: true };
+    mark();
+    h.arrived = m.floor === state.floor && Math.abs(m.y - state.py) < 1.9 && flat() < byDoor(7, 4);
+    // 玩家到了真门那层，她从另一头的楼梯上来
+    return h.arrived ? { wait: true } : { ...h.goal, rush: true, east: state.floor === tr.floor ? state.px < 0 : m.x >= 0 };
+  }
+
+  // 同一层里从她站的地方走到目标：进出水房、空房间、一楼门厅都得过门
+  const roomAt = (x, z) => roomsList.find(r => r.floor === m.floor && Math.sign(r.z) === Math.sign(z) && Math.abs(x - r.x) < 1.55);
+  const area = (x, z) => Math.abs(z) < 1.3 || Math.abs(x) > 17.8 ? 'hall' : Math.abs(x) < 2.2 && z < 0 ? 'wash'
+    : Math.abs(x) < 2.2 && m.floor === 1 ? 'foyer' : roomAt(x, z) || 'hall';
+  // 水房中间一排水池（|x|<1.14，z -4.04…-2.76）：挡在中间就从近的一头绕
+  function aroundTrough(x, z) {
+    const inside = t => Math.abs(m.x + (x - m.x) * t) < 1.12 && Math.abs(m.z + (z - m.z) * t + 3.4) < .62;
+    let blocked = false;
+    for (let t = 0; t <= 1; t += .05) blocked ||= inside(t);
+    if (!blocked) return { x, z };
+    const side = Math.sign(m.x + x) || 1, end = side * 1.55;
+    return Math.abs(m.x - end) > .15 && Math.abs(m.z + 3.4) >= .63 ? { x: end, z: m.z } : { x: end, z: z < -3.4 ? -4.35 : -2.4 };
+  }
+  function walk(x, z) {
+    const from = area(m.x, m.z), to = area(x, z);
+    if (from === to) return from === 'wash' ? aroundTrough(x, z) : { x, z };
+    const here = from === 'hall' ? to : from, out = from !== 'hall';
+    const door = here === 'wash' ? (m.x < 0 ? -1.25 : 1.25) : here === 'foyer' ? Math.max(-1.6, Math.min(1.6, m.x)) : here.x;
+    const side = here === 'wash' ? -1 : here === 'foyer' ? 1 : Math.sign(here.z);
+    if (Math.abs(m.x - door) > .3) return { x: door, z: side * (out ? 2.2 : .95) };
+    return { x: door, z: side * (out ? .6 : 2.25) };
   }
 
   // 截：老走同一部楼梯，她就从走廊另一头出来
@@ -143,14 +187,14 @@ export function towerHunt(THREE, deps) {
     if (Math.abs(state.px) < 14.5 || sees() || Math.hypot(flat(), (m.y - state.py) * 1.4) < 10) return;
     m.x = -side * 18.9; m.z = 0; m.floor = state.floor; m.y = (m.floor - 1) * floorHeight;
     m.yaw = side * Math.PI / 2; m.speed = 0; m.stunTimer = .8;
-    mark(); seek('intercept');
+    stalk(); log('intercept');
     h.flankCooldown = 45; ai.flankInterceptTimer = 0; ai.sameStairCount = 0;
     audio.playSample('metal_door_creak_heavy', { gain: .5, pan: pan(m.x, 0), wet: .7 });
   }
 
-  // 她走到哪，头顶的灯就亮到哪
+  // 她走到哪，头顶的灯就亮到哪；摸近时没有脚步声，只有灯一盏一盏亮过来
   function lamps() {
-    if (!m.active || m.speed < .1) return;
+    if (!m.active || (m.speed < .1 && !h.watched)) return;
     for (const l of voiceLights) {
       if (l.onTimer > 0 || l.pendingTimer >= 0) continue;
       const near = l.zoneKind === 'stair' ? Math.hypot(l.x - m.x, l.z - m.z) < 3 && Math.abs(l.y - m.y - 2) < 1.9
@@ -192,14 +236,14 @@ export function towerHunt(THREE, deps) {
     }
     const v = playerForward(), back = h.travel && v.x * h.travel < -.6, front = h.travel && v.x * h.travel > .6;
     if (!staging) {
-      if (looked || !back || state.zone !== 'corridor' || !m.active || m.vanishing || !['lost', 'search'].includes(m.mode)) return false;
+      if (looked || !back || state.zone !== 'corridor' || !m.active || m.vanishing || m.mode !== 'away') return false;
       if (sees() || Math.hypot(flat(), (m.y - state.py) * 1.4) < 9) return false;
       // 她得站在一盏能亮的灯正下方；前面还要留得出跑的地方
       const lamp = voiceLights.find(l => l.floor === state.floor && l.zoneKind === 'corridor' && !l.dead &&
         (state.px - l.x) * h.travel > 8.5 && (state.px - l.x) * h.travel < 17);
       if (!lamp || 17.4 - state.px * h.travel < 6) return false;
       staging = { phase: 'far', t: 0, x: lamp.x + h.travel * .35, lamp, dir: h.travel, floor: state.floor };
-      Object.assign(m, { x: staging.x, z: 0, floor: state.floor, y: (state.floor - 1) * floorHeight, speed: 0, mode: 'search', onStairs: false });
+      Object.assign(m, { x: staging.x, z: 0, floor: state.floor, y: (state.floor - 1) * floorHeight, speed: 0, mode: 'away', onStairs: false });
       m.yaw = staging.dir * Math.PI / 2;
       monsterRig.blinkCooldown = 0; monsterRig.initialized = false;
       audio.stopGhostSteps();
@@ -208,8 +252,8 @@ export function towerHunt(THREE, deps) {
     const s = staging; s.t += dt;
     if (state.floor !== s.floor || state.zone !== 'corridor' || state.px * s.dir > 13.5 || s.t > 24 ||
         (s.phase !== 'far' && Math.abs(state.px - s.x) < 6)) {
-      // 没再回头：她就从刚才站的地方接着搜
-      endStage(false); looked = true; mark(); seek('investigate');
+      // 没再回头：她从刚才站的地方接着来
+      endStage(false); looked = true; hide();
       return false;
     }
     monsterRig.root.visible = s.phase === 'far';
@@ -225,7 +269,7 @@ export function towerHunt(THREE, deps) {
       endStage(true); state.lampLock = 0;
       Object.assign(m, { x: state.px + s.dir * 1.75, z: 0, mode: 'chase', losDuration: 0, stunTimer: 2.1, screamPoseTimer: 2.1, premonitionTimer: 1.5 });
       m.yaw = -s.dir * Math.PI / 2;
-      h.unseen = -3; mark();
+      h.unseen = -3;
       dark(2.1); faceLeft = 2.1; overFace(0, now);
       state.scareFlash = .35;
       audio.lastScreamAt = -9; audio.playGhostScream(1, 0);
@@ -300,7 +344,7 @@ export function towerHunt(THREE, deps) {
     }
     if (act) return play(dt);
     const calm = state.zone === 'corridor' && !staging && !state.screamRuntime.firstLight && !sees() &&
-      (!m.active || ['lost', 'search'].includes(m.mode)) && state.floor > 1 && !state.modalOpen;
+      (!m.active || m.mode === 'away') && state.floor > 1 && !state.modalOpen;
     if (!calm) return;
     h.scareGap -= dt;
     if (h.scareGap > 0) return;
@@ -363,14 +407,13 @@ export function towerHunt(THREE, deps) {
     // 试玩脚本用：站好位置以后直接起一段
     force(id) { act = { watcher: pickWatcher, hand: pickHand }[id](); return !!act; },
     at: () => act && (act.room ? [act.room.x, act.room.z] : [figure.root.position.x, figure.root.position.z]),
-    chasing, searching, spots, sees, hear, stage, dressFloors, events, dark,
-    lostTick(dt) { h.lostFor -= dt; if (h.lostFor <= 0) seek('investigate'); },
+    chasing, searching, reveals, walk, hide, hear, stage, dressFloors, events, dark,
     footGain: () => m.floor === 5 && state.floor === 5 ? .32 : 1,
     tick(dt, now) {
       if (state.endingTriggered) return;
       overFace(dt, now); water(); overhead(dt, now); scares(dt);
       if (m.active && !staging) { intercept(dt); lamps(); }
     },
-    status: () => ({ quest: h.quest, goal: h.goal, unseen: h.unseen, quiet: h.quiet, staging: staging?.phase || null, act: act?.id || null, hair: { ...hair, rig: undefined }, events: events.slice() })
+    status: () => ({ goal: h.goal, unseen: h.unseen, rest: h.rest, stare: h.stare, watched: h.watched, waited: h.waited, near: nearness(), staging: staging?.phase || null, act: act?.id || null, hair: { ...hair, rig: undefined }, events: events.slice() })
   };
 }

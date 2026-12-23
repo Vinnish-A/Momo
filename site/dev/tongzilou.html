@@ -453,6 +453,7 @@
       monsterSearchSpeed: 2.20,
       monsterChaseSpeed: 3.40,
       monsterSurgeSpeed: 4.10,
+      monsterStalkSpeed: 5.20,
       monsterLosAccelDelay: 3.0,
       monsterTurnStun: 0.50
     };
@@ -3054,7 +3055,7 @@
       },
       monster: {
         active: false,
-        mode: 'search',
+        mode: 'away',
         x: -12.0,
         y: 3 * BUILDING.floorHeight,
         z: 0.0,
@@ -3180,7 +3181,7 @@
       m.vanishTimer = 0;
       m.safeRoomCooldown = 0;
       m.active = true;
-      m.mode = 'search';
+      m.mode = 'away';
       m.speed = PHYSICS.monsterSearchSpeed;
       m.losDuration = 0;
       m.premonitionTimer = 0;
@@ -3209,7 +3210,7 @@
       if (m.active && m.floor === 3 && Math.abs(m.x - doorX) < 15.0) {
         m.x = Math.max(15.5, doorX + 27.3);
         m.z = 0.0;
-        m.mode = 'search';
+        m.mode = 'away';
         m.losDuration = 0;
         monsterRig.root.position.set(m.x, m.y, m.z);
       }
@@ -3363,7 +3364,7 @@
           Math.abs(v.x - state.px) >= 25 && Math.abs(v.x - state.px) <= 30);
         if (!shot.lamp) return true;
         Object.assign(m, { x: shot.lamp.x, z: 0, floor: state.floor, y: (state.floor - 1) * BUILDING.floorHeight,
-          mode: 'search', speed: 0, whisper: false, screamPoseTimer: 0, vanishing: false, safeRoomCooldown: 0 });
+          mode: 'away', speed: 0, whisper: false, screamPoseTimer: 0, vanishing: false, safeRoomCooldown: 0 });
         m.yaw = m.x > state.px ? -Math.PI / 2 : Math.PI / 2;
         monsterRig.blinkCooldown = 0;
         monsterRig.initialized = false;
@@ -3400,7 +3401,7 @@
         m.x = (m.floor === state.floor ? state.px : tr.x) > 0 ? -15.5 : 15.5;
         m.active = true;
         m.mode = 'chase';
-        hunt.hear(40);   // 第一次追：她从真门那层一路找下来，不许半路跟丢
+        hunt.hear(40);   // 第一次追：她从真门那层一路找下来，不许半路放弃
       }
       return true;
     }
@@ -3998,7 +3999,7 @@
       const m = state.monster;
       const moved = ghostStep.lastX == null ? 0 : Math.hypot(m.x - ghostStep.lastX, m.z - ghostStep.lastZ);
       ghostStep.lastX = m.x; ghostStep.lastZ = m.z;
-      if (m.speed <= 0.01) { audio.stopGhostSteps(); ghostStep.acc = 0; return; }
+      if (m.speed <= 0.01 || m.mode !== 'chase') { audio.stopGhostSteps(); ghostStep.acc = 0; return; }
       if (moved > 2.0 || dist3D > 22) { ghostStep.acc = 0; return; }   // 借黑扑近、换层是瞬移，不算走
       ghostStep.acc += moved;
       if (ghostStep.acc < (ghostStep.heavy ? 1.05 : 0.7)) return;   // 一重一轻、步幅不等：追她时每秒约四步
@@ -4046,7 +4047,7 @@
       if (!m.active || m.vanishing) return;
       m.vanishing = true;
       m.vanishTimer = 0.92;
-      m.mode = 'search';
+      m.mode = 'away';
       m.speed = 0;
       m.losDuration = 0;
       m.premonitionTimer = 0;
@@ -4143,7 +4144,7 @@
             m.y = (m.floor - 1) * BUILDING.floorHeight;
             m.x = state.px > 0 ? -14.5 : 14.5;
             m.z = 0.0;
-            m.mode = 'search';
+            m.mode = 'away';
             m.active = true;
           }
         }
@@ -4157,12 +4158,12 @@
       const clearLOS = hasClearCorridorLOS(m, state.px, state.py, state.pz, state.floor, state.zone);
       const pan = computeStereoPanTo(m.x, m.z);
 
-      if (m.mode === 'search' && hunt.spots()) {
+      if (m.mode !== 'chase' && hunt.reveals(dt)) {
         m.mode = 'chase';
         hunt.hear();
         m.premonitionTimer = 1.5;
         m.screamPoseTimer = 0.45;
-        monsterRig.freezeStareTimer = 0.54;
+        monsterRig.freezeStareTimer = dist3D < 5 ? 0.9 : 0.54;   // 离得近就多愣一下，留出跑的工夫
         monsterRig.blinkCooldown = 2.4;
         state.scareFlash = 0.68;
         audio.playGhostScream(0.92, pan);
@@ -4173,8 +4174,7 @@
       if (m.screamPoseTimer > 0) m.screamPoseTimer = Math.max(0, m.screamPoseTimer - dt);
 
       if (m.mode === 'chase') hunt.chasing(dt, dist3D);
-      else if (m.mode === 'lost') hunt.lostTick(dt);
-      if (m.mode !== 'lost' && dist3D < 12.5 && m.floor === state.floor) {
+      if (m.mode === 'chase' && dist3D < 12.5 && m.floor === state.floor) {
         audio.playGhostProximityThroat(dist3D, pan);
       }
       if (m.mode === 'chase') chaseMutter(dt);
@@ -4231,10 +4231,8 @@
             m.speed = PHYSICS.monsterChaseSpeed * butohCadence;
           }
         }
-      } else if (m.mode === 'lost') {
-        m.speed = 0.0;
-      } else if (!(route = hunt.searching(dt, dist3D)).patrol) {
-        m.speed = route.wait ? 0.0 : (route.rush ? PHYSICS.monsterChaseSpeed : PHYSICS.monsterSearchSpeed * 1.15 * butohCadence);
+      } else if (!(route = hunt.searching(dt)).patrol) {
+        m.speed = route.wait ? 0.0 : (route.rush ? PHYSICS.monsterStalkSpeed : PHYSICS.monsterSearchSpeed * 1.15 * butohCadence);
       } else {
         // Beat 1: `dead_stillness` alternating with `butoh_limp_drag`
         m.losDuration = 0.0;
@@ -4259,14 +4257,7 @@
         if (m.floor === state.floor && (step = climb(m, m.floor, m.x >= 0, BUILDING.floorHeight)) && state.zone !== 'stair') {
           ({ x: tx, z: tz } = step);
         } else if (m.floor === state.floor) {
-          if (state.zone === 'washroom' && m.z > -1.45) {
-            const doorX = Math.abs(m.x - (-1.25)) < Math.abs(m.x - 1.25) ? -1.25 : 1.25;
-            if (Math.abs(m.x - doorX) > 0.32) { tx = doorX; tz = -0.95; }
-            else { tx = doorX; tz = -2.25; }
-          } else if (state.zone !== 'washroom' && m.z < -1.55) {
-            const doorX = Math.abs(m.x - (-1.25)) < Math.abs(m.x - 1.25) ? -1.25 : 1.25;
-            tx = doorX; tz = -0.60;
-          } else if (state.zone === 'porch' && m.floor === 1 && !ironDoorUnlocked) {
+          if (state.zone === 'porch' && m.floor === 1 && !ironDoorUnlocked) {
             tx = 0.0; tz = 6.15;
           } else if (
             state.directorAi.flankInterceptTimer > 0 &&
@@ -4278,7 +4269,7 @@
             tx = m.x > 0 ? 1.25 : -1.25;
             tz = -1.68;
           } else {
-            tx = state.px; tz = state.pz;
+            ({ x: tx, z: tz } = hunt.walk(state.px, state.pz));
           }
         } else {
           // Dark-Deception Cross-Floor Flanking: if player repeatedly loops the same stairwell twice in a row,
@@ -4290,15 +4281,10 @@
           ({ x: tx, z: tz } = climb(m, state.floor, useEast, BUILDING.floorHeight));
         }
       } else {
-        // 搜、守、截：去处由 tower-hunt.js 给
-        if (route && (step = climb(m, route.floor, m.x >= 0, BUILDING.floorHeight))) ({ x: tx, z: tz } = step);
-        else if (route) {
-          tx = route.x; tz = route.z;
-          const inWash = m.z < -1.55, toWash = route.z < -1.55;
-          if (inWash !== toWash) {
-            const doorX = m.x < 0 ? -1.25 : 1.25;
-            tx = doorX; tz = inWash ? -0.60 : (Math.abs(m.x - doorX) > 0.32 ? -0.95 : -2.25);
-          }
+        // 不露面、摸近：去处由 tower-hunt.js 给
+        if (route && !route.wait) {
+          if ((step = climb(m, route.floor, route.east ?? m.x >= 0, BUILDING.floorHeight))) ({ x: tx, z: tz } = step);
+          else ({ x: tx, z: tz } = hunt.walk(route.x, route.z));
         }
       }
 
@@ -4310,7 +4296,7 @@
           const res = resolveWalkablePosition(
             m.x, m.y, m.z,
             m.x + (dx / len) * stride, m.z + (dz / len) * stride,
-            false, true
+            true, true
           );
           const inWashDoorway = (Math.abs(res.z - (-1.55)) < 0.22) && (Math.abs(res.x - 1.25) < 0.45 || Math.abs(res.x + 1.25) < 0.45);
           if (inWashDoorway && !m.prevInWashroomDoorway && m.mode === 'chase') {
@@ -5755,6 +5741,25 @@
         };
       },
       playScare: (id) => hunt.force(id),
+      rest: () => hunt.hide(),
+      openRoom: () => {
+        const r = roomsList.find(r => r.isUnclosedEasterRoom && !r.isEasterEggReserved && !r.isTrueTarget && Math.abs(r.doorAngle) > 0.56);
+        return r && { x: r.x + 0.8, z: Math.sign(r.z) * 3, floor: r.floor, zone: 'open_room' };
+      },
+      // 原地放一段她的动作，逐帧截图用
+      film: (o, k, gap) => {
+        const m = Object.assign(state.monster, o);
+        if (!k) monsterRig.initialized = false;
+        for (let i = 0; i < Math.round(gap * 60); i++) {
+          m.animPhase += m.speed * 2.35 / 60;
+          poseMonster(m, 1 / 60, (k * gap) + i / 60, Math.hypot(m.x - state.px, m.z - state.pz));
+        }
+        monsterRig.root.visible = true; monsterRig.root.position.set(m.x, m.y, m.z); monsterRig.root.rotation.y = m.yaw;
+        const key = new THREE.SpotLight(0xffd9b0, 40, 9, 1, .5, 1.4);
+        key.position.set(state.px + .4, state.py + 2.7, .5); key.target.position.set(m.x, m.y + 1, m.z);
+        scene.add(key, key.target); renderFrame(); scene.remove(key, key.target);
+      },
+      setWraith: (o) => Object.assign(state.monster, o),   // 试玩脚本摆站位、拍动作用
       scareAt: () => hunt.at(),
       obituaryUrl: (key) => obituaries.url(key),
       applyPreset,
