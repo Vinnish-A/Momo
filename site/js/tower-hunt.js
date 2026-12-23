@@ -66,7 +66,7 @@ export function towerHunt(THREE, deps) {
     if (washP || washM) return washP && washM;
     if (Math.abs(state.pz) > 1.6 || Math.abs(m.z) > 1.6) return false;   // 躲进了空房间
     if (ps || ms) return d < 12;
-    return d < (state.floor === 2 ? 9 : 26);   // 二楼晾满衣服
+    return d < (state.floor === 2 ? 16 : 26);   // 二楼的衬衫挡掉一些视线
   }
   function spots() {
     if (!sees()) return false;

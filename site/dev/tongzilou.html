@@ -2350,16 +2350,11 @@
         } else if (f === 2) {
           const yAt = addSaggingClotheslineWire(fGrp, -9.6, fy + 2.52);
           spawnDampSheet(-9.6, yAt(0.46), 0.46, 0.72, 0.98, LMAT.plaidDampSheet, 2, 1.9);
-          // 二楼晾满衣服：左右错开，走廊望不到头
-          [[-15.4, -0.5, 1.0, 1.35, 'fadedSheet2'], [-11.9, -0.55, 0.9, 1.2, 'plaidDampSheet'], [-7.2, -0.35, 1.1, 1.4, 'fadedSheet2'],
-           [-3.6, 0.6, 0.9, 1.3, 'plaidDampSheet'], [3.7, -0.5, 1.0, 1.35, 'fadedSheet2'], [7.4, 0.5, 1.0, 1.4, 'plaidDampSheet'],
-           [11.6, -0.4, 1.1, 1.3, 'fadedSheet2'], [15.3, 0.5, 0.9, 1.35, 'plaidDampSheet']].forEach(([x, z, w, h, mat], i) => {
-            const y = addSaggingClotheslineWire(fGrp, x, fy + 2.52);
-            spawnDampSheet(x, y(z), z, w, h, LMAT[mat], 2, 1.1 + i * 1.7);
-          });
-          [[-13.6, 0.55, 'darkWorkShirt'], [9.5, -0.6, 'paleEerieShirt']].forEach(([x, z, mat], i) => {
-            const y = addSaggingClotheslineWire(fGrp, x, fy + 2.5);
-            spawnEerieShirt(x, y(z), z, LMAT[mat], 2, 2.2 + i);
+          // 二楼多是衬衫：隔几米一件，挂在人肩膀的高度，暗处像站着人
+          [[-14.2, 0.5, 'paleEerieShirt'], [-4.6, -0.5, 'paleEerieShirt'], [3.9, 0.45, 'darkWorkShirt'],
+           [8.6, -0.35, 'paleEerieShirt'], [14.3, 0.5, 'paleEerieShirt']].forEach(([x, z, mat], i) => {
+            const y = addSaggingClotheslineWire(fGrp, x, fy + 2.05);
+            spawnEerieShirt(x, y(z), z, LMAT[mat], 2, 2.2 + i * 1.3);
           });
         } else if (f === 3) {
           const yAtW = addSaggingClotheslineWire(fGrp, -12.8, fy + 2.49);
