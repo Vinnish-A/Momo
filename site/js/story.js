@@ -94,6 +94,7 @@
     }
     const st = WW.director.st;
     st.comforted27 = s.comforted27;
+    if (s.act==='IV') WW.ui.chat.setDmGhost('27',s.warn27);
     st.agreedActors = s.bound;
     st.exitedActors = s.exited;
     if (s.saved !== undefined) st.cheeseAlive = s.saved;

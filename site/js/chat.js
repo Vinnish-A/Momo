@@ -548,6 +548,11 @@
     const decision = outcome?.ok ? outcome.decision : '';
     if (decision === 'shell_rejection') WW.frights.tear();
     if (outcome?.wipe) await wipe(es);
+    if (outcome?.gray) {
+      WW.api.triggerEffector('lamp_tungsten_red');
+      WW.stage.glitch('tear', 420);
+      ui().chat.echo(outcome.gray);
+    }
     if (outcome?.ok) {
       WW.api.applyOutcome(outcome, lastText);
       if (decision === 'betrayal_27_muted') {
