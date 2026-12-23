@@ -2934,3 +2934,10 @@ body.ib-page-blackout-on #chat-list > .me:last-child {
 .ww-lag { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; pointer-events: none; background: rgba(0,0,0,.18); }
 .ww-lag::before { content: ''; width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: rgba(255,255,255,.9); animation: ww-lag-spin .9s linear infinite; }
 @keyframes ww-lag-spin { to { transform: rotate(360deg); } }
+
+/* 截图第四次：倒挂的脸出现时，画面上的浮层全部收起 */
+.is-hanging .qbox-orb,
+.is-hanging [class^="ov-"],
+.is-hanging .ww-goal {
+  visibility: hidden !important;
+}

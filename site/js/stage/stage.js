@@ -1454,7 +1454,8 @@ export async function createStage(host, opts = {}) {
     emit('photoEyes', p);
   }
   function peActive() {
-    if (!pe.req.size || hang.on) return null;
+    if (hang.on) return { eyes: ['left', 'right'], horror: 'juon', blood: 0, cosY: 0 };
+    if (!pe.req.size) return null;
     if (apr.on && !apr.lift) return { hide: true }; // (the approach: her face under her hair until it lifts)
     const r = [...pe.req.values()].pop();
     const head = rig.nb('head'), fwd = new V3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion())), to = camera.position.clone().sub(head.getWorldPosition(new V3())).normalize();
@@ -1514,6 +1515,12 @@ export async function createStage(host, opts = {}) {
     const pL = curProj(rig.eyeWorld('left')), pR = curProj(rig.eyeWorld('right'));
     if (teye.on) peDrawEyes(c, pL, pR, act); // (the replay tilt: the approved plate)
     else if (act.horror === 'ib_photo' && teye.ibRaw) peDrawIbPhotoEyes(c, curProj, camera.position, act, frame.dpr || 1);
+    else if (hang.on) { // upside down: drawn the right way up, then the sheet turned over
+      const X = hang.sheet ||= document.createElement('canvas'); if (X.width !== W || X.height !== H) { X.width = W; X.height = H; }
+      const x = X.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
+      peDrawReal(x, peGeom((w) => { const p = curProj(w); return [W - p[0], H - p[1], ...p.slice(2)]; }, act.eyes, camera.position, act.horror), act, frame.dpr || 1);
+      c.setTransform(-1, 0, 0, -1, W, H); c.drawImage(X, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0);
+    }
     else peDrawReal(c, peGeom(curProj, act.eyes, camera.position, act.horror), act, frame.dpr || 1);
     teye.drawn = true;
   }
@@ -4375,12 +4382,20 @@ vec3 wwStretch(vec3 p) {
     const r = apr.res; apr.res = null; r?.({ name: 'approach', done: false });
   }
 
-  // ---- hangFace(): screenshot step 4. In one frame she hangs upside down from the top of the frame, her face close
-  // to the lens (chin at the top edge, forehead lower), her hair hanging down past it, wet and heavy; the chair below
-  // empty. Expressionless, mouth shut, her own eyes wide on you, no blink (no photo eyes). Cold, dim light from below
-  // (the screen), the frame a little darker. Off: a hard cut back to her writing at the desk.
-  const hang = { on: false, keep: null, t0: 0, timer: 0, res: null, off: new V3() };
-  const HANG_FACE = { Fcl_EYE_Spread: 0.5, Fcl_EYE_Surprised: 0.75, Fcl_BRW_Angry: 0, Fcl_BRW_Sorrow: 0, Fcl_BRW_Fun: 0, Fcl_BRW_Joy: 0, Fcl_MTH_A: 0, Fcl_MTH_E: 0, Fcl_MTH_Fun: 0, Fcl_MTH_Joy: 0, Fcl_MTH_Sorrow: 0, Fcl_MTH_Down: 0, Fcl_MTH_Up: 0, Fcl_MTH_Small: 0.3, Fcl_MTH_Close: 0, Fcl_EYE_Close: 0, Fcl_EYE_Close_L: 0, Fcl_EYE_Close_R: 0, Fcl_EYE_Joy: 0, Fcl_EYE_Fun: 0 };
+  // ---- hangFace(): screenshot step 4. In one frame she hangs upside down from the top of the frame: the room gone
+  // black, only the band of her eyes lit, bloodshot photo eyes on you, wet black hair stuck across her face and hanging
+  // down past the frame. A still picture: nothing moves,
+  // no sound of its own. Off: a hard cut back to her writing.
+  const hang = { on: false, keep: null, timer: 0, res: null, off: new V3(), roll: 0, hair: [] };
+  const HANG_AT = { d: 0.38, eyeX: 0.5, eyeY: 0.44, roll: 0.3 };
+  const HANG_FACE = { Fcl_BRW_Angry: 0, Fcl_BRW_Sorrow: 0, Fcl_BRW_Fun: 0, Fcl_BRW_Joy: 0, Fcl_MTH_E: 0, Fcl_MTH_Fun: 0, Fcl_MTH_Joy: 0, Fcl_MTH_Sorrow: 0 };
+  setTimeout(() => { // the wet locks, taken down to black, their cut tops faded
+    for (let i = 1; i <= 6; i++) { const im = new Image(); im.onload = () => {
+      const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = im.width; k.height = im.height;
+      x.filter = 'saturate(.3) brightness(.42) contrast(1.35)'; x.drawImage(im, 0, 0); x.filter = 'none'; x.globalCompositeOperation = 'destination-in';
+      const m = x.createLinearGradient(0, 0, 0, im.height * 0.16); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(1, '#000'); x.fillStyle = m; x.fillRect(0, 0, im.width, im.height);
+      hang.hair[i - 1] = k; }; im.src = new URL(`img/breach/hair_${i}.png`, SITE).href; }
+  }, 3000);
   function hangFill(P) {
     P.gaze.copy(camera.position); P.headFollow = 0; P.still = 1; P.noise = 0; P.breath = 0.12; P.blink = false; P.penHeld = 0; P.mugHeld = 0;
     P.lid = 0; P.eyesWide = true; P.fixate = 'lock';
@@ -4397,75 +4412,57 @@ vec3 wwStretch(vec3 p) {
     for (const [side, ax] of [['left', 1], ['right', -1]]) { const up = new V3(ax * 0.08, 1, 0).normalize(); aimB(side + 'UpperArm', up, ax); aimB(side + 'LowerArm', up, ax); aimB(side + 'Hand', up, ax); }
     // the face square to the lens, the crown to the floor
     const head = rig.nb('head'); rig.root.updateMatrixWorld(true);
-    const hp = head.getWorldPosition(new V3()), m = new THREE.Matrix4().lookAt(cam, hp, new V3(0, -1, 0));
+    const hp = head.getWorldPosition(new V3()), m = new THREE.Matrix4().lookAt(cam, hp, new V3(Math.sin(hang.roll), -Math.cos(hang.roll), 0));
     head.quaternion.copy(head.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m)));
     rig.root.updateMatrixWorld(true);
   }
-  // the light on her: the screen under the frame. Her toon shading is flat, so the fall-off is drawn: the sockets sunk
-  // in shadow under the brow (the iris kept), her chin side (the top) going dark, a faint cold lift on the forehead
+  // the light and the hair on her: everything black but the band of her eyes; drawn in her face's own frame
   function hangDraw() {
     if (!hang.on) { if (hang.drawn) { hang.c.setTransform(1, 0, 0, 1, 0, 0); hang.c.clearRect(0, 0, hang.cv.width, hang.cv.height); hang.drawn = false; } return; }
-    if (!hang.cv) { hang.cv = document.createElement('canvas'); Object.assign(hang.cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' }); root.insertBefore(hang.cv, teye.cv || cur.cv || fx); hang.c = hang.cv.getContext('2d'); }
+    if (!hang.cv) { hang.cv = document.createElement('canvas'); Object.assign(hang.cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' }); root.insertBefore(hang.cv, fx.nextSibling); hang.c = hang.cv.getContext('2d'); }
     const W = gl.width, H = gl.height; if (hang.cv.width !== W || hang.cv.height !== H) { hang.cv.width = W; hang.cv.height = H; }
     const c = hang.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
     const pL = curProj(rig.eyeWorld('left')), pR = curProj(rig.eyeWorld('right')), iod = Math.hypot(pL[0] - pR[0], pL[1] - pR[1]), mx = (pL[0] + pR[0]) / 2, my = (pL[1] + pR[1]) / 2;
-    const S = (r, a, k = 'rgba(3,4,8,') => `${k}${a})`;
-    const t = (performance.now() - hang.t0) / 1000;
-    // the top of the frame (her chin and mouth, her neck going up out of it) falls off into black
-    let g = c.createLinearGradient(0, 0, 0, my - iod * 0.25); g.addColorStop(0, S(0, 0.95)); g.addColorStop(0.45, S(0, 0.72)); g.addColorStop(0.8, S(0, 0.3)); g.addColorStop(1, S(0, 0));
-    c.fillStyle = g; c.fillRect(0, 0, W, my - iod * 0.25);
-    // her forehead (below the eyes) in the dark too: the light only grazes up from under the frame
-    g = c.createLinearGradient(0, my + iod * 0.3, 0, my + iod * 1.6); g.addColorStop(0, S(0, 0)); g.addColorStop(0.5, S(0, 0.42)); g.addColorStop(1, S(0, 0.6));
-    c.fillStyle = g; c.fillRect(0, my + iod * 0.3, W, H);
-    // the frame's edges dark
-    g = c.createRadialGradient(mx, my, iod * 0.8, mx, my, Math.max(W, H) * 0.7); g.addColorStop(0, S(0, 0)); g.addColorStop(1, S(0, 0.6));
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    // the sockets: deep shadow all round each eye (the crease under it, upside down, drowned in it), the white left lit
-    for (const p of [pL, pR]) {
-      c.save(); c.translate(p[0], p[1] + iod * 0.03); c.scale(1, 0.74);
-      g = c.createRadialGradient(0, 0, iod * 0.15, 0, 0, iod * 0.56); g.addColorStop(0, S(0, 0)); g.addColorStop(0.18, S(0, 0.5)); g.addColorStop(0.45, S(0, 0.82)); g.addColorStop(0.75, S(0, 0.45)); g.addColorStop(1, S(0, 0));
-      c.fillStyle = g; c.beginPath(); c.arc(0, 0, iod * 0.56, 0, Math.PI * 2); c.fill(); c.restore();
+    const S = (a) => `rgba(2,3,6,${a})`;
+    let ang = Math.atan2(pL[1] - pR[1], pL[0] - pR[0]); if (Math.abs(ang) > Math.PI / 2) ang -= Math.sign(ang) * Math.PI;
+    const face = () => { c.setTransform(1, 0, 0, 1, 0, 0); c.translate(mx, my); c.rotate(ang); c.scale(iod, iod); }; // x along her eyes, -y to the chin, +y to the hairline, 1 = the eye gap
+    const pool = (x, y, sx, sy, r0, r1, stops, box = 9) => { c.save(); face(); c.translate(x, y); c.scale(sx, sy); const g = c.createRadialGradient(0, 0, r0, 0, 0, r1); for (const [u, a] of stops) g.addColorStop(u, S(a)); c.fillStyle = g; c.fillRect(-box, -box, box * 2, box * 2); c.restore(); };
+    pool(0, 0, 1.6, 1.3, 0.5, 1.1, [[0, 0], [1, 0.55]], 30); // the room
+    pool(0, 0.02, 1.3, 1, 0.25, 1.1, [[0, 0], [0.45, 0.35], [0.8, 0.82], [1, 0.97]], 30); // her: the chin and the crown sink
+    for (const x of [-0.5, 0.5]) pool(x, 0.1, 1, 0.72, 0.14, 0.52, [[0, 0.15], [0.35, 0.72], [1, 0]], 0.8); // the sockets
+    pool(0.1, -0.42, 0.3, 1, 0, 0.42, [[0, 0.6], [1, 0]], 1); // one side of the nose
+    // the curtain of hair: straight down past the frame whatever her head does
+    const R = makeRng(414);
+    for (let i = 0; i < 44; i++) {
+      const u = (((i * 17) % 44) / 43 - 0.5) * 3 + R.range(-0.06, 0.06), w = R.range(0.22, 0.5), y = 0.36 + 0.2 * Math.cos(u * 1.4) - (Math.abs(u) > 1.05 ? 0.75 : 0) + R.range(-0.12, 0.14), k = hang.hair[(i * 5) % 6];
+      if (!k) continue;
+      c.save(); c.setTransform(iod, 0, 0, iod, mx, my); c.translate(u, y); c.rotate(-u * 0.02); c.drawImage(k, -w / 2, 0, w, w * 6.2); c.restore();
     }
-    g = c.createRadialGradient(mx, my - iod * 0.3, 0, mx, my - iod * 0.3, iod * 0.42); g.addColorStop(0, S(0, 0.35)); g.addColorStop(1, S(0, 0)); // down the nose (up, here)
-    c.fillStyle = g; c.fillRect(mx - iod, my - iod, iod * 2, iod * 1.2);
-    // the long locks beside her face (the model's are flat cards: two slabs): strands over them, dark gaps between the
-    // clumps, a dim sheen along a few, loose ones past their edges
-    if (!hang.pn) { const R = makeRng(868); hang.pn = []; for (const side of [-1, 1]) for (let i = 0; i < 90; i++) { const cl = Math.floor(i / 9); hang.pn.push({ side, x: 0.98 + (cl + R.range(0.05, 0.95)) * 0.07, y: R.range(-0.25, 0.35), w: R.range(0.004, 0.013), a: R.range(0.45, 0.95), sh: R() < 0.12, bend: R.range(-0.08, 0.08), gap: i % 9 === 0, ph: R() * 6.28, fly: R() < 0.06 }); } }
-    for (const q of hang.pn) {
-      const x0 = mx + q.side * q.x * iod, y0 = my + q.y * iod, sw = Math.sin(t * 0.33 + q.ph) * iod * 0.006, x1 = x0 + q.bend * iod + sw, lw = Math.max(0.7, q.w * iod);
-      if (q.gap) { c.strokeStyle = 'rgba(2,2,4,0.42)'; c.lineWidth = lw * 3.2; c.beginPath(); c.moveTo(x0, y0 + iod * 0.1); c.quadraticCurveTo(x0 + q.bend * iod * 0.5, (y0 + H) / 2, x1, H + 4); c.stroke(); continue; }
-      const col = q.sh ? [98, 80, 74, 0.26] : [16, 10, 10, q.a], gg = c.createLinearGradient(0, y0, 0, y0 + iod * 0.45); gg.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0)`); gg.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},${col[3].toFixed(2)})`); // (they come out of the hair mass: no hard start)
-      c.strokeStyle = gg; c.lineWidth = q.sh ? lw * 0.6 : lw;
-      c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + q.bend * iod * 0.5, (y0 + H) / 2, x1, H + 4); c.stroke();
-      if (q.fly) { c.strokeStyle = 'rgba(20,13,12,0.55)'; c.lineWidth = Math.max(0.6, lw * 0.5); const fx = mx + q.side * (q.x + 0.66) * iod; c.beginPath(); c.moveTo(x0, y0 + iod * 0.4); c.quadraticCurveTo(fx, y0 + iod * 0.7, fx + q.side * iod * 0.05 + sw, y0 + iod * 1.3); c.stroke(); }
+    // wet strands stuck to her skin, over one eye
+    if (!hang.wet) {
+      const Q = makeRng(1031); hang.wet = [];
+      for (const [x0, x1, y1, w, n] of [[-0.72, -0.5, -0.8, 0.2, 34], [-0.2, -0.05, -0.5, 0.1, 12], [0.98, 0.95, -0.9, 0.2, 34], [-1.05, -1, -0.8, 0.18, 30], [0.35, 0.2, -0.95, 0.09, 9], [0.7, 0.62, -0.1, 0.12, 10]]) for (let j = 0; j < n; j++) {
+        const a = x0 + Q.range(-w, w), b = x1 + Q.range(-w, w) * 0.35, m = (a + b) / 2 + Q.range(-0.05, 0.05) + (x1 - x0) * 0.25, ye = y1 + Q.range(-0.1, 0.16), p = new Path2D(), left = [], right = [];
+        for (let q = 0; q <= 22; q++) { const v = q / 22, i2 = 1 - v, x = i2 * i2 * a + 2 * v * i2 * m + v * v * b + Math.sin(v * 7 + j) * 0.008, y = i2 * i2 * 0.85 + 2 * v * i2 * 0.3 + v * v * ye, hw = 0.011 * Math.pow(i2, 0.6) + 0.001; left.push([x - hw, y]); right.unshift([x + hw, y]); }
+        left.concat(right).forEach((q, i) => (i ? p.lineTo(...q) : p.moveTo(...q))); hang.wet.push([p, `rgba(5,4,6,${Q.range(0.6, 0.97).toFixed(2)})`]);
+      }
     }
-    // wet strands stuck to her skin: from the hairline (below) up across the forehead, one over her left eye
-    if (!hang.st) { const R = makeRng(1031); hang.st = []; for (let i = 0; i < 9; i++) hang.st.push({ x: R.range(-0.7, 0.7), r: R.range(0.75, 1.5), bend: R.range(-0.35, 0.35), w: R.range(0.006, 0.016), a: R.range(0.55, 0.9), ph: R() * 6.28, eye: false }); for (let i = 0; i < 3; i++) hang.st.push({ x: -0.32 + i * 0.03, r: 1, bend: 0.12 + i * 0.05, w: 0.022 - i * 0.005, a: 0.9, ph: i, eye: true, eo: (i - 1) * 0.035 }); }
-    const dx = pR[0] - pL[0], dy = pR[1] - pL[1], ux = dx / iod, uy = dy / iod; // along the eye line; the face's "down" (to her hairline) is +y here
-    const hair = [mx + (-uy) * 0, my + iod * 1.25];
-    c.lineCap = 'round';
-    for (const st of hang.st) {
-      const x0 = hair[0] + ux * st.x * iod * 0.9, y0 = hair[1] + Math.abs(st.x) * iod * 0.25;
-      const tx = st.eye ? pL[0] + ux * iod * (0.05 + st.eo) : x0 + ux * st.bend * iod, ty = st.eye ? pL[1] - iod * (0.1 + st.eo) : y0 - st.r * iod * 0.55;
-      const cx = (x0 + tx) / 2 + st.bend * iod * 0.3 + Math.sin(t * 0.3 + st.ph) * iod * 0.004, cy = (y0 + ty) / 2;
-      const lw = Math.max(0.8, st.w * iod * (st.eye ? 1.4 : 1));
-      g = c.createLinearGradient(x0, y0, tx, ty); g.addColorStop(0, `rgba(20,14,13,${st.a})`); g.addColorStop(0.8, `rgba(20,14,13,${st.a * 0.8})`); g.addColorStop(1, 'rgba(20,14,13,0)');
-      c.strokeStyle = g; c.lineWidth = lw; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, tx, ty); c.stroke();
-      c.strokeStyle = 'rgba(120,126,140,0.12)'; c.lineWidth = lw * 0.35; c.beginPath(); c.moveTo(x0 + lw * 0.3, y0); c.quadraticCurveTo(cx + lw * 0.3, cy, tx, ty); c.stroke(); // (wet: a thin cold sheen)
-    }
-    // fine flyaways at the hairline
-    c.strokeStyle = 'rgba(24,17,16,0.5)'; c.lineWidth = Math.max(0.6, iod * 0.004);
-    for (let i = 0; i < 14; i++) { const u = (i / 13 - 0.5) * 1.8, x0 = hair[0] + ux * u * iod, y0 = hair[1] + Math.abs(u) * iod * 0.2 + iod * 0.05; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + ((i * 37) % 11 - 5) * iod * 0.012, y0 - iod * 0.1, x0 + ((i * 53) % 9 - 4) * iod * 0.02, y0 - iod * (0.12 + (i % 4) * 0.04)); c.stroke(); }
+    c.save(); face(); for (const [p, k] of hang.wet) { c.fillStyle = k; c.fill(p); } c.restore();
     hang.drawn = true;
   }
+  function hangAim() { // her head turns to the lens as she is moved: a few passes
+    hang.roll = HANG_AT.roll; const want = hangPlace(HANG_AT);
+    for (let i = 0; i < 4; i++) { hangPose(); hang.off.add(want.clone().sub(eyesMid())); }
+    hangPose();
+  }
   function hangHook() { if (!hang.on) return; hangPose(); aprEyes(); const em = rig.vrm.expressionManager; em?.setValue('blinkLeft', 0); em?.setValue('blinkRight', 0); // (her eyes were solved before she was turned over, 'looking down': the lids followed them half shut)
-    for (const k in HANG_FACE) rig.setMorph(k, HANG_FACE[k]); const t = (performance.now() - hang.t0) / 1000; rig.hairHang = { x: 0.035 * Math.sin(t * 0.37), z: 0.02 * Math.sin(t * 0.23 + 1.3) }; }
-  // where her eyes go: on the line through the frame at eyeY (0 top .. 1 bottom), near enough that the chin-to-eye
-  // span is about a third of the frame; on a narrow frame, far enough for the whole face to fit across it
-  function hangPlace(ho = {}) {
+    for (const k in HANG_FACE) rig.setMorph(k, HANG_FACE[k]); }
+  // where her eyes go: on the line through the frame at eyeX, eyeY (0 top .. 1 bottom); on a narrow frame, far enough
+  // for her face to fit across it
+  function hangPlace(ho) {
     const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), asp = camera.aspect || 16 / 9;
-    const d = ho.d ?? Math.max(0.62, 0.2 / (0.86 * 2 * vt * asp));
-    const ndc = new V3(2 * (ho.eyeX ?? 0.33) - 1, 1 - 2 * (ho.eyeY ?? 0.34), 0.5).unproject(camera).sub(camera.position).normalize();
+    const d = ho.d * Math.max(1, 0.2 / (0.86 * 2 * vt * asp) / 0.62);
+    const ndc = new V3(2 * ho.eyeX - 1, 1 - 2 * ho.eyeY, 0.5).unproject(camera).sub(camera.position).normalize();
     const fwd = camera.getWorldDirection(new V3()), k = d / Math.max(0.2, ndc.dot(fwd));
     return camera.position.clone().addScaledVector(ndc, k);
   }
@@ -4477,25 +4474,20 @@ vec3 wwStretch(vec3 p) {
     perf.gaze(null); perf.leanOv = null; perf.corrOv = null; perf.bodyFrozen = false; if (rig.frozen) perf.recover({});
     if (lstate.stare) stareFace(false);
     hang.keep = { hipQ: rig.nb('hips').quaternion.clone(), dim: [dimState.k ?? 1, dimState.per || null], cold: lstate.coldHer || 0, camDim: camState.dim ?? 1, vis: rig.vrm.scene.visible };
-    hang.on = true; hang.t0 = performance.now(); camState.dim = (camState.dim ?? 1) * 0.82;
+    hang.on = true; camState.dim = (camState.dim ?? 1) * 0.82;
     perf.special = { type: 'pose', fill: hangFill, hang: true }; rig.poseHook = hangHook;
     bangsTo(0, true); rig.hairFront = 0; rig.hairFrontDir = null; rig.hairFall = 0; rig.hairBack = 0;
     peSet('stare', false); peSet('peek', false);
-    lstate.coldHer = 1; applyLights(); herDim(0.42, (n) => (/HAIR|Hair/.test(n) ? 0.9 : /FaceMouth/.test(n) ? 0.5 : /EyeWhite/.test(n) ? 0.78 : 1));
-    // upside down her brows and lid creases curve like a smile and the big toon irises read googly: no brows, no
-    // catchlight, the iris and pupil ~55% so the white shows all round it (fixed, too wide), no glint in it
+    lstate.coldHer = 1; applyLights(); herDim(0.9, (n) => (/FaceMouth/.test(n) ? 0.03 : 1));
+    // upside down her brows curve like a smile, and her own hair is flat cards from under the chin: both off, the hair is drawn
     hang.keep.irisArgs = rig._irisArgs ? [...rig._irisArgs] : null; hang.keep.hid = [];
-    rig.vrm.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && /FaceBrow|EyeHighlight/.test(m.name || '') && m.visible) { hang.keep.hid.push(m); m.visible = false; } });
-    if (!safe()) { rig.setIrisWarp(null); rig.setIrisWarp(0.55, 0, 0.8, 'cut', 0.72, 0.3); }
-    // her hair from the scalp (the bottom of her head now) straight down past the frame: the drawn strands over the model's
-    if (!cur.clumps) curBuild(); cur.to = 1; cur.k = 1; cur.part = 0;
+    rig.vrm.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && /FaceBrow|EyeHighlight|HAIR|Hair/.test(m.name || '') && m.visible) { hang.keep.hid.push(m); m.visible = false; } });
+    document.documentElement.classList.add('is-hanging');
     // place: pose once where she is, measure her eyes, move her so they land on the spot
-    hang.off.set(0, 0, 0); rig.root.updateMatrixWorld(true); hangPose();
-    const want = hangPlace(ho); for (let it = 0; it < 4; it++) { hangPose(); hang.off.add(want.clone().sub(eyesMid())); } hangPose(); // (her head turns to the lens as she moves: a few passes)
-    hang.dbg = { want: want.toArray() };
-    rig.hairHang = { x: 0, z: 0 }; rig.resetPhysics?.();
-    for (let i = 0; i < 70; i++) perf.update(1 / 45); // her hair falls before anyone sees it (kept cheap: it must paint before the OS grabs the frame)
-    rig.vrm.scene.visible = true; render(); hangDraw();
+    hang.off.set(0, 0, 0); rig.root.updateMatrixWorld(true); hangPose(); hangAim();
+    rig.vrm.scene.visible = true; teyeDraw(); // (her drawn eyes shut, their lines off, before the first frame of it)
+    for (let i = 0; i < 4; i++) perf.update(1 / 45); // (few: it must paint before the OS grabs the frame)
+    render(); teyeDraw(); hangDraw();
     emit('hang_face', { on: true });
     return new Promise((res) => { hang.res = res; if (ho.hold !== 0) hang.timer = setTimeout(() => hangEnd(), ho.hold > 0 ? ho.hold : 30000); });
   }
@@ -4503,8 +4495,8 @@ vec3 wwStretch(vec3 p) {
     clearTimeout(hang.timer);
     if (!hang.on) return;
     hang.on = false; const K = hang.keep; hang.keep = null;
-    rig.poseHook = null; perf.special = null; rig.hairHang = null; rig._hairKey = null; rig.nb('hips').quaternion.copy(K.hipQ); // (the pose engine leaves the hips' turn alone: she sat upside down)
-    for (const k in HANG_FACE) rig.setMorph(k, 0); hangDraw(); for (const m of K.hid || []) m.visible = true; rig.setIrisWarp(null); if (K.irisArgs) rig.setIrisWarp(...K.irisArgs); cur.to = 0; cur.k = 0; cur.part = 0;
+    rig.poseHook = null; perf.special = null; rig._hairKey = null; rig.nb('hips').quaternion.copy(K.hipQ); // (the pose engine leaves the hips' turn alone: she sat upside down)
+    document.documentElement.classList.remove('is-hanging'); teyeDraw(); hangDraw(); for (const m of K.hid || []) m.visible = true; rig.setIrisWarp(null); if (K.irisArgs) rig.setIrisWarp(...K.irisArgs);
     camState.dim = K.camDim; lstate.coldHer = K.cold; applyLights(); herDim(K.dim[0], K.dim[1]); rig.vrm.scene.visible = K.vis;
     perf.recover({}); perf.gaze(null);
     // back at the page, head down, writing, as if nothing happened (not an idle clip with the pen at her chin)
