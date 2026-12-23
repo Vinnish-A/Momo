@@ -2084,7 +2084,6 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     porchState.hasPorchKey = true;
     if (typeof onPickupBrassKey === 'function') onPickupBrassKey();
     if (slot.keyAssembly) slot.keyAssembly.visible = false;
-    securityDoorLockInteractable.hint = '[E] 插入黄铜钥匙拧开一楼防盗铁门';
     audio.playSample('key_brass_slide', { gain: 0.65, rate: 1.18, wet: 0.18 });
     triggerFpvAction('key_pickup', 0.56);
     return true;
@@ -2227,18 +2226,14 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       return {
         type: 'porch_brass_key',
         slot: porchState.focusedBrassKey,
-        hint: '[E] 拾取旧信报箱里的扁头黄铜钥匙'
+        hint: '[E] 钥匙'
       };
     }
     if (porchState.focusedMailbox) {
       const sl = porchState.focusedMailbox;
       let suffix = '[E] 拉信报箱门';
       if (sl.state === 'open_broken') suffix = '破损敞开';
-      else if (sl.state === 'rusted_swollen_multi_yank' && !sl.isOpened) {
-        suffix = sl.yankCount > 0 ? `[E] 继续使劲拽 (${sl.yankCount}/3) 或按住硬拽` : '[E] 拉信报箱门（可按住硬拽）';
-      } else if (sl.isOpened) {
-        suffix = '已拉开';
-      }
+      else if (sl.isOpened) suffix = '已拉开';
       return {
         type: 'porch_mailbox',
         slot: sl,
@@ -3131,7 +3126,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       y: fy + 0.85,
       z: roomRec.z + dirZ * 2.52,
       floor: roomRec.floor,
-      hint: '[E] 走近书桌 · 叠手共执旧笔送走她'
+      hint: '[E] 走近书桌'
     });
 
     renderMonitorFrame(0, false, '救我');

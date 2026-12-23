@@ -991,8 +991,7 @@
         penCard.className = 'day0-pen-closeup';
         penCard.hidden = true;
         penCard.innerHTML = `<div class="d0-pen-tag tnum">21:44</div>`
-          + `<svg viewBox="0 0 220 34" width="188" height="28" aria-hidden="true"><rect x="12" y="11" width="16" height="11" rx="2.4" fill="#d9c487" stroke="#6c5622" stroke-width="1"/><polygon points="26,10 176,10.4 182,12 182,21 176,22.6 26,23" fill="#e5b935" fill-opacity=".86" stroke="#6a4e11" stroke-width="1"/><rect x="64" y="14.8" width="110" height="3.2" rx="1" fill="#241a12" opacity=".9"/><polygon points="182,12 204,15.2 204,17.8 182,21" fill="#c9a54a" stroke="#5f4716" stroke-width=".9"/><circle cx="206" cy="16.5" r="1.2" fill="#1e1b18"/></svg>`
-          + `<div class="d0-pen-cap">半透明旧黄色圆珠笔停在桌沿</div>`;
+          + `<svg viewBox="0 0 220 34" width="188" height="28" aria-hidden="true"><rect x="12" y="11" width="16" height="11" rx="2.4" fill="#d9c487" stroke="#6c5622" stroke-width="1"/><polygon points="26,10 176,10.4 182,12 182,21 176,22.6 26,23" fill="#e5b935" fill-opacity=".86" stroke="#6a4e11" stroke-width="1"/><rect x="64" y="14.8" width="110" height="3.2" rx="1" fill="#241a12" opacity=".9"/><polygon points="182,12 204,15.2 204,17.8 182,21" fill="#c9a54a" stroke="#5f4716" stroke-width=".9"/><circle cx="206" cy="16.5" r="1.2" fill="#1e1b18"/></svg>`;
         cur.day0PenCard = penCard;
         L.append(hud, penCard);
         if (scrub && vod.penCloseAt && vod.durSec) {

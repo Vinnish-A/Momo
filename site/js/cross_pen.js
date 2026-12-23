@@ -90,7 +90,7 @@
     node.hidden = true;
     node.setAttribute('role', 'button');
     node.setAttribute('tabindex', '0');
-    node.setAttribute('aria-label', '掉落的旧黄色圆珠笔（拖回画面递给她）');
+    node.setAttribute('aria-label', '旧圆珠笔');
     node.innerHTML = '<div class="cp-body">' + PEN_SVG + '</div>';
     doc.body.appendChild(node);
     st.el = node;

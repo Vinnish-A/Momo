@@ -22,7 +22,6 @@
 .wwg-df-time{width:min(260px,30vw);height:8px;border-radius:4px;background:var(--paper-4,#e3e6ea);overflow:hidden}
 .wwg-df-time i{display:block;height:100%;background:var(--accent,#3c6e91);transition:width 1s linear}
 .wwg-df-time.low i{background:#d9822b}
-.wwg-df-hint{padding:4px 12px;border-radius:6px;background:#fff4e0;color:#8a5a12;font-weight:700;font-size:clamp(17px,1.6vw,20px);border:1px solid #f0d29a}
 .wwg-diff .wwg-foot{gap:18px;flex-wrap:wrap}
 @media (max-width:759px){.wwg-diff .wwg-body{flex-direction:column;gap:10px;padding:8px}.wwg-df-pic{max-width:100%;width:100%;flex:none}}
 `);
@@ -83,8 +82,7 @@
     const dots = el('span', { class: 'wwg-df-dots' }, ...[0, 1, 2, 3, 4].map(() => el('i')));
     const tbar = el('span', { class: 'wwg-df-time' }, el('i', { style: { width: '100%' } }));
     const label = el('span', { html: '哪儿不对劲？' });
-    const hintEl = el('span', { class: 'wwg-df-hint', text: '提示：椅子', hidden: true });
-    P.setFoot(el('div', { style: { display: 'contents' } }, label, dots, tbar, hintEl));
+    P.setFoot(el('div', { style: { display: 'contents' } }, label, dots, tbar));
 
     // ---- 画：静帧 + 钟（A 停在另一个时间，B 是现在）+ 便利贴（和直播画面右下角那张一样）
     const now0 = new Date();
@@ -192,7 +190,7 @@
       tbar.firstChild.style.width = Math.max(0, (1 - t / T) * 100) + '%';
       tbar.classList.toggle('low', T - t <= 15);
       P.setInfo(`剩${Math.max(0, T - t)}秒`);
-      if (t === HINT && !found.has('chair')) { hinted = true; hintEl.hidden = false; g.round(2, { hint: 'chair' }); A.synth.soft('tick').then((b) => A.play(b, { gain: -6 })); }
+      if (t === HINT && !found.has('chair')) { hinted = true; g.round(2, { hint: 'chair' }); A.synth.soft('tick').then((b) => A.play(b, { gain: -6 })); }
       if (t >= T) timeout();
     };
 
@@ -300,7 +298,6 @@
       const initial = bAlpha;
       loupe.hidden = true;
       label.innerHTML = '<b>时间到</b>';
-      hintEl.hidden = true;
       // 不吓人：B 慢慢变成她坐在椅子上，看着你
       const t0 = g.now();
       await new Promise((res) => { const f = () => { const k = Math.min(1, (g.now() - t0) / 3200); bAlpha = initial + (1 - initial) * k; draw(); if (k < 1 && g.alive) requestAnimationFrame(f); else res(); }; f(); });

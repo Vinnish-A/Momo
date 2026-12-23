@@ -210,10 +210,6 @@
     #kp-sub-actions {
       margin-top: 8px; display: flex; flex-direction: column; gap: 5px;
     }
-    #kp-worn-note {
-      font-size: 11px; color: rgba(176, 192, 190, 0.56); text-align: center;
-      letter-spacing: 0.06em; line-height: 1.45;
-    }
     #kp-close-btn {
       margin-top: 4px; width: 100%;
       background: transparent; border: none;
@@ -360,7 +356,6 @@
         </div>
       </div>
       <div id="kp-sub-actions">
-        <div id="kp-worn-note">手电斜照下，0、4、6、8 四个金属键磨掉了漆露出亮铁</div>
         <button type="button" id="kp-close-btn">退开 [Esc]</button>
       </div>
     </div>
@@ -820,49 +815,6 @@
     stairWindowLight.position.set(23.8, 2.95, 0);
     scene.add(stairWindowLight);
 
-    const draftClueCanvas = document.createElement('canvas');
-    draftClueCanvas.width = 512; draftClueCanvas.height = 640;
-    const draftClueTex = new THREE.CanvasTexture(draftClueCanvas);
-    draftClueTex.colorSpace = THREE.SRGBColorSpace;
-    let draftClueDataUrl = '';
-    const draftClueMat = new THREE.MeshStandardMaterial({ map: draftClueTex, roughness: 0.88 });
-
-    function redrawDraftCluePaper(clueLines) {
-      const dctx = draftClueCanvas.getContext('2d');
-      dctx.fillStyle = '#cfc7b2';
-      dctx.fillRect(0, 0, 512, 640);
-      for (let i = 0; i < 1200; i++) {
-        dctx.fillStyle = (i % 2 === 0) ? 'rgba(72,62,48,0.05)' : 'rgba(245,240,225,0.06)';
-        dctx.fillRect(Math.random() * 512, Math.random() * 640, 2.5, 2.5);
-      }
-      dctx.strokeStyle = 'rgba(86, 118, 138, 0.34)';
-      dctx.lineWidth = 1.2;
-      for (let y = 84; y < 600; y += 38) {
-        dctx.beginPath(); dctx.moveTo(28, y); dctx.lineTo(484, y); dctx.stroke();
-      }
-      dctx.fillStyle = '#262b38';
-      dctx.font = 'bold 24px "Noto Serif CJK SC", serif';
-      dctx.fillText('草稿纸背面 · 提问箱留字', 64, 68);
-      dctx.font = '20px "Noto Serif CJK SC", serif';
-      dctx.fillStyle = '#1d2433';
-      const lines = clueLines || [
-        '第0天试播总时长 = 真门门牌 0F:RR',
-        '真门十米内镇流器频闪、门内划纸声',
-        '紧邻假门门牌末位被水渍与开锁广告遮挡'
-      ];
-      let y = 136;
-      lines.forEach((ln, idx) => {
-        dctx.fillText((idx + 1) + '. ' + ln, 64, y);
-        y += 76;
-      });
-      dctx.fillStyle = 'rgba(110, 32, 26, 0.72)';
-      dctx.font = '17px monospace';
-      dctx.fillText('17. ∫₀¹ x²·ln(1+x)dx ... [字迹被雨水洇开]', 64, 546);
-      draftClueTex.needsUpdate = true;
-      try { draftClueDataUrl = draftClueCanvas.toDataURL('image/jpeg', 0.86); } catch (_) {}
-    }
-    redrawDraftCluePaper(null);
-
     function inferZoneFromTag(tag) {
       if (tag.indexOf('foyer') !== -1) return 'foyer';
       if (tag.indexOf('washroom') !== -1) return 'washroom';
@@ -1076,9 +1028,8 @@
       const keypad1fInteractable = {
         type: 'keypad_1f',
         x: 0.96, y: 1.36, z: 6.72, floor: 1,
-        hint: '[E] 一楼防盗门磨损密码盘'
+        hint: '[E] 密码盘'
       };
-      window._keypad1fInteractable = keypad1fInteractable;
       interactables.push(keypad1fInteractable);
 
       const extBill = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.54), MATS.billUtility);
@@ -1126,17 +1077,6 @@
         type: 'carrier_board', carrier: 'bill',
         x: 2.05, y: 1.54, z: 3.24, floor: 1,
         hint: '[E] 水电催缴单'
-      });
-
-      const draftScrap = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.42), draftClueMat);
-      draftScrap.rotation.y = -Math.PI / 2;
-      draftScrap.rotation.z = 0.05;
-      draftScrap.position.set(2.206, 1.02, 3.36);
-      foyerGroup.add(draftScrap);
-      interactables.push({
-        type: 'carrier_board', carrier: 'draft_clue',
-        x: 2.05, y: 1.05, z: 3.36, floor: 1,
-        hint: '[E] 草稿纸残页'
       });
 
       // West Foyer Wall: Master Meter Cabinet & Pitch-Black Empty Concierge Window
@@ -3578,14 +3518,6 @@
         const k = btn.getAttribute('data-kp');
         btn.classList.toggle('worn-key', digits.has(k));
       });
-      const sorted = Array.from(digits).sort();
-      const noteEl = document.getElementById('kp-worn-note');
-      if (noteEl && sorted.length > 0) {
-        noteEl.textContent = `手电斜照下，${sorted.join('、')} 四个金属键磨掉了漆露出亮铁`;
-      }
-      if (window._keypad1fInteractable && sorted.length > 0) {
-        window._keypad1fInteractable.hint = `[E] 一楼防盗门磨损密码盘 (${sorted.join('/')})`;
-      }
     }
 
     function initBlindScreamSchedule() {
@@ -4756,7 +4688,7 @@
           open_broken: '箱门已经坏了',
           welded_rusted_shut: '锈死了，拉不动',
           bent_false_hope_jam: '锁舌卡住了',
-          rusted_swollen_multi_yank: '松了一点，按住 E 使劲拉'
+          rusted_swollen_multi_yank: '松了一点'
         };
         touchFeedback(slot.label + ' · ' + (slot.isOpened ? '拉开了' : result[slot.state] || '合上了'));
         return;
@@ -4935,7 +4867,7 @@
     function openCarrierModal(key) {
       state.modalOpen = true;
       if (document.pointerLockElement) document.exitPointerLock();
-      const url = (key === 'draft_clue') ? draftClueDataUrl : (CARRIER_URLS[key] || CARRIER_URLS.obituary);
+      const url = CARRIER_URLS[key] || CARRIER_URLS.obituary;
       document.getElementById('carrier-modal-img').src = url;
       document.getElementById('carrier-modal').classList.add('open');
     }
@@ -5831,11 +5763,8 @@
           hintEl.classList.remove('visible');
         } else {
           reticle.className = 'focus';
-          hintEl.classList.add('visible');
-          const pct = Math.round(backstageSystem.rt.dragProgress * 100);
-          hintEl.textContent = backstageSystem.rt.draggingPen
-            ? `按住向外缓慢拖出笔仙纸边 (${pct}%) · 切勿中途松手`
-            : '按住鼠标左键向外拖拽 · 叠手把笔送出泛黄笔仙纸边缘';
+          hintEl.classList.toggle('visible', !backstageSystem.rt.draggingPen);
+          hintEl.textContent = '按住';
         }
         return;
       }
@@ -5858,8 +5787,7 @@
       if (it.type === 'room_door') {
         const r = it.room;
         if (r.isTrueTarget && !r.unlocked && backstageSystem.rt.trueDoorPushProgress > 0.001) {
-          const pushPct = Math.round(backstageSystem.rt.trueDoorPushProgress * 100);
-          hintEl.textContent = `${r.code} · 硬挤推门中 (${pushPct}%)`;
+          hintEl.textContent = r.code;
         } else if (state.listeningHeld) {
           state.listenProgress = Math.min(1.0, state.listenProgress + dt * 1.15);
           hintEl.textContent = r.code;

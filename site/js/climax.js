@@ -363,7 +363,7 @@
     await WW.action.perform({id:'write',args:{ms:2700}});
     S.gaze('camera',{hold:60000,blink:false});
     sysNotice((D.st.name || '你') + ' 重新进入了直播间');
-    U?.chat?.setInput?.({ enabled: true, placeholder: '说点什么吧（或发出暗号 / 拖动底下的黄圆珠笔）' });
+    U?.chat?.setInput?.({ enabled: true, placeholder: '说点什么吧' });
 
     WW.crossPen.configure({mode:'act5',autoEnterOnDrop:false,allowPortal:false,allowCatch:false,signalSent:false,onCatch:null,onPortalArmed:null});
     // 1) Momo locks eyes with a cold smirk and deliberately tips the 3D pen holder with one finger!
