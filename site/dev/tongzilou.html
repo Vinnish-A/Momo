@@ -394,7 +394,7 @@
     import { towerObituaries } from '../js/tower-obituaries.js';
     import { penLight, doorCue } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
-    import { driveWraith } from '/motions/motions/corridor.js';
+    import { driveWraith } from '/motions/motions/wraith.js';
     import * as THREE from 'three';
     import { createDualHandFpvRig } from '../js/games/vr/tongzilou-fpv-hand.js';
     import {
@@ -1630,7 +1630,7 @@
       lw0.rotation.y = Math.PI / 2; lw0.position.set(-1.7, H / 2, 1.80);
       const rw0 = new THREE.Mesh(new THREE.PlaneGeometry(3.5, H), MATS.stairDadoWall);
       rw0.rotation.y = -Math.PI / 2; rw0.position.set(1.7, H / 2, 1.80);
-      eg.add(fl0, cl0, bkL, bkR, bkBot, bkTop, winGlass, winSill, lw0, rw0);
+      eg.add(fl0, cl0, bkL, bkR, bkBot, bkTop, winGlass, winSill, lw0, rw0, innerFrontWall(3.4, H, 1, MATS.stairDadoWall));
 
       // Softly breathing shortened cloth curtain beside 314 safe-room window
       if (!window._curtainMatSafe) {
@@ -1705,6 +1705,17 @@
       });
     }
 
+    // 门两边朝屋里的那一面墙：走廊那面是单面的，少了它，从屋里看出去墙是透明的
+    function innerFrontWall(w, H, dirZ, mat) {
+      const g = new THREE.Group(), side = (w - 0.98) / 2;
+      for (const [pw, ph, x, y] of [[side, H, -(0.49 + side / 2), H / 2], [side, H, 0.49 + side / 2, H / 2], [0.98, H - 2.08, 0, 2.08 + (H - 2.08) / 2]]) {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+        p.position.set(x, y, dirZ * 0.02); if (dirZ < 0) p.rotation.y = Math.PI;
+        g.add(p);
+      }
+      return g;
+    }
+
     function buildOpenEasterRoomInterior(roomRec, variantIdx, openAngleRad, isDecoyShell) {
       // Builds a complete walkable 1990s rental/dorm interior behind each of the ~20% randomly unclosed doors per floor
       const fy = (roomRec.floor - 1) * BUILDING.floorHeight;
@@ -1750,6 +1761,7 @@
       const rw = new THREE.Mesh(new THREE.PlaneGeometry(3.46, H), MATS.stairDadoWall);
       rw.rotation.y = -Math.PI / 2; rw.position.set(1.68, H / 2, dirZ * 1.74);
       rg.add(fl, cl, bkL, bkR, bkBot, bkTop, winPane, sill, lw, rw);
+      rg.add(innerFrontWall(3.36, H, dirZ, MATS.stairDadoWall));
 
       // Deformable Motions-PR#5 shortened curtain (some rooms exhibit subtle cloth_press hidden face relief!)
       if (!window._curtainMatEerie) {
@@ -2922,7 +2934,7 @@
         }
 
         return {
-          root, modelPivot, bones, boneIndexByName, restPos,
+          root, modelPivot, bones, boneIndexByName, restPos, worldRestQuats,
           setBoneCharEuler, setFacialHorrorMorph, morphMeshes
         };
       }
@@ -2943,8 +2955,6 @@
         bodyPivot: ch.modelPivot,
         ch: ch,
         standingHeightM: 1.62,
-        screamBlend: 0.0,
-        whisperBlend: 0.35,
         vigilTimer: 3.2,
         vigilMoveTimer: 0.0,
         blinkCooldown: 0.0,
@@ -3066,7 +3076,6 @@
         stunTimer: 0.0,
         premonitionTimer: 0.0,
         screamPoseTimer: 0.0,
-        animPhase: 0.0,
         onStairs: false,
         patrolDir: 1,
         prevInWashroomDoorway: false,
@@ -4307,7 +4316,6 @@
           m.onStairs = (res.zone === 'stair');
           m.yaw = Math.atan2(dx / len, dz / len);
         }
-        m.animPhase += dt * m.speed * (m.onStairs ? 3.2 : 2.35);
       }
       ghostFootsteps(dist3D);
 
@@ -5749,9 +5757,8 @@
       // 原地放一段她的动作，逐帧截图用
       film: (o, k, gap) => {
         const m = Object.assign(state.monster, o);
-        if (!k) monsterRig.initialized = false;
+        if (!k) { monsterRig.initialized = false; monsterRig.motion = null; }
         for (let i = 0; i < Math.round(gap * 60); i++) {
-          m.animPhase += m.speed * 2.35 / 60;
           poseMonster(m, 1 / 60, (k * gap) + i / 60, Math.hypot(m.x - state.px, m.z - state.pz));
         }
         monsterRig.root.visible = true; monsterRig.root.position.set(m.x, m.y, m.z); monsterRig.root.rotation.y = m.yaw;

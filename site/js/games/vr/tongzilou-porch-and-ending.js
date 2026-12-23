@@ -1,4 +1,5 @@
-import { driveWraith, guideHostHand } from '/motions/motions/corridor.js';
+import { guideHostHand } from '/motions/motions/corridor.js';
+import { driveWraith } from '/motions/motions/wraith.js';
 // ============================================================================
 // MOMO ACT 5 — REAL PBR LIBRARY, REAL RECORDED FOLEY ENGINE,
 // 1F EXTERIOR PORCH 38-SLOT 6-STATE MAILBOXES & DUAL-UNLOCK SECURITY DOOR,
@@ -3504,8 +3505,8 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     const viewYaw = playerState.yaw;
     const fwdX = -Math.sin(viewYaw), fwdZ = -Math.cos(viewYaw);
     const leftX = -Math.cos(viewYaw), leftZ = Math.sin(viewYaw);
-    const shoulderX = playerState.px + leftX * 0.42 + fwdX * 0.34;
-    const shoulderZ = playerState.pz + leftZ * 0.42 + fwdZ * 0.34;
+    const shoulderX = playerState.px + leftX * 0.35 + fwdX * 0.42;
+    const shoulderZ = playerState.pz + leftZ * 0.35 + fwdZ * 0.42;
     monsterRig.root.visible = true;
     monsterRig.root.position.set(shoulderX, playerState.py, shoulderZ);
     monsterRig.root.rotation.y = Math.atan2(playerState.px + fwdX * 0.6 - shoulderX, playerState.pz + fwdZ * 0.6 - shoulderZ);
