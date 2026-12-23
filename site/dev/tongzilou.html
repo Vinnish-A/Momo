@@ -388,7 +388,8 @@
   <script type="module">
     import * as corridorMotions from '/motions/motions/corridor.js';
     import { ceremonySound, danceReprise } from '../js/room-reprises.js';
-    import { thirdFloor } from '../js/third-floor.js';
+    import { thirdFloor, residentsReady } from '../js/third-floor.js';
+    import { towerProps } from '../js/tower-props.js';
     import { towerHunt, climb } from '../js/tower-hunt.js';
     import { towerObituaries } from '../js/tower-obituaries.js';
     import { penLight, doorCue } from '../js/pen-glow.js';
@@ -523,20 +524,20 @@
     const vmHemi = new THREE.HemisphereLight(0x223344, 0x080a0e, 0.20);
     vmScene.add(vmHemi);
 
-    const vmTorchLight = new THREE.DirectionalLight(0xa8cce6, 0.72);
-    vmTorchLight.position.set(-0.28, 0.08, 0.16);
-    vmTorchLight.castShadow = true;
-    vmTorchLight.shadow.mapSize.set(512, 512);
-    vmTorchLight.shadow.camera.near = 0.04;
-    vmTorchLight.shadow.camera.far = 1.40;
-    vmTorchLight.shadow.camera.left = -0.28;
-    vmTorchLight.shadow.camera.right = 0.28;
-    vmTorchLight.shadow.camera.top = 0.28;
-    vmTorchLight.shadow.camera.bottom = -0.28;
-    vmTorchLight.shadow.bias = -0.0007;
-    vmTorchLight.target.position.set(0.0, -0.12, -0.30);
-    vmCamera.add(vmTorchLight);
-    vmCamera.add(vmTorchLight.target);
+    const vmFillLight = new THREE.DirectionalLight(0x8fb0c8, 0.10);   // 楼道窗外那点冷光
+    vmFillLight.position.set(-0.28, 0.08, 0.16);
+    vmFillLight.castShadow = true;
+    vmFillLight.shadow.mapSize.set(512, 512);
+    vmFillLight.shadow.camera.near = 0.04;
+    vmFillLight.shadow.camera.far = 1.40;
+    vmFillLight.shadow.camera.left = -0.28;
+    vmFillLight.shadow.camera.right = 0.28;
+    vmFillLight.shadow.camera.top = 0.28;
+    vmFillLight.shadow.camera.bottom = -0.28;
+    vmFillLight.shadow.bias = -0.0007;
+    vmFillLight.target.position.set(0.0, -0.12, -0.30);
+    vmCamera.add(vmFillLight);
+    vmCamera.add(vmFillLight.target);
 
     const vmWorldKeyLight = new THREE.DirectionalLight(0xe48832, 0.0);
     vmWorldKeyLight.position.set(0.0, 0.48, -0.10);
@@ -739,10 +740,6 @@
         map: textures.tileWashroom, bumpMap: textures.tileWashroom_bump, bumpScale: 0.016,
         roughness: 0.36, metalness: 0.12
       }),
-      roomDoor: new THREE.MeshStandardMaterial({
-        map: pbr.rustyPaintDiff, normalMap: pbr.rustyPaintNor, normalScale: new THREE.Vector2(0.95, 0.95),
-        roughnessMap: pbr.rustyPaintRough, roughness: 0.68, metalness: 0.48
-      }),
       ironDoor1F: new THREE.MeshStandardMaterial({
         map: pbr.rustyPaintDiff, normalMap: pbr.rustyPaintNor, normalScale: new THREE.Vector2(1.15, 1.15),
         roughnessMap: pbr.rustyPaintRough, roughness: 0.66, metalness: 0.58
@@ -784,6 +781,8 @@
     /* =========================================================================
        5. BUILD THE 1–6F 96-ROOM TONGZILOU, 1F EXTERIOR PORCH & STAIRWELLS
        ========================================================================= */
+    await pbr.whenReady();   // 门漆、铁锈要拿真贴图来画
+    const props = towerProps(THREE, { pbr, maxAniso });
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
     const floorGroups = {};
@@ -802,16 +801,23 @@
     const MAX_ACTIVE_VOICE_LIGHTS = 4;
     const voiceLightPool = [];
     for (let i = 0; i < MAX_ACTIVE_VOICE_LIGHTS; i++) {
-      const sl = new THREE.SpotLight(0xe48832, 0, 5.4, Math.PI * 0.36, 0.78, 1.55);
+      const sl = new THREE.SpotLight(0xf2a862, 0, 9.5, Math.PI * 0.44, 0.7, 1.3);
       sl.castShadow = (i < 2);
       if (i < 2) sl.shadow.mapSize.set(256, 256);
       sl.shadow.camera.near = 0.10;
-      sl.shadow.camera.far = 5.5;
+      sl.shadow.camera.far = 9.5;
       sl.shadow.bias = -0.0014;
       scene.add(sl);
       scene.add(sl.target);
       voiceLightPool.push(sl);
     }
+
+    // 灯泡照到地上、墙上再弹回来的光：天花板和上半面墙靠它
+    const lampBounce = [0, 1].map(() => {
+      const l = new THREE.PointLight(0xe2a468, 0, 10, 1.1);
+      scene.add(l);
+      return l;
+    });
 
     const stairWindowLight = new THREE.PointLight(0x557b9e, 2.2, 6.2, 1.6);
     stairWindowLight.position.set(23.8, 2.95, 0);
@@ -951,7 +957,7 @@
       tr.doorAngle=tr.targetDoorAngle=tr.doorPivot.rotation.y=0.46;
       state.monster.active=false;
       state.screamRuntime.frozen=true;
-      await pbr.whenReady();
+      await Promise.all([pbr.whenReady(), residentsReady]);
       const now=performance.now()*0.001;
       for(let i=0;i<45;i++)backstageSystem.holdShoulderWraith(state,monsterRig,1/60,now+i/60,0.6);
       camera.position.set(state.px,state.py+BUILDING.eyeHeight,state.pz);
@@ -1111,12 +1117,12 @@
       ceil.position.set(0, fy + H, -3.40);
       wg.add(fl, puddle, ceil);
 
-      const wN = new THREE.Mesh(new THREE.PlaneGeometry(4.4, H), MATS.washroomTile);
+      const wN = new THREE.Mesh(props.tiled(new THREE.PlaneGeometry(4.4, H), 4.4, H), MATS.washroomTile);
       wN.position.set(0, fy + H / 2, -5.25);
-      const wW = new THREE.Mesh(new THREE.PlaneGeometry(3.7, H), MATS.washroomTile);
+      const wW = new THREE.Mesh(props.tiled(new THREE.PlaneGeometry(3.7, H), 3.7, H), MATS.washroomTile);
       wW.rotation.y = Math.PI / 2;
       wW.position.set(-2.2, fy + H / 2, -3.40);
-      const wE = new THREE.Mesh(new THREE.PlaneGeometry(3.7, H), MATS.washroomTile);
+      const wE = new THREE.Mesh(props.tiled(new THREE.PlaneGeometry(3.7, H), 3.7, H), MATS.washroomTile);
       wE.rotation.y = -Math.PI / 2;
       wE.position.set(2.2, fy + H / 2, -3.40);
       wg.add(wN, wW, wE);
@@ -1144,31 +1150,7 @@
         });
       }
 
-      // Half-height tiled sink trough island + rusted standpipes & dripping taps
-      const troughBase = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.86, 0.84), MATS.washroomTile);
-      troughBase.position.set(0, fy + 0.43, -3.40);
-      const troughRim = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.06, 0.90), MATS.stairConcrete);
-      troughRim.position.set(0, fy + 0.87, -3.40);
-      const spineWall = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.48, 0.16), MATS.washroomTile);
-      spineWall.position.set(0, fy + 1.12, -3.40);
-      // Grimy cracked mirror strip on north tiled wall
-      const oldMirror = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.75, 0.68),
-        new THREE.MeshStandardMaterial({ color: 0x263236, roughness: 0.14, metalness: 0.82 })
-      );
-      oldMirror.position.set(0, fy + 1.52, -5.23);
-      wg.add(troughBase, troughRim, spineWall, oldMirror);
-
-      [-0.62, 0.62].forEach((fx) => {
-        [-1, 1].forEach((side) => {
-          const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), MATS.rustedIron);
-          tap.rotation.x = Math.PI / 2;
-          tap.position.set(fx, fy + 1.14, -3.40 + side * 0.15);
-          const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.06, 8), MATS.rustedIron);
-          spout.position.set(fx, fy + 1.11, -3.40 + side * 0.22);
-          wg.add(tap, spout);
-        });
-      });
+      props.washroom(wg, fy, MATS.washroomTile, MATS.stairConcrete);
 
       const redBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.28, 14), MATS.redPlastic);
       redBucket.position.set(-1.72, fy + 0.14, -4.75);
@@ -1515,40 +1497,6 @@
             ctx.fillStyle = idx % 2 === 0 ? 'rgba(126, 48, 44, 0.45)' : 'rgba(44, 72, 88, 0.38)';
             ctx.fillRect(0, sy, 512, 14);
           });
-        } else if (opts.pattern === 'shirt') {
-          // Subtle vertical shirt placket seam, collar grime shadow & pocket stitching
-          ctx.fillStyle = 'rgba(18, 22, 26, 0.28)';
-          ctx.fillRect(246, 0, 20, 512);
-          bctx.fillStyle = '#a8a8a8';
-          bctx.fillRect(247, 0, 18, 512);
-          for (let by = 75; by < 450; by += 78) {
-            ctx.fillStyle = 'rgba(185, 182, 172, 0.48)';
-            ctx.beginPath(); ctx.arc(256, by, 4.2, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.strokeStyle = 'rgba(20, 24, 28, 0.32)';
-          ctx.lineWidth = 2.2;
-          ctx.strokeRect(306, 138, 72, 82);
-        } else if (opts.pattern === 'trousers') {
-          // Outseam welt stitch, waistband channel & knee crease wear
-          ctx.fillStyle = 'rgba(12, 15, 20, 0.36)';
-          ctx.fillRect(0, 0, 512, 34);
-          ctx.fillRect(124, 0, 5, 512);
-          ctx.fillRect(382, 0, 5, 512);
-          bctx.fillStyle = '#b4b4b4';
-          bctx.fillRect(124, 0, 5, 512);
-          bctx.fillRect(382, 0, 5, 512);
-          const kw = ctx.createRadialGradient(256, 265, 10, 256, 265, 130);
-          kw.addColorStop(0, 'rgba(185, 190, 192, 0.11)');
-          kw.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = kw;
-          ctx.fillRect(0, 130, 512, 260);
-        } else if (opts.pattern === 'rib_sock') {
-          for (let x = 0; x < 512; x += 10) {
-            ctx.fillStyle = 'rgba(14, 16, 18, 0.22)';
-            ctx.fillRect(x, 0, 4, 210);
-            bctx.fillStyle = '#383838';
-            bctx.fillRect(x, 0, 4, 210);
-          }
         }
 
         // Soft vertical drape fold shadows + bump ridges
@@ -2084,19 +2032,12 @@
           }
         }
 
-        // Sparse, Uncanny & High-Detail Deformable Corridor Laundry (ONLY 8 non-repetitive items across all 6 floors!)
-        // Emphasizes the creepy empty human-silhouette hanging shirt; zero untextured cubes, full 512x512 ghostRobe-composited fabric & 60Hz vertex wind physics!
+        // 每层稀稀拉拉挂几件，多是空衬衫
         if (!window._laundryMats) {
           window._laundryMats = {
-            paleEerieShirt: makeWovenClothMaterialPair({ baseColor: '#788286', pattern: 'shirt', grimeAlpha: 0.48, bumpScale: 0.018 }),
-            darkWorkShirt:  makeWovenClothMaterialPair({ baseColor: '#3a434a', pattern: 'shirt', grimeAlpha: 0.44, bumpScale: 0.018 }),
-            ochreOldShirt:  makeWovenClothMaterialPair({ baseColor: '#6d695d', pattern: 'shirt', grimeAlpha: 0.50, bumpScale: 0.018 }),
             plaidDampSheet: makeWovenClothMaterialPair({ baseColor: '#4a565a', pattern: 'plaid', grimeAlpha: 0.38, bumpScale: 0.015 }),
             fadedSheet2:    makeWovenClothMaterialPair({ baseColor: '#5c5852', pattern: 'plaid', stripes: ['rgba(68,54,48,0.30)', 'rgba(36,52,58,0.24)'], grimeAlpha: 0.42 }),
-            wornTrousers:   makeWovenClothMaterialPair({ baseColor: '#323a44', pattern: 'trousers', grimeAlpha: 0.40, bumpScale: 0.016 }),
             stripedTowel:   makeWovenClothMaterialPair({ baseColor: '#6e6358', pattern: 'towel_stripe', grimeAlpha: 0.38, bumpScale: 0.016 }),
-            knitSockDark:   makeWovenClothMaterialPair({ baseColor: '#3c4044', pattern: 'rib_sock', grimeAlpha: 0.35, bumpScale: 0.015 }),
-            knitSockGrey:   makeWovenClothMaterialPair({ baseColor: '#585a58', pattern: 'rib_sock', grimeAlpha: 0.38, bumpScale: 0.015 }),
             hangerWire:     MATS.pipeMetal,
             agedWoodPin:    MATS.woodHandrail
           };
@@ -2174,59 +2115,16 @@
           };
         }
 
-        function spawnEerieShirt(cx, rodY, zOff, mat, floorNum, phaseVal) {
+        function spawnEerieShirt(cx, rodY, zOff, color, floorNum, phaseVal) {
           const pivot = new THREE.Group();
           pivot.position.set(cx, rodY, zOff);
           pivot.add(buildWireCoatHanger());
           const rec = { pivot, x: cx, z: zOff, floor: floorNum, phase: phaseVal, wakeX: 0, wakeZ: 0, wakeVX: 0, wakeVZ: 0, parts: [] };
 
-          // High-subdivision open-bottom organic draped shirt torso (18 radial x 16 vertical rings)
-          const torsoGeo = new THREE.CylinderGeometry(0.175, 0.225, 0.76, 18, 16, true);
-          const tp = torsoGeo.attributes.position;
-          for (let i = 0; i < tp.count; i++) {
-            let vx = tp.getX(i), vy = tp.getY(i), vz = tp.getZ(i);
-            const ang = Math.atan2(vz, vx);
-            const tDown = (0.38 - vy) / 0.76; // 0 shoulder -> 1 hem
-            // Flatten front-to-back like an empty damp shirt hanging on a thin hanger + natural vertical folds
-            const fold = Math.sin(ang * 7.0 + tDown * 2.2) * (0.008 + tDown * 0.020);
-            vx = vx * (0.34 + tDown * 0.08) + fold;
-            vz = vz * (1.02 - Math.pow(1 - tDown, 2) * 0.06);
-            // Asymmetric unbuttoned saggy collar dip & uneven wet hemline
-            const hemSag = -Math.cos(ang * 2.0) * 0.018 * tDown;
-            tp.setXYZ(i, vx, vy - 0.44 + hemSag, vz);
-          }
-          torsoGeo.computeVertexNormals();
-          const torsoMesh = new THREE.Mesh(torsoGeo, mat);
-          pivot.add(torsoMesh);
-          registerClothMesh(torsoMesh, -0.06, -0.84, rec);
-
-          // Collared neckline flaps
-          [-1, 1].forEach((side) => {
-            const colGeo = new THREE.PlaneGeometry(0.085, 0.11, 4, 4);
-            const col = new THREE.Mesh(colGeo, mat);
-            col.position.set(0.025, -0.095, side * 0.055);
-            col.rotation.set(side * 0.25, Math.PI / 2 + side * 0.28, 0.18);
-            pivot.add(col);
-          });
-
-          // Two hollow, limp hanging long sleeves (12 radial x 12 vertical segments — sways like empty arms!)
-          [-1, 1].forEach((side) => {
-            const slvGeo = new THREE.CylinderGeometry(0.056, 0.044, 0.58, 12, 12, true);
-            const sp = slvGeo.attributes.position;
-            for (let i = 0; i < sp.count; i++) {
-              let vx = sp.getX(i), vy = sp.getY(i), vz = sp.getZ(i);
-              const sDown = (0.29 - vy) / 0.58;
-              const bendOut = side * (0.195 + Math.sin(sDown * Math.PI * 0.65) * 0.055);
-              const wrinkle = Math.sin(sDown * 14.0 + side) * 0.004;
-              vx = vx * 0.58 + wrinkle;
-              tp;
-              sp.setXYZ(i, vx, vy - 0.37, vz * 0.88 + bendOut);
-            }
-            slvGeo.computeVertexNormals();
-            const slvMesh = new THREE.Mesh(slvGeo, mat);
-            pivot.add(slvMesh);
-            registerClothMesh(slvMesh, -0.08, -0.72, rec);
-          });
+          const parts = props.shirt(color, Math.round(phaseVal * 10));
+          pivot.add(parts.body, ...parts.sleeves, parts.collar);
+          registerClothMesh(parts.body, -0.1, -0.86, rec);
+          parts.sleeves.forEach(m => registerClothMesh(m, -0.12, -0.72, rec));
 
           fGrp.add(pivot);
           deformableClothes.push(rec);
@@ -2259,116 +2157,30 @@
           deformableClothes.push(rec);
         }
 
-        function spawnSingleWeatheredTrousers(cx, rodY, zOff, mat, floorNum, phaseVal) {
-          // Only ONE pair of trousers in the entire 6-floor building — contiguous subdivided fabric mesh, zero primitive cylinders!
-          const pivot = new THREE.Group();
-          pivot.position.set(cx, rodY, zOff);
-          pivot.add(buildAgedWoodenClothespin(0, -0.014, -0.13));
-          pivot.add(buildAgedWoodenClothespin(0, -0.014, +0.13));
-
-          const rec = { pivot, x: cx, z: zOff, floor: floorNum, phase: phaseVal, wakeX: 0, wakeZ: 0, wakeVX: 0, wakeVZ: 0, parts: [] };
-
-          // Draped pelvis/waistband block
-          const pelGeo = new THREE.CylinderGeometry(0.155, 0.165, 0.24, 16, 6, true);
-          const pp = pelGeo.attributes.position;
-          for (let i = 0; i < pp.count; i++) {
-            const vx = pp.getX(i), vy = pp.getY(i), vz = pp.getZ(i);
-            const fold = Math.sin(Math.atan2(vz, vx) * 6.0) * 0.006;
-            pp.setXYZ(i, vx * 0.36 + fold, vy - 0.13, vz);
-          }
-          pelGeo.computeVertexNormals();
-          const pelMesh = new THREE.Mesh(pelGeo, mat);
-          pivot.add(pelMesh);
-          registerClothMesh(pelMesh, -0.01, -0.98, rec);
-
-          // Continuous full-length subdivided trouser legs (14 radial x 16 vertical rings each with soft knee crease)
-          [-0.084, 0.084].forEach((lz, idx) => {
-            const legGeo = new THREE.CylinderGeometry(0.076, 0.058, 0.76, 14, 16, true);
-            const lp = legGeo.attributes.position;
-            for (let i = 0; i < lp.count; i++) {
-              const vx = lp.getX(i), vy = lp.getY(i), vz = lp.getZ(i);
-              const tL = (0.38 - vy) / 0.76;
-              const kneeCrease = Math.exp(-Math.pow((tL - 0.48) / 0.14, 2)) * 0.012 * (idx === 0 ? 1 : -1);
-              const creaseFold = Math.sin(Math.atan2(vz, vx) * 5.0 + tL * 3.0) * 0.005;
-              lp.setXYZ(i, vx * 0.46 + kneeCrease + creaseFold, vy - 0.61, vz * 0.88 + lz * (1.0 + tL * 0.08));
-            }
-            legGeo.computeVertexNormals();
-            const legMesh = new THREE.Mesh(legGeo, mat);
-            pivot.add(legMesh);
-            registerClothMesh(legMesh, -0.01, -0.99, rec);
-          });
-
-          fGrp.add(pivot);
-          deformableClothes.push(rec);
-        }
-
-        function spawnSmallWireSockRing(cx, rodY, zOff, floorNum, phaseVal) {
-          // One sparse rusted-wire oval hanger holding just 3 softly curved knit socks (one missing pair) — ZERO plastic cubes!
-          const pivot = new THREE.Group();
-          pivot.position.set(cx, rodY, zOff);
-          const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.11, 6), LMAT.hangerWire);
-          hook.position.y = -0.055;
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.0032, 6, 18), MATS.rustedIron);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.y = -0.11;
-          pivot.add(hook, ring);
-
-          const rec = { pivot, x: cx, z: zOff, floor: floorNum, phase: phaseVal, wakeX: 0, wakeZ: 0, wakeVX: 0, wakeVZ: 0, parts: [] };
-          [0.2, 2.35, 4.15].forEach((ang, sIdx) => {
-            const sx = Math.cos(ang) * 0.108, sz = Math.sin(ang) * 0.108;
-            pivot.add(buildAgedWoodenClothespin(sx, -0.122, sz));
-
-            // Continuous curved L-shaped lofted sock geometry (12 rings x 10 radial segs, seamless heel curve!)
-            const sockCurve = new THREE.CatmullRomCurve3([
-              new THREE.Vector3(sx, -0.135, sz),
-              new THREE.Vector3(sx, -0.215, sz - 0.004),
-              new THREE.Vector3(sx, -0.285, sz + 0.008),
-              new THREE.Vector3(sx + 0.004, -0.325, sz + 0.048),
-              new THREE.Vector3(sx + 0.006, -0.342, sz + 0.088)
-            ]);
-            const sockGeo = new THREE.TubeGeometry(sockCurve, 14, 0.021, 10, false);
-            const sp = sockGeo.attributes.position;
-            for (let k = 0; k < sp.count; k++) {
-              // Flatten sock laterally like soft damp knit cotton
-              const px = sp.getX(k);
-              sp.setX(k, sx + (px - sx) * 0.44);
-            }
-            sockGeo.computeVertexNormals();
-            const sockMesh = new THREE.Mesh(sockGeo, sIdx === 1 ? LMAT.knitSockGrey : LMAT.knitSockDark);
-            pivot.add(sockMesh);
-            registerClothMesh(sockMesh, -0.12, -0.36, rec);
-          });
-
-          fGrp.add(pivot);
-          deformableClothes.push(rec);
-        }
-
-        // Curated sparse placement per floor (total 8 pieces across all 6 floors — zero repetitive trouser rows!)
+        // Curated sparse placement per floor
         if (f === 1) {
           const yAt = addSaggingClotheslineWire(fGrp, 11.4, fy + 2.50);
-          spawnEerieShirt(11.4, yAt(-0.48), -0.48, LMAT.paleEerieShirt, 1, 0.7);
+          spawnEerieShirt(11.4, yAt(-0.48), -0.48, 'pale', 1, 0.7);
         } else if (f === 2) {
           const yAt = addSaggingClotheslineWire(fGrp, -9.6, fy + 2.52);
           spawnDampSheet(-9.6, yAt(0.46), 0.46, 0.72, 0.98, LMAT.plaidDampSheet, 2, 1.9);
           // 二楼多是衬衫：隔几米一件，挂在人肩膀的高度，暗处像站着人
-          [[-14.2, 0.5, 'paleEerieShirt'], [-4.6, -0.5, 'paleEerieShirt'], [3.9, 0.45, 'darkWorkShirt'],
-           [8.6, -0.35, 'paleEerieShirt'], [14.3, 0.5, 'paleEerieShirt']].forEach(([x, z, mat], i) => {
+          [[-14.2, 0.5, 'pale'], [-4.6, -0.5, 'pale'], [3.9, 0.45, 'dark'],
+           [8.6, -0.35, 'pale'], [14.3, 0.5, 'pale']].forEach(([x, z, mat], i) => {
             const y = addSaggingClotheslineWire(fGrp, x, fy + 2.05);
-            spawnEerieShirt(x, y(z), z, LMAT[mat], 2, 2.2 + i * 1.3);
+            spawnEerieShirt(x, y(z), z, mat, 2, 2.2 + i * 1.3);
           });
         } else if (f === 3) {
           const yAtW = addSaggingClotheslineWire(fGrp, -12.8, fy + 2.49);
-          spawnEerieShirt(-12.8, yAtW(0.50), 0.50, LMAT.darkWorkShirt, 3, 3.1);
+          spawnEerieShirt(-12.8, yAtW(0.50), 0.50, 'dark', 3, 3.1);
           const yAtE = addSaggingClotheslineWire(fGrp, 7.2, fy + 2.51);
           spawnDampSheet(7.2, yAtE(-0.56), -0.56, 0.30, 0.56, LMAT.stripedTowel, 3, 4.4);
         } else if (f === 4) {
           const yAt = addSaggingClotheslineWire(fGrp, -8.4, fy + 2.50);
-          spawnSingleWeatheredTrousers(-8.4, yAt(-0.46), -0.46, LMAT.wornTrousers, 4, 2.5);
+          spawnEerieShirt(-8.4, yAt(-0.46), -0.46, 'dark', 4, 2.5);
         } else if (f === 5) {
           const yAtE = addSaggingClotheslineWire(fGrp, 12.2, fy + 2.49);
-          spawnEerieShirt(12.2, yAtE(0.48), 0.48, LMAT.ochreOldShirt, 5, 5.2);
-          const yAtW = addSaggingClotheslineWire(fGrp, -11.5, fy + 2.52);
-          spawnSmallWireSockRing(-11.5, yAtW(-0.52), -0.52, 5, 1.3);
+          spawnEerieShirt(12.2, yAtE(0.48), 0.48, 'ochre', 5, 5.2);
         } else if (f === 6) {
           const yAt = addSaggingClotheslineWire(fGrp, 7.6, fy + 2.51);
           spawnDampSheet(7.6, yAt(-0.44), -0.44, 0.66, 0.92, LMAT.fadedSheet2, 6, 3.8);
@@ -2408,23 +2220,18 @@
             jambTop.position.set(0, doorH + 0.025, 0.01);
             frame.add(jambL, jambR, jambTop);
 
-            const voidPlane = new THREE.Mesh(
-              new THREE.PlaneGeometry(doorW - 0.02, doorH - 0.02),
-              new THREE.MeshBasicMaterial({ color: 0x020304 })
-            );
-            voidPlane.position.set(0, doorH / 2, -0.03);
+            const voidPlane = props.doorMouth();
             bayGroup.add(frame, voidPlane);
 
             const doorPivot = new THREE.Group();
             doorPivot.position.set(-doorW / 2 + 0.03, 0, 0.03);
-            const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.05), MATS.roomDoor);
-            doorLeaf.position.set(doorW / 2 - 0.03, doorH / 2, 0);
-            doorPivot.add(doorLeaf);
+            props.door(doorPivot, Math.imul(f * 97 + cfg.num * 31, 2654435761) >>> 27);
 
             // Gonjiam Peephole Bloodshot Eye Texture
             const peepEyeMat = new THREE.MeshBasicMaterial({ color: 0xd8e2de, transparent: true, opacity: 0.0 });
             const peepEye = new THREE.Mesh(new THREE.CircleGeometry(0.022, 12), peepEyeMat);
-            peepEye.position.set(doorW / 2 - 0.03, doorH * 0.71, 0.028);
+            peepEye.position.set(doorW / 2 - 0.03, doorH * 0.71, 0.0285);
+            peepEye.scale.setScalar(0.9);
             doorPivot.add(peepEye);
 
             const tuckedBill = new THREE.Mesh(
@@ -2446,8 +2253,8 @@
             bayGroup.add(plate);
 
             // Wall Water Meter Box + Vertical Rusted Pipe
-            const meterBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.10), MATS.pipeMetal);
-            meterBox.position.set(0.84, 1.42, 0.05);
+            const meterBox = props.meter();
+            meterBox.position.set(0.84, 1.52, 0.06);
             const meterPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, H, 6), MATS.rustedIron);
             meterPipe.position.set(1.02, H / 2, 0.04);
             bayGroup.add(meterBox, meterPipe);
@@ -2509,23 +2316,15 @@
     /* =========================================================================
        6. DUAL-HAND FPV RIG (`tongzilou-fpv-hand.js`):
           - Right Hand: 17-Bone Manifold Hand + 1990s Yellow Hero Ballpoint Pen
-          - Left Hand:  17-Bone Manifold Hand + 3D Vintage Painted-Iron Flashlight
+          - Left Hand:  空手，跑动和伸手时才出现
        ========================================================================= */
     const dualFpv = createDualHandFpvRig(THREE, renderer, maxAniso, pbr);
     vmCamera.add(dualFpv.fpvRoot);
     const pen = penLight(THREE, dualFpv, vmCamera);
 
-    const flashlightSpot = new THREE.SpotLight(0xd4e8f8, 17.5, 16.5, Math.PI * 0.225, 0.68, 1.52);
-    flashlightSpot.castShadow = true;
-    flashlightSpot.shadow.mapSize.set(512, 512);
-    flashlightSpot.shadow.camera.near = 0.12;
-    flashlightSpot.shadow.camera.far = 16.5;
-    flashlightSpot.shadow.bias = -0.0012;
-    scene.add(flashlightSpot);
-    scene.add(flashlightSpot.target);
-
-    const flashlightNearFill = new THREE.PointLight(0x9abed8, 0.52, 2.2, 1.6);
-    camera.add(flashlightNearFill);
+    // 摸黑时眼睛慢慢适应，只看得见身边一两步；灯一亮就收回去
+    const nightEyes = new THREE.PointLight(0x8d9ba3, 0, 4.2, 1.3);
+    camera.add(nightEyes);
 
     /* =========================================================================
        7. AUTHENTIC 3D VRM CHARACTERS (`momo-aloof` Original Host & `momo-wraith.vrm`)
@@ -3224,10 +3023,6 @@
       lookSwayVX: 0.0,
       lookSwayVY: 0.0,
       strafeRoll: 0.0,
-      flashYaw: 0.48,
-      flashPitch: -0.05,
-      flashYawVel: 0.0,
-      flashPitchVel: 0.0,
       fpvAction: { type: 'none', t: 0.0, dur: 0.0 },
       dripTimer: 2.2,
       stamina: PHYSICS.staminaMax,
@@ -3247,7 +3042,7 @@
       listenProgress: 0.0,
       listenRevealedFor: null,
       scareFlash: 0.0,
-      torchNear: 1,
+      lampLock: 0,   // 这段时间里喊破嗓子灯也不亮
       screamVoltageFlickerTimer: 0.0,
       screamRuntime: {
         queue: [],
@@ -3280,7 +3075,9 @@
       }
     };
 
+    const LOUD = /^(knock_|mailbox_(welded|rust|jam)|push_door)/;
     function triggerFpvAction(type, dur) {
+      if (LOUD.test(type)) emitSoundWave(state.px, state.py + 1.4, state.pz, state.floor, 9);
       state.fpvAction.type = type;
       state.fpvAction.t = 0.0;
       state.fpvAction.dur = dur;
@@ -3298,7 +3095,7 @@
     const omega = createOmegaBrightRoom(THREE, {
       renderer, scene, camera, vmScene, vmCamera, worldGroup, monsterRig, hemiLight, audio,
       hands: dualFpv,
-      handLights: [flashlightSpot, flashlightNearFill],
+      handLights: [nightEyes],
       action: WW.action,
       story: {
         settle: async () => view.node==='Ω' ? view : settleStory('light'),
@@ -3328,7 +3125,7 @@
     const viewVector = new THREE.Vector3();
     const hunt = towerHunt(THREE, {
       WW, state, scene, voiceLights, roomsList, clothes: deformableClothes, floorGroups,
-      floorHeight: BUILDING.floorHeight, corridorPaper: MATS.flyerSupermarket,
+      floorHeight: BUILDING.floorHeight, corridorPaper: MATS.flyerSupermarket, deadHand: dualFpv.deadHand,
       wraith: () => MOMO_WRAITH_RUNTIME.instantiateWraith('decoy_shell'), monsterRig, audio,
       pan: computeStereoPanTo,
       pose: (...a) => poseMonster(...a),
@@ -3575,6 +3372,7 @@
       }
       shot.elapsed += dt;
       for (const v of voiceLights) { v.onTimer = 0; v.pendingTimer = -1; }
+      state.lampLock = 0.1;
       if (shot.elapsed < 0.85) return true;
       if (shot.elapsed < 5.85) {
         scene.fog.density = 0.019;
@@ -3760,7 +3558,7 @@
     }
 
     const SHADOW_CAST_MATS = new Set([
-      MATS.roomDoor, MATS.ironDoor1F, MATS.rustedIron, MATS.woodHandrail,
+      MATS.ironDoor1F, MATS.rustedIron, MATS.woodHandrail,
       MATS.studyDeskWood, MATS.cardboard, MATS.redPlastic
     ]);
     worldGroup.traverse((obj) => {
@@ -3992,22 +3790,25 @@
     /* =========================================================================
        10. SOUND-ACTIVATED LIGHTS, BLIND-COUNTING SCREAMS & 4-BEAT WRAITH AI
        ========================================================================= */
+    // 有声音，附近的灯就亮。radius 是声音能传多远；再轻的脚步，头顶最近的那盏也听得见。
     function emitSoundWave(x, y, z, floor, radius) {
-      if (state.screamRuntime.pursuitActivated && state.screamRuntime.queue.length === 0 && state.zone === 'corridor') {
-        // After final harvest blackout, lights only flicker briefly near True Door
-        radius *= 0.65;
-      }
+      if (state.lampLock > 0) return;
       const inStair = Math.abs(x) > 17.8;
-      voiceLights.forEach((vl) => {
-        if (!inStair && vl.floor !== floor) return;
-        if (inStair && Math.abs(vl.floor - floor) > 1) return;
-        const effRadius = (inStair && vl.zoneKind === 'stair') ? Math.max(radius, 6.4) : radius;
+      let nearest = null, best = 8.2;
+      const heard = [];
+      for (const vl of voiceLights) {
+        if (inStair ? Math.abs(vl.floor - floor) > 1 : vl.floor !== floor) continue;
         const dist = Math.hypot(vl.x - x, vl.y - y, vl.z - z);
-        if (dist <= effRadius) {
-          if (vl.onTimer > 0.2) vl.onTimer = 5.0;
-          else if (vl.pendingTimer < 0) vl.pendingTimer = 0.42;
-        }
-      });
+        if (dist < best) { best = dist; nearest = vl; }
+        if (dist <= (inStair && vl.zoneKind === 'stair' ? Math.max(radius, 6.4) : radius)) heard.push(vl);
+      }
+      if (nearest && !heard.includes(nearest)) heard.push(nearest);
+      for (const vl of heard) {
+        // 坏灯接不住，只跳一下
+        if (vl.dead) vl.spark = Math.max(vl.spark || 0, radius > 6 ? 1 : 0.62);
+        else if (vl.onTimer > 0.2) vl.onTimer = Math.max(vl.onTimer, radius > 6 ? 5 : 3.6);
+        else if (vl.pendingTimer < 0) vl.pendingTimer = 0.16;
+      }
     }
 
     const entryLight = new THREE.PointLight(0xa8ffdb, 0, 1.45);
@@ -4047,6 +3848,7 @@
 
     function updateVoiceLights(dt, nowSec) {
       guideEntry(dt);
+      state.lampLock = Math.max(0, state.lampLock - dt);
       let litCount = 0;
       anyFlickerBlinkOffThisFrame = false;
 
@@ -4090,6 +3892,13 @@
           vl.intensity = 0;
           vl.bulbMat.color.setHex(0x1d150e);
         }
+        if (vl.spark > 0) {
+          vl.spark = Math.max(0, vl.spark - dt * 1.9);
+          if (vl.dead) {
+            vl.intensity = 4.2 * Math.pow(vl.spark, 1.4);
+            vl.bulbMat.color.setHex(vl.spark > 0.4 ? 0xffb060 : 0x5a2a10);
+          }
+        }
         vl.halo.visible = vl.intensity > 0;
         vl.halo.material.opacity = vl.intensity * .22;
       });
@@ -4111,11 +3920,16 @@
           sl.position.set(v.x - (state.screamRuntime.firstLight?.lamp === v ? Math.sign(v.x) * 1.15 : 0), v.y, v.z);
           sl.target.position.set(v.x, v.y - 3.0, v.z);
           sl.target.updateMatrixWorld();
-          sl.intensity = state.screamRuntime.firstLight?.lamp === v ? 42 : v.intensity;
+          sl.intensity = state.screamRuntime.firstLight?.lamp === v ? 42 : v.intensity * 3.3;
         } else {
           sl.intensity = 0;
         }
       }
+      lampBounce.forEach((l, i) => {
+        const v = activeList[i];
+        l.intensity = v && state.screamRuntime.firstLight?.lamp !== v ? v.intensity * 1.0 : 0;
+        if (v) l.position.set(v.x, v.y - 1.05, v.z);
+      });
       return litCount;
     }
 
@@ -4214,7 +4028,7 @@
     function chaseMutter(dt) {
       chaseVoice.next -= dt;
       if (chaseVoice.next > 0 || !audio.ctx || audio.ctx.currentTime < chaseVoice.busyUntil) return;
-      if (!chaseVoice.deck.length) chaseVoice.deck = ['ch01', 'ch02', 'ch03', 'ch04', 'ch06', 'ch07', 'ch08', 'ch09', 'ch10', 'ch11', 'ch12'].sort(() => Math.random() - 0.5);
+      if (!chaseVoice.deck.length) chaseVoice.deck = ['ch01', 'ch02', 'ch03', 'ch06', 'ch07', 'ch08', 'ch09', 'ch10', 'ch11', 'ch12'].sort(() => Math.random() - 0.5);
       if (chaseSay(chaseVoice.deck[chaseVoice.deck.length - 1])) chaseVoice.deck.pop();
       chaseVoice.next = 3.5 + Math.random() * 4;
     }
@@ -5215,10 +5029,6 @@
       }
       state.prevYaw = state.yaw;
       state.prevPitch = state.pitch;
-      state.flashYaw = state.yaw + (state.lookBackActive ? Math.PI : 0);
-      state.flashPitch = state.pitch;
-      state.flashYawVel = 0;
-      state.flashPitchVel = 0;
     }
 
     document.querySelectorAll('[data-preset]').forEach((btn) => {
@@ -5244,7 +5054,7 @@
         keypadPin0468: state.keypadCode,
         trueTargetRoom: state.trueTargetRoom ? state.trueTargetRoom.code : null,
         adjacentDecoyCount: backstageSystem.rt.adjacentDecoys.length,
-        dualHandsActive: Boolean(dualFpv && dualFpv.torchGroup && dualFpv.penGroup)
+        dualHandsActive: Boolean(dualFpv?.leftArmGroup && dualFpv.penGroup)
       };
 
       const out = document.getElementById('bench-output');
@@ -5454,7 +5264,9 @@
         if (state.stepAccum >= stepLen) {
           state.stepAccum -= stepLen;
           if (!overrideInput && !state.screamRuntime.firstLight?.lamp) audio.playPlayerFootstep(state.zone, isSprinting);
-          emitSoundWave(state.px, state.py + 1.4, state.pz, state.floor, isSprinting ? 6.8 : 4.2);
+          // 走路只点亮一盏，偏向正往那边去的那盏
+          const lead = state.zone === 'corridor' ? Math.sign(state.px - oldX) * 2.4 : 0;
+          emitSoundWave(state.px + lead, state.py + 1.4, state.pz, state.floor, isSprinting ? 10 : 4.2);
         }
       } else {
         const nearestStance = Math.round(state.footPhase / Math.PI) * Math.PI;
@@ -5587,86 +5399,39 @@
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');
       const litCount = updateVoiceLights(dt, nowSec);
 
-      // Left-Hand 3D Vintage Flashlight Spring-Lagged Aim & Scene SpotLight Coupling
-      let torchFlicker = 1.0;
-      const ghostDist = Math.hypot(state.monster.x - state.px, (state.monster.y - state.py) * 1.3, state.monster.z - state.pz);
-      if (state.zone !== 'easter_0314' && state.zone !== 'target_room' && state.monster.active && state.monster.mode === 'chase' && ghostDist < 8.0) {
-        const n = Math.sin(nowSec * 41.0) * Math.cos(nowSec * 63.0);
-        torchFlicker = n > -0.22 ? 1.0 : 0.35;
-      }
-      if (state.torchCut > 0) { state.torchCut = Math.max(0, state.torchCut - dt); torchFlicker = 0.0; }
-      // Dim flashlight gently inside 0314 luxury stage show & during Ending C desk ceremony
-      const safe314Dim = (state.zone === 'easter_0314') ? 0.16 : 1.0;
-      const ceremonyDim = (1.0 - backstageSystem.rt.ceremonyBlend * 0.86) * safe314Dim;
-      // 凑近墙、门和贴纸时把光收小，不然一米以内全是一片白，字也看不见
-      let reach = 9;
-      if (state.zone === 'corridor' || state.zone === 'washroom') {
-        const c = Math.cos(state.flashPitch), dx = -Math.sin(state.flashYaw) * c, dz = -Math.cos(state.flashYaw) * c;
-        const wash = state.zone === 'washroom';
-        reach = Math.min(reach, ((dz > 0 ? (wash ? -1.62 : 1.5) : (wash ? -5.2 : -1.5)) - state.pz) / (dz || 1e-6));
-        if (wash) reach = Math.min(reach, ((dx > 0 ? 2.2 : -2.2) - state.px) / (dx || 1e-6));
-      }
-      const near = Math.pow(THREE.MathUtils.clamp(reach / 2.6, 0.24, 1), 1.6);
-      state.torchNear += (near - state.torchNear) * Math.min(1, dt * 9);
-      flashlightSpot.intensity = 17.5 * torchFlicker * ceremonyDim * state.torchNear;
-      flashlightNearFill.intensity = 0.52 * ceremonyDim;
+      // 眼睛适应黑暗：附近没有亮着的灯，过几秒能勉强看见身边
+      const lampNear = voiceLights.some(l => l.intensity > 1 && Math.abs(l.y - camera.position.y) < 2.4 &&
+        Math.hypot(l.x - state.px, l.z - state.pz) < 7.5);
+      const ownLight = state.zone === 'easter_0314' || state.zone === 'target_room' || state.zone === 'porch';
+      const eyes = lampNear || ownLight ? 0 : 1;
+      state.nightEyes = (state.nightEyes || 0) + (eyes - (state.nightEyes || 0)) * Math.min(1, dt * (eyes ? 0.7 : 9));
+      nightEyes.intensity = 0.2 + 1.5 * state.nightEyes;
+      hemiLight.intensity = 0.3 + 0.7 * state.nightEyes;
 
       document.getElementById('stamina-pulse-layer').style.opacity =
         stamRatio < 0.45 ? String(((0.45 - stamRatio) / 0.45) * (0.66 + 0.22 * Math.sin(nowSec * 7.5))) : '0';
 
-      let yawErr = viewYaw - state.flashYaw;
-      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
-      const pitchErr = state.pitch - state.flashPitch;
-      state.flashYawVel += (yawErr * 155.0 - state.flashYawVel * 20.5) * dt;
-      state.flashPitchVel += (pitchErr * 155.0 - state.flashPitchVel * 20.5) * dt;
-      state.flashYaw += state.flashYawVel * dt;
-      state.flashPitch += state.flashPitchVel * dt;
-
-      const effFlYaw = state.flashYaw + sStride * wB * (0.014 + sB * 0.032);
-      const effFlPitch = Math.max(-1.35, Math.min(1.35, state.flashPitch + impactWave * wB * (0.015 + sB * 0.034)));
-
       const flRightX = Math.cos(viewYaw), flRightZ = -Math.sin(viewYaw);
-      const flFwdX = -Math.sin(effFlYaw) * Math.cos(effFlPitch);
-      const flFwdY = Math.sin(effFlPitch);
-      const flFwdZ = -Math.cos(effFlYaw) * Math.cos(effFlPitch);
+      const flFwdX = -Math.sin(viewYaw) * Math.cos(state.pitch), flFwdZ = -Math.cos(viewYaw) * Math.cos(state.pitch);
 
-      // Estimate forward wall distance for wall-proximity hand retract & PBR bounce light
+      // Estimate forward wall distance for wall-proximity hand retract
       let hitDist = 14.0;
-      let bounceTintR = 0.62, bounceTintG = 0.75, bounceTintB = 0.84;
       if (state.zone === 'porch') {
         if (flFwdX < -0.08) {
           const dW = (-2.08 - state.px) / flFwdX;
-          if (dW > 0.18 && dW < hitDist) { hitDist = dW; bounceTintR = 0.48; bounceTintG = 0.66; bounceTintB = 0.54; }
+          if (dW > 0.18 && dW < hitDist) { hitDist = dW; }
         }
         if (flFwdZ < -0.08) {
           const dDoor = (6.62 - state.pz) / flFwdZ;
-          if (dDoor > 0.18 && dDoor < hitDist) { hitDist = dDoor; bounceTintR = 0.62; bounceTintG = 0.48; bounceTintB = 0.42; }
+          if (dDoor > 0.18 && dDoor < hitDist) { hitDist = dDoor; }
         }
       } else if (state.zone === 'corridor' && Math.abs(flFwdZ) > 0.05) {
         const wallZ = flFwdZ > 0 ? 1.55 : -1.55;
         const dZ = (wallZ - state.pz) / flFwdZ;
-        if (dZ > 0.20 && dZ < hitDist) { hitDist = dZ; bounceTintR = 0.54; bounceTintG = 0.66; bounceTintB = 0.63; }
+        if (dZ > 0.20 && dZ < hitDist) { hitDist = dZ; }
       }
 
       const wallProx = Math.max(0.0, Math.min(1.0, 1.0 - (hitDist - 0.35) / 2.85));
-      const wallBounceInt = wallProx * wallProx * 1.85 * torchFlicker;
-      const collarSpillInt = 0.48 * torchFlicker;
-      const totTorchInt = collarSpillInt + wallBounceInt;
-      const bMix = wallBounceInt / Math.max(0.001, totTorchInt);
-
-      vmTorchLight.intensity = totTorchInt;
-      vmTorchLight.color.setRGB(
-        0.62 * (1 - bMix) + bounceTintR * bMix,
-        0.76 * (1 - bMix) + bounceTintG * bMix,
-        0.90 * (1 - bMix) + bounceTintB * bMix
-      );
-      vmTorchLight.position.set(
-        -0.28 * (1 - bMix) + (-0.10) * bMix,
-         0.08 * (1 - bMix) + ( 0.14 - flFwdY * 0.20) * bMix,
-         0.16 * (1 - bMix) + (-0.52) * bMix
-      );
-
       // Sample dominant world light (15W voice bulbs, 1F porch lamp, 0314 lamp, True Room warm desk lamp!)
       const handWorldX = camera.position.x + flRightX * 0.10 + flFwdX * 0.25;
       const handWorldY = camera.position.y - 0.12;
@@ -5691,8 +5456,8 @@
         if (state.zone !== 'stair' && vl.zoneKind !== state.zone) continue;
         const dx = vl.x - handWorldX, dy = vl.y - handWorldY, dz = vl.z - handWorldZ;
         const d = Math.max(0.35, Math.hypot(dx, dy, dz));
-        if (d < 4.6) {
-          const att = Math.pow(1.0 - d / 4.6, 1.65) * (vl.intensity / 3.8) * 2.2;
+        if (d < 9) {
+          const att = Math.pow(1.0 - d / 9, 1.5) * (vl.intensity / 3.8) * 2.2;
           sumLx += (dx / d) * att; sumLy += (dy / d) * att; sumLz += (dz / d) * att;
           sumR += 0.96 * att; sumG += 0.56 * att; sumB += 0.22 * att;
           sumWeight += att;
@@ -5724,7 +5489,7 @@
         vmWorldKeyLight.intensity = 0.0;
       }
 
-      const localIllum = Math.min(1.0, 0.08 + wallBounceInt * 0.35 + Math.min(1.8, sumWeight) * 0.45);
+      const localIllum = Math.min(1.0, 0.06 + Math.min(1.8, sumWeight) * 0.45);
       vmHemi.intensity = 0.16 + localIllum * 0.22;
       pen.update(state, roomsList, dt, nowSec, localIllum, backstageSystem.rt.fourFoldCutTriggered);
 
@@ -5736,7 +5501,7 @@
       state.lookSwayX += state.lookSwayVX * dt;
       state.lookSwayY += state.lookSwayVY * dt;
 
-      // Update Both 17-Bone Hands (Right Hand Pen + Left Hand 3D Vintage Flashlight)
+      // Update Both 17-Bone Hands (Right Hand Pen + 空着的左手)
       dualFpv.updateDualHands({
         nowSec,
         walkBlend: wB,
@@ -5761,10 +5526,6 @@
       });
 
       pen.frame(backstageSystem.rt.ceremonyBlend);
-
-      // Couple actual scene SpotLight directly to the 3D flashlight lens held in the player's left hand!
-      camera.updateMatrixWorld(true);
-      dualFpv.syncSceneFlashlightFromHand(camera, vmCamera, flashlightSpot, effFlYaw, effFlPitch, torchFlicker * ceremonyDim);
 
       if (!overrideInput) {
         updateMinimalDiegeticFocus(dt);
@@ -5864,6 +5625,7 @@
       if (omega.active) return omega.render();
       showFloorsAround();
       renderer.clear();
+      props.reflect(renderer, scene, camera, state);
       renderer.render(scene, camera);
       renderer.clearDepth();
       renderer.render(vmScene, vmCamera);
@@ -5885,13 +5647,15 @@
        15. PUBLIC VERIFICATION & AUTOMATION API (`window.tongzilouLab`)
        ========================================================================= */
     window.tongzilouLab = {
-      version: 'act5-pbr-38mailboxes-dualhand-flashlight-livestream-backstage-ending-c',
-      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready, obituaries.ready]),
+      version: 'act5-pbr-38mailboxes-voicelamps-livestream-backstage-ending-c',
+      whenAssetsReady: () => Promise.all([pbr.whenReady(), residentsReady, audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready, obituaries.ready]),
       setPaused: (flag) => {
         state.paused = Boolean(flag);
         if (state.paused && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
         renderFrame();
       },
+      sound: radius => emitSoundWave(state.px, state.py + 1.4, state.pz, state.floor, radius),
+      lampStates: () => voiceLights.filter(l => l.floor === state.floor && l.zoneKind === 'corridor').map(l => ({ x: l.x, on: l.onTimer, pending: l.pendingTimer, intensity: l.intensity, spark: l.spark || 0, dead: !!l.dead, broken: l.brokenFlicker })),
       getState: () => ({
         floor: state.floor,
         zone: state.zone,
@@ -5940,8 +5704,8 @@
         if (pose.z != null) state.pz = pose.z;
         if (pose.floor != null) state.floor = pose.floor;
         if (pose.zone != null) state.zone = pose.zone;
-        if (pose.yaw != null) { state.yaw = pose.yaw; state.prevYaw = pose.yaw; state.flashYaw = pose.yaw; }
-        if (pose.pitch != null) { state.pitch = pose.pitch; state.prevPitch = pose.pitch; state.flashPitch = pose.pitch; }
+        if (pose.yaw != null) { state.yaw = pose.yaw; state.prevYaw = pose.yaw; }
+        if (pose.pitch != null) { state.pitch = pose.pitch; state.prevPitch = pose.pitch; }
         stepSimulation(1 / 60, performance.now() * 0.001, {});
         renderFrame();
       },
@@ -6010,6 +5774,9 @@
         const r = roomsByCode.get(String(code));
         return r ? { code: r.code, floor: r.floor, side: r.side, x: r.x, y: r.y, z: r.z, doorAngle: r.doorAngle, isTrueTarget: r.isTrueTarget, isTrapRoom: r.isTrapRoom, isAdjacentTrueDecoy: r.isAdjacentTrueDecoy } : null;
       },
+      setDead: names => { state.screamRuntime.residentsDead = names; },
+      residentDoors: () => roomsList.filter(r => r.floor === 3 && r.doorPivot.parent.children.some(c => c.userData.resident)).map(r => ({ x: r.x, z: r.z, code: r.code })),
+      openDoor: (code, angle) => { const r = roomsByCode.get(String(code)); r.targetDoorAngle = r.doorAngle = r.doorPivot.rotation.y = angle; },
       getSafe314Catalog: () => SAFE314_DANCE_CAROUSEL.slice(),
       setSafe314CarouselIndex: (idx, localSec) => safe314System ? safe314System.setCarouselIndex(idx, localSec || 0) : null,
       // 暂停主循环后按固定步长推进明亮的房间，截图用

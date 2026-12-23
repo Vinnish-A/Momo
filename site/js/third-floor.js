@@ -1,6 +1,7 @@
-import {floor3,id} from '/motions/motions/floor3.js';
+import {floor3,id,loadResidents} from '/motions/motions/floor3.js';
 
 // Motions 使用同一扇门的转轴。开门只影响画面，不改变门锁和行走碰撞。
+export const residentsReady=loadResidents();
 export function thirdFloor(WW){
   let sequence, elapsed=0, finished=false;
   return (state,rooms,dt)=>{

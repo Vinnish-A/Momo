@@ -1,10 +1,10 @@
 // ============================================================================
 // ANATOMICAL CATMULL-CLARK MANIFOLD DUAL-HAND FPV SYSTEM
 // - Right Hand: 17-Bone 2-Manifold Hand + 1990s Yellow Hero Ballpoint Pen (Steady Glow)
-// - Left Hand:  17-Bone 2-Manifold Hand + 3D 1990s Chrome/Postal-Green Iron Flashlight
+// - Left Hand:  17-Bone 2-Manifold Hand，空手，只在跑动和伸手时出现
 // - Seamless 3D Procedural Dermal Shader + Acute-Angle Smooth Wrist Curvature Solver
 // - Full Act-5 Procedural Animations: Locomotion, Wall Retract, 6-State Mailbox Tugs,
-//   Brass Key Pinch & 90° Lock Turn, Keypad Press, 1.0s Viscous True Door Push,
+//   Keypad Press, 1.0s Viscous True Door Push,
 //   and Ending C 3.0s Stacked-Hand High-Damping Pen Drag
 // ============================================================================
 
@@ -1236,9 +1236,10 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, pbrOrRustTex) {
 // ============================================================================
 // DUAL-HAND FPV RIG:
 // - Right Hand: 1990s Yellow Hero Ballpoint Pen (with steady True-Door core glow)
-// - Left Hand:  1990s Chrome & Postal-Green Painted-Iron Cylindrical Flashlight
 //               + Held Corroded Brass Key Prop + Full Act-5 Action Animator
 // ============================================================================
+const LEFT_ACTIONS = /^(mailbox_|keypad_press|reach_touch|knock_|push_door)/;
+
 function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
   'use strict';
 
@@ -1590,189 +1591,26 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
   });
 
   // --------------------------------------------------------------------------
-  // B. LEFT HAND + DETAILED 3D 1990s VINTAGE CHROME / PAINTED-IRON FLASHLIGHT
+  // B. LEFT HAND（空手）
   // --------------------------------------------------------------------------
   const leftRig = fpvSys.createRiggedHandInstance(false, sleeveMat, cuffMat, buildLoftedTubeGeometry);
   const leftArmGroup = leftRig.armRoot;
   const lWrist = leftRig.handPivot;
   fpvRoot.add(leftArmGroup);
 
-  // Positioned naturally in lower-left FPV view, gripping the 3D vintage iron flashlight aimed forward!
+  // 左下角的跑动位置
   const L_BASE_POS = { x: -0.172, y: -0.146, z: -0.312 };
   const L_BASE_ROT = { x: 0.22, y: -0.34, z: 0.88 };
   leftArmGroup.position.set(L_BASE_POS.x, L_BASE_POS.y, L_BASE_POS.z);
   lWrist.rotation.order = 'YXZ';
   lWrist.rotation.set(L_BASE_ROT.x, L_BASE_ROT.y, L_BASE_ROT.z);
 
-  // Build 3D 1990s Vintage Painted-Iron & Chrome Cylindrical Flashlight (`虎头牌老式铁皮手电筒`)
-  const torchGroup = new THREE.Group();
-  const torchBodyMat = new THREE.MeshStandardMaterial({
-    map: pbr.greenMetalDiff || null,
-    normalMap: pbr.greenMetalNor || null,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: pbr.greenMetalRough || null,
-    color: pbr.greenMetalDiff ? 0xc8d4c8 : 0x3b5848,
-    roughness: 0.56,
-    metalness: 0.68,
-    envMapIntensity: 0.45
-  });
-  const torchChromeMat = new THREE.MeshStandardMaterial({
-    normalMap: pbr.rust04Nor || null,
-    normalScale: new THREE.Vector2(0.18, 0.18),
-    roughnessMap: pbr.rust04Rough || null,
-    color: 0xd6dfe4,
-    roughness: 0.26,
-    metalness: 0.88,
-    envMapIntensity: 0.65
-  });
-  const torchSwitchMat = new THREE.MeshStandardMaterial({
-    color: 0xb0b8bc,
-    roughness: 0.34,
-    metalness: 0.82,
-    envMapIntensity: 0.48
-  });
-  const torchReflectorMat = new THREE.MeshStandardMaterial({
-    color: 0xebf2f7,
-    roughness: 0.10,
-    metalness: 0.96,
-    side: THREE.DoubleSide
-  });
-  const torchLensMat = new THREE.MeshStandardMaterial({
-    color: 0xfff0c4,
-    emissive: new THREE.Color(0xffe19c),
-    emissiveIntensity: 0.92,
-    roughness: 0.12,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.86
-  });
-  const torchFilamentMat = new THREE.MeshBasicMaterial({ color: 0xfff7dc });
-
-  // Cylindrical ribbed barrel along local -Z (front lens at z = -0.145, tail cap at z = +0.072)
-  const torchTube = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0175, 0.0170, 0.156, 24, 1, false),
-    torchBodyMat
-  );
-  torchTube.rotation.x = Math.PI / 2;
-  torchTube.position.z = -0.010;
-  torchGroup.add(torchTube);
-
-  // Classic 1990s stamped grip ribs along the flashlight barrel
-  for (let r = 0; r < 7; r++) {
-    const rib = new THREE.Mesh(
-      new THREE.TorusGeometry(0.0177, 0.0009, 8, 24),
-      r === 0 || r === 6 ? torchChromeMat : torchBodyMat
-    );
-    rib.position.z = 0.042 - r * 0.016;
-    torchGroup.add(rib);
-  }
-
-  // Flared two-step chrome reflector head + knurled front bezel ring
-  const headNeckPts = [
-    new THREE.Vector2(0.0176, 0.000),
-    new THREE.Vector2(0.0188, 0.006),
-    new THREE.Vector2(0.0258, 0.024),
-    new THREE.Vector2(0.0272, 0.044),
-    new THREE.Vector2(0.0256, 0.048)
-  ];
-  const headBell = new THREE.Mesh(new THREE.LatheGeometry(headNeckPts, 28), torchChromeMat);
-  headBell.rotation.x = -Math.PI / 2;
-  headBell.position.z = -0.088;
-  torchGroup.add(headBell);
-
-  const bezelRing = new THREE.Mesh(new THREE.TorusGeometry(0.0264, 0.0018, 10, 28), torchChromeMat);
-  bezelRing.position.z = -0.135;
-  torchGroup.add(bezelRing);
-
-  // Parabolic inner reflector cone + warm tungsten bulb + yellowed glass lens
-  const reflectorCone = new THREE.Mesh(
-    new THREE.ConeGeometry(0.0248, 0.028, 24, 1, true),
-    torchReflectorMat
-  );
-  reflectorCone.rotation.x = -Math.PI / 2;
-  reflectorCone.position.z = -0.121;
-  torchGroup.add(reflectorCone);
-
-  const bulbGlass = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 12, 10), torchFilamentMat);
-  bulbGlass.position.z = -0.114;
-  torchGroup.add(bulbGlass);
-
-  const glassLens = new THREE.Mesh(new THREE.CircleGeometry(0.0250, 24), torchLensMat);
-  glassLens.rotation.y = Math.PI;
-  glassLens.position.z = -0.1355;
-  torchGroup.add(glassLens);
-
-  // Rear chrome screw tail-cap + folding wire lanyard ring
-  const tailCap = new THREE.Mesh(new THREE.CylinderGeometry(0.0180, 0.0174, 0.018, 22), torchChromeMat);
-  tailCap.rotation.x = Math.PI / 2;
-  tailCap.position.z = 0.074;
-  const tailRing = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0012, 8, 18), torchChromeMat);
-  tailRing.position.set(0, -0.004, 0.085);
-  torchGroup.add(tailCap, tailRing);
-
-  // Top sliding thumb-switch housing & ridged slider button
-  const switchRail = new THREE.Mesh(new THREE.BoxGeometry(0.0095, 0.0042, 0.036), torchSwitchMat);
-  switchRail.position.set(0.010, 0.0155, -0.056);
-  switchRail.rotation.z = -0.52;
-  const switchThumbBtn = new THREE.Mesh(new THREE.BoxGeometry(0.0110, 0.0062, 0.014), torchChromeMat);
-  switchThumbBtn.position.set(0.0115, 0.0178, -0.060);
-  switchThumbBtn.rotation.z = -0.52;
-  torchGroup.add(switchRail, switchThumbBtn);
-
-  const muzzleMarker = new THREE.Object3D();
-  muzzleMarker.position.set(0, 0, -0.142);
-  torchGroup.add(muzzleMarker);
-
-  // Seat flashlight barrel snugly through the left palm & curled fingers, aimed forward toward reticle!
-  torchGroup.position.set(0.019, -0.026, -0.054);
-  torchGroup.rotation.order = 'YXZ';
-  torchGroup.rotation.set(-0.16, 0.30, -0.82);
-  lWrist.add(torchGroup);
-
-  torchGroup.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
-  });
-
-  // 3D Corroded Flat-Head Brass Key Prop (held between left thumb & index during key pickup & 90° lock turn!)
-  const heldKeyGroup = new THREE.Group();
-  const brassKeyMat = new THREE.MeshStandardMaterial({
-    map: pbr.rust04Diff || null,
-    normalMap: pbr.rust04Nor || null,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughnessMap: pbr.rust04Rough || null,
-    color: 0xc9a354,
-    roughness: 0.42,
-    metalness: 0.84
-  });
-  const keyBow = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.0024, 18), brassKeyMat);
-  keyBow.rotation.z = Math.PI / 2;
-  const keyHoleDark = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0036, 0.0036, 0.0028, 12),
-    new THREE.MeshBasicMaterial({ color: 0x0a0908 })
-  );
-  keyHoleDark.rotation.z = Math.PI / 2;
-  keyHoleDark.position.z = 0.005;
-  const keyBlade = new THREE.Mesh(new THREE.BoxGeometry(0.0020, 0.0068, 0.034), brassKeyMat);
-  keyBlade.position.set(0, -0.0005, -0.025);
-  const keyTeeth1 = new THREE.Mesh(new THREE.BoxGeometry(0.0020, 0.0032, 0.005), brassKeyMat);
-  keyTeeth1.position.set(0, -0.0042, -0.036);
-  const keyTeeth2 = new THREE.Mesh(new THREE.BoxGeometry(0.0020, 0.0024, 0.004), brassKeyMat);
-  keyTeeth2.position.set(0, -0.0036, -0.027);
-  heldKeyGroup.add(keyBow, keyHoleDark, keyBlade, keyTeeth1, keyTeeth2);
-  heldKeyGroup.position.set(0.036, -0.008, -0.106);
-  heldKeyGroup.rotation.set(0.12, 0.18, -0.35);
-  heldKeyGroup.visible = false;
-  lWrist.add(heldKeyGroup);
-
-  // Cylindrical flashlight grip curls + blends for hook-tug, index-point (keypad), pinch (key), and brace (door push)
-  const L_TORCH_CURLS = [
-    [1.04, 1.18, 0.76, -0.02], // Index wraps upper flashlight barrel
-    [1.12, 1.24, 0.82,  0.01], // Middle wraps barrel
-    [1.18, 1.28, 0.86,  0.04], // Ring wraps barrel
-    [1.24, 1.32, 0.90,  0.08]  // Pinky wraps lower barrel
+  // 空着的左手：跑起来松松攥着拳，碰到东西时换成勾、点、撑
+  const L_RUN_CURLS = [
+    [0.78, 1.02, 0.60, -0.02],
+    [0.86, 1.10, 0.66,  0.01],
+    [0.94, 1.16, 0.70,  0.04],
+    [1.02, 1.20, 0.74,  0.08]
   ];
   const L_HOOK_CURLS = [
     [0.54, 1.32, 0.96, -0.03], // Index & middle hook mailbox pull-tab!
@@ -1786,83 +1624,59 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     [1.20, 1.30, 0.88,  0.04],
     [1.26, 1.34, 0.92,  0.08]
   ];
-  const L_PINCH_CURLS = [
-    [0.64, 0.78, 0.42, -0.03], // Thumb + index pinch brass key bow!
-    [1.06, 1.20, 0.80,  0.01],
-    [1.16, 1.26, 0.86,  0.04],
-    [1.24, 1.32, 0.90,  0.08]
-  ];
   const L_BRACE_CURLS = [
-    [0.32, 0.42, 0.22, -0.04], // Bracing fingers/heel against heavy viscous iron door while keeping thumb hook on torch
+    [0.32, 0.42, 0.22, -0.04], // Bracing fingers/heel against heavy viscous iron door
     [0.36, 0.48, 0.24,  0.00],
     [0.98, 1.14, 0.74,  0.04],
     [1.12, 1.24, 0.82,  0.08]
   ];
 
-  function applyLeftHandFlashlightPose(modeWeights) {
-    const wHook  = clamp01(modeWeights.hook || 0);
-    const wPoint = clamp01(modeWeights.point || 0);
-    const wPinch = clamp01(modeWeights.pinch || 0);
-    const wBrace = clamp01(modeWeights.brace || 0);
-    const sumSpecial = wHook + wPoint + wPinch + wBrace;
-    const scale = sumSpecial > 1.0 ? (1.0 / sumSpecial) : 1.0;
-    const h = wHook * scale, p = wPoint * scale, k = wPinch * scale, b = wBrace * scale;
-    const base = Math.max(0, 1.0 - (h + p + k + b));
-
+  function applyLeftHandPose(modes) {
+    const total = Math.max(1, (modes.hook || 0) + (modes.point || 0) + (modes.brace || 0));
+    const h = clamp01(modes.hook || 0) / total, p = clamp01(modes.point || 0) / total, b = clamp01(modes.brace || 0) / total;
+    const base = Math.max(0, 1 - h - p - b);
     for (let i = 0; i < 4; i++) {
-      const cT = L_TORCH_CURLS[i], cH = L_HOOK_CURLS[i], cP = L_POINT_CURLS[i], cK = L_PINCH_CURLS[i], cB = L_BRACE_CURLS[i];
-      leftRig.setFingerCurl(
-        i,
-        cT[0] * base + cH[0] * h + cP[0] * p + cK[0] * k + cB[0] * b,
-        cT[1] * base + cH[1] * h + cP[1] * p + cK[1] * k + cB[1] * b,
-        cT[2] * base + cH[2] * h + cP[2] * p + cK[2] * k + cB[2] * b,
-        cT[3] * base + cH[3] * h + cP[3] * p + cK[3] * k + cB[3] * b,
-        0
-      );
+      const curl = [0, 1, 2, 3].map(k => L_RUN_CURLS[i][k] * base + L_HOOK_CURLS[i][k] * h + L_POINT_CURLS[i][k] * p + L_BRACE_CURLS[i][k] * b);
+      leftRig.setFingerCurl(i, ...curl, 0);
     }
-
-    // Thumb rests naturally atop the flashlight sliding thumb-switch, pinching inward when holding the brass key
-    const mix3 = (t0, tK, tB) => [
-      t0[0] * (1 - k - b) + tK[0] * k + tB[0] * b,
-      t0[1] * (1 - k - b) + tK[1] * k + tB[1] * b,
-      t0[2] * (1 - k - b) + tK[2] * k + tB[2] * b
-    ];
+    const mix3 = (fist, open) => fist.map((v, k) => v + (open[k] - v) * b);
     leftRig.aimThumbChain(
-      mix3([-0.043, -0.017, -0.047], [-0.039, -0.015, -0.052], [-0.048, -0.016, -0.046]),
-      mix3([-0.039, -0.023, -0.073], [-0.035, -0.013, -0.080], [-0.058, -0.020, -0.070]),
-      mix3([-0.026, -0.024, -0.092], [-0.034, -0.009, -0.103], [-0.068, -0.022, -0.088]),
-      0.38 + 0.16 * k - 0.15 * b
+      mix3([-0.039, -0.015, -0.052], [-0.048, -0.016, -0.046]),
+      mix3([-0.035, -0.020, -0.078], [-0.058, -0.020, -0.070]),
+      mix3([-0.022, -0.026, -0.094], [-0.068, -0.022, -0.088]),
+      0.46 - 0.15 * b
     );
   }
-  applyLeftHandFlashlightPose({});
-
-  // Compute world-space muzzle origin of the 3D flashlight lens (couples vmCamera -> main scene camera)
-  const _vmMuzzlePos = new THREE.Vector3();
-  const _vmTailPos = new THREE.Vector3();
-  function syncSceneFlashlightFromHand(camera, vmCamera, flashlightSpot, effFlYaw, effFlPitch, torchFlicker) {
-    torchLensMat.emissiveIntensity = 0.20 + 0.82 * torchFlicker;
-    bulbGlass.visible = torchFlicker > 0.08;
-
-    vmCamera.updateMatrixWorld(true);
-    muzzleMarker.getWorldPosition(_vmMuzzlePos);
-    torchTube.getWorldPosition(_vmTailPos);
-
-    // _vmMuzzlePos is in vmScene coordinates where vmCamera sits at origin looking down -Z
-    const worldMuzzle = _vmMuzzlePos.clone().applyMatrix4(camera.matrixWorld);
-    const flFwdX = -Math.sin(effFlYaw) * Math.cos(effFlPitch);
-    const flFwdY = Math.sin(effFlPitch);
-    const flFwdZ = -Math.cos(effFlYaw) * Math.cos(effFlPitch);
-
-    flashlightSpot.position.copy(worldMuzzle);
-    flashlightSpot.target.position.set(
-      worldMuzzle.x + flFwdX * 8.5,
-      worldMuzzle.y + flFwdY * 8.5 - 0.12,
-      worldMuzzle.z + flFwdZ * 8.5
-    );
-    flashlightSpot.target.updateMatrixWorld();
-  }
+  applyLeftHandPose({});
+  let leftPresence = 0, leftClock = 0;
 
   // Update environment specular reflection & steady True-Door yellow pen glow
+  // 死人的手：同一副骨肉，皮色发青，指甲发黑，袖子湿透
+  function deadHand(isRight) {
+    const skin = skinMat.clone(), nail = nailMat.clone();
+    skin.onBeforeCompile = shader => {
+      skinMat.onBeforeCompile(shader);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float pallor = dot(diffuseColor.rgb, vec3(.4, .4, .2));
+        diffuseColor.rgb = mix(vec3(pallor), diffuseColor.rgb, .1) * vec3(.52, .62, .60);`);
+    };
+    skin.customProgramCacheKey = () => 'dead-skin';
+    skin.envMapIntensity = .02;
+    nail.color.set(0x2b2126); nail.map = null; nail.envMapIntensity = .1;
+    const sleeve = new THREE.MeshStandardMaterial({ color: 0x15181a, roughness: .62 });
+    const rig = fpvSys.createRiggedHandInstance(isRight, sleeve, sleeve, buildLoftedTubeGeometry);
+    rig.handMesh.material = skin; rig.nailMesh.material = nail;
+    const root = new THREE.Group(); root.add(rig.armRoot);
+    rig.armRoot.rotation.y = Math.PI; rig.armRoot.position.z = -.09;   // 指尖朝 +z，掌心在原点
+    const curl = k => {
+      for (let i = 0; i < 4; i++) rig.setFingerCurl(i, .1 + .5 * k + .05 * i * k, .22 + .85 * k, .12 + .5 * k, (i - 1.5) * .07 * (1 - k), 0);
+      rig.aimThumbChain([-.046, -.014, -.046], [-.056 + .02 * k, -.02 - .012 * k, -.072], [-.062 + .036 * k, -.026 - .02 * k, -.09], .3);
+      rig.setWristCurve(.1 - .22 * k, 0, 0);
+    };
+    curl(0);
+    return { root, curl };
+  }
+
   function updatePbrEnvCoupling(localIllum, trueDoorGlowAmt) {
     const g = clamp01(trueDoorGlowAmt || 0);
     skinMat.envMapIntensity        = 0.015 + localIllum * 0.14;
@@ -1874,8 +1688,6 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     penBrassMat.emissiveIntensity  = 0.02 + g * 0.44;
     penChromeMat.envMapIntensity   = 0.14 + localIllum * 1.40;
     inkBeadMat.envMapIntensity     = 0.050 + localIllum * 1.05;
-    torchBodyMat.envMapIntensity   = 0.10 + localIllum * 0.85;
-    torchChromeMat.envMapIntensity = 0.18 + localIllum * 1.45;
   }
 
   // --------------------------------------------------------------------------
@@ -1984,7 +1796,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     const gripTight = sB * 0.055 + tremor * (0.045 + 0.028 * Math.sin(nowSec * 31.0));
     applyRightHandPose(gripTight, stackedBlend);
 
-    // ==================== 2. LEFT HAND (3D VINTAGE IRON FLASHLIGHT & INTERACTIONS) ====================
+    // ==================== 2. LEFT HAND (空手：只在跑动和碰东西时出现) ====================
     const sL = -sStride;
     const lWalkX = sL * 0.0075 * walkOnly;
     const lWalkY = (-Math.abs(sL) * 0.0068 + impactWave * 0.0040) * walkOnly;
@@ -2004,10 +1816,8 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     let lRotZ = L_BASE_ROT.z - sB * 0.06 + lPump * 0.06;
     let lWristFlex = 0.03 * breathWave;
     let lWristYaw  = 0.0;
-    let lWristRoll = 0.0;
 
-    const lModes = { hook: 0, point: 0, pinch: 0, brace: 0 };
-    let showKey = false;
+    const lModes = { hook: 0, point: 0, brace: 0 };
 
     // 1.0s Viscous True Door heavy push (continuous hold progress 0..1)
     if (trueDoorPush > 0.005) {
@@ -2034,7 +1844,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
       lModes.brace = Math.max(lModes.brace, listenBlend * 0.85);
     }
 
-    // Discrete Act-5 Left-Hand Actions (6-state mailbox tugs, key pinch & 90° lock turn, keypad press, knocks)
+    // Discrete Act-5 Left-Hand Actions (6-state mailbox tugs, keypad press, knocks)
     if (act && act.type && act.type !== 'none') {
       const u = clamp01(act.t / Math.max(0.01, act.dur));
       const env = Math.sin(Math.min(1.0, u < 0.24 ? (u / 0.24) : (u > 0.76 ? ((1.0 - u) / 0.24) : 1.0)) * Math.PI * 0.5);
@@ -2097,32 +1907,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
         lPosY = lerp(lPosY, -0.124, env);
         lPosZ = lerp(lPosZ, -0.352, env);
         lRotZ = lerp(lRotZ, 0.64 + jig * 0.06, env);
-        lModes.pinch = env * 0.85;
-      } else if (act.type === 'key_pickup') {
-        const reach = Math.sin(u * Math.PI);
-        showKey = u > 0.36;
-        lPosX = lerp(lPosX, -0.108, env);
-        lPosY = lerp(lPosY, -0.126 - reach * 0.010, env);
-        lPosZ = lerp(lPosZ, -0.362 - reach * 0.036, env);
-        lRotX = lerp(lRotX, 0.28, env);
-        lRotY = lerp(lRotY, -0.18, env);
-        lRotZ = lerp(lRotZ, 0.56, env);
-        lModes.pinch = env;
-      } else if (act.type === 'key_unlock_turn') {
-        // Insert brass key (0..0.38) -> turn 90° clockwise with smooth forearm/wrist pronation (0.38..0.82) -> retract
-        showKey = true;
-        const ins = u < 0.35 ? (u / 0.35) : (u > 0.85 ? (1.0 - (u - 0.85) / 0.15) : 1.0);
-        const turn90 = u < 0.35 ? 0 : (u < 0.78 ? smoothstep01((u - 0.35) / 0.43) : 1.0);
-        lPosX = lerp(lPosX, -0.092, env);
-        lPosY = lerp(lPosY, -0.116, env);
-        lPosZ = lerp(lPosZ, -0.348 - ins * 0.042, env);
-        lRotX = lerp(lRotX, 0.26, env);
-        lRotY = lerp(lRotY, -0.14, env);
-        // Distribute 90° key rotation smoothly across forearm roll (0.55 rad) + wrist roll (0.32 rad) + key twist so wrist stays smooth!
-        lRotZ = lerp(lRotZ, 0.58 - turn90 * 0.58, env);
-        lWristRoll = -turn90 * 0.30;
-        heldKeyGroup.rotation.z = -0.35 - turn90 * 0.68;
-        lModes.pinch = env;
+        lModes.hook = env * 0.85;
       } else if (act.type === 'keypad_press' || act.type === 'reach_touch') {
         const tap = Math.sin(u * Math.PI);
         lPosX = lerp(lPosX, -0.106, env);
@@ -2155,30 +1940,19 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
         lWristFlex = -0.18 * push;
         lModes.brace = env * 0.88;
       }
-    } else {
-      heldKeyGroup.rotation.z = -0.35;
     }
 
-    function smoothstep01(x) {
-      const t = clamp01(x);
-      return t * t * (3 - 2 * t);
-    }
-
-    // Gently lower left flashlight hand out of ceremony center during the Ending C desk pen-return
-    if (ceremony && ceremony.blend > 0.01) {
-      const cb = clamp01(ceremony.blend);
-      lPosX = lerp(lPosX, -0.235, cb);
-      lPosY = lerp(lPosY, -0.215, cb);
-      lPosZ = lerp(lPosZ, -0.295, cb);
-      lRotX = lerp(lRotX, 0.08, cb);
-    }
-
-    heldKeyGroup.visible = showKey;
-    leftArmGroup.position.set(lPosX, lPosY, lPosZ);
+    // 平时垂在画面外；跑起来或伸手时才从下面抬上来，放下得慢一点
+    const reaching = LEFT_ACTIONS.test(act.type) ? 1 : 0;
+    const want = ceremony && ceremony.blend > 0.01 ? 0 : Math.max(sB, reaching, clamp01(trueDoorPush * 3), listenBlend);
+    const dt = Math.min(0.1, Math.max(0, nowSec - leftClock)); leftClock = nowSec;
+    leftPresence += (want - leftPresence) * (1 - Math.exp(-dt * (want > leftPresence ? 15 : 7)));
+    const away = 1 - leftPresence;
+    leftArmGroup.position.set(lPosX - away * 0.05, lPosY - away * 0.24, lPosZ + away * 0.06);
     lWrist.rotation.set(lRotX, lRotY, lRotZ);
-    leftRig.setWristCurve(lWristFlex, lWristYaw, lWristRoll);
-    applyLeftHandFlashlightPose(lModes);
-    leftArmGroup.visible = true;
+    leftRig.setWristCurve(lWristFlex, lWristYaw, 0);
+    applyLeftHandPose(lModes);
+    leftArmGroup.visible = leftPresence > 0.03;
   }
 
   return {
@@ -2192,13 +1966,10 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     leftArmGroup,
     penGroup,
     inkBead,
-    torchGroup,
-    heldKeyGroup,
-    muzzleMarker,
     buildLoftedTubeGeometry,
-    syncSceneFlashlightFromHand,
     updatePbrEnvCoupling,
-    updateDualHands
+    updateDualHands,
+    deadHand
   };
 }
 

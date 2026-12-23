@@ -25,7 +25,7 @@ export function climb(m, goalFloor, east, floorHeight) {
 }
 
 export function towerHunt(THREE, deps) {
-  const { WW, state, scene, voiceLights, roomsList, clothes, floorGroups, floorHeight, corridorPaper, wraith,
+  const { WW, state, scene, voiceLights, roomsList, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
     monsterRig, audio, pan, pose, playerForward } = deps;
   const m = state.monster;
   const h = { quest: 'guard', goal: null, unseen: 0, lostFor: 0, quiet: 0, stalkAt: 45, linger: 0,
@@ -68,9 +68,12 @@ export function towerHunt(THREE, deps) {
     if (ps || ms) return d < 12;
     return d < (state.floor === 2 ? 16 : 26);   // 二楼的衬衫挡掉一些视线
   }
+  const lit = () => voiceLights.some(l => l.intensity > 1 && Math.abs(l.y - state.py - 2.2) < 1.9 && Math.hypot(l.x - state.px, l.z - state.pz) < 7);
   function spots() {
     if (!sees()) return false;
     const d = flat();
+    // 他站着不动、灯又灭着：不走到跟前就看不见
+    if (state.measuredSpeed < .3 && !lit()) return d < 2.6;
     if (d < 4.5) return true;
     const facing = (Math.sin(m.yaw) * (state.px - m.x) + Math.cos(m.yaw) * (state.pz - m.z)) / d;
     return d < 17.5 && facing > -.1;
@@ -157,18 +160,30 @@ export function towerHunt(THREE, deps) {
       if (near) l.pendingTimer = .02;
     }
   }
+  // 一口气全灭，这段时间里出多大声也不亮
   function dark(seconds) {
-    state.torchCut = Math.max(state.torchCut || 0, seconds);
-    for (const l of voiceLights) if (l.floor === state.floor) { l.onTimer = 0; l.pendingTimer = -1; }
+    state.lampLock = Math.max(state.lampLock, seconds);
+    for (const l of voiceLights) if (l.floor === state.floor) { l.onTimer = 0; l.pendingTimer = -1; l.spark = 0; }
     audio.playRelayClick(2);
   }
 
   // ---------------------------------------------------------------- 回头杀，每局一次
+  // 玩家头顶那盏灯：黑了两拍，亮起来时她的脸已经在底下
+  const face = new THREE.SpotLight(0xffc284, 0, 7, .62, .6, 1.2);
+  scene.add(face, face.target);
+  let faceLeft = 0;
+  function overFace(dt, now) {
+    if (faceLeft <= 0) return;
+    faceLeft -= dt;
+    face.position.set(state.px, state.py + 2.5, state.pz);
+    face.target.position.set(m.x, m.y + 1.45, m.z);
+    face.intensity = faceLeft <= 0 ? 0 : Math.sin(now * 31) * Math.cos(now * 47) < -.45 ? 3 : 26;
+  }
   let staging = null, looked = false;
   function endStage(done) {
     const s = staging; staging = null;
     if (!s) return;
-    scene.fog.density = .068;
+    scene.fog.density = .068; state.lampLock = 0;
     if (done) looked = true;
     monsterRig.freezeStareTimer = 0;
   }
@@ -205,16 +220,15 @@ export function towerHunt(THREE, deps) {
       scene.fog.density = .028;   // 看得清站着个人
       monsterRig.root.position.set(m.x, m.y, m.z); monsterRig.root.rotation.y = m.yaw;
       pose(m, dt, now, flat());
-      if (front && s.t > .25) { s.phase = 'gone'; s.t = 0; scene.fog.density = .068; dark(.12); }
+      if (front && s.t > .25) { s.phase = 'gone'; s.t = 0; scene.fog.density = .068; dark(1.6); }
     } else if (s.phase === 'gone') {
-      if (back && s.t > .7) { s.phase = 'empty'; s.t = 0; log('lookback-empty'); }
+      if (back && s.t > .7) { dark(9); s.phase = 'empty'; s.t = 0; log('lookback-empty'); }
     } else if (front && s.t > .22) {
-      endStage(true);
+      endStage(true); state.lampLock = 0;
       Object.assign(m, { x: state.px + s.dir * 1.75, z: 0, mode: 'chase', losDuration: 0, stunTimer: 2.1, screamPoseTimer: 2.1, premonitionTimer: 1.5 });
       m.yaw = -s.dir * Math.PI / 2;
       h.unseen = -3; mark();
-      dark(0);   // 走廊灯灭，手电还亮着，正照在她脸上
-      state.torchCut = 0; state.flashYaw = state.yaw; state.flashPitch = state.pitch;
+      dark(2.1); faceLeft = 2.1; overFace(0, now);
       state.scareFlash = .35;
       audio.lastScreamAt = -9; audio.playGhostScream(1, 0);
       audio.playTrapDoorSlam();
@@ -226,10 +240,10 @@ export function towerHunt(THREE, deps) {
   }
 
   // ---------------------------------------------------------------- 安静里的惊吓
-  const hair = { rig: stairHair(), floor: 3, side: 1, t: null, done: false };
+  const hair = { rig: stairHair(deadHand), floor: 3, side: 1, t: null, done: false };
   scene.add(hair.rig.root);
   const figure = wraith(); figure.root.visible = false; scene.add(figure.root);
-  const hand = doorHand(corridorPaper); hand.root.visible = false; scene.add(hand.root);
+  const hand = doorHand(corridorPaper, deadHand); hand.root.visible = false; scene.add(hand.root);
 
   const foot = document.createElement('canvas'); foot.width = 64; foot.height = 128;
   { const g = foot.getContext('2d'); g.fillStyle = '#fff';
@@ -356,7 +370,7 @@ export function towerHunt(THREE, deps) {
     footGain: () => m.floor === 5 && state.floor === 5 ? .32 : 1,
     tick(dt, now) {
       if (state.endingTriggered) return;
-      water(); overhead(dt, now); scares(dt);
+      overFace(dt, now); water(); overhead(dt, now); scares(dt);
       if (m.active && !staging) { intercept(dt); lamps(); }
     },
     status: () => ({ quest: h.quest, goal: h.goal, unseen: h.unseen, quiet: h.quiet, staging: staging?.phase || null, act: act?.id || null, hair: { ...hair, rig: undefined }, events: events.slice() })

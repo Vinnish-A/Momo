@@ -273,7 +273,6 @@ export const FOLEY_FILES = {
   ch01: '../voice/v2/CH01_wet.mp3',
   ch02: '../voice/v2/CH02_wet.mp3',
   ch03: '../voice/v2/CH03_wet.mp3',
-  ch04: '../voice/v2/CH04_wet.mp3',
   ch05: '../voice/v2/CH05_wet.mp3',
   ch06: '../voice/v2/CH06_wet.mp3',
   ch07: '../voice/v2/CH07_wet.mp3',
@@ -2085,7 +2084,6 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     if (typeof onPickupBrassKey === 'function') onPickupBrassKey();
     if (slot.keyAssembly) slot.keyAssembly.visible = false;
     audio.playSample('key_brass_slide', { gain: 0.65, rate: 1.18, wet: 0.18 });
-    triggerFpvAction('key_pickup', 0.56);
     return true;
   }
 
@@ -2099,7 +2097,6 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     audio.init();
     audio.playSample(audio.pickVariant('door_deadbolt', 4), { gain: 0.80, rate: 1.0, wet: 0.30 });
     audio.playSample(audio.pickVariant('door_deadbolt', 4), { gain: 0.85, rate: 1.0, delay: 0.42, wet: 0.44 });
-    triggerFpvAction('key_unlock_turn', 0.88);
     porchState.unlockingKeyAnimTimer = 0.52;
     return true;
   }

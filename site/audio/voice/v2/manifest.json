@@ -319,17 +319,6 @@
    }
   },
   {
-   "id": "CH04",
-   "text": "手电晃得我眼睛疼，你关掉嘛。",
-   "group": "chase",
-   "subgroup": "corridor",
-   "duration": 2.769,
-   "wet": {
-    "file": "CH04_wet.mp3",
-    "duration": 3.762
-   }
-  },
-  {
    "id": "CH05",
    "text": "灯一灭，我就离你近一步。",
    "group": "chase",
