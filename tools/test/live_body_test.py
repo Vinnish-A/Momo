@@ -4,6 +4,7 @@ Runs the real live stage (not the Motions preview), plays the everyday seated cl
 clothes and torso with the desk. Any pixel of them below the desk's rear edge is her belly standing in the desk.
 Long hair: no lock may bend more than 65 degrees at a joint, and after any action, back at her book, it must lie where it
 lay before (the same pose gives the same hair).
+Wrists: with her hands on the book, the pen or the keys, a hand may turn at most 20 degrees sideways from its forearm.
 Usage: live_body_test.py [screenshot dir]
 """
 import json
@@ -14,7 +15,8 @@ from playwright.sync_api import sync_playwright
 from frontend_acceptance_test import run_live_server
 
 CLIPS = ["write", "write_fast", "write_think", "page_turn", "sip", "check_cup", "stretch", "rub_eyes",
-         "look_window", "chin_rest", "look_phone", "hair_fiddle", "sit_back", "lean_in"]
+         "look_window", "chin_rest", "look_phone", "hair_fiddle", "sit_back", "lean_in", "type_long"]
+DESK = {"write", "write_fast", "write_think", "page_turn", "type_long"}
 
 
 def main():
@@ -52,6 +54,12 @@ def main():
             s.renderer.render = () => {};
             window.pass = sec => s._advance(sec, 1 / 30);
             window.show = () => { s.renderer.render = draw; pass(1 / 30); s.renderer.render = () => {}; };
+            // a clip begins only after she has put down (or picked up) what it needs: wait until it is really the one playing
+            window.begin = async c => {
+                const on = () => [s.performer.layers.body?.name, s.performer.layers.head?.name].includes(c);
+                s.play(c, {force: true, now: true, chars: 60});
+                for (let i = 0; !on(); i++) { if (i > 80) throw Error(c + ' never began'); pass(.1); await new Promise(r => setTimeout(r, 5)); }
+            };
             window.leak = () => {
                 const {renderer, scene, camera, rig, config} = s, d = config.desk, hidden = [];
                 scene.traverse(o => {
@@ -76,18 +84,21 @@ def main():
         known = page.evaluate("WW.stage.actions().map(a => a.name || a.id || a)")
         clips = [c for c in CLIPS if c in known]
         assert len(clips) >= 8, known
-        bad, bend = {}, {}
-        settle = "() => { WW.stage.play('write', {force: true}); pass(5); return locks(); }"
+        bad, bend, wrist = {}, {}, {}
+        settle = "async () => { await begin('write'); pass(6); return locks(); }"
         page.evaluate("show()"); page.evaluate("leak()")   # the first draw compiles the desk cut
         home = page.evaluate(settle)["tips"]
         for clip in clips:
-            page.evaluate("c => { WW.stage.play(c, {force: true}); }", clip)
+            page.evaluate("c => begin(c)", clip)
             for i in range(4):
                 page.evaluate("pass(.5)")
                 r = page.evaluate("leak()")
                 assert r["above"] > 2000, (clip, r)
                 if r["below"]:
                     bad.setdefault(clip, []).append(r["below"])
+                if clip in DESK:
+                    side = page.evaluate("Object.values(WW.stage.rig.jointMetrics()).map(m => Math.abs(m.wristSideDeg))")
+                    wrist[clip] = max(wrist.get(clip, 0), round(max(side)))
                 bend[clip] = max(bend.get(clip, 0), round(page.evaluate("locks()")["bend"]))
             if shots:
                 page.evaluate("show()")
@@ -104,8 +115,9 @@ def main():
         assert not bad, f"clothes or torso in front of the desk edge: {json.dumps(bad)}"
         assert control["below"] > 100, f"the check no longer sees an uncut belly: {control}"
         assert max(bend.values()) <= 65, f"a lock is bent like a hook: {bend}"
+        assert max(wrist.values()) <= 20, f"a hand is bent sideways at the wrist: {wrist}"
         assert drift < .06, f"her hair did not come back to its place: {drift:.3f} m"
-        print("PASS", bend, f"drift {drift * 1000:.0f} mm;", len(clips), "clips; uncut control leaks", control["below"], "px")
+        print("PASS", bend, "wrist", wrist, f"drift {drift * 1000:.0f} mm;", len(clips), "clips; uncut control leaks", control["below"], "px")
 
 
 if __name__ == "__main__":

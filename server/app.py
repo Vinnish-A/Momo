@@ -129,11 +129,10 @@ async def tts(request: Request):
 
 # ---------- static site ----------
 @app.middleware('http')
-async def no_cache_html(request: Request, call_next):
+async def always_check(request: Request, call_next):
+    # 浏览器每次都来问一句有没有新版。只给脚本加的话，新脚本会配上旧样式、旧图，整页错位
     resp = await call_next(request)
-    p = request.url.path
-    if p.endswith('.html') or p.endswith('/') or p.endswith('.js') or p.endswith('.json'):
-        resp.headers['Cache-Control'] = 'no-cache'
+    resp.headers.setdefault('Cache-Control', 'no-cache')
     return resp
 
 

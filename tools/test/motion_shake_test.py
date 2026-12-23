@@ -13,7 +13,7 @@ from frontend_acceptance_test import run_live_server
 
 CLIPS = ("chin_rest chin_rest_read think_pen_chin look_window_long rub_eyes rub_neck rub_temple yawn_cover yawn_stifle "
          "sip_read sip hold_mug check_cup page_back_q page_turn underline lean_in stretch_far stretch_side tuck_hidden "
-         "hair_tuck cough_cover shh_finger").split()
+         "hair_tuck cough_cover shh_finger type_long").split()
 SHAKE, JUMP = 5.0, 7.0  # px
 ELBOW = 10.0  # an elbow bows a little while the hand sweeps across the desk
 
@@ -75,7 +75,10 @@ def main():
         runs = g.evaluate("""() => { const p = WW.stage._perf, o = {}; p.phonePick(); o.phone_pick = run(2.4, '60'); p.phoneScroll({ms: 9000});
             o.phone_scroll = run(4, '60'); p.phonePut(); o.phone_put = run(2, '60'); return o; }""")
         for n in clips:
-            runs[n] = g.evaluate("""n => { const p = WW.stage._perf; WW.stage.play(n, {force: true}); let T = run(1, '60'), t = 1; while (p.layers.body?.name === n && t < 14) { const at = T.at(-1)[0]; T = T.concat(run(.5, '60').map(([x, v]) => [x + at, v])); t += .5; } return T; }""", n)
+            runs[n] = g.evaluate("""n => { const p = WW.stage._perf; WW.stage.play(n, {force: true, now: true}); const on = () => [p.layers.body?.name, p.layers.head?.name].includes(n);
+                let T = run(.5, '60'), t = .5, began = on(); const more = () => { const at = T.at(-1)[0]; T = T.concat(run(.5, '60').map(([x, v]) => [x + at, v])); t += .5; };
+                while (!began && t < 5) { more(); began = on(); } if (!began) throw Error(n + ' never began');
+                while (on() && t < 14) more(); return T; }""", n)
         # 第五幕：推倒笔筒、托腮伸手、爬过来要笔，再接玩家递回来的笔。递得快时她还托着腮
         for n in () if len(sys.argv) > 1 else ("reconnect_cold_snatch_insert", "patronizing_retrieve_pen"):
             for early in (True, False):
