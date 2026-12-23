@@ -17,7 +17,6 @@ art/private_ref/
 chrome.pid
 
 # 发布快照（与 site 重复）与备份
-/site_live/
 /backups/
 /dev/
 

@@ -112,7 +112,6 @@
 
 - **两份内嵌副本。** `MOMO_WRAITH_BUNDLE` 和用现有 `momo-wraith.vrm` 重新导出的结果逐字节一致，导出命令见本节末尾的代码块。`MOMO_VRM_BUNDLE` 来自现在的精修模型，有纽扣和发卡，但去掉了衣服下面的身体顶点和眼睛高光。**仓库里没有能重新导出它的工具**，所以精修模型一改，它就会落后。
 - **舞台代码只有一份，在 Motions 里。** Momo 的直播舞台直接加载 `Motions/site/stage/{rig,actions,ink}.js`、全部 Motions 动作套件，以及唯一的笔筒 `Motions/site/fixtures/pen-holder-prop.js`（服务器把 `Motions/site` 挂在 `/motions`）。Momo 自己不保留任何动作或道具的副本，`momo-clips.js` 已经删除。35 个剧情片段的目录、别名和 Ib 定格钩子在 `Motions/site/motions/live-room-suite.js`。改动作只改 Motions，Momo 不用跟着改。
-  - 要注意，`site_live` 只给 `site` 做快照，而 `/motions` 始终指向当前检出的 Motions，所以正式站和开发站用的是同一份。
 - **片段发给页面的事件。** 这些事件由 Motions 的片段发出，Momo 的 `stage.js` 监听。改名时两边要一起改。
   - 片段事件：`chair`、`cupslide`、`desk_bump_jolt {amp}`、`foley {sfx, opts}`、`tap_knock_hit {tier, count, hz}`、`tap_knock_stop`、`tablemate_forced_send {tier}`、`ib_crawl_mode`、`ib_blackout_state`、`ib_occ_drop {k}`、`ib_frame_overflow {on}`、`ib_glass_press {on}`、`ib_bezel_grip {on, side, anchor}`、`ib_walkout_complete {stayOffscreen}`。
   - `ib_blackout_state` 在每个阶段都发送完整的状态，包括 `phase`、`blackoutFlash`、`dollyK`、`sillReach`、`frameOverflow`、`pageBlackout`、`glassPressed`、`offscreen` 等。
