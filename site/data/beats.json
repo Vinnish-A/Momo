@@ -124,12 +124,13 @@
         }
       },
       {
-        "img": "./img/phone/mj_placeholder_1.jpg",
+        "img": "./img/phone/meme_67.jpg",
+        "whole": true,
         "user": "校园二创bot",
-        "caption": "",
+        "caption": "67 餐厅欢迎你来",
         "likes": "14.6万",
         "comments": "8920",
-        "stay": 1300
+        "stay": 2600
       },
       {
         "img": "./img/phone/town_rule.jpg",
@@ -167,12 +168,13 @@
         }
       },
       {
-        "img": "./img/phone/mj_placeholder_2.jpg",
+        "img": "./img/phone/meme_nest.jpg",
+        "whole": true,
         "user": "抽象整活馆",
-        "caption": "",
+        "caption": "这鸟巢有格调",
         "likes": "9.8万",
         "comments": "5412",
-        "stay": 1300
+        "stay": 2600
       },
       {
         "img": "./img/photo/chicken_hen.jpg",

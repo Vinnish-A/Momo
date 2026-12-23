@@ -14,12 +14,14 @@
 .pc-tag i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-right:5px;vertical-align:1px;animation:pcBlink 1.6s infinite}
 @keyframes pcBlink{50%{opacity:.25}}
 .pc-scr{position:relative;width:100%;height:100%;border-radius:10px;overflow:hidden;background:#111}
-.pc-bar{position:absolute;left:0;right:0;top:1.5em;height:1.9em;z-index:3;display:flex;justify-content:center;gap:1.1em;align-items:center;
+.pc-bar{position:absolute;left:0;right:0;top:2.1em;height:1.9em;z-index:3;display:flex;justify-content:center;gap:1.1em;align-items:center;
   font-size:.9em;color:rgba(255,255,255,.62);background:linear-gradient(#0009,#0000)}
 .pc-bar b{color:#fff;font-weight:600;border-bottom:2px solid #fff;padding-bottom:1px}
 .pc-feed{position:absolute;inset:0;transition:transform .42s cubic-bezier(.2,.7,.2,1)}
 .pc-card{position:absolute;left:0;right:0;height:100%;overflow:hidden;background:#222}
 .pc-card img,.pc-card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 30%;transition:transform 6s linear,filter 2s}
+.pc-card.is-whole{background:#000}
+.pc-card.is-whole img{object-fit:contain}
 .pc-txt{position:absolute;inset:0;display:flex;white-space:pre-line;align-items:center;justify-content:center;padding:12%;text-align:center;color:#fff;
   font-size:1.7em;line-height:1.45;font-weight:600;letter-spacing:.02em}
 .pc-meta{position:absolute;left:7%;right:22%;bottom:6.5%;color:#fff;font-size:.9em;line-height:1.4;text-shadow:0 1px 2px #000a}
@@ -49,7 +51,6 @@
 .pc-win.is-drop .pc-scr{transition:transform .5s cubic-bezier(.5,0,.9,.4),filter .5s;transform:translateY(70%) rotate(-24deg) scale(.9);filter:blur(3px) brightness(.4)}
 .pc-cut{position:absolute;inset:5px;border-radius:10px;background:#000;display:none;align-items:center;justify-content:center;color:#8b9099;font-size:1em;z-index:5}
 .pc-win.is-cut .pc-cut{display:flex}
-  .pc-side{font-size:6.5px}.pc-bar{font-size:7px}.pc-tag{font-size:6px}}
 @media (prefers-reduced-motion:reduce){.pc-win.is-burst .pc-scr{animation:none}}
 .is-safe .pc-win.is-burst .pc-scr{animation:none}
 `;
@@ -61,7 +62,7 @@
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function card(it, i) {
     const c = document.createElement('div');
-    c.className = 'pc-card' + ((it.video || it.mp4) ? ' is-video is-paused' : '');
+    c.className = 'pc-card' + ((it.video || it.mp4) ? ' is-video is-paused' : '') + (it.whole ? ' is-whole' : '');
     c.style.top = i * 100 + '%';
     const media = it.mp4
       ? `<video src="${esc(it.mp4)}" ${it.img ? `poster="${esc(it.img)}"` : ''} playsinline preload="auto" draggable="false"></video>`
