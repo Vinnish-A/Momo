@@ -1,113 +1,8 @@
-# 后端架构整理：需求与现状
+# 后端交接
 
-这份文档交给后端实现。它**不涉及剧情内容**：剧情、演出主线和分支都以 `docs/storyline/` 为准，另行决定。这次只理清两件事：每样东西由谁负责，数据从哪里来。
+这份文档记录后端现在的实现、接口和验收命令。剧情以[分幕正文](storyline/README.md)为准，已经废掉的做法见[糟粕目录](discarded.md)。
 
-第一到第六节是当初提出的需求，保留了当时的路径和验收标准；第七节记录现在的实现情况，执行测试时请用第七节里的命令。
-
-## 一、目标
-
-四个仓库各管一件事，每样东西只保留一份。
-
-| 仓库 | 负责 | 不再负责 |
-|---|---|---|
-| **Monet** | 剧情和人物的唯一登记处，包括人格卡、各幕的角色卡、剧情状态图、事件和异象清单，以及导出给下游的合约 | — |
-| **Mogents** | 唯一调用大模型的地方，负责寞寞的台词、老观众的弹幕、提问箱、私聊、审核、起名检查和梗识别，还负责匹配动作请求 | 自己另存一份人设或剧情 |
-| **Motions** | 身体和 3D 世界（不在本文范围内） | — |
-| **Momo** | 启动器和直播间界面。服务器只保留静态站、把请求转给 Mogents、存档、管理后台和 TTS | 提示词、人设、直接调用大模型 |
-
-## 二、当时的问题
-
-1. **有两条调用大模型的通路。**
-   - Momo 这边，`v5/server/llm.py`（约 1200 行）通过 pydantic-ai 直接调用 DeepSeek，提供 `/api/turn` 接口，前端用 `js/api.js` 访问。它负责寞寞的台词、老观众的弹幕、回调、审核（`vet`、`vet_crowd`）、梗检查（`memecheck`）和起名检查（`check_name`，`board.py` 也会用到）。此外，`regs.py`（结局 C 里的常驻观众 Agent）、`memelearn.py` 和 `websearch.py` 也各自调用模型。
-   - Mogents 这边，`mogents/llm_client.py` 经由 `v5/server/mogents_router.py` 挂在 `/api/mogents/*` 下，前端用 `js/mogents_client.js` 访问。它负责阶段引擎 `v6-step`，以及 `turn`、`qbox`、`nickname` 等接口。
-   - 结果是同一个寞寞，有两套提示词、两套清洗规则在替她说话。
-2. **人设写了三份。**
-   - `docs/v5-storyline/act-0-cast-and-motives.md` 是人物底卡，以它为准；
-   - Monet 里有 `monet/catalog/momo_v5/cast.py` 和 `monet/stage_cards.py`；
-   - Momo 里有 `v5/server/prompts/` 下的约 20 个文件（`persona.md`、`her.md`、`world.md`、`setting.md`、`rules.md`、`crowd.md`、`npc.md`、`regs.md`、`examples.md`、`vet*.md`、`name.md`、`memecheck.md`、`kind_*.md` 等），只有 `llm.py` 会读。
-   - Mogents 的 `personas.py` 读的是 Monet 导出的内容，而 Momo 的 `llm.py` 读的是自己的 md 文件。
-3. **Monet 的合约靠手抄。** Monet 的 `tools/build.py` 导出到 `Monet/dist/contracts/mogents_agent_bundle.json`，而 Mogents 读的是自己仓库里的副本 `mogents/data/monet_agent_bundle.json`。两个文件名字不同，只能靠人手同步。
-4. **Mogents 的路由写在 Momo 里。** `v5/server/mogents_router.py`（约 800 行）先改 `sys.path`，再在进程内导入 Monet 和 Mogents，里面还夹着鉴权、存档、会话记录等业务逻辑。
-5. **有两处在读密钥。** Momo 的 `tools/_keys.py` 和 Mogents 的 `mogents/config.py` 都会读 `config/secrets.toml`。
-6. **到处挂着 v5。** 早期的 v1 到 v4 和这个项目已经没有关系，不需要再标版本号。带 v5 的地方有：
-   - `v5/` 目录（855 个文件）；
-   - `docs/v5-*`（19 份）；
-   - `WW5_STATE` 等环境变量（出现在 `v5/server/*.py`、`tools/sessions.py`、`tools/test/mogents_integration_test.py`）；
-   - Monet 的目录 `catalog/momo_v5` 和函数 `build_momo_v5_registry`；
-   - 虚拟环境路径 `~/.venvs/ww5-server`（在仓库外面，`v5/server/run.sh` 引用了它）。
-
-## 三、要做的事
-
-按顺序做。每做完一步，先跑测试，通过了再做下一步。
-
-### 1. 去掉 v5（只是搬家，最先做）
-
-- 把 `v5/site/` 移到 `site/`，`v5/server/` 移到 `server/`，所有引用这些路径的地方都跟着改，包括 `tools/`（其中有 `promote_live.py` 里的路径常量）、测试、`run.sh`、`.gitignore` 和 README。
-- `docs/v5-*.md` 去掉 `v5-` 前缀，`docs/v5-storyline/` 改成 `docs/storyline/`，文档之间的链接跟着改。
-- 环境变量 `WW5_*` 改成 `MOMO_*`。
-- Monet 里 `momo_v5` 的命名改成不带版本号的名字，例如 `catalog/momo`、`build_momo_registry`；Mogents 和 Momo 里的引用跟着改。
-- 不保留兼容层。现在没人在玩，旧部署不用管。
-- 完成标准：在全仓库执行 `grep -i v5`（排除 `mds/` 和 git 历史），只剩下剧情文字里必要的说法，并且所有测试通过。
-
-### 2. 人格卡和提示词收归 Monet
-
-- 把 Momo `prompts/` 里的内容按用途拆进 Monet：
-  - 人物本身（寞寞、各位常驻、路人）放进人物卡；
-  - 世界观和规矩放进共享前缀；
-  - 各个场景的说话要求，例如弹幕、提问箱、回调、额外台词等 `kind_*`，放进角色卡；
-  - 审核、梗检查、起名检查这类**不属于人设的工具提示词**放进 Mogents，不进 Monet。
-- 和 `act-0-cast-and-motives.md` 冲突时，以这份文档为准。拿不准的地方列出来问，不要自己决定。
-- Monet 导出一份完整的合约，包含 Mogents 需要的全部人设和角色卡，Mogents 只读这份合约。
-- 完成标准：Momo 仓库里没有 `prompts/`，Mogents 里没有手写的人设文字，Monet 的检查（`python3 -m monet check`）能发现人设缺了哪些项。
-
-### 3. 大模型调用全部收归 Mogents
-
-- 把 `llm.py` 的功能搬进 Mogents，包括寞寞的台词、老观众的弹幕、回调、审核、梗检查和起名检查，连同那些清洗和纠错规则（`clean_her`、`clean_crowd`、`order_fix`、`facts_fix`、`harass_fix` 等）。和 Mogents 里已有的重复部分（`linter.py`、`nickname.py`、阶段引擎）合并成一套，不要两套并存。
-- `regs.py`、`memelearn.py`、`websearch.py` 里调用模型的部分也一样搬走，Momo 只保留数据的读写。
-- 统一使用 Mogents 的模型客户端，由 `mogents/config.py` 读密钥，删掉 Momo 对 `tools/_keys.py` 的调用。
-- 接口方面，Mogents 提供一个 FastAPI router，也就是把现在的 `mogents_router.py` 搬进 Mogents，Momo 的服务器把它挂上就行，仍然只跑一个进程。前端合并成一套接口：`/api/turn` 和 `/api/mogents/turn` 只留一个，`js/api.js` 和 `js/mogents_client.js` 也相应合并。
-- 完成标准：Momo 服务器不导入任何模型 SDK，`grep -r "deepseek\|pydantic_ai\|openai" server/` 没有结果，前端只有一套对话接口。
-
-### 4. Monet 到 Mogents 的合约自动同步
-
-- 去掉 Mogents 里手抄的 `monet_agent_bundle.json`。可以让 Mogents 启动时直接从 Monet 生成（Monet 是子模块，也在 `sys.path` 里），也可以由构建脚本写到固定位置，再在测试里校验它和 Monet 一致。
-- Monet 改了人设或剧情图以后，不需要任何手工复制，Mogents 就能用上。
-- 完成标准：在 Monet 里改一处文字，Mogents 的测试里就能看到变化；不存在第二份副本。
-
-### 5. 给 Momo 服务器瘦身
-
-第 2 到第 4 步做完以后，`server/` 里只剩下这些：`app.py`（静态站、挂载 Mogents router、模型文件，以及 `/motions` 的挂载）、存档和会话记录、陪伴榜的读写、管理后台和 TTS。目标是一个能从头读到尾的小服务。
-
-### 6. 为剧情编排收归 Monet 准备接口（只做接口，不动剧情内容）
-
-- 现在每一幕怎么走，写死在前端的 `site/js/director.js`（约 5000 行，**很多地方不可靠，只能当参考**）和 `site/data/beats.json` 里。Monet 已经有剧情状态机，即 `monet/runtime.py` 里的 `MonetSession`，支持节点、分支、守卫条件和读档，但前端没有用它。
-- 这次只要求两件事：Monet 能把剧情状态图导出成前端能读的格式（`site/generated/monet_bundle.js` 已经有了雏形）；提供按会话划分的后端接口，能查当前节点、提交玩家的选择、读档和存档。前端的执行器以及剧情内容的对齐，以后另做。
-
-## 四、不能做的事
-
-- **不打印、不提交 `config/secrets.toml`**，也不把密钥写进日志。
-- **`mds/` 里有 GitHub 令牌**，不要读出来，不要引用，也不要提交。
-- **测试只用临时的状态目录**（当时叫 `WW5_STATE`，改名后叫 `MOMO_STATE`），不碰真实的状态目录，不占用 8931 端口，不动正在运行的服务进程。
-- **不运行 `tools/promote_live.py`**。
-- **不提交 Monet 生成的 `site/generated/monet_bundle.js`**。
-- 子模块（Monet、Mogents、Motions）各自提交、各自通过 SSH 推送，然后在 Momo 里更新指针。先推子模块，再推 Momo。
-
-## 五、验收（当时的标准）
-
-- Momo：`node tools/test/world_action_test.js`、`node tools/test/name_test.js`、`node tools/test/name_verify_test.js`、`python3 tools/test/mogents_integration_test.py`、`python3 tools/test/v5_frontend_acceptance_test.py`（改名后换成对应的新名字）。启动服务时设置临时状态目录。
-- Mogents：`pytest -v`。Monet：`pytest -v` 和 `python3 -m monet check`。
-- 手动验收：在本地启动服务，进直播间聊几句，投一个提问箱，点一个动作，确认后端日志里只有 Mogents 这一条模型通路。
-
-## 六、需要先问的
-
-- 拆分提示词时，凡是和 `act-0-cast-and-motives.md` 不一致的人设细节，或者文档里没写的人设细节，都列成清单来问，不要自己决定。
-- 第 3 步合并清洗规则时，如果两套规则对同一句话结果不同，比如一套放行、一套拦下，把这些例子列出来问。
-
----
-
-## 七、当前进度
-
-上面几节保留了 `df2a341` 时的需求、验收标准和当时的路径。这一节记录当前工作树里的实现，执行测试时请用本节的命令。
+## 当前进度
 
 | 范围 | 当前实现 |
 |---|---|
@@ -181,6 +76,6 @@ python3 tools/test/frontend_acceptance_test.py
 
 ## 修订记录
 
-- 2026-12-14：写下第一到第六节的需求，交给后端实现。
-- 2026-12-15：补上第七节，记录当时的实现进度；Monet 在这一天重建（`bd2df76`）。全文按[中文写作规范](chinese-writing.md)重写。
-- 2026-12-23：第七节按现在的代码更正，删掉早已不成立的说法（引擎没接入、前端自己计数、旧的剧情节点）。
+- 2026-12-14：写下后端整理的需求。
+- 2026-12-15：补上实现进度；Monet 在这一天重建（`bd2df76`）。全文按[中文写作规范](chinese-writing.md)重写。
+- 2026-12-23：按现在的代码更正，删掉已经做完的前六节需求。

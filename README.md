@@ -13,7 +13,8 @@
 | 改剧情 | [分幕剧情目录](docs/storyline/README.md) |
 | 改台词和文案 | [中文写作规范](docs/chinese-writing.md)、[沉浸规则](docs/immersion-rules.md) |
 | 改代码 | [AGENTS.md](AGENTS.md)（什么不许做）、[开发规范](docs/development.md)（改动放在哪个仓库） |
-| 查接口、跑验收 | [后端交接](docs/backend-architecture-handoff.md#七当前进度) |
+| 查什么已经废掉、不许再用 | [糟粕目录](docs/discarded.md) |
+| 查接口、跑验收 | [后端交接](docs/backend-architecture-handoff.md) |
 
 ## 四个仓库
 

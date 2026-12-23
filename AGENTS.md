@@ -1,6 +1,6 @@
 # Momo 开发约定
 
-跨仓库的职责划分、执行顺序和验收方法见[开发规范](docs/development.md)。改剧情之前，先查[分幕正文与历史依据](docs/storyline/README.md)；改文案和演出之前，先看[沉浸规则](docs/immersion-rules.md)。进入某个子模块工作时，还要同时遵守那个仓库自己的 AGENTS.md。
+跨仓库的职责划分、执行顺序和验收方法见[开发规范](docs/development.md)。改剧情之前，先查[分幕正文与历史依据](docs/storyline/README.md)；改文案和演出之前，先看[沉浸规则](docs/immersion-rules.md)。已经废掉的设定和工程都登记在[糟粕目录](docs/discarded.md)，不许写回来；每废掉一样，就加一行。进入某个子模块工作时，还要同时遵守那个仓库自己的 AGENTS.md。
 
 ## 游戏性第一：以下做法一律禁止
 
