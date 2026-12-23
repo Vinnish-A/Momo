@@ -55,24 +55,24 @@ def verify_node_frontend_modules() -> None:
       },
     };
     const MC = require(path.join(root, 'site/js/api.js'));
-    const all14 = [
+    const all13 = [
       'lamp_cold_out', 'lamp_tungsten_red', 'curtain_cloth_press', 'curtain_peek_hand',
       'monitor_flash_text', 'mic_ghost_meter', 'cocoa_steam_stop', 'momo_smile_eye_desync',
       'momo_pen_hard_freeze', 'momo_face_scan_tear', 'ui_coin_josspaper',
-      'ui_board_memorial', 'audio_delayed_knock', 'input_ghost_echo',
+      'ui_board_memorial', 'audio_delayed_knock',
     ];
-    for (const eid of all14) {
+    for (const eid of all13) {
       MC.triggerEffector(eid, { text: '测试词', sound_id: 'cd_tick' });
     }
     MC.clearScheduled();
-    if (MC.history().length !== 14) throw new Error('Expected 14 effector records');
+    if (MC.history().length !== 13) throw new Error('Expected 13 effector records');
     const frame = MC.collectProprioceptiveFrame();
     if (frame.posture !== 'seated') throw new Error('Expected default seated posture');
     MC.applyOutcome({ ok: true, motions_v2_plan: { version: 2, exclude_idle_groups: ['drink'] }, scheduled_effectors: [] });
     if (!stageCalls.includes('idleExclude:drink:true')) throw new Error('Expected WW.stage.idleExclude([drink], {add:true})');
     const frame2 = MC.collectProprioceptiveFrame();
     if (!frame2.cocoa_cold || !frame2.suppressed_idle_groups.includes('drink')) throw new Error('Expected persistent drink suppression');
-    console.log('  [PASS] Node frontend modules: nickname.js & api.js (14/14 effectors + proprioceptive frame + drink suppression)');
+    console.log('  [PASS] Node frontend modules: nickname.js & api.js (13/13 effectors + proprioceptive frame + drink suppression)');
     """
     subprocess.run(["node", "-e", js_code], cwd=str(REPO_ROOT), check=True)
 

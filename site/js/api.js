@@ -211,22 +211,6 @@
     try { WW.audio?.sfx?.(mapped); } catch (_) { /* ignore */ }
   }
 
-  function findChatInput() {
-    if (!doc) return null;
-    return doc.querySelector('#chat textarea, #chat input[type="text"], #chat input:not([type])');
-  }
-
-  function applyGhostHint(hintText) {
-    if (!hintText || !doc) return false;
-    const input = findChatInput();
-    if (!input) return false;
-    const prev = input.getAttribute('placeholder') || '';
-    input.setAttribute('data-mogents-prev-ph', prev);
-    input.setAttribute('placeholder', String(hintText));
-    WW.bus?.emit?.('mogents:ghost_hint', { text: String(hintText) });
-    return true;
-  }
-
   function flashTopbarJossPaper() {
     if (!doc) return;
     if (WW.yinqi?.dev?.coin) {
@@ -397,10 +381,6 @@
         try { WW.audio?.sfx?.('knock_hit_2'); } catch (_) { /* ignore */ }
         break;
       }
-      case 'input_ghost_echo': {
-        applyGhostHint(opts.ghostHint || opts.text || '我知道你什么意思');
-        break;
-      }
       case 'yinqi_page_burn': {
         try { WW.yinqi?.burn?.(); } catch (_) { /* ignore */ }
         break;
@@ -489,18 +469,12 @@
       }
     }
 
-    const ghosts = res.ghost_suggestions || (res.ghost_pen_next ? [res.ghost_pen_next] : []);
-    if (ghosts.length > 0 && ghosts[0]) {
-      applyGhostHint(ghosts[0]);
-    }
-
     const effectors = Array.isArray(res.scheduled_effectors) ? res.scheduled_effectors : [];
     for (const eff of effectors) {
       if (!eff || !eff.effector_id) continue;
       const delayMs = Math.max(0, Number(eff.delay_sec || 0) * 1000);
       const payload = Object.assign({}, eff, {
         text: eff.text || contextText,
-        ghostHint: ghosts[0] || '',
       });
       if (delayMs <= 20) {
         triggerEffector(eff.effector_id, payload);
@@ -636,7 +610,6 @@
     triggerEffector,
     applyVisage,
     applyOutcome,
-    applyGhostHint,
     clearScheduled,
     markComposerAdopted: () => { sensorState.composerAdoptedThisTurn = true; },
     setCursorFocus: (focus) => { sensorState.cursorFocus = String(focus || 'none'); },

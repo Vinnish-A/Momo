@@ -649,7 +649,11 @@
         S.play('write',{now:true,force:true});
         try { await scriptLines(ctx); } finally { S.idle(true); }
         return;
-      case 'screenshot': U.dm.openThread('27');break;
+      case 'screenshot':
+        U.dm.openThread('27');
+        U.chat.setDmGhost('27','是你那边卡了吧');
+        ctx.cleanup(()=>U.chat.setDmGhost('27',null));
+        break;
       case 'archive': {
         // 只调度自习动作。翻回放、回答玩家或出现插演时让开。
         const moves=['click_pen','rub_eyes','write_think','page_turn','think_pen_chin','check_cup','pen_twirl','look_window','write_fast','tap_pen','sip','stretch'];

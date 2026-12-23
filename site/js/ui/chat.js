@@ -339,9 +339,8 @@
   // ================================================================ 五幕幽灵灰字补全（Tab Ghost-Text Mirror）
   const GHOST_POOLS = {
     act1: ['晚上好', '寞寞喝口水吧', '我也开始写了'],
-    act2: ['是你那边卡了吧', '她一直在写字啊'],
-    act4: [], // 第四幕的灰字跟着玩家打的字走，见 currentGhostCandidate
-    act5_mate: [],
+    // 往后没有常驻灰字：第二幕只在 27 对账的私聊里浮出，第三幕由剧情点放，第四幕跟着玩家打的字走
+    later: [],
   };
   const ghost = {
     mode: 'act1',
@@ -499,15 +498,9 @@
   ghostTake.addEventListener('mousedown', (e) => e.preventDefault());
   ghostTake.addEventListener('click', () => completeGhost());
 
-  _.on('mogents:ghost_hint', (p) => {
-    if (!p) return;
-    const raw = p.text || p.hint || '';
-    const clean = String(raw).replace(/\s*\(Tab\s*补全\)\s*$/i, '').trim();
-    if (clean) chat.setGhost(clean, p.mode || ghost.mode);
-  });
   _.on('story:stage', (e) => {
     const stg = (e && +e.stage) || (+doc.documentElement.dataset.stage) || 1;
-    const nextMode = stg >= 5 ? 'act5_mate' : stg === 4 ? 'act4' : stg >= 2 ? 'act2' : 'act1';
+    const nextMode = stg >= 2 ? 'later' : 'act1';
     chat.setGhost(GHOST_POOLS[nextMode], nextMode);
   });
 
