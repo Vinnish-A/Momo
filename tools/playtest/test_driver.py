@@ -123,8 +123,3 @@ def test_evidence_breaks(address):
     assert "新游客当众挑衅" in text
     assert "这里可以停下来取证" in text
     assert "新游客重新上线" not in text
-
-def test_confirm_after_four_pacts(address):
-    steps=(HERE/"routes/all_firm.txt").read_text().replace("下一段 确认","下一段\n下一段 确认")
-    text=run(address,"--seed","7821",stdin=steps)
-    assert "确定进入第五幕" in text and "葫芦娃" in text

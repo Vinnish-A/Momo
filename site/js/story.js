@@ -60,7 +60,7 @@
     sync(current);
     if(current.departures?.length) WW.climax.depart(current.departures).catch(error);
   }
-  let finishFourth, nextCheck;
+  let nextCheck;
   function recordActivity(op) {
     if(current?.act!=='IV' || current.away)return;
     queue(async()=>{
@@ -79,15 +79,6 @@
     clearTimeout(nextCheck);
     if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
     if(['archive','negotiate'].includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.ceil(s.remaining*1000)+80);
-    if(s.node==='negotiate' && !s.away && !s.active && s.choices.includes('done')){
-      finishFourth ||= control('先不问了',()=>queue(async()=>{
-        const next=await api.story('/choose/done',{ticket:current.ticket});
-        render(next);
-      }));
-    }else{
-      finishFourth?.remove();
-      finishFourth=null;
-    }
     for(const item of s.followups||[]){
       const key=JSON.stringify([item.at,item.channel,item.text]);
       if(delivered.has(key)) continue;

@@ -378,7 +378,7 @@ class Run:
                     (HERE / "routes/all_firm.txt")
                     .read_text()
                     .split("关弹窗")[1]
-                    .split("下一段")[0]
+                    .split("等到超时")[0]
                     .strip()
                     .splitlines()[1:]
                 )

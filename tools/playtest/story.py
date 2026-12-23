@@ -73,7 +73,6 @@ CHOICES = dict(
     pause="暂停回放",
     continue_="继续",
     close_popup="关弹窗",
-    done="下一段",
     allow="允许",
     deny="拒绝",
     back="重连",

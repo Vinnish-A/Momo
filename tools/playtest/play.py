@@ -571,11 +571,6 @@ class Game:
                 key = KEYS.get(cmd)
             if not key or key not in self.s["choices"]:
                 raise ValueError("当前不能这样操作，请看上一步的可用操作")
-            if key == "done" and arg != "确认":
-                self.write(
-                    "这一步会结束私聊，进入第五幕。约好的暗号要等重连后拿到笔再发。确定进入第五幕请输入“下一段 确认”。"
-                )
-                return
             if key == "cross":
                 touched = self.post(self.path + "/touch", ticket=self.s["ticket"])
                 if touched["node"] != node:

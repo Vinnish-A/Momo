@@ -126,7 +126,6 @@ def walk(api):
         "SOLID",
         "SHAKY",
     )
-    assert "done" not in stage()["choices"]
     advance(stage()["remaining"])
     if stage()["node"] == "negotiate":
         post(story + "/timeout")
