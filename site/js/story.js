@@ -259,6 +259,7 @@
     }
     await api.syncSessionState({seed:WW.runState.get().seed});
     let s=at && !resumeJump ? await api.story('/jump',{node:at}) : await api.story();
+    if(!s.revision && WW.director.st.penNamed) await api.syncSessionState({pen_named:true});
     if(at) history.replaceState({jumpSid:api.getSid()},'');
     if(s.away) {await api.story('/return');s=await api.story();}
     WW.store.set('liveSession',api.getSid());

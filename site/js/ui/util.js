@@ -79,6 +79,9 @@
   _.get = (k, d) => (WW.store ? WW.store.get('ui.' + k, d) : d);
   _.set = (k, v) => { if (WW.store) WW.store.set('ui.' + k, v); };
 
+  // 第 0 天那个号就叫「寞寞」，和她同名。代码里另叫「原主播寞寞」，免得认混；上屏一律走这里
+  _.nick = (name) => name === '原主播寞寞' ? '寞寞' : name;
+
   // ---------------------------------------------------------------- 头像
   const AV_BY_NAME = {
     '夜航': 'yehang', '芝士焗饭': 'zhishi', '小满': 'xiaoman', '27': 'default', '在吗': 'zaima',

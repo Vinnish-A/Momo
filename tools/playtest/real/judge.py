@@ -145,7 +145,7 @@ def public(raw):
 
 def thread(raw, player):
     header = re.search(
-        r"(\S+) (?:常驻 · .*?|历史回放观众 · 第 \d+ 天)(?: 转发提问箱记录)? (?:在线|已离开|已注销|离线) ",
+        r"(\S+) (?:常驻 · .*?|历史回放观众 · 第 \d+ 天) (?:在线|已离开|已注销|离线) ",
         raw,
     )
     if not header:

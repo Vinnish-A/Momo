@@ -103,7 +103,7 @@ export function startPhoneBreak(S, o = {}) {
       for (let i = 0; i < 24 && (S._perf?.typingOn || S._perf?.layers?.body?.name === 'type_loop'); i++) await new Promise((r) => setTimeout(r, 250));
       if (S.phone?.state === 'hold:still' || S.phone?.state === 'hold:watch') { P.scroll?.({ ms: 1e7, auto: true }); }
       await new Promise((r) => setTimeout(r, 1200));
-      try { if (S.phone?.state && /^(hold|pick)/.test(S.phone.state)) await S.phone.putDown({ ms: rand(1300, 1700) }); } catch (e) { /* ignore */ }
+      try { if (S.phone?.state && /^(hold|pick)/.test(S.phone.state)) await S.phone.putDown({ ms: rand(1900, 2300) }); } catch (e) { /* ignore */ }
       try { if (!S._perf?.penInHand && !S._perf?.special) await S.play('pen_take', { now: true }); } catch (e) { /* ignore */ }
       if (d && d.sideBeatOn === 'phonebreak') d.sideBeatOn = null;
       st0.running = false; rec.len = Math.round(st0.seen - t0); st0.log.push(rec);

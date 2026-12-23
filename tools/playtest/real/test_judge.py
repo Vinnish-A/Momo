@@ -30,7 +30,7 @@ def test_scrolling_and_repetition():
 
 
 def test_dm_receipts_and_previews():
-    header = "27 芝士焗饭 小满 夜航 27 常驻 · 夜班考公 转发提问箱记录 在线 "
+    header = "27 芝士焗饭 小满 夜航 27 常驻 · 夜班考公 在线 "
     text = header + "27 21:20 别在公屏回 青枣 21:21 看到了 "
     reply = "27 21:22 你先说说"
     data = rows(

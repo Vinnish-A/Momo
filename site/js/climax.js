@@ -175,7 +175,7 @@
     for (const it of out) if (it.p) it.p.then((u) => { it.url = u; });
     return out;
   }
-  async function sayLedger(plan) {
+  async function sayLedger(plan,named) {
     let n = 0;
     for (const it of plan) {
       if (n >= 4) break;
@@ -186,6 +186,7 @@
       n++;
       await sleep(500);
     }
+    if (named) { await say('TM19'); await sleep(500); }
   }
   X.say = say;
 
@@ -886,7 +887,7 @@
         } catch(error) { console.warn('同桌贴近演出中断',error); }
         return;
       }
-      case 'memory':return sayLedger(ledger.length?ledger:ledgerPlan(D));
+      case 'memory':return sayLedger(ledger.length?ledger:ledgerPlan(D),s.named);
       case 'stay1':case 'stay2':case 'stay3': {
         X.phase='tablemate';
         breath ||= audio().sfx('tablemate_close_breath_loop',{loop:true,gain:-2});

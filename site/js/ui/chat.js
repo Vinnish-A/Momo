@@ -143,7 +143,7 @@
     if (isHer) head += `<span class="tag-host">${esc(t('hostTag'))}</span>`;
     else if (badge) head += _.badgeHtml(badge);
     const stag = isSelf ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
-    if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
+    if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(_.nick(name))}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
     const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'photo', 'clip', 'deleted', 'fu'].includes(kind);
     if (kind === 'qbox') {
       const q = String(m.text || '').replace(/^（提问箱）问：/, '');
@@ -283,10 +283,10 @@
         input.placeholder = t('dmDeletedPh') || '该账号已注销，无法发送消息';
       } else if (th.status === 'offline') {
         input.disabled = true;
-        input.placeholder = curContact + ' 已离开直播间';
+        input.placeholder = _.nick(curContact) + ' 已离开直播间';
       } else {
         input.disabled = publicDisabledSaved;
-        input.placeholder = t('dmInputPh', { who: curContact }) || ('发私聊给 ' + curContact + '…');
+        input.placeholder = t('dmInputPh', { who: _.nick(curContact) });
       }
     } else {
       input.disabled = publicDisabledSaved;
@@ -506,7 +506,7 @@
 
   // ================================================================ 私聊工作区（WW.ui.dm）
   const DM_REGULARS = ['27', '芝士焗饭', '小满', '夜航'];
-  const DM_OLD = ['橘子汽水', '阿柚', '小林'];   // 一直亮着、再也不说话的旧号。只有回放里那一次有人回
+  const DM_OLD = ['原主播寞寞', '在吗', '橘子汽水', '阿柚', '小林'];   // 收得到、没人看的号。只有后三个在回放里会有人回一次
   const dmState = {
     current: null,   // 正开着的私聊窗口
     threads: new Map(),
@@ -576,7 +576,7 @@
       const b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(on), 'data-who': name,
         class: 'ctab dm-contact ' + statusMeta(th.status).cls + (on ? ' is-on' : '') },
         el('img', { src: _.avatarUrl(null, name), alt: '' }),
-        el('span', { text: name }),
+        el('span', { text: _.nick(name) }),
         el('i', { class: 'dmc-dot', hidden: !(th.unread > 0) }));
       b.addEventListener('click', () => chat.setTab('dm', { contact: name }));
       return b;
@@ -623,16 +623,6 @@
     const th = ensureThread(dmState.current);
     const sm = statusMeta(th.status);
     dmThreadHead.innerHTML = '';
-    const questions = WW.director?.st?.qbox.history || [];
-    const fwdBtn = (th.status === 'online' && questions.length > 0)
-      ? el('button', {
-          type: 'button',
-          class: 'dm-fwd-qbox-btn',
-          text: '转发提问箱记录',
-        })
-      : null;
-    if (fwdBtn) fwdBtn.addEventListener('click', () => dmApi.forwardLatestQbox(th.name));
-    if (fwdBtn) dmThreadHead.append(fwdBtn);
     if (th.status !== 'online') dmThreadHead.append(el('span', { class: 'dmth-badge ' + sm.cls, text: sm.text }));
     dmThreadHead.hidden = !dmThreadHead.children.length;
     dmFeed.innerHTML = '';
@@ -867,7 +857,7 @@
   dmApi.threads = () => Array.from(dmState.threads.values()).map((th) => ({
     name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
   }));
-  // 能转发给谁：四位常驻和旧号，不管在不在线。收不到的（注销、拉黑）垫底，其余按最近聊过的先后
+  // 能转发给谁：四位常驻和没人看的号，不管在不在线。收不到的（注销、拉黑）垫底，其余按最近聊过的先后
   dmApi.contacts = () => [...DM_REGULARS, ...DM_OLD].map((name) => {
     const { status, msgs } = ensureThread(name);
     return { name, status, open: status === 'online' || status === 'offline',
@@ -898,12 +888,6 @@
       if (dmState.current === target) paintDmThread();
     });
     return true;
-  };
-  dmApi.forwardLatestQbox = function (to, idxFromEnd = 0) {
-    const target = String(to || dmState.current);
-    const history = WW.director.st.qbox.history;
-    if (!history.length) return false;
-    return dmApi.forwardQbox(target, history.at(-1 - idxFromEnd));
   };
   dmApi.forwardQbox = function (target, item) {
     const cardText = `【转发提问箱记录】问「${item.q}」→ 答「${item.a}」`;
@@ -994,7 +978,7 @@
         el('img', { src: _.avatarUrl(r.avatar, r.name), alt: '' }),
         el('i', { class: 'int-dot ' + (isOff ? 'is-off' : 'is-on'), title: isOff ? '离线' : '在线观看中' }));
       const info = el('div', { class: 'int-info' });
-      const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: r.name }));
+      const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: _.nick(r.name) }));
       if (r.legacyHost) nmLine.append(el('span', { class: 'int-legacy-tag', text: '初代房主' }));
       else if (r.level) nmLine.insertAdjacentHTML('beforeend', _.badgeHtml(r.level));
       const subText = isDead
@@ -1123,7 +1107,7 @@
     if (activeTab !== 'public') chat.setTab('public');
     const v = input.value, a = input.selectionStart != null && doc.activeElement === input ? input.selectionStart : v.length, b = input.selectionEnd != null && doc.activeElement === input ? input.selectionEnd : v.length;
     const pre = v.slice(0, a), post = v.slice(b);
-    const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + name + ' ';
+    const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + _.nick(name) + ' ';
     if (len(pre + ins + post) > messageLimit) return false;
     input.value = pre + ins + post;
     updCount(); syncGhostMirror();
@@ -1662,7 +1646,7 @@
     atQ.items.forEach((u, i) => {
       const info = seenUsers.get(u) || {};
       const b = el('button', { class: 'at-item' + (i === atQ.sel ? ' is-on' : ''), type: 'button', role: 'option', 'aria-selected': i === atQ.sel ? 'true' : 'false', tabindex: '-1' },
-        el('img', { src: _.avatarUrl(u === t('host') ? 'her' : info.avatar || null, u), alt: '' }), el('span', { text: u }));
+        el('img', { src: _.avatarUrl(u === t('host') ? 'her' : info.avatar || null, u), alt: '' }), el('span', { text: _.nick(u) }));
       if (u === t('host')) b.append(el('small', { text: t('hostTag') }));
       b.addEventListener('pointerdown', (e) => e.preventDefault());
       b.addEventListener('click', () => { atQ.sel = i; atChoose(); });
@@ -1685,7 +1669,7 @@
     if (!atQ) return;
     const u = atQ.items[atQ.sel];
     const v = input.value, pre = v.slice(0, atQ.start), post = v.slice(atQ.end).replace(/^\s+/, '');
-    const ins = '@' + u + ' ';
+    const ins = '@' + _.nick(u) + ' ';
     atClose();
     if (len(pre + ins + post) > messageLimit) return;
     input.value = pre + ins + post;

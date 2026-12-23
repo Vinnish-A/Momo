@@ -44,7 +44,7 @@
 
   // ---------- 持久状态 ----------
   const DEF = () => ({
-    v: 1, visits: 0, name: '', avatar: 'default', reading: '', stage: 1,
+    v: 1, visits: 0, name: '', penNamed: false, avatar: 'default', reading: '', stage: 1,
     msgs: [], firstMsg: '', lastMsg: '', said: {},
     qbox: { history: [], closed: false },
     nickDrafts: [], sameName: false, sameNameVod: '', vodsOpened: [],
@@ -2571,7 +2571,7 @@
     const r = await ui().nick?.open?.({ presets: S.presets });
     naming = false;
     if (!r || !(r.name || r.value)) return false;
-    st.name = r.name || r.value; st.avatar = r.avatar || 'default'; st.reading = r.reading || D._reading || ''; st.nickStrikes = strikes; st.firstAt = st.firstAt || now();
+    st.name = r.name || r.value; st.penNamed = r.byPen; st.avatar = r.avatar || 'default'; st.reading = r.reading || D._reading || ''; st.nickStrikes = strikes; st.firstAt = st.firstAt || now();
     save();
     ui().chat?.setSelf?.({ name: st.name, avatar: st.avatar });
     enterLine(`${st.name} 进入了直播间`);

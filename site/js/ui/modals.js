@@ -691,7 +691,7 @@
     const menu = el('div', { class: 'menu qa-to', role: 'menu', 'aria-label': t('qboxForward') });
     for (const c of ui.dm.contacts()) {
       const b = el('button', { class: 'menu-item is-' + c.status, type: 'button', role: 'menuitem', 'data-who': c.name, disabled: !c.open },
-        el('img', { src: _.avatarUrl(null, c.name), alt: '' }), el('span', { text: c.name }), c.label && el('small', { text: c.label }));
+        el('img', { src: _.avatarUrl(null, c.name), alt: '' }), el('span', { text: _.nick(c.name) }), c.label && el('small', { text: c.label }));
       b.addEventListener('click', () => {
         close();
         if (!ui.dm.forwardQbox(c.name, item)) return;

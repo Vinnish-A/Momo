@@ -127,11 +127,12 @@
     if (!await rest(delay)) return;
     const st = N;
     if (!st.names || !st.names.length) st.names = [...t('nickOffers')].sort(() => Math.random() - 0.5);
-    const name = st.names.pop();
+    const name = st.names.pop(); st.hers = true;
     if (await write(name, { offered: name }) && await rest(5200) && await erase()) offer(700);
   }
   function accept() {
     const st = N, name = st.offer; if (!name) return;
+    if (st.hers) st.given = name;
     st.input.value = name; st.input.dispatchEvent(new Event('input')); st.input.focus();
   }
   // 你自己在打字，她就收笔。停下来时打的是别人的名字，不等提交她就擦掉；你自己删光的名字，她替你写回来
@@ -148,7 +149,7 @@
     }
     const gone = st.draft; st.draft = '';
     if (len(gone) < 2 || sentenceLike(gone) || !WW.nickname.check(rules(), gone).ok) { offer(2600); return; }
-    if (await rest(1500)) write(gone, { offered: gone, pace: 260 });
+    if (await rest(1500)) { st.hers = false; write(gone, { offered: gone, pace: 260 }); }
   }
   function refuse(value, res) {
     const out = WW.nickname.respond(rules(), res, WW.nickname.strikes(localStorage));
@@ -220,7 +221,7 @@
       if (hadEye && ui.chat) ui.chat.setMark(true);
       // 硬切：眼睛直接没了，对话框直接关
       stopEye();
-      st.result = { name, avatar: st.avatar, reading: r.reading };
+      st.result = { name, avatar: st.avatar, reading: r.reading, byPen: st.submitted === st.given };
       _.modal.close(st.modal, 'ok');
       // 刚才当名字打进来的那句话，放回弹幕输入框（不替你发）
       if (st.sentence && ui.chat && !ui.chat.inputValue()) setTimeout(() => { if (!ui.chat.inputValue()) ui.chat.setInput({ value: st.sentence }); }, 60);

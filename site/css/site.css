@@ -2328,11 +2328,6 @@ html.ib-portal-entering body {
 .dmm-text { white-space: pre-wrap; margin: 0; overflow-wrap: anywhere; word-break: break-word; }
 .dmm-read { display: block; margin-top: 2px; text-align: right; font-size: 11px; line-height: 1.3; color: var(--ink-4); }
 .dmm-read.is-read { color: var(--ink-3); }
-.dm-fwd-qbox-btn {
-  margin: 0 8px 0 auto; padding: 2px 9px; border-radius: 999px; border: 1px solid #dfc7d0;
-  background: var(--accent-soft-2); color: var(--accent-ink); font-size: 11.5px; white-space: nowrap;
-}
-.dm-fwd-qbox-btn:hover { background: var(--accent-soft); border-color: #c79ba9; }
 .dmm-text.is-wiped, .dm-msg.is-deleted .dmm-text {
   color: var(--ink-3); font-style: italic;
 }

@@ -2530,7 +2530,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     monCtx.fillRect(cx, cy, cw, ch);
 
     // Online viewer green dots (4 permanent dead accounts)
-    const deadAccounts = ['原主播寞寞', '橘子汽水', '阿柚', '小林'];
+    const deadAccounts = ['寞寞', '橘子汽水', '阿柚', '小林'];
     monCtx.font = '11px "Noto Sans CJK SC", sans-serif';
     deadAccounts.forEach((acc, i) => {
       const ay = cy + 18 + i * 18;
