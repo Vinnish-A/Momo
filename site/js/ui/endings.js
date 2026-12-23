@@ -18,15 +18,6 @@
   let lastPayload = null;
   let typingLoopTimer = 0;
 
-  const DEAD_REASON_MAP = {
-    caught: '视线在屏幕边缘合拢，信号在重击声中彻底中断。',
-    abandoned_reconnect: '重连窗口已超时闭合，空自习室切断了外部握手。',
-    vain_signal_timeout: '未能及时跨入第 0 天试播入口，圆珠笔滚回了阴影里。',
-    true_room_23s_idle_breach: '铁门在持续撞击下失守，真门房间内的冷雾吞没了桌灯。',
-    wrong_room: '推开了错误的筒子楼房门，走廊尽头的脚步声已在身后停住。',
-    door_1f_lockout: '一楼防盗铁门密码连续输入错误，整栋楼的声控灯同时熄灭。',
-  };
-
   function ensureHost() {
     if (hostEl && hostEl.isConnected) return hostEl;
     hostEl = el('div', { id: 'endings-root', class: 'endings-root', hidden: true });
@@ -106,10 +97,7 @@
   }
 
   // ---------------------------------------------------------------- 1. Dead End
-  function showDeadEnd(reasonOrPayload = {}) {
-    const p = typeof reasonOrPayload === 'string' ? { reason: reasonOrPayload } : (reasonOrPayload || {});
-    const reasonKey = String(p.reason || 'caught');
-    const reasonText = DEAD_REASON_MAP[reasonKey] || (p.message ? String(p.message) : reasonKey);
+  function showDeadEnd(p = {}) {
     const titleText = p.title || '连接中断';
 
     activeKind = 'DEAD_END';
@@ -159,7 +147,6 @@
 
     const card = el('div', { class: 'de-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText },
       el('h2', { class: 'de-title', text: titleText }),
-      ...(reasonKey==='welcome'?[]:[el('p', { class: 'de-reason', text: reasonText })]),
       frozen,
       ...messages,
       el('div', { class: 'de-actions' },
@@ -261,7 +248,7 @@
 
   function showByPayload(payload = {}) {
     const raw = String(payload.ending || payload.kind || '').toUpperCase();
-    const sig = raw + ':' + String(payload.reason || '');
+    const sig = raw;
     const t = Date.now();
     if (sig === lastSig && t - lastSigAt < 280 && hostEl && !hostEl.hidden) return;
     lastSig = sig;
@@ -303,7 +290,7 @@
       const m = String(root.location.search || '').match(/[?&]ending=([a-zA-Z0-9_]+)/i);
       if (!m) return;
       const code = m[1].toUpperCase();
-      if (code === 'DEAD' || code === 'DEAD_END') showDeadEnd({ reason: 'caught' });
+      if (code === 'DEAD' || code === 'DEAD_END') showDeadEnd();
       else if (code === 'A') showEndingA({});
       else if (code === 'B') showEndingB({});
       else if (code === 'C') showEndingC({});

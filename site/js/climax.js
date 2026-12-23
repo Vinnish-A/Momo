@@ -622,7 +622,6 @@
     U?.chat?.setInput?.({ enabled: false, placeholder: '' });
     const ledger = opts.ledger || (await resolveLedgerSnapshot(D));
     const payload = {
-      reason: opts.reason || 'caught',
       ending: 'DEAD_END',
       title: opts.title || '连接中断',
       canRetry: opts.canRetry !== false,
@@ -659,7 +658,7 @@
     await fade.finished;
     const record=await ledger;
     bus().emit('story:ended',{ending:'A',title:'《一直都在》',ledger:record});
-    await deadEnd(D,{title:'《一直都在》',reason:'welcome',sfx:false,ledger:record,self:{name:st.name||'我',avatar:st.avatar}});
+    await deadEnd(D,{title:'《一直都在》',sfx:false,ledger:record,self:{name:st.name||'我',avatar:st.avatar}});
     fade.cancel();
     root.style.background=previous;
   }
@@ -927,8 +926,9 @@
         doc.body.classList.add('pen-replays');
         cleanup(()=>doc.body.classList.remove('pen-replays'));
         WW.crossPen.configure({mode:'act5',autoEnterOnDrop:false,allowPortal:s.choices.includes('drag'),allowCatch:true,
-          onCatch:()=>choose('return_pen'),onPortalArmed:()=>choose('drag')});
-        if(s.choices.includes('enter'))ctx.button('进入第 0 天','enter');
+          onCatch:()=>choose('return_pen'),onPortalArmed:s.choices.includes('drag')?()=>choose('drag'):null});
+        // 刷新或重连回来：窗口已经拖亮过，恢复发光，点它就能进
+        if(s.choices.includes('enter') && !WW.crossPen.portalArmed)WW.crossPen.lightPortal();
         if(!WW.crossPen.active && !WW.crossPen.portalArmed) {
           S.penHolder.setHeroOffscreen(true);
           S.gaze('camera',{hold:60000,blink:false});

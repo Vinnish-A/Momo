@@ -1964,24 +1964,6 @@ body.pen-replays:has(#cross-pen.is-dragging) #vod-grid .is-day0-card .vod-thumb:
   background: radial-gradient(circle at 50% 55%, rgba(255, 214, 102, 0.22), rgba(20, 14, 8, 0.45));
   pointer-events: none;
 }
-.ib-portal-badge {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(18, 14, 10, 0.88);
-  border: 1px solid rgba(245, 198, 86, 0.85);
-  color: #fbe39e;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
-}
 html.ib-portal-entering body {
   transition: opacity 0.3s ease, filter 0.3s ease;
   opacity: 0;
@@ -2727,7 +2709,6 @@ html.ending-modal-open { overflow: hidden; }
   border-radius: 10px; background: #000; border: 0;
 }
 .de-title { margin: 0; font-size: 22px; font-weight: 600; color: #f7f2f4; }
-.de-reason { margin: 8px 0 20px; font-size: 14px; color: #b8acb1; line-height: 1.65; }
 .de-dm { display:flex; gap:14px; margin:6px 0; color:#dfd7da; font-size:14px; line-height:1.65; }
 .de-dm b { min-width:5em; color:#b59ba3; font-weight:500; }
 .de-dm:last-of-type { margin-bottom:20px; }

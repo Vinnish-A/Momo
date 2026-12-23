@@ -455,7 +455,7 @@ def main() -> None:
         # AC-08b: Endings UI
         dead_ok = page.evaluate(
             """() => {
-            WW.ui.endings.showDeadEnd({reason: 'caught'});
+            WW.ui.endings.showDeadEnd();
             const el = document.getElementById('endings-root');
             return Boolean(el && !el.hidden && el.querySelector('.de-panel'));
         }"""

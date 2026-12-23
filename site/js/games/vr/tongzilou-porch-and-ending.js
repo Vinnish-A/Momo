@@ -1535,7 +1535,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     y: 1.08,
     z: 6.63,
     floor: 1,
-    hint: '[E] 防盗铁门锁孔（需单元信报箱黄铜钥匙，或右侧按密码）'
+    hint: '[E] 防盗铁门锁孔'
   };
   interactables.push(securityDoorLockInteractable);
 

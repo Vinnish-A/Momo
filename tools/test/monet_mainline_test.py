@@ -105,7 +105,8 @@ def walk(api):
     settle("shadow_reply")
     assert say("椅子后面有个人影", "dm:27")["decision"] == "report_shadow"
     settle("archive")
-    choose("continue")
+    advance(max(0, stage()["remaining"]))
+    show("archive timeout", stage())
     settle("tapping")
     assert say("别开门", "dm:芝士焗饭")["stage"]["node"] == "tapping"
     say("sip", "perk", paid=True)

@@ -584,9 +584,7 @@
     if (ending === 'C') return '终局 · 意义的荒原';
     if (ending === 'B') return '终局 · 正在输入';
     if (ending === 'A') return '终局 · 一直都在';
-    const s = Number(stage || 1);
-    const map = { 1: '初入晚自习', 2: '雨夜伴读', 3: '旧档残影', 4: '暗房冲印', 5: '第1031夜' };
-    return map[s] || '伴读中';
+    return `第${'一二三四五'[Number(stage || 1) - 1]}幕`;
   }
 
   let slotBusy = false;

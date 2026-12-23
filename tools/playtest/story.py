@@ -71,7 +71,6 @@ CHOICES = dict(
     return_pen="还笔",
     withhold="不还",
     pause="暂停回放",
-    continue_="继续",
     close_popup="关弹窗",
     allow="允许",
     deny="拒绝",
@@ -88,7 +87,6 @@ CHOICES = dict(
     no_answer="略过",
     laugh="解围",
 )
-CHOICES["continue"] = CHOICES.pop("continue_")
 KEYS = {v: k for k, v in CHOICES.items()}
 
 LABELS = {

@@ -143,9 +143,8 @@
       }
     });
     const choose=name=>send('/choose/'+encodeURIComponent(name));
-    const button=(label,name)=>{const b=control(label,()=>choose(name));cleanup(()=>b.remove());};
     const on=(event,fn)=>cleanup(WW.bus.on(event,fn));
-    const ctx={s,signal,valid,cleanup,later,send,choose,button,on,wait};
+    const ctx={s,signal,valid,cleanup,later,send,choose,on,wait};
     sync(s);
     WW.director.presentStage(s);
     if (s.scene?.checkpoint) {

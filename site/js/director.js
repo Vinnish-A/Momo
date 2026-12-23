@@ -552,7 +552,7 @@
     });
   }
   D.present=async ctx=>{
-    const {s,choose,button,valid,cleanup,later,on}=ctx;
+    const {s,choose,valid,cleanup,later,on}=ctx;
     const S=stage(), C=chat(), U=ui();
     const node=s.node;
     if (WW.horror.pending(node)) {
@@ -661,7 +661,7 @@
           });
         });
         on('vod:pause',({id})=>{if(id==='d0868' && s.choices.includes('pause'))choose('pause');});
-        button('先不查了','continue');break;
+        break;
       }
       case 'shadow': await S.play('look_past',{now:true});await sleep(2000);break;
       case 'shadow_reply': U.dm.openThread('27'); break;

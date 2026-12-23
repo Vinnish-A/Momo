@@ -294,13 +294,6 @@
     const allDay0 = doc.querySelectorAll('.vod-card[data-id="d0001"]');
     allDay0.forEach((c) => {
       c.classList.add('ib_portal_glow', 'is-portal-armed');
-      if (!c.querySelector('.ib-portal-badge')) {
-        const b = doc.createElement('span');
-        b.className = 'ib-portal-badge';
-        b.textContent = '进入 第0天';
-        const th = c.querySelector('.vod-thumb') || c;
-        th.appendChild(b);
-      }
     });
     try { WW.audio?.sfx?.('cloth_linen_rustle', { gain: -2 }); } catch (e) { /* ignore */ }
     hidePenOnly();
@@ -482,12 +475,12 @@
       st.onPortalArmed = null;
       doc.querySelectorAll('.vod-card.ib_portal_glow, .vod-card.is-portal-armed').forEach((c) => {
         c.classList.remove('ib_portal_glow', 'is-portal-armed');
-        c.querySelectorAll('.ib-portal-badge').forEach((b) => b.remove());
       });
     },
     buildPortalUrl,
     enterPortal,
     get active() { return st.active; },
+    lightPortal: armDay0Portal,
     get portalArmed() { return st.portalArmed; },
     get state() { return { active: st.active, dragging: st.dragging, resting: st.raf === 0, mode: st.mode, allowPortal: st.allowPortal, portalArmed: st.portalArmed, signalSent: st.signalSent, x: Math.round(st.x), y: Math.round(st.y) }; },
   };
