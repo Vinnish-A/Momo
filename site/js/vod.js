@@ -85,7 +85,7 @@
   function buildIntimacyBoardFromRanks(doorPinRanks, seed) {
     const prng = mulberry32((seed >>> 0) ^ 0x51F2A9);
     const byRank = new Array(9).fill(null);
-    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '在吗', av: 'zaima', lv: 0, deceased: true, isOldHost: true, incidentDay: 0 };
+    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '在吗', av: 'zaima', lv: 1, deceased: true, incidentDay: 0 };
     byRank[doorPinRanks.juzi412] = { rank: doorPinRanks.juzi412, name: '橘子汽水', av: 'default', lv: 3, deceased: true, incidentDay: 412 };
     byRank[doorPinRanks.ayou655] = { rank: doorPinRanks.ayou655, name: '阿柚', av: 'default', lv: 4, deceased: true, incidentDay: 655 };
     byRank[doorPinRanks.xiaolin868] = { rank: doorPinRanks.xiaolin868, name: '小林', av: 'default', lv: 3, deceased: true, incidentDay: 868 };
@@ -109,8 +109,7 @@
       const entry = byRank[rk] || Object.assign({ rank: rk }, livePool[li++]);
       entry.rank = rk;
       entry.days = RANK_DAYS_TABLE[rk - 1];
-      entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '在吗');
-      entry.level = entry.legacyHost ? 0 : (entry.level != null ? entry.level : entry.lv);
+      entry.level = entry.level != null ? entry.level : entry.lv;
       entry.avatar = AV_BY_NAME[entry.name] || entry.avatar || entry.av || 'default';
       entry.hours = HOURS_BY_NAME[entry.name] || (entry.days * 8);
       entry.score = Math.max(18000, 106800 - rk * 7320);

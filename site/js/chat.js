@@ -278,15 +278,11 @@
     const to = addressee(v.text);
     if (to && !isHerName(to)) { rec.to = to; C.atMe = null; }       // 回过了：下一句不再默认是回他
     if (isHerName(to)) rec.toHer = true;
-    // 点的是快捷回复（回答她或常驻的问题）：导演不拿它当梗去猜
-    if (OPT.text === v.text && now() - OPT.at < 3000) rec.option = true;
     ledgerOpen(rec);
     { const sk = scriptOn(); if (sk) rec.scr = sk; }               // 剧本正在演的时候发的：她不闲聊（导演和 beat 都看这个）
     bus().emit('player:said', { id, text: v.text, rec, to: rec.to || '' });
     return true;
   }
-  const OPT = { text: '', at: 0 };
-  try { WW.bus?.on?.('chat:send', (p) => { if (p && p.option) { OPT.text = String(p.text || '').trim(); OPT.at = now(); } }); } catch (e) { /* ignore */ }
 
   // ---------- 每条弹幕都有人接（blind3 #1：她不理人）----------
   // 她回，或者被 @ 的常驻回，10 秒左右之内。故意不回的只有：梗和骂人的阶梯、「在吗」之前、高潮、@27、
@@ -624,7 +620,6 @@
     let delay = rand(1200, 3500);
     // 她那一拍顺带的观众台词，也要过同一道关（欢迎过了别再欢迎、限频、小满不报进度）；新人第一句时由导演安排欢迎，这里不加
     if (key !== 'first' && !shunned()) for (const v of (b.viewers || [])) { if (!C.silent.has(v.name)) { later(delay, () => { if (modelOk(v)) viewerSays(v.name, v.text); }); delay += rand(2000, 6000); } }
-    if (b.options && b.options.length) ui()?.chat?.setOptions?.(b.options);
     if (b.gift) bus().emit('gift:made', b.gift);
     setTimeout(() => { if (!gazeHeld() && !herAway()) WW.stage?.gaze?.('desk'); }, rand(800, 2200));
   }

@@ -259,8 +259,7 @@
   const tools = el('div', { class: 'ci-tools' }, emoBtn, giftBtn, likeBtn, likeN, el('span', { class: 'grow' }));
   const emoPop = el('div', { class: 'chat-pop', hidden: true, role: 'dialog', 'aria-label': t('emotePanel') });
   const giftPop = el('div', { class: 'chat-pop', hidden: true, role: 'dialog', 'aria-label': t('giftTitle') });
-  const opts = el('div', { class: 'ci-opts', role: 'group', 'aria-label': t('optionsAria'), hidden: true });
-  const inputArea = el('div', { class: 'chat-input' }, tools, ciBox, opts);
+  const inputArea = el('div', { class: 'chat-input' }, tools, ciBox);
   inputArea.append(emoPop, giftPop);
   inputArea.style.position = 'relative';
 
@@ -936,7 +935,7 @@
       if (Array.isArray(rs.intimacyRanks) && rs.intimacyRanks.length === 8) return rs.intimacyRanks;
     }
     return [
-      { rank: 1, name: '在吗', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 99420 },
+      { rank: 1, name: '在吗', day: 0, deceased: true, level: 1, hours: 24744, score: 99420 },
       { rank: 2, name: '夜航', day: 1, deceased: false, level: 7, hours: 7410, score: 79640 },
       { rank: 3, name: '橘子汽水', day: 412, deceased: true, level: 3, hours: 14856, score: 71280 },
       { rank: 4, name: '27', day: 2, deceased: false, level: 12, hours: 6820, score: 64550 },
@@ -953,7 +952,6 @@
     const FALLBACK_HOURS = { '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
     for (const rawR of ranks) {
       const r = Object.assign({
-        legacyHost: Boolean(rawR.legacyHost || rawR.isOldHost || rawR.name === '在吗'),
         avatar: rawR.avatar || rawR.av || null,
         level: rawR.level != null ? rawR.level : (rawR.lv || 0),
         hours: rawR.hours != null ? rawR.hours : (FALLBACK_HOURS[rawR.name] || (rawR.days ? rawR.days * 8 : 3600)),
@@ -965,7 +963,6 @@
       const isOff = intState.extinguished.has(r.name) || (isDead && intState.deceasedGrey);
       const li = el('li', {
         class: 'int-row'
-          + (r.legacyHost ? ' is-legacy-host' : '')
           + (isDead ? ' is-deceased' : '')
           + (isOff ? ' is-off' : '')
           + (r.rank <= 3 ? ' top-' + r.rank : ''),
@@ -978,8 +975,7 @@
         el('i', { class: 'int-dot ' + (isOff ? 'is-off' : 'is-on'), title: isOff ? '离线' : '在线观看中' }));
       const info = el('div', { class: 'int-info' });
       const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: r.name }));
-      if (r.legacyHost) nmLine.append(el('span', { class: 'int-legacy-tag', text: '初代房主' }));
-      else if (r.level) nmLine.insertAdjacentHTML('beforeend', _.badgeHtml(r.level));
+      if (r.level) nmLine.insertAdjacentHTML('beforeend', _.badgeHtml(r.level));
       const subText = isDead
         ? (isOff ? '离线 · 挂机已终止' : `24h 挂机中 · 已观看 ${r.hours} 小时`)
         : (isOff ? '刚刚离开直播间' : `陪伴 ${r.hours} 小时 · 亲密度 ${_.fmtNum(r.score)}`);
@@ -1846,7 +1842,6 @@
       coolTick(); return;
     }
     atClose();
-    chat.setOptions(null);
     const to = atTo(text);
     remember();
     withdraw();
@@ -1858,33 +1853,12 @@
     setTimeout(coolTick, 30);
   }
 
-  let optsLocked = false;
-  _.on('story:climax', (e) => { if (!e || e.phase !== 'after') { optsLocked = true; chat.setOptions(null); } });
-  _.on('story:ended', () => { optsLocked = true; chat.setOptions(null); });
-  chat.setOptions = function (listOpts) {
-    if (optsLocked) listOpts = null;
-    opts.innerHTML = '';
-    const items = (listOpts || []).map((o) => (typeof o === 'string' ? o : o && (o.text || o.label))).filter(Boolean).slice(0, 4);
-    opts.hidden = !items.length;
-    for (const text of items) {
-      const b = el('button', { class: 'ci-opt', type: 'button', title: text, text });
-      b.addEventListener('click', () => {
-        if (input.disabled) return;
-        if (activeTab !== 'public') chat.setTab('public');
-        chat.setOptions(null);
-        emit('chat:send', { text, option: true });
-      });
-      opts.append(b);
-    }
-  };
-  chat.options = () => [...opts.querySelectorAll('.ci-opt')].map((b) => b.textContent);
   chat.setInput = function ({ enabled, placeholder, value } = {}) {
     if (enabled != null) {
       publicDisabledSaved = !enabled;
       input.disabled = !enabled;
       inputArea.classList.toggle('is-disabled', !enabled);
       for (const b of [emoBtn, giftBtn]) b.disabled = !enabled;
-      if (!enabled) chat.setOptions(null);
     }
     if (placeholder != null) {
       publicPhSaved = placeholder;
@@ -2110,11 +2084,11 @@
   _.on('ui:onAir', () => renderViewers());
   viewers.grey = (name, on = true) => viewers.setState(name, on ? 'grey' : 'watching');
   let vwDirty = true;
-  // 挂机号（四个死号和「在吗」）从不说话，也一直挂在在线列表里；送走她以后才一起熄灭
+  // 挂机号（四个死号）从不说话，也一直挂在在线列表里；送走她以后才一起熄灭
   function idleViewers() {
     return getIntimacyRanks()
-      .filter((r) => (r.deceased || r.name === '在吗') && !vList.some((v) => v.name === r.name))
-      .map((r) => ({ name: r.name, avatar: r.avatar, level: r.legacyHost ? null : r.level,
+      .filter((r) => r.deceased && !vList.some((v) => v.name === r.name))
+      .map((r) => ({ name: r.name, avatar: r.avatar, level: r.level,
         state: intState.extinguished.has(r.name) || (r.deceased && intState.deceasedGrey) ? 'grey' : 'watching' }));
   }
   viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length;

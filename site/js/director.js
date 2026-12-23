@@ -562,8 +562,8 @@
     switch(node) {
       case 'welcome':
         st.said.zaima=true;
-        U.chat.setOptions?.(['我在准备期末考试','我在考研','路过，随便看看']);
-        cleanup(()=>U.chat.setOptions?.(null));
+        U.chat.setGhost(['我在准备期末考试','我在考研','路过随便看看'],'act1');
+        cleanup(()=>U.chat.setGhost('','act1'));
         break;
       case 'exam': case 'finals': case 'visiting': break;
       case 'delivery':
@@ -2312,16 +2312,6 @@
     };
     root.setTimeout(tick, 200);
   }
-  function watchChips() {
-    let sig = '', t0 = 0, b0 = 0;
-    bus().on('story:beat', (e) => { if (e?.on) D.beatSeq = (D.beatSeq || 0) + 1; });
-    root.setInterval(() => {
-      const U = ui().chat, o = U?.options?.() || [], g = o.join('|');
-      if (g !== sig) { sig = g; t0 = vnow(); b0 = D.beatSeq || 0; return; }
-      if (!o.length) return;   // 在吗的逼问里那颗一直在
-      if (vnow() - t0 > 45000 || (D.beatSeq || 0) > b0) { try { U.setOptions(null); } catch (e) { /* ignore */ } sig = ''; }
-    }, 1000);
-  }
   // ---------- 她知道你在干什么：十二条的统一闸门 ----------
   // 别的模块在自己的触发点问 D.aware.may(n)（会掷概率；true 时预留 8 秒），真的做了再报 D.aware.did(n)。
   // 规矩：第一次（存在进度里，刷新不重来）按表必定，之后按概率 + 冷却；同一分钟最多一条（#10 控制台不算）；
@@ -2500,7 +2490,6 @@
     bus().on('story:kicked', kickReset);
     const B = bus();
     wireAware();
-    watchChips();
     B.on('vod:open', replayPeek);
     B.on('ui:occlude', onOcclude);
     B.on('stage:corrupt', onStagePeek);
@@ -2640,7 +2629,7 @@
     B.on('ui:miniHover', onMiniHover);
     B.on('voice:named', onNameCalled);
     B.on('player:pat', onPlayerPat);
-    document.addEventListener('pointerdown', (e) => { if (!e.target?.closest?.('#player, #chat input, #chat textarea, .ci-opt, .wwg-panel, .wwg-pop')) D.navAt = now(); }, true);
+    document.addEventListener('pointerdown', (e) => { if (!e.target?.closest?.('#player, #chat input, #chat textarea, .wwg-panel, .wwg-pop')) D.navAt = now(); }, true);
     document.addEventListener('wheel', (e) => { if (!e.target?.closest?.('#player')) D.navAt = now(); }, { passive: true, capture: true });
     document.addEventListener('touchmove', () => { D.navAt = now(); }, { passive: true, capture: true });
     B.on('ui:route', ({ route }) => { D.route = route; D.lastActivity = now(); if (route && route !== '/' && route !== '#/') D.lastAwayAt = now(); });

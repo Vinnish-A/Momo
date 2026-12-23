@@ -86,7 +86,6 @@
     stateDeleted: '已注销',
     cardDeleted: '被删除的发言',
     cardAccountDeleted: '这个账号已注销',
-    optionsAria: '快捷回复',
     redeem: [
       { id: 'sip', key: 'sip', label: '让寞寞喝口水', cost: 100 },
       { id: 'stretch', key: 'stretch', label: '让寞寞伸个懒腰', cost: 200 },

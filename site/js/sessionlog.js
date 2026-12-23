@@ -63,7 +63,7 @@
   // 总线事件 → 记录。只有这张表里的才记；草稿类（chat:input / qbox:draft / nick:input / chat:key）永远不在表里。
   const P = (keys, kind) => (p, evt) => [kind || evt, pick(p, keys)];
   const MAP = {
-    'player:said': (p) => ['say', Object.assign(pick(p, ['text', 'to']), p && p.rec && p.rec.option ? { option: true } : {})],
+    'player:said': P(['text', 'to'], 'say'),
     'qbox:submit': P(['text'], 'qbox'),
     'chat:arrived': (p) => (p ? ['line', typeof p.text === 'string' ? { user: clip(p.user, 24), text: clip(p.text), her: !!p.her } : { user: clip(p.user, 24), kind: typeof p.text, her: !!p.her }] : null),
     'chat:superchat': P(['user', 'text', 'replaced'], 'superchat'),

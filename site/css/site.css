@@ -336,7 +336,6 @@ html.is-tablemate-clear #chat .ci-tools, html.is-tablemate-clear #chat .chat-pop
 html.is-tablemate-clear #chat .ci-box { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-field textarea { color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-box textarea::placeholder, html.is-tablemate-clear #chat .ci-ghost-mirror .cg-rest { color: rgba(244, 238, 241, .4); }
-html.is-tablemate-clear #chat .ci-opt { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #f4eef1; }
 
 /* ---------------------------------------------------------------- info bar */
 #info-bar { display: flex; align-items: center; gap: 18px; padding: 16px 4px 4px; flex-wrap: wrap; }
@@ -459,12 +458,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .ci-box:focus-within .cc, .ci-box.has-text .cc { visibility: visible; }
 .ci-box .cc.is-full { color: var(--err); }
 /* 快捷回复：输入框下面一排小签 */
-.ci-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ci-opts[hidden] { display: none; }
-.ci-opt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 11px; border: 1px solid #e2cfd6; border-radius: 6px; background: #fff; color: var(--accent-ink); font-size: 12.5px; line-height: 1.45; transition: background .15s, border-color .15s; }
-.ci-opt:hover { background: #faf2f5; border-color: #c79ba9; }
-.ci-opt:active { transform: translateY(1px); }
-.chat-input.is-disabled .ci-opts { display: none; }
 .ci-send { width: 32px; height: 32px; border-radius: 8px; border: 0; display: grid; place-items: center; background: var(--accent); color: #fff; transition: background .15s, opacity .15s; }
 .ci-send:hover { background: #7f495a; }
 .ci-send[disabled] { background: var(--paper-4); color: var(--ink-3); cursor: default; }
@@ -1495,7 +1488,6 @@ html.night-mode .fraud .fr-tag { color: #e9a35c; }
 html.night-mode .fraud.is-soft { background: var(--paper-3); border-color: var(--line-2); color: var(--ink-2); }
 html.night-mode .fraud.is-soft .fr-tag, html.night-mode .fraud.is-soft .fr-ic { color: var(--accent); }
 html.night-mode .chat-pin { border-color: var(--line-2); }
-html.night-mode .ci-opt { border-color: var(--line-2); background: var(--paper-3); color: var(--ink); }
 html.night-mode .ib-trend { background: #2a2420; }
 html.night-mode .ib-trend.is-top { background: #3a2418; color: #ef8a54; }
 html.night-mode .btn:hover, html.night-mode .bell:hover, html.night-mode .act:hover, html.night-mode .vod-ctl .spd:hover { background: var(--paper-4); }
@@ -2187,16 +2179,6 @@ html.ib-portal-entering body {
 .mc-dm-btn:hover {
   background: rgba(149, 91, 109, 0.16);
 }
-.bd-list li.is-deceased-host {
-  opacity: 0.56;
-  filter: grayscale(1);
-}
-.bd-list li.is-deceased-host .bd-name::after {
-  content: ' · 旧账号';
-  font-weight: 400;
-  font-size: 11px;
-  color: var(--ink-3, #8b939e);
-}
 /* ==================== Micro-Pink Warm Paper, Launcher, Mobile, DM/Intimacy & Endings ==================== */
 
 /* ---------- Subtle Micro-Pink Warm Paper Harmonization (zero desktop geometry change) ---------- */
@@ -2217,8 +2199,6 @@ html.ib-portal-entering body {
   border-color: #c79ba9;
   box-shadow: 0 0 0 3px rgba(149, 91, 109, .13);
 }
-.ci-opt { border-color: #e2cfd6; }
-.ci-opt:hover { background: var(--accent-soft-2); border-color: #c79ba9; }
 .ci-send:hover, .chat-new:hover { background: #7f495a; }
 .fan-badge.t1 { background: #f4eef0; color: #6e5c63; border-color: #e5d9dd; }
 .fan-badge.t2 { background: #f4e7ec; color: #784354; border-color: #dfc7d0; }
@@ -2389,15 +2369,8 @@ html.ib-portal-entering body {
   display: flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.int-legacy-tag {
-  flex: none; padding: 0 5px; border-radius: 3px;
-  background: var(--paper-3); border: 1px solid var(--line-2);
-  color: var(--ink-3); font-size: 10px; font-weight: 500;
-}
 .int-meta { display: block; font-size: 11px; color: var(--ink-3); }
 .int-st { flex: none; font-size: 11px; color: var(--ok); white-space: nowrap; }
-.int-row.is-legacy-host .int-av img { filter: grayscale(.88) contrast(.95); opacity: .78; }
-.int-row.is-legacy-host .int-nm { color: var(--ink-2); }
 .int-row.is-extinguishing { animation: int-flicker .38s steps(2) 1; }
 @keyframes int-flicker { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .int-row.is-off .int-av img { filter: grayscale(1); opacity: .52; }

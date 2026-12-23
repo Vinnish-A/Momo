@@ -21,7 +21,7 @@
     回放:read('#vod-grid .vod-card,#vod-grid-page .vod-card',3200),
     播放:read('.dlg-vod .vod-time,.dlg-vod .vod-chat,.dlg-vod .vod-desc'),
     画面提示:read('.ov-cap,.ov-dm,.wwg-card,.wwg-head,.ci-ghost,.story-choice,#cross-pen,.ov-sticky'),
-    文字输入:read('.ci-opts,.nick-dialog,.dm-card'),
+    文字输入:read('.nick-dialog,.dm-card'),
     笔:readPen()};
   function readPen(){
     const pen=document.querySelector('#cross-pen');

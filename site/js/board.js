@@ -115,16 +115,15 @@
     const u = _(), { el } = u;
     const cls = 'lb-row'
       + (r.kicked ? ' is-out' : '')
-      + (r.isOldHost ? ' is-deceased-host' : '')
       + (r.deceased ? ' is-deceased' : '')
       + (me ? ' is-me' : '')
       + (r.rank <= 3 ? ' top' + r.rank : '');
     const li = el('li', { class: cls, 'data-rank': String(r.rank), 'data-name': r.name });
     li.append(el('span', { class: 'lb-rk tnum', text: String(r.rank) }), el('img', { class: 'lb-av', src: avatarOf(r.av, r.name), alt: '' }));
     const nm = el('span', { class: 'lb-nm' }, el('span', { class: 'lb-n bd-name', text: r.name }));
-    if (r.lv && !r.isOldHost) nm.insertAdjacentHTML('beforeend', u.badgeHtml(r.lv));
+    if (r.lv) nm.insertAdjacentHTML('beforeend', u.badgeHtml(r.lv));
     if (r.title) nm.append(el('span', { class: 'lb-title', text: r.title }));
-    const valTxt = r.kicked ? '已被移出' : r.isOldHost ? '已停播' : r.days ? '陪伴' + r.days + '天' : label(r);
+    const valTxt = r.kicked ? '已被移出' : r.days ? '陪伴' + r.days + '天' : label(r);
     li.append(nm, el('span', { class: 'lb-v', text: valTxt }));
     return li;
   }
