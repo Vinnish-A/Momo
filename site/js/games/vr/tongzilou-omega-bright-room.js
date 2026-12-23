@@ -58,7 +58,7 @@ export function createOmegaBrightRoom(THREE, o) {
   let active = false, t = 0, compiled = false, ringStart = null, ring = null, layout = null;
   let freezeRot = null, eye = null, floorY = 0, worldGone = false, handsGone = false, lookTurn = 0, lookDip = 0;
   const looseRoots = [];
-  let pointer = { x: 0.5, y: 0.5, inside: false }, hover = -1, confirmOpen = false, leaving = false, ledgerOpen = false;
+  let pointer = { x: 0.5, y: 0.5, inside: false }, hover = -1, confirmOpen = false, leaving = false, listOpen = false;
   let ui = null, ashPoints = null, sky = null, floor = null, mirror = null, ringGroup = null, ringYaw = 0;
   let starMat = null, lineMat = null, pathMat = null;
   const parallax = { yaw: 0, pitch: 0 };
@@ -689,6 +689,8 @@ export function createOmegaBrightRoom(THREE, o) {
     ringGroup.add(lines, pathMesh, stars);
     scene.add(ringGroup);
 
+    fillList(path, byId);
+
     // 幕名写在每一段弧外侧
     layout.labels = arcs.map(arc => {
       const el = document.createElement('div');
@@ -722,16 +724,16 @@ export function createOmegaBrightRoom(THREE, o) {
       #omega-ui .omega-title h1 { margin: 0; font-weight: 600; font-size: 40px; letter-spacing: 0.5em; padding-left: 0.5em; color: #4a3b1f;
         text-shadow: 0 0 18px rgba(255, 250, 236, 0.9); }
       #omega-ui .omega-title hr { width: 64px; margin: 16px auto 0; border: 0; border-top: 1px solid rgba(176, 127, 34, 0.6); }
-      #omega-ui .omega-ledger { margin-top: 14px; pointer-events: none; background: none; border: 0; font: inherit; font-size: 15px; letter-spacing: 0.24em;
+      #omega-ui .omega-nodes { margin-top: 14px; pointer-events: none; background: none; border: 0; font: inherit; font-size: 15px; letter-spacing: 0.24em;
         color: #7d6a42; cursor: pointer; opacity: 0; transition: opacity 1.6s ease, color 0.3s; }
-      #omega-ui .omega-ledger.on { opacity: 1; pointer-events: auto; }
-      #omega-ui .omega-ledger:hover { color: #4a3b1f; }
+      #omega-ui .omega-nodes.on { opacity: 1; pointer-events: auto; }
+      #omega-ui .omega-nodes:hover { color: #4a3b1f; }
       #omega-ui .omega-tip { position: absolute; padding: 8px 12px 7px; background: rgba(252, 250, 245, 0.92); border: 1px solid rgba(176, 127, 34, 0.35);
         border-radius: 4px; box-shadow: 0 6px 24px rgba(80, 64, 32, 0.12); white-space: nowrap; opacity: 0; transition: opacity 0.18s; transform: translate(14px, -50%); }
       #omega-ui .omega-tip.on { opacity: 1; }
       #omega-ui .omega-tip b { display: block; font-weight: 600; font-size: 15px; letter-spacing: 0.08em; color: #4b3d22; }
       #omega-ui .omega-tip small { display: block; margin-top: 2px; font-size: 12px; letter-spacing: 0.18em; color: #9a8b6a; }
-      #omega-ui .omega-ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 300px; padding: 26px 30px 22px; text-align: center;
+      #omega-ui .omega-ask { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 300px; padding: 26px 30px 22px; text-align: center;
         background: rgba(252, 250, 245, 0.95); border: 1px solid rgba(176, 127, 34, 0.32); border-radius: 6px; box-shadow: 0 20px 60px rgba(80, 64, 32, 0.16);
         pointer-events: auto; display: none; }
       #omega-ui .omega-ask.on { display: block; }
@@ -741,13 +743,22 @@ export function createOmegaBrightRoom(THREE, o) {
         border: 1px solid rgba(176, 127, 34, 0.6); background: transparent; color: #6b5628; }
       #omega-ui .omega-ask button.go { background: #b58a33; border-color: #b58a33; color: #fffaf0; }
       #omega-ui .omega-ask button:disabled { opacity: 0.5; cursor: default; }
-      #omega-ui .omega-book { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: auto; background: #f6f5f1; }
+      #omega-ui .omega-list { position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column; align-items: center; gap: 18px; padding: 7vh 20px 4vh;
+        background: #fcfaf5; pointer-events: auto; }
+      #omega-ui .omega-list.on { display: flex; }
+      #omega-ui .omega-list > div { flex: 1; width: min(760px, 100%); overflow-y: auto; }
+      #omega-ui .omega-list h2 { margin: 22px 0 10px; font-size: 15px; font-weight: 600; letter-spacing: 0.24em; color: #9a8b6a; }
+      #omega-ui .omega-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      #omega-ui .omega-list button { font: inherit; font-size: 15px; padding: 7px 14px; border: 1px solid rgba(176, 127, 34, 0.35); border-radius: 4px;
+        background: #fffdf8; color: #4b3d22; cursor: pointer; }
+      #omega-ui .omega-list button:hover { border-color: #b58a33; }
     `;
     document.head.append(style);
     const root = document.createElement('div');
     root.id = 'omega-ui';
     root.innerHTML = `
-      <div class="omega-title"><h1>光荣的进化</h1><hr><button type="button" class="omega-ledger">这一局的账本</button></div>
+      <div class="omega-title"><h1>光荣的进化</h1><hr><button type="button" class="omega-nodes">流程节点</button></div>
+      <div class="omega-list" role="dialog" aria-modal="true" aria-label="流程节点"><div></div><button type="button">回到星环</button></div>
       <div class="omega-tip"><b></b><small></small></div>
       <div class="omega-ask" role="dialog" aria-modal="true"><p>回到这里重新玩？</p><small></small>
         <button type="button" class="go">回到这里</button><button type="button" class="stay">再看看</button></div>`;
@@ -755,26 +766,19 @@ export function createOmegaBrightRoom(THREE, o) {
     ui = {
       root,
       title: root.querySelector('.omega-title'),
-      ledger: root.querySelector('.omega-ledger'),
+      nodes: root.querySelector('.omega-nodes'),
+      list: root.querySelector('.omega-list'),
       tip: root.querySelector('.omega-tip'),
       ask: root.querySelector('.omega-ask'),
-      book: null,
     };
-    // 账本就在这一页上打开，看完点「回到星环」收起来
-    ui.ledger.addEventListener('click', () => {
-      ledgerOpen = true;
+    ui.nodes.addEventListener('click', () => {
+      listOpen = true;
       ui.tip.classList.remove('on');
-      ui.book = document.createElement('iframe');
-      ui.book.className = 'omega-book';
-      ui.book.title = '这一局的账本';
-      ui.book.src = 'omega-ledger.html';
-      root.append(ui.book);
+      ui.list.classList.add('on');
     });
-    window.addEventListener('message', e => {
-      if (e.origin !== location.origin || e.data?.omega !== 'ring') return;
-      ui.book.remove();
-      ui.book = null;
-      ledgerOpen = false;
+    ui.list.querySelector(':scope > button').addEventListener('click', () => {
+      listOpen = false;
+      ui.list.classList.remove('on');
     });
     ui.ask.querySelector('.stay').addEventListener('click', () => { confirmOpen = false; ui.ask.classList.remove('on'); });
     ui.ask.querySelector('.go').addEventListener('click', async e => {
@@ -791,18 +795,40 @@ export function createOmegaBrightRoom(THREE, o) {
       pointer.px = e.clientX; pointer.py = e.clientY;
       pointer.inside = true;
     });
-    canvas.addEventListener('click', () => {
-      if (!interactive() || hover < 0) return;
-      const pick = layout.picks[hover];
-      confirmOpen = true;
-      ui.ask.pick = pick;
-      ui.ask.querySelector('small').textContent = pick.node.title + ' · ' + actLabel(pick.node);
-      ui.ask.classList.add('on');
-      ui.tip.classList.remove('on');
-    });
+    canvas.addEventListener('click', () => { if (interactive() && hover >= 0) ask(layout.picks[hover]); });
+  }
+  function ask(pick) {
+    confirmOpen = true;
+    ui.ask.pick = pick;
+    ui.ask.querySelector('small').textContent = pick.node.title + ' · ' + actLabel(pick.node);
+    ui.ask.classList.add('on');
+    ui.tip.classList.remove('on');
+  }
+  // 这一局走过的节点，按先后排，一幕一段。点了就问要不要回去
+  function fillList(path, byId) {
+    const box = ui.list.firstElementChild;
+    let act = '', ol;
+    for (const id of new Set(path)) {
+      const n = byId.get(id), label = actLabel(n), pick = layout.picks.find(p => p.node === n);
+      if (!pick) continue;
+      if (label !== act) {
+        act = label;
+        const h = document.createElement('h2');
+        h.textContent = act;
+        ol = document.createElement('ol');
+        box.append(h, ol);
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n.title;
+      b.addEventListener('click', () => ask(pick));
+      const li = document.createElement('li');
+      li.append(b);
+      ol.append(li);
+    }
   }
   const actLabel = n => (n.arc === 'B' ? '第五幕 · 楼里' : ACT_NAME[n.act]);
-  const interactive = () => active && ring && !confirmOpen && !leaving && !ledgerOpen && t - ringStart > layout.pathEnd + 0.6;
+  const interactive = () => active && ring && !confirmOpen && !leaving && !listOpen && t - ringStart > layout.pathEnd + 0.6;
 
   // ---------------------------------------------------------------- begin
   function begin({ door, floorY: ground }) {
@@ -987,7 +1013,7 @@ export function createOmegaBrightRoom(THREE, o) {
       pathMat.uniforms.uTime.value = rt;
       starMat.uniforms.uBreath.value = layout.pathEnd;
       if (rt > layout.pathEnd + 0.5) ui.title.classList.add('on');
-      if (rt > layout.pathEnd + 2.2) ui.ledger.classList.add('on');
+      if (rt > layout.pathEnd + 2.2) ui.nodes.classList.add('on');
     }
     // 看完以后，视线随鼠标轻轻偏一点，像人自己在抬头看
     const settle = rt >= 0 ? smooth(TILT[1], TILT[1] + 1.5, rt) : 0;
@@ -1062,7 +1088,7 @@ export function createOmegaBrightRoom(THREE, o) {
     return {
       active, t: Number(t.toFixed(2)), compiled, ring: Boolean(ring),
       ringTime: ringStart === null ? null : Number((t - ringStart).toFixed(2)),
-      pathEnd: layout?.pathEnd ?? null, interactive: interactive(), hover, ledgerOpen,
+      pathEnd: layout?.pathEnd ?? null, interactive: interactive(), hover, listOpen,
       picks: layout?.picks?.map(p => ({ node: p.node.id, title: p.node.title, act: actLabel(p.node), at: p.at, x: Math.round(p.screen.x), y: Math.round(p.screen.y) })) ?? [],
       particles: ashPoints ? ashPoints.geometry.attributes.position.count : 0,
     };

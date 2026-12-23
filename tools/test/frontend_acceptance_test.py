@@ -452,27 +452,18 @@ def main() -> None:
         page.wait_for_timeout(250)
         print(f"  [PASS] AC-07: Day 0 pinned #1 in featured strip + full {archive_res['totalDays']}-day searchable #/vods archive")
 
-        # AC-08b: Endings UI (Dead End + Omega Bright Room Settlement)
-        omega_ok = page.evaluate(
+        # AC-08b: Endings UI
+        dead_ok = page.evaluate(
             """() => {
-            if (!WW.ui.endings || !WW.ui.endings.showEndingApex) return false;
-            WW.ui.endings.showEndingApex({
-              pin1F: '7294',
-              trueRoom: '411',
-              durText: '04:11',
-              qbox_solution_not_asked: true,
-              exited_actors: [],
-              door_1f_first_try: true,
-              non_true_rooms_entered: 0
-            });
+            WW.ui.endings.showDeadEnd({reason: 'caught'});
             const el = document.getElementById('endings-root');
-            return Boolean(el && !el.hidden && el.innerText.includes('光荣的进化'));
+            return Boolean(el && !el.hidden && el.querySelector('.de-panel'));
         }"""
         )
-        assert_true(omega_ok, "Ending Omega bright room settlement page must render cleanly")
-        snap(cdp, page, "06_desktop_ending_omega.png")
+        assert_true(dead_ok, "Dead end page must render cleanly")
+        snap(cdp, page, "06_desktop_dead_end.png")
         page.evaluate("WW.ui.endings.hide()")
-        print("  [PASS] AC-08b: Dedicated Endings UI (Dead End / A / B / C / Omega Bright Room Settlement)")
+        print("  [PASS] AC-08b: Dead end page")
 
         # =====================================================================
         # MOBILE ACCEPTANCE (390x844 iPhone 14 Pro — reuse initialized VRM stage!)

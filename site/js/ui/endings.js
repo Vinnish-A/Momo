@@ -3,7 +3,6 @@
 // - 结局 A《一直都在》：document.title = '一直都在'，温暖沉静双人晚自习结算卡
 // - 结局 B《正在输入》：document.title = '正在输入…'，锁定输入框、停止热可可蒸汽、驱动 3.0s 亮 / 0.5s 灭永恒底部「寞寞 正在输入……」脉冲
 // - 结局 C《意义的荒原》：直播已结束、四位已故旧账号全灭离线灰、私聊更新三态余波（生还下线 / 犹豫失联 / 失联）
-// - 纯白终章《光荣的进化》：白瓷建筑感跨屏观测结算总账（四项客观纯白终章门控、本局 1F 密码×出事时间线 & 第 0 天 0F:RR 真门房号动态真值表、1:1 常驻投射快照、五层归因谱系）
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -13,7 +12,7 @@
   const { el, icon } = _;
 
   let hostEl = null;
-  let activeKind = null; // 'DEAD_END' | 'A' | 'B' | 'C' | 'APEX'
+  let activeKind = null; // 'DEAD_END' | 'A' | 'B' | 'C'
   let lastSig = '';
   let lastSigAt = 0;
   let lastPayload = null;
@@ -27,21 +26,6 @@
     wrong_room: '推开了错误的筒子楼房门，走廊尽头的脚步声已在身后停住。',
     door_1f_lockout: '一楼防盗铁门密码连续输入错误，整栋楼的声控灯同时熄灭。',
   };
-
-  const REGULARS_META = [
-    { name: '27', role: '时差抓拍者', desc: '最早察觉直播画面与喝水动作存在 3 秒非同步延迟的夜猫观测者。' },
-    { name: '芝士焗饭', role: '楼道夜归者', desc: '总在深夜点外卖伴读，曾听见宿舍走廊外不属于本层的脚步声。' },
-    { name: '小满', role: '刷题备考者', desc: '专注第二套模拟卷倒数题，习惯把自习室当作固定时间锚点。' },
-    { name: '夜航', role: '守夜引路者', desc: '熟悉旧站归档与陪伴榜规则，在暗流涌动时维持公屏秩序。' },
-  ];
-
-  const DEFAULT_LINEAGE = [
-    { layer: '第一层', title: '筒子楼第0天试播源头', detail: '原主播在暴雨夜开启第0天360p试播（总时长对应楼层与房号），黄杆旧圆珠笔第一次落在笔仙纸上。' },
-    { layer: '第二层', title: '第412 / 655 / 868天旧号回声', detail: '橘子汽水、阿柚、小林先后在深夜自习后失联，化作24小时常亮绿点，名次留在亲密度榜前九位。' },
-    { layer: '第三层', title: '常年挂机号「在吗」', detail: '提问箱里有人问「还在吗」。每一次，她都答「在」。' },
-    { layer: '第四层', title: '第1031天「寞寞自习」日常表象', detail: '微粉素纸界面、每晚九点循环歌单与第二只热可可杯，一直在等下一位肯答应留下来做同桌的人。' },
-    { layer: '第五层', title: '孤身携笔跨入真门', detail: '未拉任何常驻观众下水替死，独自携旧圆珠笔跨入第0天真门，走到一切开始的那张书桌前。' },
-  ];
 
   function ensureHost() {
     if (hostEl && hostEl.isConnected) return hostEl;
@@ -270,151 +254,6 @@
     }
   }
 
-  // ---------------------------------------------------------------- 5. Ending纯白终章《光荣的进化》 总账
-  function buildApexLedgerDom(rawInput) {
-    const ledger = (rawInput && rawInput.ledger) ? rawInput.ledger : (rawInput || {});
-    const truth = getRunTruth();
-
-    const exited = Array.isArray(ledger.exited_actors) ? ledger.exited_actors : (truth.rs.exitedActors || []);
-    const zeroSacrificeClean = exited.length === 0 || ledger.apex_eligible === true;
-
-    // 当晚每个人的下场
-    const arcs = ledger.actor_arcs || {};
-    const projGrid = el('div', { class: 'om-proj-grid' });
-    for (const reg of REGULARS_META) {
-      const arcInfo = arcs[reg.name];
-      const safe = zeroSacrificeClean || exited.includes(reg.name);
-      const statusTx = (arcInfo && (arcInfo.status || arcInfo.outcome)) || (safe ? '已脱离循环 · 回归现实时间线' : '');
-      projGrid.append(
-        el('div', { class: 'om-proj-card' },
-          el('div', { class: 'omp-head' },
-            el('img', { src: _.avatarUrl(null, reg.name), alt: '' }),
-            el('div', null,
-              el('b', { text: reg.name }),
-              el('span', { text: reg.role })
-            )
-          ),
-          el('p', { text: (arcInfo && arcInfo.summary) ? String(arcInfo.summary) : reg.desc }),
-          statusTx ? el('div', { class: 'omp-foot', text: statusTx }) : ''
-        )
-      );
-    }
-    projGrid.append(
-      el('div', { class: 'om-proj-card is-observer' },
-        el('div', { class: 'omp-head' },
-          el('img', { src: _.avatarUrl((WW.director && WW.director.st && WW.director.st.avatar) || 'default', truth.playerName), alt: '' }),
-          el('div', null,
-            el('b', { text: truth.playerName }),
-            el('span', { text: '跨屏观测者 · 归还执行人' })
-          )
-        ),
-        el('p', { text: '未落入同桌挽留与删字拉锯，独自找到第0天试播源头，推开了走廊深处真正的房门。' })
-      )
-    );
-
-    // 五层来龙去脉
-    const rawLineage = Array.isArray(ledger.attribution_lineage) && ledger.attribution_lineage.length === 5
-      ? ledger.attribution_lineage.map((item, idx) => ({
-          layer: DEFAULT_LINEAGE[idx].layer,
-          title: item.title || item.layer || DEFAULT_LINEAGE[idx].title,
-          detail: item.detail || item.desc || item.summary || DEFAULT_LINEAGE[idx].detail,
-        }))
-      : DEFAULT_LINEAGE;
-
-    const lineageList = el('ol', { class: 'om-lineage' });
-    for (const ln of rawLineage) {
-      lineageList.append(
-        el('li', { class: 'oml-row' },
-          el('span', { class: 'oml-tag tnum', text: ln.layer }),
-          el('div', { class: 'oml-body' },
-            el('strong', { text: ln.title }),
-            el('p', { text: ln.detail })
-          )
-        )
-      );
-    }
-
-    return el('article', { class: 'apex-ledger', role: 'dialog', 'aria-modal': 'true', 'aria-label': '光荣的进化' },
-      el('header', { class: 'om-header' },
-        el('div', { class: 'om-h-left' },
-          el('h1', { class: 'om-title', text: '《光荣的进化》' }),
-          el('p', { class: 'om-sub', text: '第0天至第1031夜 · 自习室完整来龙去脉与本局记录' })
-        )
-      ),
-      el('section', { class: 'om-sec' },
-        el('div', { class: 'om-sec-head' },
-          el('h3', { text: '当晚各观众画面与结局记录' })
-        ),
-        projGrid
-      ),
-      el('section', { class: 'om-sec' },
-        el('div', { class: 'om-sec-head' },
-          el('h3', { text: '五层来龙去脉' })
-        ),
-        lineageList
-      ),
-      // 从明亮房间的星环里打开时，看完回到星环
-      rawInput && rawInput.backToRing ? el('footer', { class: 'om-footer' },
-        el('button', {
-          type: 'button',
-          class: 'btn btn-primary',
-          text: '回到星环',
-          onclick: rawInput.backToRing,
-        })
-      ) : el('footer', { class: 'om-footer' },
-        el('button', {
-          type: 'button',
-          class: 'btn',
-          text: '收起总账，查看自习室现场',
-          onclick: () => { if (hostEl) hostEl.hidden = true; doc.documentElement.classList.remove('ending-modal-open'); },
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn',
-          html: icon('save') + '<span>存档</span>',
-          onclick: openLauncherSaves,
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn-primary',
-          html: icon('home') + '<span>返回标题画面</span>',
-          onclick: () => { closeEndings(); openLauncherHome(); },
-        })
-      )
-    );
-  }
-
-  function showEndingApex(ledgerOrPayload = {}) {
-    activeKind = 'APEX';
-    lastPayload = ledgerOrPayload;
-    stopEternalTypingLoop();
-    if (ui.setTitle) ui.setTitle('光荣的进化');
-    doc.title = '光荣的进化';
-    if (ui.live && typeof ui.live.setOnAir === 'function') ui.live.setOnAir(false);
-    if (ui.intimacy && typeof ui.intimacy.setAllDeceasedGrey === 'function') {
-      ui.intimacy.setAllDeceasedGrey(true);
-    }
-
-    const host = ensureHost();
-    host.innerHTML = '';
-    host.className = 'endings-root is-ending-apex';
-    host.hidden = false;
-    doc.documentElement.classList.add('ending-modal-open');
-    const dom = buildApexLedgerDom(ledgerOrPayload);
-    host.append(dom);
-    return dom;
-  }
-
-  function updateLedger(freshLedger) {
-    if (!freshLedger) return;
-    if (lastPayload && typeof lastPayload === 'object') lastPayload.ledger = freshLedger;
-    else lastPayload = { ledger: freshLedger };
-    if (activeKind === 'APEX' && hostEl && !hostEl.hidden) {
-      hostEl.innerHTML = '';
-      hostEl.append(buildApexLedgerDom(lastPayload));
-    }
-  }
-
   function tablemateClear(payload = {}) {
     const active = payload && payload.active !== false;
     doc.documentElement.classList.toggle('is-tablemate-clear', active);
@@ -432,7 +271,6 @@
     if (raw === 'A') return showEndingA(payload);
     if (raw === 'B') return showEndingB(payload);
     if (raw === 'C') return showEndingC(payload);
-    if (raw === 'APEX' || raw === '纯白终章') return showEndingApex(payload);
     return null;
   }
 
@@ -448,9 +286,6 @@
     showEndingA,
     showEndingB,
     showEndingC,
-    showEndingApex,
-    showApex: showEndingApex,
-    updateLedger,
     tablemateClear,
   };
 
@@ -462,7 +297,7 @@
   }
   wireBus();
 
-  // Optional URL query deep-link (?ending=A|B|C|APEX|dead) for returning from 3D tongzilou or automated tests
+  // Optional URL query deep-link (?ending=A|B|C|dead) for returning from 3D tongzilou or automated tests
   if (ui.ready && typeof ui.ready.then === 'function') {
     ui.ready.then(() => {
       const m = String(root.location.search || '').match(/[?&]ending=([a-zA-Z0-9_]+)/i);
@@ -472,7 +307,6 @@
       else if (code === 'A') showEndingA({});
       else if (code === 'B') showEndingB({});
       else if (code === 'C') showEndingC({});
-      else if (code === 'APEX') showEndingApex({});
     });
   }
 })(window);

@@ -340,7 +340,7 @@
     orbDot: null,
     orbTime: null,
   };
-  const MAXQ = 100;
+  const MAXQ = 200;
 
   // 蛋里住着一只小寞寞：悬停时顶着上半边蛋壳探头，眼睛跟着鼠标，拖着走会眯眼
   const EGG = 'M32 3C48 3 61 27 61 47C61 65 48 77 32 77C16 77 3 65 3 47C3 27 16 3 32 3Z';
@@ -540,7 +540,7 @@
     dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'qb-h', text: t('qboxTitle') }), quotaBadge, xBtn));
 
     const rejectBanner = el('div', { class: 'qb-reject-banner', hidden: true, role: 'alert' });
-    const area = el('textarea', { placeholder: t('qboxPh'), 'aria-label': t('qboxPh'), maxlength: '200' });
+    const area = el('textarea', { placeholder: t('qboxPh'), 'aria-label': t('qboxPh'), maxlength: MAXQ });
     area.value = Q.draft;
     const cc = el('span', { class: 'cc tnum', text: [...Q.draft].length + '/' + MAXQ });
     const hint = el('div', { class: 'qb-hint', role: 'alert' });

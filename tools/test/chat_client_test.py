@@ -242,16 +242,6 @@ def main() -> None:
         assert page.evaluate("WW.ui.qbox.isOpen() && gamesStarted.length===4")
         assert page.locator('.qa .a span').first.inner_text() == outcome["reply"][0]
         page.evaluate("WW.ui.qbox.close()")
-        # A public warning is erased, while 27's punctuation and live conversation remain.
-        page.evaluate("""() => {
-            WW.director.st.stage = 3;
-            WW.director.st.said.zaima = true;
-            window.dotId = WW.chat.viewerSays('27','。',{now:true});
-            window.warning = WW.director.dev.beat('rule27Beat');
-        }""")
-        page.wait_for_function("""WW.chat.recent.some(m => m.user === '27' && m.text.includes('送她走')
-            && WW.ui.chat.get(m.id)?.kind === 'deleted')""")
-        assert page.evaluate("WW.ui.chat.get(window.dotId).text") == '。'
         # The replay hint is available for 4.5s, then both views are overwritten.
         page.evaluate("WW.vod.openDeadAccountDm('阿柚')")
         page.locator('.dm-card[data-from="阿柚"] .dm-inp').fill('楼下怎么出去')
