@@ -334,7 +334,7 @@
   //   安静段（D.calm）和「在吗」前面那几级（只是弹幕在催）里照样有反应；「在吗」刷屏 / 弹窗 / 盯人那几级：记下来，等它过去。
   // 发 meta:shot {n, step, mode: step|queue|snap|count}；排队的那一级真开始时发 meta:shotstep {n, step}
   // 观众看不见你按了截图键：只有她有反应。她不出声，只打字。
-  //   1 她打「别拍」
+  //   1 她抬头，两只手对成一个取景框，闭上一只眼从框里看着你，假装也给你拍一张（Motions 的 finger_camera）；放下手，打「别拍」
   //   2 停笔，不眨眼地盯着镜头 8 秒，一声不出，然后打「说了别拍」
   //   3 她打「{名字} 别拍了」，再打「你拍了三张了」（真实张数）
   //   4 抢在系统截图之前：Win+Shift / ⌘+Shift 一按下，一张倒挂的脸从画面顶上垂下来（S.hangFace，硬切进来；没有就是凑到镜头前），
@@ -370,7 +370,7 @@
   }
   // 不分段：1…8，第八级就是发疯（被移出以后导演清空这一局，从第一级重新走）
   const nextStep = () => Math.min(count('shotStep') + 1, 8);   // 用户定的：不分段，第一段也能一路截到第八级发疯
-  // 每一级从开始演到演完大概多久（这段时间里再按，就排到它后面）
+  // 每一级从开始演到演完大概多久（这段时间里再按，就排到它后面）。第一级是放下手以后打字的那一段，手势本身等它真做完
   const SHOT_MS = [0, 3500, 9000, 6500, 7500, 19500, 4500, 9000, 30000];
   M.shots = () => +st().shots || 0;
   function onShot(kind) {
@@ -505,7 +505,14 @@
       await sleep(3600); if (offAir()) return;
     }
     if (step === 1) {
-      herSay(line('printscreen', '别拍'), { glance: false, anyway: true });
+      if (!back) {
+        M.shotBusyUntil = Infinity;                 // 比到放下手为止，再按的都排到后面
+        await fingerCamera();
+        if (offAir()) { M.shotBusyUntil = 0; return; }
+        M.shotBusyUntil = now() + SHOT_MS[1];
+      }
+      await herSay(line('printscreen', '别拍'), { glance: false, anyway: true });
+      if (!back) WW.stage?.typing?.(false);         // 没打成字：手也别留在键盘上
       return;
     }
     if (step === 2) {
@@ -531,6 +538,15 @@
       return;
     }
     if (step === 8) { M.shotBusyUntil = 0; return rage(); }
+  }
+  // 第一级的手势：连放笔约 4.5 秒。她正打着字就等她打完；开始的那一刻你得在看着。她手上有别的事（玩手机、敲桌、别的动作）就不比，直接打字
+  async function fingerCamera() {
+    for (let i = 0; i < 14 && WW.chat && WW.chat.busy; i++) await sleep(700);
+    if (away()) await backFor(400);
+    const S = WW.stage, A = WW.action;
+    if (offAir() || climax() || !S || S.herHidden || S.phone?.holding || M.D.herStaring || A.tapping() || A.busy()) return;
+    lockStare(4700);                                // 这期间别的拍子先等等
+    if ((await A.perform('finger_camera')).done) S.typing(true);   // 放下手直接落到键盘上，中间不插别的小动作
   }
   // 被移出过（截图那一次），回来以后还没拍过
   const reEntry = () => (+st().shotKicked || 0) > count('shotBack');
