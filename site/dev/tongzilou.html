@@ -389,6 +389,8 @@
     import * as corridorMotions from '/motions/motions/corridor.js';
     import { ceremonySound, danceReprise } from '../js/room-reprises.js';
     import { thirdFloor } from '../js/third-floor.js';
+    import { towerHunt, climb } from '../js/tower-hunt.js';
+    import { towerObituaries } from '../js/tower-obituaries.js';
     import { penLight, doorCue } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
     import { driveWraith } from '/motions/motions/corridor.js';
@@ -1373,32 +1375,6 @@
               }
             });
 
-            // Upgraded Ju-On Stairwell Scare on 3F->4F East Stairwell: Articulated pale fingers + dense hanging wet black hair!
-            if (dir > 0 && f === 3) {
-              const scareGroup = new THREE.Group();
-              const hairBlackMat = new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.65 });
-              for (let h = 0; h < 22; h++) {
-                const len = 0.68 + Math.sin(h * 1.7) * 0.24 + (h % 4) * 0.09;
-                const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.002, len, 5), hairBlackMat);
-                strand.position.set(20.42 + h * 0.026, fy + 3.22 - len / 2, 0.31 + (h % 2) * 0.015);
-                strand.rotation.z = (h % 3 - 1) * 0.04;
-                scareGroup.add(strand);
-              }
-              const corpseSkin = new THREE.MeshStandardMaterial({ color: 0xaab4b4, roughness: 0.62 });
-              [20.46, 20.88].forEach((hx) => {
-                const palm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), corpseSkin);
-                palm.scale.set(1.0, 0.55, 0.85);
-                palm.position.set(hx, fy + 3.27, 0.33);
-                scareGroup.add(palm);
-                for (let fg = -1.5; fg <= 1.5; fg += 1.0) {
-                  const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.09, 6), corpseSkin);
-                  finger.position.set(hx + fg * 0.018, fy + 3.23, 0.365);
-                  finger.rotation.x = 0.45;
-                  scareGroup.add(finger);
-                }
-              });
-              worldGroup.add(scareGroup);
-            }
           }
 
           // 1F -> B1 ("零层 / 负一楼") Lower Concrete Stairwell Flight, Full Pit Floor & Padlocked Iron Grille Gate
@@ -2374,6 +2350,17 @@
         } else if (f === 2) {
           const yAt = addSaggingClotheslineWire(fGrp, -9.6, fy + 2.52);
           spawnDampSheet(-9.6, yAt(0.46), 0.46, 0.72, 0.98, LMAT.plaidDampSheet, 2, 1.9);
+          // 二楼晾满衣服：左右错开，走廊望不到头
+          [[-15.4, -0.5, 1.0, 1.35, 'fadedSheet2'], [-11.9, -0.55, 0.9, 1.2, 'plaidDampSheet'], [-7.2, -0.35, 1.1, 1.4, 'fadedSheet2'],
+           [-3.6, 0.6, 0.9, 1.3, 'plaidDampSheet'], [3.7, -0.5, 1.0, 1.35, 'fadedSheet2'], [7.4, 0.5, 1.0, 1.4, 'plaidDampSheet'],
+           [11.6, -0.4, 1.1, 1.3, 'fadedSheet2'], [15.3, 0.5, 0.9, 1.35, 'plaidDampSheet']].forEach(([x, z, w, h, mat], i) => {
+            const y = addSaggingClotheslineWire(fGrp, x, fy + 2.52);
+            spawnDampSheet(x, y(z), z, w, h, LMAT[mat], 2, 1.1 + i * 1.7);
+          });
+          [[-13.6, 0.55, 'darkWorkShirt'], [9.5, -0.6, 'paleEerieShirt']].forEach(([x, z, mat], i) => {
+            const y = addSaggingClotheslineWire(fGrp, x, fy + 2.5);
+            spawnEerieShirt(x, y(z), z, LMAT[mat], 2, 2.2 + i);
+          });
         } else if (f === 3) {
           const yAtW = addSaggingClotheslineWire(fGrp, -12.8, fy + 2.49);
           spawnEerieShirt(-12.8, yAtW(0.50), 0.50, LMAT.darkWorkShirt, 3, 3.1);
@@ -3339,6 +3326,22 @@
       holdInteractLmb=false;
     }
 
+    const obituaries = towerObituaries(THREE, {
+      image: TEXTURE_URLS.obituary308, floorGroups, floorHeight: BUILDING.floorHeight, interactables
+    });
+    const viewVector = new THREE.Vector3();
+    const hunt = towerHunt(THREE, {
+      WW, state, scene, voiceLights, roomsList, clothes: deformableClothes, floorGroups,
+      floorHeight: BUILDING.floorHeight, corridorPaper: MATS.flyerSupermarket,
+      wraith: () => MOMO_WRAITH_RUNTIME.instantiateWraith('decoy_shell'), monsterRig, audio,
+      pan: computeStereoPanTo,
+      pose: (...a) => poseMonster(...a),
+      playerForward: () => {
+        const yaw = state.yaw + state.lookBackBlend * Math.PI, c = Math.cos(state.pitch);
+        return viewVector.set(-Math.sin(yaw) * c, Math.sin(state.pitch), -Math.cos(yaw) * c);
+      }
+    });
+
     function markNonTrueRoomTaint(reasonTag, roomCodeOpt) {
       state.nonTrueRoomsEntered = (state.nonTrueRoomsEntered || 0) + 1;
       state.lastTaintReason = reasonTag || 'non_true_room';
@@ -3603,6 +3606,7 @@
         m.x = (m.floor === state.floor ? state.px : tr.x) > 0 ? -15.5 : 15.5;
         m.active = true;
         m.mode = 'chase';
+        hunt.hear(40);   // 第一次追：她从真门那层一路找下来，不许半路跟丢
       }
       return true;
     }
@@ -3747,6 +3751,8 @@
         }
         if (r !== chosen && rng() < 0.20) r.isTrapRoom = true;
       });
+
+      hunt.dressFloors();
 
       shadowSilhouette.position.set(10.4, (chosen.floor - 1) * BUILDING.floorHeight, -0.35);
       shadowSilhouette.visible = true;
@@ -4057,6 +4063,9 @@
       if (screamFlicker) state.screamVoltageFlickerTimer = Math.max(0, state.screamVoltageFlickerTimer - dt);
 
       voiceLights.forEach((vl) => {
+        const opening = state.screamRuntime.firstLight?.lamp === vl;
+        if (vl.dead && !opening) { vl.onTimer = 0; vl.pendingTimer = -1; }
+        else if (vl.brief) vl.onTimer = Math.min(vl.onTimer, 1.3);
         if (vl.pendingTimer >= 0) {
           vl.pendingTimer -= dt;
           if (vl.pendingTimer < 0) {
@@ -4188,7 +4197,7 @@
       const sameFloor = m.floor === state.floor;
       audio.playGhostBarefootStep(listenerSpaceOf(m.x, m.y, m.z), {
         slap: ghostStep.heavy && m.speed >= PHYSICS.monsterChaseSpeed * 0.95 && dist3D < 9,
-        gain: (ghostStep.heavy ? 0.8 : 0.42) * (0.55 + 0.45 * pace),
+        gain: (ghostStep.heavy ? 0.8 : 0.42) * (0.55 + 0.45 * pace) * hunt.footGain(),
         filterFreq: sameFloor ? (ghostStep.heavy ? 0 : 2400) : 900,
         wet: 0.25 + Math.min(0.5, dist3D / 30)
       });
@@ -4249,6 +4258,7 @@
       if (backstageSystem.rt.trueDoorPushing) return;
 
       if (firstSight(dt, nowSec)) return;
+      if (hunt.stage(dt, nowSec)) return;
 
       // Track player stairwell loops for Dark-Deception cross-floor flanking + open_room taint + 0314 exit escape check!
       if (state.zone !== prevPlayerZone) {
@@ -4337,8 +4347,9 @@
       const clearLOS = hasClearCorridorLOS(m, state.px, state.py, state.pz, state.floor, state.zone);
       const pan = computeStereoPanTo(m.x, m.z);
 
-      if (m.mode === 'search' && clearLOS && dist3D < 17.5) {
+      if (m.mode === 'search' && hunt.spots()) {
         m.mode = 'chase';
+        hunt.hear();
         m.premonitionTimer = 1.5;
         m.screamPoseTimer = 0.45;
         monsterRig.freezeStareTimer = 0.54;
@@ -4351,7 +4362,9 @@
       if (m.premonitionTimer > 0) m.premonitionTimer = Math.max(0, m.premonitionTimer - dt);
       if (m.screamPoseTimer > 0) m.screamPoseTimer = Math.max(0, m.screamPoseTimer - dt);
 
-      if (dist3D < 12.5 && m.floor === state.floor) {
+      if (m.mode === 'chase') hunt.chasing(dt, dist3D);
+      else if (m.mode === 'lost') hunt.lostTick(dt);
+      if (m.mode !== 'lost' && dist3D < 12.5 && m.floor === state.floor) {
         audio.playGhostProximityThroat(dist3D, pan);
       }
       if (m.mode === 'chase') chaseMutter(dt);
@@ -4361,6 +4374,7 @@
         ? (1.02 + 0.05 * Math.sin((gaitCycle / 0.34) * Math.PI))
         : (gaitCycle < 0.52 ? 0.28 : 0.96);
 
+      let route = null;
       if (m.stunTimer > 0 || monsterRig.freezeStareTimer > 0) {
         if (m.stunTimer > 0) m.stunTimer = Math.max(0, m.stunTimer - dt);
         m.speed = 0.0;
@@ -4407,6 +4421,10 @@
             m.speed = PHYSICS.monsterChaseSpeed * butohCadence;
           }
         }
+      } else if (m.mode === 'lost') {
+        m.speed = 0.0;
+      } else if (!(route = hunt.searching(dt, dist3D)).patrol) {
+        m.speed = route.wait ? 0.0 : (route.rush ? PHYSICS.monsterChaseSpeed : PHYSICS.monsterSearchSpeed * 1.15 * butohCadence);
       } else {
         // Beat 1: `dead_stillness` alternating with `butoh_limp_drag`
         m.losDuration = 0.0;
@@ -4421,11 +4439,16 @@
         }
       }
 
+      if (m.mode === 'chase' && Math.abs(m.x) > 18.6) m.speed *= 0.72;   // 拖着一条腿，爬楼梯追不快
+
       let tx = m.x, tz = m.z;
       const tr = state.trueTargetRoom;
+      let step;
 
       if (m.mode === 'chase') {
-        if (m.floor === state.floor) {
+        if (m.floor === state.floor && (step = climb(m, m.floor, m.x >= 0, BUILDING.floorHeight)) && state.zone !== 'stair') {
+          ({ x: tx, z: tz } = step);
+        } else if (m.floor === state.floor) {
           if (state.zone === 'washroom' && m.z > -1.45) {
             const doorX = Math.abs(m.x - (-1.25)) < Math.abs(m.x - 1.25) ? -1.25 : 1.25;
             if (Math.abs(m.x - doorX) > 0.32) { tx = doorX; tz = -0.95; }
@@ -4454,43 +4477,29 @@
           const useEast = forceFlank
             ? (state.directorAi.flankTargetSide === 'east')
             : ((tr && state.floor === tr.floor) ? (state.px < 0) : (m.x >= 0));
-          const dSign = useEast ? 1 : -1;
-          const goingUp = state.floor > m.floor;
-          if (Math.abs(m.x) < 19.2) {
-            tx = dSign * 19.8; tz = goingUp ? -1.25 : 1.25;
-          } else if (Math.abs(m.x) < 23.0) {
-            const onNorth = m.z < 0;
-            if (goingUp) {
-              tx = onNorth ? dSign * 23.5 : dSign * 19.2;
-              tz = onNorth ? -1.25 : 1.25;
-              if (Math.abs(m.x) > 22.7) tz = 1.25;
-            } else {
-              tx = !onNorth ? dSign * 23.5 : dSign * 19.2;
-              tz = !onNorth ? 1.25 : -1.25;
-              if (Math.abs(m.x) > 22.7) tz = -1.25;
-            }
-          } else {
-            tx = dSign * 19.2;
-            tz = goingUp ? 1.25 : -1.25;
-          }
+          ({ x: tx, z: tz } = climb(m, state.floor, useEast, BUILDING.floorHeight));
         }
       } else {
-        // Patrol centered around True Door half of corridor!
-        const guardCenter = tr ? tr.x : 0;
-        tx = m.x + m.patrolDir * 4.0;
-        tz = 0.0;
-        if (m.x > Math.min(15.8, guardCenter + 9.5)) m.patrolDir = -1;
-        if (m.x < Math.max(-15.8, guardCenter - 9.5)) m.patrolDir = 1;
+        // 搜、守、截：去处由 tower-hunt.js 给
+        if (route && (step = climb(m, route.floor, m.x >= 0, BUILDING.floorHeight))) ({ x: tx, z: tz } = step);
+        else if (route) {
+          tx = route.x; tz = route.z;
+          const inWash = m.z < -1.55, toWash = route.z < -1.55;
+          if (inWash !== toWash) {
+            const doorX = m.x < 0 ? -1.25 : 1.25;
+            tx = doorX; tz = inWash ? -0.60 : (Math.abs(m.x - doorX) > 0.32 ? -0.95 : -2.25);
+          }
+        }
       }
 
       if (m.speed > 0.01) {
         const dx = tx - m.x, dz = tz - m.z;
         const len = Math.hypot(dx, dz);
         if (len > 0.02) {
-          const step = Math.min(len, m.speed * dt);
+          const stride = Math.min(len, m.speed * dt);
           const res = resolveWalkablePosition(
             m.x, m.y, m.z,
-            m.x + (dx / len) * step, m.z + (dz / len) * step,
+            m.x + (dx / len) * stride, m.z + (dz / len) * stride,
             false, true
           );
           const inWashDoorway = (Math.abs(res.z - (-1.55)) < 0.22) && (Math.abs(res.x - 1.25) < 0.45 || Math.abs(res.x + 1.25) < 0.45);
@@ -4512,6 +4521,7 @@
         !state.endingTriggered &&
         state.zone !== 'easter_0314' &&
         state.zone !== 'target_room' &&
+        m.stunTimer <= 0.001 &&
         (state.zone !== 'porch' || ironDoorUnlocked) &&
         Math.abs(m.y - state.py) < 1.15 &&
         Math.hypot(m.x - state.px, m.z - state.pz) < 0.86
@@ -4651,6 +4661,7 @@
         m.x = nearX >= 0 ? -16.5 : 16.5;
         m.z = 0.0;
       }
+      hunt.hear();
       audio.playGhostScream(0.95, computeStereoPanTo(m.x, m.z));
     }
 
@@ -4867,7 +4878,7 @@
     function openCarrierModal(key) {
       state.modalOpen = true;
       if (document.pointerLockElement) document.exitPointerLock();
-      const url = CARRIER_URLS[key] || CARRIER_URLS.obituary;
+      const url = CARRIER_URLS[key] || obituaries.url(key);
       document.getElementById('carrier-modal-img').src = url;
       document.getElementById('carrier-modal').classList.add('open');
     }
@@ -5390,6 +5401,7 @@
       let moveF = 0, moveR = 0, wantSprint = false;
       const inCeremony = backstageSystem.rt.ceremonyActive;
       if (overrideInput) {
+        if (overrideInput.yaw != null) state.yaw = overrideInput.yaw;
         if (overrideInput.forceFwd) moveF += 1;
         if (overrideInput.forceBack) moveF -= 1;
         if (overrideInput.forceSprint) wantSprint = true;
@@ -5570,6 +5582,12 @@
 
       openThirdFloor(state,roomsList,dt);
       updateMonster(dt, nowSec);
+      if (!overrideInput || overrideInput.live) hunt.tick(dt, nowSec);
+      if (obituaries.update(state)) {
+        hunt.dark(0.4);
+        audio.playSample('dm_tape_snap_erase', { gain: 0.7, wet: 0.2 });
+        audio.playSample('breath_creepy', { gain: 0.55, delay: 0.3, offset: 6, maxDur: 1.4, pos: { x: -0.3, y: 0, z: 0.4 }, wet: 0.08 });
+      }
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');
       const litCount = updateVoiceLights(dt, nowSec);
 
@@ -5580,6 +5598,7 @@
         const n = Math.sin(nowSec * 41.0) * Math.cos(nowSec * 63.0);
         torchFlicker = n > -0.22 ? 1.0 : 0.35;
       }
+      if (state.torchCut > 0) { state.torchCut = Math.max(0, state.torchCut - dt); torchFlicker = 0.0; }
       // Dim flashlight gently inside 0314 luxury stage show & during Ending C desk ceremony
       const safe314Dim = (state.zone === 'easter_0314') ? 0.16 : 1.0;
       const ceremonyDim = (1.0 - backstageSystem.rt.ceremonyBlend * 0.86) * safe314Dim;
@@ -5861,7 +5880,7 @@
        ========================================================================= */
     window.tongzilouLab = {
       version: 'act5-pbr-38mailboxes-dualhand-flashlight-livestream-backstage-ending-c',
-      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready]),
+      whenAssetsReady: () => Promise.all([pbr.whenReady(), audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready, obituaries.ready]),
       setPaused: (flag) => {
         state.paused = Boolean(flag);
         if (state.paused && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
@@ -5902,6 +5921,8 @@
         firstLight: state.screamRuntime.firstLight?.elapsed ?? null,
         wraithPose: monsterRig.root.visible ? monsterRig.poseId : null,
         monster: Object.assign({}, state.monster),
+        hunt: hunt.status(),
+        obituaries: obituaries.status(),
         endingTriggered: state.endingTriggered,
         endingReason: state.endingReason || null,
         foleyEventsCount: audio.eventLog.length,
@@ -5963,6 +5984,9 @@
           fourFoldCutTriggered: backstageSystem.rt.fourFoldCutTriggered
         };
       },
+      playScare: (id) => hunt.force(id),
+      scareAt: () => hunt.at(),
+      obituaryUrl: (key) => obituaries.url(key),
       applyPreset,
       rerollSeed: (seed) => rollTargetRoomAndLandmarks(seed, false),
       step: (ticks, inputOverride, skipRender) => {
