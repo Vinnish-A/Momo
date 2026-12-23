@@ -574,12 +574,13 @@
     return res;
   }
 
-  function sendDm(to, text, { forwarded_qbox, ...opts } = {}) {
+  function sendDm(to, text, { forwarded_qbox, forwarded_post, ...opts } = {}) {
     return v6Step({
       channel: 'dm:' + to,
       text,
       window_tag: WW.director.cheeseRescueWindow?.active ? 'tapping_crisis' : '',
       forwarded_qbox,
+      forwarded_post,
     }, opts);
   }
 

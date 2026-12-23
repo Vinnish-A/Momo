@@ -705,16 +705,9 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .nk-form { padding: 16px 24px 20px; }
 .nk-field { position: relative; display: flex; align-items: center; height: 44px; border-radius: 10px; border: 1px solid var(--line-2); background: #fff; transition: border-color .15s, box-shadow .15s; }
 .nk-field:focus-within { border-color: #c79ba9; box-shadow: 0 0 0 3px rgba(149, 91, 109, .12); }
-.nk-field input { flex: 1; min-width: 0; height: 100%; padding: 0 12px; border: 0; outline: 0; background: transparent; font-size: 15px; }
-.nk-field input::placeholder { color: var(--ink-4); }
-.nk-field .cc { padding-right: 12px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.nk-field.is-err { border-color: #e3a0a0; }
-.nk-field.shake { animation: shake .36s; }
-@keyframes shake { 15% { transform: translateX(-5px); } 35% { transform: translateX(4px); } 55% { transform: translateX(-3px); } 75% { transform: translateX(2px); } }
-.nk-msg { min-height: 22px; margin: 7px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); display: flex; gap: 6px; align-items: center; }
-.nk-msg.is-err { color: var(--err); }
-.nk-msg.is-her { color: var(--ink); font-size: 13.5px; }
-.nk-msg.is-her img { width: 18px; height: 18px; border-radius: 50%; }
+.nk-in { position: relative; flex: 1; min-width: 0; height: 100%; }
+.nk-in .ci-ghost-mirror { padding: 0 12px; font-size: 15px; }
+.nk-field input { width: 100%; height: 100%; padding: 0 12px; border: 0; outline: 0; background: transparent; font-size: 15px; }
 .nk-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .nk-actions .btn { min-width: 84px; }
 .nk-drip { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; }
@@ -723,7 +716,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .dlg-nick.is-eye .nk-eyeline { display: block; }
 .dlg-nick.is-eye .nk-x { color: rgba(255, 255, 255, .6); }
 .dlg-nick.is-eye .nk-x:hover { background: rgba(255, 255, 255, .1); color: #fff; }
-.dlg-nick.is-eye .nk-msg { display: none; }
 
 /* 回放播放器 */
 .vod-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
@@ -811,7 +803,8 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .qa .q i { background: var(--paper-4); color: var(--ink-2); }
 .qa .a { margin-top: 6px; color: var(--ink-2); }
 .qa .a i { background: var(--accent-soft); color: var(--accent-ink); }
-.qa time { display: block; margin: 4px 0 0 29px; font-size: 11.5px; color: var(--ink-4); }
+.qa-foot { display: flex; align-items: center; margin: 2px -6px -6px 29px; }
+.qa time { font-size: 11.5px; color: var(--ink-4); }
 
 /* 会员卡片 */
 .mcard { position: fixed; z-index: 90; width: 286px; padding: 16px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-3); }
@@ -2298,7 +2291,7 @@ html.ib-portal-entering body {
 .dmc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
 .dm-thread-head {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 6px 12px; border-bottom: 1px solid var(--line); background: #fff; font-size: 12px;
+  padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--card); font-size: 12px;
 }
 .dm-thread-head[hidden], .mtab-btn[hidden] { display: none; }
 .dmth-badge {

@@ -395,7 +395,7 @@
 
   function showAnonymous(q,a) {
     if (st.qbox.history.some(item=>item.q===q)) return;
-    st.qbox.history.push({q,a,at:Date.now()});
+    st.qbox.history.push({q,a,at:Date.now(),posted:true});
     ui().qbox.refreshHistory();
     ui().qbox.setUnread(true);
     save();
@@ -672,13 +672,7 @@
         await hairStrand();
         await lookPastBeat();
         if(!valid())return;
-        const [q,a]=s.post;
-        if(!st.qbox.history.some(item=>item.q===q)){
-          st.qbox.history.push({q,a,at:Date.now()});
-          U.qbox.refreshHistory();
-          U.qbox.setUnread(true);
-          save();
-        }
+        showAnonymous(...s.post);
         await sleep(7000);
         break;
       }
@@ -2573,9 +2567,8 @@
     naming = true;
     await handsFree('name');
     const S = D.data.site?.nick || {};
-    const ph = st.lastName ? st.lastName : '你的名字';
     const strikes = WW.nickname?.strikes?.(localStorage) || 0;
-    const r = await ui().nick?.open?.({ placeholder: ph, presets: S.presets });
+    const r = await ui().nick?.open?.({ presets: S.presets });
     naming = false;
     if (!r || !(r.name || r.value)) return false;
     st.name = r.name || r.value; st.avatar = r.avatar || 'default'; st.reading = r.reading || D._reading || ''; st.nickStrikes = strikes; st.firstAt = st.firstAt || now();

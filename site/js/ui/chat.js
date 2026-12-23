@@ -506,6 +506,7 @@
 
   // ================================================================ 私聊工作区（WW.ui.dm）
   const DM_REGULARS = ['27', '芝士焗饭', '小满', '夜航'];
+  const DM_OLD = ['橘子汽水', '阿柚', '小林'];   // 一直亮着、再也不说话的旧号。只有回放里那一次有人回
   const dmState = {
     current: null,   // 正开着的私聊窗口
     threads: new Map(),
@@ -518,25 +519,33 @@
   function ensureThread(who) {
     who = String(who);
     if (!dmState.threads.has(who)) {
-      dmState.threads.set(who, { name: who, status: 'online', unread: 0, msgs: [] }); // 'online' | 'blocked' | 'deleted' | 'offline'
+      const status = WW.runState?.get().deadDmIntercepted[who] ? 'deleted' : 'online';
+      dmState.threads.set(who, { name: who, status, unread: 0, msgs: [] }); // 'online' | 'blocked' | 'deleted' | 'offline'
     }
     return dmState.threads.get(who);
   }
   const dmOpened = () => [...dmState.threads.values()].filter((th) => th.msgs.length || th.name === dmState.current).map((th) => th.name);
-  // Only regular contacts survive a reload. Replay secrets and callbacks are transient.
+  // 走了的人和旧号都不看私聊
+  const unheard = (th) => th.status === 'offline' || DM_OLD.includes(th.name);
+  // 旧号的窗口刷新后只剩玩家自己发的，回放里漏出来的话不留
   function restoreDm() {
     const saved = _.get('dmThreads', null);
     dmState.threads.clear();
     dmState.seq = Number(saved?.seq) || 0;
     dmState.agreedSignal = new Set(Array.isArray(saved?.signals) ? saved.signals : []);
-    for (const name of DM_REGULARS) {
-      const th = ensureThread(name);
+    for (const name of [...DM_REGULARS, ...DM_OLD]) {
       const row = saved?.threads?.[name];
+      if (!row && DM_OLD.includes(name)) continue;
+      const th = ensureThread(name);
       if (Array.isArray(row?.msgs)) Object.assign(th, row, {name, msgs: row.msgs.slice(-80)});
     }
   }
   function saveDm() {
     const threads = Object.fromEntries(DM_REGULARS.map((name) => [name, ensureThread(name)]));
+    for (const name of DM_OLD) {
+      const th = dmState.threads.get(name);
+      if (th) threads[name] = { ...th, msgs: th.msgs.filter((m) => m.self) };
+    }
     _.set('dmThreads', {threads, seq: dmState.seq, signals: [...dmState.agreedSignal]});
   }
   restoreDm();
@@ -698,7 +707,7 @@
     });
     if (entry.self) {
       entry.read = !!taken(who);
-      if (!entry.read) setTimeout(() => {
+      if (!entry.read && !unheard(th)) setTimeout(() => {
         if (who === '芝士焗饭' && (taken(who) || WW.director.cheeseRescueWindow?.active)) return;
         receipt(entry, true);
       }, 1800);
@@ -738,8 +747,7 @@
     if (!cleanTxt) return;
     const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(cleanTxt);
 
-    const sendOpts = Object.assign({ autoApply: true }, dmOpts.forwarded_qbox ? { forwarded_qbox: dmOpts.forwarded_qbox } : {});
-    const res = await WW.api.sendDm(to, cleanTxt, sendOpts);
+    const res = await WW.api.sendDm(to, cleanTxt, { autoApply: true, ...dmOpts });
     if (!res.ok || th.status !== 'online' || taken(to)) return;
     const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];
     const muts = res.mutations || {};
@@ -859,11 +867,17 @@
   dmApi.threads = () => Array.from(dmState.threads.values()).map((th) => ({
     name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
   }));
+  // 能转发给谁：四位常驻和旧号，不管在不在线。收不到的（注销、拉黑）垫底，其余按最近聊过的先后
+  dmApi.contacts = () => [...DM_REGULARS, ...DM_OLD].map((name) => {
+    const { status, msgs } = ensureThread(name);
+    return { name, status, open: status === 'online' || status === 'offline',
+      label: status === 'online' ? '' : statusMeta(status).text, last: msgs.length ? +msgs.at(-1).time : 0 };
+  }).sort((a, b) => b.open - a.open || b.last - a.last);
   dmApi.send = function (to, text, dmOpts = {}) {
     const target = String(to || dmState.current);
     const th = ensureThread(target);
     const val = String(text || '').trim();
-    if (!val || th.status !== 'online') return false;
+    if (!val || !(th.status === 'online' || (th.status === 'offline' && dmOpts.forwarded_qbox))) return false;
     if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return false; }
     const entry = appendDmMessage(target, { self: true, text: val, time: Date.now() });
     if (taken(target)) {
@@ -877,7 +891,7 @@
       try { hook.fn(val); } catch (e) { /* ignore */ }
     }
     emit('dm:send', { to: target, text: val });
-    if (!hook) standaloneDmReply(target, val, dmOpts).catch(() => {
+    if (!hook && !unheard(th)) standaloneDmReply(target, val, dmOpts).catch(() => {
       entry.failed = true;
       entry.read = false;
       saveDm();
@@ -892,9 +906,8 @@
     return dmApi.forwardQbox(target, history.at(-1 - idxFromEnd));
   };
   dmApi.forwardQbox = function (target, item) {
-    if (!item || !item.q || taken(target)) return false;
     const cardText = `【转发提问箱记录】问「${item.q}」→ 答「${item.a}」`;
-    return dmApi.send(target, cardText, { forwarded_qbox: { q: String(item.q), a: String(item.a) } });
+    return dmApi.send(target, cardText, { forwarded_qbox: { q: item.q, a: item.a }, forwarded_post: item.posted });
   };
   // 回放已故账号私聊：显示 4.5s 真相 → 触发寞寞顿住盯镜头回调 → 原地抹除为 [该消息已被删除] 并标为已注销
   dmApi.triggerReplayDeadDm = function (who, vodId, secretText, onWipe) {
@@ -909,6 +922,7 @@
       entry.text = '[该消息已被删除]';
       entry.kind = 'deleted';
       th.status = 'deleted';
+      saveDm();
       const domNode = dmFeed.querySelector(`[data-mid="${entry.id}"]`);
       if (domNode) domNode.replaceWith(renderDmBubble(entry));
       paintDmTabs();

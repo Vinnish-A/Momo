@@ -147,10 +147,46 @@ def main() -> None:
         assert dm['channel'] == 'dm:27' and dm['forwarded_qbox'] == {'q': '问题', 'a': '答案'}
         assert qbox['channel'] == 'qbox' and qbox['text'] == '你喜欢喝热可可吗'
         # Forward an earlier exchange rather than automatically selecting the newest.
-        page.locator('.qa-forward').nth(1).select_option('27')
+        # Every row has the icon, the seeded posts included. People already spoken to come first.
+        assert page.locator('.qa').count() == page.locator('.qa .qa-fwd').count() > 20
+        page.locator('.qa-fwd').nth(1).click()
+        names = page.locator('.qa-to .menu-item').evaluate_all('rows => rows.map(r => r.dataset.who)')
+        assert names[0] == '27' and set(names) == {'27', '芝士焗饭', '小满', '夜航', '橘子汽水', '阿柚', '小林'}, names
+        page.locator('.qa-to [data-who="27"]').click()
         page.wait_for_function("WW.ui.dm.threads().find(t => t.name === '27').messages.filter(m => m.text === '私聊回复').length === 2")
         assert calls[-1][1]['forwarded_qbox'] == {'q': '问题', 'a': '答案'}
+        assert not calls[-1][1].get('forwarded_post')
+
+        def forward(row, who):
+            page.evaluate("WW.ui.qbox.open()")
+            page.locator('.qa-fwd').nth(row).click()
+            page.locator(f'.qa-to [data-who="{who}"]').click()
+            assert page.locator('.dm-contact.is-on').get_attribute('data-who') == who
+            return page.locator('.dm-msg.is-me').last
+
+        # An old post goes out as a post, not as this run's own answer.
+        forward(3, '小满')
+        page.wait_for_function("WW.ui.dm.threads().find(t => t.name === '小满').messages.some(m => m.text === '私聊回复')")
+        assert calls[-1][1]['channel'] == 'dm:小满' and calls[-1][1]['forwarded_post'] is True
+        # Someone who left, and an old account: the card is delivered, nobody reads it, no request.
+        count = len(calls)
+        page.evaluate("WW.ui.dm.setStatus('夜航', 'offline')")
+        cards = [forward(2, '夜航').inner_text(), forward(2, '橘子汽水').inner_text()]
+        page.wait_for_timeout(2200)
+        for who in ('夜航', '橘子汽水'):
+            sent = page.evaluate("who => WW.ui.dm.threads().find(t => t.name === who).messages", who)
+            assert len(sent) == 1 and sent[0]['self'] and sent[0]['read'] is False
+        assert all('转发提问箱记录' in x and '未读' in x for x in cards) and len(calls) == count
+        # Whoever blocked him cannot be picked.
+        page.evaluate("WW.ui.dm.setStatus('芝士焗饭', 'blocked')")
         page.evaluate("WW.ui.qbox.open()")
+        page.locator('.qa-fwd').first.click()
+        assert page.locator('.qa-to [data-who="芝士焗饭"]').is_disabled()
+        page.wait_for_timeout(100)   # the popover starts listening on the next tick
+        page.keyboard.press('Escape')
+        assert not page.locator('.qa-to').count() and page.evaluate('WW.ui.qbox.isOpen()')
+        for who in ('夜航', '芝士焗饭'):
+            page.evaluate("who => WW.ui.dm.setStatus(who, 'online')", who)
         beats = json.loads((Path(__file__).resolve().parents[2] / 'Monet/scripts/momo/act-1.json').read_text())
         expected = next(x['text'] for x in beats['welcome']['examples']
                         if x['actor'] == '提问箱' and x['channel'] == 'qbox' and x.get('intent') == 'password')

@@ -358,7 +358,6 @@
     return true;
   };
 
-  const SHARE_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l6 5.5-6 5.5M20 10.5h-7.5C8 10.5 5 13 4.5 19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function copyText(text) {
     let ok = false;
     const h = (e) => { try { e.clipboardData.setData('text/plain', text); e.preventDefault(); ok = true; } catch (err) { /* ignore */ } e.stopImmediatePropagation(); };
@@ -380,7 +379,7 @@
   function shareBtn() {
     const row = doc.querySelector('#info-bar .ib-actions');
     if (!row || row.querySelector('.act-share')) return;
-    const b = el('button', { class: 'act act-share', type: 'button', title: '分享直播间', 'aria-label': '分享直播间', html: SHARE_SVG + '<span>分享</span>' });
+    const b = el('button', { class: 'act act-share', type: 'button', title: '分享直播间', 'aria-label': '分享直播间', html: icon('share') + '<span>分享</span>' });
     b.addEventListener('click', () => share.copyLink());
     const pts = row.querySelector('.act-points');
     const after = pts && pts.parentElement && pts.parentElement.parentElement === row ? pts.parentElement : null;

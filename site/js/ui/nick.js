@@ -1,4 +1,4 @@
-// 取名框「给自己取个名字吧」+ 被拒三级反应。第三级是流血的眼睛（docs/nickname.md §二）：
+// 取名框「给自己取个名字吧」：框里的灰字是她伸过来的那支笔，替你起名、把别人的名字擦掉。被拒三级反应，前两级由灰字写出来。第三级是流血的眼睛（docs/nickname.md §二）：
 // 硬切；对话框上半部分整块变成眼睛；血滴用代码画，流过眼睛的下边框，滴到输入框上；1.5 秒眨眼；
 // 那句话每秒四个字打出来，打完清空输入框；取名成功硬切消失，以后弹幕里你的头像下沿多一块干掉的暗红印子。
 (function (root) {
@@ -25,14 +25,14 @@
 
   // ---------------------------------------------------------------- 打开
   let deferred = null;   // 游戏开着的时候叫的：等游戏完了再开（几次叫的都是同一个）
-  nick.open = function ({ placeholder, presets } = {}) {
+  nick.open = function ({ presets } = {}) {
     if (N) return N.promise;
-    if (_.gameBusy && _.gameBusy()) return (deferred = deferred || _.afterGame().then(() => { deferred = null; return nick.open({ placeholder, presets }); }));
+    if (_.gameBusy && _.gameBusy()) return (deferred = deferred || _.afterGame().then(() => { deferred = null; return nick.open({ presets }); }));
     let resolve;
     const promise = new Promise((r) => { resolve = r; });
-    const st = (N = { promise, resolve, checking: false, value: '', avatar: 'default', level: 0, eye: null, rot: 0, rotIdx: 0 });
+    const st = (N = { promise, resolve, checking: false, value: '', avatar: 'default', level: 0, eye: null, pen: 0, offer: '', draft: '' });
 
-    const dlg = el('div', { class: 'dlg-nick', 'aria-labelledby': 'nk-h', 'aria-describedby': 'nk-msg' });
+    const dlg = el('div', { class: 'dlg-nick', 'aria-labelledby': 'nk-h' });
     const xBtn = el('button', { class: 'icon-btn nk-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
     xBtn.addEventListener('click', () => nick.close());
     const eyeBox = el('div', { class: 'nk-eye', 'aria-hidden': 'true' });
@@ -63,56 +63,107 @@
     const avs = el('div', { class: 'nk-avs' }, el('div', { class: 'lbl', text: t('nickAvatar') }), row);
     const eyeLine = el('div', { class: 'nk-eyeline', 'aria-live': 'assertive' });
     // 表单
-    const input = el('input', { type: 'text', name: 'nickname', autocomplete: 'nickname', id: 'nk-input', spellcheck: 'false', 'aria-labelledby': 'nk-h', 'aria-describedby': 'nk-msg' });
-    const cc = el('span', { class: 'cc', text: '0/' + MAX });
-    const field = el('div', { class: 'nk-field' }, el('span', { class: 'nk-pre', html: icon('user') }), input, cc);
-    const msg = el('div', { class: 'nk-msg', id: 'nk-msg', role: 'status' });
+    const input = el('input', { type: 'text', name: 'nickname', autocomplete: 'nickname', id: 'nk-input', spellcheck: 'false', 'aria-labelledby': 'nk-h' });
+    const ghostText = el('span', { class: 'cg-rest' });
+    const take = el('button', { class: 'cg-take', type: 'button', tabindex: '-1', text: '收下', hidden: true });
+    take.addEventListener('click', accept);
+    const field = el('div', { class: 'nk-field' }, el('span', { class: 'nk-pre', html: icon('user') }), el('div', { class: 'nk-in' }, input, el('div', { class: 'ci-ghost-mirror', role: 'status' }, ghostText, take)));
     const later = el('button', { class: 'btn btn-ghost', type: 'button', text: t('nickLater') });
     later.addEventListener('click', () => nick.close());
     const ok = el('button', { class: 'btn btn-primary', type: 'submit', text: t('nickOk'), disabled: true });
-    const form = el('form', { class: 'nk-form', autocomplete: 'on', novalidate: true }, el('label', { class: 'nk-lbl', for: 'nk-input', text: t('nickLabel') }), field, msg, el('div', { class: 'nk-actions' }, later, ok));
+    const form = el('form', { class: 'nk-form', autocomplete: 'on', novalidate: true }, el('label', { class: 'nk-lbl', for: 'nk-input', text: t('nickLabel') }), field, el('div', { class: 'nk-actions' }, later, ok));
     const drip = el('canvas', { class: 'nk-drip', 'aria-hidden': 'true' });
     dlg.append(xBtn, eyeBox, top, avs, eyeLine, form, drip);
-    Object.assign(st, { dlg, eyeBox, eyeLine, input, cc, field, msg, ok, form, drip });
-
-    // 占位字：轮换「比如：小林」「比如：阿柚」「比如：橘子汽水」
-    const phs = Array.isArray(placeholder) ? placeholder : placeholder ? [placeholder] : [t('nickYourName')];
-    st.phs = phs;
-    input.placeholder = phs[0] || '';
-    if (phs.length > 1) st.rot = setInterval(() => {
-      if (st.level >= 2 || input.value) return;
-      st.rotIdx = (st.rotIdx + 1) % phs.length;
-      input.placeholder = phs[st.rotIdx];
-    }, 2600);
+    Object.assign(st, { dlg, eyeBox, eyeLine, input, field, ghostText, take, ok, form, drip });
 
     let composing = false;
     const sync = () => {
       if (!composing && len(input.value) > MAX) input.value = [...input.value].slice(0, MAX).join('');
       st.value = input.value;
-      cc.textContent = len(input.value) + '/' + MAX;
       ok.disabled = st.checking || !input.value.trim();
     };
     input.addEventListener('compositionstart', () => { composing = true; });
-    input.addEventListener('compositionend', () => { composing = false; sync(); emit('nick:input', { value: input.value }); });
+    input.addEventListener('compositionend', () => { composing = false; sync(); typed(); emit('nick:input', { value: input.value }); });
     input.addEventListener('input', () => {
       sync();
-      if (!st.eye) { field.classList.remove('is-err'); if (st.level < 2) setMsg('', ''); }
-      if (!composing) emit('nick:input', { value: input.value });
+      if (composing) { hush(); return; }
+      typed(); emit('nick:input', { value: input.value });
     });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && st.offer && !input.value) { e.preventDefault(); accept(); } });
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 
     st.modal = _.modal.open('nick', dlg, { focus: input, onClose: (why) => finish(null, why) });
     preloadEyes(); prepFxEye();
+    offer(900);
     return promise;
   };
 
-  function setMsg(text, kind) {
-    const st = N; if (!st) return;
-    st.msg.className = 'nk-msg' + (kind ? ' is-' + kind : '');
-    st.msg.innerHTML = '';
-    if (!text) return;
-    if (kind === 'her') st.msg.append(el('img', { src: _.avatarUrl('her'), alt: '' }));
-    st.msg.append(el('span', { text }));
+  // ---------------------------------------------------------------- 灰字：她的笔
+  // 每次动笔换一个号，旧的那一笔到点发现号变了就停下
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const rules = () => WW.director.nameRules;
+  function show(text, offered) {
+    const st = N; st.ghostText.textContent = text; st.offer = offered || ''; st.take.hidden = !offered;
+  }
+  function hush() { N.pen++; show(''); }
+  async function write(text, { offered, pace = 130 } = {}) {
+    const st = N, id = ++st.pen;
+    for (let i = 1; i <= len(text); i++) {
+      if (N !== st || st.pen !== id) return false;
+      show([...text].slice(0, i).join(''), i === len(text) ? offered : '');
+      await wait(pace * (0.6 + Math.random() * 0.9));
+    }
+    return N === st && st.pen === id;
+  }
+  async function erase() {
+    const st = N, id = st.pen;
+    for (const c = [...st.ghostText.textContent]; c.length;) { c.pop(); show(c.join('')); await wait(45); if (N !== st || st.pen !== id) return false; }
+    return true;
+  }
+  // 停一会儿，这中间没人动笔才算数
+  async function rest(ms) { const st = N, id = st.pen; await wait(ms); return N === st && st.pen === id; }
+  // 她替你起名：写一个，你不要就擦掉换一个
+  async function offer(delay) {
+    if (!await rest(delay)) return;
+    const st = N;
+    if (!st.names || !st.names.length) st.names = [...t('nickOffers')].sort(() => Math.random() - 0.5);
+    const name = st.names.pop();
+    if (await write(name, { offered: name }) && await rest(5200) && await erase()) offer(700);
+  }
+  function accept() {
+    const st = N, name = st.offer; if (!name) return;
+    st.input.value = name; st.input.dispatchEvent(new Event('input')); st.input.focus();
+  }
+  // 你自己在打字，她就收笔。停下来时打的是别人的名字，不等提交她就擦掉；你自己删光的名字，她替你写回来
+  async function typed() {
+    const st = N, v = st.input.value.trim();
+    if (st.eye) return;
+    hush();
+    if (v) {
+      if (len(v) >= len(st.draft)) st.draft = v;
+      if (!await rest(850) || st.checking) return;
+      const res = WW.nickname.check(rules(), v);
+      if (!res.ok && res.group === 'taken') refuse(v, res);
+      return;
+    }
+    const gone = st.draft; st.draft = '';
+    if (len(gone) < 2 || sentenceLike(gone) || !WW.nickname.check(rules(), gone).ok) { offer(2600); return; }
+    if (await rest(1500)) write(gone, { offered: gone, pace: 260 });
+  }
+  function refuse(value, res) {
+    const out = WW.nickname.respond(rules(), res, WW.nickname.strikes(localStorage));
+    WW.nickname.remember(localStorage, value, res);
+    nick.result({ ok: false, text: out.text, level: out.level, category: res.category });
+  }
+  // 一个字一个字替你删掉，写一句话，再接着替你起名
+  async function wipe(text) {
+    const st = N; st.draft = ''; hush();
+    st.input.readOnly = true; st.ok.disabled = true;
+    await wait(260);
+    for (const c = [...st.input.value]; c.length && N === st;) { c.pop(); st.input.value = st.value = c.join(''); await wait(120); }
+    if (N !== st) return;
+    st.input.readOnly = false; st.input.focus();
+    if (await rest(350) && await write(text, { pace: 95 }) && await rest(2600) && await erase()) offer(900);
   }
   function setChecking(on) {
     const st = N; if (!st) return;
@@ -146,17 +197,13 @@
     const value = st.input.value.trim();
     if (!value) return;
     if (sentenceLike(value)) {
-      const C = WW.director && WW.director.nameRules;
-      const res = { ok: false, category: 'junk', group: 'fake', why: 'sentence' };
-      let out = null;
-      try { if (C && WW.nickname) { out = WW.nickname.respond(C, res, WW.nickname.strikes(localStorage)); WW.nickname.remember(localStorage, value, res); } } catch (e) { out = null; }
       st.sentence = value;
       st.submitted = value;
       emit('nick:sentence', { value });
-      nick.result({ ok: false, text: out ? out.text : t('nickSentence'), level: out ? out.level : 1, category: 'junk' });
+      refuse(value, { ok: false, category: 'junk', group: 'fake', why: 'sentence' });
       return;
     }
-    st.submitted = value;
+    st.submitted = value; hush();
     setChecking(true);
     emit('nick:submit', { value, avatar: st.avatar });
   }
@@ -185,22 +232,13 @@
     st.level = Math.max(st.level, level);
     if (level >= 3) { eye(r.text || '', r.category); return; }
     if (st.eye) { typeLine(r.text || ''); return; }
-    st.field.classList.remove('shake'); void st.field.offsetWidth;
-    if (level === 0) { setMsg(r.text, 'err'); st.field.classList.add('is-err'); }
-    else if (level === 1) { setMsg(r.text, 'err'); st.field.classList.add('is-err', 'shake'); }
-    else if (level === 2) {
-      setMsg(r.text, 'her');
-      st.field.classList.remove('is-err');
-      st.input.placeholder = t('nickYourName');
-    }
-    st.input.focus();
+    wipe(r.text);
   };
-  nick.setPlaceholder = (s) => { if (N) N.input.placeholder = s; };
   nick.isOpen = () => !!N;
   nick.close = function () { if (N) _.modal.close(N.modal, 'cancel'); };
   function finish(_v, why) {
     const st = N; if (!st) return;
-    clearInterval(st.rot); clearTimeout(st.safety);
+    clearTimeout(st.safety);
     stopEye();
     N = null;
     st.resolve(st.result || null);
@@ -242,7 +280,7 @@
       const src = eyeSrc();
       WW.fx.eye({ src, drop: nick.eyeDrop,
         onLand: () => { if (N === st) eye(text, category); },
-        onBack: () => { if (N !== st) return; st.input.value = ''; st.value = ''; st.cc.textContent = '0/' + MAX; st.ok.disabled = true; emit('nick:input', { value: '' }); st.input.focus(); } });
+        onBack: () => { if (N !== st) return; st.input.value = ''; st.value = ''; st.ok.disabled = true; emit('nick:input', { value: '' }); st.input.focus(); } });
       return;
     }
     _.set('eyeSeen', true);
@@ -250,8 +288,7 @@
       // 硬切，不淡入
       const E = (st.eye = { frame: 'open', timers: [], drips: [], raf: 0, typing: 0 });
       st.dlg.classList.add('is-eye');
-      setMsg('', '');
-      st.field.classList.remove('is-err', 'shake');
+      hush();
       st.eyeBox.innerHTML = '';
       const art = eyeArt === true || (eyeArt === null && eyeImgs.open && eyeImgs.open.complete && eyeImgs.open.naturalWidth > 0);
       if (art) { E.img = el('img', { alt: '', draggable: 'false' }); st.eyeBox.append(E.img); }
@@ -325,7 +362,7 @@
       // 整屏那一下回来时已经清过了；玩家已经在打新名字就别再清
       if (st.input.value && st.submitted && st.input.value.trim() !== st.submitted) { st.input.focus(); return; }
       st.input.value = ''; st.value = '';
-      st.cc.textContent = '0/' + MAX; st.ok.disabled = true;
+      st.ok.disabled = true;
       emit('nick:input', { value: '' });
       st.input.focus();
     }, 250);

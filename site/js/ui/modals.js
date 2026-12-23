@@ -594,6 +594,7 @@
       backdropClose: true,
       focus: area,
       onClose: () => {
+        Q.picker?.close();
         Q.modal = null;
         Q.dlg = null;
         syncQboxVisualState();
@@ -612,7 +613,8 @@
   qb.draft = () => Q.draft;
   qb.restoreDraft = (text) => { if (!Q.draft) qb.setDraft(text); };
   qb.setDraft = (s) => { Q.draft = String(s || ''); if (Q.area) { Q.area.value = Q.draft; Q.area.dispatchEvent(new Event('input')); } };
-  qb.setHistory = (list) => { Q.history = (list || []).map((it) => it); renderHistory(); };
+  // posted：这条不是玩家今晚问的，是早就贴在箱子里的，或者别人投的
+  qb.setHistory = (list) => { Q.history = (list || []).map((it) => ({ ...it, posted: true })); renderHistory(); };
   qb.setUnread = function (on) {
     Q.unread = !!on;
     ensureOrb();
@@ -664,7 +666,7 @@
     const h = Q.histBox; if (!h) return;
     const list = WW.qbox.history().slice().reverse().concat(Q.history || []);
     const answer = WW.traces.data().answer;
-    if (answer) list.unshift(answer);
+    if (answer) list.unshift({ ...answer, posted: true });
     h.innerHTML = '';
     h.append(el('h3', { html: `${esc(t('qboxHistory'))}<small class="tnum">${list.length || ''}</small>` }));
     if (!list.length) { h.append(el('p', { class: 'empty', text: t('qboxHistoryEmpty') })); return; }
@@ -674,26 +676,42 @@
       const row = el('div', { class: 'qa' },
         el('div', { class: 'q' }, el('i', { text: t('qboxAnon') }), el('span', { text: q })),
         el('div', { class: 'a' }, el('i', { text: t('qboxA') }), el('span', { text: a })));
-      if (d) row.append(el('time', { text: _.dateLabel(d) }));
-      if (it.at) {
-        const targets = el('select', { class: 'qa-forward', 'aria-label': '转发这条问答到私聊' },
-          el('option', { value: '', text: '转发到私聊' }));
-        for (const thread of ui.dm.threads()) {
-          if (thread.status === 'online' && WW.chat.regulars.includes(thread.name)) {
-            targets.append(el('option', { value: thread.name, text: thread.name }));
-          }
-        }
-        targets.addEventListener('change', () => {
-          const who = targets.value;
-          if (!who) return;
-          ui.dm.forwardQbox(who, it);
-          qb.close();
-          ui.dm.openThread(who);
-        });
-        row.append(targets);
-      }
+      const fwd = el('button', { class: 'icon-btn qa-fwd', type: 'button', 'aria-label': t('qboxForward'), title: t('qboxForward'), 'aria-haspopup': 'menu', html: icon('share') });
+      fwd.addEventListener('click', () => pickForward(fwd, { q, a, posted: it.posted }));
+      row.append(el('div', { class: 'qa-foot' }, d && el('time', { text: _.dateLabel(d) }), fwd));
       h.append(row);
     }
+  }
+
+  // 转发给谁：能私聊的人都在，聊过的排前面。贴着图标弹出，列表一滚就收
+  function pickForward(btn, item) {
+    const same = Q.picker?.btn === btn;
+    Q.picker?.close();
+    if (same) return;
+    const menu = el('div', { class: 'menu qa-to', role: 'menu', 'aria-label': t('qboxForward') });
+    for (const c of ui.dm.contacts()) {
+      const b = el('button', { class: 'menu-item is-' + c.status, type: 'button', role: 'menuitem', 'data-who': c.name, disabled: !c.open },
+        el('img', { src: _.avatarUrl(null, c.name), alt: '' }), el('span', { text: c.name }), c.label && el('small', { text: c.label }));
+      b.addEventListener('click', () => {
+        close();
+        if (!ui.dm.forwardQbox(c.name, item)) return;
+        qb.close();
+        ui.go('/');
+        ui.dm.openThread(c.name);
+        ui.mobileTabs.set('dm');
+      });
+      menu.append(b);
+    }
+    Q.dlg.append(menu);
+    const box = Q.dlg.getBoundingClientRect(), r = btn.getBoundingClientRect(), h = menu.offsetHeight;
+    const top = r.bottom + h + 10 < box.bottom ? r.bottom + 4 : Math.max(box.top + 8, Math.min(r.top - h - 4, box.bottom - h - 8));
+    Object.assign(menu.style, { top: top - box.top + 'px', right: box.right - r.right + 'px' });
+    const scrolled = () => Q.histBox.scrollTop + Q.histBox.parentElement.scrollTop, from = scrolled();
+    const moved = () => { if (Math.abs(scrolled() - from) > 24) close(); };
+    Q.dlg.addEventListener('scroll', moved, true);
+    const close = _.popover(menu, btn, () => { Q.dlg.removeEventListener('scroll', moved, true); menu.remove(); Q.picker = null; });
+    Q.picker = { btn, close };
+    menu.querySelector('.menu-item:not([disabled])').focus({ preventScroll: true });
   }
 
   // 键盘 E 快捷键开关提问箱（在输入框、标题启动页、结局屏或小游戏锁定中不误触）

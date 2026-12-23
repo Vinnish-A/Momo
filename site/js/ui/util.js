@@ -42,7 +42,7 @@
   };
 
   // 内联扩展细线 SVG 图标（stroke-width="1.7"，与 icons.svg 完全一致；若当前页面如 dev/ 尚未挂载则自动注入）
-  const EXTRA_ICONS = new Set(['save', 'trash', 'lock', 'unlock', 'search', 'dm', 'rank', 'shield', 'home', 'refresh', 'camera-off', 'key', 'download']);
+  const EXTRA_ICONS = new Set(['save', 'trash', 'lock', 'unlock', 'search', 'dm', 'rank', 'shield', 'home', 'refresh', 'camera-off', 'key', 'download', 'share']);
   const EXTRA_SVG_MARKUP = [
     '<svg id="ui-extra-icons" xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">',
     '<symbol id="i-save" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" x="5" y="3.5" width="14.5" height="17" rx="2.4"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8.6 3.5v17M3.4 8h3M3.4 12h3M3.4 16h3"/><path fill="currentColor" d="M12.3 3.5h4.2v7.2l-2.1-1.7-2.1 1.7z"/></symbol>',
@@ -58,6 +58,7 @@
     '<symbol id="i-camera-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v8.5A1.5 1.5 0 0 1 20 19H6.5M4 7.5A1.5 1.5 0 0 0 2.5 9v8.5A1.5 1.5 0 0 0 4 19h1.5"/><circle fill="none" stroke="currentColor" stroke-width="1.7" cx="12" cy="13" r="3.2"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 4l16 16"/></symbol>',
     '<symbol id="i-key" viewBox="0 0 24 24"><circle fill="none" stroke="currentColor" stroke-width="1.7" cx="8.5" cy="12" r="4"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12.5 12H20.5M17.5 12v3M20 12v2.5"/></symbol>',
     '<symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v11M7.5 11.5L12 16l4.5-4.5M5 19.5h14"/></symbol>',
+    '<symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M14 5l6 5.5-6 5.5M20 10.5h-7.5C8 10.5 5 13 4.5 19"/></symbol>',
     '</svg>',
   ].join('');
   function ensureExtraIcons() {
