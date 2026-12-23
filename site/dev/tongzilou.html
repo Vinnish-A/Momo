@@ -3247,6 +3247,7 @@
       listenProgress: 0.0,
       listenRevealedFor: null,
       scareFlash: 0.0,
+      torchNear: 1,
       screamVoltageFlickerTimer: 0.0,
       screamRuntime: {
         queue: [],
@@ -5597,7 +5598,17 @@
       // Dim flashlight gently inside 0314 luxury stage show & during Ending C desk ceremony
       const safe314Dim = (state.zone === 'easter_0314') ? 0.16 : 1.0;
       const ceremonyDim = (1.0 - backstageSystem.rt.ceremonyBlend * 0.86) * safe314Dim;
-      flashlightSpot.intensity = 17.5 * torchFlicker * ceremonyDim;
+      // 凑近墙、门和贴纸时把光收小，不然一米以内全是一片白，字也看不见
+      let reach = 9;
+      if (state.zone === 'corridor' || state.zone === 'washroom') {
+        const c = Math.cos(state.flashPitch), dx = -Math.sin(state.flashYaw) * c, dz = -Math.cos(state.flashYaw) * c;
+        const wash = state.zone === 'washroom';
+        reach = Math.min(reach, ((dz > 0 ? (wash ? -1.62 : 1.5) : (wash ? -5.2 : -1.5)) - state.pz) / (dz || 1e-6));
+        if (wash) reach = Math.min(reach, ((dx > 0 ? 2.2 : -2.2) - state.px) / (dx || 1e-6));
+      }
+      const near = Math.pow(THREE.MathUtils.clamp(reach / 2.6, 0.24, 1), 1.6);
+      state.torchNear += (near - state.torchNear) * Math.min(1, dt * 9);
+      flashlightSpot.intensity = 17.5 * torchFlicker * ceremonyDim * state.torchNear;
       flashlightNearFill.intensity = 0.52 * ceremonyDim;
 
       document.getElementById('stamina-pulse-layer').style.opacity =
