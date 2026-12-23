@@ -35,9 +35,10 @@ export function towerHunt(THREE, deps) {
 
   // ---------------------------------------------------------------- 每层的脾气
   function dressFloors() {
+    const broken6 = state.seed & 1 ? [-13.5, 5.5] : [-5.5, 13.5];   // 六层四盏坏两盏，好坏隔着来
     for (const l of voiceLights) {
       const corridor = l.zoneKind === 'corridor';
-      l.dead = corridor && !l.brokenFlicker && (l.floor === 6 || (l.floor === 4 && Math.abs(l.x) < 6));
+      l.dead = corridor && !l.brokenFlicker && ((l.floor === 6 && broken6.includes(l.x)) || (l.floor === 4 && Math.abs(l.x) < 6));
       l.brief = corridor && !l.brokenFlicker && l.floor === 4 && !l.dead;
     }
     hair.floor = 2 + (state.seed >>> 3) % 4; hair.side = (state.seed >>> 6) & 1 ? 1 : -1;
@@ -68,12 +69,9 @@ export function towerHunt(THREE, deps) {
     if (ps || ms) return d < 12;
     return d < (state.floor === 2 ? 16 : 26);   // 二楼的衬衫挡掉一些视线
   }
-  const lit = () => voiceLights.some(l => l.intensity > 1 && Math.abs(l.y - state.py - 2.2) < 1.9 && Math.hypot(l.x - state.px, l.z - state.pz) < 7);
   function spots() {
     if (!sees()) return false;
     const d = flat();
-    // 他站着不动、灯又灭着：不走到跟前就看不见
-    if (state.measuredSpeed < .3 && !lit()) return d < 2.6;
     if (d < 4.5) return true;
     const facing = (Math.sin(m.yaw) * (state.px - m.x) + Math.cos(m.yaw) * (state.pz - m.z)) / d;
     return d < 17.5 && facing > -.1;
