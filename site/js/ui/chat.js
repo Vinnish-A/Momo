@@ -339,8 +339,8 @@
   // ================================================================ 五幕幽灵灰字补全（Tab Ghost-Text Mirror）
   const GHOST_POOLS = {
     act1: ['晚上好', '寞寞喝口水吧', '我也开始写了'],
-    act2_dm: ['是你那边卡了吧', '她一直在写字啊'],
-    act4_echo: ['椅子怎么空了，笔还在桌上', '她刚才一直在听吗'],
+    act2: ['是你那边卡了吧', '她一直在写字啊'],
+    act4: [], // 第四幕的灰字跟着玩家打的字走，见 currentGhostCandidate
     act5_mate: [],
   };
   const ghost = {
@@ -507,7 +507,7 @@
   });
   _.on('story:stage', (e) => {
     const stg = (e && +e.stage) || (+doc.documentElement.dataset.stage) || 1;
-    const nextMode = stg >= 5 ? 'act5_mate' : stg === 4 ? 'act4_echo' : stg >= 2 ? 'act2_dm' : 'act1';
+    const nextMode = stg >= 5 ? 'act5_mate' : stg === 4 ? 'act4' : stg >= 2 ? 'act2' : 'act1';
     chat.setGhost(GHOST_POOLS[nextMode], nextMode);
   });
 
