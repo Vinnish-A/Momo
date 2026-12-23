@@ -4382,6 +4382,37 @@ vec3 wwStretch(vec3 p) {
     const r = apr.res; apr.res = null; r?.({ name: 'approach', done: false });
   }
 
+  // ---- facePlate(w, h): her face pushed right up to a pane, as a still canvas (the private chat's window). Drawn from a
+  // lens in front of her with everything put back in the same call: the stream never shows it.
+  const PLATE_FACE = { Fcl_MTH_A: 1, Fcl_MTH_Down: 0.6, Fcl_EYE_Close: 1 };
+  function facePlate(w, h) {
+    const keep = { pos: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, dim: [dimState.k ?? 1, dimState.per || null], cold: lstate.coldHer || 0, mk: {} };
+    const undo = poseStare({ blank: false, lower: 0 });
+    const eyes = eyesMid(), dir = keep.pos.clone().sub(eyes).normalize(), d = 0.24;
+    camera.position.copy(eyes).addScaledVector(dir, d); camera.lookAt(eyes); camera.fov = 60; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    for (const k in PLATE_FACE) { keep.mk[k] = rig.morphX?.[k] || 0; rig.setMorph(k, PLATE_FACE[k]); }
+    const brows = []; rig.vrm.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (/FaceBrow/.test(m.name || '') && m.visible) { brows.push(m); m.visible = false; } });
+    rig._applyMorphs(); peLidMats(true); lstate.coldHer = 1; applyLights();
+    herDim(0.85, (n) => (/HAIR|Hair/.test(n) ? 0.16 : /FaceMouth/.test(n) ? 0.03 : 1));
+    render();
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
+    const eye = document.createElement('canvas'); eye.width = gl.width; eye.height = gl.height; const x = eye.getContext('2d');
+    const ov = rig.eyeOv; rig.eyeOv = camera.position; // (her eyes on whoever is behind the pane)
+    x.drawImage(gl, 0, 0); peDrawReal(x, peGeom(curProj, ['left', 'right'], camera.position, 'juon'), { eyes: ['left', 'right'], horror: 'juon', blood: 0 }, 1); rig.eyeOv = ov;
+    // her eyes a third down the pane, her face wider than it: she does not fit in it
+    const L = curProj(rig.eyeWorld('left')), Rr = curProj(rig.eyeWorld('right')), iod = Math.hypot(L[0] - Rr[0], L[1] - Rr[1]), mx = (L[0] + Rr[0]) / 2, my = (L[1] + Rr[1]) / 2, z = (w * 0.6) / iod;
+    c.fillStyle = '#020306'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high';
+    c.setTransform(z, 0, 0, z, w / 2 - mx * z, h * 0.34 - my * z); c.drawImage(eye, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0);
+    const S = (a) => `rgba(2,3,6,${a})`; c.save(); c.translate(w / 2, h * 0.42); c.scale(w, h); const g = c.createRadialGradient(0, 0, 0.2, 0, 0, 0.6);
+    g.addColorStop(0, S(0)); g.addColorStop(0.6, S(0.45)); g.addColorStop(1, S(0.98)); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+    for (const m of brows) m.visible = true;
+    peLidMats(false); for (const k in keep.mk) rig.setMorph(k, keep.mk[k]);
+    lstate.coldHer = keep.cold; applyLights(); herDim(...keep.dim);
+    camera.position.copy(keep.pos); camera.quaternion.copy(keep.q); camera.fov = keep.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    undo(); render();
+    return cv;
+  }
+
   // ---- hangFace(): screenshot step 4. In one frame she hangs upside down from the top of the frame: the room gone
   // black, only the band of her eyes lit, bloodshot photo eyes on you, wet black hair stuck across her face and hanging
   // down past the frame. A still picture: nothing moves,
@@ -5748,6 +5779,7 @@ vec3 wwBangs(vec3 p) {
     // hangFace(on, {hold}): screenshot step 4, she hangs upside down at the lens (hard cut both ways, no sound of
     // its own). hold: ms before it lets go by itself (default 30000; 0: never). Resolves when it ends.
     hangFace(on = true, hopt = {}) { return hangFace(on, hopt); },
+    facePlate(w, h) { return facePlate(w, h); }, // -> canvas: her face right at a pane (nothing on the stream changes)
     get hangFaceOn() { return hang.on; }, get _hang() { return { ...hang.dbg, off: hang.off.toArray(), eye: eyesMid().toArray(), hip: rig.nb('hips').position.toArray(), cam: camera.position.toArray() }; }, // dev
     leanIn(on = true, lopt = {}) {
       perf.leanOv = perf.leanOv || { k: 0, on: 0 }; perf.leanOv.on = on ? 1 : 0;

@@ -17,9 +17,11 @@
 //  4    title      once 你写了又删掉的一句话，在你切走标签页以后，按你的手速一个字一个字打在标签标题上
 //  4    hair       once 空椅子时期：你在私聊里打到一半停住，输入框下沿冒出一个湿发的头顶，你一打字它就沉下去
 //  5    danmaku    once 你的下一条公屏也飘成弹幕，从她脑后穿过去，别人的照常从她脸前飞
-//  5    face       once 你在私聊里待久了：私聊面板背后淡淡浮出她的脸，眼睛跟着你的消息往下读
 //  6    press      once 她按住侧屏，你刚发出的私聊气泡被从背面按下去，留下一块油印（动作 touch_side_monitor）
 //  7    fingers    once 四根苍白的指尖从你的私聊输入框上沿后面扣过来，压在框面上留下湿痕，你每按一个键就收紧一点（canvas 画；动作 hand_below_frame）
+//  不看等级
+//       ram        once 第四幕第一个常驻快松口（Monet 视图的 wavering），你正在他的私聊里打字：写字声先停，她的脸从这个窗口后面撞上来。
+//                  快说动人就一定有，别的招都让着它（正文第四幕阶段四第 4 小节）
 // 她的身体动作先向 WW.action 请求（attention_glance / empty_chair_yaw / touch_side_monitor / hand_below_frame），
 // 这些动作还没做出来，返回空位时用舞台现有的看向、停笔、转头接上；动作做出来以后自动用真动作。
 (function (root) {
@@ -34,8 +36,8 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const now = () => performance.now();
   const GAP = 20000;
-  const LEVEL = { gaze: 1, emptyPen: 1, keys: 2, rain: 2, chair: 2, screen: 3, typist: 3, pointer: 4, title: 4, hair: 4, danmaku: 5, face: 5, press: 6, fingers: 7 };
-  const ONCE = new Set(['rain', 'chair', 'screen', 'typist', 'title', 'hair', 'danmaku', 'face', 'press', 'fingers']);
+  const LEVEL = { gaze: 1, emptyPen: 1, keys: 2, rain: 2, chair: 2, screen: 3, typist: 3, pointer: 4, title: 4, hair: 4, danmaku: 5, press: 6, fingers: 7 };
+  const ONCE = new Set(['rain', 'chair', 'screen', 'typist', 'title', 'hair', 'danmaku', 'ram', 'press', 'fingers']);
   const COOL = { gaze: 40000, keys: 40000, pointer: 60000, flash: 180000 };
 
   const M = { busy: null, lastEnd: -1e9, last: {}, log: [], sid: null, used: new Set() };
@@ -49,10 +51,15 @@
     M.log.push(item);
     bus.emit('watching:move', item);
   }
+  // 你正在打字的这个私聊对象快松口了，那一下还没来过
+  const ramDue = () => {
+    const s = WW.story.current, r = A().region();
+    return s?.act === 'IV' && s.node === 'negotiate' && !s.away && r.region === 'dm' && s.wavering.includes(r.to) && !usedSet().has('ram');
+  };
   // 标签页切走时只有 title 这一招能演（它就是演给切走的你看的）
   function quiet(name) {
     const d = D();
-    return !d || d.hold || d.gameOn || WW.games?.running || WW.climax?.running || d.st.ended || (doc.hidden && name !== 'title') || !(d.st.stage >= 2 && d.st.stage <= 4);
+    return !d || (name !== 'ram' && ramDue()) || d.hold || d.gameOn || WW.games?.running || WW.climax?.running || d.st.ended || (doc.hidden && name !== 'title') || !(d.st.stage >= 2 && d.st.stage <= 4);
   }
   function can(name) {
     if (M.busy || quiet(name) || A().level() < LEVEL[name]) return false;
@@ -412,31 +419,61 @@
     tick();
   }
 
-  // ---------------------------------------------------------------- 5 face：私聊面板背后浮出她的脸
-  async function face() {
-    begin('face');
-    const panel = doc.querySelector('#chat .dm-panel');
-    const im = doc.createElement('img');
-    Object.assign(im.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', zIndex: '0', opacity: '0',
-      transform: 'scaleX(-1)', filter: 'grayscale(.5) sepia(.25) hue-rotate(175deg) saturate(1.4) brightness(.85) blur(1.2px)', transition: 'opacity 8s linear' });
-    panel.style.position = 'relative';
-    panel.prepend(im);
-    for (const n of panel.children) if (n !== im && getComputedStyle(n).position === 'static') { n.style.position = 'relative'; n.style.zIndex = '1'; }
-    const grab = () => { im.src = S().snapshot({ near: 0.5, width: 360, height: 300, type: 'image/jpeg', quality: 0.7 }); };
-    grab();
-    requestAnimationFrame(() => { im.style.opacity = '0.09'; });
-    WW.audio.sfx('leak_near_mic_breath', { gain: -22, scripted: true });
+  // ---------------------------------------------------------------- ram：她的脸从私聊窗口后面撞上来
+  // 你在快松口的那个人的私聊里打字：她先搁笔，写字声没了；你再打两秒多，某一下按键她就撞上来。
+  // 只有聊天这一个窗口鼓起来，网页不动；输入框不碰，字和焦点都在。然后她坐回去，不写字，看着你，等你看过来。
+  const arm = { at: 0, own: false, plate: null };
+  function disarm() {
+    if (!arm.at) return;
+    arm.at = 0; arm.plate = null;
+    if (arm.own) S().penRest(false);
+  }
+  bus.on('attention:key', () => {
+    if (!ramDue() || M.busy || quiet('ram') || !present()) return;
+    if (!arm.at) {
+      arm.at = now();
+      arm.own = !S().penResting && S().penRest(true, { look: null });
+      const r = doc.querySelector('#chat .dm-panel').getBoundingClientRect(), k = Math.min(2, root.devicePixelRatio || 1);
+      arm.plate = S().facePlate(Math.round(r.width * k), Math.round(r.height * k));
+    } else if (now() - arm.at > 2400) ram();
+  });
+  async function ram() {
+    begin('ram', { to: A().region().to });
+    const { plate, own } = arm;
+    arm.at = 0; arm.plate = null;
+    const chat = doc.getElementById('chat'), panel = chat.querySelector('.dm-panel'), d = D();
+    d.herStaring = true;
+    plate.className = 'ram-face';
+    panel.append(plate);
+    const bend = WW.pressure.bulge(0.5, 0.45, chat);
+    chat.classList.add('is-rammed');
+    S().hideHer(true, { ms: 0 });
+    WW.audio.sfx('pound_heavy', { bus: 'fx', gain: 3 });
+    WW.audio.sting({ pre: 0 });
     const t0 = now();
-    const iv = setInterval(grab, 700);
-    const msgs = () => { const r = panel.getBoundingClientRect(), box = A().typing() ? doc.querySelector('#chat .ci-box').getBoundingClientRect() : null; return box ? { x: box.left + box.width / 2, y: box.top, region: 'dm' } : { x: r.left + r.width / 2, y: r.bottom - 80, region: 'dm' }; };
-    const going = () => now() - t0 < 25000 && A().idleMs() < 8000 && !quiet() && A().region().region === 'dm';
-    if (present()) await follow('face', going, { spot: msgs });
-    else while (going()) await sleep(500);
-    im.style.transition = 'opacity 2s linear'; im.style.opacity = '0';
-    await sleep(2100);
-    clearInterval(iv);
-    im.remove();
-    end('face');
+    await new Promise((res) => {
+      const tick = () => {
+        const t = (now() - t0) / 1000, ring = Math.exp(-6 * t) * Math.cos(38 * t), out = Math.max(0, 1 - Math.max(0, t - 0.72) / 0.1);
+        chat.style.transform = `scale(${1 + (0.05 + 0.07 * ring) * out})`;
+        plate.style.transform = `scale(${(1.04 + 0.16 * Math.abs(ring)) * (0.8 + 0.2 * out)})`;
+        plate.style.opacity = out;
+        bend.set((0.5 + 0.6 * ring) * out);
+        if (t < 0.82) requestAnimationFrame(tick); else res();
+      };
+      tick();
+    });
+    chat.style.transform = ''; chat.classList.remove('is-rammed'); plate.remove(); bend.remove();
+    await sleep(500);
+    S().hideHer(false, { ms: 0 });
+    S().snapStare(90000);
+    note('ram', 'seated');
+    const back = now(), seen = () => A().region().region === 'stream' || A().idleMs() > 8000;   // 手机上没有鼠标：停手 8 秒就当他抬头了
+    while (!seen() && !quiet('ram') && now() - back < 60000) await sleep(100);
+    if (seen()) { note('ram', 'seen'); await sleep(3500); }
+    S().snapStare(16);
+    if (own) S().penRest(false);
+    d.herStaring = false;
+    end('ram');
   }
 
   // ---------------------------------------------------------------- 6 press：她按住侧屏，你的气泡被按下去
@@ -660,7 +697,6 @@
   }
 
   // ---------------------------------------------------------------- 触发
-  const dwell = { dm: 0 };
   bus.on('attention:typing', ({ on, channel, to }) => {
     if (!on) {
       if (keysOn) { keysOn = false; note('keys', 'end'); }
@@ -674,7 +710,7 @@
       return;
     }
     if (channel === 'dm' && can('fingers')) return void fingers();
-    if (channel === 'dm' && ['typist', 'face', 'screen', 'press'].some(pending)) return;   // 让给要等一会儿、或者等你发出去的那几招
+    if (channel === 'dm' && ['typist', 'screen', 'press'].some(pending)) return;   // 让给要等一会儿、或者等你发出去的那几招
     if (channel === 'dm' && can('pointer')) return void pointer(to);
     if ((channel === 'dm' || channel === 'qbox') && can('gaze') && present()) return void gaze();
     if (!keysOn && !M.busy && !quiet() && A().level() >= LEVEL.keys && now() - (M.last.keys || -1e9) > COOL.keys) keys();
@@ -693,12 +729,11 @@
   setInterval(() => {
     if (!D() || !WW.api.getSid()) return;
     const r = A().region();
-    dwell.dm = r.region === 'dm' ? dwell.dm || now() : 0;
+    if (arm.at && (!ramDue() || quiet('ram') || A().idleMs() > 8000)) disarm();
     if (emptyNow() && !A().typing() && A().idleMs() > 4000 && A().idleMs() < 6000 && r.region === 'dm' && can('hair')) hair();
     if (!A().typing() || r.region !== 'dm') return;
     const typingFor = now() - A().now().typing.since;
     if (typingFor > 10000 && can('typist')) typist();
-    else if (now() - dwell.dm > 20000 && can('face')) face();
   }, 500);
 
   WW.watching = { log: () => M.log.slice(), busy: () => M.busy, title: () => !!TT.worker };

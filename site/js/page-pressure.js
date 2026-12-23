@@ -105,7 +105,9 @@
     else if(WW.store.get('oilPalm'))prints(WW.store.get('oilPalm'));
   });
   // 整个网页从 (x,y) 处向外鼓，x、y 是视口比例。
-  function bulge(cx,cy){
+  // el：只鼓这一个窗口；不给就是整个网页
+  function bulge(cx,cy,el=root){
+    const W=el===root?innerWidth:el.offsetWidth, H=el===root?innerHeight:el.offsetHeight;
     const map=document.createElement('canvas');map.width=map.height=192;
     const g=map.getContext('2d'), im=g.createImageData(192,192);
     for(let n=0;n<192*192;n++){
@@ -116,13 +118,13 @@
     g.putImageData(im,0,0);
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.style.cssText='position:fixed;width:0;height:0';
-    svg.innerHTML='<filter id="face-pressure" filterUnits="userSpaceOnUse" x="0" y="0" width="'+innerWidth+'" height="'+innerHeight+'" color-interpolation-filters="sRGB"><feImage href="'+map.toDataURL()+'" preserveAspectRatio="none" result="curve"/><feDisplacementMap in="SourceGraphic" in2="curve" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    svg.innerHTML='<filter id="face-pressure" filterUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'" color-interpolation-filters="sRGB"><feImage href="'+map.toDataURL()+'" preserveAspectRatio="none" result="curve"/><feDisplacementMap in="SourceGraphic" in2="curve" xChannelSelector="R" yChannelSelector="G"/></filter>';
     document.body.append(svg);
-    const bend=svg.querySelector('feDisplacementMap'), saved=root.style.filter;
-    root.style.filter='url(#face-pressure)';
+    const bend=svg.querySelector('feDisplacementMap'), saved=el.style.filter;
+    el.style.filter='url(#face-pressure)';
     return {
-      set(k){bend.setAttribute('scale',Math.min(155,innerWidth*.2)*k);},
-      remove(){root.style.filter=saved;svg.remove();}
+      set(k){bend.setAttribute('scale',Math.min(155,W*.2)*k);},
+      remove(){el.style.filter=saved;svg.remove();}
     };
   }
   // 位移量从脸中央向外衰减，同一个滤镜跨过画框和右栏。
@@ -304,6 +306,6 @@
       });
     }finally{dust?.stop();WW.fx.unhush(token);}
   }
-  WW.pressure={hair,press,paper,empty,rise,age,merge,lost};
+  WW.pressure={bulge,hair,press,paper,empty,rise,age,merge,lost};
 
 })(window);
