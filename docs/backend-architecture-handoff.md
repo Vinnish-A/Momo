@@ -113,19 +113,25 @@
 |---|---|
 | 目录和服务 | 已经改用根目录下的 `site/`、`server/` 和 `MOMO_*` 环境变量。Momo 挂载 Mogents 的路由，自己保留状态存储、榜单、管理后台和语音服务。 |
 | 舞台合并（P2） | 唯一的笔筒由 Motions 的 `PenHolderProp` 管理。35 个剧情片段、别名和 Ib 定格钩子由 `site/motions/live-room-suite.js` 接入，Momo 只负责调度。 |
-| 剧情和提示词 | Monet 按说话人和幕次生成人物卡。工具提示词归 Mogents。已经确认的剧情照旧沿用，其余需要判断的地方和对照例句见[审阅清单](dialogue-decisions-review.md)。 |
+| 剧情和提示词 | Monet 按说话人和幕次生成人物卡。工具提示词归 Mogents。 |
 | 公屏 | 每次只由阶段引擎生成角色的回复。普通聊天、定型的梗和 @ 常驻都走同一个入口。另有一个独立的语境判断，只负责判断玩家的用意；阶段引擎拿到它的结论，再生成回应。昵称、背景弹幕、礼物和回调各有自己的结构化任务，不再争抢同一条公屏回复。 |
 | 昵称 | 表单和榜单都用 `review_nickname` 和 `NicknameGatekeeper`。榜单直接沿用表单已经审核过的结果；榜单自己的复查不累计玩家的违规次数。加载历史榜单时，只执行同一套本地规则。 |
 | 词表 | 唯一的来源是 `Mogents/mogents/data/profanity.json`。浏览器仍然从 `/data/profanity.json` 取词表，Momo 只提供这一个文件。装好 Monet 包以后，Mogents 可以离开 Momo 目录单独测试。 |
-| 剧情图存档 | 快照和恢复的规则由 Monet 定义，写入由 Momo 的 `server/story_store.py` 负责，按会话分开存放，并用原子替换的方式写入。 |
+| 剧情图存档 | 快照和恢复的规则由 Monet 定义，写入由 Monet 的 `Store`（`monet/session.py`）负责，按会话分开存放在 `MOMO_STATE/story/` 下。 |
+
+### 用 HTTPS 启动
+
+`server/run.sh` 默认在 `127.0.0.1:8970` 上提供 HTTP。前面的转发要求本机提供 HTTPS 时，用 `MOMO_CERT` 和 `MOMO_CERT_KEY` 指定证书和私钥，服务会直接用 HTTPS 启动，不用另外架反向代理。测试站的网址和转发方式不写进仓库。
+
+`GET /api/health` 返回固定的 `{"ok":true,"model":true}`，只能说明服务连得上，不能说明模型可用。
 
 ### 当前接口
 
 `server/app.py` 在进程内挂载 `mogents.router.create_router`，并传入会话记录、梗存储和昵称判定这几个回调。静态站公开 `site/`、指定的 Motions 资源和共享词表。模型配置由 `mogents.config` 读取，Momo 没有自己的模型客户端。
 
-Monet 已经重建（Monet `bd2df76`，见 Monet 的 `docs/engine.md`）。旧的 `catalog/momo/` 和注册表合约已经删除，真实剧情还要按分幕正文重新迁进去。Mogents 的 `mogents.monet_contract.load_monet_bundle()` 仍然引用旧接口，所以在接入新引擎之前，Mogents 无法导入 Monet。工具提示词放在 `Mogents/mogents/data/`。
+五幕剧情登记在 `Monet/scripts/momo/`，Mogents 直接读取，没有第二份副本。引擎的说明见 Monet 的 `docs/engine.md`，工具提示词放在 `Mogents/mogents/data/`。
 
-浏览器通过 `site/js/api.js` 使用同一个会话，普通的公屏消息只提交一次。后端先由 SemanticJudge 结合词库、已经学到的片段和搜索到的证据，判断玩家这句话的用法，再交给当前这一幕的人物卡生成台词。遇到明确的冒犯，就从会话状态里取出冒犯级别，直接回应。客户端目前还有一套提前分流和独立计数，等记分按 [Monet 设计](monet-design.md) 迁进 Monet 以后，前端的计数就删掉。哪些已经接管、实测时做了哪些取舍、后面还有哪些问题，见[玩家语言识别](player-language-recognition.md)。私聊、提问箱和积分点播走阶段接口。
+浏览器通过 `site/js/api.js` 使用同一个会话，每条公屏消息只提交一次。后端先判断玩家这句话的用意，再按当前这一幕的人物卡生成台词。证据、记分和结局都由 Monet 判定，前端不自己算。私聊、提问箱和积分点播走阶段接口。Mogents 接口的完整清单在 Mogents 的 `README.md`，下面是常用的几个。
 
 | HTTP | 路径 | 用途 |
 |---|---|---|
@@ -134,18 +140,17 @@ Monet 已经重建（Monet `bd2df76`，见 Monet 的 `docs/engine.md`）。旧�
 | POST | `/api/mogents/v6-step` | 私聊、提问箱、积分动作和剧情窗口 |
 | POST | `/api/mogents/qbox/reopen` | 提问箱小游戏玩完后恢复当前会话的提问额度 |
 | POST | `/api/name` | 审核昵称并通知榜单 |
-| GET | `/api/mogents/story/graph` | 前端可读的节点、选择和边 |
-| GET | `/api/mogents/story/{sid}` | 当前节点及可用选择 |
+| GET | `/api/mogents/story/{sid}` | 当前节点、可用选择和待演出的台词 |
+| GET | `/api/mogents/story/{sid}/ring` | 星环图、本局路径和已解锁的断点 |
+| POST | `/api/mogents/story/{sid}/jump` | 跳到指定节点，只在 `MOMO_DEBUG=1` 时开放 |
 | POST | `/api/mogents/story/{sid}/choose/{choice_id}` | 提交当前节点的选择 |
 | POST | `/api/mogents/story/{sid}/save/{slot}` | 保存到当前会话的 1 至 6 号槽 |
 | POST | `/api/mogents/story/{sid}/restore/{slot}` | 恢复该会话的快照 |
 | POST | `/api/mogents/forget` | 按 sid 清除会话与快照 |
 
-剧情图从 `act0_seed_slot` 开始，提交 `act0.seed.fresh_slot` 以后进入 `act1_zaima_ladder`。节点不对、槽位无效或者存档不存在时，返回 HTTP 400。快照和不可逆标记写在 `MOMO_STATE/story/` 下，每个会话一个文件。重启以后，要用相同的 sid 和槽号明确地读档；没有保存过的普通进度不会自动恢复。会话过期只会释放内存，而主动调用 forget 会删除这个会话的六个存档槽。
+存档写在 `MOMO_STATE/story/<sid>/` 下，每个槽一个文件。没有存进槽里的进度只在内存里，重启服务以后就没了；要接着玩，得用原来的 sid 和槽号读档。调用 forget 会删掉这个会话的六个存档槽。
 
-### 后续剧情编排的范围
-
-这次只提供剧情编排的接口。网页仍然执行 `site/js/director.js` 和 `site/data/beats.json`，新的剧情会话不会自动接管直播间、旧的浏览器存档或者筒子楼的检查点。人物动机以[人物底卡](storyline/act-0-cast-and-motives.md)为准。人物卡由 Monet 按说话人和幕次分发，具体依据见[剧情索引](storyline/README.md)。
+网页这边，`site/js/story.js` 跟着 Monet 的节点走，`site/js/director.js` 和 `site/data/beats.json` 负责演出。还没迁完的地方见[开发规范第七节](development.md#7-当前的迁移边界)。
 
 ### 当前验收命令
 
@@ -178,3 +183,4 @@ python3 tools/test/frontend_acceptance_test.py
 
 - 2026-12-14：写下第一到第六节的需求，交给后端实现。
 - 2026-12-15：补上第七节，记录当时的实现进度；Monet 在这一天重建（`bd2df76`）。全文按[中文写作规范](chinese-writing.md)重写。
+- 2026-12-23：第七节按现在的代码更正，删掉早已不成立的说法（引擎没接入、前端自己计数、旧的剧情节点）。
