@@ -2937,8 +2937,8 @@ export async function createStage(host, opts = {}) {
     // she goes still (the pen stops, the head holds where it is); writing, her face down at the page, she first lifts
     // it a little, once, so the eyes can be seen
     ef.lift = true; const down = faceDir().down;
-    if (down) api.gaze('camera', { hold: -1, blink: true, follow: 0.42, slow: 0.22 });
-    else perf.gaze(rig.s.gazeHead.x.clone(), { hold: -1, blink: true, follow: perf.P.headFollow ?? 0.6, slow: 0.3 });
+    if (down) api.gaze('camera', { hold: -1, blink: true, follow: 0.42, slow: 0.22, eyesAlone: true });
+    else perf.gaze(rig.s.gazeHead.x.clone(), { hold: -1, blink: true, follow: perf.P.headFollow ?? 0.6, slow: 0.3, eyesAlone: true });
     ef.g = perf.gazeOv; ef.blank = !bst.on && blankStare(true, { cam: false, seat: false, still: false, light: false }); syncPaused();
     emit('eye_follow', { on: true, lift: down });
   }
@@ -5447,7 +5447,7 @@ vec3 wwBangs(vec3 p) {
       if (x == null) { perf.gaze(null); return Promise.resolve({ name: 'look_page', done: true }); }
       const pt = pagePoint(x, y); if (!pt) return Promise.resolve({ name: 'look_page', done: false });
       const hold = lopt.hold ?? 1600, follow = clamp(lopt.head ?? 0, 0, 1);
-      perf.gaze(pt, { hold, blink: lopt.blink !== false, follow: follow * 0.9, slow: lopt.slow ?? 0.12 });
+      perf.gaze(pt, { hold, blink: lopt.blink !== false, follow: follow * 0.9, slow: lopt.slow ?? 0.12, eyesAlone: true });
       return new Promise((res) => setTimeout(() => res({ name: 'look_page', done: true }), Math.min(hold, 4000)));
     },
     unpeek(popt = {}) {
