@@ -381,12 +381,33 @@
   // A call for help or an armed replay does not restart the open palm.
   const waitingForPen=new Set(['pen','called','lit','ready']);
   let demand;
+  // hold：玩家的话还在路上，她先坐着伸手别动；up：她已经起身，往窗外探
+  let asking={hold:false,up:false};
+  let away=false;   // 有人松了手，她被拽走了
   async function askForPen(){
-    const result=await WW.action.perform({id:'chin_rest',args:{askPen:true}});
+    asking={hold:false,up:false};
+    const result=await WW.action.perform({id:'chin_rest',args:{askPen:true,control:asking}});
     if(result.done && waitingForPen.has(WW.story.current.node)){
       stage().gaze(null);
       await WW.action.perform({id:'ib_blackout_crawl_demand_pen',args:{holdEnd:true}});
     }
+  }
+
+  // 「救我」什么时候落到她身上（用户 2026-12-23 定）：她还坐着伸手，当场；已经起身往外探，等探到最后一刻
+  const pleaLands=()=>asking.up?demand:null;
+  // 坐着就起身走到边框；探在窗外就黑一下切到边框。手扣边框、回头、走出去是同一段
+  function leaveRoom(){
+    away=true;
+    return stage().playIbFrameBraceExit({from:asking.up?'window':'seat'});
+  }
+  // 她不在画面里时剧情接着往下走：还了笔，黑一下她又坐在那儿；进了第 0 天，屋里就空着
+  async function comeBack(node){
+    const S=stage();
+    S.cancelClip('ib_spot_escape_brace_frame_exit');
+    if(node==='good'){S.performer.emit('ib_blackout_state',{on:true,blackoutFlash:true,sizzle:true});await sleep(420);}
+    S.setIbCrawlMode(false,{snap:true});
+    S.hideHer(node==='landing',{ms:0});
+    away=false;
   }
 
   // ---------- Stage 2b: Pen Returned -> `patronizing_retrieve_pen` (`D03`, "乖", >=5cm rim clear) -> Hand-Cam Math-17 Diary ----------
@@ -770,6 +791,7 @@
       if(leaving.has(who) || D.st.exitedActors.includes(who))continue;
       leaving.add(who);
       lampQueue=lampQueue.then(async()=>{
+        await pleaLands();
         const delay=WW.story.current.departure_delays[who];
         await rawSleep(delay*1000+420);
         if(!WW.story.current?.departures?.includes(who))return;
@@ -781,7 +803,7 @@
         WW.runState.patch({exitedActors:result.exited_actors});
         D.save();
         bus().emit('story:regularExited',{actor:who,exitedActors:result.exited_actors});
-        if(result.exited_actors.length===1)stage().playIbFrameBraceExit?.({stayOffscreen:true});
+        if(result.exited_actors.length===1)leaveRoom();
       }).finally(()=>leaving.delete(who));
     }
     const result=lampQueue;
@@ -824,6 +846,7 @@
     const turn=answering={};
     const started=performance.now();
     const live=view.node.startsWith('stay');
+    asking.hold=!live;
     let first=false;
     const off=bus().on('audio:voiceLine',e=>{
       if(answering!==turn || !live || !e.audible || e.phase!=='start')return;
@@ -836,12 +859,19 @@
       if(live && res.decision==='accept' && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn);
       await WW.story.update(res);
       if(live && answering===turn && res.stage.node===view.node && res.reply.length)await sayLive(res.reply.join(''),()=>answering===turn && WW.story.current.ticket===view.ticket);
-      if(!live && res.reply.length) herSay(res.reply[0]);
       if(res.decision==='signal') {
+        WW.crossPen.setSignalSent(true);
+        asking.hold=!!res.stage.departures.length;   // 有人要松手：她坐着等那一下
+        await pleaLands();
+        if(!waitingForPen.has(WW.story.current.node))return;
         stage().expression('neutral',0,30);
         stage().gaze('camera',{hold:60000,blink:false});
-        WW.crossPen.setSignalSent(true);
-      }
+        await WW.story.asked();
+      } else asking.hold=false;
+      if(!live && res.reply.length) herSay(res.reply[0]);
+    } catch(error) {
+      asking.hold=false;
+      throw error;
     } finally {
       if(answering===turn)answering=false;
       off();
@@ -855,8 +885,9 @@
       S.cancelClip('ib_blackout_crawl_demand_pen');
       await demand;
       demand=null;
-      S.setIbCrawlMode(false);
+      if(!away)S.setIbCrawlMode(false);
     }
+    if(away && !waitingForPen.has(s.node))await comeBack(s.node);
     if(!X.running){
       X.running=true;X.done=false;D.st.s5=true;D.save();
       bus().emit('story:climax',{phase:'start'});
@@ -935,9 +966,11 @@
           S.gaze('camera',{hold:60000,blink:false});
           WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
-        demand ||= askForPen();
+        // 刷新回来时她已经被拽走了：椅子空着，不再要笔
+        if(s.exited.length && !demand && !away){away=true;S.hideHer(true,{ms:0});}
+        if(!away)demand ||= askForPen();
         // 她托腮伸手、爬过来要笔这段演完，玩家才看得懂她要什么：拿笔的时间从这里起算（服务端换票重新计时）
-        if(s.node==='pen')demand.then(()=>{if(valid() && WW.story.current.node==='pen')send('/asked');});
+        if(s.node==='pen')demand?.then(()=>{if(valid() && WW.story.current.node==='pen')send('/asked');});
         if(s.choices.includes('drag'))U.vods.unlock('d0001');
         flushAnswers();
         return;

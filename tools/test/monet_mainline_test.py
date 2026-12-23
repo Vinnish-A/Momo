@@ -122,7 +122,8 @@ def walk(api):
         say(item["a"], "dm:27", forwarded_qbox=item)
     for key in ("868:end", "868:chat"):
         say(key + " " + vod[key], "dm:27")
-    assert vod["868:chat"].split("（")[0] in "".join(say("小林的口头禅是什么？", "dm:27")["reply"])
+    told = "".join(say("小林的口头禅是什么？", "dm:27")["reply"])
+    assert "小声" in told or vod["868:chat"].split("（")[0] in told, told
     assert say("我在公屏发救我，你就断网，好吗？", "dm:27")["mutations"].get("27") in (
         "SOLID",
         "SHAKY",

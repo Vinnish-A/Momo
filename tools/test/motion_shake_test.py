@@ -83,10 +83,17 @@ def main():
         for n in () if len(sys.argv) > 1 else ("reconnect_cold_snatch_insert", "patronizing_retrieve_pen"):
             for early in (True, False):
                 runs[f"{n}, {'early' if early else 'late'}"] = g.evaluate("""([n, early]) => { const s = WW.stage;
-                    s.play('tease_tip_pen_holder', {force: true, dropHeroOffscreen: true}); run(4.6, '60'); s.play('chin_rest', {force: true, askPen: true}); run(early ? 4 : 10.9, '60');
+                    s.play('tease_tip_pen_holder', {force: true, dropHeroOffscreen: true}); run(4.6, '60'); s.play('chin_rest', {force: true, askPen: true}); run(early ? 4 : 15.2, '60');
                     if (!early) { s.play('ib_blackout_crawl_demand_pen', {force: true, holdEnd: true}); run(4.6, '60'); }
                     s.cancelClip('chin_rest'); s.cancelClip('ib_blackout_crawl_demand_pen'); s.setIbCrawlMode(false);
                     s.play(n, {force: true, clearIbHold: true}); const T = run(4.3, '60'); run(1, '60'); return T; }""", [n, early])
+        # 喊「救我」：坐着就起身走到边框；探在窗外就黑一下切过去（黑的那 0.74 秒不量）
+        for way in () if len(sys.argv) > 1 else ("seat", "window"):
+            runs["ib_spot_escape_brace_frame_exit " + way] = g.evaluate("""way => { const s = WW.stage; s.setIbCrawlMode(false, {snap: true}); run(1, '60');
+                s.play('tease_tip_pen_holder', {force: true, dropHeroOffscreen: true}); run(4.6, '60'); s.play('chin_rest', {force: true, askPen: true}); run(way === 'seat' ? 4 : 15.2, '60');
+                if (way === 'window') { s.play('ib_blackout_crawl_demand_pen', {force: true, holdEnd: true}); run(4.4, '60'); }
+                s.playIbFrameBraceExit({from: way}); if (way === 'window') run(.8, '60'); const T = run(way === 'seat' ? 5.9 : 2.4, '60'); run(1, '60');
+                if (!s.walkedOut) throw Error('she came back'); s.setIbCrawlMode(false, {snap: true}); return T; }""", way)
         b.close()
     for n, T in runs.items():
         for part, v in shake(T).items():

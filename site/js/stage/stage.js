@@ -305,6 +305,7 @@ export async function createStage(host, opts = {}) {
     glassPressed: false,
     frameOverflow: false,
     offscreen: false,
+    lit: false,          // she leaves from her chair: the lamp stays on
     gripSide: 'right',
     gripY: 0.56,
     dom: null,
@@ -410,6 +411,7 @@ export async function createStage(host, opts = {}) {
       ib.glassPressed = false;
       ib.frameOverflow = false;
       ib.offscreen = false;
+      ib.lit = false;
       syncIbHorrorAndBreakout();
       penHolder.setHidden(false);
       if (perf.layers?.body && /^ib_/.test(perf.layers.body.name)) {
@@ -420,12 +422,13 @@ export async function createStage(host, opts = {}) {
       clearBranchAndIbState(rig, perf.env); // standing/crawl rig flags off, legs back to seated
       rig?.nb?.('hips')?.quaternion.identity();
       if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
+      if (iopt.snap) { perf.update(1 / 60); rig.snapAll(perf.P); } // she is back in her chair, not on her way to it
       rig?.resetPhysics?.();
       applyLights();
       if (camState.shot === 'stream' && !dolly.anim) applyCamera();
     } else {
       if (ib.phase === 'idle') ib.phase = 'blackout';
-      if (iopt.instant) ib.mix = 1;
+      if (iopt.instant && !ib.lit) ib.mix = 1;
       if (o.mode !== 'vod' && iopt.sizzle !== false && ib.mix < 0.1) {
         try { window.WW?.audio?.sfx?.('lamp_tungsten_sizzle'); } catch (e) { /* ignore */ }
       }
@@ -447,6 +450,7 @@ export async function createStage(host, opts = {}) {
     syncIbDom();
   });
   perf.on('ib_blackout_state', (p) => {
+    if ('lit' in p) ib.lit = !!p.lit;
     if (!ib.on && p?.on !== false) setIbCrawlMode(true, { instant: true, sizzle: p?.sizzle === true });
     const prevFlash = ib.blackoutFlash;
     if ('blackoutFlash' in p) ib.blackoutFlash = !!p.blackoutFlash;
@@ -811,8 +815,8 @@ export async function createStage(host, opts = {}) {
       voice.v += (target - voice.v) * (1 - Math.exp(-dt * (target > voice.v ? 28 : 11)));
       perf.voiceAA = voice.v;
     } else if (perf.voiceAA) { perf.voiceAA = Math.max(0, perf.voiceAA - dt * 2); }
-    if ((ib.on && ib.mix < 0.999) || (!ib.on && ib.mix > 0.001)) {
-      const tgt = ib.on ? 1 : 0;
+    const tgt = ib.on && !ib.lit ? 1 : 0;
+    if (Math.abs(tgt - ib.mix) > 0.001) {
       ib.mix += (tgt - ib.mix) * (1 - Math.exp(-dt / (ib.on ? 0.22 : 0.35)));
       if (Math.abs(tgt - ib.mix) < 0.002) ib.mix = tgt;
       applyLights();
@@ -3533,7 +3537,9 @@ export async function createStage(host, opts = {}) {
     }
     if (o.mode === 'vod' || !boEnsure()) return;
     ib.boOn = true;
-    bo.pe = hStage === 'page_abyss' ? { blood: 1, horror: 'ib_photo' } : null;
+    // up from her chair she keeps the eyes she had; back from the window her face is calm again
+    const own = ib.lit && peActive();
+    bo.pe = hStage === 'page_abyss' ? { blood: 1, horror: 'ib_photo' } : own && !own.hide ? { horror: own.horror } : null;
     herOnLayer(true);
     bo.cv.style.display = '';
     teyeDraw();
@@ -3570,6 +3576,7 @@ export async function createStage(host, opts = {}) {
     // Disable `occ` on `LAYER_HER` so her T-shirt fills 100% solidly down to `#player`'s bottom sill (`hr.bottom`)
     // without a severed waist gap; below `hr.bottom`, Pass 2 uses `cam.far` so ONLY geometry in front of the sill renders!
     occ.layers.disable(LAYER_HER);
+    if (ib.phase === 'looking_back_player' || ib.phase === 'bezel_gripped' || ib.phase === 'walking_out') occ.layers.enable(LAYER_HER); // (on her feet behind the desk: it cuts her as it does in the video)
     if (bo.cv.style.maskImage) { bo.cv.style.maskImage = ''; bo.cv.style.webkitMaskImage = ''; }
 
     const isStage2Sill = ib.phase === 'tableau_2_sill_reach';
@@ -3589,10 +3596,11 @@ export async function createStage(host, opts = {}) {
     let pass1, pass2, sillZ, band;
     if (isRightFrameExit) {
       pass1 = [pL, pT, pR, pB];
-      sillZ = 0.20;
+      sillZ = -0.4; // her fingers round the border, on the page side of it
       pass2 = ib.gripSide === 'left'
         ? [clamp(pL - 28, 0, W), clamp(pT + 80, 0, H), pL, clamp(pB - 30, 0, H)]
         : [pR, clamp(pT + 80, 0, H), clamp(pR + 28, 0, W), clamp(pB - 30, 0, H)];
+      if (ib.phase === 'walking_out') pass2 = [pR, pB, pR, pB]; // she leaves inside the picture
       band = [[Math.min(pass1[0], pass2[0]), pT], [Math.max(pass1[2], pass2[2]), pB]];
     } else {
       pass1 = isStage2Sill ? [pL, pT, pR, pB] : [0, 0, W, pB];
@@ -3613,12 +3621,14 @@ export async function createStage(host, opts = {}) {
     bindLights(r2);
 
     r2.setScissorTest(true);
+    if (isRightFrameExit) monFace.layers.enable(LAYER_HER); // the side screen stands in front of her
     if (pass1[2] > pass1[0] && pass1[3] > pass1[1]) {
       cam.far = camera.far;
       cam.updateProjectionMatrix();
       r2.setScissor(pass1[0], H - pass1[3], pass1[2] - pass1[0], pass1[3] - pass1[1]);
       r2.render(scene, cam);
     }
+    monFace.layers.disable(LAYER_HER);
     if (pass2[2] > pass2[0] && pass2[3] > pass2[1]) {
       const fwd = new V3();
       cam.getWorldDirection(fwd);
@@ -6002,29 +6012,11 @@ vec3 wwBangs(vec3 p) {
       syncIbDom();
       return perf.play('ib_blackout_crawl_demand_pen', { now: true, force: true, clearIbHold: true, ...iopt });
     },
+    // from: 'seat' while she still sits with her palm out; otherwise from the held lean out of the window. She stays out.
     playIbFrameBraceExit(iopt = {}) {
-      setIbCrawlMode(true, { instant: true, sizzle: false });
-      ib.phase = 'brace_exit';
-      ib.aftermath = false;
-      ib.offscreen = false;
-      if (rig?.vrm?.scene) rig.vrm.scene.visible = true;
-      syncIbDom();
-      if (o.mode !== 'vod') {
-        // Stereo-panned footsteps on the Motions D10 timeline: she relocates to the right border during blackout
-        // cut A (0.20–0.74 s), looks back, then walks out (1.50–2.58 s)
-        const sgn = iopt.exitSide === 'left' ? -1 : 1;
-        [[0.30, 0.24, -2.8], [0.52, 0.42, -2.5], [1.70, 0.58, -2.0], [2.10, 0.78, -3.6], [2.50, 0.94, -6.2]].forEach(([sec, panAbs, g], idx) => {
-          setTimeout(() => {
-            if (!ib.on) return;
-            try {
-              window.WW?.audio?.sfx?.('step_real', { pan: clamp(panAbs * sgn, -1, 1), gain: g });
-              if (idx === 2) window.WW?.audio?.sfx?.('cloth_linen_rustle', { pan: 0.65 * sgn, gain: -3 });
-            } catch (e) { /* ignore */ }
-          }, Math.round(sec * 1000));
-        });
-      }
-      return perf.play('ib_spot_escape_brace_frame_exit', { now: true, force: true, allowFromOffscreen: true, ...iopt });
+      return perf.play('ib_spot_escape_brace_frame_exit', { now: true, force: true, allowFromOffscreen: true, stayOffscreen: true, ...iopt });
     },
+    get walkedOut() { return perf.ibHold === 'offscreen'; },
     frameInfo: () => ({ ...frame, shot: camState.shot, panX: camState.panX }),
     debugOccluder(on) { occ.material.colorWrite = !!on; occ.material.color.set(0xff0040); occ.material.transparent = !!on; occ.material.opacity = 0.35; occ.material.needsUpdate = true; },
     destroy() {

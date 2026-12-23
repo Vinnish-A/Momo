@@ -299,5 +299,7 @@
     leaving = false;
     if (event.persisted && running && !current?.ending) start();
   });
-  WW.story={at,start,update,refresh,get current(){return current;}};
+  // 「救我」落到她身上了：拿笔的 30 秒从这一刻重新算
+  const asked=()=>queue(async()=>render(await api.story('/asked',{ticket:current.ticket})));
+  WW.story={at,start,update,refresh,asked,get current(){return current;}};
 })(window);
