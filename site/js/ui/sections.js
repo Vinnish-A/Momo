@@ -301,7 +301,7 @@
         plays: 1,
         lighting: 'night',
         thumb: _.asset('img/thumbs/d0001.jpg'),
-        desc: '试播留档 · 无背景配乐',
+        desc: '试播。',
       };
     }
     const meta = {
@@ -369,7 +369,7 @@
     const th = el('div', { class: 'vod-thumb' }, img, el('div', { class: 'pl', html: `<span>${icon('play')}</span>` }));
     const dur = vods.durText(v);
     if (dur) th.append(el('span', { class: 'dur tnum', text: dur }));
-    const badgeTx = v.badge || (v.id === 'd0001' ? '试播原档' : isPinnedHidden ? '归档恢复' : '');
+    const badgeTx = v.badge || (v.id === 'd0001' ? '试播' : isPinnedHidden ? '重新公开' : '');
     if (badgeTx) th.append(el('span', { class: 'vb', text: badgeTx }));
     const seen = playsSeen[v.id];
     const plays = el('span', { class: 'vod-plays', html: icon('play-circle') + `<b class="tnum">${esc(_.fmtCount(seen != null && seen < (v.plays || 0) ? seen : v.plays || 0))}</b>` + esc(t('vodPlaysTail')) });
@@ -380,7 +380,7 @@
       const from = v.durSec ? v.endAt - v.durSec * 1000 : WW.clock.streamStart;
       meta.append(el('span', { class: 'vod-span tnum', text: t('vodTodaySpan', { from: WW.clock.fmtTime(new Date(from)), to: WW.clock.fmtTime(new Date(v.endAt)) }) }));
       a.classList.add('is-today');
-    } else if (v.day === 0) meta.append(el('span', { text: '试播 · 无配乐' }));
+    } else if (v.day === 0) meta.append(el('span', { text: '试播' }));
     else meta.append(el('span', { text: _.dateLabel(vods.dateOf(v)) }));
     meta.append(plays);
     if (by) a.classList.add('is-clip');
@@ -600,7 +600,7 @@
 
     const grid = el('div', { class: 'vod-grid', id: 'vod-grid-page' });
     if (!slice.length) {
-      grid.append(el('div', { class: 'empty', text: '未找到匹配的回放场次' }));
+      grid.append(el('div', { class: 'empty', text: '没有找到' }));
     } else {
       for (const it of slice) {
         if (it.type === 'gap') grid.append(missingGapCard(it.day));
@@ -613,7 +613,7 @@
       const pager = el('div', { class: 'va-pager' });
       const prevB = el('button', { type: 'button', class: 'btn', disabled: archState.page <= 1 ? true : null, html: icon('chev-l') + '<span>上一页</span>' });
       const nextB = el('button', { type: 'button', class: 'btn', disabled: archState.page >= totalPages ? true : null, html: '<span>下一页</span>' + icon('chev-r') });
-      const infoSp = el('span', { class: 'va-page-info tnum', text: `第 ${archState.page} / ${totalPages} 页 · 共 ${filtered.length} 条记录` });
+      const infoSp = el('span', { class: 'va-page-info tnum', text: `第 ${archState.page} / ${totalPages} 页 · 共 ${filtered.length} 场` });
       prevB.addEventListener('click', () => { if (archState.page > 1) { archState.page--; vods.renderArchiveInto(container); root.scrollTo({ top: 0, behavior: 'smooth' }); } });
       nextB.addEventListener('click', () => { if (archState.page < totalPages) { archState.page++; vods.renderArchiveInto(container); root.scrollTo({ top: 0, behavior: 'smooth' }); } });
       pager.append(prevB, infoSp, nextB);

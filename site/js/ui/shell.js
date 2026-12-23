@@ -645,7 +645,7 @@
       if (a.notes && a.notes.length) {
         const ul = el('ul', { class: 'about-notes' });
         for (const n of a.notes) ul.append(el('li', { text: n }));
-        w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutNotes'))}` }), ul, el('p', { class: 'hid-text', text: t('hidDont') })));
+        w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('aboutNotes'))}` }), ul));
       }
       const contact = a.contact || S().contact;
       if (contact) w.append(el('div', { class: 'card page-card' }, el('h3', { html: `${esc(t('contact'))}` }), el('p', { text: contact })));
@@ -656,7 +656,6 @@
       const c = el('div', { class: 'card page-card' });
       for (const f of S().faq || []) c.append(el('div', { class: 'faq-item' }, el('h4', { text: f.q }), el('p', { text: f.a })));
       if (!(S().faq || []).length) c.append(el('p', { class: 'empty', text: '…' }));
-      c.append(el('p', { class: 'hid-text', text: t('hidRule') }));
       w.append(c);
       return w;
     },

@@ -22,7 +22,7 @@
     const dlg = el('div', { class: 'dlg-vod', 'aria-labelledby': 'vod-h' });
     const d = ui.vods ? ui.vods.dateOf(vod) : null;
     const durLabel = vod.durText || (vod.durSec ? fmtDur(vod.durSec) : '');
-    const sub = [vod.day === 0 ? '试播归档' : (d ? _.dateLabel(d) : ''), durLabel, vod.plays != null ? t('vodPlays', { n: _.fmtCount(vod.plays) }) : ''].filter(Boolean).join(' · ');
+    const sub = [vod.day === 0 ? '试播' : (d ? _.dateLabel(d) : ''), durLabel, vod.plays != null ? t('vodPlays', { n: _.fmtCount(vod.plays) }) : ''].filter(Boolean).join(' · ');
     const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
     xBtn.addEventListener('click', () => vp.close('button'));
     dlg.append(el('div', { class: 'dlg-head' }, el('h2', { id: 'vod-h', text: (vod.title || '') }), el('span', { class: 'sub', text: sub }), xBtn));
@@ -98,7 +98,7 @@
       el('div', { class: 'menu-wrap' }, spdBtn, spdMenu), el('div', { class: 'vod-vol' }, volBtn, volIn), chatLab, fsBtn);
 
     const infoBox = el('div', { class: 'vod-info' });
-    infoBox.append(el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: (vod.desc || t('vodNoDesc')) })));
+    if (vod.desc) infoBox.append(el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: vod.desc })));
     const cm = el('ul', { class: 'vod-cmts' });
     for (const c of vod.comments || []) {
       const uName = c.user;
@@ -136,7 +136,7 @@
     // 弹幕回放 + E19 历史回放旧观众私聊入口（d0412 橘子汽水 / d0655 阿柚 / d0868 小林）
     const list = el('div', { class: 'chat-list', role: 'log' });
     const offNote = el('div', { class: 'off-note', hidden: true, text: t('vodChatOff') });
-    const waitNote = el('div', { class: 'chat-empty', text: t('vodChatWait') });
+    const waitNote = el('div', { class: 'chat-empty', text: '' });
     const focalDead = WW.vod && WW.vod.focalDeadAccountForVod ? WW.vod.focalDeadAccountForVod(vod.id) : null;
     let focalStrip = null;
     if (focalDead) {

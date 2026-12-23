@@ -2370,7 +2370,6 @@ html.ib-portal-entering body {
 }
 .int-head-l { min-width: 0; }
 .int-title { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
-.int-sub { display: block; font-size: 11px; color: var(--ink-3); }
 .int-board-slot { flex: none; display: flex; align-items: center; }
 .int-list {
   flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 6px 8px;
@@ -2518,9 +2517,6 @@ html.ib-portal-entering body {
   padding: 2px 7px; border-radius: 3px;
   background: rgba(185, 58, 48, .86); color: #fff; font-weight: 700; letter-spacing: .06em;
 }
-.d0-meta, .d0-dur {
-  padding: 2px 7px; border-radius: 3px; background: rgba(12, 10, 10, .62);
-}
 .day0-pen-closeup {
   position: absolute; right: 12px; bottom: 38px; z-index: 7;
   max-width: 248px; padding: 8px 10px; border-radius: 6px;
@@ -2529,11 +2525,6 @@ html.ib-portal-entering body {
   box-shadow: 0 8px 22px rgba(0, 0, 0, .5); pointer-events: none;
 }
 .d0-pen-tag { color: #f5c96b; font-size: 11px; font-weight: 700; margin-bottom: 3px; }
-.day0-scrub-mark {
-  position: absolute; top: 9px; width: 6px; height: 10px; margin-left: -3px;
-  border-radius: 2px; background: #e8b339; box-shadow: 0 0 6px rgba(232, 179, 57, .85);
-  pointer-events: none;
-}
 
 /* Replay Dead-Account Secret DM (d0412 / d0655 / d0868) */
 .vod-dead-dm-btn, .vod-inline-dm {
@@ -2609,7 +2600,6 @@ html.launcher-open { overflow: hidden; }
   border: 2px solid #fff; box-shadow: 0 3px 12px rgba(40, 20, 30, .16);
 }
 .lh-title { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: .03em; color: var(--ink); }
-.lh-sub { margin: 3px 0 0; font-size: 13.5px; color: var(--ink-2); letter-spacing: .02em; }
 .lh-menu-actions { display: grid; gap: 10px; }
 .lh-btn {
   display: flex; align-items: center; gap: 10px; width: 100%;

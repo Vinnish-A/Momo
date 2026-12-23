@@ -202,8 +202,8 @@
         el('button', {
           type: 'button',
           class: 'icon-btn efb-min',
-          title: '收起提示卡',
-          'aria-label': '收起提示卡',
+          title: '收起',
+          'aria-label': '收起',
           html: icon('close'),
           onclick: () => { host.hidden = true; },
         })

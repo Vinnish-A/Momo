@@ -76,7 +76,7 @@
     Object.assign(st, { dlg, eyeBox, eyeLine, input, cc, field, msg, ok, form, drip });
 
     // 占位字：轮换「比如：小林」「比如：阿柚」「比如：橘子汽水」
-    const phs = Array.isArray(placeholder) ? placeholder : placeholder ? [placeholder] : t('nickPlaceholders');
+    const phs = Array.isArray(placeholder) ? placeholder : placeholder ? [placeholder] : [t('nickYourName')];
     st.phs = phs;
     input.placeholder = phs[0] || '';
     if (phs.length > 1) st.rot = setInterval(() => {

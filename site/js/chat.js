@@ -875,7 +875,6 @@
     if (Array.isArray(v)) { const x = pick(v); return typeof x === 'string' ? x : x?.text || def; }
     return v || def;
   }
-  function herLine(key, def) { const v = C.data.her[key]; return Array.isArray(v) ? pick(v) || def : v || def; }
 
   // ---------- 常驻观众 ----------
   function aliveList() { return C.regulars.filter((n) => !C.silent.has(n)); }
@@ -1297,7 +1296,7 @@
   { let n = 0; const re = () => { try { trackScene(); trackLadder(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
     show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, startChatter, stopChatter,
-    recentForApi, aliveList, shunned, later, lastOpeners, initialHistory, historyProvider, line, herLine, fill, canSpeak,
+    recentForApi, aliveList, shunned, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
     crowdLines, crowdNext, crowdTake, crowdSeen, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
     clearTimers() { for (const t of timers) vClear(t); timers.clear(); },
     bumpEpoch() { C.epoch++; C.queue.length = 0; },

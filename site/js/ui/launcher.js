@@ -617,16 +617,15 @@
         el('button', {
           type: 'button',
           class: 'lh-mood-btn',
-          title: '切换黄昏 / 夜雨窗景',
-          html: icon('clock') + `<span>${useDusk ? '黄昏窗景' : '夜雨窗景'}</span>`,
+          title: '换窗景',
+          html: icon('clock') + `<span>${useDusk ? '黄昏' : '夜雨'}</span>`,
           onclick: () => { useDusk = !useDusk; renderPanel(); },
         })
       ),
       el('div', { class: 'lh-brand-head' },
         el('img', { class: 'lh-av', src: _.avatarUrl('her'), alt: '' }),
         el('div', { class: 'lh-titles' },
-          el('h1', { class: 'lh-title', text: '寞寞自习' }),
-          el('p', { class: 'lh-sub', text: '雨夜陪伴自习 · 21:00' })
+          el('h1', { class: 'lh-title', text: '寞寞自习' })
         )
       ),
       el('div', { class: 'lh-menu-actions' },

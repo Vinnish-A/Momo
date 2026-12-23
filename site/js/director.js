@@ -337,7 +337,6 @@
     st.stage = n; D.stageT0 = vnow(); save();
     WW.action?.setTwisted?.(n >= 4);   // 撕破脸以后（第四段起）：保留点播的动作和机位，改变目光和表演方式
     peekStage(n);
-    herMemePools(n);
     if (!st.s5) giftGoal();
     // 换段不打断她正在打的那句：打字提示亮了却没下文，看起来像掉线（只有高潮会掐断）
     bus().emit('story:stage', { stage: n, resume: !!opt.resume });
@@ -2003,19 +2002,6 @@
     try { U.vods?.add?.(v, { top: true }); } catch (e) { /* ignore */ }
   }
 
-  // 她带梗的说法（her.json meme_lines）：第一到第三段并进对应的池子，第四段和高潮拿掉（池子是 chat.js 和导演共用的那一份）
-  function herMemePools(n) {
-    const H = D.data?.her; const M = H?.meme_lines; if (!M) return;
-    D._herBase = D._herBase || {};
-    const get = (p) => p.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), H);
-    const put = (p, v) => { const ks = p.split('.'); let o = H; for (const k of ks.slice(0, -1)) o = o[k] = o[k] || {}; o[ks[ks.length - 1]] = v; };
-    for (const [key, list] of Object.entries(M)) {
-      if (key.startsWith('_') || !Array.isArray(list)) continue;
-      if (!(key in D._herBase)) { const v = get(key); D._herBase[key] = Array.isArray(v) ? v.slice() : typeof v === 'string' ? [v] : []; }
-      const add = n <= 3 && !st.s5 ? list.filter((x) => (x.stages || []).includes(n)).map((x) => x.text) : [];
-      put(key, D._herBase[key].concat(add));
-    }
-  }
   // ---------- 她认得这个页面：页面上真实的东西在她那边也是实物 ----------
   // 都是大拍子之间的小东西，不是高潮；每一下同一帧配一声（椅子、很近的呼吸、衣服、或者突然静一下）；聊天里最多一个人提一次
   //   1 探头：东西盖住直播画面，她从边上探出半张脸看你。自动的交给 Stage（S.peekAuto）：S2 很少，S3–S4 多；
@@ -2583,9 +2569,9 @@
     naming = true;
     await handsFree('name');
     const S = D.data.site?.nick || {};
-    const ph = st.lastName ? st.lastName : pick(S.placeholders || ['比如：小林', '比如：阿柚', '比如：橘子汽水']);
+    const ph = st.lastName ? st.lastName : '你的名字';
     const strikes = WW.nickname?.strikes?.(localStorage) || 0;
-    const r = await ui().nick?.open?.({ placeholder: strikes >= 1 ? '你的名字' : ph, presets: S.presets });
+    const r = await ui().nick?.open?.({ placeholder: ph, presets: S.presets });
     naming = false;
     if (!r || !(r.name || r.value)) return false;
     st.name = r.name || r.value; st.avatar = r.avatar || 'default'; st.reading = r.reading || D._reading || ''; st.nickStrikes = strikes; st.firstAt = st.firstAt || now();

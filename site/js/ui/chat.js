@@ -229,8 +229,7 @@
   const intPanel = el('div', { id: 'intimacy-panel', class: 'intimacy-panel', hidden: true });
   const intHead = el('div', { class: 'int-head' },
     el('div', { class: 'int-head-l' },
-      el('span', { class: 'int-title', html: icon('rank') + '<span>亲密度榜 · 前 9 名</span>' }),
-      el('small', { class: 'int-sub', text: '按累计陪伴时长与互动亲密度实时排序' })),
+      el('span', { class: 'int-title', html: icon('rank') + '<span>亲密度榜</span>' })),
     el('div', { class: 'int-board-slot' }));
   const intList = el('ol', { class: 'int-list' });
   const intFoot = el('div', { class: 'int-foot' },
@@ -339,9 +338,9 @@
 
   // ================================================================ 五幕幽灵灰字补全（Tab Ghost-Text Mirror）
   const GHOST_POOLS = {
-    act1: ['晚上好，今天也一起自习', '可以让寞寞喝口水吗', '窗外雨声真好听，开始写题了', '伸个懒腰休息一下吧'],
-    act2_dm: ['是你那边网络卡了吧', '我这边看她一直在安静写字啊', '刚刚画面是不是闪了一下', '救我'],
-    act4_echo: ['别回头看门缝后面', '那四个账号为什么一直在线', '第0天的录像到底是谁拍的'],
+    act1: ['晚上好', '寞寞喝口水吧', '我也开始写了'],
+    act2_dm: ['是你那边卡了吧', '她一直在写字啊'],
+    act4_echo: ['椅子怎么空了，笔还在桌上', '她刚才一直在听吗'],
     act5_mate: [],
   };
   const ghost = {
@@ -728,10 +727,9 @@
     return entry;
   }
 
-  function markSignalAgreed(who, signal) {
+  function markSignalAgreed(who) {
     if (dmState.agreedSignal.has(who)) return;
     dmState.agreedSignal.add(who);
-    appendDmMessage(who, { kind: 'signal', text: '已约定公屏信号：' + signal });
     if (WW.runState && WW.runState.get) {
       const rs = WW.runState.get();
       const next = Array.from(new Set([].concat(rs.agreedActors || [], [who])));
@@ -777,7 +775,7 @@
     const isSolid = arcVals.some((v) => v.includes('SOLID') || v.includes('WILLING_SACRIFICE'));
 
     if (isSolid || isShaky) {
-      markSignalAgreed(to, muts.signal);
+      markSignalAgreed(to);
       const marginVal = isShaky ? 0.42 : 0.92;
       if (WW.director?.st) {
         if (!Array.isArray(WW.director.st.agreedActors)) WW.director.st.agreedActors = [];

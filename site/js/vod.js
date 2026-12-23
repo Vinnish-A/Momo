@@ -344,7 +344,7 @@
         id: 'd0001',
         day: 0,
         title: '陪你自习 · 第0天',
-        desc: '试播 · 无背景音乐',
+        desc: '试播。',
         music: null,
         viewers: 1,
         durSec,
@@ -374,6 +374,17 @@
   // ---------- 1030 天全量归档确定性合成场次（供 #/vods 点击任意一天播放） ----------
   const ARCHIVE_THUMBS_NIGHT = ['./img/thumbs/d1030.jpg', './img/thumbs/d1029.jpg', './img/thumbs/d1019.jpg', './img/thumbs/d1000.jpg', './img/thumbs/d0869.jpg', './img/thumbs/d0671.jpg', './img/thumbs/d0656.jpg', './img/thumbs/d0413.jpg'];
   const ARCHIVE_THUMBS_DAY = ['./img/thumbs/d0869.jpg', './img/thumbs/d0413.jpg', './img/thumbs/extra_day.jpg'];
+  // 没有手写的场次：闲聊取自手写回放，每个人只在自己来过的日子里出现
+  const CAST = [['寞寞', 1, 1030], ['芝士焗饭', 1, 1030], ['夜航', 1, 1030], ['27', 3, 1030], ['小满', 5, 1030], ['橘子汽水', 350, 412], ['小林', 486, 868], ['阿柚', 590, 655]];
+  const HELLO = { 芝士焗饭: ['到', '主播晚上好', '来了w'], 夜航: ['嗯'], 27: ['。'], 小满: ['签到'], 橘子汽水: ['主播晚上好'], 小林: ['晚上好呀'], 阿柚: ['主播晚上好'] };
+  const COMMENTS = [{ user: '小满', text: '跟着写了半小时' }, { user: '小满', text: '跟着写了一套' }, { user: '芝士焗饭', text: '这期好安静' }, { user: '小满', text: '这期雨声好听' }, { user: '芝士焗饭', text: '跟着写到一半睡着了w' }];
+  // 只说得通某一天的话不拿来到处用
+  const ONE_DAY = /一千天|1000|雷|小林|阿柚|橘子|南风|小满|夜航|27|开题|四六级|六级|考试|下午|白天|昨天|明天|天黑|路灯|错题本|胶带|剪刀|点了|谢谢|生日|天快黑|灯开了|贴|笔捡|你们居然|118|心情|好顺|在线的人|上课|下课/;
+  const lineCache = {};
+  function commonLines(who) {
+    return lineCache[who] ||= [...new Set(V.D.data.vods.vods.flatMap((v) => (v.pool && v.pool[who]) || []).map((x) => (typeof x === 'string' ? x : x.text)).filter((x) => !ONE_DAY.test(x)))];
+  }
+  const _clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
   function buildSyntheticVod(dayNum) {
     const d = Math.max(1, Math.min(1030, Math.round(+dayNum || 1)));
     const id = 'd' + String(d).padStart(4, '0');
@@ -384,40 +395,32 @@
     const basePlays = Math.round(180 + (d / 1030) * 1900 + R() * 420);
     const thumbPool = lighting === 'day' ? ARCHIVE_THUMBS_DAY : ARCHIVE_THUMBS_NIGHT;
     const thumb = thumbPool[d % thumbPool.length];
-    const peers = ['在吗', '夜航', '27', '芝士焗饭', '小满'];
-    if (d < 412) peers.push('橘子汽水');
-    if (d < 655) peers.push('阿柚');
-    if (d < 868) peers.push('小林');
-    const p1 = peers[Math.floor(R() * peers.length)] || '夜航';
-    const p2 = peers[(peers.indexOf(p1) + 2) % peers.length] || '小满';
-    const descs = ['雨夜晚自习，安静写完手头这一页。', '今天窗外雨有点大，不开麦，大家自习加油。', '番茄钟四轮，写累了记得喝口热水。', '陪伴模式录播归档 · 无剪辑原片。'];
+    const pick = (a) => a[Math.floor(R() * a.length)];
+    const pool = {};
+    for (const [who, from, to] of CAST) if (d >= from && d <= to) pool[who] = commonLines(who);
+    const people = Object.keys(pool).filter((who) => who !== '寞寞');
+    const replay = [{ t: 2 + Math.floor(R() * 3), user: '寞寞', text: lighting === 'day' ? '下午接着写' : pick(['晚自习开始啦', '晚自习', '晚上好呀']), kind: 'her' }];
+    let t = replay[0].t;
+    for (const who of people.sort(() => R() - 0.5).slice(0, 2 + Math.floor(R() * 2))) {
+      t += 3 + Math.floor(R() * 14);
+      replay.push({ t, user: who, text: pick(HELLO[who]) });
+    }
+    // 多数场次没有人评论
+    const comments = R() < 0.3 ? [{ at: _clock(600 + Math.floor(R() * 7000)), ...pick(COMMENTS) }] : [];
     return {
       id,
       day: d,
       synthetic: true,
       title: dayTitle(d),
-      desc: descs[d % descs.length],
       lighting,
       start: isWeekendMatinee ? '14:00' : '21:00',
       durSec,
       plays: plays(id, basePlays),
       viewers: 4 + (d % 5),
       thumb,
-      comments: [
-        { at: '04:15', user: p1, text: '打卡第 ' + d + ' 天，今晚也准时到了。' },
-        { at: '42:10', user: p2, text: '雨声配写字声真的很安心。' },
-      ],
-      replay: [
-        { t: 3, user: '在吗', text: '晚上好' },
-        { t: 11, user: p1, text: '来了来了，摊开书本' },
-        { t: 22, user: '寞寞', text: '晚上好呀，今天也一起安静写一会儿吧', kind: 'her' },
-        { t: 39, user: p2, text: '第一轮番茄钟走起' },
-      ],
-      pool: {
-        [p1]: ['这章题量真不少', '喝口水继续', '雨声好催眠但还得撑住'],
-        [p2]: ['翻页声听着很踏实', '再写半小时收工'],
-        寞寞: ['累了就活动一下肩膀哦', '今天也辛苦啦'],
-      },
+      comments,
+      replay,
+      pool,
       moments: [],
     };
   }
@@ -985,8 +988,8 @@
         const rs = runStateApi.get();
         const hud = doc.createElement('div');
         hud.className = 'day0-raw-hud';
-        hud.innerHTML = `<div class="d0-top"><span class="d0-pill">试播</span><span class="d0-meta">无背景音乐 · 仅「在吗」在线</span></div>`
-          + `<div class="d0-bot"><span class="d0-clock tnum">第0天 · 21:00</span><span class="d0-dur tnum">总时长 ${rs.trueRoom.durText}</span></div>`;
+        hud.innerHTML = `<div class="d0-top"><span class="d0-pill">试播</span></div>`
+          + `<div class="d0-bot"><span class="d0-clock tnum">第0天 · 21:00</span></div>`;
         const penCard = doc.createElement('div');
         penCard.className = 'day0-pen-closeup';
         penCard.hidden = true;
@@ -994,17 +997,6 @@
           + `<svg viewBox="0 0 220 34" width="188" height="28" aria-hidden="true"><rect x="12" y="11" width="16" height="11" rx="2.4" fill="#d9c487" stroke="#6c5622" stroke-width="1"/><polygon points="26,10 176,10.4 182,12 182,21 176,22.6 26,23" fill="#e5b935" fill-opacity=".86" stroke="#6a4e11" stroke-width="1"/><rect x="64" y="14.8" width="110" height="3.2" rx="1" fill="#241a12" opacity=".9"/><polygon points="182,12 204,15.2 204,17.8 182,21" fill="#c9a54a" stroke="#5f4716" stroke-width=".9"/><circle cx="206" cy="16.5" r="1.2" fill="#1e1b18"/></svg>`;
         cur.day0PenCard = penCard;
         L.append(hud, penCard);
-        if (scrub && vod.penCloseAt && vod.durSec) {
-          const mk = doc.createElement('button');
-          mk.type = 'button';
-          mk.className = 'day0-scrub-mark';
-          mk.title = '21:44';
-          mk.style.left = Math.min(96, Math.max(4, (vod.penCloseAt / vod.durSec) * 100)) + '%';
-          mk.addEventListener('pointerdown', (e) => e.stopPropagation());
-          mk.addEventListener('click', (e) => { e.stopPropagation(); ui().vodPlayer?.seek?.(vod.penCloseAt, true); });
-          const tr = scrub.querySelector('.tr');
-          if (tr) tr.append(mk);
-        }
       }
 
       if (vod.screen) {
@@ -1355,7 +1347,7 @@
 
   function buildExtra(x) {
     const light = lightAt(x.at || now());
-    const track = tpl('extra_lines', [{ t: 6, text: '加更一小会儿（小声）' }, { t: 40, text: '{w}' }, { t: 90, text: '{w}' }, { t: 150, text: '等你回来（小声）' }]);
+    const track = tpl('extra_lines', [{ t: 6, text: '加更一小会儿' }, { t: 40, text: '{w}' }, { t: 90, text: '{w}' }, { t: 150, text: '等你回来' }]);
     const dur = x.dur || 184;
     return {
       id: 'extra', generated: true, title: '陪你自习 · 加更', day: WW.clock ? WW.clock.dayNumber() : 1031, lighting: light, durSec: dur, plays: plays('extra', 1),
