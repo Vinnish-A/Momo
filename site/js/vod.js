@@ -9,7 +9,7 @@
   const doc = root.document;
 
   const V = { list: [], clips: {}, cur: null, stage: null, D: null, wired: false, pendingSeek: null };
-  // ---------- Seeded Run State (#20 Intimacy Board 1-9 PIN + E10-E20 + 6 Save Slots) ----------
+  // ---------- Seeded Run State (#20 Intimacy Board 1-8 PIN + E10-E20 + 6 Save Slots) ----------
   const RUN_STATE_KEY = 'momo_run_state';
   const SESSION_TAINTS_KEY = 'momo_session_taints';
 
@@ -74,10 +74,9 @@
     return cur;
   }
 
-  // Build 9-entry Intimacy Board (ranks 1..9) mixing 5 live regulars + 4 deceased accounts at their exact seeded ranks
-  const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411, 286];
+  // Build 8-entry Intimacy Board (ranks 1..8) mixing 4 live regulars + 4 deceased accounts at their exact seeded ranks
+  const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411];
   const LIVE_BOARD_ACTORS = [
-    { name: '在吗', av: 'zaima', lv: 1, deceased: false },
     { name: '27', av: 'n27', lv: 12, deceased: false },
     { name: '夜航', av: 'yehang', lv: 7, deceased: false },
     { name: '芝士焗饭', av: 'cheese', lv: 5, deceased: false },
@@ -85,8 +84,8 @@
   ];
   function buildIntimacyBoardFromRanks(doorPinRanks, seed) {
     const prng = mulberry32((seed >>> 0) ^ 0x51F2A9);
-    const byRank = new Array(10).fill(null);
-    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '原主播寞寞', av: 'default', lv: 0, deceased: true, isOldHost: true, incidentDay: 0 };
+    const byRank = new Array(9).fill(null);
+    byRank[doorPinRanks.host0] = { rank: doorPinRanks.host0, name: '在吗', av: 'zaima', lv: 0, deceased: true, isOldHost: true, incidentDay: 0 };
     byRank[doorPinRanks.juzi412] = { rank: doorPinRanks.juzi412, name: '橘子汽水', av: 'default', lv: 3, deceased: true, incidentDay: 412 };
     byRank[doorPinRanks.ayou655] = { rank: doorPinRanks.ayou655, name: '阿柚', av: 'default', lv: 4, deceased: true, incidentDay: 655 };
     byRank[doorPinRanks.xiaolin868] = { rank: doorPinRanks.xiaolin868, name: '小林', av: 'default', lv: 3, deceased: true, incidentDay: 868 };
@@ -97,20 +96,20 @@
       const tmp = livePool[i]; livePool[i] = livePool[j]; livePool[j] = tmp;
     }
     const HOURS_BY_NAME = {
-      '原主播寞寞': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024,
+      '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024,
       '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912,
     };
     const AV_BY_NAME = {
-      '原主播寞寞': 'emptydoor', '在吗': 'zaima', '橘子汽水': 'cocoa', '阿柚': 'umbrella',
+      '在吗': 'zaima', '橘子汽水': 'cocoa', '阿柚': 'umbrella',
       '小林': 'lamp', '夜航': 'yehang', '27': 'default', '芝士焗饭': 'zhishi', '小满': 'xiaoman',
     };
     let li = 0;
     const out = [];
-    for (let rk = 1; rk <= 9; rk++) {
+    for (let rk = 1; rk <= 8; rk++) {
       const entry = byRank[rk] || Object.assign({ rank: rk }, livePool[li++]);
       entry.rank = rk;
       entry.days = RANK_DAYS_TABLE[rk - 1];
-      entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '原主播寞寞');
+      entry.legacyHost = Boolean(entry.isOldHost || entry.legacyHost || entry.name === '在吗');
       entry.level = entry.legacyHost ? 0 : (entry.level != null ? entry.level : entry.lv);
       entry.avatar = AV_BY_NAME[entry.name] || entry.avatar || entry.av || 'default';
       entry.hours = HOURS_BY_NAME[entry.name] || (entry.days * 8);
@@ -132,17 +131,17 @@
     const code = '0' + F + rrStr;
     const vodDurSec = F * 60 + RR;
 
-    // Pick 4 distinct ranks in 1..9 for Day 0 (原主播寞寞), Day 412 (橘子汽水), Day 655 (阿柚), Day 868 (小林)
-    const pool1to9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-    for (let i = pool1to9.length - 1; i > 0; i--) {
+    // Pick 4 distinct ranks in 1..8 for Day 0 (在吗，原主播), Day 412 (橘子汽水), Day 655 (阿柚), Day 868 (小林)
+    const pool1to8 = [1, 2, 3, 4, 5, 6, 7, 8];
+    for (let i = pool1to8.length - 1; i > 0; i--) {
       const j = Math.floor(prng() * (i + 1));
-      const tmp = pool1to9[i]; pool1to9[i] = pool1to9[j]; pool1to9[j] = tmp;
+      const tmp = pool1to8[i]; pool1to8[i] = pool1to8[j]; pool1to8[j] = tmp;
     }
     const doorPinRanks = {
-      host0: pool1to9[0],
-      juzi412: pool1to9[1],
-      ayou655: pool1to9[2],
-      xiaolin868: pool1to9[3],
+      host0: pool1to8[0],
+      juzi412: pool1to8[1],
+      ayou655: pool1to8[2],
+      xiaolin868: pool1to8[3],
     };
     const doorPin = `${doorPinRanks.host0}${doorPinRanks.juzi412}${doorPinRanks.ayou655}${doorPinRanks.xiaolin868}`;
     const intimacyBoard = buildIntimacyBoardFromRanks(doorPinRanks, seed);
@@ -177,7 +176,7 @@
   }
 
   function isValidNewPin(pin, ranks) {
-    if (typeof pin !== 'string' || !/^[1-9]{4}$/.test(pin)) return false;
+    if (typeof pin !== 'string' || !/^[1-8]{4}$/.test(pin)) return false;
     if (new Set(pin.split('')).size !== 4) return false;
     if (!ranks || typeof ranks !== 'object') return false;
     const expected = `${ranks.host0 || ''}${ranks.juzi412 || ''}${ranks.ayou655 || ''}${ranks.xiaolin868 || ''}`;
@@ -187,19 +186,15 @@
   function normalizeRunState(s) {
     if (!s || typeof s !== 'object') return null;
     if (!s.trueRoom || ![3, 4, 5, 6].includes(+s.trueRoom.floor) || +s.trueRoom.room < 3 || +s.trueRoom.room > 14) return null;
-    if (!isValidNewPin(s.doorPin, s.doorPinRanks)) return null;
+    if (s.intimacyBoard?.length !== 8 || !isValidNewPin(s.doorPin, s.doorPinRanks)) return createFreshRunState(s.seed, s.activeSlot);   // 名次是种子排出来的，和后端对得上
     let F = +s.trueRoom.floor, RR = +s.trueRoom.room;
     if (F === 3 && RR === 14) RR = 11;
     const rrStr = String(RR).padStart(2, '0');
     s.seed = (Number(s.seed) >>> 0) || 20261213;
     s.activeSlot = Math.min(6, Math.max(1, +s.activeSlot || 1));
     s.trueRoom = { floor: F, room: RR, label: String(F) + rrStr, code: '0' + F + rrStr, vodDurSec: F * 60 + RR, durText: '0' + F + ':' + rrStr };
-    if (!Array.isArray(s.intimacyBoard) || s.intimacyBoard.length !== 9) {
-      s.intimacyBoard = buildIntimacyBoardFromRanks(s.doorPinRanks, s.seed);
     s.intimacyRanks = s.intimacyBoard;
     s.pin1F = s.doorPin;
-    if (!s.runSeed) s.runSeed = String(s.seed);
-    }
     if (!Array.isArray(s.agreedActors)) s.agreedActors = [];
     if (!s.agreedSignalWords || typeof s.agreedSignalWords !== 'object') s.agreedSignalWords = {};
     s.knowsOthersExiting = Boolean(s.knowsOthersExiting);
@@ -295,7 +290,7 @@
   setTimeout(() => syncRunStateToBackend(_bootRunState), 600);
 
   const REG_INFO = () => WW.director?.REG_INFO || {};
-  const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588', 原主播寞寞: '#7d7578' };
+  const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588' };
   const DECEASED_BY_VOD = { d0412: '橘子汽水', d0655: '阿柚', d0868: '小林' };
   const isHerUser = (u) => u === '寞寞';
 

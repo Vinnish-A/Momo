@@ -748,7 +748,7 @@
     const li = el('li', { class: 'mrow' + (m.regular ? ' is-reg' : '') + (s === 'grey' ? ' is-grey' : '') + (s === 'gone' ? ' is-gone' : '') + (s === 'deleted' ? ' is-deleted' : ''), tabindex: '0', role: 'button', 'data-name': m.name });
     li.append(el('img', { src: _.avatarUrl(m.avatar, m.name), alt: '', loading: 'lazy' }));
     const mi = el('div', { class: 'mi' });
-    const mn = el('div', { class: 'mn' }, el('span', { text: _.nick(m.name) }));
+    const mn = el('div', { class: 'mn' }, el('span', { text: m.name }));
     if (s !== 'deleted' && (m.level || m.badge)) mn.insertAdjacentHTML('beforeend', _.badgeHtml(m.badge || m.level));
     const on = s === 'watching' || s === 'grey';
     const md = on ? el('div', { class: 'md', 'data-watch': m.name, text: watchedText(m) }) : el('div', { class: 'md', text: (m.seenText || (j ? t('joined', { date: _.dateLabel(j, true) }) : '')) });
@@ -787,7 +787,7 @@
     for (const m of mList) {
       const s = stateOf(m), j = members.joinedAt(m), ld = members.lastDate(m);
       const tr = el('tr', { tabindex: '0', class: s === 'grey' || s === 'deleted' ? 'is-grey' : '' });
-      const who = el('td', null, el('div', { class: 'who' }, el('img', { src: _.avatarUrl(m.avatar, m.name), alt: '', style: s === 'grey' || s === 'gone' || s === 'deleted' ? { filter: 'grayscale(1)', opacity: '.55' } : null }), el('span', { text: _.nick(m.name), style: s === 'gone' ? { textDecoration: 'line-through', color: 'var(--ink-4)' } : s === 'grey' || s === 'deleted' ? { color: 'var(--ink-4)' } : null })));
+      const who = el('td', null, el('div', { class: 'who' }, el('img', { src: _.avatarUrl(m.avatar, m.name), alt: '', style: s === 'grey' || s === 'gone' || s === 'deleted' ? { filter: 'grayscale(1)', opacity: '.55' } : null }), el('span', { text: m.name, style: s === 'gone' ? { textDecoration: 'line-through', color: 'var(--ink-4)' } : s === 'grey' || s === 'deleted' ? { color: 'var(--ink-4)' } : null })));
       if (m.level != null || m.badge) who.firstChild.insertAdjacentHTML('beforeend', _.badgeHtml(m.badge || m.level));
       tr.append(who,
         el('td', { class: 'dim hide-sm', text: j ? _.dateLabel(j, false) : '' }),
@@ -802,7 +802,7 @@
   };
 
   // ================================================================ 会员卡片
-  const REG_DAYS = { '在吗': 1031, '27': 1029, '夜航': 1031, '芝士焗饭': 1031, '小满': 1027, '原主播寞寞': 1031 };
+  const REG_DAYS = { '在吗': 1031, '27': 1029, '夜航': 1031, '芝士焗饭': 1031, '小满': 1027 };
   const leftAt = new Map();
   const markLeft = (name) => { if (name && (REG_DAYS[name] != null || (members.get(name) || {}).watchDays != null) && !leftAt.has(name)) leftAt.set(name, Date.now()); };
   _.on('ui:viewerState', (e) => { if (e && e.state === 'grey') markLeft(e.name); });
@@ -829,7 +829,7 @@
       const ld = members.lastDate(m);
       mcard.innerHTML = '';
       const top = el('div', { class: 'mc-top' }, el('img', { src: _.avatarUrl(m.avatar, name), alt: '' }));
-      const h = el('h4', { text: _.nick(name) });
+      const h = el('h4', { text: name });
       h.append(el('span', { class: 'st' + (s === 'watching' ? ' is-watching' : ''), text: stateText(s) }));
       const tw = el('div', null, h);
       if (s !== 'deleted' && (m.level || m.badge)) tw.insertAdjacentHTML('beforeend', _.badgeHtml(m.badge || m.level));
@@ -877,7 +877,7 @@
       const fol = isSelf ? (ist.following ? 1 : 0) : m.follows != null ? m.follows : days != null ? 1 : null;
       if (s !== 'deleted' && fol != null) mcard.append(el('div', { class: 'mc-follows', text: t('cardFollows', { n: fol }) }));
       const isDeadVod = WW.vod.isDeadVodAccount(name) && vods.isUnlocked(WW.vod.DEAD_VOD_ACCOUNTS[name].vodId);
-      const canDm = ['27', '夜航', '芝士焗饭', '小满', '原主播寞寞', '在吗'].includes(name);
+      const canDm = ['27', '夜航', '芝士焗饭', '小满', '在吗'].includes(name);
       if (!isSelf && (isDeadVod || (canDm && s !== 'deleted'))) {
         const dmAct = el('button', { type: 'button', class: 'mc-dm-btn', html: icon('dm') + '<span>私聊</span>', 'data-dm-target': name });
         dmAct.addEventListener('click', () => {

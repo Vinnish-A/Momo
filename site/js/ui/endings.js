@@ -142,7 +142,7 @@
     const frozen = el('ul', { class: 'de-online', 'aria-label': '在线列表' },
       ...ranks.map((r) => el('li', { class: r.online ? 'is-on' : 'is-off' },
         el('img', { src: _.avatarUrl(r.avatar, r.name), alt: '' }),
-        el('span', { class: 'nm', text: _.nick(r.name) }),
+        el('span', { class: 'nm', text: r.name }),
         el('i', { class: 'dot', 'aria-label': r.online ? '在线' : '离线' }))));
 
     const card = el('div', { class: 'de-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText },

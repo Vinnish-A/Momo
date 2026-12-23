@@ -1,7 +1,7 @@
 // 右侧 340px 互动栏：顶栏切换（公屏 / 亲密度榜 / 聊过的人各一个窗口）+ 在线观众按钮、
 // 公屏弹幕列表（置顶、醒目留言、自动滚动、历史回翻、拍一拍、@提及）、
 // 私聊工作区（27 / 芝士焗饭 / 小满 / 夜航 + 回放已故账号会话、截图附件灯箱、信号约定系统提示、100% 兼容 WW.ui.dm.show）、
-// 亲密度榜 1–9 名（4 个 24h 在线已故老账号 × 出事时间线 = 1F 密码，Act 5「救我」0.4–2.2s 错落熄灯）、
+// 亲密度榜 1–8 名（4 个 24h 在线已故老账号 × 出事时间线 = 1F 密码，Act 5「救我」0.4–2.2s 错落熄灯）、
 // 以及五幕叙事态轻盈输入框（保留 WW.ui.chat.inputEl 原生节点 + 行内灰色幽灵补全 + Tab 键帽补全）。
 (function (root) {
   'use strict';
@@ -19,7 +19,7 @@
   // ---------------------------------------------------------------- 名字颜色
   const NAME_COLORS = {
     '夜航': '#3f8682', '芝士焗饭': '#c9792b', '小满': '#5c914b', '27': '#7d7478',
-    '在吗': '#8d8488', '原主播寞寞': '#7a7074', '橘子汽水': '#c87338', '阿柚': '#b38b2d', '小林': '#5c7fa8',
+    '在吗': '#8d8488', '橘子汽水': '#c87338', '阿柚': '#b38b2d', '小林': '#5c7fa8',
   };
   const PALETTE = ['#84689e', '#a86476', '#4f809e', '#9c754c', '#648f74', '#ac6b59', '#87755b', '#5d7896'];
   _.nameColor = function (name, c) {
@@ -143,7 +143,7 @@
     if (isHer) head += `<span class="tag-host">${esc(t('hostTag'))}</span>`;
     else if (badge) head += _.badgeHtml(badge);
     const stag = isSelf ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
-    if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(_.nick(name))}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
+    if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
     const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'photo', 'clip', 'deleted', 'fu'].includes(kind);
     if (kind === 'qbox') {
       const q = String(m.text || '').replace(/^（提问箱）问：/, '');
@@ -283,10 +283,10 @@
         input.placeholder = t('dmDeletedPh') || '该账号已注销，无法发送消息';
       } else if (th.status === 'offline') {
         input.disabled = true;
-        input.placeholder = _.nick(curContact) + ' 已离开直播间';
+        input.placeholder = curContact + ' 已离开直播间';
       } else {
         input.disabled = publicDisabledSaved;
-        input.placeholder = t('dmInputPh', { who: _.nick(curContact) });
+        input.placeholder = t('dmInputPh', { who: curContact });
       }
     } else {
       input.disabled = publicDisabledSaved;
@@ -506,7 +506,7 @@
 
   // ================================================================ 私聊工作区（WW.ui.dm）
   const DM_REGULARS = ['27', '芝士焗饭', '小满', '夜航'];
-  const DM_OLD = ['原主播寞寞', '在吗', '橘子汽水', '阿柚', '小林'];   // 收得到、没人看的号。只有后三个在回放里会有人回一次
+  const DM_OLD = ['在吗', '橘子汽水', '阿柚', '小林'];   // 收得到、没人看的号。只有后三个在回放里会有人回一次
   const dmState = {
     current: null,   // 正开着的私聊窗口
     threads: new Map(),
@@ -576,7 +576,7 @@
       const b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(on), 'data-who': name,
         class: 'ctab dm-contact ' + statusMeta(th.status).cls + (on ? ' is-on' : '') },
         el('img', { src: _.avatarUrl(null, name), alt: '' }),
-        el('span', { text: _.nick(name) }),
+        el('span', { text: name }),
         el('i', { class: 'dmc-dot', hidden: !(th.unread > 0) }));
       b.addEventListener('click', () => chat.setTab('dm', { contact: name }));
       return b;
@@ -924,7 +924,7 @@
     if (p && p.actor && p.state === 'HOSTILE_LOCKED') dmApi.setStatus(p.actor, 'blocked');
   });
 
-  // ================================================================ 亲密度榜 1–9 名（WW.ui.intimacy）
+  // ================================================================ 亲密度榜 1–8 名（WW.ui.intimacy）
   const intState = {
     extinguished: new Set(),
     deceasedGrey: false,
@@ -933,28 +933,27 @@
   function getIntimacyRanks() {
     if (WW.runState && WW.runState.get) {
       const rs = WW.runState.get();
-      if (Array.isArray(rs.intimacyRanks) && rs.intimacyRanks.length === 9) return rs.intimacyRanks;
+      if (Array.isArray(rs.intimacyRanks) && rs.intimacyRanks.length === 8) return rs.intimacyRanks;
     }
     return [
-      { rank: 1, name: '在吗', day: 1, deceased: false, level: 1, hours: 24744, score: 99420 },
-      { rank: 2, name: '原主播寞寞', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 88310 },
-      { rank: 3, name: '夜航', day: 1, deceased: false, level: 7, hours: 7410, score: 79640 },
-      { rank: 4, name: '橘子汽水', day: 412, deceased: true, level: 3, hours: 14856, score: 71280 },
-      { rank: 5, name: '27', day: 2, deceased: false, level: 12, hours: 6820, score: 64550 },
-      { rank: 6, name: '阿柚', day: 655, deceased: true, level: 4, hours: 9024, score: 58190 },
-      { rank: 7, name: '芝士焗饭', day: 1, deceased: false, level: 5, hours: 5290, score: 51420 },
-      { rank: 8, name: '小林', day: 868, deceased: true, level: 3, hours: 3912, score: 44860 },
-      { rank: 9, name: '小满', day: 5, deceased: false, level: 3, hours: 4180, score: 39210 },
+      { rank: 1, name: '在吗', day: 0, deceased: true, legacyHost: true, level: 0, hours: 24744, score: 99420 },
+      { rank: 2, name: '夜航', day: 1, deceased: false, level: 7, hours: 7410, score: 79640 },
+      { rank: 3, name: '橘子汽水', day: 412, deceased: true, level: 3, hours: 14856, score: 71280 },
+      { rank: 4, name: '27', day: 2, deceased: false, level: 12, hours: 6820, score: 64550 },
+      { rank: 5, name: '阿柚', day: 655, deceased: true, level: 4, hours: 9024, score: 58190 },
+      { rank: 6, name: '芝士焗饭', day: 1, deceased: false, level: 5, hours: 5290, score: 51420 },
+      { rank: 7, name: '小林', day: 868, deceased: true, level: 3, hours: 3912, score: 44860 },
+      { rank: 8, name: '小满', day: 5, deceased: false, level: 3, hours: 4180, score: 39210 },
     ];
   }
 
   function paintIntimacy() {
     const ranks = getIntimacyRanks();
     intList.innerHTML = '';
-    const FALLBACK_HOURS = { '原主播寞寞': 24744, '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
+    const FALLBACK_HOURS = { '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
     for (const rawR of ranks) {
       const r = Object.assign({
-        legacyHost: Boolean(rawR.legacyHost || rawR.isOldHost || rawR.name === '原主播寞寞'),
+        legacyHost: Boolean(rawR.legacyHost || rawR.isOldHost || rawR.name === '在吗'),
         avatar: rawR.avatar || rawR.av || null,
         level: rawR.level != null ? rawR.level : (rawR.lv || 0),
         hours: rawR.hours != null ? rawR.hours : (FALLBACK_HOURS[rawR.name] || (rawR.days ? rawR.days * 8 : 3600)),
@@ -978,7 +977,7 @@
         el('img', { src: _.avatarUrl(r.avatar, r.name), alt: '' }),
         el('i', { class: 'int-dot ' + (isOff ? 'is-off' : 'is-on'), title: isOff ? '离线' : '在线观看中' }));
       const info = el('div', { class: 'int-info' });
-      const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: _.nick(r.name) }));
+      const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: r.name }));
       if (r.legacyHost) nmLine.append(el('span', { class: 'int-legacy-tag', text: '初代房主' }));
       else if (r.level) nmLine.insertAdjacentHTML('beforeend', _.badgeHtml(r.level));
       const subText = isDead
@@ -1032,7 +1031,7 @@
         if (rs.pin1F) return rs.pin1F;
       }
       const ranks = getIntimacyRanks();
-      return ['原主播寞寞', '橘子汽水', '阿柚', '小林'].map((nm) => {
+      return ['在吗', '橘子汽水', '阿柚', '小林'].map((nm) => {
         const hit = ranks.find((r) => r.name === nm);
         return hit ? String(hit.rank) : '1';
       }).join('');
@@ -1042,7 +1041,7 @@
     setAllDeceasedGrey(on = true) {
       intState.deceasedGrey = !!on;
       paintIntimacy();
-      for (const nm of ['原主播寞寞', '橘子汽水', '阿柚', '小林']) {
+      for (const nm of ['在吗', '橘子汽水', '阿柚', '小林']) {
         viewers.grey(nm, !!on);
         if (ui.members && ui.members.setState) ui.members.setState(nm, on ? 'offline' : 'grey');
       }
@@ -1107,7 +1106,7 @@
     if (activeTab !== 'public') chat.setTab('public');
     const v = input.value, a = input.selectionStart != null && doc.activeElement === input ? input.selectionStart : v.length, b = input.selectionEnd != null && doc.activeElement === input ? input.selectionEnd : v.length;
     const pre = v.slice(0, a), post = v.slice(b);
-    const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + _.nick(name) + ' ';
+    const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '@' + name + ' ';
     if (len(pre + ins + post) > messageLimit) return false;
     input.value = pre + ins + post;
     updCount(); syncGhostMirror();
@@ -1646,7 +1645,7 @@
     atQ.items.forEach((u, i) => {
       const info = seenUsers.get(u) || {};
       const b = el('button', { class: 'at-item' + (i === atQ.sel ? ' is-on' : ''), type: 'button', role: 'option', 'aria-selected': i === atQ.sel ? 'true' : 'false', tabindex: '-1' },
-        el('img', { src: _.avatarUrl(u === t('host') ? 'her' : info.avatar || null, u), alt: '' }), el('span', { text: _.nick(u) }));
+        el('img', { src: _.avatarUrl(u === t('host') ? 'her' : info.avatar || null, u), alt: '' }), el('span', { text: u }));
       if (u === t('host')) b.append(el('small', { text: t('hostTag') }));
       b.addEventListener('pointerdown', (e) => e.preventDefault());
       b.addEventListener('click', () => { atQ.sel = i; atChoose(); });
@@ -1669,7 +1668,7 @@
     if (!atQ) return;
     const u = atQ.items[atQ.sel];
     const v = input.value, pre = v.slice(0, atQ.start), post = v.slice(atQ.end).replace(/^\s+/, '');
-    const ins = '@' + _.nick(u) + ' ';
+    const ins = '@' + u + ' ';
     atClose();
     if (len(pre + ins + post) > messageLimit) return;
     input.value = pre + ins + post;

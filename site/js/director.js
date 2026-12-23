@@ -1709,8 +1709,7 @@
       else if (k === 3) at(rand(3000, 4000), () => sysLine(`27 拍了拍 ${nm}`, 'pat'));
       return;
     }
-    if (user === '在吗') { at(rand(1800, 2600), () => say('在吗', '在吗')); return; }
-    if (C.silent.has(user)) return;                              // 走了的人：没有回应
+    if (C.GONE.includes(user) || C.silent.has(user)) return;                              // 走了的人：没有回应
     const lines = PAT_LINES[user];
     if (!lines) { if (Math.random() < 0.3) at(rand(1800, 3200), () => say(user, '？')); return; }
     if (st.stage >= 3 && !st.said['patLate:' + user]) { st.said['patLate:' + user] = true; save(); at(rand(2200, 3600), () => say(user, PAT_LATE[user])); return; }

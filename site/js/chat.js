@@ -121,16 +121,16 @@
   }
   // 这句话是对谁说的：明着 @ 了谁就是谁（@ 的必须是聊天里出现过的人）；
   // 没 @、也没叫她，而 60 秒内有观众 @ 过你（之后她没再 @ 你）→ 在回那个观众
-  // 第 0 天那个号叫「原主播寞寞」，名字里带着她的名字：说的是那个号，就不算在叫她
+  // 第 0 天的原主播就是「在吗」这个号：说原主播，就不算在叫她
   const OLD_HOST_AT = /^(原主播|第一个(寞寞|主播)|(之前|以前)(那个|的)?(寞寞|主播))/;
-  const namesHer = (t) => /寞寞|主播/.test(String(t || '').replace(/原主播(寞寞)?/g, ''));
+  const namesHer = (t) => /寞寞|主播/.test(String(t || '').replace(/原主播/g, ''));
   function addressee(text) {
     const t = String(text || '');
     const m = t.match(/[@＠]\s*([^\s@＠：:，,。！？!?]{1,16})/);
     if (m) {
       const nm = m[1];
       if (/^(寞寞|主播)/.test(nm)) return '寞寞';
-      if (OLD_HOST_AT.test(nm)) return '原主播寞寞';
+      if (OLD_HOST_AT.test(nm)) return '在吗';
       const known = [...new Set(C.recent.filter((r) => !r.self).map((r) => r.user))].concat(C.regulars || [], ghostNames(), GONE);
       const hit = known.filter((u) => u && nm.startsWith(u)).sort((a, b) => b.length - a.length)[0];
       if (hit) return hit;
@@ -474,10 +474,10 @@
     // @ 的人已经不说话了（小满、夜航走了以后）：她接
     if (toViewer && toViewer !== '27' && C.regulars.includes(toViewer) && C.silent.has(toViewer)) toViewer = '';
     const atOther = !!toViewer && !isHerName(toViewer) && toViewer !== '主播';   // @了别人：被@的人回（常驻、路人），她不接
-    // @ 回来的那个路人、「在吗」、小林、橘子汽水：谁都不接，她也不接。回来的号和「在吗」隔很久只回一个「在吗」，一局一次
+    // @ 回来的那个路人、死号：谁都不接，她也不接。死号从不说话；回来的那个隔很久回一个「在吗」，一局一次
     if (atOther && isGhost(toViewer)) {
       for (const e of es) { e.done = true; why(e, '@' + toViewer + ': nobody answers'); }
-      if (toViewer !== '小林' && toViewer !== '橘子汽水') ghostEcho(toViewer);
+      if (!GONE.includes(toViewer)) ghostEcho(toViewer);
       return;
     }
     // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接。话照样交给后端：剧情和常驻都要知道玩家说了什么
@@ -631,9 +631,9 @@
 
   // 他@了谁，谁先回：常驻观众用后端写的那句（没有就用写好的），夜航只会「嗯」，27 归导演管，路人四成回一个字。
   // 返回有没有人真的回了（排队的弹幕 show 会先返回 null，这里用 now 直接出，不被节奏吃掉）
-  // 不会回话的人：回来的那个路人（导演的 st.said.precName）、「在吗」这个老号；小林、橘子汽水只是名字还挂着
-  const GONE = ['小林', '橘子汽水', '阿柚', '原主播寞寞'];
-  function ghostNames() { const s = WW.director?.st?.said || {}; return ['在吗'].concat(s.precName ? [s.precName] : []); }
+  // 不会回话的人：回来的那个路人（导演的 st.said.precName）；死号的名字还挂着，从不说话
+  const GONE = C.GONE = ['在吗', '橘子汽水', '阿柚', '小林'];
+  function ghostNames() { const s = WW.director?.st?.said || {}; return s.precName ? [s.precName] : []; }
   function isGhost(to) { return !!to && (ghostNames().includes(to) || GONE.includes(to)); }
   function ghostEcho(to) {
     const d = WW.director, said = d?.st?.said;
@@ -641,7 +641,7 @@
     C.ghostEchoed = true; if (said) said.ghostEcho = 1;
     later(rand(22000, 34000), () => {
       if (WW.climax?.running || d?.st?.ended) return;
-      try { ui()?.chat?.push?.({ user: to, text: '在吗', kind: 'viewer', avatar: to === '在吗' ? 'zaima' : 'emptydoor', time: new Date() }); } catch (e) { /* ignore */ }
+      try { ui()?.chat?.push?.({ user: to, text: '在吗', kind: 'viewer', avatar: 'emptydoor', time: new Date() }); } catch (e) { /* ignore */ }
     });
   }
   async function atAnswer(to, j, t0, ep) {

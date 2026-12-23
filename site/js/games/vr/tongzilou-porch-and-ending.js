@@ -834,12 +834,12 @@ export class RealRecordedFoleyEngine {
 // 3. URL & `localStorage('momo_run_state')` ACT 5 CONFIG + SCREAM SCHEDULER
 // ============================================================================
 export function normalizeDoorPinRanks(rawRanks, pinStr) {
-  const p = String(pinStr || '1379');
+  const p = String(pinStr || '1378');
   const r = (rawRanks && typeof rawRanks === 'object') ? rawRanks : {};
   const d0 = Number(r.host0 ?? r.day0_host ?? p[0]) || 1;
   const d1 = Number(r.juzi412 ?? r.day412_orange ?? p[1]) || 3;
   const d2 = Number(r.ayou655 ?? r.day655_ayou ?? p[2]) || 7;
-  const d3 = Number(r.xiaolin868 ?? r.day868_xiaolin ?? p[3]) || 9;
+  const d3 = Number(r.xiaolin868 ?? r.day868_xiaolin ?? p[3]) || 8;
   return {
     host0: d0,
     juzi412: d1,
@@ -1103,7 +1103,7 @@ export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
     ending: 'C',
     ending_title: '意义的荒原',
     stream_status: '直播已结束',
-    dead_accounts_offline: ['原主播寞寞', '橘子汽水', '阿柚', '小林'],
+    dead_accounts_offline: ['在吗', '橘子汽水', '阿柚', '小林'],
     completed_at: '2026-12-13'
   });
   try {
@@ -2530,7 +2530,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     monCtx.fillRect(cx, cy, cw, ch);
 
     // Online viewer green dots (4 permanent dead accounts)
-    const deadAccounts = ['寞寞', '橘子汽水', '阿柚', '小林'];
+    const deadAccounts = ['在吗', '橘子汽水', '阿柚', '小林'];
     monCtx.font = '11px "Noto Sans CJK SC", sans-serif';
     deadAccounts.forEach((acc, i) => {
       const ay = cy + 18 + i * 18;

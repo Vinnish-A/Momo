@@ -351,14 +351,14 @@ def main() -> None:
         )
         assert_true(board_res["headVisible"], "Desktop .chat-head tab bar must stay visible on Intimacy Board tab")
         assert_true("undefined" not in board_res["bText"], f"Intimacy Board must never render undefined: {board_res['bText']}")
-        assert_true(board_res["count"] == 9, f"Intimacy board must have 9 ranks (1..9), got {board_res['count']}")
+        assert_true(board_res["count"] == 8, f"Intimacy board must have 8 ranks (1..8), got {board_res['count']}")
         assert_true(
-            set(board_res["deceased"]) == {"原主播寞寞", "橘子汽水", "阿柚", "小林"},
+            set(board_res["deceased"]) == {"在吗", "橘子汽水", "阿柚", "小林"},
             f"Intimacy board must include all 4 deceased accounts, got {board_res['deceased']}",
         )
         assert_true(
-            bool(re.fullmatch(r"[1-9]{4}", str(board_res["pin"]))),
-            f"Intimacy board 1F PIN must be 4 digits from 1..9, got {board_res['pin']!r}",
+            bool(re.fullmatch(r"[1-8]{4}", str(board_res["pin"]))),
+            f"Intimacy board 1F PIN must be 4 digits from 1..8, got {board_res['pin']!r}",
         )
         snap(cdp, page, "03b_desktop_intimacy_board.png")
         page.evaluate("WW.ui.chat.setTab('public');")
