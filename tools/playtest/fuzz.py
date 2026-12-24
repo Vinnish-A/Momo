@@ -358,6 +358,8 @@ class Run:
             and r.random() < 0.14
         ):
             return ["等待", math.ceil(v["remaining"])]
+        if options == ["zaima"]:
+            return ["选择", "zaima"] if force or r.random() < 0.7 else ["公屏", r.choice(["我路过", "晚上好"])]
         if n == "welcome" and not force:
             return ["公屏", r.choice(["我路过", "我准备考研", "期末考试"])]
         if n == "request" and r.random() < 0.35 and not force:

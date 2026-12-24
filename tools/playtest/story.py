@@ -6,6 +6,7 @@ from pathlib import Path
 ACTS = dict(I="第一幕", II="第二幕", III="第三幕", IV="第四幕", V="第五幕")
 ENDINGS = {
     "dead": "Dead End（死亡黑屏）",
+    "removed": "被移出直播间",
     "A": "A《一直都在》",
     "B": "B《正在输入》",
     "C": "C《意义的荒原》",
@@ -15,7 +16,7 @@ BEATS = {}
 for number, items in [
     (
         1,
-        "welcome 进房，芝士问你是不是也要考研 exam 考研前的准备 finals 期末前的准备 visiting 她转头提醒小满",
+        "arrival 刚进屋，随便聊聊 poke 芝士催你发「在吗」 nudge 芝士又催了一遍 flood 公屏刷满「在吗」 tips 系统消息一张张叠上来 stare 她停下笔盯着你问在吗 hello 她回了一句我在 removed 没打招呼，被移出直播间 welcome 芝士问你是不是也要考研 exam 考研前的准备 finals 期末前的准备 visiting 她转头提醒小满",
     ),
     (2, "delivery 提问箱亮了，外卖到了楼下"),
     (3, "rooster 鸡叫了一声，没人接话"),
@@ -68,6 +69,7 @@ for number, items in [
 for i in range(1, 12):
     BEATS["erase" + str(i)] = f"第2拍，抢退格第{i}轮"
 CHOICES = dict(
+    zaima="发在吗",
     return_pen="还笔",
     withhold="不还",
     pause="暂停回放",

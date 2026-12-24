@@ -27,6 +27,9 @@ def worker(phase):
             return res.json()
 
         if phase == "save":
+            hello = post("/choose/zaima")
+            res = client.post(path + "/settle", json=dict(name="hello", ticket=hello["ticket"]))
+            assert res.json()["node"] == "welcome", res.text
             post("/save/1")
             post("/choose/exam")
             post("/save/6")

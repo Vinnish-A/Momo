@@ -940,7 +940,7 @@
       { rank: 3, name: '橘子汽水', day: 412, deceased: true, level: 3, hours: 14856, score: 71280 },
       { rank: 4, name: '27', day: 2, deceased: false, level: 12, hours: 6820, score: 64550 },
       { rank: 5, name: '阿柚', day: 655, deceased: true, level: 4, hours: 9024, score: 58190 },
-      { rank: 6, name: '芝士焗饭', day: 1, deceased: false, level: 5, hours: 5290, score: 51420 },
+      { rank: 6, name: '芝士焗饭', day: 988, deceased: false, level: 5, hours: 1018, score: 51420 },
       { rank: 7, name: '小林', day: 868, deceased: true, level: 3, hours: 3912, score: 44860 },
       { rank: 8, name: '小满', day: 5, deceased: false, level: 3, hours: 4180, score: 39210 },
     ];
@@ -949,7 +949,7 @@
   function paintIntimacy() {
     const ranks = getIntimacyRanks();
     intList.innerHTML = '';
-    const FALLBACK_HOURS = { '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 5290, '小满': 4180, '小林': 3912 };
+    const FALLBACK_HOURS = { '在吗': 24744, '橘子汽水': 14856, '阿柚': 9024, '夜航': 7410, '27': 6820, '芝士焗饭': 1018, '小满': 4180, '小林': 3912 };
     for (const rawR of ranks) {
       const r = Object.assign({
         avatar: rawR.avatar || rawR.av || null,

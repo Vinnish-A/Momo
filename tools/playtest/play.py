@@ -439,7 +439,7 @@ class Game:
             self.wait(
                 max(
                     0,
-                    math.ceil(self.s["remaining"]),
+                    math.ceil(self.s["timeout"] if self.s["remaining"] is None else self.s["remaining"]),
                 )
             )
             self.post(self.path + "/timeout")

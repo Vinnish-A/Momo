@@ -53,6 +53,8 @@ def main():
             assert diverted["beat"]["reply"] == ["你是不是发错地方了"]
             base = "/api/mogents/story/" + sid
             assert client.post(base + "/choose/unknown").status_code == 400
+            hello = client.post(base + "/choose/zaima").json()
+            client.post(base + "/settle", json=dict(name="hello", ticket=hello["ticket"])).raise_for_status()
             for slot in [0, 7]:
                 assert client.post(f"{base}/save/{slot}").status_code == 400
             for slot in range(1, 7):
@@ -68,7 +70,7 @@ def main():
             )
             assert client.post(base + "/settle", json=receipt).status_code == 409
             assert client.post(base + "/restore/6").json()["node"] == "welcome"
-            assert client.get(base + "/ring").json()["path"] == ["welcome"]
+            assert client.get(base + "/ring").json()["path"] == ["arrival", "hello", "welcome"]
             assert client.post("/api/mogents/forget", json=dict(sid=sid)).json()[
                 "removed"
             ]

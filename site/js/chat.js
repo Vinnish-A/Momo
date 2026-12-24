@@ -330,7 +330,6 @@
     if (WW.climax?.running) return 'climax: the scripted minute, nobody answers';
     if (st.ended || C.muted) return 'stream over';
     if (e.rec?.scr) return 'scripted (' + e.rec.scr + '): she stays in the scene';
-    if ((st.stage || 0) <= 1 && !(st.said || {}).zaima) return 'zaima gate: before 在吗 only 在吗 counts';
     const l = LADDER.get(String(e.text || '').trim());
     if (l && l.at >= e.at - 500) return l.k + ' rung';
     if (e.rec?.to === '27') return '@27: 27 belongs to the director';

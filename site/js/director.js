@@ -165,7 +165,7 @@
     // 两种结局之后：余波
     if (st.ended) { WW.climax.aftermath({ revisit, left: st.s5 && !st.ended }); return; }
 
-    D.hold = true;     // 起好名字之前剧情不开始，吓人的、插曲、截图反应都不出
+    D.hold = true;     // 发「在吗」之前剧情不开始，吓人的、插曲、截图反应都不出
     if (sessionStorage.getItem('broadcast-over')) return fromTower(day);
     setupLive(day, revisit);
     wireUi();
@@ -176,8 +176,7 @@
     const go = async () => {
       if (ui().launcher.isOpen()) await new Promise(resolve=>bus().once('launcher:close', resolve));
       if (!WW.story.at) await named();
-      D.hold = false;
-      D.enteredAt=vnow();
+      Z.hold = true;
       await WW.story.start();
     };
     const sub = kickN() && !st.said.zaima ? `你被移出过直播间${kickN()}次` : undefined;
@@ -371,8 +370,9 @@
   D.breathe = breathe;
   let displayedAct = 0;
   D.presentStage = s => {
-    const n = ['','I','II','III','IV','V'].indexOf(s.act);
-    if (n > 1 || (n === 1 && !['welcome','exam','finals','visiting','delivery','rooster'].includes(s.node))) {
+    const n = ['','I','II','III','IV','V'].indexOf(s.act), early = [...LADDER, 'hello', 'removed'].includes(s.node);
+    if (Z.hold && !early) Z.hold = D.hold = false;
+    if (n > 1 || (n === 1 && !early && !['welcome','exam','finals','visiting','delivery','rooster'].includes(s.node))) {
       st.said.chicken = true;
       ui().live.setMic(true);
     }
@@ -559,9 +559,12 @@
       if(node==='taken') { st.cheeseAlive=false; WW.runState.patch({cheeseAlive:false}); }
       return;
     }
+    if (LADDER.includes(node)) return ladder(ctx);
     switch(node) {
+      case 'hello': await zHerHello(valid); return;
+      case 'removed': zClear(); zKick(); return;
       case 'welcome':
-        st.said.zaima=true;
+        st.said.zaima=true;   // 从断点直接进来的没走催「在吗」那段
         U.chat.setGhost(['我在准备期末考试','我在考研','路过随便看看'],'act1');
         cleanup(()=>U.chat.setGhost('','act1'));
         break;
@@ -759,6 +762,170 @@
   };
 
   // ---------- 第一段 ----------
+  // ---------- 芝士催你发「在吗」（第一幕第一拍）----------
+  // 起好名字只算进了屋：随便聊，不发「在吗」就一级一级往上催，最后把人踢出去。发了，一切当场停下来，芝士接着问考研。
+  // 哪一级、多少秒、走到哪儿都登记在 Monet（act-1.json 开头那几个节点），这里只管演和停表：
+  // Z.t 是这一级已经过了多少毫秒，玩家正在打字、开着回放或小游戏、切出页面时不走，数够了才报超时
+  const LADDER = D.ladder = ['arrival', 'poke', 'nudge', 'flood', 'tips', 'stare'];
+  const Z = { on: false, node: '', lvl: -1, t: 0, timers: new Set(), cards: [], wrongAt: 0 };
+  const zData = () => D.data.beats.zaima;
+  const zOn = () => LADDER.includes(WW.story.current?.node);
+  function isZaima(text) {
+    const at = /^@(\S+)\s*/.exec(text);
+    if (at && !/^(寞寞|主播)$/.test(at[1])) return false;
+    const s = text.slice(at ? at[0].length : 0).replace(/[\s~～!！。.,，、…]/g, '');
+    return /^(请问)?(寞寞|主播|你|有人|还)*((在不在|在(吗|嘛|么|麽|不|没))+|在[?？]+|zaima)(寞寞|主播|呀|啊|w)*[?？]*$/i.test(s);
+  }
+  D.isZaima = isZaima;
+  function ladder(ctx) {
+    const { s } = ctx;
+    if (Z.sent) return ctx.choose('zaima');   // 发出「在吗」的同时正好到点，先换了一级：照样算数
+    if (Z.node !== s.node) {
+      // 刷新回来停在刚才那一级，过几秒重来一遍
+      const wait = Z.node ? 0 : 4000;
+      Object.assign(Z, { on: true, node: s.node, lvl: LADDER.indexOf(s.node) - 1, t: 0 });
+      if (Z.lvl < 0) zHello(); else zLater(wait, () => zLevel(Z.lvl));
+    }
+    let last = vnow();
+    const tick = () => {
+      if (!Z.on) return;
+      const n = vnow();
+      if (!zPaused()) Z.t += n - last;
+      last = n;
+      if (Z.t > s.timeout * 1000 + 200) ctx.send('/timeout'); else ctx.later(250, tick);
+    };
+    tick();
+  }
+  function zPaused() {
+    return replayOpen() || gameBusy() || D.modalOpen || !!ui().launcher.isOpen() || (!!D.inputValue && now() - (D.inputAt || 0) < 4000);
+  }
+  function zLater(ms, fn) { const id = setTimeout(() => { Z.timers.delete(id); if (Z.on) fn(); }, ms); Z.timers.add(id); }
+  function zLines(list, from = 0) { let t = from; for (const l of list) { zLater(t, () => mustSay(l.user, l.text)); t += rand(1500, 2300); } }
+  function zHello() {
+    if (st.said.hello) return;
+    const [hi, box] = D.data.her.hello;
+    zLater(1800, async () => {
+      st.said.hello = true; save();
+      stage().gaze('camera', { hold: 2600 });
+      await chat().herType(hi, { raw: true, glance: false });
+      zLater(5000, () => chat().herType(box, { raw: true }));
+    });
+  }
+  function zLevel(n) {
+    const B = zData();
+    ui().chat.setGhost(B.opts, 'zaima');
+    if (n === 0) zLines(kickN() && st.kickWhy === 'zaima' ? B.poke_back : B.poke);
+    else if (n === 1) zLines(B.level1);
+    else if (n === 2) zFlood(B);
+    else if (n === 3) zTips();
+    else zStare(B);
+  }
+  function zText() {
+    return Math.random() < 0.52 ? '在吗' : pick(['在吗？', '在吗在吗', '在不在', '在嘛', '在吗。', '在？', '在吗在吗在吗', `${st.name} 在吗`, '在吗?', '在么']);
+  }
+  // 一群游客刷「在吗」，越刷越密，最后公屏和弹幕满屏都是，然后一下全停。常驻自己从不这么发
+  function zFlood(B) {
+    const C = chat(), U = ui(), dm = U.live.danmaku, until = 12500, style = pick(['chat', 'danmaku']);
+    C.chatterOn = false;
+    Z.title = document.title; document.title = '在吗';
+    C.burstUntil = now() + until + 4000;
+    const row = () => U.chat.crowd(crowdId(true), zText());
+    const fly = () => { const big = Math.random() < 0.12; dm.push(zText(), { force: true, size: big ? 'big' : Math.random() < 0.25 ? 'small' : 'normal', speed: big ? 0.65 : 0.75 + Math.random() * 0.1 }); };
+    let n = D.headCount || 5;
+    for (let t = 0, gap = 1500; t < until; t += gap, gap = Math.max(320, gap * 0.86)) {
+      const from = t;
+      zLater(t, () => {
+        if (style === 'chat' || from > 2600) row();
+        if (style === 'danmaku' || from > 2200) fly();
+        if (Math.random() < 0.6) setViewers(n = Math.min(28, n + 1 + Math.floor(from / 2500)), 300, { surge: true });
+      });
+    }
+    Z.flood = audio().flood({ ms: until });
+    zLater(until - 2600, () => { Z.wall = dm.wall('在吗　'.repeat(14), { ms: 4600 }); });   // 从右边压过来，盖满整个画面
+    for (let i = 0, t = until - 2600; i < 32; i++, t += 55 + Math.random() * 25) zLater(t, row);
+    zLater(until, () => { zQuiet(); zLines(B.after_flood, 3300); });
+  }
+  // 刷屏一下全停
+  function zQuiet() {
+    Z.wall?.remove(); Z.wall = null;
+    Z.flood?.stop('cut'); Z.flood = null;
+    ui().live.danmaku.clear(0);
+    if (Z.title) { document.title = Z.title; Z.title = ''; }
+  }
+  // 平台弹窗一张张叠上来，越来越快。× 只关掉那一张；卡片不压输入框
+  function zTips() {
+    [0, 7000, 12500, 16500, 19500, 21800].forEach((t, i) => zLater(t, () => zTipCard(i % 2 ? '请回复：在吗' : '你还没有打招呼')));
+  }
+  function zTipCard(text) {
+    const { el, icon } = ui()._, n = Z.cards.length, narrow = innerWidth <= 1080;
+    const x = el('button', { class: 'icon-btn st-x', type: 'button', 'aria-label': '关闭', html: icon('close') });
+    const card = el('div', { class: 'sys-tip', role: 'dialog', 'aria-label': '系统消息' },
+      el('div', { class: 'st-h' }, el('b', { text: '系统消息' }), x), el('p', { class: 'st-t', text }));
+    x.addEventListener('click', () => { card.remove(); Z.cards = Z.cards.filter((c) => c !== card); });
+    const col = document.querySelector('.chat-col').getBoundingClientRect();
+    const under = Math.max(0, document.getElementById('player-slot').getBoundingClientRect().bottom);   // 窄屏叠在画面底下，不挡她的脸
+    card.style.cssText = narrow ? `top:${under + 10 + n * 14}px;bottom:auto;left:${12 + n * 3}px;z-index:${97 + n}`
+      : `right:${innerWidth - col.left + 16 + n * 30}px;bottom:calc(${20 + n * 12}px + var(--notice-h));z-index:${97 + n}`;
+    document.body.append(card); Z.cards.push(card);
+    audio().sfx('ping', { gain: -2 + Math.min(4, n) });
+  }
+  // 她停下来，抬头盯着你，弹幕冻住，屋里的声音全没了。她打字，不出声
+  async function zStare(B) {
+    const S = stage(), dm = ui().live.danmaku;
+    chat().chatterOn = false;
+    S.recover();
+    await cutTo('camera', { hold: -1 });
+    if (!Z.on) return;
+    S.freezeBody(60000, { glance: false, target: 'camera' });
+    for (let i = 0; i < 14; i++) zLater(i * 130, () => dm.push('在吗', { force: true, now: true, size: pick(['small', 'normal', 'normal', 'big']), speed: rand(0.6, 1.5) }));
+    zLater(2600, () => { dm.freeze(); audio().music.distort('skip', { back: 0.42 }); });
+    zLater(2800, () => { Z.hush = hushOn(); });
+    zLater(5200, async () => {
+      await chat().herType(B.stare_her, { raw: true, force: true, noBody: true, glance: false });
+      if (Z.on) zLines(B.stare, 2400);
+    });
+  }
+  // 把催的那些全收干净
+  function zClear() {
+    Z.on = false;
+    for (const t of Z.timers) clearTimeout(t);
+    Z.timers.clear();
+    zQuiet();
+    for (const c of Z.cards) c.remove();
+    Z.cards = [];
+    chat().burstUntil = 0;
+  }
+  function zResolve() {
+    const S = stage(), high = Z.lvl >= 2;
+    st.said.zaima = Z.sent = true; save();
+    zClear();
+    if (Z.hush) { hushOff(Z.hush); Z.hush = 0; }
+    ui().chat.typing(false);
+    ui().chat.setGhost('', 'act1');
+    if (Z.lvl >= 4) { S.unfreezeBody(); S.recover(); }
+    if (high) setViewers(D.headCount || 5, 0, { surge: true });
+    WW.story.choose('zaima');
+  }
+  async function zHerHello(valid) {
+    const C = chat(), S = stage(), B = zData();
+    await sleep(rand(700, 1100));
+    S.gaze('camera', { hold: 6000, blink: false });
+    await C.herType(B.her, { raw: true, force: true, noBody: true, glance: false });
+    bus().emit('story:zaima');
+    await sleep(rand(2200, 2800));
+    for (const l of B.after) { if (!valid()) return; mustSay(l.user, l.text); await sleep(rand(1500, 2300)); }
+    C.chatterOn = true;
+  }
+  // 催的时候发了别的：那种一两个字应付的，芝士顶回去；正经说话照样有人接。她盯着你的时候，只认「在吗」
+  function zWrong(text) {
+    if (Z.lvl < 0) return false;
+    const talk = chars(text) >= 5 || /[?？吗呢啥谁@]/.test(text), stare = Z.lvl >= 4;
+    if ((stare || !talk) && now() - Z.wrongAt > 9000) {
+      Z.wrongAt = now();
+      zLater(rand(1400, 2200), () => mustSay('芝士焗饭', zData().wrong));
+    }
+    return stare;
+  }
   function platformIntro() {
     const U = ui(), B = D.data.beats || {};
     U.trend?.set?.(st.stage >= 4 && st.said.crowd ? 3 : 37, { instant: true });
@@ -1927,6 +2094,10 @@
     if (p.gameQuit) return;
     const gift = st.stage<4 && WW.gift?.detect?.(text);
     if(gift && !st.gifted?.[gift]) return WW.gift.request(gift,rec);
+    if (zOn() && Z.on) {
+      if (isZaima(text)) return zResolve();
+      if (zWrong(text)) return;
+    }
     chat().respond(rec,'chat');
   }
 

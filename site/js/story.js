@@ -3,7 +3,7 @@
   const api = WW.api;
   const at = new URLSearchParams(window.location?.search).get('at');
   const resumeJump = at && window.history.state?.jumpSid;
-  let current, active, serial = Promise.resolve(), running = false;
+  let current, active, chosen, serial = Promise.resolve(), running = false;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   let retry, reconnect, leaving = false;
   function recovered() {
@@ -145,6 +145,7 @@
     });
     const choose=name=>send('/choose/'+encodeURIComponent(name));
     const on=(event,fn)=>cleanup(WW.bus.on(event,fn));
+    chosen=choose;
     const ctx={s,signal,valid,cleanup,later,send,choose,on,wait};
     sync(s);
     WW.director.presentStage(s);
@@ -171,7 +172,7 @@
       input.addEventListener('input',e=>{if(!e.isComposing)arm();},{signal});
       cleanup(()=>clearTimeout(timer));
       arm();
-    } else if (seconds != null && !['archive','negotiate'].includes(s.node)) {
+    } else if (seconds != null && !['archive','negotiate',...WW.director.ladder].includes(s.node)) {
       later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), () => canMiss ? choose('miss') : send('/timeout'));
     }
     Promise.resolve().then(async()=>{
@@ -235,7 +236,6 @@
       ui.points.set(s.node==='tapping'?400:scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
       ui.chat.clear();
       chat.recent.length=0;
-      WW.director.enteredAt-=scene.elapsed*1000;
     }
     ui.dm.restoreDialogue(scene.dialogue,!!at && !resumeJump);
     if((at && !resumeJump) || !ui.chat.savedLog().length) {
@@ -269,7 +269,7 @@
   }
 
   document.addEventListener('visibilitychange',()=>{
-    if (!leaving && running && document.hidden && current && !current.ending && !WW.crossPen?.portalArmed) queue(async()=>{
+    if (!leaving && running && document.hidden && current && !current.ending && !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) queue(async()=>{
       const s=await api.story('/screen',{ticket:current.ticket});
       if(s.ticket!==current.ticket)render(await api.story());
     });
@@ -292,7 +292,7 @@
   });
   window.addEventListener('pagehide',()=>{
     leaving = true;
-    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing','shortcut'].includes(current?.node))
+    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing','shortcut',...WW.director.ladder].includes(current?.node))
       navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
   });
   window.addEventListener('pageshow', event => {
@@ -301,5 +301,5 @@
   });
   // 「救我」落到她身上了：拿笔的 30 秒从这一刻重新算
   const asked=()=>queue(async()=>render(await api.story('/asked',{ticket:current.ticket})));
-  WW.story={at,start,update,refresh,asked,get current(){return current;}};
+  WW.story={at,choose:name=>chosen(name),start,update,refresh,asked,get current(){return current;}};
 })(window);

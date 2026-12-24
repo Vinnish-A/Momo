@@ -116,7 +116,7 @@ def verify_integration():
     # 2. Health checks
     assert client.get("/api/health").json()["ok"] is True
     mh = client.get("/api/mogents/health").json()
-    assert mh["ok"] and mh["entry"] == "welcome"
+    assert mh["ok"] and mh["entry"] == "arrival"
     from mogents import dialogue
     from mogents.monet_contract import room, world
     from mogents.llm_client import CallMetrics, LLMResponse
@@ -197,6 +197,9 @@ def verify_integration():
         pin, door = world(room(sid).session.seed)
         assert send("verify-door", code=pin, entered_room=door)["true_room_matched"]
         assert not send("verify-door", code="0000")["matched"]
+        base = "/api/mogents/story/" + sid
+        hello = client.post(base + "/choose/zaima").json()
+        client.post(base + "/settle", json=dict(name="hello", ticket=hello["ticket"])).raise_for_status()
         assert (
             send("turn", msgs=[dict(text="我在准备期末考试")])["stage_outcome"][
                 "stage"

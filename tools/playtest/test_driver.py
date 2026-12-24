@@ -36,7 +36,7 @@ def run(address, *args, stdin=""):
 @pytest.mark.parametrize("route", [*ENDINGS, *PROOFS])
 def test_complete(address, route):
     text = run(address, "--route", route)
-    assert "模拟演出完成" in text
+    assert route == "removed" or "模拟演出完成" in text  # 一句「在吗」都没发，没有要演完的动作
     assert ENDINGS[PROOFS.get(route, route)] in text.split("## 本局总结")[1]
     assert "兜底 0 次" in text
     if route in PROOFS:
@@ -103,8 +103,8 @@ def test_reasoning_player(address):
         address, "--seed", "7821", "--script", str(HERE / "routes/reasoning.txt")
     )
     assert "第0天（03:06）" in text and "第655天（3:44:51）" in text
-    assert "第9名 阿柚" in text and "第4名 小林" in text
-    assert "回放私聊 · 阿柚说" in text and "前两位是 18" in text
+    assert "第7名 阿柚" in text and "第6名 小林" in text
+    assert "回放私聊 · 阿柚说" in text and "前两位是 81" in text
     assert "有人没有成功退网" not in text and "芝士焗饭 临阵退缩" in text
     assert "第一次见面，笔掉了，是你帮我捡回来的" in text
     assert "倒计时占住屏幕中央" in text and "突然一声鸡叫" in text
@@ -118,7 +118,7 @@ def test_reasoning_player(address):
 def test_evidence_breaks(address):
     text = run(
         address,
-        stdin="公屏 我来准备期末考试\n演到选择\n等到超时\n演到选择\n还笔\n演到选择\n演到选择\n",
+        stdin="发在吗\n演到选择\n公屏 我来准备期末考试\n演到选择\n等到超时\n演到选择\n还笔\n演到选择\n演到选择\n",
     )
     assert "新游客当众挑衅" in text
     assert "这里可以停下来取证" in text

@@ -81,6 +81,8 @@ def walk(api):
     post("session-state", seed=seed)
     pin, door = world(seed)
     show("start", stage())
+    choose("zaima")
+    settle("welcome")
     say("我在准备期末考试")
     settle("request")
     say("摇花手", paid=True)

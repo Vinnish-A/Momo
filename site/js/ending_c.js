@@ -10,7 +10,7 @@
   const now = () => Date.now();
   const rand = (a, b) => a + Math.random() * (b - a);
   const REGS = ['夜航', '芝士焗饭', '小满', '27'];
-  const DAYS = { 夜航: 1031, 芝士焗饭: 1031, 小满: 1027, 27: 1029 };
+  const DAYS = { 夜航: 1031, 芝士焗饭: 44, 小满: 1027, 27: 1029 };
   const DEV = /[?&]dev\b/.test(location.search);
   // 只数「页面看得见的时间」的等待（切出去就停：剧情停在原地）
   function vsleep(ms) {
