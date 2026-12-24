@@ -18,7 +18,7 @@
   "minigame": "提问箱小游戏：叫你回来玩"
  },
  "runtime": {
-  "note": "TM10、TM11、TM18 带玩家数据，由 site/js/climax.js 用 /api/tts 运行时合成，不在这里。"
+  "note": "TM10、TM11 带玩家数据，由 site/js/climax.js 用 /api/tts 运行时合成，不在这里。"
  },
  "processing": {
   "wet": {

@@ -293,7 +293,6 @@
   const DECEASED_BY_VOD = { d0412: '橘子汽水', d0655: '阿柚', d0868: '小林' };
   const isHerUser = (u) => u === '寞寞';
 
-  const lightAt = (ms) => { const h = new Date(ms).getHours(); return h >= 7 && h < 17 ? 'day' : 'night'; };
   const dayTitle = (n) => '陪你自习 · 第' + n + '天';
 
   const probed = {}, probedIm = {};
@@ -1290,7 +1289,7 @@
     if (S.extra) return;
     const real = D.lastAwayAt || WW.haunt?.lastHiddenAt || 0;
     const awayAt = real || now() - (3 + (hashStr(S.name || '') % 4)) * 60000;
-    S.extra = { at: awayAt, dur: 172 + (hashStr((S.name || '') + awayAt) % 25), away: real || 0 };
+    S.extra = { at: awayAt, dur: 172 + (hashStr((S.name || '') + awayAt) % 25) };
     D.save();
     const vod = buildExtra(S.extra);
     V.list = [vod].concat(V.list.filter((v) => v.id !== 'extra'));
@@ -1314,7 +1313,7 @@
     }
     return out;
   }
-  function fillTrack(track, S, extra) {
+  function fillTrack(track, S) {
     const words = yourWords(S, extra && extra.at ? extra.at + (extra.dur || 184) * 1000 : 0);
     const ok = WW.director?.usableLine || ((x) => !!x);
     const first = S.firstMsg && ok(S.firstMsg) ? String(S.firstMsg).trim() : '';
@@ -1323,12 +1322,11 @@
     const out = [];
     for (const l of track) {
       let miss = false;
-      const text = String(l.text).replace(/\{(w|first|name|away)\}/g, (_, k) => {
+      const text = String(l.text).replace(/\{(w|first|name)\}/g, (_, k) => {
         let v = '';
         if (k === 'w') { while (wi < words.length && used.has(words[wi])) wi++; v = words[wi++] || ''; }
         else if (k === 'first') v = first && !used.has(first) ? first : '';
         else if (k === 'name') v = S.name || '';
-        else if (k === 'away') v = extra && extra.away && WW.clock ? WW.clock.fmtTime(new Date(extra.away)) : '';
         if (!v) miss = true;
         if (k === 'w' || k === 'first') used.add(v);
         return v;
@@ -1340,13 +1338,13 @@
   function tpl(key, def) { const raw = (V.D?.data.vods?.templates || {})[key]; return raw != null ? raw : def; }
 
   function buildExtra(x) {
-    const light = lightAt(x.at || now());
+    const light = WW.lightNow();
     const track = tpl('extra_lines', [{ t: 6, text: '加更一小会儿' }, { t: 40, text: '{w}' }, { t: 90, text: '{w}' }, { t: 150, text: '等你回来' }]);
     const dur = x.dur || 184;
     return {
       id: 'extra', generated: true, title: '陪你自习 · 加更', day: WW.clock ? WW.clock.dayNumber() : 1031, lighting: light, durSec: dur, plays: plays('extra', 1),
       desc: tpl('extra_desc', '加更一小会儿'), era: 'P', music: 'piano', startAt: x.at, comments: [],
-      replay: fillTrack(track, st(), x).filter((l) => l.t < dur - 4), pool: {}, allowSameName: false, thumb: './img/thumbs/extra.jpg',
+      replay: fillTrack(track, st()).filter((l) => l.t < dur - 4), pool: {}, allowSameName: false, thumb: './img/thumbs/extra.jpg',
     };
   }
 
@@ -1358,8 +1356,7 @@
     const dur = Math.max(90, Math.round((end - start) / 1000) + 12);
     const name = S.name || '';
     const day = S.endDay || (WW.clock ? WW.clock.dayNumber() : 1031);
-    const c0 = new Date(start + 5000);
-    const fill = (x) => String(x || '').replace('{name}', name).replace('{day}', day).replace('{clock}', String(c0.getHours()).padStart(2, '0') + ':' + String(c0.getMinutes()).padStart(2, '0'));
+    const fill = (x) => String(x || '').replace('{name}', name).replace('{day}', day);
     const replay = [{ t: 3, user: '', text: (ui()._?.t?.('enterName', { name }) || name + ' 进入了直播间'), kind: 'system' }]
       .concat(msgs.map((m) => ({ t: Math.max(4, Math.round((m.at - start) / 100) / 10), user: name, text: m.text, self: true, avatar: S.avatar })));
     const mmss = (t) => { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -1369,7 +1366,7 @@
       .sort((a, b) => a.at.split(':').reduce((x, y) => x * 60 + +y, 0) - b.at.split(':').reduce((x, y) => x * 60 + +y, 0));
     const visits = Math.max(1, S.visits || 1);
     const base = 900 + visits * 2600 + (hashStr(name + day) % 700);
-    const light = lightAt(end);
+    const light = WW.lightNow();
     const typeAt = dur - 6;
     const counts = S.ended ? [[0, 5], [dur * 0.62, 12], [dur * 0.72, 47], [dur * 0.8, 213], [dur * 0.88, 1284]] : [[0, 5]];
     return {
@@ -1440,7 +1437,6 @@
     const R = v.rec, _ = ui()._;
     const T = (k, o, d) => { const x = _?.t?.(k, o); return x && x !== k ? x : d; };
     const f = getComputedStyle(doc.body).fontFamily || 'sans-serif';
-    const clock = new Date((v.startAt || now()) + t * 1000);
     const typed = t >= R.typeAt + 0.9 ? '我在' : t >= R.typeAt ? '我' : '';
     const done = t >= R.typeAt + 0.9;
     let count = R.counts[0][1];
@@ -1462,7 +1458,7 @@
     }
     c.fillStyle = '#d9473a'; rr(c, vx + 14, vy + 14, 58, 26, 4); c.fill();
     c.fillStyle = '#fff'; c.font = `700 15px ${f}`; c.fillText('LIVE', vx + 25, vy + 32);
-    const badge = `陪你自习 · 第${R.day}天 ${p2(clock.getHours())}:${p2(clock.getMinutes())}:${p2(clock.getSeconds())}`;
+    const badge = `陪你自习 · 第${R.day}天 ${WW.clock.fmtDur(((v.startAt || now()) - WW.clock.streamStart) / 1000 + t)}`;
     c.font = `600 15px ${f}`;
     const bw = c.measureText(badge).width + 20;
     c.fillStyle = 'rgba(20,18,20,.62)'; rr(c, vx + 78, vy + 14, bw, 26, 4); c.fill();
@@ -1501,22 +1497,17 @@
         c.fillStyle = '#908489'; c.textAlign = 'center'; c.fillText(fitText(c, L.text, cw - 60), cx + cw / 2, yy + fs); c.textAlign = 'left';
         continue;
       }
-      const at = new Date((v.startAt || now()) + L.t * 1000);
-      const tm = `${p2(at.getHours())}:${p2(at.getMinutes())}`;
-      c.font = `13px ${f}`;
-      const tw = c.measureText(tm).width + 10;
       c.font = `600 ${fs}px ${f}`;
       const nm = (L.user || R.name) + '：';
       const nw = c.measureText(nm).width;
       c.font = `${fs}px ${f}`;
       const d = 24, x0 = cx + 20;
-      const body = wrapText(c, L.text, cw - 40 - tw - d - 8 - nw, 2);
+      const body = wrapText(c, L.text, cw - 40 - d - 8 - nw, 2);
       const hh = Math.max(d, body.length * lineH);
       yy -= hh + gap;
       c.fillStyle = '#f4e8ec'; rr(c, x0 - 6, yy - 3, cw - 28, hh + 6, 6); c.fill();
-      c.fillStyle = '#908489'; c.font = `13px ${f}`; c.fillText(tm, x0, yy + fs);
-      circleImg(c, meIm, x0 + tw, yy + 1, d);
-      const xx = x0 + tw + d + 8;
+      circleImg(c, meIm, x0, yy + 1, d);
+      const xx = x0 + d + 8;
       c.font = `600 ${fs}px ${f}`; c.fillStyle = _?.nameColor ? _.nameColor(R.name) : '#955b6d'; c.fillText(nm, xx, yy + fs * 1.05);
       c.font = `${fs}px ${f}`; c.fillStyle = '#221e20';
       body.forEach((b, k2) => c.fillText(b, xx + nw, yy + fs * 1.05 + k2 * lineH));
@@ -1568,19 +1559,19 @@
       vodId: 'd0412',
       day: 412,
       cover: '看错了吧',
-      buildIntel: () => '一楼有扇防盗铁门锁着捏 钥匙在门外生锈铁皮箱里',
+      buildIntel: () => '一楼的防盗门锁着捏，钥匙在门外那个生锈的铁皮箱里',
     },
     '阿柚': {
       vodId: 'd0655',
       day: 655,
       cover: '看错了吧',
-      buildIntel: (rs) => `楼下密码前两位是 ${rs.doorPin.slice(0, 2)}  快记`,
+      buildIntel: (rs) => `一楼门禁密码的前两位是 ${rs.doorPin.slice(0, 2)}，快记下来`,
     },
     '小林': {
       vodId: 'd0868',
       day: 868,
       cover: '看错了吧',
-      buildIntel: () => '三楼314门一直开着亮灯能躲 （小声）里面也有脏东西',
+      buildIntel: () => '三楼314的门一直开着，灯也一直亮着，可以进去躲，不过里面也有脏东西（小声）',
     },
   };
   V.DEAD_VOD_ACCOUNTS = DEAD_VOD_ACCOUNTS;

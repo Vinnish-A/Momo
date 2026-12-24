@@ -17,26 +17,15 @@
   const ACTIVE_SLOT_KEY = 'momo:active_slot';
   const SLOT_COUNT = 6;
 
-  const NIGHT_CANDIDATES = [
-    './img/thumbs/home_pano_night.jpg',
-    './img/room/room_night.jpg',
-    './img/thumbs/d1030.jpg',
-  ];
-  const DUSK_CANDIDATES = [
-    './img/thumbs/home_pano_dusk.jpg',
-    './img/room/room_dusk.jpg',
-    './img/thumbs/d1024.jpg',
-  ];
-
   let rootEl = null;
   let canvasEl = null;
   let panelHost = null;
   let openState = false;
   let currentView = 'home'; // 'home' | 'saves' | 'settings'
   let rafId = 0;
-  let nightImg = null;
-  let duskImg = null;
-  let useDusk = false;
+  const pano = {};
+  // 窗外的天跟着存档走：没有存档就是昏黄的下午
+  const dark = () => { const st = WW.store.get('st') || {}; return st.stage >= 3 || st.ended ? 1 : st.stage === 2 ? st.dark || 0 : 0; };
 
   // Offscreen low-res pixel buffer (Minecraft-inspired chunky pixel grid, softly upscaled without heavy CSS blur shader)
   const BUF_W = 256;
@@ -388,93 +377,12 @@
 
 
   // ---------------------------------------------------------------- Panorama Pixel Canvas
-  function loadFirstAvailableImage(list, cb) {
-    let idx = 0;
-    const next = () => {
-      if (idx >= list.length) { cb(null); return; }
-      const im = new Image();
-      im.decoding = 'async';
-      im.onload = () => cb(im);
-      im.onerror = () => { idx++; next(); };
-      im.src = _.asset ? _.asset(list[idx]) : list[idx];
-    };
-    next();
-  }
-
-  let assetsRequested = false;
   function ensurePanoImages() {
-    if (assetsRequested) return;
-    assetsRequested = true;
-    loadFirstAvailableImage(NIGHT_CANDIDATES, (im) => { nightImg = im; });
-    loadFirstAvailableImage(DUSK_CANDIDATES, (im) => { duskImg = im; });
-  }
-
-  function drawProceduralStudyRoom(ctx, tSec) {
-    const pan = Math.sin(tSec * 0.14) * 28;
-    // Warm rainy night study room fallback in pixel aesthetic
-    const g = ctx.createLinearGradient(0, 0, 0, BUF_H);
-    g.addColorStop(0, useDusk ? '#2b2229' : '#16141a');
-    g.addColorStop(0.62, useDusk ? '#3c2c33' : '#221c22');
-    g.addColorStop(1, '#141115');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, BUF_W, BUF_H);
-
-    // Rainy window frame
-    const wx = Math.round(92 - pan * 0.6);
-    const wy = 34;
-    ctx.fillStyle = useDusk ? '#394257' : '#1d2636';
-    ctx.fillRect(wx, wy, 156, 118);
-    ctx.strokeStyle = '#2d2529';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(wx, wy, 156, 118);
-    ctx.fillStyle = '#2d2529';
-    ctx.fillRect(wx + 76, wy, 4, 118);
-    ctx.fillRect(wx, wy + 58, 156, 4);
-
-    // Distant apartment window lights outside
-    ctx.fillStyle = 'rgba(238, 194, 132, 0.35)';
-    ctx.fillRect(wx + 22, wy + 28, 8, 6);
-    ctx.fillRect(wx + 112, wy + 40, 10, 6);
-    ctx.fillRect(wx + 98, wy + 78, 7, 5);
-
-    // Bookshelf silhouette on right
-    const bx = Math.round(292 - pan * 0.85);
-    ctx.fillStyle = '#261f23';
-    ctx.fillRect(bx, 28, 120, 178);
-    const bookColors = ['#6b4a56', '#4d5d6e', '#7c6552', '#5b4b59', '#835b68'];
-    for (let row = 0; row < 3; row++) {
-      const sy = 44 + row * 48;
-      ctx.fillStyle = '#1a1518';
-      ctx.fillRect(bx + 6, sy + 28, 108, 5);
-      for (let k = 0; k < 11; k++) {
-        ctx.fillStyle = bookColors[(row * 3 + k) % bookColors.length];
-        const bh = 18 + ((k * 7 + row) % 9);
-        ctx.fillRect(bx + 10 + k * 9, sy + 28 - bh, 7, bh);
-      }
+    for (const k of ['afternoon', 'night']) {
+      if (pano[k]) continue;
+      pano[k] = new Image();
+      pano[k].src = _.asset(`./img/thumbs/home_pano_${k}.jpg`);
     }
-
-    // Desk surface
-    ctx.fillStyle = '#33272b';
-    ctx.fillRect(0, 188, BUF_W, 73);
-    ctx.fillStyle = '#47363c';
-    ctx.fillRect(0, 186, BUF_W, 4);
-
-    // Open notebook & cocoa mug
-    const dx = Math.round(176 - pan);
-    ctx.fillStyle = '#efe8ea';
-    ctx.fillRect(dx, 196, 86, 32);
-    ctx.fillStyle = '#cbbec3';
-    ctx.fillRect(dx + 42, 196, 2, 32);
-    ctx.fillStyle = '#b47b8a';
-    ctx.fillRect(dx + 108, 184, 16, 18);
-
-    // Desk lamp on left-center
-    const lx = Math.round(138 - pan);
-    ctx.fillStyle = '#4a3d42';
-    ctx.fillRect(lx, 184, 24, 5);
-    ctx.fillRect(lx + 9, 142, 4, 42);
-    ctx.fillStyle = '#705861';
-    ctx.fillRect(lx + 4, 132, 26, 12);
   }
 
   let lastFrameMs = 0;
@@ -485,7 +393,8 @@
     lastFrameMs = nowMs;
     const tSec = nowMs * 0.001;
 
-    const srcImg = (useDusk && duskImg) ? duskImg : (nightImg || duskImg);
+    const night = dark();
+    const srcImg = pano.afternoon;
     offCtx.imageSmoothingEnabled = false;
 
     if (srcImg && srcImg.naturalWidth > 0 && srcImg.naturalHeight > 0) {
@@ -503,12 +412,15 @@
       const sx = maxPanX * u;
       const sy = maxPanY * v;
       offCtx.drawImage(srcImg, sx, sy, actualCropW, cropH, 0, 0, BUF_W, BUF_H);
-    } else {
-      drawProceduralStudyRoom(offCtx, tSec);
+      if (night) {
+        offCtx.globalAlpha = night;
+        offCtx.drawImage(pano.night, sx, sy, actualCropW, cropH, 0, 0, BUF_W, BUF_H);
+        offCtx.globalAlpha = 1;
+      }
     }
 
     // Subtle rain streaks in pixel buffer
-    offCtx.strokeStyle = useDusk ? 'rgba(232, 216, 224, 0.22)' : 'rgba(206, 218, 236, 0.20)';
+    offCtx.strokeStyle = 'rgba(218, 217, 226, 0.21)';
     offCtx.lineWidth = 1;
     for (let i = 0; i < rainDrops.length; i++) {
       const r = rainDrops[i];
@@ -537,7 +449,7 @@
 
     const vg = offCtx.createRadialGradient(BUF_W * 0.5, BUF_H * 0.5, BUF_W * 0.22, BUF_W * 0.5, BUF_H * 0.5, BUF_W * 0.68);
     vg.addColorStop(0, 'rgba(16, 12, 15, 0.08)');
-    vg.addColorStop(1, 'rgba(12, 9, 12, 0.66)');
+    vg.addColorStop(1, `rgba(12, 9, 12, ${0.36 + 0.3 * night})`);
     offCtx.fillStyle = vg;
     offCtx.fillRect(0, 0, BUF_W, BUF_H);
 
@@ -613,14 +525,7 @@
 
     const box = el('div', { class: 'lh-card lh-home-card' },
       el('div', { class: 'lh-badge-row' },
-        el('span', { class: 'lh-live-pill' }, el('i', { class: 'lh-dot' }), el('span', { text: '21:00 晚自习' })),
-        el('button', {
-          type: 'button',
-          class: 'lh-mood-btn',
-          title: '换窗景',
-          html: icon('clock') + `<span>${useDusk ? '黄昏' : '夜雨'}</span>`,
-          onclick: () => { useDusk = !useDusk; renderPanel(); },
-        })
+        el('span', { class: 'lh-live-pill' }, el('i', { class: 'lh-dot' }), el('span', { text: '直播中' })),
       ),
       el('div', { class: 'lh-brand-head' },
         el('img', { class: 'lh-av', src: _.avatarUrl('her'), alt: '' }),
@@ -792,6 +697,7 @@
     doc.documentElement.classList.add('launcher-open');
     try { if (WW.stage) { WW.stage._manual?.(true); WW.stage.pause?.(true); } } catch (e) { /* ignore */ }
     renderPanel();
+    rootEl.querySelector('.launcher-scrim').style.opacity = 0.4 + 0.6 * dark();   // 下午别压那么暗
     startLoop();
     _.emit('launcher:open', { view: currentView });
     return true;

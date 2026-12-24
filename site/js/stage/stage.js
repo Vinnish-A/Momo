@@ -51,9 +51,13 @@ export const STAGE_CONFIG = {
 const LIGHTS = {
   // Cold rooms (2026-12-08 regrade): the lamp is a dim neutral LED, the monitor is her cold key from her left,
   // shadows are blue-grey. glow scales the model's emissive hair tips. fig: silhouette colour for figures().
-  night: { hemi: [0x7484a0, 0x16181e, 0.18], lamp: [0xe4e8ee, 0.15], bounce: [0x8a94a8, 0.07], mon: [0x93b2ff, 0.23], rim: [0x819ad0, 0.39], key: [0xffe6d6, 0.36], rain: 1, monGlow: 1, glow: 0.18, fig: 0x07080b, figK: 0.55 },
-  dusk: { hemi: [0x8c96a8, 0x26282e, 0.6], lamp: [0xe6e6e2, 0.14], bounce: [0x9aa2b0, 0.08], mon: [0x9ab4ff, 0.32], rim: [0x8494b8, 0.55], key: [0xc2cad8, 0.16], rain: 0.85, monGlow: 0.6, glow: 0.3, fig: 0x0d0e11, figK: 0.4 },
-  day: { hemi: [0xd6dce6, 0x585a5e, 0.86], lamp: [0xf0f0f0, 0.0], bounce: [0xc8ccd4, 0.1], mon: [0xc8d8ff, 0.12], rim: [0xdde4ee, 0.42], key: [0xdfe5ee, 0.26], rain: 0.6, monGlow: 0.22, glow: 0.45, fig: 0x1e2024, figK: 0.26 },
+  night: { hemi: [0x7484a0, 0x16181e, 0.18], lamp: [0xe4e8ee, 0.15], bounce: [0x8a94a8, 0.07], mon: [0x93b2ff, 0.23], rim: [0x819ad0, 0.39], key: [0xffe6d6, 0.36], sun: [0x000000, 0], rain: 1, monGlow: 1, glow: 0.18, fig: 0x07080b, figK: 0.55 },
+  dusk: { hemi: [0x8c96a8, 0x26282e, 0.6], lamp: [0xe6e6e2, 0.14], bounce: [0x9aa2b0, 0.08], mon: [0x9ab4ff, 0.32], rim: [0x8494b8, 0.55], key: [0xc2cad8, 0.16], sun: [0x000000, 0], rain: 0.85, monGlow: 0.6, glow: 0.3, fig: 0x0d0e11, figK: 0.4 },
+  // tonight opens here, the sun setting into the rain: warm only from the window side (rim), the rest of her in plain light.
+  // nightfall() goes on through twilight to night.
+  afternoon: { hemi: [0xdce0ee, 0x3a3744, 0.72], lamp: [0xffe6c4, 0.1], bounce: [0xc8b8ac, 0.08], mon: [0xb8c4e4, 0.12], rim: [0xffc89c, 0.26], key: [0xfff8f2, 0.38], sun: [0xff9440, 2.2], rain: 0.8, monGlow: 0.42, glow: 0.3, fig: 0x120e14, figK: 0.4 },
+  twilight: { hemi: [0xa49cc2, 0x24202e, 0.42], lamp: [0xf4e2d0, 0.13], bounce: [0xa89cb0, 0.08], mon: [0xa2b6f6, 0.18], rim: [0xd49cb4, 0.42], key: [0xffe8dc, 0.35], sun: [0xff7e88, 0.9], rain: 0.9, monGlow: 0.7, glow: 0.24, fig: 0x0c0a12, figK: 0.48 },
+  day: { hemi: [0xd6dce6, 0x585a5e, 0.86], lamp: [0xf0f0f0, 0.0], bounce: [0xc8ccd4, 0.1], mon: [0xc8d8ff, 0.12], rim: [0xdde4ee, 0.42], key: [0xdfe5ee, 0.26], sun: [0x000000, 0], rain: 0.6, monGlow: 0.22, glow: 0.45, fig: 0x1e2024, figK: 0.26 },
 };
 // lights(mode): multipliers over the time-of-day table. room = brightness of the room picture; out = the lamp-off picture.
 const LMODES = {
@@ -118,6 +122,14 @@ export async function createStage(host, opts = {}) {
   Object.assign(outImg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', opacity: '0' });
   room.insertBefore(outImg, rain.cv);
   const outInfo = { ok: false, img: null, w: 0, h: 0 };
+  outImg.dataset.out = '1';
+  // nightfall(): first the twilight room, then the night one (each with its lamp-off picture) coming up over the afternoon.
+  // k = how dark it is outside
+  const fall = { k: 0, hold: 0, p: null };
+  fall.veils = [['night', () => Math.max(fall.hold, fall.k * 2 - 1, 0)], ['twilight', () => Math.min(1, fall.k * 2)]].map(([name, at]) => {
+    const v = { name, at, img: bg.cloneNode(), out: outImg.cloneNode() };
+    v.img.style.opacity = '0'; bg.after(v.img); outImg.after(v.out); return v;
+  }).reverse();
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: o.mode === 'vod' ? 'low-power' : 'default' });
   renderer.setClearColor(0x000000, 0);
@@ -167,6 +179,23 @@ export async function createStage(host, opts = {}) {
 
   // ---------- the girl ----------
   const rig = await loadRig(o.model, scene, cfg, rng);
+  // The low sun on her: a thin warm edge on the window side only. A toon material tints its shaded side with every light,
+  // so the rim light alone would dye her whole front.
+  const sunC = { value: new THREE.Color(0) };
+  rig.vrm.scene.traverse((q) => {
+    for (const m of q.isMesh ? [].concat(q.material) : []) {
+      if (!m.isMToonMaterial || m.isOutline || m.userData.sunny) continue;
+      m.userData.sunny = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+      m.onBeforeCompile = (sh, x) => {
+        prev?.call(m, sh, x); sh.uniforms.sunC = sunC;
+        const at = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;';
+        sh.fragmentShader = 'uniform vec3 sunC;\n' + sh.fragmentShader.replace(at, at + `
+          { float side = dot(normal, normalize(vec3(-0.9, 0.42, -0.12))), edge = 1.0 - max(0.0, dot(normal, normalize(vViewPosition)));
+            col += sunC * (diffuseColor.rgb + 0.12) * smoothstep(0.35, 0.9, side) * smoothstep(0.3, 0.85, edge); }`);
+      };
+      m.customProgramCacheKey = () => key() + '|sun'; m.needsUpdate = true;
+    }
+  });
   const d = cfg.desk, occ = rig.deskMask; // the shared desk: hides and cuts her at its rear edge (rig.js)
   // Keep the desk lamp's warm cheek and the monitor's cool shadow separate.
   rig.vrm.scene.traverse(mesh => {
@@ -536,13 +565,14 @@ export async function createStage(host, opts = {}) {
   // ---------- room background ----------
   let lighting = LIGHTS[o.lighting] ? o.lighting : 'night';
   const loadImg = (url) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-  async function loadBackground(name) {
+  async function loadBackground(name, before) {
     if (o.background === 'none' || o.background === null) { bg.style.display = 'none'; root.style.background = 'transparent'; return; }
     const own = o.background && o.background !== 'auto', url = own ? o.background : new URL(`img/room/room_${name}.jpg`, SITE).href;
     const outUrl = !own && name !== 'day' ? new URL(`img/room/room_${name}_out.jpg`, SITE).href : null; // daylight needs no lamp-off picture
     const [im, oi] = await Promise.all([loadImg(url), outUrl && loadImg(outUrl)]);
     if (!im) { console.error('[stage] room picture', url); return; }
-    bg.src = url; await bg.decode(); bgInfo = { url, w: im.naturalWidth, h: im.naturalHeight, img: im };
+    await im.decode(); before?.();
+    bg.src = url; bgInfo = { url, w: im.naturalWidth, h: im.naturalHeight, img: im };
     outInfo.ok = false; outImg.removeAttribute('src');
     if (oi) { outImg.src = outUrl; Object.assign(outInfo, { ok: true, img: oi, w: oi.naturalWidth, h: oi.naturalHeight }); }
     plateOv.base = bgInfo; plateOv.outBase = { ok: outInfo.ok, img: outInfo.img, w: outInfo.w, h: outInfo.h, src: outInfo.ok ? outImg.src : null };
@@ -685,11 +715,37 @@ export async function createStage(host, opts = {}) {
   const lstate = { mode: 'normal', mix: { ...LMODES.normal }, cold: 0, anim: null };
   function setLighting(name) {
     if (!LIGHTS[name]) return; lighting = name;
-    rain.setLighting(name); rain.setLevel(LIGHTS[name].rain); applyLights();
+    fall.k = 0; lightNow = LIGHTS[name];
+    rain.setLighting(name); rain.setLevel(lightNow.rain); applyLights();
   }
   const mix = (a, b, t) => a + (b - a) * t;
+  const mixHex = (a, b, t) => [16, 8, 0].reduce((v, s) => v | Math.round(mix((a >> s) & 255, (b >> s) & 255, t)) << s, 0);
+  const mixLight = (A, B, t) => Object.fromEntries(Object.entries(A).map(([k, a]) => [k, Array.isArray(a)
+    ? a.map((v, i) => (i < a.length - 1 ? mixHex(v, B[k][i], t) : mix(v, B[k][i], t))) : k === 'fig' ? mixHex(a, B[k], t) : mix(a, B[k], t)]));
+  let lightNow = LIGHTS[lighting];
+  // 0 the sunset, 0.5 twilight, 1 night; anything between is the pictures and tables on both sides mixed. Resolves once it shows.
+  async function nightfall(k) {
+    k = clamp(k, 0, 1);
+    const pure = k <= 0 ? 'afternoon' : k >= 1 ? 'night' : null;
+    if (pure === lighting && !fall.k) return;
+    if (pure === 'night' && lighting === 'afternoon' && fall.k) { // the night picture already lies on top: swap underneath it
+      fall.hold = 1; applyRoomLook();
+      await loadBackground('night', () => setLighting('night'));
+      setTimeout(() => { fall.hold = 0; applyRoomLook(); }, 500); return;
+    }
+    if (pure) { setLighting(pure); await loadBackground(pure); return; }
+    if (lighting !== 'afternoon') { setLighting('afternoon'); await loadBackground('afternoon'); }
+    fall.p ||= Promise.all(fall.veils.flatMap((v) => [[v.img, `room_${v.name}.jpg`], [v.out, `room_${v.name}_out.jpg`]]).map(async ([el, f]) => {
+      const im = await loadImg(new URL('img/room/' + f, SITE).href); await im.decode();
+      if (!el.src) el.src = im.src;     // atmos may already have put its own there (setPlate)
+    }));
+    await fall.p;
+    const [from, to, t] = k < 0.5 ? ['afternoon', 'twilight', k * 2] : ['twilight', 'night', k * 2 - 1];
+    fall.k = k; lightNow = mixLight(LIGHTS[from], LIGHTS[to], t);
+    rain.blend(from, to, t); rain.setLevel(lightNow.rain); applyLights();
+  }
   function applyLights() {
-    const P = LIGHTS[lighting], M = lstate.mix, cold = Math.max(lstate.cold, lstate.coldHer || 0);
+    const P = lightNow, M = lstate.mix, cold = Math.max(lstate.cold, lstate.coldHer || 0);
     const ibK = clamp(ib.mix || 0, 0, 1);
     // Preserve authentic LMODES.monitor cold lamp-off balance (matching image_94ab85.jpg: zero warm lamp, cool monitor + subtle screen fill)
     const isPageAbyss = ib.horrorStage === 'page_abyss';
@@ -707,6 +763,7 @@ export async function createStage(host, opts = {}) {
       const v = baseV * mult;
       L[k].intensity = v; L[k].userData.base = v;
     }
+    sunC.value.setHex(P.sun[0]).multiplyScalar(P.sun[1] * M.rim * (1 - cold) * (1 - ibK));
     L.cold.color.setHex(isPageAbyss ? 0x7ea2f4 : 0xa8bce8);
     L.cold.intensity = Math.max(0.95 * cold, (ib.aftermath ? 0.22 : isPageAbyss ? 0.34 : 0.50) * ibK);
     L.ibGlass.intensity = (ib.aftermath ? 0.04 : isPageAbyss ? 0.08 : 0.08) * ibK;
@@ -739,6 +796,7 @@ export async function createStage(host, opts = {}) {
     const ibK = clamp(ib.mix || 0, 0, 1);
     const k = outInfo.ok ? Math.max(lstate.mix.out, ibK) : 0;
     outImg.style.opacity = String(k);
+    for (const v of fall.veils) { v.img.style.opacity = String(v.at()); v.out.style.opacity = String(v.at() * k); }
     if (!outInfo.ok && lstate.mix.out > 0) room.style.filter = (room.style.filter + ` brightness(${(1 - 0.55 * lstate.mix.out).toFixed(2)})`).trim();
   }
 
@@ -964,7 +1022,7 @@ export async function createStage(host, opts = {}) {
     const H = frame.vh * frame.dpr;
     if (camState.shot === 'stream') {
       // monitor spill along the top edge we can see (matching LMODES.monitor cold blue rim in image_94ab85.jpg)
-      const P = LIGHTS[lighting], G = cfg.monitor.glow, GL = cfg.monitor.glass, gr = (cfg.monitor.glowR || 0.09) * H * (frame.vh ? (camState.zoom || 1) : 1);
+      const P = lightNow, G = cfg.monitor.glow, GL = cfg.monitor.glass, gr = (cfg.monitor.glowR || 0.09) * H * (frame.vh ? (camState.zoom || 1) : 1);
       fxState.flick = (fxState.flick ?? 0.5) + ((fxState.flickT = (fxState.flickT ?? 0) - dt) < 0 ? ((fxState.flickT = 0.4 + rng() * 2.2), (rng() - 0.5) * 0.35) : 0);
       fxState.flick = clamp(fxState.flick + (0.5 - fxState.flick) * dt * 0.8, 0.2, 0.8);
       const ibMonMult = (ib.on && ib.mix > 0.12) ? (ib.pageBlackout ? 0.38 : 1.18) : lstate.mix.monFx;
@@ -4831,7 +4889,7 @@ vec3 wwBangs(vec3 p) {
     const [ax, az] = ud.at, eye = curProj(new V3(ax, ud.eyeY, az)), top = curProj(new V3(ax, ud.eyeY + 0.11, az)), edge = curProj(new V3(ax, cfg.desk.top, cfg.desk.front - cfg.desk.depth));
     const sc = Math.abs(eye[1] - top[1]) / F.headH, w = F.cv.width * sc, h = F.cv.height * sc;
     c.save(); c.beginPath(); c.rect(0, 0, W, edge[1]); c.clip(); // the desk's far edge: below it, the desk
-    c.globalAlpha = ud.k * (ud.alpha ?? 0.9); c.filter = `brightness(${((LIGHTS[lighting]?.figK ?? 0.5) * 1.1).toFixed(2)}) saturate(0.5)`;
+    c.globalAlpha = ud.k * (ud.alpha ?? 0.9); c.filter = `brightness(${(lightNow.figK * 1.1).toFixed(2)}) saturate(0.5)`;
     const ey = edge[1] - F.headH * sc * (ud.rise ?? 0.3); // the eyes just over the edge: brow, eyes, the top of the nose
     c.drawImage(F.cv, eye[0] - F.eyeX * sc, ey - F.eyeY * sc, w, h);
     c.restore(); ud.drawn = true;
@@ -4854,7 +4912,7 @@ vec3 wwBangs(vec3 p) {
     ud.k += (ud.to - ud.k) * (1 - Math.exp(-dt / (ud.to ? 0.12 : 0.08)));
     if (!ud.to && ud.k < 0.01) { ud.k = 0; ud.mesh.visible = false; }
     udDraw(); if (!ud.mesh.visible) return;
-    ud.mat.opacity = ud.k; ud.mat.color.setScalar((LIGHTS[lighting]?.figK ?? 0.5) * 0.85);
+    ud.mat.opacity = ud.k; ud.mat.color.setScalar(lightNow.figK * 0.85);
   }
 
   // ---- hairTop(on): long black hair hanging into the top of the frame, from above the lens; it sways a little ----
@@ -5053,7 +5111,9 @@ vec3 wwBangs(vec3 p) {
   function drawRoomLayers(c) {
     c.drawImage(bg, 0, 0, frame.vw, frame.vh);
     const ko = +outImg.style.opacity || 0;
+    if (fall.k) { for (const v of fall.veils) { c.globalAlpha = v.at(); c.drawImage(v.img, 0, 0, frame.vw, frame.vh); } c.globalAlpha = 1; }
     if (ko > 0.001 && outInfo.ok) { c.globalAlpha = ko; c.drawImage(outImg, 0, 0, frame.vw, frame.vh); c.globalAlpha = 1; }
+    if (fall.k && ko > 0.001) { for (const v of fall.veils) { c.globalAlpha = v.at() * ko; c.drawImage(v.out, 0, 0, frame.vw, frame.vh); } c.globalAlpha = 1; }
     const rr = cfg.window.rect; c.drawImage(rain.cv, rr[0] * frame.vw, rr[1] * frame.vh, rr[2] * frame.vw, rr[3] * frame.vh);
   }
   function composeInto(c, W, Hh, sopt = {}) {
@@ -5370,6 +5430,7 @@ vec3 wwBangs(vec3 p) {
     // the default lamp-off picture stays. The override belongs to the lighting it was set in: setLighting() to another
     // lighting shows that lighting's own plate (or its own override), and coming back shows this one again.
     // null: back to the default plate (and lamp-off plate) for the current lighting. Resolves true once it shows.
+    // veils: { twilight: [url, out], night: [url, out] }: the same change in the rooms the afternoon is turning into.
     async setPlate(url, popt = {}) {
       const tok = ++plateOv.tok, load = async (u) => {
         const href = new URL(u, SITE).href;
@@ -5380,7 +5441,15 @@ vec3 wwBangs(vec3 p) {
       let img = null, outImgN = null, outUrl = null;
       if (url) { [url, img] = await load(url); if (!img) return false; }
       if (url && popt.out) [outUrl, outImgN] = await load(popt.out);
+      const veils = lighting !== 'afternoon' ? [] : await Promise.all(fall.veils.map(async (v) => {
+        const [u, o] = popt.veils?.[v.name] || [`img/room/room_${v.name}.jpg`, `img/room/room_${v.name}_out.jpg`];
+        return [v, await load(u), await load(o)];
+      }));
       if (tok !== plateOv.tok) return false;
+      for (const [v, [nu, ni], [nou, noi]] of veils) {
+        v.img.src = nu; v.out.src = nou;
+        if (v.name === 'night') plateOv.byL.night = popt.veils ? { url: nu, img: ni, outUrl: nou, outImg: noi } : null;
+      }
       if (!plateOv.base) plateOv.base = bgInfo;
       const base = plateOv.base; if (!base) return false;
       const ghost = popt.hard === false && bg.src ? bg.cloneNode() : null;
@@ -5798,6 +5867,8 @@ vec3 wwBangs(vec3 p) {
     },
     pause(b) { paused = !!b; stir = false; syncPaused(); },
     setLighting(name) { setLighting(name); return loadBackground(name); },
+    nightfall,
+    get dark() { return lighting === 'afternoon' ? fall.k : 1; },
     setSpeed(k) { loop.speed = Math.max(0.05, +k || 1); },
     setFpsCap(n) { loop.cap = Math.max(5, +n || 60); },
     setMini(on) { loop.cap = on ? 30 : (o.fps || (o.mode === 'vod' ? 24 : 60)); },

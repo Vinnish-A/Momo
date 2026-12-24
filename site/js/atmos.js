@@ -151,7 +151,11 @@
   }
   // 台灯灭了（lights('out')）用的那张：同一个房间、同一处变化（只有夜里有；窗户里那个人台灯一灭就照不出来了）
   function outUrl(state, L = lightOf()) { const f = state && has(L) && J[L].outs?.[state]; return f ? CREEP + f : null; }
-  const withOut = (state, L, o) => { const u = outUrl(state, L); return u ? Object.assign({}, o, { out: u }) : o; };
+  const withOut = (state, L, o) => {
+    const u = outUrl(state, L); if (!u) return o;
+    // 天正在黑：夜里那张也一起换，两张叠着
+    return Object.assign({}, o, { out: u }, L === 'afternoon' && { veils: Object.fromEntries(['twilight', 'night'].map((n) => [n, [plateUrl(state, n), outUrl(state, n)]])) });
+  };
   const warmed = new Map();
   function warm(url) {
     if (!url || warmed.has(url)) return warmed.get(url);

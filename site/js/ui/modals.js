@@ -228,7 +228,7 @@
     st.last = now;
     if (st.playing && !st.buffering) {
       st.t = Math.min(st.dur, st.t + dt * st.rate);
-      if (st.t >= st.dur) { setPlaying(false, "ended"); st.atEnd = true; }
+      if (st.t >= st.dur) { setPlaying(false, "ended"); st.atEnd = true; emit('vod:end', { id: st.id }); }
       renderTime();
     }
     const sec = Math.floor(now / 1000);
@@ -542,6 +542,18 @@
     const rejectBanner = el('div', { class: 'qb-reject-banner', hidden: true, role: 'alert' });
     const area = el('textarea', { placeholder: t('qboxPh'), 'aria-label': t('qboxPh'), maxlength: MAXQ });
     area.value = Q.draft;
+    // 看完刚贴出来的那条，框里浮出一句灰字。Tab 或触屏上的「收下」才填进去
+    const grayText = el('span', { class: 'cg-rest' });
+    const take = el('button', { class: 'cg-take', type: 'button', tabindex: '-1', text: '收下' });
+    const gray = el('div', { class: 'ci-ghost-mirror', hidden: true }, grayText, take);
+    const offer = () => {
+      const line = area.value ? '' : WW.director.st.qbox.gray || '';
+      grayText.textContent = line; gray.hidden = !line;
+      area.placeholder = line ? '' : t('qboxPh');
+    };
+    const accept = () => { qb.setDraft(grayText.textContent); area.focus(); };
+    take.addEventListener('click', accept);
+    setTimeout(offer, 1800);
     const cc = el('span', { class: 'cc tnum', text: [...Q.draft].length + '/' + MAXQ });
     const hint = el('div', { class: 'qb-hint', role: 'alert' });
     const submit = el('button', { class: 'btn btn-primary', type: 'button', text: t('qboxSubmit'), disabled: Q.draft.trim() ? null : true });
@@ -558,7 +570,8 @@
     };
     area.addEventListener('compositionstart', () => { composing = true; });
     area.addEventListener('compositionend', () => { composing = false; sync(); emit('qbox:draft', { value: area.value }); });
-    area.addEventListener('input', () => { sync(); if (!composing) emit('qbox:draft', { value: area.value }); });
+    area.addEventListener('input', () => { sync(); offer(); if (!composing) emit('qbox:draft', { value: area.value }); });
+    area.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && !gray.hidden) { e.preventDefault(); accept(); } });
     area.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit.click(); } });
     submit.addEventListener('click', () => {
       if (rejectionSecLeft() > 0) return;
@@ -580,7 +593,7 @@
     const write = el('div', { class: 'qb-write' },
       rejectBanner,
       el('div', { class: 'lead' }, el('span', { class: 'qb-ic', html: icon('mail') }), el('p', { html: `<b class="qb-entry">${esc(t('qboxEntry'))}</b>` })),
-      el('div', { class: 'qb-area' }, area, el('span', { class: 'anon', html: icon('user') + esc(t('qboxAnon')) }), cc),
+      el('div', { class: 'qb-area' }, area, gray, el('span', { class: 'anon', html: icon('user') + esc(t('qboxAnon')) }), cc),
       el('p', { class: 'qb-note', text: t('qboxNote') }),
       hint,
       el('div', { class: 'qb-actions' }, submit, queue),

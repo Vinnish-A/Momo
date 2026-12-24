@@ -19,7 +19,10 @@
     const stage = director.st.stage;
     if (box.closed || ui.isLocked() || ui.pending()) return;
     if (!director.st.name) { ui.restoreDraft(text); director.askName(); return; }
+    delete box.gray;
     ui.setPending(true);
+    // 她人在门外：问题先留在箱子里，等她回来才答
+    if (WW.story.current?.absent) { box.waiting = text; director.save(); return; }
     try {
       let outcome;
       try {
@@ -67,6 +70,16 @@
       ui.setPending(false);
     }
   }
+
+  WW.bus.on('story:sync', ({ absent }) => {
+    const box = state(), text = box.waiting;
+    if (!text) return;
+    ui.setPending(true);
+    if (absent) return;
+    delete box.waiting;
+    ui.setPending(false);
+    ask({ text });
+  });
 
   // 提问箱小游戏：从现有的小游戏库里轮换。尝试次数跟着本次锁走，中途退出不算一局。
   // 返回 'win' | 'lose' | null（没玩成、退出、断线）
@@ -154,7 +167,7 @@
   }
   let inviting = false;
   async function invite() {
-    if (inviting || WW.games?.running || director.gameOn) return;
+    if (inviting || WW.games?.running || director.gameOn || WW.story.current?.absent) return;
     inviting = true;
     const box = state();
     const stage = director.st.stage;

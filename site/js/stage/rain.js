@@ -6,6 +6,8 @@ const PRESETS = {
   // rim on the side away from the light), the rain behind the glass long thin streaks.
   night: { streak: '150,162,185', drop: '150,165,190', streakA: 0.13, dropA: 0.3, flash: '205,218,255' },
   dusk: { streak: '196,204,218', drop: '200,208,222', streakA: 0.12, dropA: 0.28, flash: '235,240,250' },
+  afternoon: { streak: '255,226,190', drop: '255,222,188', streakA: 0.2, dropA: 0.3, flash: '255,244,232' },   // the low sun catches the rain
+  twilight: { streak: '214,190,216', drop: '216,194,220', streakA: 0.14, dropA: 0.29, flash: '236,226,250' },
   day: { streak: '220,228,240', drop: '228,234,244', streakA: 0.09, dropA: 0.24, flash: '255,255,255' },
 };
 
@@ -21,6 +23,11 @@ export class Rain {
     this.w = 0; this.h = 0; this.scale = 1;
   }
   setLighting(name) { this.preset = PRESETS[name] || PRESETS.night; }
+  blend(a, b, k) {
+    const A = PRESETS[a], B = PRESETS[b], n = (x, y) => x + (y - x) * k;
+    const rgb = (x, y) => x.split(',').map((v, i) => Math.round(n(+v, +y.split(',')[i]))).join(',');
+    this.preset = Object.fromEntries(Object.keys(A).map((q) => [q, typeof A[q] === 'string' ? rgb(A[q], B[q]) : n(A[q], B[q])]));
+  }
   setLevel(k) { this.level = Math.max(0, Math.min(1.5, k)); }
   // frame size in px (the room layer size); places the canvas over the window bounding rect
   layout(fw, fh) {

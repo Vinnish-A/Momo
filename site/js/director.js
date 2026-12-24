@@ -113,16 +113,14 @@
   // ---------- 她眼下的状态（给模型看的那一行） ----------
   D.pomo = null;
   D.liveState = function () {
-    const h = new Date().getHours();
     const mins = D.pomo ? Math.max(0, Math.round((D.pomo.endsAt - now()) / 60000)) : 0;
     const sinceStart = (now() - D.sessionT0) / 60000;
     return {
       set: `第${WW.momo.task().set}套`, problem: String(WW.momo.task().q),
       cocoa: sinceStart < 6 ? '还剩半杯' : '凉了',
       pomodoro: !D.pomo ? '' : D.pomo.mode === 'break' ? `在休息，还剩${mins}分钟` : `还剩${mins}分钟`,
-      rain: '不小', night: h >= 23 || h < 5 ? '深夜' : h >= 18 ? '晚上' : '',
+      rain: '不小',
       xiaoman: D.xiaomanNow, cheese: D.cheeseNow,
-      time: new Date().toTimeString().slice(0, 5),
       music: (WW.audio?.music?.current?.() || {}).playing ? (WW.audio.music.current().title || '') : '',
     };
   };
@@ -211,7 +209,7 @@
     L?.setBadge?.({ day, start: WW.clock.streamStart });
     L?.setCount?.(5); D.headCount = 5;
     L?.setMic?.(false);
-    L?.setCoverImage?.('realcam', (WW.stage?.lighting || WW.lightNow?.() || 'night') === 'day' ? './img/real/realcam_day.jpg' : './img/real/realcam.jpg');
+    L?.setCoverImage?.('realcam', WW.lightNow() !== 'night' ? './img/real/realcam_day.jpg' : './img/real/realcam.jpg');
     ui().viewers?.set?.(REGULARS.map((n) => Object.assign({ name: n, state: 'watching' }, REG_INFO[n])));
     ui().viewers?.setHeadCount?.(5);
     sticky();
@@ -271,7 +269,7 @@
   }
   function kickReset(e) {
     const why = (e && e.why) || 'zaima';
-    kickSnap = Object.assign(DEF(), { kicked: +st.kicked || 0, shotKicked: +st.shotKicked || 0, kickWhy: why, kickAt: now(), kickReset: 1 });
+    kickSnap = Object.assign(DEF(), { kicked: +st.kicked || 0, shotKicked: +st.shotKicked || 0, kickWhy: why, kickAt: now(), kickLight: WW.lightNow(), kickReset: 1 });
     try { WW.store.set('st', kickSnap); } catch (err) { /* ignore */ }      // 同步写：rageKick 4 秒后就关页面
     wipeLocal();
     // 关页面之前别的模块还可能再写（弹幕记录每 400ms 存一次）：再扫两遍，页面走的时候再扫一遍
@@ -422,7 +420,7 @@
     ui().viewers.grey(name);
     await sleep(12500);
     if (!ctx.valid()) return;
-    showAnonymous('刚那个人死了吗','没有呀，他留下来了');
+    showAnonymous('刚才那个人死了吗','没有呀，他留下来了');
     for (const line of ctx.s.lines) {
       if (line.channel.startsWith('dm:')) ui().dm.show(line.speaker,line.text,{reply:true});
     }
@@ -440,7 +438,7 @@
         const img=ui().dm.pictures[line.text];
         ui().dm.show(line.speaker,line.text,{ms:11000,reply:true,img});
       } else if (line.speaker === '寞寞') {
-        await chat().herType(line.text,{raw:true,force:true});
+        await chat().herType(line.text,{raw:true,force:true,scripted:true});
       } else {
         mustSay(line.speaker==='死号借用'?'芝士焗饭':line.speaker,line.text);
       }
@@ -572,16 +570,20 @@
         break;
       case 'exam': case 'finals': case 'visiting': break;
       case 'delivery':
-        mustSay('芝士焗饭','外卖四十多分钟了还没到...要不退了吧');
-        await sleep(2400);
-        mustSay('小满','拿不准就投提问箱问问呗');
-        await sleep(1500);
-        showAnonymous('今晚这单外卖还送得到吗','到了');
-        await sleep(3500);
+        showAnonymous('你看到那个新来的吗','看到啦');   // 芝士匿名投的，这时谁也不点破
+        st.qbox.gray='刚才那条是谁问的';
+        mustSay('芝士焗饭','谁在提问箱里问新人啊w');
+        await sleep(2600);
         if (!valid()) return;
-        mustSay('芝士焗饭','还真到了，手机静音了...两个未接来电');
+        mustSay('小满','不是我');
+        await sleep(9000);
+        if (!valid()) return;
+        mustSay('芝士焗饭','外卖四十多分钟了还没到...要不退了吧');
+        await sleep(6000);
+        if (!valid()) return;
+        mustSay('芝士焗饭','已经到了，手机静音了...两个未接来电');
         await sleep(2500);
-        mustSay('芝士焗饭','一楼防盗门进不来，给我放楼下外卖架上了');
+        mustSay('芝士焗饭','骑手进不了一楼的防盗门，放楼下外卖架上了');
         await sleep(2400);
         await scriptLines(ctx);
         await sleep(5000); patBeat();
@@ -667,7 +669,9 @@
             if(watching()&&!D.sideBeatOn&&!WW.action.busy()&&!C.busy) return WW.action.perform(id);
           });
         });
-        on('vod:pause',({id})=>{if(id==='d0868' && s.choices.includes('pause'))choose('pause');});
+        on('vod:pause',({id,manual})=>{if(manual && id==='d0868' && s.choices.includes('pause'))choose('pause');});
+        // 没按过暂停、一直看到底的：撞完回到直播间，缓一口气 27 才来问
+        on('replay:slammed',()=>later(6000,()=>{if(s.choices.includes('pause'))choose('pause');}));
         break;
       }
       case 'shadow': await S.play('look_past',{now:true});await sleep(2000);break;
@@ -1141,6 +1145,7 @@
     const C = chat(), was = C.chatterOn;
     C.chatterOn = false;
     bus().emit('story:beat', {key:'chicken'});
+    delete st.qbox.gray;
     // 鸡叫视频从拿起手机到收尾的静默都算演出：这期间收到的回复等它彻底演完再打出来
     bus().emit('story:scripted', {key:'chicken', on:true});
     try {
@@ -2179,8 +2184,7 @@
   // 「你走以后」：被踢的那一刻起录的一场。椅子一直是空的，台灯开着，下雨；没有弹幕，只有人数往下掉；最后一帧房门开着一条缝
   async function afterKickVod() {
     const V = WW.vod, U = ui(); if (!V?.list || V.list.some((v) => v.id === 'afterkick')) return;
-    const at0 = +st.kickAt, h = new Date(at0).getHours();
-    const light = h >= 7 && h < 17 ? 'day' : 'night';
+    const at0 = +st.kickAt, light = st.kickLight;
     const dur = Math.max(240, Math.min(3 * 3600, Math.round((now() - at0) / 1000)));
     const day = WW.clock.dayNumber();
     const lib = await fetch('./data/lib.json').then((r) => (r.ok ? r.text() : '')).catch(() => '');
@@ -2189,9 +2193,8 @@
     const acts = [{ do: 'cover', dt: 0, v: 1, img: plate }];
     for (const [k, c] of [[0.14, 4], [0.38, 3], [0.63, 2], [0.86, 1]]) acts.push({ do: 'count', dt: Math.round(dur * k), n: c });
     if (door) acts.push({ do: 'cover', dt: dur - 5, v: 1, img: door });
-    const c0 = new Date(at0);
     const v = { id: 'afterkick', generated: true, title: `陪你自习 · 第${day}天`, day, lighting: light, durSec: dur, plays: 1,
-      desc: `${String(c0.getHours()).padStart(2, '0')}:${String(c0.getMinutes()).padStart(2, '0')} 开始`, era: 'P', music: null, startAt: at0,
+      era: 'P', music: null, startAt: at0,
       comments: [], replay: [], pool: {}, allowSameName: false, viewers: 5, thumb: plate, moments: [{ id: 'empty', at: 0, heat: 0, lines: [], acts }] };
     V.list.unshift(v);
     try { U.vods?.add?.(v, { top: true }); } catch (e) { /* ignore */ }
@@ -2714,7 +2717,7 @@
     const C = chat();
     const who = ['小满', '芝士焗饭', '夜航'].filter((u) => !C.silent.has(u));
     if (!who.length) return;
-    const u = pick(who), line = pick(D.data.beats?.oddity || ['?', '刚什么声音']);
+    const u = pick(who), line = pick(D.data.beats?.oddity || ['?', '刚才什么声音']);
     setTimeout(() => { if (!C.silent.has(u) && !D.calm && !D.peakQuiet() && !offenceOff() && creepWait() <= 0 && !figOn()) C.viewerSays(u, line); }, rand(4000, 6000));
   }
   D.vnow = vnow;
@@ -2908,7 +2911,7 @@
   // 第868天原片 → 第868天的回放，停在小林那一刻前；第1031天 → 今天的回放（有的话），没有就卡一下，缩略图变成她空着的椅子；
   // 别的坏格子 → 「视频不存在或已被删除」，那一格从此不在了
   function recCards() { return [...document.querySelectorAll('.recs .rec')]; }
-  function chairSrc() { return `./img/room/room_${(WW.lightNow?.() || 'night') === 'day' ? 'day' : 'night'}.jpg`; }
+  function chairSrc() { return `./img/room/room_${WW.lightNow()}.jpg`; }
   function pruneRecs() {
     const gone = st.recsGone || [];
     for (const a of recCards()) {
@@ -3070,7 +3073,7 @@
     const who = ['小满', '芝士焗饭', '夜航'].filter((n) => !chat().silent.has(n));
     if (!who.length) return;
     tooEarlyAt = now();
-    chat().show(pick(who), '还没到休息呢', { now: true });
+    chat().show(pick(who), '还没到休息时间呢', { now: true });
   };
   function presence(who, state) {
     ui().viewers.setState(who, state);

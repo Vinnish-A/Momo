@@ -47,7 +47,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
   font?.then?.((f) => { S.fam = f; S.dirty = true; drawBase(); });
 
   function paper(c) {
-    const lit = lighting(), warm = lit === 'day' ? [236, 232, 222] : lit === 'dusk' ? [222, 206, 186] : [196, 186, 170];
+    const lit = lighting(), warm = lit === 'day' ? [236, 232, 222] : lit === 'dusk' ? [222, 206, 186] : lit === 'afternoon' ? [232, 214, 196] : [196, 186, 170];
     // paper lit from the lamp (far, her left) falling off towards her right and her side
     const g = c.createRadialGradient(CW * 0.12, -CH * 0.25, CW * 0.1, CW * 0.3, CH * 0.2, CW * 1.05);
     g.addColorStop(0, `rgb(${warm.map((v) => Math.min(255, v + 18)).join(',')})`); g.addColorStop(1, `rgb(${warm.map((v) => Math.round(v * 0.62)).join(',')})`);
@@ -65,7 +65,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
   }
   function drawDesk() {
     const c = deskCv.getContext('2d'), w = deskCv.width, h = deskCv.height, lit = lighting();
-    const b = lit === 'day' ? [120, 92, 66] : lit === 'dusk' ? [96, 70, 50] : [62, 46, 36];
+    const b = lit === 'day' ? [120, 92, 66] : lit === 'dusk' || lit === 'afternoon' ? [96, 70, 50] : [62, 46, 36];
     const g = c.createRadialGradient(w * 0.3, -h * 0.1, w * 0.05, w * 0.4, h * 0.3, w * 0.9);
     g.addColorStop(0, `rgb(${b.map((v) => v + 26).join(',')})`); g.addColorStop(1, `rgb(${b.map((v) => Math.round(v * 0.45)).join(',')})`);
     c.fillStyle = g; c.fillRect(0, 0, w, h);

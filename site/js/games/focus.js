@@ -58,7 +58,6 @@
     if (want3d && !g.opts.flat && !g.opts.storyFocus) { const m = await G.vrImport('js/games/vr/focus3d.js'); const r = m && (await m.play(g)); if (r) return r; }
     const o = g.opts;
     const light = o.light || G.light();
-    const assetLight = light === 'day' ? 'day' : 'night';
     const P = g.open({ title: '专注力测试', minW: 1000, minH: 600, phoneH: 0.86, peekStrip: o.peekStrip ?? (innerWidth < 760 ? 0 : 0.2) });
     const cv = el('canvas', { class: 'wwg-fc-cv' });
     P.body.append(cv);
@@ -76,7 +75,7 @@
     const peekImgs = (async () => {
       const [top, topVoid, side, sideVoid] = await Promise.all([PA.top, voidOk && PA.topVoid, PA.side, voidOk && PA.sideVoid].map((u) => (u ? G.loadImg(G.asset(u)) : null)));
       return {
-        bottom: top ? [top, topVoid] : [await G.loadImg(G.asset(`img/games/peek_${assetLight}.png`)), voidOk ? await G.loadImg(G.asset(`img/games/peek_void_${assetLight}.png`)) : null],
+        bottom: top ? [top, topVoid] : [await G.loadImg(G.asset(`img/games/peek_${light}.png`)), voidOk ? await G.loadImg(G.asset(`img/games/peek_void_${light}.png`)) : null],
         side: side ? [side, sideVoid] : null,
       };
     })();

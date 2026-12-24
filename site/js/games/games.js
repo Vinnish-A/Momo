@@ -78,7 +78,7 @@
   G.loadImg = loadImg;
   // 候选图里第一张能加载的
   G.firstImg = async function (list) { for (const p of [].concat(list || [])) { if (!p) continue; const im = await loadImg(/^(https?:|data:|blob:)/.test(p) ? p : asset(p)); if (im) return im; } return null; };
-  G.light = () => (WW.lightNow ? WW.lightNow() : (S()?.lighting === 'day' ? 'day' : ((h) => (h >= 7 && h < 17 ? 'day' : 'night'))(new Date().getHours())));
+  G.light = () => WW.lightNow();
   G.st = () => WW.director?.st || {};
   G.myName = () => G.st().name || ui().chat?.self?.()?.name || '你';
   G.myAvatar = function () {
@@ -96,7 +96,7 @@
     return /(傻|操|草泥|cnm|sb|nmsl|去死|哈{4,}|666|awsl|yyds|绝绝子|鸡你太美|典|急了|孝)/i.test(t);
   };
   G.available = function (kind) {
-    if (kind === 'bixian') { const h = new Date().getHours(); return h >= 18 || h < 6; }
+    if (kind === 'bixian') return WW.lightNow() === 'night';
     return ['muto', 'diff', 'hanky', 'focus'].includes(kind);
   };
 

@@ -2467,7 +2467,22 @@ export function createLivestreamBackstageSystem(THREE, opts) {
   const monTex = new THREE.CanvasTexture(monCanvas);
   if ('colorSpace' in monTex && THREE.SRGBColorSpace) monTex.colorSpace = THREE.SRGBColorSpace;
 
-  function renderMonitorFrame(nowSec, poweredOff, lastSignalText) {
+  // 玩家刚才在看的直播间：空椅子，公屏停在这一局最后真实的几条
+  const emptyRoom = new Image();
+  emptyRoom.src = new URL('../../../img/photo/live_empty.jpg', import.meta.url).href;
+  monCtx.font = '11px "Noto Sans CJK SC", sans-serif';
+  const feedRows = JSON.parse(localStorage.getItem('momo:chatlog') || '[]')
+    .map(({ m }) => m).filter(m => m.user && m.text && !['system', 'notice', 'deleted'].includes(m.kind)).slice(-6)
+    .flatMap(m => {
+      const rows = [''];
+      for (const ch of m.user + '：' + m.text) {
+        if (monCtx.measureText(rows.at(-1) + ch).width > 118) rows.push('');
+        rows[rows.length - 1] += ch;
+      }
+      return rows.length > 3 ? [rows[0], rows[1], rows[2].slice(0, -1) + '…'] : rows;
+    }).slice(-9);
+
+  function renderMonitorFrame(nowSec, poweredOff) {
     if (poweredOff) {
       monCtx.fillStyle = '#030406';
       monCtx.fillRect(0, 0, 512, 320);
@@ -2479,34 +2494,21 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     monCtx.fillStyle = '#12151c';
     monCtx.fillRect(0, 0, 512, 320);
 
-    // Top bar: `陪你自习 · 第 1 天`
     monCtx.fillStyle = '#1b202b';
     monCtx.fillRect(0, 0, 512, 30);
     monCtx.fillStyle = '#cfd8e2';
     monCtx.font = 'bold 13px "Noto Sans CJK SC", sans-serif';
-    monCtx.fillText('● 陪你自习 · 第 1 天   21:44', 14, 20);
+    monCtx.fillText('● 陪你自习 · 第 1030 天', 14, 20);
 
     // Main video viewport (left 356x274): Empty Chair + Desk Lamp + Violent Snow Static Flicker!
     const vx = 10, vy = 36, vw = 346, vh = 272;
     monCtx.fillStyle = '#0b0e14';
     monCtx.fillRect(vx, vy, vw, vh);
 
-    // Warm desk lamp cone & empty chair silhouette inside the livestream feed!
-    const lg = monCtx.createRadialGradient(vx + 245, vy + 95, 8, vx + 220, vy + 145, 165);
-    lg.addColorStop(0.0, 'rgba(215, 162, 98, 0.55)');
-    lg.addColorStop(0.55, 'rgba(96, 68, 42, 0.25)');
-    lg.addColorStop(1.0, 'rgba(10, 14, 22, 0.0)');
-    monCtx.fillStyle = lg;
-    monCtx.fillRect(vx, vy, vw, vh);
-
-    // Desk & empty chair back silhouette (nobody visible in camera feed — only empty chair!)
-    monCtx.fillStyle = '#1c1612';
-    monCtx.fillRect(vx + 38, vy + 188, 275, 22);
-    monCtx.fillStyle = '#13161d';
-    monCtx.fillRect(vx + 138, vy + 142, 68, 96);
-    monCtx.strokeStyle = 'rgba(160, 185, 210, 0.25)';
-    monCtx.lineWidth = 2;
-    monCtx.strokeRect(vx + 144, vy + 148, 56, 54);
+    if (emptyRoom.complete) {
+      const k = Math.max(vw / emptyRoom.width, vh / emptyRoom.height), w = vw / k, h = vh / k;
+      monCtx.drawImage(emptyRoom, (emptyRoom.width - w) / 2, (emptyRoom.height - h) / 2, w, h, vx, vy, vw, vh);
+    }
 
     // Heavy flickering TV snow / scanline static burst!
     const snowBurst = 0.35 + 0.55 * Math.abs(Math.sin(nowSec * 19.0) * Math.cos(nowSec * 31.0));
@@ -2543,15 +2545,8 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     monCtx.strokeStyle = 'rgba(255,255,255,0.08)';
     monCtx.beginPath(); monCtx.moveTo(cx + 6, cy + 90); monCtx.lineTo(cx + cw - 6, cy + 90); monCtx.stroke();
 
-    // Frozen chat messages at bottom
-    monCtx.fillStyle = '#6c7686';
-    monCtx.fillText('小满: 歇会儿', cx + 10, cy + 124);
-    monCtx.fillText('小林: 第17题还在写', cx + 10, cy + 148);
-    if (lastSignalText) {
-      monCtx.fillStyle = '#dce6f2';
-      monCtx.font = 'bold 12px "Noto Sans CJK SC", sans-serif';
-      monCtx.fillText('我: ' + lastSignalText, cx + 10, cy + 216);
-    }
+    monCtx.fillStyle = '#9aa6b8';
+    feedRows.forEach((row, n) => monCtx.fillText(row, cx + 10, cy + 108 + n * 15));
     monCtx.fillStyle = '#10131a';
     monCtx.fillRect(cx + 8, cy + 238, cw - 16, 24);
 
@@ -3127,7 +3122,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       hint: '[E] 走近书桌'
     });
 
-    renderMonitorFrame(0, false, '救我');
+    renderMonitorFrame(0, false);
 
     activeProps = {
       roomRec,
@@ -3230,7 +3225,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
 
     // ① PC monitor snaps pitch-black with a relay click!
     audio.playSample('relay_click', { gain: 0.86, rate: 1.0, wet: 0.18 });
-    renderMonitorFrame(0, true, '');
+    renderMonitorFrame(0, true);
     activeProps.monitorScreenMat.emissiveIntensity = 0.0;
     activeProps.monitorScreenMat.color.setHex(0x050608);
     activeProps.monitorBlueLight.intensity = 0.0;
@@ -3257,7 +3252,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       trueRoom,
       monsterRig,
       voiceLights,
-      lastSignalText,
       holdInteractActive
     } = ctx;
 
@@ -3386,7 +3380,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     if (!rt.fourFoldCutTriggered) {
       if (nowSec - rt.lastMonitorRedraw >= 0.042) {
         rt.lastMonitorRedraw = nowSec;
-        renderMonitorFrame(nowSec, false, lastSignalText || '救我');
+        renderMonitorFrame(nowSec, false);
       }
     }
 

@@ -7,12 +7,11 @@
     'I = ½ ∫₁² (ln u) / u² du',
     '= ½ [−ln u / u]₁² + ½ ∫₁² u⁻² du',
   ];
-  const clock = at => WW.clock.fmtTime(new Date(at));
-  function awayLine({ at, ms, kind }) {
+  function awayLine({ ms, kind }) {
     const sec = Math.floor(ms / 1000);
     const duration = (sec >= 60 ? Math.floor(sec / 60) + '分' : '') + sec % 60 + '秒';
     const what = { dm: '在私聊里', vod: '看回放', tab: '走开了' };
-    return clock(at) + '  ' + (kind === 'close' ? '鼠标移到右上角' : what[kind] + duration);
+    return kind === 'close' ? '鼠标移到右上角' : what[kind] + duration;
   }
   function pagesFor(name, history) {
     const t = WW.traces.data();

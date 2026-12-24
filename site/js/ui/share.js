@@ -9,8 +9,7 @@
   const share = (ui.share = {});
   const isPhone = () => root.matchMedia('(max-width: 760px)').matches;
   const p2 = (n) => String(n).padStart(2, '0');
-  const hhmm = (d = new Date()) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
-  const stamp = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  const stamp = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const playerEl = () => doc.getElementById('player');
   function ping() { try { if (WW.audio && WW.audio.sfx) WW.audio.sfx('ping', { gain: -4 }); } catch (e) { /* ignore */ } }
@@ -90,7 +89,7 @@
   };
 
   // ================================================================ 共享窗口
-  const S = { box: null, screen: null, icons: null, win: null, folders: [], onOpen: null, view: 'desk', folder: null, raf: 0, clockT: 0, photo: null, key: null };
+  const S = { box: null, screen: null, icons: null, win: null, folders: [], onOpen: null, view: 'desk', folder: null, raf: 0, photo: null, key: null };
   share.isOpen = () => !!S.box;
 
   function placeBox() {
@@ -134,7 +133,7 @@
     const wall = el('div', { class: 'sh-wall', 'aria-hidden': 'true' });
     wall.style.backgroundImage = `url("${_.asset(WALL.src)}")`;
     const icons = el('div', { class: 'sh-icons', role: 'list' });
-    const task = el('div', { class: 'sh-task', 'aria-hidden': 'true' }, el('span', { class: 'sh-start' }), el('span', { class: 'sh-clock' }));
+    const task = el('div', { class: 'sh-task', 'aria-hidden': 'true' }, el('span', { class: 'sh-start' }), el('span', { class: 'sh-clock', text: stamp() }));
     screen.append(wall, icons, task);
     box.append(bar, screen);
     doc.body.append(box);
@@ -145,8 +144,6 @@
       b.addEventListener('click', () => openFolder(i));
       icons.append(b);
     });
-    const tick = () => { const c = box.querySelector('.sh-clock'); if (c) c.textContent = hhmm(); };
-    tick(); S.clockT = setInterval(tick, 1000);
     placeBox();
     requestAnimationFrame(() => box.classList.add('is-in'));
     S.key = onKey; doc.addEventListener('keydown', onKey, true);
@@ -253,7 +250,7 @@
     if (toastCur) toastCur.done('replaced');
     if (!S.box) return;
     stopPhoto();
-    cancelAnimationFrame(S.raf); clearInterval(S.clockT);
+    cancelAnimationFrame(S.raf);
     doc.removeEventListener('keydown', S.key, true);
     const b = S.box;
     S.box = null; S.win = null; S.screen = null; S.icons = null;
@@ -349,8 +346,7 @@
       const k = body.clientWidth + 'x' + body.clientHeight;
       if (k !== P.size) { P.size = k; layout(); }
     };
-    const tick = () => { ts.textContent = stamp(); };
-    tick(); P.tsT = setInterval(tick, 250);
+    ts.textContent = stamp();
     layout();
     copy();
     frame.classList.add('is-on');

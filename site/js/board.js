@@ -163,7 +163,7 @@
       }
       if (!ul.children.length) body.append(el('div', { class: 'lb-empty', text: '还没有人毕业' }));
       else body.append(ul);
-      foot.append(el('span', { text: '陪寞寞看完一整场就算毕业' }));
+      foot.append(el('span', { text: '陪寞寞播完一整场就算毕业' }));
     }
   }
   function buildPanel() {

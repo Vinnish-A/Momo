@@ -321,7 +321,7 @@ def main() -> None:
         dm_res = page.evaluate(
             """() => {
             if (WW.ui._ && WW.ui._.modal) WW.ui._.modal.close('nick');
-            WW.ui.dm.show('27', '你那边她刚才喝水了吗', { img: './img/thumbs/desync_27_sip.jpg' });
+            WW.ui.dm.show('27', '你那边看到她喝水了吗', { img: './img/thumbs/desync_27_sip.jpg' });
             const hasUnread = WW.ui.dm.unreadCount ? WW.ui.dm.unreadCount() > 0 : true;
             WW.ui.chat.setTab('dm', '27');
             const headRect = document.querySelector('#chat .chat-head').getBoundingClientRect();
@@ -340,7 +340,7 @@ def main() -> None:
         assert_true(dm_res["tab"] == "dm", f"Chat tab must switch to dm, got {dm_res['tab']}")
         assert_true(dm_res["headVisible"], "Desktop .chat-head tab bar must stay visible when DM tab is active")
         assert_true(dm_res["inputVisible"], "Desktop .chat-input Composer must stay visible when DM tab is active")
-        assert_true("你那边她刚才喝水了吗" in dm_res["dmText"], "DM tab must persist 27's message thread")
+        assert_true("你那边看到她喝水了吗" in dm_res["dmText"], "DM tab must persist 27's message thread")
         page.wait_for_timeout(200)
         snap(cdp, page, "03_desktop_dm_and_composer.png")
 

@@ -186,7 +186,7 @@ html.safe-mode .wwg-hk-grain{display:none}
     const pageWide = () => innerWidth < 760;          // 手机：吓人的画面盖住整个页面，不只是面板
     // 图都先加载好，到时候硬切进来不能等
     // 回头看见的：「你身后」那张（白天 / 夜里，电脑 / 手机）
-    const figBase = `img/scene/behind_you${phoneish ? '_phone' : ''}_figure${light === 'day' ? '_day' : ''}`;
+    const figBase = `img/scene/behind_you${phoneish ? '_phone' : ''}_figure${light !== 'night' ? '_day' : ''}`;
     // 手机那张原图太暗（竖屏里只剩一团黑），先用提亮过暗部的那张
     const figP = G.firstImg([...(phoneish ? [figBase + '_lift.jpg'] : []), figBase + '.jpg', ...(G.config.behind || [])]);
     // 被抓住时闪的：拼凑图（椅背上那个洞里的脸）；没有就闪「你身后」那张

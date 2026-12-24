@@ -398,6 +398,7 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .chat-list::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 8px; border: 2px solid var(--card); }
 .chat-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); font-size: 13px; pointer-events: none; }
 .msg { display: flex; align-items: flex-start; gap: 7px; padding: 3px 12px 3px 10px; font-size: 13.5px; line-height: 20px; content-visibility: auto; contain-intrinsic-size: auto 26px; }
+.msg .m-time:empty { display: none; }
 .msg .m-time { flex: none; width: 33px; padding-top: 1px; color: var(--ink-4); font-size: 11px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .msg .m-av { flex: none; position: relative; width: 20px; height: 20px; }
 .msg .m-av img { width: 20px; height: 20px; border-radius: 50%; display: block; background: var(--paper-3); }
@@ -775,6 +776,7 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .qb-area { position: relative; border-radius: 8px; border: 1px solid var(--line-2); background: #fff; transition: border-color .15s, box-shadow .15s; }
 .qb-area:focus-within { border-color: #c79ba9; box-shadow: 0 0 0 3px rgba(149, 91, 109, .12); }
 .qb-area textarea { display: block; width: 100%; height: 168px; padding: 14px 16px 30px; border: 0; outline: 0; resize: none; background: transparent; font-size: 15px; line-height: 1.7; border-radius: 8px; }
+.qb-area .ci-ghost-mirror { inset: 14px 16px auto; align-items: flex-start; font-size: 15px; line-height: 1.7; }
 .qb-area .cc { position: absolute; right: 12px; bottom: 8px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .qb-area .anon { position: absolute; left: 14px; bottom: 8px; font-size: 12px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 4px; }
 .qb-area .anon .ic { width: 13px; height: 13px; }
@@ -1775,7 +1777,6 @@ html.night-mode .fan-badge.is-follow { border-color: #7a4a3c; color: #e39a82; }
 /* §6.3 #7 打不开的那一场：转圈，然后加载失败 */
 @keyframes vfspin { to { transform: rotate(360deg); } }
 .vod-ctl.is-dead { opacity: .45; pointer-events: none; }
-.vod-card.is-today .vod-span { color: var(--ink-2); }
 /* §6.3 #6 推荐里的直播间：封面是一块画布 */
 .rec-live .rec-th canvas { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 6px; background: #1b1e23; }
 .rec-live .rec-tag { left: 5px; right: auto; top: 5px; bottom: auto; background: var(--live); font-weight: 600; }
@@ -2499,7 +2500,7 @@ html.ib-portal-entering body {
 }
 .vod-dead-dm-btn .ic, .vod-inline-dm .ic { width: 12px; height: 12px; }
 /* ---------- Launcher Home Screen (#launcher-home) ---------- */
-html.launcher-open { overflow: hidden; }
+html.launcher-open { overflow: hidden; scrollbar-gutter: auto; }
 .launcher-home {
   position: fixed; inset: 0; z-index: 9800;
   display: grid; place-items: center; padding: 20px;
@@ -2545,14 +2546,6 @@ html.launcher-open { overflow: hidden; }
   width: 7px; height: 7px; border-radius: 50%; background: var(--live);
   box-shadow: 0 0 0 3px rgba(217, 71, 58, .16);
 }
-.lh-mood-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 26px; padding: 0 9px; border-radius: 6px;
-  border: 1px solid var(--line-2); background: rgba(255, 255, 255, .75);
-  color: var(--ink-2); font-size: 12px;
-}
-.lh-mood-btn:hover { background: #fff; color: var(--ink); }
-.lh-mood-btn .ic { width: 13px; height: 13px; }
 .lh-brand-head {
   display: flex; align-items: center; gap: 14px; margin-bottom: 22px;
 }
@@ -2946,3 +2939,19 @@ body.ib-page-blackout-on #chat-list > .me:last-child {
 .ram-face { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
 #chat.is-rammed { z-index: 60; will-change: transform; }
 #chat.is-rammed .dm-panel { overflow: hidden; background: #020306; }
+
+/* 868 播完那一下：脸贴得太近，只剩一只眼、鼻梁和湿头发 */
+.replay-slam { position: fixed; inset: 0; z-index: 2147483000; background: #000; box-shadow: 0 0 0 100vmax #000; overflow: hidden; }
+.replay-slam img { position: absolute; left: 50%; top: 50%; width: max(196vw, 150vh); transform-origin: 40% 41%; filter: contrast(1.5) brightness(1.25) saturate(.55); animation: replay-slam .62s linear both; }
+@keyframes replay-slam {
+  0%, 9% { transform: translate(-40%, -41%) scale(1.12) rotate(-2deg); }
+  18% { transform: translate(-41.5%, -40%) scale(1) rotate(1.5deg); }
+  30% { transform: translate(-39%, -42%) scale(1.06) rotate(-1deg); }
+  45% { transform: translate(-40.6%, -40.6%) scale(1.03); }
+  100% { transform: translate(-40%, -41%) scale(1.22); }
+}
+/* 横屏把脸横过来撞，才填得满 */
+@media (min-aspect-ratio: 1/1) {
+  .replay-slam { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(-82deg) scale(1.34); }
+  .replay-slam img { width: 165vw; max-width: none; }
+}

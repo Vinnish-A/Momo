@@ -801,9 +801,8 @@
     const rr = r * (music.detune || 1) * (bedRate.cur || 1);
     try { el.defaultPlaybackRate = rr; el.playbackRate = rr; } catch (e) { /* ignore */ }
   }
-  // tracks whose title names a time of day only play near it: 「21:00」 (nine_pm) only 19:00-02:00 local time
-  const TRACK_HOURS = { nine_pm: (h) => h >= 19 || h < 2 };
-  const trackOk = (t) => { const f = t && TRACK_HOURS[t.id]; return !f || f(new Date().getHours()); };
+  // tracks whose title names a time of day only play near it: 「21:00」 (nine_pm) only once it is dark outside her window
+  const trackOk = (t) => t?.id !== 'nine_pm' || WW.sky.dark === 1;
   function startTrack(i) {
     const L = curList();
     if (!L.length) return;

@@ -1,5 +1,5 @@
 """凡是拍到她房间的静图，都用现在的房间和现在的她重拍：回放和首页缩略图、找不同、图鉴大图、分享页壁纸。
-python3 -B tools/test/thumbs.py [名字…]；名字也可以是 diff、dex"""
+python3 -B tools/test/thumbs.py [名字…]；名字也可以是 diff、diff_afternoon、dex"""
 import base64, io, json, math, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -30,7 +30,7 @@ SHOTS = {
   'desync_27_sip': dict(lighting='night', pose='sip', t=2.6, gaze='camera'),
   'desync_27_stare': dict(lighting='night', pose='glance_camera', t=1.4, gaze='camera'),
   'home_pano_night': dict(lighting='night', pose='write', t=5.0, size=(1280, 720)),
-  'home_pano_dusk': dict(lighting='dusk', pose='write', t=9.0, size=(1280, 720)),
+  'home_pano_afternoon': dict(lighting='afternoon', pose='write', t=5.0, size=(1280, 720)),
 }
 
 
@@ -81,13 +81,13 @@ with run_live_server() as base, sync_playwright() as pw:
         else: url = pg.evaluate('(p) => window.snap(p)', s)
         Image.open(io.BytesIO(base64.b64decode(url.split(',', 1)[1]))).convert('RGB').resize((w, h), Image.LANCZOS).save(OUT / f'{k}.jpg', quality=86)
         print('ok', k, flush=True)
-    for L in ('night', 'day'):
-        if only and 'diff' not in only: break
+    for L in ('night', 'afternoon', 'day'):
+        if only and not {'diff', 'diff_' + L} & set(only): continue
         def shot(js): return Image.open(io.BytesIO(base64.b64decode(pg.evaluate(js, L).split(',', 1)[1]))).convert('RGB').resize((1600, 900), Image.LANCZOS)
         D = ART / 'games'; big = '{ width: 1920, height: 1080'
-        clock(shot("async (L) => { await STAGE.setPlate(null); return window.snap({ lighting: L, pose: 'write', t: 5 }) }"), L == 'day').save(D / f'diff_A_{L}.jpg', quality=88)
-        clock(shot("async (L) => { await STAGE.setPlate('img/room/creep/room_' + L + '_c1.jpg'); await window.snap({ lighting: L, pose: 'write', t: 5 }); return STAGE.snapshot(" + big + ", hideHer: true, cup: false }) }"), L == 'day').save(D / f'diff_B_{L}.jpg', quality=88)
-        clock(shot("async (L) => { await window.snap({ lighting: L, pose: 'glance_camera', t: 1.4, gaze: 'camera' }); return STAGE.snapshot(" + big + ", cup: false }) }"), L == 'day').save(D / f'diff_Bher_{L}.jpg', quality=88)
+        clock(shot("async (L) => { await STAGE.setPlate(null); return window.snap({ lighting: L, pose: 'write', t: 5 }) }"), L != 'night').save(D / f'diff_A_{L}.jpg', quality=88)
+        clock(shot("async (L) => { await STAGE.setPlate('img/room/creep/room_' + L + '_c1.jpg'); await window.snap({ lighting: L, pose: 'write', t: 5 }); return STAGE.snapshot(" + big + ", hideHer: true, cup: false }) }"), L != 'night').save(D / f'diff_B_{L}.jpg', quality=88)
+        clock(shot("async (L) => { await window.snap({ lighting: L, pose: 'glance_camera', t: 1.4, gaze: 'camera' }); return STAGE.snapshot(" + big + ", cup: false }) }"), L != 'night').save(D / f'diff_Bher_{L}.jpg', quality=88)
         shot("async (L) => { await STAGE.setPlate(null); return window.snap({ lighting: L, pose: 'glance_camera', t: 1.4, gaze: 'camera', shot: 'close' }) }").save(D / f'face_{L}.jpg', quality=88)
         print('ok diff', L, flush=True)
     errs = pg.evaluate('window.ERRS'); b.close()

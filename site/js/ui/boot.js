@@ -8,8 +8,8 @@
   const doc = root.document;
 
   const OMINOUS_SEEDED_QA = [
-    { q: '有没有被隐藏的视频？', a: '有的哦', day: 1027, seeded: true },
-    { q: '868天之后他还会来吗', a: '一直都在', day: 1022, seeded: true },
+    { q: '有没有被藏起来的回放？', a: '有的哦', day: 1027, seeded: true },
+    { q: '第868天以后他还来吗', a: '一直都在', day: 1022, seeded: true },
   ];
 
   function applyDataS(scope) {

@@ -10,7 +10,7 @@
   const doc = root.document, de = doc.documentElement;
   const { el, esc, t, icon, emit } = _;
   const imgCache = new Map();
-  const isDay = () => { try { return (WW.stage && WW.stage.lighting || (WW.lightNow && WW.lightNow()) || 'night') === 'day'; } catch (e) { return false; } };
+  const isDay = () => WW.lightNow() !== 'night';
 
   ui.banner = { set() {}, hide() {}, state: () => null };
 
@@ -864,7 +864,7 @@
     const x = el('button', { class: 'rr-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
     head.append(x);
     const thumb = el('div', { class: 'rr-th' + (n === 3 ? ' is-dark' : '') });
-    if (n < 3) thumb.style.backgroundImage = `url("${_.asset(isDay() ? 'img/room/room_day.jpg' : 'img/room/room_night.jpg')}")`;
+    if (n < 3) thumb.style.backgroundImage = `url("${_.asset('img/room/room_' + WW.lightNow() + '.jpg')}")`;
     thumb.append(el('span', { class: 'rr-live', text: 'LIVE' }));
     const q = el('p', { class: 'rr-q' }, el('span', { text: (o.text || (n === 3 ? t('rrQ3') : t('rrQ'))) }));
     box3.append(head, thumb, q);

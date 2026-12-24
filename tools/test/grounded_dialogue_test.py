@@ -44,7 +44,7 @@ def verify(case, out, r):
         if case == 1:
             assert "看不到" in line
     if case == 2:
-        assert "小林后来真没来过" in line and "我" in line
+        assert "小林后来真的没再来过" in line and "我" in line
     if case == 3:
         assert not re.search("只说|没说|没看见|没看到", line)
     if case == 4:
@@ -111,7 +111,7 @@ def main():
             assert video == knowledge.recordings()["868"]
             rows = knowledge.excerpt("868", knowledge.seconds("3:47:25"))
             assert ["3:47:21", "弹幕", "27", "小林别关页面"] in rows
-            assert ["3:47:25", "评论", "小满", "小林后来真没来过"] in rows
+            assert ["3:47:25", "评论", "小满", "小林后来真的没再来过"] in rows
             print("PASS shared replay and timeline")
         if os.environ.get("MOMO_LIVE_TEST") == "1":
             asyncio.run(live(3))

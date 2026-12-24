@@ -30,9 +30,8 @@
   G._def('diff', async function (g) {
     const o = g.opts;
     const light = o.light || G.light();
-    const assetLight = light === 'day' ? 'day' : 'night';
     const meta = await fetch(G.asset('img/games/games.json')).then((r) => r.json()).catch(() => null);
-    const [imA, imB, imH] = await Promise.all(['A', 'B', 'Bher'].map((k) => G.loadImg(G.asset(`img/games/diff_${k}_${assetLight}.jpg`))));
+    const [imA, imB, imH] = await Promise.all(['A', 'B', 'Bher'].map((k) => G.loadImg(G.asset(`img/games/diff_${k}_${light}.jpg`))));
     if (!meta || !imA || !imB) return { result: 'quit', detail: { error: 'assets', silent: true } };
     const W = imA.naturalWidth, H = imA.naturalHeight;
     const st = G.st();
@@ -51,7 +50,7 @@
           if (im2) return im2;
         } catch (e) { /* ignore */ }
       }
-      return G.loadImg(G.asset(`img/games/face_${assetLight}.jpg`));
+      return G.loadImg(G.asset(`img/games/face_${light}.jpg`));
     })();
     await Promise.race([scareP, new Promise((r) => setTimeout(r, 2500))]);
     g.check();
@@ -85,7 +84,8 @@
     P.setFoot(el('div', { style: { display: 'contents' } }, label, dots, tbar));
 
     // ---- 画：静帧 + 钟（A 停在另一个时间，B 是现在）+ 便利贴（和直播画面右下角那张一样）
-    const now0 = new Date();
+    const now0 = new Date(2026, 0, 1, light === 'night' ? 20 : 16, 38);   // 墙上的钟跟天色走，不是玩家的钟
+    const shownAt = performance.now();
     const aTime = new Date(now0.getTime() + (3 * 60 + 47) * 60000);
     const col = meta.colors?.[light] || { hand: '#2a2a2a', second: '#a03030' };
     function clock(c, d, live) {
@@ -145,7 +145,7 @@
       c.beginPath(); c.ellipse((r[0] + r[2] / 2) * W, (r[1] + r[3] / 2) * H, r[2] / 2 * W * 1.04, r[3] / 2 * H * 1.04, 0, 0, Math.PI * 2); c.stroke(); c.restore();
     }
     function draw() {
-      const now = new Date();
+      const now = new Date(+now0 + performance.now() - shownAt);
       // A
       pa.c.drawImage(imA, 0, 0, W, H); clock(pa.c, aTime, false); note(pa.c, 'A');
       // B

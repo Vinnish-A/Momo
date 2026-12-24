@@ -684,8 +684,7 @@
   };
   let stampLive = false;
   const p2 = (n) => String(n).padStart(2, '0');
-  const camTime = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}  ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
-  setInterval(() => { if (stampLive && !$.scene.hidden) sceneStamp.textContent = camTime(); }, 250);
+  const camTime = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;   // 只有日期：今晚的页面不显示几点
   live.scene = function (src, o = {}) {
     if (!src) {
       $.scene.hidden = true; stampLive = false;
@@ -777,7 +776,7 @@
     return jsonCache.get(name);
   }
   const monIsPhone = () => !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || root.innerWidth <= 760;
-  const monIsDay = () => { try { const l = WW.lightNow && WW.lightNow(); if (l) return l === 'day'; } catch (e) { /* ignore */ } const h = new Date().getHours(); return h >= 7 && h < 18; };
+  const monIsDay = () => WW.lightNow() !== 'night';
   const baseOf = (name) => (/behind_you_phone/.test(name || '') ? 'behind_you_phone' : /behind_you/.test(name || '') ? 'behind_you' : null);
   async function loadFrames(o) {
     const base = o.phone != null ? (o.phone ? 'behind_you_phone' : 'behind_you') : monIsPhone() ? 'behind_you_phone' : 'behind_you';
@@ -1125,7 +1124,7 @@
   const FOUND_PH = () => ['img/room/room_day.jpg', 'img/room/room_night.jpg', 'img/scene/brb.jpg', 'img/thumbs/d0001.jpg', 'img/real/realcam.jpg'].map((f) => _.asset(f)).concat([null]);
   (root.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => loadFound());
   let foundChair = null;
-  const chairSrc = () => _.asset(new Date().getHours() >= 7 && new Date().getHours() < 18 ? 'img/scene/realcam_empty_day.jpg' : 'img/scene/realcam_empty.jpg');
+  const chairSrc = () => _.asset(monIsDay() ? 'img/scene/realcam_empty_day.jpg' : 'img/scene/realcam_empty.jpg');
   let bufT = 0;
   live.buffer = async function (o = {}) {
     const ms = o.ms != null ? o.ms : 1200;
@@ -1196,7 +1195,7 @@
     return out;
   }
   const p2m = (n) => String(n).padStart(2, '0');
-  function stamp(d = new Date()) { return `${d.getFullYear()}-${p2m(d.getMonth() + 1)}-${p2m(d.getDate())} ${p2m(d.getHours())}:${p2m(d.getMinutes())}:${p2m(d.getSeconds())}`; }
+  function stamp(d = new Date()) { return `${d.getFullYear()}-${p2m(d.getMonth() + 1)}-${p2m(d.getDate())}`; }
   function cursorPath(c, x, y, k) {
     c.save(); c.translate(x, y); c.scale(k, k);
     c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 16.2); c.lineTo(3.9, 12.5); c.lineTo(6.6, 18.9); c.lineTo(8.9, 17.9); c.lineTo(6.3, 11.7); c.lineTo(11.6, 11.7); c.closePath();
@@ -1275,7 +1274,7 @@
     c.font = `17px ${f}`; c.fillStyle = '#5a5155';
     let nx = 300;
     ['直播', '回放', '提问箱', '会员', '关于'].forEach((n, i) => { if (i === 0) { c.fillStyle = '#955b6d'; c.fillRect(nx, 57, c.measureText(n).width, 3); c.fillStyle = '#221e20'; } else c.fillStyle = '#5a5155'; c.fillText(n, nx, 37); nx += c.measureText(n).width + 40; });
-    c.font = `15px ${f}`; c.fillStyle = '#908489'; const tnow = stamp().slice(11, 16); c.fillText(tnow, nx + 20, 37);
+    c.font = `15px ${f}`; c.fillStyle = '#908489';
     const me = (ui.chat && ui.chat.self().name) || '';
     if (me) { c.font = `600 17px ${f}`; const mw = c.measureText(me).width; avatar(c, _.avatarUrl(ui.chat.self().avatar, me), W - 40 - mw - 34, 16, 28); c.fillStyle = '#221e20'; c.fillText(me, W - 32 - mw, 36); }
     const vx = 24, vy = 80, vw = 860, vh = Math.round(vw * 9 / 16);
@@ -1301,9 +1300,8 @@
   function drawPhone(c, W, H) {
     const f = FONT();
     c.fillStyle = '#f7f3f5'; c.fillRect(0, 0, W, H);
-    const d = new Date();
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, 104);
-    c.fillStyle = '#221e20'; c.font = `600 20px ${f}`; c.fillText(`${p2m(d.getHours())}:${p2m(d.getMinutes())}`, 26, 30);
+    c.fillStyle = '#221e20'; c.font = `600 20px ${f}`;
     c.lineWidth = 1.6; c.strokeStyle = '#221e20'; rr(c, W - 62, 15, 32, 16, 4); c.stroke(); c.fillRect(W - 29, 20, 3, 6); c.fillRect(W - 59, 18, 26 * 0.62, 10);
     avatar(c, _.avatarUrl('her'), 18, 52, 34);
     c.fillStyle = '#221e20'; c.font = `700 24px ${f}`; c.fillText(ui.siteName ? ui.siteName() : t('siteName'), 62, 78);

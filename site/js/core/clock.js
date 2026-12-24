@@ -18,6 +18,8 @@
   function shiftTo(ms) { shiftAt = Date.now(); shift = ms - shiftAt; }
   function streamTime(d) { const t = +d; return t >= shiftAt ? new Date(t + shift) : d; }
   WW.bus.on('story:stage', ({ stage }) => { if (stage < 5) { streamDay = 1030; shiftAt = Infinity; shift = 0; } });
+  // 今晚这一场的页面不显示现在几点（act-0 第一节）：开播以后、第 1031 天换场之前的时刻都不写出来
+  const tonight = (d) => +d >= WW.clock.streamStart && +d < shiftAt;
   // 所有「第几天是哪一天」都从这里算：第 1030 天就是玩家本地的今天（第 1031 天开播以后也不挪）。
   // 按日历天加减，不用毫秒倒推，跨夏令时也不会差一天。
   const TODAY = 1030;
@@ -33,7 +35,7 @@
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
   }
-  WW.clock = { DAY, today, dayNumber, nextStream, shiftTo, streamTime, dayDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
+  WW.clock = { DAY, tonight, today, dayNumber, nextStream, shiftTo, streamTime, dayDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
     // 这一场开播时间：进站时刻 − 1:47:12。存下来，刷新不变。
     get streamStart() {
       let s = store()?.get('streamStart');

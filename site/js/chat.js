@@ -182,7 +182,7 @@
     while (now() - t0 < max && d.inputValue && now() - (d.inputAt || 0) < 2000) await sleep(250);
   }
   async function herType(text, opts = {}) {
-    if (!text) return;
+    if (!text || (WW.story?.current?.absent && !opts.scripted)) return;   // 她人在门外，账号一个字不打
     const ep = C.epoch;
     const len = [...text].length;
     const ms = opts.typingMs || Math.max(900, (len / rand(4, 6)) * 1000 + rand(300, 900));
@@ -483,7 +483,7 @@
     // 吓人的那一下进行中：先等它过去再问（回的话得知道刚才发生了什么）
     await peakWait(ep, es);
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
-    if (!scr && !gazeHeld() && !herAway()) WW.stage?.gaze?.('monitor');            // 先瞟一眼副屏
+    if (!scr && !gazeHeld() && !herAway() && !WW.story.current?.absent) WW.stage?.gaze?.('monitor');            // 先瞟一眼副屏
     const t0 = now();
     const kind = data.kind || 'chat';
     const lastText = String(recs[recs.length - 1]?.text || '').trim();
@@ -1035,7 +1035,7 @@
   const quietRoom=()=>quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
   const lateLines=[
     [['小满','眼睛好酸'],['芝士焗饭','手机快没电了']],
-    [['芝士焗饭','楼下好吵'],['小满','刚什么声音']],
+    [['芝士焗饭','楼下好吵'],['小满','刚才什么声音']],
     [['夜航','嗯'],['27','。']]
   ];
   function startChatter() {

@@ -227,8 +227,8 @@
 
   // ---------------------------------------------------------------- 2 rain：暂停回放，雨也停
   const RN = { paused: false, frame: null, holdT: 0, on: false };
-  bus.on('vod:pause', () => {
-    if (RN.on || !can('rain')) return;
+  bus.on('vod:pause', ({ manual }) => {
+    if (!manual || RN.on || !can('rain')) return;   // 播完自己停下的不算，那会儿有别的要演
     RN.frame = WW.vod.stage ? WW.vod.stage.snapshot({ width: 640, height: 360, type: 'image/jpeg', quality: 0.8 }) : null;
     begin('rain');
     RN.on = true;

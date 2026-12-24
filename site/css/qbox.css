@@ -10,6 +10,7 @@
   .mw-qbox .qb-write { flex: none; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
   .mw-qbox .qb-write :is(.lead, .qb-note) { display: none; }
   .mw-qbox .qb-area textarea { height: 78px; padding: 10px 12px 26px; font-size: 14px; }
+  .mw-qbox .qb-area .ci-ghost-mirror { inset: 10px 12px auto; font-size: 14px; }
   .mw-qbox .qb-hint { min-height: 0; margin: 4px 2px 0; }
   .mw-qbox .qb-actions { justify-content: flex-end; flex-direction: row-reverse; margin-top: 8px; }
   .mw-qbox .qb-actions .btn { height: 34px; min-width: 88px; }

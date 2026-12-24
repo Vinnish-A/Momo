@@ -249,8 +249,7 @@
       return;
     }
     S?.setVisible?.(false); S?.shot?.('empty');
-    const day = (WW.lightNow?.() || 'night') === 'day';
-    (WW.climax?.firstImage || ((u) => Promise.resolve(u[u.length - 1])))([`./img/scene/realcam_empty${day ? '_day' : ''}.jpg`, './img/scene/realcam_empty.jpg', day ? './img/room/room_endcard_day.jpg' : './img/room/room_endcard.jpg'])
+    (WW.climax?.firstImage || ((u) => Promise.resolve(u[u.length - 1])))(['./img/scene/realcam_empty.jpg', './img/room/room_endcard.jpg'])
       .then((u) => L?.setCoverImage?.('offline', u));
     L?.offline?.({ title: '主播不在', sub: '主播已下播' });
     L?.cover?.('offline');

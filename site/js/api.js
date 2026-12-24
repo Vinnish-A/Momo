@@ -45,8 +45,7 @@
   async function turn(kind, key, data = {}, timeoutMs = REPLY_MS) {
     const sid = await session().catch(() => null);
     if (!sid) return null;
-    const clock = { hour: new Date().getHours(), light: WW.lightNow() };
-    const body = { ...data, sid, kind, key, clock, dates: dayDates(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
+    const body = { ...data, sid, kind, key, dark: WW.sky.dark, dates: dayDates(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);

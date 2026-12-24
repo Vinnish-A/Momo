@@ -48,7 +48,6 @@
     pipUnsupported: '这个浏览器不支持小窗播放',
     chatRestoredSep: '以上是之前的记录',
     aiCapTag: 'AI字幕',
-    vodTodaySpan: '今天 {from}–{to}',
     recLiveTitle: '【自习】雨夜陪伴 · 不说话一起写', recLiveBy: '一起学习呀', recLiveTag: '直播中', recLiveMeta: '{by} · {n}人在看',
     nfTitle: '404', nfText: '你访问的直播间不存在或已关闭', nfBack: '返回首页',
     endcardTitle: '直播已结束',

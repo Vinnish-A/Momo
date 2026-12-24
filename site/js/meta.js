@@ -822,8 +822,8 @@
   }
   function onKeyUp(e) { if (e.key === 'PrintScreen' || e.code === 'PrintScreen') onShot('printscreen'); }
 
-  // ---------------------------------------------------------------- 全屏（全程）：「这样就只看得到我了」
-  // 画面一放大她已经在盯着你（8 秒）。第一次：「这样就只看得到我了」；再全屏（隔一分钟以上）：她凑得更近，不出声；之后退出全屏（第三段起，一次）：「怎么出去了」
+  // ---------------------------------------------------------------- 全屏（全程）：「这样你就只看得到我了」
+  // 画面一放大她已经在盯着你（8 秒）。第一次：「这样你就只看得到我了」；再全屏（隔一分钟以上）：她凑得更近，不出声；之后退出全屏（第三段起，一次）：「怎么出去了」
   function onFullscreen() {
     if (WW.games && WW.games.fsOwned) return;          // 小游戏自己进的全屏（点「开始」）：不是玩家放大的，不反应、不记
     const on = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
@@ -836,7 +836,7 @@
     if (!said('fs')) {
       mark('fs'); M.fsAt = now();
       snapStare(8000);                                 // 画面一放大，她已经在看你了
-      setTimeout(() => herSay(line('onlyMe', '这样就只看得到我了'), { glance: false }), notice());
+      setTimeout(() => herSay(line('onlyMe', '这样你就只看得到我了'), { glance: false }), notice());
     } else if (!said('fs2') && since(M.fsAt) > 60000 && !(M.D && M.D.herStaring)) {
       mark('fs2'); M.fsAt = now();
       try { WW.stage?.leanIn?.(true, { amount: 1.4 }); } catch (e) { /* ignore */ }
@@ -1130,7 +1130,7 @@
     if (cardOn) { cardOn = false; mediaMeta(true); emit('meta:card', { title: null }); }
   }
 
-  // 手机横过来（看得更大）＝ 手机上的「全屏」（iPhone 的网页不能真的全屏）：「这样就只看得到我了」，和全屏共用一次
+  // 手机横过来（看得更大）＝ 手机上的「全屏」（iPhone 的网页不能真的全屏）：「这样你就只看得到我了」，和全屏共用一次
   function onOrient() {
     if (!coarse()) return;
     let land = false;
@@ -1139,7 +1139,7 @@
     if (!land || !react('fullscreen') || said('fs') || !nameOf() || offAir() || climax() || held() || doc.hidden) return;
     mark('fs');
     snapStare(8000);
-    setTimeout(() => herSay(line('onlyMe', '这样就只看得到我了'), { glance: false }), notice());
+    setTimeout(() => herSay(line('onlyMe', '这样你就只看得到我了'), { glance: false }), notice());
   }
 
   // ---------------------------------------------------------------- 离开标签页回来（haunt.js 发 meta:returned）

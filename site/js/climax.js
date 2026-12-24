@@ -144,9 +144,8 @@
     if (n < 1000) { const r = n % 100; return d[Math.floor(n / 100)] + '百' + (!r ? '' : r < 10 ? '零' + d[r] : (r < 20 ? '一' : '') + cnNum(r)); }
     return null;
   }
-  const HOUR_CN = ['十二点', '一点', '两点', '三点', '四点'];
 
-  // 翻旧账：哪一条成立就说哪一条，最多四条。带玩家数据的三句（TM10、TM11、TM18）进同桌模式时就开始合成，
+  // 翻旧账：哪一条成立就说哪一条，最多四条。带玩家数据的两句（TM10、TM11）进同桌模式时就开始合成，
   // 轮到它时还没合成好就跳过
   function ledgerPlan(D) {
     const st = D?.st || {}, rs = WW.runState?.get?.() || {};
@@ -159,7 +158,7 @@
     if (st.comforted27) out.push({id:'TM16'});
     if (st.firstAt) {
       const min = Math.max(1, Math.round((now() + 45000 - st.firstAt) / 60000)), cn = cnNum(min);
-      if (cn) live('TM10', `你进来到现在，${cn}分钟了。我是一分钟一分钟数着的。`, `你进来到现在，${min}分钟了。我是一分钟一分钟数着的。`);
+      if (cn) live('TM10', `从你进来到现在，${cn}分钟了。我是一分钟一分钟数着的。`, `从你进来到现在，${min}分钟了。我是一分钟一分钟数着的。`);
     }
     const first = String(st.firstMsg || '').trim().replace(/[。！!？?，,、~～\s]+$/u, '');
     if (first && [...first].length <= 14 && D.usableLine(first)) {
@@ -170,8 +169,6 @@
     if (rs.cheeseAlive === true) out.push({ id: 'TM14' });
     else if (rs.cheeseAlive === false) out.push({ id: 'TM15' });
     if (st.prematureSignalMisfired) out.push({ id: 'TM17' });
-    const h = new Date().getHours();
-    if (h < 5) { const t = `你那边也${HOUR_CN[h]}了吧。这么晚还不睡，是在陪我吗？`; live('TM18', t, t); }
     for (const it of out) if (it.p) it.p.then((u) => { it.url = u; });
     return out;
   }

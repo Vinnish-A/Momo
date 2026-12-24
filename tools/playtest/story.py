@@ -18,7 +18,7 @@ for number, items in [
         1,
         "arrival 刚进屋，随便聊聊 poke 芝士催你发「在吗」 nudge 芝士又催了一遍 flood 公屏刷满「在吗」 tips 系统消息一张张叠上来 stare 她停下笔盯着你问在吗 hello 她回了一句我在 removed 没打招呼，被移出直播间 welcome 芝士问你是不是也要考研 exam 考研前的准备 finals 期末前的准备 visiting 她转头提醒小满",
     ),
-    (2, "delivery 提问箱亮了，外卖到了楼下"),
+    (2, "delivery 提问箱亮了，有人问起玩家；外卖到了楼下"),
     (3, "rooster 鸡叫了一声，没人接话"),
     (
         4,
@@ -173,7 +173,6 @@ LABELS = {
     "warn": "提醒芝士别开门",
     "unverified": "证据没对上",
     "replay": "回放私聊",
-    "delivery": "询问外卖",
     "expose40": "拆穿芝士的借口",
     "lie": "拆穿外卖借口",
     "together": "提议一起退网",

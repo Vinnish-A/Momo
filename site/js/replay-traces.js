@@ -1,5 +1,5 @@
 (function ({ WW }) {
-  const B = WW.bus;
+  const B = WW.bus, D = () => WW.director;
   const face = '/motions/assets/horror/curtain_peek_juon.png';
   // 同一张脸始终裁在手指以上。预览里更近，不在视频帧上烙印。
   function eye(host) {
@@ -28,7 +28,7 @@
     const at = vod.moments.find(m => m.id === 'xiaolin').at;
     archive = { id, at, last:-1, seen:false, inside:false };
   });
-  B.on('vod:close', () => { clear(); archive=null; });
+  B.on('vod:close', () => { clear(); archive=null; disarm(); });
   function inside({id,t}) { return id === archive?.id && t >= archive.at-14 && t < archive.at+21; }
   B.on('vod:preview', e => {
     if (!inside(e) || Math.abs(e.t-archive.at-12)>4) return;
@@ -66,20 +66,80 @@
   }
   B.on('vod:time', position);
   B.on('vod:seek', e => { clear(); position(e); });
-  B.on('vod:play', clear);
+  B.on('vod:play', () => { clear(); disarm(); });
   B.on('vod:pause', e => {
     if (!inside(e) || mark) return;
     position(e);
     const n = archive.replayed ? WW.store.get('archiveDistance') : advance();
     archive.replayed = false;
     archive.glint = true;
+    approach(n-1, [8800,4700,1][n-1]);
+  });
+  const CLOSE = { left:'-6%', top:'0%', height:'100%', opacity:1 };
+  const FROM = [{ left:'32%', top:'24%', height:'13%', opacity:.54 },
+    { left:'16%', top:'16%', height:'45%', opacity:.84 }, CLOSE];
+  function approach(from, duration) {
     mark = eye(document.querySelector('.vod-video'));
-    const close = { left:'-6%', top:'0%', height:'100%', opacity:1 };
-    const frames = [{ left:'32%', top:'24%', height:'13%', opacity:.54 },
-      { left:'16%', top:'16%', height:'45%', opacity:.84 },close];
-    mark.animate([frames[n-1],close], { duration:[8800,4700,1][n-1], easing:'ease-in', fill:'both' });
     hum = WW.audio.sfx('lamp_hum',{bus:'fx',gain:6,loop:true});
     scratch = WW.audio.sfx('glass_creak',{gain:-14,pan:-.36,loop:true,rate:.76});
+    return mark.animate([FROM[from],CLOSE], { duration, easing:'ease-in', fill:'both' });
+  }
+
+  // 868 播到头（act-2「播完的那一下」）：停在最后一帧，人影接着靠过来；他去关窗口，或者人影到了最近，脸撞满画面，窗口自己关掉。
+  // 他在看别的页面就停着等；走到一半切走，回来重走一遍。整局只撞一次。
+  let armed = null;
+  function disarm() { armed?.abort(); armed = null; }
+  B.on('vod:end', ({id}) => {
+    if (id !== 'd0868' || D().st.said.endSlam || D().peakOn || WW.climax?.running) return;
+    D().vodPeek = null;   // 她先回座位，窗口一关看到的是她在写字
+    const life = armed = new AbortController(), on = { capture:true, signal:life.signal };
+    const slab = new Image();
+    slab.src = face;
+    let walk, timer;
+    const start = () => {
+      clear();
+      clearTimeout(timer);
+      if (document.hidden) return;
+      timer = setTimeout(() => {
+        walk = approach(Math.min(1, Math.max(0, (WW.store.get('archiveDistance') || 0) - 1)), 4200);
+        walk.onfinish = slam;
+      }, 700);
+    };
+    life.signal.addEventListener('abort', () => { clearTimeout(timer); if (walk) walk.onfinish = null; });
+    async function slam() {
+      disarm();
+      D().st.said.endSlam = true;
+      D().save();
+      await slab.decode();
+      const hit = document.createElement('div');
+      hit.className = 'replay-slam';
+      hit.append(slab);
+      (document.fullscreenElement || document.body).append(hit);
+      WW.audio.sfx('pound_heavy', { bus:'fx', gain:3 });
+      WW.audio.sting({ pre:0 });
+      clear();
+      setTimeout(() => {
+        hit.remove();
+        WW.ui.vodPlayer.close('slam');
+        WW.stage.gaze('desk');
+        B.emit('replay:slammed');
+      }, 620);
+    }
+    const shut = '.mw-vod .mback, .mw-vod .icon-btn.x';
+    const grab = e => {
+      if (e.type === 'keydown' ? e.key !== 'Escape' : !e.target.closest?.(shut)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (armed) slam();
+    };
+    for (const type of ['pointerdown','click','keydown']) document.addEventListener(type, grab, on);
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !mark) return;
+      const x = document.querySelector('.mw-vod .icon-btn.x').getBoundingClientRect();
+      if (e.target.closest?.('.mw-vod .mback') || Math.hypot(e.clientX-x.x-x.width/2, e.clientY-x.y-x.height/2) < 90) slam();
+    }, on);
+    document.addEventListener('visibilitychange', start, on);
+    start();
   });
 
   // 27 的图。把真门内同一张桌子映在左边玻璃上，和原图一起放大。

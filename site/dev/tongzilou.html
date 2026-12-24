@@ -5377,7 +5377,6 @@
         trueRoom: state.trueTargetRoom,
         monsterRig,
         voiceLights,
-        lastSignalText: runConfig.initialExited.length > 0 ? '救我' : '',
         holdInteractActive: holdTrueDoorActive,
         computeStereoPanTo
       });
@@ -5385,11 +5384,6 @@
       openThirdFloor(state,roomsList,dt);
       updateMonster(dt, nowSec);
       if (!overrideInput || overrideInput.live) hunt.tick(dt, nowSec);
-      if (obituaries.update(state)) {
-        hunt.dark(0.4);
-        audio.playSample('dm_tape_snap_erase', { gain: 0.7, wet: 0.2 });
-        audio.playSample('breath_creepy', { gain: 0.55, delay: 0.3, offset: 6, maxDur: 1.4, pos: { x: -0.3, y: 0, z: 0.4 }, wet: 0.08 });
-      }
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');
       const litCount = updateVoiceLights(dt, nowSec);
 
@@ -5686,7 +5680,6 @@
         wraithPose: monsterRig.root.visible ? monsterRig.poseId : null,
         monster: Object.assign({}, state.monster),
         hunt: hunt.status(),
-        obituaries: obituaries.status(),
         endingTriggered: state.endingTriggered,
         endingReason: state.endingReason || null,
         foleyEventsCount: audio.eventLog.length,
@@ -5768,7 +5761,6 @@
       },
       setWraith: (o) => Object.assign(state.monster, o),   // 试玩脚本摆站位、拍动作用
       scareAt: () => hunt.at(),
-      obituaryUrl: (key) => obituaries.url(key),
       applyPreset,
       rerollSeed: (seed) => rollTargetRoomAndLandmarks(seed, false),
       step: (ticks, inputOverride, skipRender) => {

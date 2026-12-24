@@ -57,7 +57,7 @@ export function makeBreach({ playerEl, emit = () => {}, lighting = () => 'night'
   const live = new Set();
   const playerRect = () => (typeof playerEl === 'function' ? playerEl() : playerEl)?.getBoundingClientRect?.() || { left: 0, top: 0, width: innerWidth, height: innerHeight, right: innerWidth, bottom: innerHeight };
   // how much of the room's cold dark lies on the photo (a blue-black wash over it, source-atop)
-  const DIM = { night: 0.3, dusk: 0.16, day: 0.05 };
+  const DIM = { night: 0.3, dusk: 0.16, afternoon: 0.16, day: 0.05 };
   for (const n of ['fingers', ...new Set([...HEAVY, ...THIN])]) img(n); // load early: the first breach must not pop in late
 
   // ---- fingers ----

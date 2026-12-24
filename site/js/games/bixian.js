@@ -52,13 +52,12 @@
   // 纸上的位置（0..1）
   const POS = { 是: [0.17, 0.17], 否: [0.83, 0.17], 在: [0.17, 0.5], 不在: [0.83, 0.5], o: [0.5, 0.45] };
   for (let d = 0; d <= 9; d++) POS[String(d)] = [0.1 + d * (0.8 / 9), 0.8];
-  const QUESTIONS = [['who', '你是谁'], ['time', '现在几点'], ['see', '你看得见我吗'], ['where', '你在哪'], ['xiaolin', '小林去哪了'], ['leave', '我能走吗']];
+  const QUESTIONS = [['who', '你是谁'], ['see', '你看得见我吗'], ['where', '你在哪'], ['xiaolin', '小林去哪了'], ['leave', '我能走吗']];
   const kindOf = (t) => {
     t = String(t || '').trim();
     if (/请回|送你走|你可以走了|再见|拜拜|回去吧/.test(t)) return 'send';
     if (G.isTroll(t)) return 'troll';
     if (/你是谁|是谁|叫什么|什么东西/.test(t)) return 'who';
-    if (/几点|时间|几时/.test(t)) return 'time';
     if (/看得?见|看到我|看着我/.test(t)) return 'see';
     if (/小林/.test(t)) return 'xiaolin';
     if (/(我|能|可以).*(走|离开|关)/.test(t)) return 'leave';
@@ -532,11 +531,6 @@
             await to([0.5, 0.985], 2800, { ang: -Math.PI / 2 });
             pen.still = 1; await g.sleep(4600); pen.still = 0;
           }
-          break;
-        }
-        case 'time': {
-          const d = new Date(), s = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
-          await spell(s.split(''), 700);
           break;
         }
         case 'see': await to('是', 1100); await g.sleep(1600); break;

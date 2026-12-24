@@ -377,11 +377,7 @@
     const meta = el('div', { class: 'vod-meta' });
     const by = v.by || v.uploader;
     if (by) meta.append(el('span', { class: 'vod-by', text: t('vodBy', { name: by }) }));
-    else if (v.today && v.endAt && WW.clock) {
-      const from = v.durSec ? v.endAt - v.durSec * 1000 : WW.clock.streamStart;
-      meta.append(el('span', { class: 'vod-span tnum', text: t('vodTodaySpan', { from: WW.clock.fmtTime(new Date(from)), to: WW.clock.fmtTime(new Date(v.endAt)) }) }));
-      a.classList.add('is-today');
-    } else if (v.day === 0) meta.append(el('span', { text: '试播' }));
+    else if (v.day === 0) meta.append(el('span', { text: '试播' }));
     else meta.append(el('span', { text: _.dateLabel(vods.dateOf(v)) }));
     meta.append(plays);
     if (by) a.classList.add('is-clip');
@@ -808,7 +804,7 @@
   const markLeft = (name) => { if (name && (REG_DAYS[name] != null || (members.get(name) || {}).watchDays != null) && !leftAt.has(name)) leftAt.set(name, Date.now()); };
   _.on('ui:viewerState', (e) => { if (e && e.state === 'grey') markLeft(e.name); });
   _.on('story:goneQuiet', (e) => markLeft(e && (e.user || e.name)));
-  const agoText = (at) => { const s0 = (Date.now() - at) / 1000; return s0 < 60 ? t('cardJustNow') : s0 < 3600 ? t('cardMinAgo', { n: Math.floor(s0 / 60) }) : _.timeLabel(new Date(at)); };
+  const agoText = (at) => { const s0 = (Date.now() - at) / 1000; return s0 < 60 ? t('cardJustNow') : t('cardMinAgo', { n: Math.floor(s0 / 60) }); };
   members.leftAt = (name) => leftAt.get(name) || null;
   const mcard = el('div', { class: 'mcard', role: 'dialog', 'aria-modal': 'false', hidden: true, tabindex: '-1' });
   doc.body.append(mcard);
@@ -857,7 +853,7 @@
       if (s !== 'deleted' && (days != null || m.lastLeave != null || isSelf)) {
         const updL = () => {
           const at = isSelf ? selfLeft() : leftAt.get(name);
-          leftDd.textContent = at ? (isSelf ? _.dateLabel(new Date(at)) + ' ' + _.timeLabel(new Date(at)) : agoText(at)) : (m.lastLeave && m.lastLeave !== '从未' ? m.lastLeave : t('cardNever'));
+          leftDd.textContent = at ? (isSelf ? _.dateLabel(new Date(at)) : agoText(at)) : (m.lastLeave && m.lastLeave !== '从未' ? m.lastLeave : t('cardNever'));
         };
         updL(); if (!isSelf) ticks.push(updL);
         dl.append(el('dt', { text: t('cardLeft') }), leftDd);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；离真门越近歇得越短；回头杀按 远处→空走廊→正面 演一次；讣告趁看不见时换成玩家的名字。"""
+"""筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；离真门越近歇得越短；回头杀按 远处→空走廊→正面 演一次。"""
 import sys
 from playwright.sync_api import sync_playwright
 from frontend_acceptance_test import run_live_server
@@ -12,18 +12,11 @@ with run_live_server() as base, sync_playwright() as pw:
     g = b.new_page(viewport={"width": 1280, "height": 720}); g.set_default_timeout(60000)
     errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
-    g.add_init_script("sessionStorage.setItem('momo:st',JSON.stringify({name:'阿青'}))")
     g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0411')
     g.wait_for_function('!!window.tongzilouLab')
     g.evaluate("""async()=>{const l=tongzilouLab;await l.whenAssetsReady();l.submitKeypadCode(l.getState().keypadCode);
       window.at=(x,z,floor,yaw)=>l.setPose({x,z,floor,yaw,y:(floor-1)*3.2,zone:'corridor',pitch:0});
       window.st=(n,yaw,fwd)=>{let s;for(let i=0;i<n;i++)s=l.step(1,{live:true,yaw,forceFwd:!!fwd},true);return s;};}""")
-
-    # 讣告：看过一张，转身，回头已经是自己的
-    g.evaluate("at(9.8,-.35,4,0);st(4,0);at(-12,0,4,Math.PI/2);st(4,Math.PI/2)")
-    assert g.evaluate("tongzilouLab.getState().obituaries.swapped") == 4
-    g.evaluate("at(9.8,-.35,4,0);st(4,0)")
-    assert g.evaluate("tongzilouLab.getState().obituaries.startled")
 
     # 开场以后甩开她：先不露面
     seen = g.evaluate("""()=>{const E=-Math.PI/2,seen=[];at(-14,0,1,E);let s=st(420,E);
@@ -63,4 +56,4 @@ with run_live_server() as base, sync_playwright() as pw:
     assert r.get('caught') and r['caught'] > .8 and all(d > 2 for mode, _, d in r['log'] if mode == 'chase'), r
     assert not errors, errors
     b.close()
-print('PASS 不露面、摸近、现身、回头杀、讣告')
+print('PASS 不露面、摸近、现身、回头杀')
