@@ -39,7 +39,7 @@ export const STAGE_CONFIG = {
   window: {
     pos: [-0.98, 1.62, -1.39],
   },
-  phone: { pos: [0.33, 1.004, 0.5],
+  phone: { pos: [0.371, 1.004, 0.352],
     // the phone (stage.phone.*): rest = [x, z] of its centre on the desk, yaw, size [w, h, d] m
     rest: [0.371, 0.352], yaw: 0.03, size: [0.074, 0.158, 0.0085],
     land: { x: 0.375, z: 0.335, yaw: 0.38 } }, // where drop() lands it, face down
@@ -163,7 +163,6 @@ export async function createStage(host, opts = {}) {
   L.mon.position.set(...cfg.monitor.pos);
   L.rim.position.set(-1.6, 1.9, -1.3); L.rim.target.position.set(0, 1.3, 0);
   L.key.position.set(1.56, 2.36, 1.04); L.key.target.position.set(0, 1.35, 0);
-  L.phone.position.set(cfg.phone.pos[0], cfg.phone.pos[1] + 0.05, cfg.phone.pos[2]);
   for (const l of Object.values(L)) { scene.add(l); if (l.target) scene.add(l.target); }
 
   // ---------- the girl ----------
@@ -199,6 +198,21 @@ export async function createStage(host, opts = {}) {
   installIbHoldHooks(perf);
   // the one pen holder (Motions fixtures/pen-holder-prop.js): four colour pens + her old yellow pen
   const penHolder = ensurePenHolderProp(rig, cfg);
+  // the phone's own screen lights up in the scene; this is the halo it throws on the desk top, also in the scene, so the pen
+  // cup, her hands and the mug cover it
+  const phoneHalo = (() => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xaac8ff, map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false }));
+    halo.rotation.x = -Math.PI / 2; scene.add(halo);
+    return { update() {
+      halo.visible = fxState.phone > 0 && camState.shot === 'stream' && !(ib.on && ib.mix > 0.12) && (rig.phoneState === 'rest' || rig.phoneState === 'down');
+      if (!halo.visible) return;
+      halo.position.set(rig.phone.position.x, cfg.desk.top + 0.0012, rig.phone.position.z);
+      halo.material.opacity = 0.5 * ease.out2(Math.min(1, fxState.phone * 3)) * Math.min(1, fxState.phone / 0.15);
+    } };
+  })();
   // ink on her page
   const ink = new Ink(scene, perf.writer, rig, (rng() * 1e9) >>> 0);
   let nbk = null; // the notebook under the hand cam (notebook.js), built on first use
@@ -888,6 +902,7 @@ export async function createStage(host, opts = {}) {
     L.mon.intensity = (L.mon.userData.base ?? 1) * monK;
     fxState.phone = Math.max(0, fxState.phone - dt / 6);
     rig.phoneFlare = ease.out2(Math.min(1, fxState.phone * 3));
+    phoneHalo.update();
     rig.phone.visible = !(absent.on && rig.phoneState === 'held');
     if (rig.phoneGlow > 0.001) {
       // in her hand: the screen lights her face from below; each flick shifts the light a little (the feed moving)
@@ -896,7 +911,7 @@ export async function createStage(host, opts = {}) {
       const fk = perf.ph ? perf.ph.flickK : 0; fxState.phSh = (fxState.phSh ?? 0) + ((fk > 0.3 ? 1 : 0) - (fxState.phSh ?? 0)) * Math.min(1, dt * 9);
       L.phone.intensity = rig.phoneGlow * (0.05 + 0.05 * rig.phoneFlare) * (1 - 0.22 * fxState.phSh) * (lighting === 'day' ? 0.35 : 1);
     } else {
-      L.phone.position.set(cfg.phone.pos[0], cfg.phone.pos[1] + 0.05, cfg.phone.pos[2]); L.phone.decay = 2; L.phone.distance = 0.9;
+      L.phone.position.copy(rig.phone.position); L.phone.position.y += 0.05; L.phone.decay = 2; L.phone.distance = 0.9;
       L.phone.intensity = rig.phoneState === 'rest' ? 0.1 * rig.phoneFlare * (lighting === 'day' ? 0.2 : 1) : 0;
     }
     if (fxState.flashLight > 0) { fxState.flashLight = Math.max(0, fxState.flashLight - dt * 5); }
@@ -980,23 +995,6 @@ export async function createStage(host, opts = {}) {
         blob(GL[3][0] - 0.03, GL[3][1] + 0.16, 0.11, a * 0.3); // the desk under the screen
       }
       if (ib.on && ib.mix > 0.12) return;
-      // phone screen (face up on the desk) lighting up
-      if (fxState.phone > 0 && rig.phoneState === 'down' && rig.phone.visible) {
-        const k = ease.out2(Math.min(1, fxState.phone * 3)) * (fxState.phone < 0.15 ? fxState.phone / 0.15 : 1);
-        const [cx, cy] = projHost(rig.phone.position), [ex] = projHost(rig.phone.localToWorld(new V3(0.05, 0, 0)));
-        const rr = Math.max(8, Math.abs(ex - cx) * 2.6); const g4 = c.createRadialGradient(cx, cy, 0, cx, cy, rr); // a ring: the phone itself stays dark
-        g4.addColorStop(0, 'rgba(170,198,255,0)'); g4.addColorStop(0.36, 'rgba(170,198,255,0)'); g4.addColorStop(0.5, `rgba(170,198,255,${0.26 * k})`); g4.addColorStop(1, 'rgba(150,180,250,0)');
-        c.fillStyle = g4; c.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
-      }
-      if (fxState.phone > 0 && rig.phoneState === 'rest') {
-        const k = ease.out2(Math.min(1, fxState.phone * 3)) * (fxState.phone < 0.15 ? fxState.phone / 0.15 : 1), [pw, ph, pd] = cfg.phone.size;
-        const Q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => projHost(rig.phone.localToWorld(new V3(sx * pw * 0.46, sy * ph * 0.47, pd / 2))));
-        c.beginPath(); Q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
-        c.fillStyle = `rgba(178,200,246,${0.62 * k})`; c.fill();
-        const cx = (Q[0][0] + Q[2][0]) / 2, cy = (Q[0][1] + Q[2][1]) / 2, pr = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) * 1.5;
-        const g3 = c.createRadialGradient(cx, cy, 0, cx, cy, pr); g3.addColorStop(0, `rgba(170,200,255,${0.22 * k})`); g3.addColorStop(1, 'rgba(170,200,255,0)');
-        c.fillStyle = g3; c.fillRect(cx - pr, cy - pr, pr * 2, pr * 2);
-      }
       c.globalCompositeOperation = 'source-over';
     }
     // steam from the cocoa
