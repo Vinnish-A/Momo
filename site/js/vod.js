@@ -75,7 +75,8 @@
   }
 
   // Build 8-entry Intimacy Board (ranks 1..8) mixing 4 live regulars + 4 deceased accounts at their exact seeded ranks
-  const RANK_DAYS_TABLE = [1031, 1028, 964, 886, 772, 654, 518, 411];
+  // 各人从来的那天算到今晚第 1031 天（site/data/members.json）；榜单和他们自己说的要对得上
+  const DAYS_BY_NAME = { '在吗': 1031, '夜航': 1031, '27': 1029, '小满': 1027, '橘子汽水': 682, '小林': 546, '阿柚': 442, '芝士焗饭': 44 };
   const LIVE_BOARD_ACTORS = [
     { name: '27', av: 'n27', lv: 12, deceased: false },
     { name: '夜航', av: 'yehang', lv: 7, deceased: false },
@@ -108,7 +109,7 @@
     for (let rk = 1; rk <= 8; rk++) {
       const entry = byRank[rk] || Object.assign({ rank: rk }, livePool[li++]);
       entry.rank = rk;
-      entry.days = RANK_DAYS_TABLE[rk - 1];
+      entry.days = DAYS_BY_NAME[entry.name];
       entry.level = entry.level != null ? entry.level : entry.lv;
       entry.avatar = AV_BY_NAME[entry.name] || entry.avatar || entry.av || 'default';
       entry.hours = HOURS_BY_NAME[entry.name] || (entry.days * 8);
