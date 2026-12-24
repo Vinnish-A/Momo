@@ -4930,7 +4930,7 @@
       safe314HudBtn.addEventListener('click', function () {
         if (safe314System) {
           const cur = safe314System.getSummary();
-          const nxt = safe314System.setCarouselIndex((cur.carouselIndex + 1) % cur.carouselTotal, 0);
+          const nxt = safe314System.setCarouselIndex(cur.carouselIndex + 1);
           safe314HudBtn.textContent = `[R] 切下一支舞 · ${nxt.danceTitle}`;
         }
       });
@@ -4947,7 +4947,7 @@
       }
       if (e.code === 'KeyR' && !e.repeat && state.zone === 'easter_0314' && safe314System?.rt.show === 'dance') {
         const cur = safe314System.getSummary();
-        const nxt = safe314System.setCarouselIndex((cur.carouselIndex + 1) % cur.carouselTotal, 0);
+        const nxt = safe314System.setCarouselIndex(cur.carouselIndex + 1);
         if (safe314HudBtn) safe314HudBtn.textContent = `[R] 切下一支舞 · ${nxt.danceTitle}`;
         return;
       }
@@ -5847,7 +5847,7 @@
       residentDoors: () => roomsList.filter(r => r.floor === 3 && r.doorPivot.parent.children.some(c => c.userData.resident)).map(r => ({ x: r.x, z: r.z, code: r.code })),
       openDoor: (code, angle) => { const r = roomsByCode.get(String(code)); r.targetDoorAngle = r.doorAngle = r.doorPivot.rotation.y = angle; },
       getSafe314Catalog: () => SAFE314_DANCE_CAROUSEL.slice(),
-      setSafe314CarouselIndex: (idx, localSec) => safe314System ? safe314System.setCarouselIndex(idx, localSec || 0) : null,
+      setSafe314CarouselIndex: (idx) => safe314System ? safe314System.setCarouselIndex(idx) : null,
       // 暂停主循环后按固定步长推进明亮的房间，截图用
       advanceOmega: (seconds) => {
         for (let i = 0; i < Math.round(seconds * 30); i++) omega.update(1 / 30);

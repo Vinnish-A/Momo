@@ -156,12 +156,8 @@
     leak_near_mic_breath: { file: 'leak_near_mic_breath.mp3', kind: 'oneshot', bus: 'fx', gain_db: -5.0, mom: -24 },
     lamp_tungsten_sizzle: { file: 'lamp_tungsten_sizzle.mp3', kind: 'oneshot', bus: 'actions', gain_db: -6.0, mom: -25 },
     paper_taut_snap_kick: { file: 'paper_taut_snap_kick.mp3', kind: 'oneshot', bus: 'actions', gain_db: -4.5, mom: -21 },
-    safe314_corridor_muffled_loop: { file: 'safe314_corridor_muffled_loop.mp3', kind: 'loop', bus: 'fx', gain_db: -8.0, mom: -26 },
     safe314_spotlight_stinger: { file: 'safe314_spotlight_stinger.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.5, mom: -16 },
-    safe314_track_disco: { file: 'safe314_track_disco.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
     safe314_track_hiphop: { file: 'safe314_track_hiphop.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
-    safe314_track_electro: { file: 'safe314_track_electro.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
-    safe314_track_fortnite: { file: 'safe314_track_fortnite.mp3', kind: 'loop', bus: 'music', gain_db: -5.0, mom: -18 },
   };
 
   // ------------------------------------------------------------ state
@@ -3384,6 +3380,7 @@
     _clockSteps: () => clockSteps(ctx.currentTime + 0.05),
     _tap() { const d = ctx.createMediaStreamDestination(); graph.master.connect(d); return d.stream; },
     scream: safe(scream, 'scream'),
+    lag: () => ctx?.outputLatency || ctx?.baseLatency || 0,   // 排好的声音要过多久才出喇叭，秒
     mech: safe(mech, 'mech'),
     mechPrepare: safe(mechPrepare, 'mechPrepare'),
     sent: safe(sent, 'sent'),

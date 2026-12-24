@@ -262,12 +262,8 @@ export const FOLEY_FILES = {
   dm_tape_snap_erase:            'dm_tape_snap_erase.mp3',
   leak_near_mic_breath:          'leak_near_mic_breath.mp3',
   paper_taut_snap_kick:          'paper_taut_snap_kick.mp3',
-  safe314_corridor_muffled_loop: 'safe314_corridor_muffled_loop.mp3',
   safe314_spotlight_stinger:     'safe314_spotlight_stinger.mp3',
-  safe314_track_disco:           'safe314_track_disco.mp3',
   safe314_track_hiphop:          'safe314_track_hiphop.mp3',
-  safe314_track_electro:         'safe314_track_electro.mp3',
-  safe314_track_fortnite:        'safe314_track_fortnite.mp3',
   apex_wraith_shatter:           'apex_wraith_shatter.mp3',
   apex_bright_room_tone:         'apex_bright_room_tone.mp3',
 

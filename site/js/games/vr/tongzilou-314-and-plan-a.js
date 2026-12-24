@@ -11,64 +11,64 @@ function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 // ============================================================================
 // 1. EXACT PR #20 `0314` UNINTERRUPTED MECHANICAL DANCE CAROUSEL CATALOG
 //    Order:
-//      1) Suite `disco`    (`safe314_track_disco`)   : M85 -> ape_scratch_head_groove -> M86..M90
-//      2) Suite `hiphop`   (`safe314_track_hiphop`)  : M71, M73..M76
-//      3) Suite `electro`  (`safe314_track_electro`) : M82 -> M83 -> M84
-//      4) Suite `fortnite` (`safe314_track_fortnite`): M91..M108 -> loops!
+//      1) `september`: M85 -> ape_scratch_head_groove -> M86..M90
+//      2) `hiphop`   : M71, M73..M77
+//      3) `waltz`    : M78..M81 -> M82 -> M83 -> M84
+//      4) `spring`   : M91..M108 -> loops!
 // ============================================================================
 // 模型地址只从 character-model.js 取（docs/architecture-env-action-momo.md §5），不要在这里再写路径
 import { MOMO_MODEL_URL } from '../../character-model.js';
+import { SONGS, jukebox, phraseEnd, secondsAt } from './tongzilou-314-songs.js';
 
+// song 是这支舞放哪首歌（tongzilou-314-songs.js），挨着的几支同一首就一直放下去；once 是动作从头到尾做一遍的秒数。
+// 一支舞跳到下一个乐句结尾（约八秒），中间把动作循环几遍。
 export const SAFE314_DANCE_CAROUSEL = [
-  // --- Suite 1: Retro Disco / Funk (`safe314_track_disco.mp3`) ---
-  { code: 'M85', id: 'dorm_hoodie_happy_dance', zh: 'M85 宿舍开心舞', track: 'safe314_track_disco', dur: 4.8, bpm: 124 },
-  { code: 'APE', id: 'ape_scratch_head_groove', zh: '猩猩挠头', track: 'safe314_track_disco', dur: 3.4, bpm: 124 },
-  { code: 'M86', id: 'diamond_step', zh: 'M86 新宝岛 · 复古菱形步', track: 'safe314_track_disco', dur: 3.6, bpm: 124 },
-  { code: 'M87', id: 'mengnan_c_debut', zh: 'M87 新宝岛 · 猛男C位甩肚', track: 'safe314_track_disco', dur: 3.6, bpm: 124 },
-  { code: 'M88', id: 'xianren_baboon', zh: 'M88 新宝岛 · 仙人指路与狒狒挠头', track: 'safe314_track_disco', dur: 3.6, bpm: 124 },
-  { code: 'M89', id: 'qinwang_tornado', zh: 'M89 新宝岛 · 秦王扫六合与龙卷风', track: 'safe314_track_disco', dur: 3.8, bpm: 124 },
-  { code: 'M90', id: 'grand_medley', zh: 'M90 新宝岛 · 王牌大串烧比心', track: 'safe314_track_disco', dur: 4.2, bpm: 124 },
+  // --- 《September》 ---
+  { code: 'M85', id: 'dorm_hoodie_happy_dance', zh: 'M85 宿舍开心舞', song: 'september', once: 3.2 },
+  { code: 'APE', id: 'ape_scratch_head_groove', zh: '猩猩挠头', song: 'september', once: 2.5 },
+  { code: 'M86', id: 'diamond_step', zh: 'M86 新宝岛 · 复古菱形步', song: 'september', once: 2.7 },
+  { code: 'M87', id: 'mengnan_c_debut', zh: 'M87 新宝岛 · 猛男C位甩肚', song: 'september', once: 2.7 },
+  { code: 'M88', id: 'xianren_baboon', zh: 'M88 新宝岛 · 仙人指路与狒狒挠头', song: 'september', once: 2.7 },
+  { code: 'M89', id: 'qinwang_tornado', zh: 'M89 新宝岛 · 秦王扫六合与龙卷风', song: 'september', once: 2.9 },
+  { code: 'M90', id: 'grand_medley', zh: 'M90 新宝岛 · 王牌大串烧比心', song: 'september', once: 3.3 },
 
-  // --- Suite 2: Street / Hip-Hop Breakbeat (`safe314_track_hiphop.mp3`) ---
-  { code: 'M71', id: 'street_thomas_groove', zh: 'M71 街舞摇滚下潜回旋步', track: 'safe314_track_hiphop', dur: 3.4, bpm: 108 },
-  { code: 'M73', id: 'street_toprock_sixstep', zh: 'M73 街舞交叉摇滚步 Toprock', track: 'safe314_track_hiphop', dur: 3.4, bpm: 108 },
-  { code: 'M74', id: 'street_locking_point', zh: 'M74 街舞 Locking 绕腕锁肩指镜头', track: 'safe314_track_hiphop', dur: 3.5, bpm: 108 },
-  { code: 'M75', id: 'street_waacking_vogue', zh: 'M75 街舞 Waacking 轮臂接 Vogue 画框', track: 'safe314_track_hiphop', dur: 3.5, bpm: 108 },
-  { code: 'M76', id: 'street_dab_groove', zh: 'M76 街舞律动接经典 Dab 定格', track: 'safe314_track_hiphop', dur: 3.4, bpm: 108 },
+  // --- 街舞 ---
+  { code: 'M71', id: 'street_thomas_groove', zh: 'M71 街舞摇滚下潜回旋步', song: 'hiphop', once: 2.5 },
+  { code: 'M73', id: 'street_toprock_sixstep', zh: 'M73 街舞交叉摇滚步 Toprock', song: 'hiphop', once: 2.5 },
+  { code: 'M74', id: 'street_locking_point', zh: 'M74 街舞 Locking 绕腕锁肩指镜头', song: 'hiphop', once: 2.6 },
+  { code: 'M75', id: 'street_waacking_vogue', zh: 'M75 街舞 Waacking 轮臂接 Vogue 画框', song: 'hiphop', once: 2.6 },
+  { code: 'M76', id: 'street_dab_groove', zh: 'M76 街舞律动接经典 Dab 定格', song: 'hiphop', once: 2.5 },
+  { code: 'M77', id: 'kpop_body_wave', zh: 'M77 韩舞 Body Wave', song: 'hiphop', once: 2.8 },
 
-  // --- Suite 3: Electro-Pop / Viral (`safe314_track_electro.mp3`) ---
-  { code: 'M82', id: 'social_shake_laser_rain', zh: 'M82 社会摇 · 激光雨高频卡点', track: 'safe314_track_electro', dur: 4.2, bpm: 136 },
-  { code: 'M83', id: 'jile_jingtu_butterfly', zh: 'M83 极乐净土 · 蝴蝶步翻腕舞', track: 'safe314_track_electro', dur: 4.4, bpm: 136 },
-  { code: 'M84', id: 'zombie_thriller_dance', zh: 'M84 Thriller · 迈克尔僵尸舞', track: 'safe314_track_electro', dur: 4.4, bpm: 136 },
+  // --- 《第二圆舞曲》 ---
+  { code: 'M78', id: 'ballet_swan_pirouette', zh: 'M78 芭蕾天鹅臂转圈', song: 'waltz', once: 3.6 },
+  { code: 'M79', id: 'tango_head_snap', zh: 'M79 探戈甩头', song: 'waltz', once: 3.1 },
+  { code: 'M80', id: 'xinjiang_neck_slide', zh: 'M80 新疆舞移颈', song: 'waltz', once: 3.6 },
+  { code: 'M81', id: 'dunhuang_pipa', zh: 'M81 敦煌反弹琵琶', song: 'waltz', once: 3.6 },
+  { code: 'M82', id: 'social_shake_laser_rain', zh: 'M82 社会摇 · 激光雨高频卡点', song: 'waltz', once: 3.3 },
+  { code: 'M83', id: 'jile_jingtu_butterfly', zh: 'M83 极乐净土 · 蝴蝶步翻腕舞', song: 'waltz', once: 3.1 },
+  { code: 'M84', id: 'zombie_thriller_dance', zh: 'M84 Thriller · 迈克尔僵尸舞', song: 'waltz', once: 3.1 },
 
-  // --- Suite 4: Fortnite Complete Dance Suite (`safe314_track_fortnite.mp3`) ---
-  { code: 'M91',  id: 'fn_default_dance', zh: 'M91 堡垒之夜 · 默认舞 Dance Moves', track: 'safe314_track_fortnite', dur: 3.2, bpm: 120 },
-  { code: 'M92',  id: 'fn_floss', zh: 'M92 堡垒之夜 · 牙线舞 Floss', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M93',  id: 'fn_orange_justice', zh: 'M93 堡垒之夜 · 橙色正义 Orange Justice', track: 'safe314_track_fortnite', dur: 3.2, bpm: 120 },
-  { code: 'M94',  id: 'fn_take_the_l', zh: 'M94 堡垒之夜 · 嘲讽 L 舞 Take the L', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M95',  id: 'fn_get_griddy', zh: 'M95 堡垒之夜 · 眼镜步 Get Griddy', track: 'safe314_track_fortnite', dur: 3.2, bpm: 120 },
-  { code: 'M96',  id: 'fn_hype_shoot', zh: 'M96 堡垒之夜 · 锤手跳 Hype Shoot', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M97',  id: 'fn_best_mates', zh: 'M97 堡垒之夜 · 好哥们彩虹摆 Best Mates', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M98',  id: 'fn_fresh_carlton', zh: 'M98 堡垒之夜 · 卡尔顿摇摆 Fresh', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M99',  id: 'fn_billy_bounce', zh: 'M99 堡垒之夜 · 比利弹跳步 Billy Bounce', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M100', id: 'fn_boogie_down', zh: 'M100 堡垒之夜 · 复古迪斯科 Boogie Down', track: 'safe314_track_fortnite', dur: 3.2, bpm: 120 },
-  { code: 'M101', id: 'fn_ride_the_pony', zh: 'M101 堡垒之夜 · 骑小马套马索 Ride the Pony', track: 'safe314_track_fortnite', dur: 3.0, bpm: 120 },
-  { code: 'M102', id: 'fn_crowning_achievement', zh: 'M102 堡垒之夜 · 亮胜利皇冠', track: 'safe314_track_fortnite', dur: 2.8, bpm: 120 },
-  { code: 'M103', id: 'fn_laugh_it_up', zh: 'M103 堡垒之夜 · 捧腹大笑 Laugh It Up', track: 'safe314_track_fortnite', dur: 2.8, bpm: 120 },
-  { code: 'M104', id: 'fn_t_pose', zh: 'M104 堡垒之夜 · 统治级 T-Pose', track: 'safe314_track_fortnite', dur: 2.6, bpm: 120 },
-  { code: 'M105', id: 'fn_infinite_dab', zh: 'M105 堡垒之夜 · 无限连环 Dab', track: 'safe314_track_fortnite', dur: 2.8, bpm: 120 },
-  { code: 'M106', id: 'fn_make_it_rain', zh: 'M106 堡垒之夜 · 撒钞票 Make It Rain', track: 'safe314_track_fortnite', dur: 2.8, bpm: 120 },
-  { code: 'M107', id: 'fn_slow_clap_salute', zh: 'M107 堡垒之夜 · 慢鼓掌接敬礼', track: 'safe314_track_fortnite', dur: 2.8, bpm: 120 },
-  { code: 'M108', id: 'fn_waterworks_jubilation', zh: 'M108 堡垒之夜 · 假哭秒变狂喜欢呼', track: 'safe314_track_fortnite', dur: 3.2, bpm: 120 }
-];
-
-const ENTRANCE_TRACK = 'safe314_track_electro';   // 现有四首里最快、低频最重的一首
-const ALL_314_TRACKS = [
-  'safe314_track_disco',
-  'safe314_track_hiphop',
-  'safe314_track_electro',
-  'safe314_track_fortnite'
-];
+  // --- 《春节序曲》 ---
+  { code: 'M91',  id: 'fn_default_dance', zh: 'M91 堡垒之夜 · 默认舞 Dance Moves', song: 'spring', once: 2.3 },
+  { code: 'M92',  id: 'fn_floss', zh: 'M92 堡垒之夜 · 牙线舞 Floss', song: 'spring', once: 2.1 },
+  { code: 'M93',  id: 'fn_orange_justice', zh: 'M93 堡垒之夜 · 橙色正义 Orange Justice', song: 'spring', once: 2.3 },
+  { code: 'M94',  id: 'fn_take_the_l', zh: 'M94 堡垒之夜 · 嘲讽 L 舞 Take the L', song: 'spring', once: 2.1 },
+  { code: 'M95',  id: 'fn_get_griddy', zh: 'M95 堡垒之夜 · 眼镜步 Get Griddy', song: 'spring', once: 2.3 },
+  { code: 'M96',  id: 'fn_hype_shoot', zh: 'M96 堡垒之夜 · 锤手跳 Hype Shoot', song: 'spring', once: 2.1 },
+  { code: 'M97',  id: 'fn_best_mates', zh: 'M97 堡垒之夜 · 好哥们彩虹摆 Best Mates', song: 'spring', once: 2.1 },
+  { code: 'M98',  id: 'fn_fresh_carlton', zh: 'M98 堡垒之夜 · 卡尔顿摇摆 Fresh', song: 'spring', once: 2.1 },
+  { code: 'M99',  id: 'fn_billy_bounce', zh: 'M99 堡垒之夜 · 比利弹跳步 Billy Bounce', song: 'spring', once: 2.1 },
+  { code: 'M100', id: 'fn_boogie_down', zh: 'M100 堡垒之夜 · 复古迪斯科 Boogie Down', song: 'spring', once: 2.3 },
+  { code: 'M101', id: 'fn_ride_the_pony', zh: 'M101 堡垒之夜 · 骑小马套马索 Ride the Pony', song: 'spring', once: 2.1 },
+  { code: 'M102', id: 'fn_crowning_achievement', zh: 'M102 堡垒之夜 · 亮胜利皇冠', song: 'spring', once: 1.9 },
+  { code: 'M103', id: 'fn_laugh_it_up', zh: 'M103 堡垒之夜 · 捧腹大笑 Laugh It Up', song: 'spring', once: 1.9 },
+  { code: 'M104', id: 'fn_t_pose', zh: 'M104 堡垒之夜 · 统治级 T-Pose', song: 'spring', once: 1.7 },
+  { code: 'M105', id: 'fn_infinite_dab', zh: 'M105 堡垒之夜 · 无限连环 Dab', song: 'spring', once: 1.9 },
+  { code: 'M106', id: 'fn_make_it_rain', zh: 'M106 堡垒之夜 · 撒钞票 Make It Rain', song: 'spring', once: 1.9 },
+  { code: 'M107', id: 'fn_slow_clap_salute', zh: 'M107 堡垒之夜 · 慢鼓掌接敬礼', song: 'spring', once: 1.9 },
+  { code: 'M108', id: 'fn_waterworks_jubilation', zh: 'M108 堡垒之夜 · 假哭秒变狂喜欢呼', song: 'spring', once: 2.3 }
+].map((d) => ({ ...d, bpm: SONGS[d.song].bpm }));
 
 // ============================================================================
 // 2. TRUE 2-BONE ANALYTICAL ARM + LEG IK DANCE SOLVER (`solveLimbIK`)
@@ -335,9 +335,10 @@ export function solveLimbIK(THREE, cfg) {
   return { dqUpper, dqLower, dqEnd, wristTwistDeg: 0 };
 }
 
-export function applySafeDancePose(THREE, charAdapter, item, localT, resetSprings = false) {
+// music：现在的拍子，见 createLuxurySafeRoom314System 里的 music()
+export function applySafeDancePose(THREE, charAdapter, item, music, resetSprings = false) {
   return WW.action.frame('314',item.id,()=>
-    driveCarousel(THREE,charAdapter,item,localT,resetSprings,solveLimbIK));
+    driveCarousel(THREE,charAdapter,item,music,resetSprings,solveLimbIK));
 }
 
 
@@ -911,8 +912,10 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     totalDanceTime: 0.0,
     inSafeRoom: false,
     show: entries ? 'dance' : 'empty',   // empty 空屋 → enter 登场 → dance
-    showT: 0,
-    held: 0,          // 他没在看，地板多顶了几秒
+    showT: 0,         // 登场走到第几秒（按拍子算）
+    held: 0,          // 他没在看，她多盯了几拍
+    from: 0,          // 这支舞从第几拍跳到第几拍
+    to: 0,
     insideFor: 0,
     stillFor: 0,
     activeTrack: null,
@@ -920,6 +923,34 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     minObservedElbowDeg: 180,
     entryCount: entries
   };
+
+  const box = jukebox(audio);
+  const songOf = (i) => SAFE314_DANCE_CAROUSEL[i].song;
+  // 给动作用的拍子。beat 是整首歌的第几拍（小数，0 是第一个小节的第一拍，换舞不清零）；
+  // phase 是这一拍走了多少（0–1）；barIndex 是第几小节，inBar 是小节里的第几拍（小数），bar 是几拍一小节；
+  // from、to 是这支舞的起止拍，to 落在乐句结尾；seconds、length 是这支舞跳了几秒、一共几秒；turns 是动作循环几遍
+  function music(beat = box.beat) {
+    const { song, name } = box, start = secondsAt(song, rt.from);
+    const length = secondsAt(song, rt.to) - start, whole = Math.floor(beat), barIndex = Math.floor(beat / song.bar);
+    return {
+      song: name, bpm: song.bpm, bar: song.bar, beat, phase: beat - whole, barIndex, inBar: beat - barIndex * song.bar,
+      from: rt.from, to: rt.to, seconds: secondsAt(song, beat) - start, length,
+      turns: Math.max(1, Math.floor((length - 0.95) / SAFE314_DANCE_CAROUSEL[rt.carouselIndex].once + 0.15))
+    };
+  }
+  const SHORTEST = 5.5;   // 离句尾不到这么久，就跳到再下一个句尾
+  function startDance(from) {
+    rt.from = from;
+    rt.to = phraseEnd(box.song, from, SHORTEST * box.song.bpm / 60);
+    rt.itemElapsed = 0;
+  }
+  function playSongOf(i) {
+    const changed = box.name !== songOf(i);
+    box.play(songOf(i));
+    rt.activeTrack = box.key;
+    return changed;
+  }
+  if (entries) { playSongOf(0); startDance(box.beat); }
 
   function pose(reset = false) {
     const item = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
@@ -930,7 +961,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     }
     activeAdapter.root.position.y = rt.show === 'empty' ? UNSEEN_Y : 0;
     if (rt.show === 'empty') return;
-    rt.lastElbowsDeg = applySafeDancePose(THREE, activeAdapter, item, rt.itemElapsed, reset);
+    rt.lastElbowsDeg = applySafeDancePose(THREE, activeAdapter, item, music(), reset);
     rt.minObservedElbowDeg = Math.min(rt.minObservedElbowDeg, rt.lastElbowsDeg.min);
   }
   if (rt.show === 'dance') floor.pose(Infinity);
@@ -938,41 +969,20 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 
   function syncAudioMix(playerState, computeStereoPanTo) {
     if (rt.show === 'empty') return;
-    const item = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
-    const entering = rt.show === 'enter';
-    rt.activeTrack = entering ? ENTRANCE_TRACK : item.track;
-
     if (rt.inSafeRoom) {
-      // Inside 0314: duck corridor muffled leak & chase noise, bring up active full-range dance track with smooth crossfade!
-      audio.setLoopGain('safe314_corridor_muffled_loop', 0.0, 0, 0.25);
+      // Inside 0314: duck chase noise, bring up the song full-range
       audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.15);
       audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.15);
       audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.15);
-      ALL_314_TRACKS.forEach((trk) => {
-        // 登场曲第一帧就是满的；换到第一支舞也是一刀切，之后换曲才慢慢接
-        audio.setLoopGain(trk, trk === rt.activeTrack ? (entering ? 0.98 : 0.56) : 0.0, 0,
-          entering || rt.totalDanceTime < 0.3 ? 0.02 : 0.75);
-      });
-    } else {
-      // Outside 0314: silence indoor full-range tracks, leak `safe314_corridor_muffled_loop` into 3F corridor attenuated by distance!
-      ALL_314_TRACKS.forEach((trk) => {
-        audio.setLoopGain(trk, 0.0, 0, 0.35);
-      });
-      if (playerState.zone === 'target_room') {
-        audio.setLoopGain('safe314_corridor_muffled_loop', 0.0, 0, 0.20);
-      } else {
-        const floorDiff = Math.abs(playerState.floor - 3);
-        const d2D = Math.hypot(roomRec.x - playerState.px, roomRec.z - playerState.pz);
-        const effDist = d2D + floorDiff * 14.0;
-        if (effDist < 26.0) {
-          const atten = Math.pow(1.0 - effDist / 26.0, 1.55) * 0.42;
-          const pan = computeStereoPanTo ? computeStereoPanTo(roomRec.x, roomRec.z) : 0;
-          audio.setLoopGain('safe314_corridor_muffled_loop', atten, pan, 0.22);
-        } else {
-          audio.setLoopGain('safe314_corridor_muffled_loop', 0.0, 0, 0.25);
-        }
-      }
+      // 登场放到最响，开跳以后慢慢收回来
+      const entering = rt.show === 'enter';
+      box.mix(entering ? 1.0 : 0.8, 0, entering ? 0.02 : rt.totalDanceTime < 3 ? 2.5 : 0.5, false);
+      return;
     }
+    // Outside 0314: the same song leaks into the 3F corridor, attenuated by distance!
+    const effDist = Math.hypot(roomRec.x - playerState.px, roomRec.z - playerState.pz) + Math.abs(playerState.floor - 3) * 14.0;
+    const heard = playerState.zone !== 'target_room' && effDist < 26.0;
+    box.mix(heard ? Math.pow(1.0 - effDist / 26.0, 1.55) : 0, heard ? computeStereoPanTo(roomRec.x, roomRec.z) : 0, 0.25, true);
   }
 
   function updateSafeRoom314(dt, nowSec, playerState, computeStereoPanTo) {
@@ -981,6 +991,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     roomRec.targetDoorAngle = 1.28;
     roomRec.doorPivot.rotation.y = 1.28;
 
+    box.tick();
     const nowInside = (playerState.zone === 'easter_0314');
     if (nowInside && !rt.inSafeRoom) {
       rt.inSafeRoom = true;
@@ -999,10 +1010,9 @@ export function createLuxurySafeRoom314System(THREE, opts) {
         rt.insideFor += dt;
         rt.stillFor = playerState.measuredSpeed < 0.2 ? rt.stillFor + dt : 0;
         const stood = rt.stillFor > 0.22 || rt.insideFor > 1.15;
-        // 刚刷新就冲进来，曲子可能还没解码完：最多再等两秒
-        if (stood && (audio.buffers[ENTRANCE_TRACK] || rt.insideFor > 3.2)) begin();
+        if (stood && box.ready(songOf(0))) begin();
       }
-    } else if (rt.show === 'enter') entrance(dt, playerState);
+    } else if (rt.show === 'enter') entrance(playerState, dt);
     else dance(dt);
     if (nowInside && rt.show !== 'empty') keepClear(dt, playerState);
 
@@ -1014,49 +1024,49 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   function begin() {
     rt.show = 'enter';
     rt.showT = 0;
+    playSongOf(0);
     showMeshes.forEach((m) => { m.visible = true; });
     audio.playSample('safe314_spotlight_stinger', { gain: 1.0, wet: 0.28 });
-    hit(0.8, 0.6);
+    audio.playSample('iron_door_slam_2', { gain: 0.9, rate: 1.25, wet: 0.3 });
     audio.setSafeRoomShelter(true);
     onShow();
     saveEntries(rt.entryCount = 1);
     pose(true);
   }
 
-  // 登场：时间跟着曲子走。他背对着屋子中间，地板就按拍子接着顶，等他转过来（最多三秒）
-  function entrance(dt, player) {
+  // 登场跟着曲子的拍子走。他背对着屋子中间，她就露着头盯着他，两拍两拍地等，等他转过来（最多六拍）
+  function entrance(player, dt) {
     let prev = rt.showT;
-    rt.showT += dt;
-    if (prev < CUES.pop && rt.showT >= CUES.pop && rt.inSafeRoom && facing(player) > 1 && rt.held < 3) {
-      rt.showT -= BEAT; rt.held += BEAT;
-      prev = CUES.again - 1e-6;
+    rt.showT = (box.beat - rt.held) * BEAT;
+    if (prev < CUES.duck && rt.showT >= CUES.duck && rt.inSafeRoom && facing(player) > 1 && rt.held < 6) {
+      rt.held += 2;
+      rt.showT -= 2 * BEAT;
+      prev = rt.showT;
     }
     const cue = (name) => prev < CUES[name] && rt.showT >= CUES[name];
     const heard = rt.inSafeRoom ? 1 : 0.3;
-    if (cue('again')) hit(0.95 * heard, 0.62);
-    if (cue('pop')) audio.playSample('iron_door_slam_2', { gain: 0.9 * heard, rate: 1.25, wet: 0.3 });
     if (cue('leap')) audio.playSample('iron_door_slam_1', { gain: 1.0 * heard, rate: 1.1, wet: 0.35 });
     if (cue('shut')) audio.playSample('iron_door_slam_2', { gain: 0.8 * heard, rate: 1.4, wet: 0.2 });
     if (cue('land')) hit(1.0 * heard, 0.5);
     if (rt.showT >= CUES.dance) {
       WW.action.endTrack('314');
       floor.pose(Infinity);
-      rt.itemElapsed = rt.showT - CUES.dance;
       rt.show = 'dance';
-      pose();
+      startDance(Math.round(CUES.dance / BEAT) + rt.held);
+      dance(0);
       return;
     }
-    pose(prev < CUES.pop);
+    pose();
     if (!rt.inSafeRoom) return;
     aim(dt, player);
-    // 地板每顶一下、她落地那一下，脚底下跟着震
+    // 地板掀开、她落地那一下，脚底下跟着震
     const age = rt.showT - lastHit();
     const shake = 0.045 * Math.exp(-age * 8) * Math.sin(age * 62);
     camera.position.y += shake;
     camera.rotation.z += shake * 0.35;
     camera.updateMatrixWorld(true);
   }
-  const lastHit = () => [CUES.land, CUES.leap, CUES.pop, CUES.again].find((c) => rt.showT >= c) ?? 0;
+  const lastHit = () => [CUES.land, CUES.leap, CUES.pop].find((c) => rt.showT >= c);
 
   // 玩家朝向和屋子正中差多少（弧度）
   const hole = () => ({ x: roomRec.x + DANCER_X, z: roomRec.z + DANCER_Z });
@@ -1068,7 +1078,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   // 地板一响，视线被带过去：先低头看洞口，她蹿起来再跟着抬头。鼠标照样能把头拧开
   function aim(dt, player) {
     if (rt.showT > CUES.land || facing(player) > 1.2) return;
-    const h = hole(), up = rt.showT < CUES.pop ? 0.1 : rt.showT < CUES.leap ? 0.35 : Math.min(1.3, 0.35 + (rt.showT - CUES.leap) * 4);
+    const h = hole(), up = rt.showT < CUES.leap ? 0.35 : Math.min(1.3, 0.35 + (rt.showT - CUES.leap) * 4);
     const pitch = Math.atan2(up - 1.66, Math.hypot(player.px - h.x, player.pz - h.z));
     player.pitch += (Math.max(-0.75, pitch) - player.pitch) * Math.min(1, dt * 8);
     player.yaw += toHole(player) * Math.min(1, dt * 5);
@@ -1086,23 +1096,19 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   function dance(dt) {
     // Advance uninterrupted mechanical dance carousel
     rt.totalDanceTime += dt;
-    rt.itemElapsed += dt;
-    let curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
-    while (rt.itemElapsed >= curItem.dur) {
-      applySafeDancePose(THREE,activeAdapter,curItem,curItem.dur);
+    while (box.beat >= rt.to) {
+      applySafeDancePose(THREE, activeAdapter, SAFE314_DANCE_CAROUSEL[rt.carouselIndex], music(rt.to));
       WW.action.endTrack('314');
-      rt.itemElapsed -= curItem.dur;
       rt.carouselIndex = (rt.carouselIndex + 1) % SAFE314_DANCE_CAROUSEL.length;
-      curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
+      startDance(playSongOf(rt.carouselIndex) ? box.beat : rt.to);
     }
+    rt.itemElapsed = music().seconds;
     pose();
   }
 
   function lightRoom(nowSec) {
-    const curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
     // Beat-synced luxury stage spotlight show (vibrant multi-color beat wash inside 0314; warm+stage doorway beacon when outside!)
-    const bpmHz = (curItem.bpm || 120) / 60.0;
-    const beatPulse = 0.5 + 0.5 * Math.sin(nowSec * bpmHz * Math.PI * 2);
+    const beatPulse = rt.show === 'empty' ? 0 : 0.5 + 0.5 * Math.cos(box.beat * Math.PI * 2);
     const hueShift = nowSec * 0.42;
 
     const cMagenta = new THREE.Color().setHSL(0.88 + 0.06 * Math.sin(hueShift), 0.88, 0.60);
@@ -1124,12 +1130,12 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       doorwaySpillSpot.intensity = 11.5;
     } else if (rt.show === 'enter') {
       // 每一下重击后面跟一串频闪；她只露个头盯着人的那几拍，只剩一束追光照着她
-      const age = rt.showT - lastHit(), staring = rt.showT >= CUES.pop && rt.showT < CUES.leap;
+      const age = rt.showT - lastHit(), staring = rt.showT >= CUES.tilt && rt.showT < CUES.leap;
       const spread = rt.showT > CUES.shut - 0.24 && rt.showT < CUES.shut;   // 半空中张开的那一下也不灭
       const on = staring || spread || (age * 11.5) % 1 < 0.58;
       // 她出来以后收一点，蹿到灯跟前再收一点，不然衣服和头发全照白了
       const out = rt.showT >= CUES.leap, air = out && rt.showT < CUES.land;
-      const open = rt.showT >= CUES.pop && rt.showT < CUES.shut;   // 地板掀着，地上的光圈没处落
+      const open = rt.showT < CUES.shut;   // 地板掀着，地上的光圈没处落
       safeWarmLight.intensity = on ? 1.35 : 0.1;
       fixtures.forEach((f, i) => {
         f.spot.intensity = !on ? 0 : staring ? (i ? 0.8 : 13) : air ? (i ? 5 : 4) : out ? (i ? 11 : 10) : (i ? 26 : 30);
@@ -1165,11 +1171,12 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     }
   }
 
-  function setCarouselIndex(idx, localSec = 0) {
-    rt.carouselIndex = ((idx % SAFE314_DANCE_CAROUSEL.length) + SAFE314_DANCE_CAROUSEL.length) % SAFE314_DANCE_CAROUSEL.length;
-    rt.itemElapsed = Math.max(0, localSec);
-    const cur = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
-    rt.activeTrack = cur.track;
+  // 立刻换到第 idx 支。同一首歌接着放，跳到下一个够远的句尾
+  function setCarouselIndex(idx) {
+    const n = SAFE314_DANCE_CAROUSEL.length;
+    rt.carouselIndex = ((idx % n) + n) % n;
+    playSongOf(rt.carouselIndex);
+    startDance(box.beat);
     pose(true);
     return getSummary();
   }
@@ -1191,6 +1198,8 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       danceId: cur.id,
       danceTitle: cur.zh,
       activeTrack: rt.activeTrack,
+      songPos: box.pos,
+      music: rt.show === 'empty' ? null : music(),
       leftElbowDeg: Number(rt.lastElbowsDeg.left.toFixed(1)),
       rightElbowDeg: Number(rt.lastElbowsDeg.right.toFixed(1)),
       currentMinElbowDeg: Number(rt.lastElbowsDeg.min.toFixed(1)),
@@ -1205,6 +1214,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 
   return {
     rt,
+    music,
     updateSafeRoom314,
     setCarouselIndex,
     getSummary

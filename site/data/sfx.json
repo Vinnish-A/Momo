@@ -1543,41 +1543,17 @@
    "proc": "real close-mic breathing, seamless 30 s loop; to -30 LUFS",
    "source": "audio/sfx/real/manifest.json"
   },
-  "safe314_corridor_muffled_loop": {
-   "kind": "loop",
-   "bus": "fx",
-   "gain_db": -8.0,
-   "file": "safe314_corridor_muffled_loop.mp3"
-  },
   "safe314_spotlight_stinger": {
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -2.5,
    "file": "safe314_spotlight_stinger.mp3"
   },
-  "safe314_track_disco": {
-   "kind": "loop",
-   "bus": "music",
-   "gain_db": -5.0,
-   "file": "safe314_track_disco.mp3"
-  },
   "safe314_track_hiphop": {
    "kind": "loop",
    "bus": "music",
    "gain_db": -5.0,
    "file": "safe314_track_hiphop.mp3"
-  },
-  "safe314_track_electro": {
-   "kind": "loop",
-   "bus": "music",
-   "gain_db": -5.0,
-   "file": "safe314_track_electro.mp3"
-  },
-  "safe314_track_fortnite": {
-   "kind": "loop",
-   "bus": "music",
-   "gain_db": -5.0,
-   "file": "safe314_track_fortnite.mp3"
   },
   "apex_wraith_shatter": {
    "kind": "oneshot",
