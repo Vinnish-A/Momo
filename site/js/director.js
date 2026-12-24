@@ -1028,7 +1028,7 @@
       const hitMs = 860;
       screamHit(hitMs);
       // 尖叫那一下她手一抖，手机 0.25 秒后砸到桌上，正好对上声音里那一下（cut）
-      if (SP?.drop && SP.holding) { await sleep(200); SP.drop({ still: true }); } else { await Promise.race([h2?.cut || sleep(500), sleep(1500)]); A?.sfx?.('phone_drop'); }
+      if (SP?.drop && SP.holding) { await sleep(200); SP.drop({ still: true }).then(() => S.freezeBody(60000, { glance: false, target: 'camera' })); } else { await Promise.race([h2?.cut || sleep(500), sleep(1500)]); A?.sfx?.('phone_drop'); }
       const dropP = PC?.drop?.({ hold: 3200 });
       await sleep(hitMs + 600);
       // 逐条等候，避免普通闲聊的去重和排队吞掉问号或挤乱先后。
@@ -1043,6 +1043,7 @@
         if (U.chat?.tear) await U.chat.tear(id); else if (U.fx?.ghost) { const n = document.querySelector(`[data-id="${id}"] img`); if (n) await U.fx.ghost(n, { pattern: 'tear', ms: 700 }); }
         U.chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' });
       }
+      S.unfreezeBody();     // 截图碎掉以前她整个人定着，之后才低头接着写
       S.headTo(null);
       if (SP.holding) await SP.putDown({ms:1500});
     }, { pre: 0, post: 0, key: 'chicken' });

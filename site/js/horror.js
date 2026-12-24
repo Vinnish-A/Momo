@@ -160,7 +160,8 @@
 
   let nextCap = performance.now() + 40000 + Math.random() * 50000;
   function pen(on) {
-    if (on || D.st.stage !== 1 || D._penDropRunning || performance.now() < nextCap) return;
+    // 手里真有笔才按笔帽：她举着手机时笔声也会停
+    if (on || D.st.stage !== 1 || D._penDropRunning || !WW.stage._perf.penInHand || performance.now() < nextCap) return;
     nextCap = performance.now() + 40000 + Math.random() * 50000;
     WW.frights.clickCap();
   }

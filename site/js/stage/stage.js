@@ -1056,9 +1056,11 @@ export async function createStage(host, opts = {}) {
   window.addEventListener('focus', onFocus);
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { for (const e of es) { const v = e.isIntersecting; if (!loop.inView && v) { jumpState(); loop.inView = v; onBack(); } loop.inView = v; } }) : null;
   io?.observe(host);
-  const ro = 'ResizeObserver' in window ? new ResizeObserver(() => layout()) : null;
+  // 改尺寸会清空画布，当场补画，不然有一帧房间里没有她
+  const resized = () => { layout(); rain.draw(0); render(); drawFx(0); };
+  const ro = 'ResizeObserver' in window ? new ResizeObserver(resized) : null;
   ro?.observe(host);
-  const offBus = window.WW?.bus?.on?.('ui:resize', () => layout());
+  const offBus = window.WW?.bus?.on?.('ui:resize', resized);
   function jumpState() {
     // coming back: no catch-up animation; she is simply somewhere else in her evening
     loop.jumped = true;
