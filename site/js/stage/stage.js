@@ -5356,6 +5356,8 @@ vec3 wwBangs(vec3 p) {
     // index whose name lines she scratches out (all its lines if it has no name). Methods: glimpse(name, ms) writes the
     // name in the margin for ms; flipTo(i); cross(line, {page}); state(). Emits stage:corrupt {kind: 'notebook',
     // phase: 'flip'|'cross'|'write'} as the page lifts / the pen touches.
+    // homework((row, at) => text): what she is working out, row by row; in every shot her lines are as long as that text
+    homework(fn) { perf.writer.textOf = (line) => fn(line, perf.writer.line); },
     notebook: Object.assign((spec = {}) => NB().set(spec), {
       glimpse: (name, ms = 520) => NB().glimpse(name, ms),
       flipTo: (i) => NB().flipTo(i),

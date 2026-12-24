@@ -58,6 +58,7 @@
     S.on('clip', onClip);
     S.on('pendrop', () => { body.pen = 'offscreen'; changed('pen'); });
     S.on('page', () => { task.pages += 1; task.line = 0; task.pageFull = false; task.from = task.row; changed('task'); });
+    S.homework?.(textAt);
     S.on('line', ({ line, full }) => { if (!S.herHidden) { task.line = line; task.pageFull = full; goto(task.row + 1); } });
   }
   function goto(row) {
