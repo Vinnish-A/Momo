@@ -82,7 +82,7 @@
     if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
     WW.director.setClock(s.pomodoro);
     // 芝士那边的动静（自己骗自己那两句、隔一会儿一句还在敲）由后端看时间，多问几次
-    if(CLOCKED.includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,Math.ceil(s.remaining*1000)+80));
+    if(CLOCKED.includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,s.soon==null?Infinity:s.soon*1000+200,Math.ceil(s.remaining*1000)+80));
     for(const item of s.followups||[]){
       const key=JSON.stringify([item.at,item.channel,item.text]);
       if(delivered.has(key)) continue;
