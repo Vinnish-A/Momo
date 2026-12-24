@@ -123,8 +123,9 @@
   }
 
   function restY() {
-    const h = root.innerHeight || 720;
-    return h - 26;
+    // 手机上让开输入栏：笔停在它上面，照样能打字
+    const h = root.innerHeight || 720, bar = root.innerWidth <= 760 && doc.querySelector('#chat .chat-input');
+    return bar && bar.offsetParent ? Math.min(h - 26, bar.getBoundingClientRect().top + 6) : h - 26;
   }
 
   function applyTransform() {
@@ -349,6 +350,19 @@
       updateHoverTargets(e.clientX, e.clientY);
       emit('crosspen:pickup', { mode: st.mode });
     });
+
+    // 页面滚动、键盘弹出、换页签，输入栏会挪：停着的笔跟着它
+    const settle = () => requestAnimationFrame(() => {
+      if (!st.active || st.dragging || st.raf) return;
+      const y = restY();
+      if (Math.abs(y - st.y) < 1) return;
+      st.y = y;
+      applyTransform();
+      WW.stage?.setPenTrackClient?.(st.x, st.y);
+    });
+    root.addEventListener('scroll', settle, { passive: true });
+    root.addEventListener('resize', settle);
+    root.visualViewport?.addEventListener('resize', settle);
 
     root.addEventListener('pointermove', (e) => {
       if (!st.dragging) return;

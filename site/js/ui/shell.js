@@ -546,8 +546,9 @@
     const mt = doc.getElementById('mobile-tabs'), col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
     const anchor = (mt && mt.offsetParent) ? mt : col;
     const ib = doc.getElementById('info-bar');
-    const topKeep = slot.offsetHeight + (ib && ib.offsetParent ? ib.offsetHeight : 0) + (anchor === col && mt && mt.offsetParent ? mt.offsetHeight : 0);
-    const y = anchor.getBoundingClientRect().top + root.scrollY - topKeep;
+    // 主播那一条正好接在画面底下；它和页签之间插进来的反诈提醒跟着往下排，不把它顶到画面后面
+    const first = ib && ib.offsetParent ? ib : anchor;
+    const y = first.getBoundingClientRect().top + root.scrollY - slot.offsetHeight;
     if (Math.abs(root.scrollY - y) > 2) root.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
   }
 

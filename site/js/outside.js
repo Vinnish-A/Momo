@@ -22,6 +22,8 @@
     armed = on;
     behind().then((m) => (on ? m.prepare() : m.release()));
   };
+  // 接下来随时会扑：被踢过两次；第五幕回来以后，她在等那支笔
+  const due = (s) => !s.ending && (s.kick.times >= 2 || ['spill', 'pen', 'called', 'lit', 'ready'].includes(s.node));
   const pending = () => { const o = D().st.outside; return !!o && o.step !== 'done'; };
 
   function cover() {
@@ -83,7 +85,7 @@
     A().voice('./audio/voice/v2/TM34.mp3', { close: true, delay: 3.7 });
     await wait(5000);
   }
-  // 第四次：没有等待，尖啸和脸一起扑上来
+  // 第四次被踢，或者回来了却不还笔：没有等待，尖啸和脸一起扑上来
   async function strikeDead() {
     dark();
     // 滚动条收起来，整页要重排一次：等它排完再扑，不然最要紧的几帧会卡掉
@@ -167,7 +169,7 @@
   function lift(s) {
     if (!root || s.away || s.ending) return;
     uncover();
-    keep(s.kick.times >= 2);
+    keep(due(s));
     D().pokeBack = D().st.outside?.why === 'zaima';
     D().st.outside = null; D().kicking = false; D().save();
     A().cut('restore');
@@ -177,7 +179,7 @@
     WW.chat.system(D().st.name + ' 重新进入了直播间');
   }
   // 黑屏里演着的，演完自己收
-  WW.bus.on('story:sync', (s) => { if (!root) keep(s.kick.times >= 2 && !s.ending && !s.scene?.checkpoint); });
+  WW.bus.on('story:sync', (s) => { if (!root && s.node !== 'dead') keep(due(s) && !s.scene?.checkpoint); });
 
   WW.outside = { cover, uncover, pending, mark, out, strikeDead, present, end, lift };
 })();

@@ -17,7 +17,7 @@
     私聊:read('#dm-panel,.dm-mini-banner'),榜单:read('#intimacy-panel'),
     提问箱:read('.dlg-qbox .qb-write'),
     匿名帖:[...document.querySelectorAll('.qb-hist .qa')].filter(visible)
-      .map((e,i)=>(i+1)+' '+['.q','.a'].map(s=>clean(e.querySelector(s).innerText)).join(' ')),
+      .map((e,i)=>(i+1)+' '+['.q','.a'].map(s=>clean(e.querySelector(s)?.innerText||'')).join(' ')),
     回放:read('#vod-grid .vod-card,#vod-grid-page .vod-card',3200),
     播放:read('.dlg-vod .vod-time,.dlg-vod .vod-chat,.dlg-vod .vod-desc'),
     画面提示:read('.ov-cap,.ov-dm,.wwg-card,.wwg-head,.ci-ghost,.story-choice,#cross-pen,.ov-sticky'),

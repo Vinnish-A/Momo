@@ -364,6 +364,7 @@
   let demand;
   // hold：玩家的话还在路上，她先坐着伸手别动；up：她已经起身，往窗外探
   let asking={hold:false,up:false};
+  let at='';        // 上一次演的是哪一步
   let away=false;   // 有人松了手，她被拽走了
   async function askForPen(){
     asking={hold:false,up:false};
@@ -925,7 +926,8 @@
       demand=null;
       if(!away)S.setIbCrawlMode(false);
     }
-    if(away && !waitingForPen.has(s.node))await comeBack(s.node);
+    const from=at;at=s.node;
+    if(away && !waitingForPen.has(s.node) && s.node!=='dead')await comeBack(s.node);
     if(!X.running){
       X.running=true;X.done=false;D.st.s5=true;D.save();
       S.mode('study');
@@ -1053,8 +1055,10 @@
       case 'A':return finishEndingA(D);
       case 'B':return finishEndingB(D);
       case 'dead': {
-        if(!s.kick.cause)return deadEnd(D,{ledger:s.death});
-        await WW.outside.end(s.kick);
+        // 她等笔等到头：门外的诅咒扑回来，当场就死。刷新回来只留死亡页
+        const waited=!s.kick.cause && waitingForPen.has(from);
+        if(!s.kick.cause && !waited)return deadEnd(D,{ledger:s.death});
+        await (waited?WW.outside.strikeDead():WW.outside.end(s.kick));
         await deadEnd(D,{ledger:s.death,sfx:false});
         return WW.outside.uncover();
       }

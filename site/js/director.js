@@ -371,6 +371,12 @@
     save();
   }
 
+  // 27 找来了：私聊替他点开。他在公屏上写着、刚说完等她回话的时候不抢，先亮红点，等他闲下来
+  function open27(ctx) {
+    const U = ui();
+    if (U.chat.tab() === 'public' && (D.inputValue || now() - (D.sentAt || 0) < 20000)) { ctx.later(1500, () => open27(ctx)); return; }
+    U.dm.openThread('27');
+  }
   async function visitorScene(ctx, returning) {
     const name=precedentName(), C=chat();
     if (returning) {
@@ -635,7 +641,7 @@
         try { await scriptLines(ctx); } finally { S.idle(true); }
         return;
       case 'screenshot':
-        U.dm.openThread('27');
+        open27(ctx);
         U.chat.setDmGhost('27','是你那边卡了吧');
         ctx.cleanup(()=>U.chat.setDmGhost('27',null));
         break;
@@ -654,7 +660,7 @@
         break;
       }
       case 'shadow': await S.play('look_past',{now:true});await sleep(2000);break;
-      case 'shadow_reply': U.dm.openThread('27'); break;
+      case 'shadow_reply': open27(ctx); break;
       case 'anonymous': {
         await hairStrand();
         await lookPastBeat();
@@ -988,6 +994,7 @@
   async function kickOut(s) {
     const shots = s.kick.cause === 'shots', last = s.kick.times >= 3;
     if (shots) await WW.meta.rage({ last });      // 捶到最后一下，黑屏；第四次她就从这一下里扑出来
+    else if (!last) { stare(3, 8000); await sleep(2400); }   // 玩梗玩过头：她先停笔抬头盯住他，再把人请出去
     const n = D.kicked(s);
     chat().system(`${st.name} 已被移出直播间（原因：未遵守自习室规则）`);
     if (last) return WW.outside.strikeDead();

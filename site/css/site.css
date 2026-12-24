@@ -1202,6 +1202,7 @@ html.is-blackout, html.is-blackout * { cursor: none !important; }
 /* 被踢出去以后（js/outside.js） */
 #outside { position: fixed; inset: 0; z-index: 2147483647; background: #000; cursor: none; }
 #outside:has(.bo-re) { cursor: default; }
+html.is-outside, html.is-outside body { background: #000; transition: none; }
 html.is-outside, html.is-outside body { overflow: hidden !important; scrollbar-gutter: auto !important; }
 html.is-outside body > :not(#outside) { visibility: hidden; }   /* 底下的页面不重画，显卡都留给扑上来的那几帧 */
 #outside .bo-t { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 10px 22px; box-sizing: border-box; white-space: nowrap; color: #c9cdd3; font: 500 17px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .08em; border: 1px solid rgba(201, 205, 211, .22); border-radius: 4px; background: rgba(255, 255, 255, .03); animation: outside-in .5s .5s both; }
@@ -2922,8 +2923,12 @@ body.ib-page-blackout-on .cross-pen:not(.is-dragging) {
 body.ib-page-blackout-on #chat {
   z-index: 2147482995;
 }
-body.ib-page-blackout-on #chat > *:not(#chat-list,.chat-input),
-body.ib-page-blackout-on #chat-list > *:not(.me:last-child) {
+/* 灯是一下灭的：公屏不许慢慢变暗，滚动条那条边和浮着的蛋也一起黑 */
+body.ib-page-blackout-on, body.ib-page-blackout-on #chat, body.ib-page-blackout-on #chat * { transition: none !important; }
+html:has(body.ib-page-blackout-on) { background: #020409; scrollbar-color: #10141d #020409; }
+body.ib-page-blackout-on .qbox-orb { visibility: hidden; }
+body.ib-page-blackout-on #chat > *:not(:has(.chat-list), .chat-input),
+body.ib-page-blackout-on .chat-list > *:not(.is-self:last-child, .is-her:last-child, .is-self:has(+ .is-her:last-child)) {
   opacity: 0.05;
 }
 body.ib-page-blackout-on #chat {
@@ -2937,9 +2942,9 @@ body.ib-page-blackout-on #chat .ci-box { background: rgba(16, 21, 33, .8); borde
 body.ib-page-blackout-on #chat .ci-box textarea { color: #b9c1d2; caret-color: #b9c1d2; }
 body.ib-page-blackout-on #chat .ci-box textarea::placeholder, body.ib-page-blackout-on #chat .ci-ghost-mirror .cg-rest { color: rgba(170, 182, 208, .34); }
 body.ib-page-blackout-on #chat .ci-box button { background: rgba(120, 134, 166, .14); color: rgba(185, 193, 210, .5); border-color: transparent; }
-body.ib-page-blackout-on #chat-list > .me:last-child {
-  opacity: 0.36;
-  filter: saturate(0.65) brightness(0.82);
+body.ib-page-blackout-on .chat-list > :is(.is-her:last-child, .is-self:last-child, .is-self:has(+ .is-her:last-child)) {
+  --ink: #b9c1d2; --ink-2: #8f98ab; --accent-ink: #a98a95;
+  color: var(--ink); background: none; box-shadow: none; opacity: .8;
 }
 
 
