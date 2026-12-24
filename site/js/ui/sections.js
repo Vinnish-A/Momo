@@ -957,6 +957,4 @@
     if (ui.route && ui.route() === 'fanart' && ui.pages) ui.pages.refresh('fanart');
   };
   fanart.list = () => fList.slice();
-
-  vods.set([]); members.set([]); fanart.set([]);
 })(window);

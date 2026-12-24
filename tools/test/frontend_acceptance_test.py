@@ -258,6 +258,8 @@ def main() -> None:
             return {
               player: { left: p.left, right: p.right, top: p.top, bottom: p.bottom, w: p.width, h: p.height },
               info: { bottom: ib.bottom },
+              fold: innerHeight,
+              side: (({ left, top }) => ({ left, top }))(document.querySelector('.below-side').getBoundingClientRect()),
               chat: { left: c.left, right: c.right, top: c.top, bottom: c.bottom, w: c.width, h: c.height },
               paper: cs.getPropertyValue('--paper').trim(),
               accent: cs.getPropertyValue('--accent').trim(),
@@ -278,10 +280,14 @@ def main() -> None:
             f"#chat top ({geom['chat']['top']}) must align with #player-slot top ({geom['player']['top']})",
         )
         assert_true(
-            geom["chat"]["bottom"] >= geom["info"]["bottom"] - 4,
-            f"#chat (sticky, full height) must reach at least #info-bar bottom: chat={geom['chat']['bottom']}, info={geom['info']['bottom']}",
+            abs(geom["chat"]["bottom"] - min(geom["info"]["bottom"], geom["fold"])) <= 12,
+            f"#chat must end with #info-bar, or at the fold in a short window: chat={geom['chat']['bottom']}, info={geom['info']['bottom']}, fold={geom['fold']}",
         )
-        print("  [PASS] AC-01: Desktop outer geometry invariant (16:9 #player-slot + #info-bar + right-side sticky 400px #chat)")
+        assert_true(
+            geom["side"]["top"] >= geom["chat"]["bottom"] and abs(geom["side"]["left"] - geom["chat"]["left"]) <= 2,
+            f"会员和关于寞寞 must sit under #chat: side={geom['side']}, chat={geom['chat']}",
+        )
+        print("  [PASS] AC-01: Desktop outer geometry invariant (16:9 #player-slot + #info-bar + right-side 400px #chat, members below it)")
 
         # AC-03 & AC-04b: Micro-pink palette, zero UI emojis, and zero visible "雾雾"
         assert_true("雾雾" not in geom["title"], f"Document title still contains old name 雾雾: {geom['title']}")
