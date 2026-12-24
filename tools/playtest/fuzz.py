@@ -230,7 +230,7 @@ class Run:
             negative = (
                 not w.active
                 or args[0] != w.active[1]
-                or (args[0] == "rooster" and self.now < 180)
+                or self.room.view().get("not_before", 0) > 0
             )
         elif op == "重发":
             if self.last is None:
@@ -370,10 +370,10 @@ class Run:
             for key, q in zip(("d0868", "d0655", "d0412", "d0001"), DAYS):
                 if key not in v["unlocked"]:
                     return ["提问", q]
-        if n == "tapping" and not force:
+        if n == "knock" and not force:
             if r.random() < 0.25:
                 return ["私聊", "芝士焗饭", "开门看看吧"]
-            return ["点动作", "把笔扔出去" if self.seed % 7 == 0 else "喝水"]
+            return ["点动作", "喝水"]
         if n == "negotiate" and self.seed % 5 == 0 and self.now < 2700:
             if self.plan is None:
                 self.plan = (
@@ -451,8 +451,7 @@ class Run:
             and x
             not in (
                 "paid_action",
-                "throw_pen",
-                "drink",
+                "recall",
                 "laugh",
                 "signal",
                 "code",
@@ -464,7 +463,7 @@ class Run:
             )
         ]
         if available:
-            if not force and n in ("pen", "called", "window") and "drag" in available:
+            if not force and n in ("pen", "called") and "drag" in available:
                 return ["选择", "drag"]
             if not force and n in ("lit", "ready"):
                 return ["选择", "enter"]

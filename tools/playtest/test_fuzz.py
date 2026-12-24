@@ -14,9 +14,9 @@ import synonyms
 
 def test_cases():
     matrix = list(synonyms.cases())
-    assert len(matrix) == len(set(matrix)) == 960
+    assert len(matrix) == len(set(matrix)) == 930
     assert set(Counter((goal, t) for goal, _, t, _ in matrix).values()) == {10}
-    assert sum(allowed for *_, allowed in matrix) == 780
+    assert sum(allowed for *_, allowed in matrix) == 770
 
 
 def test_gate():

@@ -1,5 +1,5 @@
-// 环境（WW.env）：她身边这间屋子和窗外此刻是什么样——当前场景和用的哪个模型、光、雨、台灯、可可、笔筒、敲门声。
-// 只做汇总和广播，不自己演：各处原来的来源（main.js 的光照、舞台的灯和敲桌、导演的可可）照旧，这里统一读出来，
+// 环境（WW.env）：她身边这间屋子和窗外此刻是什么样——当前场景和用的哪个模型、光、雨、台灯、可可、笔筒。
+// 只做汇总和广播，不自己演：各处原来的来源（main.js 的光照、舞台的灯、导演的可可）照旧，这里统一读出来，
 // 给寞寞自己（WW.momo）、后端的感知帧和以后的模块用同一份。变化时发 env:change {key, value, prev}。
 //
 // 场景与模型（docs/architecture-env-action-momo.md §5）：直播间 = Motions/site/models/momo-aloof.vrm + 房间底图（Motions
@@ -22,7 +22,6 @@
     scene: 'stream_room',
     lamp: 'on',            // on | out（舞台 lights）
     penHolder: 'upright',  // upright | spilled
-    knock: { on: false, tier: 0, linked: false, hits: 0 },   // 第三幕：她敲桌 = 门外砸门
   };
 
   function set(key, value) {
@@ -55,11 +54,6 @@
     const B = WW.bus;
     if (!B || bind.done) return;
     bind.done = true;
-    B.on('stage:tap_knock_hit', (p) => {
-      s.knock = { on: true, tier: (p && p.tier) || 1, linked: true, hits: s.knock.hits + 1 };
-      if (s.knock.hits === 1) B.emit('env:change', { key: 'knock', value: s.knock });
-    });
-    B.on('stage:tap_knock_stop', () => { s.knock = { on: false, tier: 0, linked: false, hits: 0 }; B.emit('env:change', { key: 'knock', value: s.knock }); });
     B.on('stage:hero_pen_offscreen', () => set('penHolder', 'spilled'));
     B.on('story:beat5_completed', () => set('penHolder', 'upright'));
   }
@@ -79,7 +73,6 @@
       rain: true,           // 窗外常年下雨（设定）
       cocoa: cocoa(),
       penHolder: s.penHolder,
-      knock: Object.assign({}, s.knock),
     }),
   };
   if (WW.bus) bind();

@@ -135,7 +135,6 @@ def build(model):
                 scores={
                     a: s.state.values[s.script.actors[a].score] for a in rules.RESIDENTS
                 },
-                rooster_wait=max(0, 180 - (Clock.time_ns() - room.store.started) / 1e9),
                 offence=s.state.counts.get("offence", 0),
                 quota=s.state.values["quota"],
                 box=s.state.values["box"],

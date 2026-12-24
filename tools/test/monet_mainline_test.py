@@ -51,8 +51,8 @@ def walk(api):
             if s["node"] == until:
                 return
             assert s["active"], (until, s)
-            if s["active"][1] == "rooster":
-                advance(180)
+            if s.get("not_before"):
+                advance(s["not_before"])
             nxt = post(story + "/settle", ticket=s["ticket"], name=s["active"][1])
             show(s["active"][1], nxt)
         raise AssertionError(until)
@@ -64,7 +64,9 @@ def walk(api):
         assert out["ok"], out
         if out.get("silent"):
             assert not out["reply"] and out.get("failure") == "validation", out
-        elif out["decision"] not in ("signal", "accept", "paid_action", "drink"):
+        elif out["stage"].get("interruption"):
+            assert out["stage"]["interruption"]["lines"], out
+        elif out["decision"] not in ("signal", "accept", "paid_action", "unmoved"):
             assert out["reply"], out
         print(
             channel,
@@ -109,9 +111,15 @@ def walk(api):
     settle("archive")
     advance(max(0, stage()["remaining"]))
     show("archive timeout", stage())
-    settle("tapping")
-    assert say("别开门", "dm:芝士焗饭")["stage"]["node"] == "tapping"
-    say("sip", "perk", paid=True)
+    settle("knock")
+    assert stage()["pomodoro"]["mode"] == "break" and stage()["absent"]
+    assert say("别开门", "dm:芝士焗饭")["stage"]["node"] == "knock"
+    # 积分照扣，指令全屋看得见，椅子上那个不动，也没有任何提示
+    order = say("sip", "perk", paid=True)
+    assert order["decision"] == "unmoved" and not order["reply"] and not order.get("notice")
+    assert order["motions_v2_plan"] is None and order["stage"]["node"] == "woken"
+    settle("hiding")
+    advance(stage()["remaining"])
     settle("empty")
     choose("close_popup")
     settle("negotiate")

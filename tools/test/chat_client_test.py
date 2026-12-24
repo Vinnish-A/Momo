@@ -62,11 +62,7 @@ def main() -> None:
         elif path == '/api/mogents/v6-step':
             data = request.post_data_json
             calls.append((path, data))
-            if data.get('paid'):
-                node = {'drink':'drink', 'throw_pen':'thrown'}.get(kind, 'interrupt')
-                route.fulfill(json={'ok': True, 'stage': {'node': node},
-                                    'tap_kind': kind, 'tap_target': target})
-            elif data['channel'] == 'qbox'  and data['text'] != '你喜欢喝热可可吗':
+            if data['channel'] == 'qbox'  and data['text'] != '你喜欢喝热可可吗':
                 route.continue_()
             else:
                 answer = '私聊回复' if data['channel'].startswith('dm:') else '已经凉了，喝不下了'
@@ -307,80 +303,6 @@ def main() -> None:
         assert intel.inner_text() == '[该消息已被删除]'
         assert page.evaluate("""WW.ui.dm.threads().find(t => t.name === '阿柚').messages.at(-1).kind""") == 'deleted'
         assert page.evaluate("""WW.ui.dm.threads().find(t => t.name === '27').messages.at(-1).text""") == '私聊回复'
-        # Use the real director, command parser, points menu and action layer.
-        # Keep the renderer promise pending until the cup is back on the desk.
-        page.evaluate("""() => {
-            WW.stage ||= {};
-            Object.assign(WW.stage, {
-                setTapTier(){}, sideScreen(){}, monitorScreen(){}, has:()=>true, hasPlan:()=>false,
-                penHolder:{setHeroOffscreen(){}},
-                cancelClip:id=>clips.push('stop '+id),
-                play(id){
-                    clips.push(id);
-                    if(id==='tap_fingers_desk_2tier') return Promise.resolve({done:true});
-                    return new Promise(resolve=>window.finish=()=>resolve({done:true}));
-                },
-            });
-            WW.audio.sfx=(id,opts)=>{if(id==='breath_in') breaths.push(opts.bus);};
-            WW.story.update=async res=>{
-                off.forEach(fn=>fn());
-                await WW.director.present({s:{...res.stage,lines:[]},valid:()=>true});
-                window.settled=true;
-            };
-            window.beginTap=async()=>{
-                Object.assign(window,{clips:[],breaths:[],off:[],finish:null,settled:false});
-                WW.ui.points.set(400);
-                await WW.director.present({
-                    s:{node:'tapping',lines:[]},valid:()=>true,cleanup:fn=>off.push(fn),
-                    later:()=>{},on:(e,f)=>off.push(WW.bus.on(e,f))
-                });
-            };
-        }""")
-        for order, kind, target, clip, cost in [
-            ('/80','drink','杯子','sip',80),
-            ('/150','gesture','','gesture',150),
-            ('finger_heart','gesture','','gesture',200),
-            ('turn','face','','face',250),
-            ('look','face','','face',300),
-            ('song','speak','','voice',120),
-            ('/200 比心','gesture','','gesture',200),
-            ('/200 拿起书','reach','书','book',200),
-            ('/200 戴耳机','reach','耳机','headphones',200),
-            ('/200 拿手机','reach','手机','phone',200),
-            ('/200 理头发','reach','头发','hair',200),
-            ('/200 摸笔筒','reach','笔筒','holder',200),
-            ('/200 喝口水','drink','杯子','sip',200),
-            ('/200 站起来','stand','','stand',200),
-            ('/200 靠近一点','lean','','lean',200),
-            ('/200 点点头','face','','face',200),
-            ('/200 唱首歌','speak','','voice',200),
-            ('/200 把笔筒扔过来','throw_object','笔筒','throw_holder',200),
-            ('/200 扔书','throw_object','书','throw_book',200),
-            ('/200 扔杯子','throw_object','杯子','throw_cup',200),
-            ('/200 把笔扔出来','throw_pen','笔','pen',200),
-            ('/200 xyz','unknown','','unknown',200),
-        ]:
-            before = len(calls)
-            page.evaluate("beginTap()")
-            assert not page.evaluate("WW.action.request('sip',{source:'chat'}).handled")
-            page.evaluate("""order=>{
-                if(order.startsWith('/')) WW.command.run(order);
-                else WW.ui.points.redeemKey(order);
-            }""", order)
-            page.wait_for_function('!!window.finish')
-            expected = 'act3_double_throw_pen' if clip == 'pen' else 'act3_tap_' + clip
-            assert page.evaluate('clips') == ['tap_fingers_desk_2tier', 'stop tap_fingers_desk_2tier', expected], order
-            assert page.evaluate('breaths') == (['actions'] if kind == 'speak' else [])
-            assert page.evaluate('WW.ui.points.get()') == 400 - cost
-            assert not page.evaluate('settled')
-            if clip == 'throw_cup':
-                page.evaluate('finish()')
-                page.wait_for_function("clips.at(-1)==='act3_tap_sip'")
-                assert not page.evaluate('settled')
-            page.evaluate('finish()')
-            page.wait_for_function('window.settled')
-            assert len(calls) == before + 1, order
-            assert calls[-1][1]['paid'] and calls[-1][1]['window_tag'] == 'tapping_crisis'
         assert page.evaluate("""() => {
             const old = Date.now() - 60000;
             const prior = WW.ui._.timeLabel(old);
@@ -393,7 +315,7 @@ def main() -> None:
         }""")
         assert not errors, errors
         browser.close()
-    print('PASS shared session, reviewed chat, anonymous questions, door and room locks, forwarding, DM deletion and paid rescue')
+    print('PASS shared session, reviewed chat, anonymous questions, door and room locks, forwarding, DM deletion and the stream clock')
 
 
 if __name__ == '__main__':

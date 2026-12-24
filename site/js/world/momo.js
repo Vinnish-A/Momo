@@ -103,7 +103,6 @@
       cocoa_cold: env.cocoa === 'cold',
       interrupted_clip: body.interrupted && now() - body.interrupted.at < 20000 ? body.interrupted.clip : null,
       interrupted_at_u: null,
-      tapping_linked_target: env.knock && env.knock.linked ? 'corridor_iron_door' : null,
       hand_writing_while_looking: false,
       audio_pen_desync: false,
       smile_eye_detached: false,

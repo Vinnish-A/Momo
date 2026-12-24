@@ -3,7 +3,8 @@
 // 三条规矩（docs/architecture-env-action-momo.md）：
 // 1. 阶段跟着执行状态走，不跟计时器走：一个动作可能做半分钟、一分钟，没做完，这一拍就不算结束（settled()）。
 //    这里只给「等玩家开口」设上限，从不给「动作本身」设上限。
-// 2. 动作只是笔仙的表演。整局正常照做只有两次（第一幕芝士起哄、第三幕），由剧情 open() 一个窗口、给一次额度；
+// 2. 动作只是笔仙的表演。她本人忠实照做的只有第一幕芝士起哄（剧情 open() 一个窗口、给一次额度）和第三幕提前劝住芝士后的那次休息；
+//    她出门那次休息，椅子上是分身，点播不进这一层（director.js 的 D.orderAbsent）。
 //    窗口里只认付了积分的点播（/80、/200 描述，见 world/command.js；积分菜单兑换；剧情自己安排的），
 //    公屏随口说「跳个舞」不算（2026-12-14 定）；窗口外点播仍按动作本身找片段；
 //    第四幕保留动作，换表演方式。
@@ -29,8 +30,7 @@
 
   const windows = new Map();     // id -> { id, allow, used, mode, openedAt, waiters: Set }
   let current = null;            // 正在执行的动作
-  let tapRec = null;             // 第三幕敲桌（不占 current，点播动作要能叫开它）
-  let settleWaiters = [];
+    let settleWaiters = [];
   let twistedMode = false;
   const PAID_SOURCES = new Set(['story', 'perk', 'command']);
   const isPaid = (opt) => !!(opt && (opt.paid || PAID_SOURCES.has(opt.source)));
@@ -104,8 +104,7 @@
       startedAt: now(),
       interrupted: false,
     });
-    const tapping = rec.id === 'act3_tapping';
-    if (!tapping) current = rec; else tapRec = rec;
+    current = rec;
     rec.interrupt = () => {
       rec.interrupted = true;
       if (rec.plan) stage()?.cancelPlan?.();
@@ -132,15 +131,13 @@
       res = { done: false, error: String(e && e.message || e) };
     } finally {
       if (stare) S.gaze?.(null);
-      if (order && res?.done && !['act3_double_throw_pen','act3_tap_throw_cup'].includes(a.id)) {
-        S.resumeWriting?.();
-      }
+      if (order && res?.done) S.resumeWriting?.();
       if (rec.interrupted && res) res = {...res,done:false,interrupted:true};
       const end = Object.assign(publicView(rec), { ms: now() - rec.startedAt, done: !!(res && res.done), interrupted: rec.interrupted || !!(res && res.done === false && !res.slot) });
       log.push(end); if (log.length > 30) log.shift();
-      if (!tapping) current = null; else if (tapRec === rec) tapRec = null;
-      const ws = tapping ? [] : settleWaiters;
-      if (!tapping) settleWaiters = [];
+      current = null;
+      const ws = settleWaiters;
+      settleWaiters = [];
       emit('action:end', end);
       for (const fn of ws) { try { fn(end); } catch (e) { /* ignore */ } }
     }
@@ -157,8 +154,7 @@
     return new Promise((r) => settleWaiters.push(r));
   }
 
-  // ---------------------------------------------------------------- 窗口：剧情给的那两次（以及以后要加的）
-  // mode: 'normal' 正常照做 | 'hand' 第三幕：点了任何动作都算把她从敲桌上叫开（占不占手不区分）
+  // ---------------------------------------------------------------- 窗口：剧情给的那一次
   function open(id, o = {}) {
     const w = { id, allow: o.allow == null ? 1 : o.allow, used: 0, mode: o.mode || 'normal', openedAt: now(), waiters: new Set() };
     windows.set(id, w);
@@ -203,7 +199,7 @@
     if (w && resolve(req)?.slot) return {handled:false,mode:'unknown'};
     if (w) {
       w.used += 1;
-      // 开始的那一刻通知等开口的人（第三幕：动作一开始敲桌就停）
+      // 开始的那一刻通知等开口的人
       const onStart = (a) => {
         w.started = a;
         for (const fn of [...w.waiters]) { try { fn(a); } catch (e) { /* ignore */ } }
@@ -283,8 +279,6 @@
     waitStart,
     window: (id) => (id ? windows.get(id) || null : openWindow()),
     current: () => (current ? publicView(current) : null),
-    // 第三幕敲桌：剧情动作，聊天里的小反应不能打断它（点播动作照样能把她叫开）
-    tapping: () => !!tapRec,
     busy: () => !!current,
     interrupt: () => { if (current) current.interrupt(); },
     setTwisted: (on) => { twistedMode = !!on; },

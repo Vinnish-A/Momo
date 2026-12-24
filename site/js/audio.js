@@ -522,16 +522,6 @@
         if (opts.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(opts.pan, -1, 1); g.connect(p); tail = p; }
         tail.connect(BUS(opts.bus || r.e.bus));
       }
-      if (opts.corridor) {
-        // 回声也接在同一音量节点前，救援那一帧一起切断。
-        for (let i = 1; i <= 12; i++) {
-          const delay = ctx.createDelay(1);
-          delay.delayTime.value = i * 0.064 + (i % 3) * 0.011;
-          const wall = ctx.createBiquadFilter();
-          wall.frequency.value = 3000 / Math.sqrt(i);
-          src.connect(delay).connect(wall).connect(gainNode(0.32 * Math.pow(0.81, i), g));
-        }
-      }
       if (opts.room) {
         // 直播间里桌面和近墙的两次早期反射，素材仍是同一次按笔实录。
         for (const seconds of [0.021, 0.043]) {
@@ -543,15 +533,7 @@
       }
       src.connect(g);
       const disconnect = () => { g.disconnect(); tail.disconnect(); };
-      if (opts.corridor) {
-        const stop = handle.stop.bind(handle);
-        handle.stop = () => { disconnect(); stop(); };
-      }
-      src.onended = () => {
-        const finish = () => { disconnect(); endRes(!handle._stop); };
-        if (opts.corridor && !handle._stop) setTimeout(finish, 810);
-        else finish();
-      };
+      src.onended = () => { disconnect(); endRes(!handle._stop); };
       src.start(Math.max(when, ctx.currentTime));
       handle.src = src;
     });
@@ -2517,7 +2499,7 @@
   const odd = { iv: null, acc: 0, due: 0, count: 0, cap: 0, busy: false, log: [] };
   const gameOn = () => !!(WW.games && WW.games.running);
   function oddGated() {
-    return !started || document.hidden || want.cut !== 'restore' || odd.busy || (typeof wrong !== 'undefined' && wrong.busy) || gameOn() || !!(WW.climax && WW.climax.running) ||
+    return !started || document.hidden || want.cut !== 'restore' || odd.busy || (typeof wrong !== 'undefined' && wrong.busy) || gameOn() || !!(WW.climax && WW.climax.running) || !!WW.director?.calm ||
       !!(WW.director && WW.director.peakQuiet && WW.director.peakQuiet());
   }
   function oddThud(G) {

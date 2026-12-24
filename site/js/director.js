@@ -111,15 +111,15 @@
   }
 
   // ---------- 她眼下的状态（给模型看的那一行） ----------
-  D.pomo = { mode: 'focus', endsAt: 0 };
+  D.pomo = null;
   D.liveState = function () {
     const h = new Date().getHours();
-    const mins = Math.max(0, Math.round((D.pomo.endsAt - now()) / 60000));
+    const mins = D.pomo ? Math.max(0, Math.round((D.pomo.endsAt - now()) / 60000)) : 0;
     const sinceStart = (now() - D.sessionT0) / 60000;
     return {
       set: (WW.momo?.task?.().paper || '第3套').replace(/^.*?(第\d+套)$/, '$1'), problem: String(WW.momo?.task?.().q || 17),
       cocoa: sinceStart < 6 ? '还剩半杯' : '凉了',
-      pomodoro: D.pomo.mode === 'break' ? `在休息，还剩${mins}分钟` : `还剩${mins}分钟`,
+      pomodoro: !D.pomo ? '' : D.pomo.mode === 'break' ? `在休息，还剩${mins}分钟` : `还剩${mins}分钟`,
       rain: '不小', night: h >= 23 || h < 5 ? '深夜' : h >= 18 ? '晚上' : '',
       xiaoman: D.xiaomanNow, cheese: D.cheeseNow,
       time: new Date().toTimeString().slice(0, 5),
@@ -132,7 +132,7 @@
   // ---------- 开场 ----------
   async function start() {
     load();
-    if (st.cheeseAlive) D.cheeseNow = '门外的敲门声停了';
+    if (st.cheeseAlive) D.cheeseNow = '回来了，没怎么说话';
     st.visits++;
     const revisit = st.visits > 1;
     const day = WW.clock.dayNumber();
@@ -213,12 +213,7 @@
     ui().viewers?.set?.(REGULARS.map((n) => Object.assign({ name: n, state: 'watching' }, REG_INFO[n])));
     ui().viewers?.setHeadCount?.(5);
     sticky();
-    // 番茄钟和往上翻的历史对得上：开播 655 秒起，25 分钟专注 + 5 分钟休息
-    const el = (now() - WW.clock.streamStart) / 1000;
-    const ph = (((el - 655) % 1800) + 1800) % 1800;
-    D.pomo = ph < 1500 ? { mode: 'focus', endsAt: now() + (1500 - ph) * 1000 } : { mode: 'break', endsAt: now() + (1800 - ph) * 1000 };
-    L?.setPomodoro?.(D.pomo);
-    if (D.pomo.mode === 'break') stage()?.mode?.('break');
+    L?.setPomodoro?.(null);
     L?.setLatency?.('延迟 1.8s');
     latencyJitter();
     ui().members?.set?.(D.data.members);
@@ -411,7 +406,7 @@
     for (const line of ctx.s.lines) {
       if (!ctx.valid()) return;
       if (line.channel!=='public') continue;
-      // 两句挑衅、移出通知和重连必须指向同一个账号。
+      // 四句挑衅、移出通知和重连必须指向同一个账号。
       const speaker=REGULARS.includes(line.speaker) ? line.speaker : name;
       C.show(speaker,line.text,{now:true,raw2:true});
       await sleep(1900);
@@ -445,14 +440,18 @@
       } else if (line.speaker === '寞寞') {
         await chat().herType(line.text,{raw:true,force:true});
       } else {
-        mustSay(line.speaker,line.text);
+        mustSay(line.speaker==='死号借用'?'芝士焗饭':line.speaker,line.text);
       }
-      await sleep(ctx.s.node==='drink' && line.speaker==='寞寞' ? 2000 : 1450);
+      await sleep(1450);
     }
   }
   D.presentInsert = async ({s}) => {
     const name=s.active[1];
     if(name==='panic_exit') return xiaomanLeave();
+    if(name==='excuse'||name==='still') {
+      for(const text of s.interruption.lines) { ui().dm.show('芝士焗饭',text,{reply:true}); await sleep(1450); }
+      return;
+    }
     if(name==='premature') {
       st.prematureSignalMisfired=true;
       await fingersBeat();
@@ -484,58 +483,61 @@
     const result=await WW.action.perform(id,{source:'story'});
     if (!result.done) throw Error('动作没有完成 '+(id.id||id));
   }
-  // 只用分类结果选片段。旧笔只由 Monet 的 thrown 节点放行。
-  const tapClips = new Map([
-    ['gesture','gesture'], ['stand','stand'], ['lean','lean'], ['face','face'], ['speak','voice'],
-    ['reach:书','book'], ['reach:手机','phone'], ['reach:耳机','headphones'],
-    ['reach:笔筒','holder'], ['reach:头发','hair'],
-    ['throw_object:笔筒','throw_holder'], ['throw_object:书','throw_book'], ['throw_object:杯子','throw_cup'],
-  ]);
-  function tapClip({stage,tap_kind:kind,tap_target:target}) {
-    if(stage.node==='thrown') return 'act3_double_throw_pen';
-    if(stage.node==='drink') return 'act3_tap_sip';
-    const key=kind==='reach'||kind==='throw_object' ? kind+':'+target : kind;
-    return 'act3_tap_'+(tapClips.get(key)||'unknown');
-  }
-  D.orderTap=async (channel,text)=>{
-    const w=WW.action.window(ACT3_WIN);
-    if(!w || w.ordering || w.used) return {ok:false,why:'busy'};
-    w.ordering=true;
-    try {
-      const res=await WW.api.v6Step({channel,text,paid:true,window_tag:'tapping_crisis'},{deferStory:true});
-      if(WW.action.window(ACT3_WIN)!==w) return {ok:false,why:'expired'};
-      const accepted=['drink','interrupt','thrown'].includes(res.stage.node);
-      if(accepted) {
-        const id=tapClip(res);
-        const started=WW.action.request({id},{source:'mogents',paid:true});
-        if(!started.result) console.warn('点播动作未启动',id);
-      }
-      await WW.story.update(res);
-      return {ok:accepted,mode:'tapping'};
-    } finally { w.ordering=false; }
-  };
   async function finishOrder(resumeClip) {
     const running=pendingMove;
     pendingMove=null;
     if(!running) return resumeClip ? move(resumeClip) : WW.action.settled();
     const result=await running;
     if(!result?.done) throw Error('点播中断');
-    // 扔杯的片段只演到杯子落桌，其他非扔笔片段自带喝水收尾。
-    if(result.id==='act3_tap_throw_cup') await move('act3_tap_sip');
+  }
+  function sitStill() {
+    const S=stage(), {body,head}=S._perf.layers;
+    S.idle(false);
+    for(const x of [body,head]) if(x) S.cancelClip(x.name);
+  }
+  // 椅子上那个不是她：指令全屋都看得见，积分照扣，像素小人照放，她不动，也没有任何提示。
+  D.orderAbsent=async (channel,text,title)=>{
+    D.orderedAbsent=true;
+    sitStill();
+    bus().emit('order:absent',{title});
+    for(let i=0;;i++) {
+      try {
+        const res=await WW.api.v6Step({channel,text,paid:true},{deferStory:true});
+        return WW.story.update(res);
+      } catch(e) {
+        if(i===3) throw e;
+        await sleep(1500);
+      }
+    }
+  };
+  // 她做动作的时候隔一会儿截一张，做完挑中间那张给游客发
+  let frames=[];
+  function filmOrder() {
+    const S=stage(); frames=[];
+    const snap=()=>{
+      if(!WW.action.busy()) return;
+      frames.push(S.snapshot({width:640,height:360,type:'image/jpeg',quality:.82}));
+      setTimeout(snap,1200);
+    };
+    setTimeout(snap,900);
+  }
+  async function famousFrame() {
+    const src=frames[frames.length>>1];
+    if(!src) return;
+    frames=[];
+    const caption='主播名场面+1';
+    await sleep(1400);
+    chat().show(crowdNick(),caption,{kind:'photo',src,caption,avatar:'default',now:true});
+    await sleep(2600);
   }
   function actionWindow(ctx,id) {
-    const tapping=id===ACT3_WIN;
-    WW.action.open(id,{allow:1,mode:tapping?'hand':'normal'});
+    WW.action.open(id,{allow:1});
     const win={active:true};
-    D[tapping?'cheeseRescueWindow':'eggWindow']=win;
+    D.eggWindow=win;
     ctx.on('action:start',a=>{
       if (a.window!==id) return;
       pendingMove=WW.action.settled();
-      if(tapping) {
-        stage().cancelClip('tap_fingers_desk_2tier');
-        if(a.id==='act3_tap_voice') audio().sfx('breath_in',{bus:'actions',room:true,scripted:true,delay:0.18});
-        return;
-      }
+      filmOrder();
       if(a.source==='perk') {
         WW.api.v6Step({channel:'perk',paid:true,text:a.id},{autoApply:false});
       }
@@ -543,11 +545,7 @@
     ctx.cleanup(()=>{
       win.active=false;
       WW.action.close(id);
-      if(tapping){
-        if(!pendingMove) stage().cancelClip('tap_fingers_desk_2tier');
-        ui().chat.setDmGhost?.('芝士焗饭',null);
-      }
-      else ui().chat.setGhost?.('', 'act1');
+      ui().chat.setGhost?.('', 'act1');
     });
   }
   D.present=async ctx=>{
@@ -556,10 +554,12 @@
     const node=s.node;
     if (WW.horror.pending(node)) {
       await WW.horror.perform(s);
-      if(node==='taken') { st.cheeseAlive=false; WW.runState.patch({cheeseAlive:false}); }
       return;
     }
     if (LADDER.includes(node)) return ladder(ctx);
+    if (s.absent) D.calm=true;   // 桌前只剩分身：它好好坐着休息，什么异样都不演
+    else if(D.orderedAbsent) { D.orderedAbsent=false; S.idle(true); }
+    cleanup(()=>{D.calm=false;});
     switch(node) {
       case 'hello': await zHerHello(valid); return;
       case 'removed': zClear(); zKick(); return;
@@ -595,15 +595,8 @@
         actionWindow(ctx,ACT1_WIN);
         U.chat.setGhost?.(['/200 摇花手','/200 比个心'],'act1_hype');
         break;
-      case 'laugh': case 'paid_action': case 'interrupt': case 'drink':
-        if(node==='interrupt' || node==='drink'){
-          D.cheeseNow='门外的敲门声停了';
-          st.cheeseAlive=true;WW.runState.patch({cheeseAlive:true});
-          bus().emit('story:cheeseRescued',{clip:node});
-          C.silent.delete('芝士焗饭');
-        }
-        await finishOrder(node==='drink'?'act3_tap_sip':node==='interrupt'?'act3_tap_unknown':node==='laugh'?'act1_hype_fallback':null);
-        break;
+      case 'laugh': await finishOrder('act1_hype_fallback'); break;
+      case 'paid_action': await finishOrder(); await famousFrame(); break;
       case 'stretch': await move('self_stretch'); break;
       case 'drop_pen':
         D._penDropRunning=true; st.said.penDrop=true;
@@ -644,7 +637,14 @@
         WW.runState.patch({beat5_completed:true,penCaughtAct1:st.penCaughtAct1});
         bus().emit('story:beat5_completed',{caught:st.penCaughtAct1});
         return;
-      case 'visitor': return visitorScene(ctx,false);
+      case 'visitor':
+        // 她还在休息，等铃响。这段时间照样能点播
+        D.breakLeft=true; cleanup(()=>{D.breakLeft=false;});
+        await sleep((s.not_before||0)*1000+100);
+        D.breakLeft=false;
+        await WW.action.settled();
+        if(valid()) await visitorScene(ctx,false);
+        return;
       case 'visitor_return': return visitorScene(ctx,true);
       case 'compare':
         // 27 发来的图里她举着杯子，玩家眼前的她仍在写字。
@@ -679,24 +679,56 @@
         await sleep(7000);
         break;
       }
-      case 'downstairs': await scriptLines(ctx);await sleep(50000);return;
-      case 'tapping':
-        actionWindow(ctx,ACT3_WIN);
-        S.setTapTier(1);
-        bus().emit('story:cheeseHelp');
-        WW.action.perform({id:'act3_tapping',args:{ms:52000,tier2At:16,hold:true}});
-        later(16000,()=>S.setTapTier(2));
-        U.chat.setDmGhost?.('芝士焗饭','说不定真是外卖员，开门看一眼呗');
+      case 'downstairs':
+        await scriptLines(ctx);
+        D.cheeseNow='说下楼拿外卖去了';
+        await sleep(24000);
+        return;
+      case 'lazy':
+        D.breakLeft=true; cleanup(()=>{D.breakLeft=false;});
+        st.cheeseAlive=true; WW.runState.patch({cheeseAlive:true});
+        await sleep(1600);
         break;
-      case 'thrown':
-        await finishOrder('act3_double_throw_pen');
-        S.penHolder.setHeroOffscreen(true);
-        bus().emit('story:doubleThrowPen');
+      case 'early_bell':
+        C.silent.add('芝士焗饭');
+        presence('芝士焗饭','grey');
+        if(!D.orderedAbsent) U.points.set(Math.max(80,U.points.get()));   // 到这里至少够点一次最便宜的
+        await sleep(1800);
+        await scriptLines(ctx);
+        await sleep(37000);
+        return;
+      case 'borrowed':
+        presence('芝士焗饭','watching');
+        await scriptLines(ctx);
+        await sleep(600);
+        return;
+      case 'knock':
+        U.chat.setDmGhost('芝士焗饭','说不定真是外卖员，开门看一眼呗');
+        cleanup(()=>U.chat.setDmGhost('芝士焗饭',null));
         break;
-      case 'window':
-        WW.crossPen.configure({mode:'act3_double',allowCatch:true,allowPortal:s.choices.includes('drag'),onCatch:()=>choose('miss'),onPortalArmed:()=>choose('drag')});
-        WW.crossPen.spawn({mode:'act3_double'});
+      case 'hiding':
+        D.orderedAbsent=true; sitStill();   // 刷新回来也一样不动
         break;
+      case 'woken':
+        await sleep(3600);
+        await scriptLines(ctx);
+        return;
+      case 'taken':
+        await sleep(1200);
+        await scriptLines(ctx);
+        U.dm.taken();
+        st.cheeseAlive=false; WW.runState.patch({cheeseAlive:false});
+        return;
+      case 'round':
+        await sleep(4200);
+        if(s.saved){
+          st.cheeseAlive=true; WW.runState.patch({cheeseAlive:true});
+          C.silent.delete('芝士焗饭');
+          D.cheeseNow='回来了，没怎么说话';
+        }
+        await scriptLines(ctx);
+        await sleep(2600);
+        return;
       case 'focus':
         U.qbox.close();WW.crossPen.hide();
         await WW.action.settled();
@@ -1130,6 +1162,7 @@
     if (vIdx < 0) { for (let k = feed.length - 1; k >= 0; k--) if (feed[k]?.video) { vIdx = k; break; } }
     vIdx = Math.max(0, vIdx);
     try { WW.fx?.preload?.(feed.map((x) => x.img).filter(Boolean)); } catch (e) { /* ignore */ }
+    await WW.action.settled();
     if (S._perf.penInHand) await move('pen_put');
     const up = await SP.pickUp({ ms: 1900 });
     if (!up.done) throw Error('没能拿起手机');
@@ -1445,14 +1478,6 @@
     if (!instant && !D.crowdOn) { D.headCount = Math.max(2, (D.headCount || 5) - 1); setViewers(D.headCount); }
     if (REGULARS.every((n) => C.silent.has(n))) D.quietAt = D.quietAt || now();
   }
-  // Act 3 Beat 3（docs/storyline/act-3）：芝士焗饭借拿外卖关播跑路 → 他的号自己在公屏发「拿到了，没事了」→ 他在私聊里撒谎求助。
-  // 他不知道门外砸门声就是她在敲桌子，谁都不点破：玩家只能自己听出她左手敲桌和门外砸门同拍。
-  // 这时攒的分正好够点一次动作（行动层窗口，额度 1）：动作一开始敲桌就停、门外同帧没声；但她的动作没做完，这一拍不算结束。
-  // 窗口约 45 秒。私聊里劝他开门 / 关网页报警，或者光在公屏闲聊、光骂「别敲了」，都救不了。
-  // ---------- Act 3 Ω 入口：敲桌时她真身在芝士门外，桌前敲桌的是分身；/200 把笔扔出来 → 分身照做（2026-12-14 定） ----------
-  // 扔笔本身让分身的手离开桌面，敲桌停下，芝士也得救。已解锁《第 0 天》：笔能拖进去，趁她真身还在门外进楼（跳过第四、五幕）。
-  // 没解锁、或者一直不拖：她回来，黑幕，笔回到她手里（同第一幕不还笔，E03）。分身执行 act3_double_throw_pen。
-  const ACT3_WIN = 'act3_tapping';
   // 第1000天纪念图（侧栏置顶）：玩偶的眼睛一只只被铅笔点上（A17 v0–v6）。只在你没看着那张图的时候换；
   // 鬼影闪一下的那一帧是「下一只」
   // 27 没被带走：他那只白熊不点眼睛。v3 只多了他，跳过；v4–v6 用去掉他那双眼的 b 版
@@ -2684,12 +2709,12 @@
   // 声音的小怪事（audio:oddity，Audio 那边自己排）：大多没人理；偶尔一个常驻打个「?」，没人接
   function onOddity() {
     if (Math.random() > 0.15) return;
-    if (offenceOff() || D.peakQuiet() || D.gameOn || creepWait() > 0 || figOn()) return;
+    if (offenceOff() || D.calm || D.peakQuiet() || D.gameOn || creepWait() > 0 || figOn()) return;
     const C = chat();
     const who = ['小满', '芝士焗饭', '夜航'].filter((u) => !C.silent.has(u));
     if (!who.length) return;
     const u = pick(who), line = pick(D.data.beats?.oddity || ['?', '刚什么声音']);
-    setTimeout(() => { if (!C.silent.has(u) && !D.peakQuiet() && !offenceOff() && creepWait() <= 0 && !figOn()) C.viewerSays(u, line); }, rand(4000, 6000));
+    setTimeout(() => { if (!C.silent.has(u) && !D.calm && !D.peakQuiet() && !offenceOff() && creepWait() <= 0 && !figOn()) C.viewerSays(u, line); }, rand(4000, 6000));
   }
   D.vnow = vnow;
   // 硬切到看着你：同一帧卡一下、配卡顿声；定住 ms，不眨眼
@@ -2817,7 +2842,7 @@
       st.notify = 'Notification' in window && Notification.permission === 'granted'; save();
     });
     B.on('ui:bell', () => B.emit('banner:ok'));
-    B.on('pomodoro:end', onPomodoro);
+    B.on('pomodoro:end', () => setTimeout(() => WW.story.refresh(), 120));
     B.on('story:sameName', () => { st.sameName = true; save(); });
     B.on('chat:clip', ({ clipId }) => openClip(clipId));
     B.on('vod:moment', ({ id }) => { if (id === 'xiaolin') { st.clipSeen = true; save(); } });
@@ -3013,21 +3038,42 @@
   }
 
   // ---------- 番茄钟 ----------
-  function onPomodoro({ mode }) {
-    const C = chat();
-    if (mode === 'focus') {
-      D.pomo = { mode: 'break', endsAt: now() + 5 * 60000 };
-      audio()?.sfx?.('bell');
-      if (st.stage < 5) { stage()?.mode?.('break'); setTimeout(() => C.herType(pick(C.data.her?.break) || '休息一下', { force: true }), 2200); }
-      D.musicIdx = audio()?.music?.current?.()?.idx ?? 0;
-      if (st.stage < 4) audio()?.music?.play?.(Math.floor(Math.random() * 2), { list: 'break' });
+  // 钟由后端报（Monet 的 timing.pomodoro）：从这一局的「在吗」算起，刷新、重连都对得上。
+  D.setClock = (p) => {
+    const was = D.pomo;
+    if (!p) { if (was) { D.pomo = null; ui().live.setPomodoro(null); } return; }
+    const endsAt = now() + p.left * 1000;
+    if (was?.mode === p.mode && Math.abs(was.endsAt - endsAt) < 1500) return;
+    D.pomo = { mode: p.mode, endsAt };
+    ui().live.setPomodoro(D.pomo);
+    if (was?.mode === p.mode) return;
+    const rest = p.mode === 'break';
+    if (was || rest) stage().mode(rest ? 'break' : 'study');
+    if (!was) return;
+    audio().sfx('bell');
+    if (st.stage > 3) return;
+    if (rest) {
+      if (stage()._perf.penInHand && !WW.action.busy()) WW.action.perform('pen_put');
+      D.musicIdx = audio().music.current()?.idx ?? 0;
+      audio().music.play(Math.floor(Math.random() * 2), { list: 'break' });
     } else {
-      D.pomo = { mode: 'focus', endsAt: now() + 25 * 60000 };
-      stage()?.mode?.('study');
-      if (st.stage < 5) setTimeout(() => C.herType(pick(C.data.her?.back) || '回来了', { force: true }), 1500);
-      if (st.stage < 4) audio()?.music?.play?.((D.musicIdx || 0) + 1, { list: 'now' });
+      if (!WW.action.busy()) stage().resumeWriting();
+      audio().music.play((D.musicIdx || 0) + 1, { list: 'now' });
     }
-    ui().live?.setPomodoro?.(D.pomo);
+  };
+  // 只有休息时能点她做动作；芝士起哄那一拍本来就在休息里，做到铃响以后也算
+  D.canOrder = () => D.pomo?.mode === 'break' || WW.story.current?.node === 'request';
+  let tooEarlyAt = 0;
+  D.tooEarly = () => {
+    if (now() - tooEarlyAt < 5000) return;
+    const who = ['小满', '芝士焗饭', '夜航'].filter((n) => !chat().silent.has(n));
+    if (!who.length) return;
+    tooEarlyAt = now();
+    chat().show(pick(who), '还没到休息呢', { now: true });
+  };
+  function presence(who, state) {
+    ui().viewers.setState(who, state);
+    ui().members.setState(who, { state });
   }
 
   // ---------- 回访：每次只用两三个 ----------

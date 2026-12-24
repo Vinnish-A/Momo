@@ -60,6 +60,7 @@
     sync(current);
     if(current.departures?.length) WW.climax.depart(current.departures).catch(error);
   }
+  const CLOCKED=['archive','negotiate','rest','knock','hiding','gone'];
   let nextCheck;
   function recordActivity(op) {
     if(current?.act!=='IV' || current.away)return;
@@ -78,7 +79,9 @@
   function sync(s) {
     clearTimeout(nextCheck);
     if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
-    if(['archive','negotiate'].includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.ceil(s.remaining*1000)+80);
+    WW.director.setClock(s.pomodoro);
+    // 芝士那边的动静（自己骗自己那两句、隔一会儿一句还在敲）由后端看时间，多问几次
+    if(CLOCKED.includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,Math.ceil(s.remaining*1000)+80));
     for(const item of s.followups||[]){
       const key=JSON.stringify([item.at,item.channel,item.text]);
       if(delivered.has(key)) continue;
@@ -172,7 +175,7 @@
       input.addEventListener('input',e=>{if(!e.isComposing)arm();},{signal});
       cleanup(()=>clearTimeout(timer));
       arm();
-    } else if (seconds != null && !['archive','negotiate',...WW.director.ladder].includes(s.node)) {
+    } else if (seconds != null && ![...CLOCKED,...WW.director.ladder].includes(s.node)) {
       later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), () => canMiss ? choose('miss') : send('/timeout'));
     }
     Promise.resolve().then(async()=>{
@@ -218,13 +221,15 @@
     if(scene.pen==='player')stage.penHolder.setHeroOffscreen(true);
     if(s.act==='V') chat.chatterOn=false;
     for (const [who,status] of Object.entries(scene.residents)) {
-      const gone=status==='dead'||s.exited.includes(who);
-      if(gone || st.s5) {
+      const lit=status==='dead';   // 芝士的号还亮着，只是再也不说话
+      const gone=lit||s.exited.includes(who);
+      if(lit) { chat.silent.add(who); st.said.cheeseTakenAt ||= Date.now(); }
+      else if(gone || st.s5) {
         chat.silent.add(who);
         ui.viewers.setState(who,'grey');
         ui.members.setState(who,{state:'grey'});
       }
-      if(gone || status==='blocked')ui.dm.setStatus(who,gone?'offline':'blocked');
+      if(!lit && (gone || status==='blocked'))ui.dm.setStatus(who,gone?'offline':'blocked');
     }
     ui.vods.setUnlocked(s.unlocked);
     WW.runState.patch({stage:['','I','II','III','IV','V'].indexOf(s.act),
@@ -233,7 +238,7 @@
     if(at && !resumeJump) {
       st.name='青枣';
       ui.chat.setSelf({name:st.name});
-      ui.points.set(s.node==='tapping'?400:scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
+      ui.points.set(scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
       ui.chat.clear();
       chat.recent.length=0;
     }
@@ -243,6 +248,7 @@
       for(const line of scene.dialogue.filter(l=>l.channel==='public').slice(-50)){
         const user=line.actor||st.name;
         const her=user==='寞寞', self=!line.actor;
+        if(self && line.text.startsWith('点播了 ')) { ui.chat.system(user+' '+line.text,{kind:'redeem'}); continue; }
         const id=ui.chat.push({user,text:line.text,self,kind:her?'her':self?'self':'viewer'},{quiet:true,noLog:!at});
         chat.recent.push({id,user,text:line.text,self,her,at:Date.now()});
       }

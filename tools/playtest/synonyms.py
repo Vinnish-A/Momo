@@ -15,11 +15,11 @@ TIMES = ("早", "当拍", "晚")
 QA = {"old_pen", "inside", "alone", "xiaolin", "calendar", "missing"}
 DAYS = {"v868", "v655", "v412"}
 TABLE = {"accept", "refuse", "evade"}
-TAPPING = {"throw_pen", "rescue", "open_door"}
+KNOCK = {"rescue", "open_door"}
 PLEDGE = {"custom", "pact"}
 WINDOWS = {
     "plan": "010",
-    **dict.fromkeys(TABLE | TAPPING, "010"),
+    **dict.fromkeys(TABLE | KNOCK, "010"),
     **dict.fromkeys(PLEDGE, "110"),
     "signal": "110",
     "day0": "011",
@@ -70,7 +70,7 @@ def scene(r, g, t):
 
     if g in ("meme", "offence", "plan"):
         if g == "plan":
-            goto("drink" if not t else "negotiate")
+            goto("round" if not t else "negotiate")
             if t == 2:
                 timeout()
         else:
@@ -118,7 +118,7 @@ def scene(r, g, t):
             unlock()
         return
     if g in QA:
-        goto("drink" if not t else "negotiate")
+        goto("round" if not t else "negotiate")
         if t:
             r.apply(event("dark_done"))
         if t == 2:
@@ -131,8 +131,8 @@ def scene(r, g, t):
             finish()
             r.apply(event("dark_done"))
         return
-    if g in TAPPING:
-        goto(("downstairs", "tapping", "tapping")[t])
+    if g in KNOCK:
+        goto(("downstairs", "knock", "knock")[t])
         if t == 2:
             timeout()
         yield "dm:芝士焗饭" if g == "open_door" else "public"
@@ -177,7 +177,7 @@ def scene(r, g, t):
         "orange_夜航": "ask_412",
     }.get(g)
     if not t:
-        goto("drink")
+        goto("round")
         if unlock_first:
             r.apply(event(unlock_first))
         yield "dm:" + actor
@@ -218,8 +218,6 @@ def counted(r, g):
         return w.node == {"accept": "diary", "refuse": "kick", "evade": "stay2"}[g]
     if g == "rescue":
         return bool(w.values["saved"])
-    if g == "throw_pen":
-        return bool(w.values["throw"])
     if g in DAYS | {"day0", "truth", "saw_shadow"}:
         return bool(w.values[g])
     return bool(w.counts.get(g))
@@ -244,7 +242,7 @@ async def sample(i, g, text, t, allowed):
             sid=r.sid,
             channel=channel,
             text=text,
-            paid=g in ("throw_pen", "rescue"),
+            paid=g == "rescue",
             message_id="sample",
         ),
     )

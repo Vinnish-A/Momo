@@ -12,7 +12,7 @@
     if (!S || !D || document.hidden || S.buffering || D.st.ended) return '';
     if (WW.climax.running) return WW.climax.phase === 'tablemate' ? 'stall' : '';
     if (D.peakOn || D.peakQuiet() || D.gameOn || WW.games.running || D.herStaring || D.herAway || S.herHidden
-      || S.phone?.holding || S.breakoutMode !== 'none' || WW.action.busy() || WW.action.tapping()) return '';
+      || S.phone?.holding || S.breakoutMode !== 'none' || WW.action.busy() || D.calm) return '';
     return D.st.stage >= 2 ? 'scare' : 'stall';
   }
 

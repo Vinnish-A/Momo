@@ -4,15 +4,15 @@
 
 ## 0. 总的思路
 
-让她做动作，只是笔仙这个故事里的一件剧情道具，不是玩法的核心。整局里她**正常照做只有两次**：一次是第一幕芝士起哄的时候，一次是第三幕。其余时候，玩家点的动作要么不归行动层管，要么会被换成扭曲变体。
+让她做动作，只是笔仙这个故事里的一件剧情道具，不是玩法的核心。整局里她本人**忠实照做只有两次**：一次是第一幕芝士起哄的时候，一次是第三幕提前劝住芝士以后的那次休息。其余时候，玩家点的动作要么点不了，要么会被换成扭曲变体，要么椅子上坐的根本不是她。
 
 以前的问题在于，我们把力气花在“玩家说什么她都能做”上，剧情却靠计时器卡着时间点推进。现在反过来：动作只是一个有开始、有结束的执行状态，剧情等它做完再往下走。
 
 ## 1. 规则
 
 1. **每一拍按执行状态结束，不按时间截断。** 一个动作可能要做半分钟，也可能要做一分钟；没做完，这一拍就不算结束，判断依据是 `WW.action.settled()`。计时只用来限制“等玩家开口”的时长，从不用来打断动作。
-2. **动作窗口只认付了积分的点播。** 剧情在芝士起哄和第三幕敲桌时各开一个动作窗口，每个窗口只能用一次。窗口里只有付过积分的请求才算数，一共三种：输入框（Composer）里的点播指令，例如 `/80`、`/200 描述`，由 `world/command.js` 处理；积分菜单里的兑换；剧情自己安排的动作。玩家在公屏上随口说的动作，以及后端规划出来但没有付费的动作，都返回 `mode: 'unpaid'`。`/200 描述` 需要等后端规划，这时 `command.js` 会调用 `WW.action.grant(ms)`，在这段时间里后端给出的动作都算付过费。后端的 `/v6-step` 也带有 `paid` 字段：起哄窗口只接受付过费的规划动作；敲桌窗口里，只有付过费的动作才能救下芝士。积分的具体数值见 `docs/storyline/act-1` 里讲积分的部分。
-3. **不明说。** 谁都不会告诉玩家“让她做个动作就能救人”。第三幕里，玩家只能自己听出来：她左手敲桌的节拍，和门外砸门的节拍是同一个。芝士本人不知道这两件事有关，27 不会提醒，输入框里的灰字也不会替玩家提出让她喝水、伸懒腰。灰字反而会在私聊里引着玩家，劝芝士“开门看一眼”。
+2. **只有番茄钟休息时能点播，而且只认付了积分的。** 钟由后端报（Monet 的 `timing.pomodoro`，页面 `D.setClock` 显示），从这一局发出「在吗」算起，刷新、重连都对得上。专注时点不了、不扣分，在场的常驻说一句 `还没到休息呢`（`D.tooEarly`）。能点的一共三种：公屏指令 `/80`、`/200 描述`（`world/command.js`），积分菜单里的兑换（`perks.js`），剧情自己安排的动作。点播在公屏上显示一行 `{name} 点播了 比心`。玩家在公屏上随口说的动作、后端规划出来但没付费的动作，都不算。第一幕起哄时另开一个动作窗口，只能用一次。积分的具体数值见 `docs/storyline/act-1` 里讲积分的部分。
+3. **不明说。** 谁都不会告诉玩家“点她做个动作就能救人”。芝士想不到可以这样试，27 不会提醒，输入框里的灰字也不给这个建议，反而在私聊里引着玩家劝芝士“开门看一眼”。
 4. **没做出来的动作就是空位。** 执行一个动作时，先找舞台片段；没有片段，但 Motions 的目录里有这个编号（M01–M109 等），就交给 Motions 的执行器真的做出来（`stage.runPlan`）；两边都没有，才算空位。空位照样走完“开始、执行、结束”三步，按计划时长占住执行状态，只是画面上她不做新的动作。我们不再用正则把动作名拼成一段假舞蹈。
 5. **人物模型和场景只认一份。** 地址只从 `site/js/character-model.js` 取，见第 5 节。
 
@@ -22,7 +22,7 @@
 
 | 层 | 文件 | 管什么 | 主要接口 | 事件（`WW.bus`） |
 |---|---|---|---|---|
-| 环境 | `env.js` → `WW.env` | 当前场景、用的是哪个模型，以及灯光、台灯、雨、可可、笔筒和敲门联动。它只汇总，不演出，数据仍然来自各自原来的模块 | `snapshot()`、`scene()`、`model()`、`set(k, v)` | `env:change` |
+| 环境 | `env.js` → `WW.env` | 当前场景、用的是哪个模型，以及灯光、台灯、雨、可可和笔筒。它只汇总，不演出，数据仍然来自各自原来的模块 | `snapshot()`、`scene()`、`model()`、`set(k, v)` | `env:change` |
 | 寞寞 | `momo.js` → `WW.momo` | 她手上在做的事：第 3 套卷子，一共 22 题，卡在第 17 题，写到了第几行。还有她身体的状态：当前片段、最近的片段、笔在哪里、手被什么占着、刚刚被打断的是什么 | `task()`、`setTask()`、`body()`、`frame()`、`doing()`、`bindStage(S)` | `momo:change` |
 | 行动 | `action.js` → `WW.action` | 所有“被要求做的动作”的唯一入口，包括公屏点单、积分兑换、后端规划和剧情安排。负责动作窗口和次数、执行状态、空位和扭曲变体 | `request()`、`perform()`、`fromPlan()`、`settled()`、`open()`、`close()`、`waitStart()`、`setTwisted()`、`current()`、`busy()` | `action:start`、`action:end`、`action:window` |
 
@@ -47,9 +47,10 @@
 |---|---|---|---|
 | 开场到芝士起哄之前 | 没有窗口 | 0 | 不归行动层管。她当作没看见，由聊天去回应。刷梗按梗的规则处理，不触发任何动作 |
 | **第一幕第四拍（Beat 4），芝士起哄** | `normal` | 1 | 照做。做不到或者越界时，后端判为 M65，用奶龙捧腹大笑收场。**全剧只有这里会出现奶龙**，动作表里给它标了 `only_window`。刷梗不算点动作。等玩家开口大约 45 秒，如果玩家还在打字，可以再等两次，每次 15 秒；动作本身不限时 |
-| 第一幕掉笔之后，到第三段 | 没有窗口 | 0 | 不照做。玩家要她“再把笔弄掉”时，换成扭曲变体 `twisted_provoke_pen_refuse`，这个片段已经有了 |
-| **第三幕敲桌救芝士** | `hand` | 1 | 照做。动作一开始，敲桌就停，门外的砸门声也在同一帧停下；但动作没做完，这一拍就不结束。点什么动作都算，不区分占不占手，空位动作也能让敲桌停下 |
-| 第四段起（她撕破脸以后） | `twisted` | 不限 | 不管点什么，都换成扭曲变体，按 `twisted_order` 轮流使用 |
+| 第一幕掉笔之后的休息 | 没有窗口 | 不限 | 平常的动作照做。越界的，例如要她“再把笔弄掉”，换成扭曲变体 `twisted_provoke_pen_refuse` |
+| **第三幕，芝士关了网页那次休息** | 不进行动层 | 不限 | 椅子上是分身（后端的 `stage.absent`）。扣分、公屏那一行、侧屏的像素小人照常，它一动不动，也没有任何提示（`D.orderAbsent`，后端回 `unmoved`） |
+| 第三幕，提前劝住芝士那次休息 | 没有窗口 | 不限 | 她本人在，照做 |
+| 第四段起（她撕破脸以后） | `twisted` | 不限 | 第四幕整段都是专注，点不了。留着的扭曲变体见 E18 |
 | 第五幕 314 | 不经过行动层 | — | 按固定的片单轮播（`SAFE314_DANCE_CAROUSEL`），不理会玩家说了什么。**大动作表就是为这里的彩蛋准备的** |
 
 ## 4. 改过的两拍
@@ -66,19 +67,15 @@
 
 ### 第三幕
 
-第三幕按 `storyline/act-3` 重写过，顺序如下。下面引用的台词是照念的原话，以第三幕文档为准。
+第三幕按 `storyline/act-3` 又重写过一次（2026-12-24），台词以正文为准。节点顺序：
 
-1. 芝士在公屏上说 `太饿了，下去拿个外卖，很快回来`。
-2. 40–60 秒后，他的账号自己发出一条 `拿到了，没事了`。
-3. 他在私聊里依次发来三条：`刚那句不是我发的`、`电梯没信号掉线了一下...我刚重进来了`、`门外有人一直在敲铁门，听着好渗人...我要不要去开门看一眼?`。与此同时，她开始敲桌。
-4. 大约 16 秒后，敲桌加快。整个窗口大约 45 秒。
+1. `downstairs`：芝士说要下楼。玩家在这之前讲明白了他想错的那件事，就走 `lazy → rest`，是一次真的休息。
+2. `early_bell`：芝士的绿点一灭，铃马上响，钟跳到休息 5:00。从这里到铃再响，`stage.absent` 都是真，桌前只剩分身，`D.calm` 压住所有吓人的小动静。积分不到 80 的补到 80。
+3. `borrowed → returned → knock`：假号报平安，芝士连回来求救。敲门声只写在他的字里，页面不出声。
+4. 玩家点了播就进 `woken → hiding`；没人点、劝他开门、叫他关网页就进 `taken → gone`；玩家狠狠犯忌讳、她回来踢人，就进 `recalled → rest`。
+5. 休息满 5 分钟，铃响，进 `round`，接专注力测试。
 
-判定很简单：只要动作开始了，芝士就得救。如果超时，或者玩家在私聊里劝他开门、劝他关掉网页去报警，他就会死。
-
-原来有几句台词把答案说得太明白，已经删掉，不要再加回来：
-
-- 芝士说的 `跟她敲桌子一个节奏` 和 `声音跟直播间里一模一样`；
-- 27 说的 `别回私信，在公屏让她换个动作`。
+时限（没人理他 45 秒、最多拖到休息剩 1 分钟）都在 `Monet/scripts/momo/timing.py`，后端自己看钟往下走，页面隔几秒问一次。
 
 ## 5. 模型和场景对照（不要用混）
 
@@ -111,9 +108,9 @@
 ### 容易用混的地方
 
 - **两份内嵌副本。** `MOMO_WRAITH_BUNDLE` 和用现有 `momo-wraith.vrm` 重新导出的结果逐字节一致，导出命令见本节末尾的代码块。`MOMO_VRM_BUNDLE` 来自现在的精修模型，有纽扣和发卡，但去掉了衣服下面的身体顶点和眼睛高光。**仓库里没有能重新导出它的工具**，所以精修模型一改，它就会落后。
-- **舞台代码只有一份，在 Motions 里。** Momo 的直播舞台直接加载 `Motions/site/stage/{rig,actions,ink}.js`、全部 Motions 动作套件，以及唯一的笔筒 `Motions/site/fixtures/pen-holder-prop.js`（服务器把 `Motions/site` 挂在 `/motions`）。Momo 自己不保留任何动作或道具的副本，`momo-clips.js` 已经删除。35 个剧情片段的目录、别名和 Ib 定格钩子在 `Motions/site/motions/live-room-suite.js`。改动作只改 Motions，Momo 不用跟着改。
+- **舞台代码只有一份，在 Motions 里。** Momo 的直播舞台直接加载 `Motions/site/stage/{rig,actions,ink}.js`、全部 Motions 动作套件，以及唯一的笔筒 `Motions/site/fixtures/pen-holder-prop.js`（服务器把 `Motions/site` 挂在 `/motions`）。Momo 自己不保留任何动作或道具的副本，`momo-clips.js` 已经删除。33 个剧情片段的目录、别名和 Ib 定格钩子在 `Motions/site/motions/live-room-suite.js`。改动作只改 Motions，Momo 不用跟着改。
 - **片段发给页面的事件。** 这些事件由 Motions 的片段发出，Momo 的 `stage.js` 监听。改名时两边要一起改。
-  - 片段事件：`chair`、`cupslide`、`desk_bump_jolt {amp}`、`foley {sfx, opts}`、`tap_knock_hit {tier, count, hz}`、`tap_knock_stop`、`tablemate_forced_send {tier}`、`ib_crawl_mode`、`ib_blackout_state`、`ib_occ_drop {k}`、`ib_frame_overflow {on}`、`ib_glass_press {on}`、`ib_bezel_grip {on, side, anchor}`、`ib_walkout_complete {stayOffscreen}`。
+  - 片段事件：`chair`、`cupslide`、`desk_bump_jolt {amp}`、`foley {sfx, opts}`、`tablemate_forced_send {tier}`、`ib_crawl_mode`、`ib_blackout_state`、`ib_occ_drop {k}`、`ib_frame_overflow {on}`、`ib_glass_press {on}`、`ib_bezel_grip {on, side, anchor}`、`ib_walkout_complete {stayOffscreen}`。
   - `ib_blackout_state` 在每个阶段都发送完整的状态，包括 `phase`、`blackoutFlash`、`dollyK`、`sillReach`、`frameOverflow`、`pageBlackout`、`glassPressed`、`offscreen` 等。
   - 笔筒通过 rig 事件发出 `hero_pen_offscreen {worldX, worldZ}`，每次笔洒落只发一次。
   - Ib 的阶段名：D09 依次是 `blackout_1 → rising_stand_brace → tableau_1_stand_brace → blackout_2 → tableau_2_sill_reach → blackout_3 → crawl_demand`；D10 依次是 `escape_spotted → blackout_cut_a → looking_back_player → walking_out → offscreen_aftermath`。
@@ -138,7 +135,6 @@ python3 Motions/tools/build_momo_wraith.py --export-bundle <out.json> --ref-html
   - 314 的轮播已经实现了 33 个，即 M71–M76 和 M82–M108，见 `tongzilou-314-and-plan-a.js` 里的 `SAFE314_DANCE_CAROUSEL` 和对应的 `case`。
   - 314 还没有的 26 个留给做动作的模型：M01–M20、M77–M81 和 M109。
   - 在直播间里，玩家在那两个窗口点到这些动作时，凡是目录里有编号的，都由 Motions 执行器真的做出来，包括起身、走位、跳和坐回去，跑在 Motions 的自习室场景里；画面怎么呈现，比如镜头和桌面遮挡，还没定。两边都没有的按空位处理，默认 30 秒，可以用 `requested_sec` 单独设置。
-- **第三幕敲桌**用的 `tap_fingers_desk_2tier` 已经有片段了；第一幕碰翻笔筒、递笔、捡笔等剧情片段也都有了。
 
 ## 7. 还没做，以后再讨论
 

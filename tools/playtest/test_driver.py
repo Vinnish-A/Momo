@@ -94,7 +94,7 @@ def test_displays_and_confirm(address):
     assert "输入框正在替你写「别走」" in text
     assert "匿名提问" in text and "等到超时" in text
     assert "明天开始不来了（小声）" in text
-    assert "这页卷子写半天了还没翻页" in text
+    assert "一道B题做这么久" in text
     assert "结局在线列表" in text
 
 

@@ -174,7 +174,6 @@
         cocoa_cold: cocoaCold,
         interrupted_clip: labProp.interrupted_clip || null,
         interrupted_at_u: typeof labProp.interrupted_at_u === 'number' ? labProp.interrupted_at_u : null,
-        tapping_linked_target: labProp.tapping_linked_target || null,
         hand_writing_while_looking: Boolean(labProp.hand_writing_while_looking),
         audio_pen_desync: Boolean(labProp.audio_pen_desync),
         smile_eye_detached: Boolean(labProp.smile_eye_detached),
@@ -578,7 +577,6 @@
     return v6Step({
       channel: 'dm:' + to,
       text,
-      window_tag: WW.director.cheeseRescueWindow?.active ? 'tapping_crisis' : '',
       forwarded_qbox,
       forwarded_post,
     }, opts);

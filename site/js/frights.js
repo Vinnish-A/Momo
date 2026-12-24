@@ -78,7 +78,7 @@
     }));
   }
 
-  let closeAt, visitor, palm;
+  let closeAt, visitor;
   const center = el => {
     const r = el.getBoundingClientRect();
     return { x:r.left + r.width/2, y:r.top + r.height/2 };
@@ -123,7 +123,6 @@
   // 只承接已上屏的剧本原句。坐标每帧重取，公屏滚走以后看最后一个可见位置。
   B.on('chat:arrived', ({id,user,text,self}) => {
     if (!id || self || typeof text !== 'string') return;
-    if (palm && user==='芝士焗饭' && text==='拿到了，没事了') borrowed();
     const phrase = text.replace(/[，,。？?！!\s]/g,'');
     if (D.st.stage === 2 && (!WW.story?.current || WW.story.current.node === 'visitor') && phrase === '真就一直坐着啊脖子不累吗' && !visitor) {
       const row = document.querySelector('#chat .msg[data-id="'+CSS.escape(id)+'"]');
@@ -140,10 +139,6 @@
         onStart: () => { turn.started = performance.now(); }
       });
     }
-    if (D.st.stage === 3 && (!WW.story?.current || WW.story.current.node === 'downstairs') && user === '芝士焗饭' && phrase === '太饿了下去拿个外卖很快回来' && !palm) {
-      const args = { control:{release:false} };
-      palm = { args, result:WW.action.perform({id:'left_palm_wait',args}) };
-    }
   });
   async function release(item) {
     if (!item) return;
@@ -155,12 +150,10 @@
     if (visitor?.started != null) await wait(Math.max(0,9500-(performance.now()-visitor.started)));
   }
   function kicked() { const end=release(visitor); visitor=null; return end; }
-  function borrowed() { const end=release(palm); palm=null; return end; }
   B.on('story:stage', ({stage}) => {
     if (stage !== 4) input().style.translate = '';
     if (stage !== 3 && stage !== 4) normal();
     if (stage !== 2) kicked();
-    if (stage !== 3) borrowed();
   });
-  WW.frights = { tear, chair, back, clickCap, beforeKick, kicked, borrowed };
+  WW.frights = { tear, chair, back, clickCap, beforeKick, kicked };
 })(window);

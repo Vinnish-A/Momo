@@ -280,17 +280,6 @@
     t.lost=[...new Set([...(t.lost||[]),...names])];
     WW.traces.save(t);
   }
-  async function merge(){
-    lost('芝士焗饭');
-    let drip;
-    const stop=()=>{drip?.stop();drip=null;};
-    try{
-      await motion('act3_wet_merge',{
-        drip_start(){drip=A.sfx('drip',{bus:'fx',loop:true,gain:3});},
-        drip_stop:stop
-      });
-    }finally{stop();}
-  }
   async function age(){
     const S=WW.stage;
     S.shot('stream');
@@ -306,6 +295,6 @@
       });
     }finally{dust?.stop();WW.fx.unhush(token);}
   }
-  WW.pressure={bulge,hair,press,paper,empty,rise,age,merge,lost};
+  WW.pressure={bulge,hair,press,paper,empty,rise,age,lost};
 
 })(window);

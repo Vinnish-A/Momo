@@ -6,8 +6,6 @@
     "self_stretch": { "zh": "起身伸懒腰再坐回去", "clip": null, "sec": 8 },
     "act1_hype_fallback": { "zh": "奶龙捧腹大笑", "clip": "nailoong_belly_laugh", "sec": 6, "only_window": "act1_hype" },
     "act1_return_knock": { "zh": "做完动作回座位碰到桌子，笔筒翻倒", "clip": "act1_return_knock_holder_spill", "sec": 8 },
-    "act3_tapping": { "zh": "左手指尖敲桌，两档加速，与门外砸门同拍", "clip": "tap_fingers_desk_2tier", "sec": 45, "hands": true },
-    "act3_double_throw_pen": { "zh": "敲桌的分身停手，捏起旧笔朝镜头扔出来", "clip": null, "sec": 4 },
     "act1_pen_unreturned_reclaim": { "zh": "没还笔：黑幕后笔直接回到她手里，攥着笔一直盯着你", "clip": null, "sec": 8 }
   },
   "twisted": {

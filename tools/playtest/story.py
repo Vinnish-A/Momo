@@ -37,7 +37,7 @@ for number, items in [
     (1, "pardon 小林的账号突然开口了"),
     (
         2,
-        "downstairs 芝士说去拿外卖 borrowed 芝士的号在公屏报了平安 tapping 私聊传来求救，她的左手在敲桌 drink 她端起杯子 interrupt 她抬手做动作 thrown 旧笔落到屏幕底端 window 旧笔就在手边 taken 撞击声过后，门外安静了",
+        "downstairs 芝士说去拿外卖 early_bell 芝士的灯灭了，铃提前响了 borrowed 芝士的号在公屏报了平安 returned 芝士连回来了，私聊传来求救 knock 他家门外一直有人敲门 woken 点了，她没动 hiding 敲门声一直没停 recalled 她被你招了回来 taken 他去开门了 gone 他没有再回话 lazy 她说不想学了 rest 她在休息，可以点播 round 铃响，她拿起笔接着写",
     ),
     (3, "focus 专注力测试开始了"),
     (1, "empty 椅子空了，写字声没停 back 她又坐回来了"),
@@ -59,7 +59,7 @@ for number, items in [
     ),
     (
         4,
-        "shortcut 你从试播画面落进楼里 mislead 楼上的笔尖开始发光 light 你推开门，房间明亮起来",
+        "light 你推开门，房间明亮起来",
     ),
 ]:
     parts = items.split()
@@ -123,7 +123,6 @@ LABELS = {
     "gray": "采纳灰字",
     "comfort": "安慰27",
     "drink": "兑换喝水",
-    "throw_pen": "点播扔笔",
     "paid_action": "付费点播",
     "compare": "核对截图",
     "clarify": "追问画面差异",

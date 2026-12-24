@@ -170,6 +170,7 @@
   function redeem(it, extra) {
     if (points.n < it.cost) return;
     const PK = WW.perks, key = it.key || it.id, name = (it.label || it.name);
+    if (!WW.climax?.running && !WW.director.canOrder()) { closePts(); WW.director.tooEarly(); return; }
     if (PK && PK.canRedeem && !PK.canRedeem()) { closePts(); ui.toast(t('redeemClosed')); return; }
     points.set(points.n - it.cost);
     closePts();
@@ -190,7 +191,7 @@
   };
   function buildPts() {
     ptsMenu.innerHTML = '';
-    const PK = WW.perks, closed = !!(PK && PK.canRedeem && !PK.canRedeem());
+    const PK = WW.perks, closed = !!WW.climax?.running || WW.director.canOrder() && !PK.canRedeem();
     ptsMenu.append(el('h4', { html: `${esc(t('redeemTitle'))}<small>${esc(closed ? t('redeemClosed') : t('redeemHint'))}</small>` }));
     const q = PK && PK.queue ? PK.queue() : [];
     if (q.length) ptsMenu.append(el('div', { class: 'menu-queue', html: icon('clock') + `<span>${esc(t('redeemQueueHead', { n: q.length }))}</span><em>${esc(q.map((x) => x.label).join('、'))}</em>` }));

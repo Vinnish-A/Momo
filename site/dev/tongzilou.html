@@ -5329,7 +5329,7 @@
 
       // 反向感官由 Monet 的捷径分支决定，与输密码的次数和退网人数无关。
       state.reverseSenseActive = state.floor >= 2 &&
-        (runConfig.sid ? view?.reverse_sense === true : previewShortcut);
+        previewShortcut;
 
       // Corridor trap-door psychological interference (`door_pound_muffled`)
       if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor') {

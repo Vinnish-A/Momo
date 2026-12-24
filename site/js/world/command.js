@@ -4,11 +4,10 @@
 //   /200 描述          自定义动作：让她做描述里的动作，价格固定 CUSTOM_COST
 //
 // 规矩（docs/storyline/act-1 积分机制、act-3 Ω 入口、E18）：
-// - 能让她忠实执行动作的时刻全剧只有两个：第一幕芝士起哄、第三幕分身敲桌。剧情在这两处开动作窗口（WW.action）。
-//   窗口里只认付了积分的点播；在公屏随口说「跳个舞」不算。
-// - 第一幕起哄时攒的分正好够一次自定义动作。花掉了，至少要到第四幕才再攒够；第三幕只够兑便宜的固定项救芝士。
-// - 第三幕敲桌时她真身在芝士门外，桌前敲桌的是分身：这时 /200 把笔扔出来，分身照做（Ω 入口）。
-// - 窗口外保留动作语义。落笔后拒绝越界要求，第四幕换成同动作的冷场版（E18）。第一幕起哄之前由芝士接话，不收分。
+// - 只有番茄钟休息时能点。专注时点不了、不扣分，公屏上有人说一句「还没到休息呢」。
+// - 点播显示在公屏上，全屋都看得见。第一幕起哄时开动作窗口（WW.action），只认付了积分的点播；在公屏随口说「跳个舞」不算。
+// - 第三幕她出门那次休息，椅子上是分身：照样扣分、照样显示，它不动（D.orderAbsent）。
+// - 落笔后拒绝越界要求，第四幕起换成同动作的冷场版（E18）。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -38,8 +37,6 @@
     return true;
   }
 
-  // 第三幕敲桌窗口：D.cheeseRescueWindow 开着（她真身在芝士门外，桌前是分身）
-  const tapping = () => { const d = D(); return !!(d && d.cheeseRescueWindow && d.cheeseRescueWindow.active); };
   let ordering = false;
   async function custom(desc) {
     const action = A(), w = action.window(), d = D();
@@ -51,8 +48,8 @@
     if (ordering || w?.ordering || action.busy()) { notice('等她做完这个动作吧'); return { ok: false, why: 'busy' }; }
     if (!charge(CUSTOM_COST)) return short(CUSTOM_COST);
     WW.bus.emit('command:custom', { desc, cost: CUSTOM_COST, window: w?.id });
-    if (!w || tapping()) sys(`${name()} 花${CUSTOM_COST}积分点播：${desc}`);
-    if (tapping()) return d.orderTap('public',desc);
+    sys(`${name()} 点播了 ${desc}`);
+    if (WW.story.current.absent) { d.orderAbsent('public', desc, desc); return { ok: true, mode: 'absent' }; }
     ordering = true;
     if (w) w.ordering = true;
     try {
@@ -107,6 +104,7 @@
   function run(text) {
     const c = parse(text);
     if (!c) return null;
+    if (!WW.climax?.running && !D().canOrder()) { D().tooEarly(); return { ok: false, why: 'focus' }; }
     if (!canSpend()) { notice('直播间暂停兑换'); return { ok: false, why: 'closed' }; }
     if (c.desc) {
       if (c.n !== CUSTOM_COST) { notice(`自定义动作是 /${CUSTOM_COST} 加上动作描述`); return { ok: false, why: 'price' }; }

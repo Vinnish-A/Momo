@@ -121,38 +121,15 @@
     box.setUnread(true);
   }, 500);
 
-  // Motions 的 tap_knock_hit 是实演节拍。救援提前打断时，按同一动作的两档频率补齐尾段。
-  B.on('action:start', action => {
-    if (action.window !== 'act3_tapping') return;
-    WW.audio.wrong('silence', {sec:2});
-  });
-  let lastHit;
-  B.on('story:cheeseHelp', () => {
-    lastHit = null;
-    const t = traces.data();
-    t.hits = [];
-    traces.save(t);
-  });
-  B.on('stage:tap_knock_hit', ({ tier }) => {
-    const t = traces.data(), now = performance.now();
-    if (!t.hits) return;
-    t.hits.push({ tier, gap: lastHit ? now - lastHit : 0 });
-    lastHit = now;
-    traces.save(t);
-  });
   function pound() {
-    const hits = traces.data().hits || [];
     const fast = D.kickN() > 0;
-    let i = fast ? hits.findIndex(h => h.tier === 2) : 0;
     let timer, handle;
     const start = performance.now();
     function beat() {
       const top = fast || performance.now() - start >= 16000;
       // 慢的时候是指节敲铁门，急起来换成砸门
       handle = WW.audio.sfx(top ? 'pound_heavy' : 'corridor_iron_knock', { pos: { x: -0.7, y: 0, z: 1.3 }, gain: top ? -5 : 0 });
-      const next = i < 0 ? null : hits[++i];
-      const gap = next && (!fast || next.tier === 2) ? next.gap : 1000 / (top ? 2.8 : 1.1);
-      timer = setTimeout(beat, Math.max(240, Math.min(1100, gap)));
+      timer = setTimeout(beat, 1000 / (top ? 2.8 : 1.1));
     }
     beat();
     return () => { clearTimeout(timer); handle?.stop(); };
@@ -165,15 +142,8 @@
     nextCap = performance.now() + 40000 + Math.random() * 50000;
     WW.frights.clickCap();
   }
-  function taken() {
-    if (D.st.said.cheeseTakenAt) return;
-    WW.audio.sfx('pound_heavy');
-    ui.dm.taken();
-    const token = WW.fx.hush();
-    return WW.pressure.merge().finally(()=>WW.fx.unhush(token));
-  }
   function pending(node) {
-    return ['pardon', 'desync', 'taken', 'borrowed'].includes(node) && !D.st.said['heard:' + node];
+    return ['pardon', 'desync'].includes(node) && !D.st.said['heard:' + node];
   }
   async function perform({ node, lines = [] }) {
     if (!pending(node)) return;
@@ -192,13 +162,6 @@
         WW.stage.penRest(false);
         WW.fx.unhush(token);
       }
-    } else if (node === 'borrowed') {
-      await WW.frights.borrowed();
-      A.sfx('cap', { gain: -9 });
-      await wait(520);
-    } else {
-      await taken();
-      await wait(2300);
     }
     for (const line of lines) {
       if (node==='pardon' && line.channel==='dm:27') {
@@ -209,15 +172,14 @@
       }
       if (line.channel !== 'public') continue;
       if (node==='pardon' && line.speaker==='27') await wait(4800);
-      const who = line.speaker === '死号借用' ? (node === 'pardon' ? '小林' : '芝士焗饭') : line.speaker;
+      const who = line.speaker === '死号借用' ? '小林' : line.speaker;
       WW.chat.show(who, line.text, { now: true, raw2: true });
-      if (node === 'taken') WW.chat.silent.add(who);
-      await wait(node==='borrowed'?2000:1700);
+      await wait(1700);
     }
     if(node==='pardon') {
       await wait(10000);
       ui.chat.setGhost(null);
     }
   }
-  WW.horror = { darkPage, chair, returned, pound, pen, pending, perform, taken };
+  WW.horror = { darkPage, chair, returned, pound, pen, pending, perform };
 })(window);

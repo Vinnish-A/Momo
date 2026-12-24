@@ -697,7 +697,7 @@
     if (entry.self) {
       entry.read = !!taken(who);
       if (!entry.read && !unheard(th)) setTimeout(() => {
-        if (who === '芝士焗饭' && (taken(who) || WW.director.cheeseRescueWindow?.active)) return;
+        if (who === '芝士焗饭' && taken(who)) return;
         receipt(entry, true);
       }, 1800);
     } else if (entry.kind === 'text') receipt(th.msgs.findLast(m => m.self), true);
@@ -782,11 +782,6 @@
   }
 
   const dmApi = (ui.dm = ui.dm || {});
-  dmApi.knockTarget = () => {
-    if (activeTab === 'dm' && dmState.current === '芝士焗饭') return dmFeed;
-    if (!dmBanner.hidden && dmBanner.textContent.includes('芝士焗饭')) return dmBanner;
-    return dmPanel.parentElement;
-  };
   dmApi.taken = function () {
     const who = '芝士焗饭';
     if (taken(who)) return;

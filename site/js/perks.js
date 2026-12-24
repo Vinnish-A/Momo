@@ -60,12 +60,12 @@
 
   // ---------------------------------------------------------------- 兑换项（名字、价格；点歌要再选一首）
   const ITEMS = [
-    { key: 'sip', label: '让寞寞喝口热可可', cost: 80 },
+    { key: 'sip', label: '喝口热可可', cost: 80 },
     { key: 'song', label: '点一首歌', cost: 120, pick: 'song' },
-    { key: 'stretch', label: '让寞寞伸个懒腰', cost: 150 },
-    { key: 'finger_heart', label: '让寞寞比个心', cost: 200 },
-    { key: 'turn', label: '让寞寞回头看一眼', cost: 250 },
-    { key: 'look', label: '让寞寞看镜头3秒', cost: 300 },
+    { key: 'stretch', label: '伸个懒腰', cost: 150 },
+    { key: 'finger_heart', label: '比心', cost: 200 },
+    { key: 'turn', label: '回头看一眼', cost: 250 },
+    { key: 'look', label: '看镜头3秒', cost: 300 },
   ];
   P.items = () => ITEMS.map((x) => Object.assign({}, x));
   // 点歌：歌单里挑四首（不含正在放的）
@@ -82,20 +82,18 @@
   };
 
   P.canRedeem = () => {
-    const w=WW.action?.window('act1_hype') || WW.action?.window('act3_tapping');
+    const w=WW.action?.window('act1_hype');
     const s=WW.story?.current;
-    return !climax() && !WW.action?.busy() && !w?.ordering && !w?.used && !WW.games?.running &&
-      !(s?.active && !w) && !D()?.herAway;
+    if (climax() || WW.games?.running) return false;
+    if (s?.absent) return true;
+    return !WW.action?.busy() && !w?.ordering && !w?.used &&
+      !(s?.active && !w && !D().breakLeft) && !D()?.herAway;
   };
   P.canGift = () => !climax();
   P.queue = () => st.queue.filter((q) => !q.internal).map((q) => ({ key: q.key, label: q.label }));
-  const inCheeseRescue = () => {
-    const d = D();
-    return Boolean(d && d.cheeseRescueWindow && d.cheeseRescueWindow.active);
-  };
   const busy = () => {
     const d = D();
-    const peakBlocked = !inCheeseRescue() && Boolean(d && d.peakQuiet && d.peakQuiet());
+    const peakBlocked = Boolean(d && d.peakQuiet && d.peakQuiet());
     return !!(climax() || (WW.games && WW.games.running) || peakBlocked || doc.hidden || st.running);
   };
   P.busy = busy;
@@ -103,10 +101,9 @@
   P.redeem = function (key, extra = {}) {
     const it = ITEMS.find((x) => x.key === key);
     if (!it || !P.canRedeem()) return { ok: false };
-    ui().chat.system(`${myName()} 兑换了 ${it.label}`, {kind:'redeem'});
-    if (inCheeseRescue()) {
-      return {ok:true,queued:false,result:D().orderTap('perk',key)};
-    }
+    const what=extra.title || it.label;
+    ui().chat.system(`${myName()} 点播了 ${what}`, {kind:'redeem'});
+    if (WW.story.current.absent) return {ok:true,queued:false,result:D().orderAbsent('perk',key,what)};
     const id={sip:'sip',song:'read_monitor',stretch:'stretch',finger_heart:'finger_heart',
       turn:'perk_turn',look:'perk_look'}[key];
     const order=WW.action.request(id,{source:'perk'});
@@ -157,7 +154,7 @@
     if (ui().live && ui().live.giftBanner) ui().live.giftBanner({ user: name, avatar: (cu && cu.self && cu.self().avatar) || 'default', gift: '热可可', n: 1 });
     if (!st.firstGift) { st.firstGift = true; set('firstGift', true); setTimeout(() => ui().points && ui().points.add(20), 1400); }
     emit('gift:send', { name: '热可可', count: 1, perks: true, cups: st.cups, stage: stageN() });
-    if (D()?.herAway) return true;
+    if (D()?.herAway || WW.story.current?.absent) return true;
     st.queue.push({ key: 'cocoa', label: '热可可', internal: true, extra: { stage: stageN() } });
     if (!o.quietQueue) pump();
     return true;

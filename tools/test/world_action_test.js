@@ -98,19 +98,6 @@ async function main() {
     console.log('  [PASS] phase waits on execution state, not a timer');
   }
 
-  {
-    const { WW } = makeWorld({ clips: { act3_tapping: { ms: 60 }, sip: { ms: 10 } } });
-    await WW.action.ready;
-    const tapping = WW.action.perform({ id: 'act3_tapping' });
-    assert.ok(WW.action.tapping());
-    assert.ok(!WW.action.busy());
-    assert.ok((await WW.action.perform({ id: 'sip' })).done);
-    assert.ok(WW.action.tapping());
-    await tapping;
-    assert.ok(!WW.action.tapping());
-    console.log('  [PASS] tapping state follows the clip independently of paid actions');
-  }
-
   // 3. 窗口额度只有一次；做着的时候再点 = busy；窗口外不归行动层
   {
     const { WW, played } = makeWorld({ clips: { sip: { ms: 120 }, wave_small: { ms: 50 } } });
@@ -208,7 +195,7 @@ async function main() {
     assert.strictEqual(WW.action.window('act1_hype').used,0);
     assert.ok(!played.includes('mogents_choreo'), 'no synthesized choreo');
     WW.action.interrupt(); await WW.action.settled(); WW.action.close('act1_hype');
-    WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
+    WW.action.open('other_window', { allow: 1 });
     WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id:'finger_heart', clip_name:'finger_heart', title:'比心' } } }, '比心', { paid: true });
     await sleep(5);
     assert.deepStrictEqual(played, ['finger_heart']);
@@ -218,16 +205,16 @@ async function main() {
     assert.deepStrictEqual(played, ['finger_heart'], 'outside a window nothing plays');
     console.log('  [PASS] api routes planned actions through the action layer (slot / clip / no window)');
   }
-  // 8. 奶龙大笑只是第一幕起哄的兜底：第三幕窗口、窗口外、撕破脸以后都不演
+  // 8. 奶龙大笑只是第一幕起哄的兜底：别的窗口、窗口外、撕破脸以后都不演
   {
     const { WW, played } = makeWorld({ clips: { nailoong_belly_laugh: { ms: 20 } }, withClient: true });
     await WW.action.ready;
-    WW.action.open('act3_tapping', { allow: 1, mode: 'hand' });
-    assert.strictEqual(WW.action.request({ id: 'act1_hype_fallback' }).handled, false, 'not in act 3');
+    WW.action.open('other_window', { allow: 1 });
+    assert.strictEqual(WW.action.request({ id: 'act1_hype_fallback' }).handled, false, 'not in another window');
     WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id:'nailoong_belly_laugh', code:'M65' } } }, '翻个跟头');
     await sleep(5);
-    assert.strictEqual(WW.action.window('act3_tapping').used, 0, 'act-3 allowance untouched');
-    WW.action.close('act3_tapping');
+    assert.strictEqual(WW.action.window('other_window').used, 0, 'the other window keeps its allowance');
+    WW.action.close('other_window');
     WW.action.setTwisted(true);
     assert.strictEqual(WW.action.request({ id: 'nailoong_belly_laugh' }).handled, false, 'not when twisted');
     WW.action.setTwisted(false);
@@ -245,16 +232,24 @@ async function main() {
     const notes = [], viewers = [];
     WW.chat = { show: (who,text) => viewers.push([who,text]) };
     WW.api = { v6Step: async () => ({ok:true,motions_v2_plan:{requested_action:{id:'wave_small'}}}), applyOutcome() {} };
-    let pts = 250;
+    let pts = 250, focus = true, early = 0;
+    const absent = [];
+    WW.story = { current: {}, update() {} };
+    Object.assign(WW.director, { canOrder: () => !focus, tooEarly: () => { early++; }, orderAbsent: (...a) => absent.push(a) });
     const redeemed = [];
     WW.ui = {
       chat: { notice: (t) => notes.push(t), system: (t) => notes.push(t) },
       points: { get: () => pts, set: (n) => { pts = n; }, redeemKey: (k) => { redeemed.push(k); pts -= 80; return { ok: true }; } },
     };
-    WW.perks = { canRedeem: () => true, items: () => [{ key: 'sip', label: '让寞寞喝口热可可', cost: 80 }, { key: 'song', label: '点一首歌', cost: 120, pick: 'song' }] };
+    WW.perks = { canRedeem: () => true, items: () => [{ key: 'sip', label: '喝口热可可', cost: 80 }, { key: 'song', label: '点一首歌', cost: 120, pick: 'song' }] };
     assert.strictEqual(WW.command.run('你好'), null, 'plain chat is not a command');
     assert.strictEqual(JSON.stringify(WW.command.parse('/200 挥挥手')), JSON.stringify({ n: 200, desc: '挥挥手' }));
     assert.strictEqual(JSON.stringify(WW.command.parse('／80')), JSON.stringify({ n: 80, desc: '' }));
+    // 专注时点不了，也不扣分
+    assert.strictEqual(WW.command.run('/200 挥挥手').why, 'focus');
+    assert.strictEqual(WW.command.run('/80').why, 'focus');
+    assert.strictEqual(early, 2); assert.strictEqual(pts, 250); assert.deepStrictEqual(redeemed, []);
+    focus = false;
     // 起哄之前：不收分
     let r = await WW.command.run('/200 挥挥手');
     assert.strictEqual(r.why, 'not_yet'); assert.strictEqual(pts, 250);
@@ -266,7 +261,15 @@ async function main() {
     assert.strictEqual(r.ok, true); assert.strictEqual(pts, 50);
     await WW.action.settled();
     assert.deepStrictEqual(played, ['wave_small']);
+    assert.ok(notes.some((t) => t.endsWith(' 点播了 挥挥手')));
     WW.action.close('act1_hype');
+    // 椅子上是分身：公屏照样显示、照样扣分，她不动，也没有提示
+    pts = 250; notes.length = 0; WW.story.current.absent = true; WW.director.st.beat5_completed = true;
+    r = await WW.command.run('/200 比个心');
+    assert.strictEqual(r.ok, true); assert.strictEqual(pts, 50);
+    assert.strictEqual(notes.length, 1); assert.ok(notes[0].endsWith(' 点播了 比个心'));
+    assert.strictEqual(absent.length, 1); assert.deepStrictEqual(played, ['wave_small']);
+    WW.story.current.absent = false; WW.director.st.beat5_completed = false;
     // 积分不够：不扣
     r = await WW.command.run('/200 挥挥手');
     assert.strictEqual(r.why === 'short' || r.why === 'not_yet', true); assert.strictEqual(pts, 50);
@@ -297,13 +300,14 @@ async function main() {
         return {ok:true,decision:'laugh',
           extra_lines:[{channel:'public',speaker:'芝士焗饭',text:'桌子太小啦'}]};
       };
-      WW.story={update(){assert.strictEqual(w.used,1); WW.action.close(id);}};
+      Object.assign(WW.director, { canOrder: () => true });
+      WW.story={current:{},update(){assert.strictEqual(w.used,1); WW.action.close(id);}};
       const response=await WW.command.run('/200 '+desc);
       assert.ok(response.ok);
       assert.strictEqual(calls.length,1);
       assert.strictEqual(calls[0].paid,true);
       assert.strictEqual(balance,40);
-      assert.deepStrictEqual(notices,[]);
+      assert.deepStrictEqual(notices.length,1); assert.ok(notices[0].endsWith(' 点播了 '+desc));
       assert.deepStrictEqual(messages,[['芝士焗饭','桌子太小啦']]);
       assert.deepStrictEqual(played,['nailoong_belly_laugh']);
       assert.ok((await WW.action.settled()).done);

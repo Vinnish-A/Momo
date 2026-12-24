@@ -187,8 +187,8 @@
     const len = [...text].length;
     const ms = opts.typingMs || Math.max(900, (len / rand(4, 6)) * 1000 + rand(300, 900));
     const stage = WW.stage;
-    // noBody：字自己出来，她的手不在键盘上（异样用）。第三幕敲桌时手还在敲，打字不把它叫停
-    const body = !opts.noBody && !WW.action?.tapping?.();
+    // noBody：字自己出来，她的手不在键盘上（异样用）
+    const body = !opts.noBody;
     if (opts.glance !== false && !gazeHeld()) stage?.gaze?.('monitor');
     await sleep(rand(250, 600));
     if (body) { stage?.typing?.(true); if (!stage) WW.audio?.typing?.(true); }
@@ -354,7 +354,6 @@
     const add = (k) => { if (!k) return; SCN.ev = SCN.ev.filter((x) => x.k !== k); SCN.ev.push({ k, at: now() }); if (SCN.ev.length > 10) SCN.ev.shift(); };
     const act = (k, n) => { const a = SCN.acts.get(k) || { n: 0, at: 0 }; a.n = n || a.n + 1; a.at = now(); SCN.acts.set(k, a); };
     b.on('story:beat', (p) => { if (p?.on && p.key) add(p.key === '芝士焗饭:last' ? '芝士焗饭:leave' : p.key); if (p?.key && p.key in SCRIPT_TAIL) SCR.set(p.key, p.on ? Infinity : now() + SCRIPT_TAIL[p.key]); });
-    b.on('story:cheeseHelp', () => add('芝士焗饭:last'));
     b.on('story:scripted', (p) => { if (p?.key) SCR.set(p.key, p.on ? Infinity : now() + 1500); });
     b.on('story:peak', (p) => { if (p?.on) { SCN.peakAt = now(); if (p.key) add(p.key); } SCR.set('peak:' + (p?.key || ''), p?.on ? Infinity : now() + 6000); });
     b.on('story:stare', () => add('stare'));
@@ -506,8 +505,6 @@
     const body = mk();
     const activeWinTag = d?.eggWindow?.active
       ? 'egg_window'
-      : d?.cheeseRescueWindow?.active
-      ? 'tapping_crisis'
       : (WW.climax?.running && WW.climax?.phase === 'tablemate')
       ? 'tablemate_climax'
       : (WW.climax?.running && WW.climax?.phase === 'reconnect')
@@ -554,7 +551,7 @@
         d.st.said['27:muted'] = true;
         ui().dm.setStatus('27', 'blocked');
       }
-      if (['silent_stare', 'tapping_uninterrupted_by_free_chat', 'betrayal_27_muted'].includes(decision)) {
+      if (['silent_stare', 'betrayal_27_muted'].includes(decision)) {
         j.beat.react = 'none';
         j.beat.viewers = [];
         if (decision === 'silent_stare') j.beat.uncanny = 'stare';
@@ -727,7 +724,6 @@
   function bodyFree() {
     const S = WW.stage, d = WW.director;
     if (!S || C.muted || WW.climax?.running || d?.herStaring || d?.peakOn || d?.gameOn || WW.games?.running || gazeHeld()) return false;
-    if (WW.action?.tapping?.()) return false;   // 敲桌是剧情动作，聊天里的小反应不打断它
     if ((S.breakoutMode && S.breakoutMode !== 'none') || S.herHidden || S.phone?.holding) return false;
     return true;
   }
@@ -773,7 +769,7 @@
     if (!S || !d || stg < 3 || stg >= 5 || C.muted) return false;
     if (now() - C.uncannyAt < UNC_GAP) return false;
     if (d.rungOn?.() || d.calm || d.hold || d.gameOn || d.peakOn || WW.games?.running || WW.climax?.running || d.herStaring || d.modalOpen || d.mini || document.hidden) return false;
-    if ((S.breakoutMode && S.breakoutMode !== 'none') || S.herHidden || S.phone?.holding || WW.action?.tapping?.()) return false;
+    if ((S.breakoutMode && S.breakoutMode !== 'none') || S.herHidden || S.phone?.holding) return false;
     return true;
   }
   function uncannyKind(b) {
@@ -1035,7 +1031,7 @@
 
   // 闲聊：每 18–30 秒一批，先问模型，失败就从池子里拿
   let chatterTimer = null;
-  const quietNodes=new Set(['pardon','downstairs','borrowed','tapping','drink','interrupt','thrown','window','taken','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
+  const quietNodes=new Set(['pardon','downstairs','borrowed','returned','knock','woken','hiding','recalled','taken','gone','round','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
   const quietRoom=()=>quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
   const lateLines=[
     [['小满','眼睛好酸'],['芝士焗饭','手机快没电了']],

@@ -539,12 +539,12 @@
     }
     if (step === 8) { M.shotBusyUntil = 0; return rage(); }
   }
-  // 第一级的手势：连放笔约 4.5 秒。她正打着字就等她打完；开始的那一刻你得在看着。她手上有别的事（玩手机、敲桌、别的动作）就不比，直接打字
+  // 第一级的手势：连放笔约 4.5 秒。她正打着字就等她打完；开始的那一刻你得在看着。她手上有别的事（玩手机、别的动作）就不比，直接打字
   async function fingerCamera() {
     for (let i = 0; i < 14 && WW.chat && WW.chat.busy; i++) await sleep(700);
     if (away()) await backFor(400);
     const S = WW.stage, A = WW.action;
-    if (offAir() || climax() || !S || S.herHidden || S.phone?.holding || M.D.herStaring || A.tapping() || A.busy()) return;
+    if (offAir() || climax() || !S || S.herHidden || S.phone?.holding || M.D.herStaring || A.busy()) return;
     lockStare(4700);                                // 这期间别的拍子先等等
     if ((await A.perform('finger_camera')).done) S.typing(true);   // 放下手直接落到键盘上，中间不插别的小动作
   }

@@ -240,7 +240,8 @@ class Game:
         self.clips = clips
         if s.get("interruption") and self.last_insert != s["ticket"]:
             item=s["interruption"]
-            self.message(item["channel"],item["speaker"],item["text"])
+            for text in item.get("lines") or [item["text"]]:
+                self.message(item["channel"],item["speaker"],text)
             self.last_insert=s["ticket"]
         for item in s.get("followups", []):
             marker = (item["at"],item["channel"],item["text"])
@@ -322,8 +323,6 @@ class Game:
         decision = out.get("decision", "未返回")
         self.intents[decision] += 1
         self.notes.append(f"识别结果　{describe(decision)}")
-        if out.get("tap_kind"):
-            self.notes.append(f"敲桌点播　{out['tap_kind']} {out.get('tap_target', '')}　演出={out['stage']['node']}")
         if out.get("fallback"):
             self.fallbacks += 1
             reason = out.get("fallback_reason")
@@ -399,13 +398,8 @@ class Game:
             if not self.s["active"]:
                 raise ValueError("现在没有演出要完成")
             name = self.s["active"][1]
-            if name == "rooster":
-                remaining = (
-                    self.api.get(self.control).raise_for_status().json()["rooster_wait"]
-                    if self.local
-                    else self.s["not_before"]
-                )
-                self.wait(math.ceil(remaining))
+            if self.s.get("not_before"):
+                self.wait(math.ceil(self.s["not_before"]))
             self.post(self.path + "/settle", ticket=self.s["ticket"], name=name)
             self.notes.append(
                 f"模拟演出完成　{BEATS.get(node, describe(name)) if self.s['active'][0] == 'action' else describe(name)}"
@@ -442,7 +436,9 @@ class Game:
                     math.ceil(self.s["timeout"] if self.s["remaining"] is None else self.s["remaining"]),
                 )
             )
-            self.post(self.path + "/timeout")
+            # 有些时限后端自己看着钟，到点已经往下走了
+            if self.api.get(self.path).raise_for_status().json()["node"] == node:
+                self.post(self.path + "/timeout")
         elif cmd == "断线":
             self.post(self.path + "/leave")
         elif cmd == "回来":

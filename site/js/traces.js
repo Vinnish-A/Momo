@@ -119,7 +119,7 @@
     const phrases = spec.phrases.map(s => {
       if (round === 1 && hello) return hello;
       if (round === 1) s = '新来的？一起写题吧';
-      if (round === 2) s = '她在写第17题，别关页面就行';
+      if (round === 2) s = '她在写题，别关页面就行';
       if (round === 3 && laugh) s = '哈哈，' + s;
       return s + suffix;
     });

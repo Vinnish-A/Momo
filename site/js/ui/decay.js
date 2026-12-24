@@ -263,8 +263,6 @@
     clearTimeout(S.timer);
     if (S.lurking) poke();
   });
-  // 第三幕敲桌也一定要看得见：玩家刚往下翻过回放列表，敲桌开始时把播放器滚回来
-  _.on('action:start', (a) => { if (a && a.id === 'act3_tapping') showPlayer(); });
   // 播放器不在屏幕上就滚回去（手机上播放器本来就吸在顶上）
   function showPlayer() {
     const slot = doc.getElementById('player-slot');

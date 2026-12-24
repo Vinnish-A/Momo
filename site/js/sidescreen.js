@@ -249,6 +249,7 @@
   // 点播的动作：做之前和做的时候，侧屏放这支动作的像素示范
   let dance = null;
   bus.on('action:start', (a) => { if (a.window || ['perk', 'command', 'mogents'].includes(a.source)) dance = show('dance', { title: a.zh }); });
+  bus.on('order:absent', ({ title }) => { dance = show('dance', { title, ms: 9000 }); });
   bus.on('action:end', () => { if (dance) { clear(dance); dance = null; } });
   // 提问箱：她回答时，侧屏上是提问箱，正在回答的那一条高亮
   let box = null;

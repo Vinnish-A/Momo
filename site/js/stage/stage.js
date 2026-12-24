@@ -238,42 +238,12 @@ export async function createStage(host, opts = {}) {
   });
   perf.on('cough', (p) => emit('cough', p));
   let penRoll;
-  const activeKnockHandles = new Set();
-  function stopKnockAudioNow() {
-    for (const h of activeKnockHandles) { try { h?.stop?.(15); } catch (e) { /* ignore */ } }
-    activeKnockHandles.clear();
-  }
   perf.on('foley', ({ sfx, opts }) => {
     emit('foley', { sfx, opts });
     if (o.mode === 'vod') return;
     if (sfx === 'pen_roll_desk' && window.WW?.director?.st.stage === 1) {
       penRoll = window.WW.audio.sfx(sfx, { ...opts, room: true });
     } else window.WW?.audio?.sfx?.(sfx, opts || {});
-  });
-  perf.on('tap_knock_hit', (p) => {
-    emit('tap_knock_hit', p);
-    if (o.mode === 'vod') return;
-    try {
-      const A = window.WW?.audio;
-      if (A?.sfx) {
-        const target = window.WW.ui.dm.knockTarget();
-        const when = A.ctx ? A.ctx.currentTime + 0.008 : undefined;
-        const h1 = A.sfx('finger_desk_tap', { when, bus:'actions', room: true, gain: p.tier === 2 ? 1 : 0 });
-        // 刚开始是指节敲铁门，越敲越急以后换成砸门
-        const h2 = A.sfx(p.tier === 2 ? 'pound_heavy' : 'corridor_iron_knock', { when, bus:'actions', room:true, corridor: true, gain: p.tier === 2 ? -5 : -0.5 });
-        if (target.matches('.dm-feed,.dm-mini-banner')) {
-          target.animate([{ translate: '0px' }, { translate: '1.5px -1px' }, { translate: '-1px' }, { translate: '0px' }], 135);
-        }
-        if (h1) { activeKnockHandles.add(h1); h1.ended?.then?.(() => activeKnockHandles.delete(h1)); }
-        if (h2) { activeKnockHandles.add(h2); h2.ended?.then?.(() => activeKnockHandles.delete(h2)); }
-      }
-      window.WW?.bus?.emit?.('stage:tap_knock_hit', p);
-    } catch (e) { /* ignore */ }
-  });
-  perf.on('tap_knock_stop', () => {
-    stopKnockAudioNow();
-    emit('tap_knock_stop', {});
-    if (o.mode !== 'vod') try { window.WW?.bus?.emit?.('stage:tap_knock_stop', {}); } catch (e) { /* ignore */ }
   });
   rig.on('hero_pen_offscreen', (p) => {
     emit('hero_pen_offscreen', p);
@@ -5918,7 +5888,6 @@ vec3 wwBangs(vec3 p) {
       const w = Math.max(180, hr.width * 0.36), h = Math.max(130, hr.height * 0.34);
       return { left: cx - w / 2, right: cx + w / 2, top: cy - h * 0.55, bottom: Math.max(hr.bottom + 24, cy + h * 0.45), cx, cy };
     },
-    setTapTier(tier = 1) { perf.tapTier = tier === 2 ? 2 : 1; return perf.tapTier; },
     desyncSnapshot(sopt = {}) {
       step(0);
       const W = sopt.width || 480, Hh = sopt.height || 270;
