@@ -141,7 +141,7 @@ def build(model):
                 quota=s.state.values["quota"],
                 box=s.state.values["box"],
                 clock=int(Clock.monotonic() - room.since),
-                counts=counters[sid],
+                counts=counters.get(sid, {}),
                 matches=[
                     name
                     for name, proof in s.script.summaries["IV"].proofs.items()

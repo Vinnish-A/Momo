@@ -18,7 +18,7 @@ def main():
         import app
         from unittest.mock import patch
         from mogents import dialogue
-        from mogents import critical
+        from mogents import critical, jest
         from experiments.recog3 import offline
         critical.classify = offline.classify
         from mogents.monet_contract import context, room
@@ -103,7 +103,8 @@ def main():
                     assert answer["reply"] and not re.search(
                         r"\d", "".join(answer["reply"])
                     ), answer
-            assert len(model.calls) == before + 8
+            # 公屏的话还会同时认一次是不是在玩梗，不算她说话
+            assert sum(jest.READ not in x["system_prompt"] for x in model.calls[before:]) == 8
             before = len(model.calls)
             model.answer = "密码是7391"
             result = submit("story-test-leak", "今天学得怎么样呀")
