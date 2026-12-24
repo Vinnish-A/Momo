@@ -405,6 +405,7 @@
   <script src="../js/core/bus.js"></script>
   <script src="../js/world/action.js"></script>
   <script src="../js/core/store.js"></script>
+  <script src="../js/dex.js" data-passive></script>
   <script type="module">
     import * as corridorMotions from '/motions/motions/corridor.js';
     import { ceremonySound, danceReprise } from '../js/room-reprises.js';
@@ -430,7 +431,7 @@
       createLivestreamBackstageSystem
     } from '../js/games/vr/tongzilou-porch-and-ending.js';
     import {
-      SAFE314_DANCE_CAROUSEL,
+      SAFE314_DANCE_CAROUSEL, SAFE314_DOOR,
       createLuxurySafeRoom314System
     } from '../js/games/vr/tongzilou-314-and-plan-a.js';
     import { utilityBill, disinfectNotice } from '../js/games/vr/tongzilou-papers.js';
@@ -1622,91 +1623,95 @@
       return mesh;
     }
 
+    const SAFE314_DEPTH = 4.6;
     function buildReserved0314Interior(roomRec) {
       // 0314 Safe Room ('314 安全屋'): Warm sheltered study haven where the Female Ghost cannot enter & vanishes outside!
       const fy = (roomRec.floor - 1) * BUILDING.floorHeight;
       const H = BUILDING.ceilingHeight;
+      // 屋里从门口到后墙多深；书桌、床、窗都贴着后墙摆，跟着 back 往里挪
+      const D = SAFE314_DEPTH, back = D - 3.5, midZ = 0.05 + D / 2;
+      const wallGeo = (w, h) => { const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * D / 3.5); return geo; };
       const eg = new THREE.Group();
       eg.position.set(roomRec.x, fy, roomRec.z);
       worldGroup.add(eg);
 
-      const cl0 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.5), MATS.stairConcrete);
-      cl0.rotation.x = Math.PI / 2; cl0.position.set(0, H, 1.80);
+      const cl0 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, D), MATS.stairConcrete);
+      cl0.rotation.x = Math.PI / 2; cl0.position.set(0, H, midZ);
       // Back wall with real transparent-feeling rainy night window opening
       const bkL = new THREE.Mesh(new THREE.PlaneGeometry(1.05, H), MATS.stairDadoWall);
-      bkL.rotation.y = Math.PI; bkL.position.set(-1.175, H / 2, 3.55);
+      bkL.rotation.y = Math.PI; bkL.position.set(-1.175, H / 2, 3.55 + back);
       const bkR = new THREE.Mesh(new THREE.PlaneGeometry(1.05, H), MATS.stairDadoWall);
-      bkR.rotation.y = Math.PI; bkR.position.set(1.175, H / 2, 3.55);
+      bkR.rotation.y = Math.PI; bkR.position.set(1.175, H / 2, 3.55 + back);
       const bkBot = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 0.92), MATS.stairDadoWall);
-      bkBot.rotation.y = Math.PI; bkBot.position.set(0, 0.46, 3.55);
+      bkBot.rotation.y = Math.PI; bkBot.position.set(0, 0.46, 3.55 + back);
       const bkTop = new THREE.Mesh(new THREE.PlaneGeometry(1.30, H - 2.12), MATS.stairDadoWall);
-      bkTop.rotation.y = Math.PI; bkTop.position.set(0, 2.12 + (H - 2.12) / 2, 3.55);
+      bkTop.rotation.y = Math.PI; bkTop.position.set(0, 2.12 + (H - 2.12) / 2, 3.55 + back);
       const winGlass = new THREE.Mesh(
         new THREE.PlaneGeometry(1.28, 1.20),
         new THREE.MeshStandardMaterial({
           map: textures.stairWindow, color: 0x5c7890, transparent: true, opacity: 0.46, roughness: 0.22, metalness: 0.15
         })
       );
-      winGlass.rotation.y = Math.PI; winGlass.position.set(0, 1.52, 3.54);
+      winGlass.rotation.y = Math.PI; winGlass.position.set(0, 1.52, 3.54 + back);
       const winSill = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.06, 0.18), MATS.stairConcrete);
-      winSill.position.set(0, 0.91, 3.48);
+      winSill.position.set(0, 0.91, 3.48 + back);
 
-      const lw0 = new THREE.Mesh(new THREE.PlaneGeometry(3.5, H), MATS.stairDadoWall);
-      lw0.rotation.y = Math.PI / 2; lw0.position.set(-1.7, H / 2, 1.80);
-      const rw0 = new THREE.Mesh(new THREE.PlaneGeometry(3.5, H), MATS.stairDadoWall);
-      rw0.rotation.y = -Math.PI / 2; rw0.position.set(1.7, H / 2, 1.80);
+      const lw0 = new THREE.Mesh(wallGeo(D, H), MATS.stairDadoWall);
+      lw0.rotation.y = Math.PI / 2; lw0.position.set(-1.7, H / 2, midZ);
+      const rw0 = new THREE.Mesh(wallGeo(D, H), MATS.stairDadoWall);
+      rw0.rotation.y = -Math.PI / 2; rw0.position.set(1.7, H / 2, midZ);
       eg.add(cl0, bkL, bkR, bkBot, bkTop, winGlass, winSill, lw0, rw0, innerFrontWall(3.4, H, 1, MATS.stairDadoWall));
 
       // Softly breathing shortened cloth curtain beside 314 safe-room window
       if (!window._curtainMatSafe) {
         window._curtainMatSafe = makeWovenClothMaterialPair({ baseColor: '#4e5854', grimeAlpha: 0.22, roughness: 0.90 });
       }
-      const safeCurtain = createDeformableWindowCurtain(0.66, 1.24, window._curtainMatSafe, 'gentle', 3, roomRec.x, roomRec.z + 3.4);
+      const safeCurtain = createDeformableWindowCurtain(0.66, 1.24, window._curtainMatSafe, 'gentle', 3, roomRec.x, roomRec.z + 3.4 + back);
       safeCurtain.rotation.y = Math.PI;
-      safeCurtain.position.set(-0.38, 1.50, 3.42);
+      safeCurtain.position.set(-0.38, 1.50, 3.42 + back);
       eg.add(safeCurtain);
 
       const deskMat314 = MATS.studyDeskWood || MATS.woodHandrail;
       const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.048, 0.62), deskMat314);
-      deskTop.position.set(0.32, 0.74, 2.86);
+      deskTop.position.set(0.32, 0.74, 2.86 + back);
       const deskDrawer = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.56), deskMat314);
-      deskDrawer.position.set(0.66, 0.44, 2.86);
+      deskDrawer.position.set(0.66, 0.44, 2.86 + back);
       const deskLegL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.56), MATS.rustedIron);
-      deskLegL.position.set(-0.22, 0.36, 2.86);
+      deskLegL.position.set(-0.22, 0.36, 2.86 + back);
       // Old red metal thermos flask & stacked notebooks on safe-room desk
       const thermos = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.32, 14), MATS.redPlastic);
-      thermos.position.set(-0.08, 0.92, 2.98);
+      thermos.position.set(-0.08, 0.92, 2.98 + back);
       const thermosCap = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.06, 12), MATS.pipeMetal);
-      thermosCap.position.set(-0.08, 1.10, 2.98);
+      thermosCap.position.set(-0.08, 1.10, 2.98 + back);
       const notebook = new THREE.Mesh(
         new THREE.BoxGeometry(0.28, 0.025, 0.21),
         new THREE.MeshStandardMaterial({ color: 0xd4ccb8, roughness: 0.90 })
       );
-      notebook.position.set(0.35, 0.775, 2.82);
+      notebook.position.set(0.35, 0.775, 2.82 + back);
       // Iron single bed frame & folded blanket along west wall
       const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.36, 1.88), MATS.rustedIron);
-      bedFrame.position.set(-1.14, 0.20, 2.28);
+      bedFrame.position.set(-1.14, 0.20, 2.28 + back);
       const mattress = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.11, 1.82), window._curtainMatSafe);
-      mattress.position.set(-1.14, 0.42, 2.28);
+      mattress.position.set(-1.14, 0.42, 2.28 + back);
       eg.add(deskTop, deskDrawer, deskLegL, thermos, thermosCap, notebook, bedFrame, mattress);
 
       // Warm comforting tungsten desk lamp shade & calming amber safe-room pool
       const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.025, 12), MATS.rustedIron);
-      lampBase.position.set(0.72, 0.775, 2.94);
+      lampBase.position.set(0.72, 0.775, 2.94 + back);
       const lampNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 8), MATS.pipeMetal);
-      lampNeck.position.set(0.72, 0.91, 2.94);
+      lampNeck.position.set(0.72, 0.91, 2.94 + back);
       const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.12, 14, 1, true), MATS.rustedIron);
-      lampShade.position.set(0.68, 1.04, 2.90);
+      lampShade.position.set(0.68, 1.04, 2.90 + back);
       lampShade.rotation.z = 0.28;
       eg.add(lampBase, lampNeck, lampShade);
 
       const safeWarmLight = new THREE.PointLight(0xffb974, 4.2, 5.2, 1.55);
-      safeWarmLight.position.set(0.64, 1.02, 2.84);
+      safeWarmLight.position.set(0.64, 1.02, 2.84 + back);
       eg.add(safeWarmLight);
 
-      roomRec.doorAngle = 1.28;
-      roomRec.targetDoorAngle = 1.28;
-      roomRec.doorPivot.rotation.y = 1.28;
+      roomRec.doorAngle = SAFE314_DOOR;
+      roomRec.targetDoorAngle = SAFE314_DOOR;
+      roomRec.doorPivot.rotation.y = SAFE314_DOOR;
       roomRec.isUnclosedEasterRoom = true;
       roomRec.isPermanentlyOpenSafe314 = true;
 
@@ -3271,11 +3276,18 @@
           roomRec: egg314.room,
           safeRoomGroup: egg314.group,
           safeWarmLight: egg314.safeWarmLight,
+          roomDepth: SAFE314_DEPTH,
           corridorGroup3F: floorGroups[3],
           instantiateBuiltInMomo: () => MOMO_VRM_RUNTIME.instantiateCharacter('dancer_314'),
           audio, camera,
           floorMat: MATS.floorSquareTerrazzo, slabMat: MATS.stairConcrete,
           entries: runConfig.sid && show314.sid === runConfig.sid ? show314.entries : 0,
+          // 看过的舞跨局记着，一支不落就给「赤石英雄」
+          onWatched: (code) => {
+            const seen = WW.store.get('314-seen', []);
+            if (!seen.includes(code)) WW.store.set('314-seen', [...seen, code]);
+            if (SAFE314_DANCE_CAROUSEL.every((d) => d.code === code || seen.includes(d.code))) WW.dex.award();
+          },
           saveEntries: (entries) => { if (runConfig.sid) WW.store.set('314', { sid: runConfig.sid, entries }); },
           onEnterThreshold: (empty) => {
             // Entering 0314 increments `non_true_rooms_entered += 1` (forfeiting Plan A pure qualification)
@@ -3496,9 +3508,9 @@
         r0314.isUnclosedEasterRoom = true;
         r0314.isPermanentlyOpenSafe314 = true;
         r0314.voidPlane.visible = false;
-        r0314.doorAngle = 1.28;
-        r0314.targetDoorAngle = 1.28;
-        r0314.doorPivot.rotation.y = 1.28;
+        r0314.doorAngle = SAFE314_DOOR;
+        r0314.targetDoorAngle = SAFE314_DOOR;
+        r0314.doorPivot.rotation.y = SAFE314_DOOR;
         egg0314.isOpen = true;
       }
 
@@ -3649,8 +3661,9 @@
       let lx = wx - rm.x;
       let lsz = sz - 1.55;
       if (rm.isEasterEggReserved) {
-        let r1 = slideOutRoomBox(lx, lsz, -0.34, 0.98, 2.44, 3.25);
-        r1 = slideOutRoomBox(r1.x, r1.sz, -1.65, -0.58, 1.24, 3.25);
+        const back = SAFE314_DEPTH - 3.5;
+        let r1 = slideOutRoomBox(lx, lsz, -0.34, 0.98, 2.44 + back, 3.25 + back);
+        r1 = slideOutRoomBox(r1.x, r1.sz, -1.65, -0.58, 1.24 + back, 3.25 + back);
         lx = r1.x; lsz = r1.sz;
       } else if (rm.isTrueTarget) {
         const r1 = slideOutRoomBox(lx, lsz, -0.62, 0.78, 2.25, 3.20);
@@ -3805,7 +3818,7 @@
 
           if (wasInside) {
             x = Math.max(rm.x - 1.38, Math.min(rm.x + 1.38, x));
-            sz = Math.min(4.75, sz);
+            sz = Math.min(rm.isEasterEggReserved ? 1.25 + SAFE314_DEPTH : 4.75, sz);
             if (!isDoorOpen || !inDoorAperture) {
               // 往外冲时肩膀蹭上门框：顺着滑进门洞，不会死死卡住
               const off = x - rm.x;
@@ -3838,7 +3851,7 @@
               return { x, y, z: dirZ * sz, floor: approxFloor, zone: roomTag };
             }
             x = Math.max(rm.x - 1.38, Math.min(rm.x + 1.38, x));
-            sz = Math.min(4.75, sz);
+            sz = Math.min(rm.isEasterEggReserved ? 1.25 + SAFE314_DEPTH : 4.75, sz);
             const adj = applyRoomInteriorFurnitureCollision(rm, x, sz);
             return { x: adj.x, y, z: dirZ * adj.sz, floor: approxFloor, zone: roomTag };
           }
@@ -4608,10 +4621,10 @@
         const r = it.room;
         if (r.isEasterEggReserved) {
           touchFeedback('门开着，可以进去');
-          // 0314 Luxury Safe Room is permanently wide open (`doorAngle = 1.28 rad`)!
-          r.targetDoorAngle = 1.28;
-          r.doorAngle = 1.28;
-          r.doorPivot.rotation.y = 1.28;
+          // 0314 Luxury Safe Room is permanently wide open!
+          r.targetDoorAngle = SAFE314_DOOR;
+          r.doorAngle = SAFE314_DOOR;
+          r.doorPivot.rotation.y = SAFE314_DOOR;
           return;
         }
 
@@ -4915,12 +4928,13 @@
       const inspBtn = document.getElementById('btn-inspector-toggle');
       if (inspBtn) inspBtn.style.display = 'none';
     }
+    const nextDanceText = title => (coarse ? '' : '[R] ') + '切下一支舞' + (title ? ' · ' + title : '');
     let safe314HudBtn = document.getElementById('btn-safe314-next-dance');
     if (!safe314HudBtn) {
       safe314HudBtn = document.createElement('button');
       safe314HudBtn.id = 'btn-safe314-next-dance';
       safe314HudBtn.type = 'button';
-      safe314HudBtn.textContent = '[R] 切下一支舞';
+      safe314HudBtn.textContent = nextDanceText();
       Object.assign(safe314HudBtn.style, {
         position: 'fixed', right: '20px', bottom: '22px', zIndex: '45',
         display: 'none', padding: '8px 14px', borderRadius: '6px',
@@ -4931,7 +4945,7 @@
         if (safe314System) {
           const cur = safe314System.getSummary();
           const nxt = safe314System.setCarouselIndex(cur.carouselIndex + 1);
-          safe314HudBtn.textContent = `[R] 切下一支舞 · ${nxt.danceTitle}`;
+          safe314HudBtn.textContent = nextDanceText(nxt.danceTitle);
         }
       });
       document.body.appendChild(safe314HudBtn);
@@ -4948,7 +4962,7 @@
       if (e.code === 'KeyR' && !e.repeat && state.zone === 'easter_0314' && safe314System?.rt.show === 'dance') {
         const cur = safe314System.getSummary();
         const nxt = safe314System.setCarouselIndex(cur.carouselIndex + 1);
-        if (safe314HudBtn) safe314HudBtn.textContent = `[R] 切下一支舞 · ${nxt.danceTitle}`;
+        if (safe314HudBtn) safe314HudBtn.textContent = nextDanceText(nxt.danceTitle);
         return;
       }
       if (e.code === 'KeyM' && !e.repeat) {
@@ -5060,7 +5074,7 @@
         const r = roomsByCode.get('0314');
         const egg = easterEggRegistry.get('0314');
         if (egg) egg.isOpen = true;
-        r.targetDoorAngle = 1.28; r.doorAngle = 1.28; r.doorPivot.rotation.y = 1.28;
+        r.targetDoorAngle = SAFE314_DOOR; r.doorAngle = SAFE314_DOOR; r.doorPivot.rotation.y = SAFE314_DOOR;
         state.px = r.x; state.py = r.y; state.pz = 0.85; state.floor = 3; state.zone = 'corridor';
         state.yaw = Math.PI; state.pitch = -0.04;
         const m = state.monster;

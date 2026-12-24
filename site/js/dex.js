@@ -9,7 +9,7 @@
 //   2 总线：fx:hit（第一帧）、audio:voiceLine start（预录的句子）、
 //     atmos（房间的变化和人影）、meta:hangface（倒挂的脸）、fx:eye（取名的那只眼睛）、volume:hand / meta:rage / breach（手、头发）
 //   3 WW.dex.hear(src) / WW.dex.seen(src)：别处自己画在 canvas 上的（木头人的数数是解码后的 buffer）
-// 称号：解锁到 need（75%）那一刻起记一个位（之后条目再变也不掉），聊天里自己名字后面、陪伴榜上都带「赤石英雄」（chat.setSelf({title})、board.js）。
+// 称号：在 314 里把每支舞都看完（award），从那一刻起记一个位，聊天里自己名字后面、陪伴榜上都带「赤石英雄」（chat.setSelf({title})、board.js）。
 // 相册页用：WW.dex.ready() → Promise；list() / has(id) / count() / total() / title() / clear() / onChange(fn)
 // 开发：WW.dex.dev.fill(k)（解锁前 k 比例）/ dev.unlock(id) / dev.state()
 (function (root) {
@@ -70,13 +70,9 @@
   // ---------------------------------------------------------------- 解锁
   const total = () => items.length;
   const count = () => items.reduce((n, it) => n + (bitOn(it.bit) ? 1 : 0), 0);
-  const need = () => Math.ceil(total() * (+(data && data.need) || 0.75));
   const titleText = () => (data && data.title) || '赤石英雄';
   function changed(it) {
-    let got = false;
-    if (!hasTitle && total() && count() >= need()) { hasTitle = true; got = true; }
     writeCk();
-    if (got) wearTitle(true);
     for (const fn of subs) { try { fn({ id: it && it.id, count: count(), total: total(), title: hasTitle }); } catch (e) { /* ignore */ } }
   }
   function unlock(id) {
@@ -89,6 +85,9 @@
     if (!data) { early.push(['src', src]); return false; }
     const it = itemOf(src); return it ? unlock(it.id) : false;
   }
+
+  // 在 314 里把每支舞都看完，给这个称号（dev/tongzilou.html）
+  function award() { hasTitle = true; writeCk(); wearTitle(true); }
 
   // 称号挂到自己名字后面（聊天）；陪伴榜下次上报时带上（board.js 读 WW.dex.title()）
   function wearTitle(now) {
@@ -179,11 +178,11 @@
 
   const api = WW.dex = {
     ready: () => readyP,
-    seen, hear, unlock: (id) => unlock(id), keyOf,
+    seen, hear, unlock: (id) => unlock(id), award, keyOf,
     has: (id) => { const it = byId.get(id); return !!(it && bitOn(it.bit)); },
     list: () => items.map((it) => Object.assign({ got: bitOn(it.bit) }, it)),
     groups: () => (data && data.groups) || [],
-    count, total, need,
+    count, total,
     title: () => hasTitle,
     titleText,
     // 相册页底下「清空图鉴」：位图和称号一起清
@@ -193,7 +192,7 @@
     dev: {
       fill(k = 0.75) { for (const it of items.slice(0, Math.ceil(items.length * k))) if (!bitOn(it.bit)) bitSet(it.bit); changed(null); return count(); },
       unlock: (id) => unlock(id),
-      state: () => ({ count: count(), total: total(), need: need(), title: hasTitle, cookie: (/(?:^|;\s*)ww_dex=([^;]*)/.exec(doc.cookie || '') || [])[1] || '' }),
+      state: () => ({ count: count(), total: total(), title: hasTitle, cookie: (/(?:^|;\s*)ww_dex=([^;]*)/.exec(doc.cookie || '') || [])[1] || '' }),
     },
   };
 })(window);

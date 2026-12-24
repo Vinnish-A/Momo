@@ -551,7 +551,7 @@ export class RealRecordedFoleyEngine {
     return base + '_' + i;
   }
 
-  setLoopGain(key, targetGain, pan = 0, rampSec = 0.15) {
+  setLoopGain(key, targetGain, pan = 0, rampSec = 0.15, offset = 0) {
     let rec = this.activeLoops[key];
     if (targetGain > 0.002 && (!rec || !rec.loggedActive)) {
       this._logEvent(key, { gain: targetGain });
@@ -595,7 +595,7 @@ export class RealRecordedFoleyEngine {
         filter.connect(gainNode);
       }
       gainNode.connect(this.master);
-      src.start(0);
+      src.start(0, offset);
       rec = { src, filter, panner, gainNode, loggedActive: true };
       this.activeLoops[key] = rec;
     }

@@ -1,15 +1,17 @@
-import { FOLEY_FILES } from './tongzilou-porch-and-ending.js';
+import { FOLEY_FILES, FOLEY_TRIM_DB } from './tongzilou-porch-and-ending.js';
 
 // 0314 的配乐：每首歌的对拍数据，和“现在是第几拍”。片单在 tongzilou-314-and-plan-a.js 的 SAFE314_DANCE_CAROUSEL。
-//   file   site/audio/sfx/ 下的文件，已经从切入点裁好，放歌都从头放
+//   file   site/audio/sfx/ 下的文件，已经从切入点裁好
 //   bar    几拍一小节
 //   first  beats 里第一个数是第几拍。第 0 拍是第一个完整小节的第一拍
 //   beats  每一拍在文件里的秒数，实测
 //   ends   乐句在第几拍结束，换舞只在这些地方换
 //   loop   放到后一个拍就回到前一个拍
+//   start  换到这首歌时从第几拍跳起，得是一个整句的开头
+//   trim   加减几分贝，实际放到的那一段都是 -15.3 LUFS
 const SONGS = {
-  // 《September》，从乐队全进来的那一拍（原曲 12.08 秒）裁起。四拍一小节，十六拍一句。给：登场、宿舍舞、猩猩挠头、新宝岛
-  september: { file: 'safe314_september.mp3', bar: 4, first: 0, loop: [0, 160], ends: [16, 32, 48, 64, 80, 96, 112, 128, 144, 160], beats: [
+  // 《September》，从乐队全进来的那一拍（原曲 12.08 秒）裁起。四拍一小节，十六拍一句。给：登场、宿舍舞、新宝岛
+  september: { file: 'safe314_september.mp3', bar: 4, first: 0, start: 0, trim: -1.2, loop: [0, 160], ends: [16, 32, 48, 64, 80, 96, 112, 128, 144, 160], beats: [
     0.004,0.493,0.979,1.463,1.945,2.421,2.901,3.38,3.857,4.334,4.813,5.292,5.773,6.255,6.74,7.228,
     7.715,8.201,8.687,9.169,9.651,10.132,10.61,11.091,11.57,12.053,12.535,13.019,13.501,13.983,14.462,14.945,
     15.427,15.911,16.393,16.877,17.357,17.838,18.316,18.796,19.278,19.762,20.245,20.725,21.201,21.675,22.148,22.625,
@@ -21,14 +23,14 @@ const SONGS = {
     61.327,61.798,62.269,62.739,63.205,63.672,64.139,64.608,65.078,65.551,66.025,66.5,66.97,67.441,67.912,68.387,
     68.861,69.337,69.815,70.293,70.767,71.24,71.714,72.191,72.666,73.14,73.613,74.088,74.56,75.031,75.505,75.983,
     76.459] },
-  // 街舞组的老曲子。文件头尾不是整小节，循环只取中间十二小节。给：街舞、韩舞
-  hiphop: { file: 'safe314_track_hiphop.mp3', bar: 4, first: 0, loop: [4, 52], ends: [12, 28, 44], beats: [
+  // 街舞组的老曲子。文件头尾不是整小节，循环只取中间十二小节，从头一个整句放起。给：街舞、韩舞
+  hiphop: { file: 'safe314_track_hiphop.mp3', bar: 4, first: 0, start: 12, trim: -0.5, loop: [4, 52], ends: [12, 28, 44], beats: [
     0.213,0.735,1.257,1.778,2.3,2.822,3.344,3.866,4.387,4.909,5.431,5.953,6.475,6.997,7.518,8.04,
     8.562,9.084,9.606,10.127,10.649,11.171,11.693,12.215,12.736,13.258,13.78,14.302,14.824,15.346,15.867,16.389,
     16.911,17.433,17.955,18.476,18.998,19.52,20.042,20.564,21.085,21.607,22.129,22.651,23.173,23.695,24.216,24.738,
     25.26,25.782,26.304,26.825,27.347] },
   // 《第二圆舞曲》，从弦乐齐奏主旋律的那一小节（原曲 41.68 秒）裁起。三拍一小节，八小节一句，第四句带四小节尾巴。给：芭蕾、探戈、新疆舞、反弹琵琶、社会摇、极乐净土、Thriller
-  waltz: { file: 'safe314_waltz2.mp3', bar: 3, first: 0, loop: [0, 204], ends: [24, 48, 72, 108, 132, 156, 180, 204], beats: [
+  waltz: { file: 'safe314_waltz2.mp3', bar: 3, first: 0, start: 0, trim: 0.2, loop: [0, 204], ends: [24, 48, 72, 108, 132, 156, 180, 204], beats: [
     0.032,0.36,0.688,1.016,1.339,1.661,1.983,2.301,2.619,2.936,3.246,3.556,3.865,4.177,4.489,4.801,
     5.114,5.427,5.74,6.057,6.374,6.691,7.009,7.326,7.644,7.957,8.271,8.584,8.9,9.215,9.531,9.846,
     10.161,10.476,10.787,11.099,11.41,11.72,12.031,12.341,12.655,12.969,13.283,13.6,13.918,14.235,14.556,14.876,
@@ -43,7 +45,7 @@ const SONGS = {
     54.825,55.128,55.428,55.729,56.03,56.333,56.636,56.939,57.246,57.554,57.861,58.173,58.485,58.797,59.112,59.426,
     59.74,60.053,60.366,60.678,60.989,61.3,61.61,61.921,62.232,62.544,62.86,63.176,63.492] },
   // 《春节序曲》，从头。两拍一小节；乐队演奏，拍子有松有紧，全靠下面这张表。给：堡垒之夜
-  spring: { file: 'safe314_spring.mp3', bar: 2, first: -1, loop: [-1, 330], ends: [18, 34, 50, 66, 82, 98, 114, 130, 146, 162, 178, 194, 218, 234, 250, 266, 282, 298, 314, 330], beats: [
+  spring: { file: 'safe314_spring.mp3', bar: 2, first: -1, start: 0, trim: 0, loop: [-1, 330], ends: [18, 34, 50, 66, 82, 98, 114, 130, 146, 162, 178, 194, 218, 234, 250, 266, 282, 298, 314, 330], beats: [
     0.039,0.483,0.919,1.351,1.778,2.2,2.62,3.032,3.443,3.851,4.26,4.669,5.081,5.49,5.899,6.307,
     6.721,7.135,7.548,7.953,8.359,8.769,9.183,9.608,10.035,10.456,10.866,11.267,11.672,12.081,12.49,12.909,
     13.33,13.752,14.179,14.609,15.04,15.461,15.875,16.296,16.722,17.153,17.582,17.997,18.39,18.765,19.137,19.517,
@@ -69,8 +71,10 @@ const SONGS = {
 for (const [name, song] of Object.entries(SONGS)) {
   song.key = 'safe314_track_' + name;
   FOLEY_FILES[song.key] = song.file;
+  FOLEY_TRIM_DB[song.key] = song.trim;
   const [a, b] = song.loop.map((n) => song.beats[n - song.first]);
   song.loopSec = [a, b];
+  song.cue = song.start ? song.beats[song.start - song.first] - 0.2 : 0;   // 从文件第几秒放起
   song.bpm = 60 * (song.loop[1] - song.loop[0]) / (b - a);
 }
 export { SONGS };
@@ -108,7 +112,7 @@ export function jukebox(audio) {
     get pos() { return pos; },
     get beat() { return beatAt(SONGS[name], pos); },
     ready: (which) => Boolean(audio.ctx && audio.buffers[SONGS[which].key]),
-    // 换歌：旧的很快淡掉，新的从头放。已经在放这首就什么都不做
+    // 换歌：旧的很快淡掉，新的从 cue 放起。已经在放这首就什么都不做
     play(which) {
       if (which === name) return;
       if (loop) {
@@ -118,7 +122,7 @@ export function jukebox(audio) {
         loop.src.stop(t + FADE * 7);
         delete audio.activeLoops[SONGS[name].key];
       }
-      name = which; loop = null; pos = 0;
+      name = which; loop = null; pos = SONGS[name].cue;
       start();
     },
     tick() {
@@ -131,14 +135,14 @@ export function jukebox(audio) {
     // 屋里是整首歌；隔着墙只剩低音
     mix(gain, pan, ramp, wall) {
       if (!loop) return;
-      audio.setLoopGain(SONGS[name].key, gain, pan, pos < 0.3 ? 0.02 : ramp);
+      audio.setLoopGain(SONGS[name].key, gain, pan, pos < SONGS[name].cue + 0.3 ? 0.02 : ramp);
       loop.filter.frequency.setTargetAtTime(wall ? WALL_HZ : 19000, audio.ctx.currentTime, 0.06);
     }
   };
   function start() {
     if (!box.ready(name)) return;
     const { key, loopSec } = SONGS[name];
-    audio.setLoopGain(key, 0.0015);   // 音量先按最小的起，这一帧稍后由 mix 定
+    audio.setLoopGain(key, 0.0015, 0, 0.15, pos);   // 音量先按最小的起，这一帧稍后由 mix 定
     loop = audio.activeLoops[key];
     [loop.src.loopStart, loop.src.loopEnd] = loopSec;
     at = audio.ctx.currentTime;

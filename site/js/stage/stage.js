@@ -197,17 +197,6 @@ export async function createStage(host, opts = {}) {
     }
   });
   const d = cfg.desk, occ = rig.deskMask; // the shared desk: hides and cuts her at its rear edge (rig.js)
-  // Keep the desk lamp's warm cheek and the monitor's cool shadow separate.
-  rig.vrm.scene.traverse(mesh => {
-    if (!mesh.isMesh) return;
-    for (const m of [].concat(mesh.material)) {
-      if (!/^(Face|Body)_\d+_SKIN$/.test(m.name)) continue;
-      const u = m.uniforms;
-      u.shadeColorFactor.value.setRGB(.46, .35, .40);
-      u.shadingShiftFactor.value = -.16;
-      u.shadingToonyFactor.value = .46;
-    }
-  });
   const points = {
     monitor: new V3(...(cfg.monitor.look || cfg.monitor.pos)),
     window: new V3(...cfg.window.pos),

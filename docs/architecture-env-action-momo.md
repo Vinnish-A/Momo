@@ -132,8 +132,8 @@ python3 Motions/tools/build_momo_wraith.py --tower site/dev/tongzilou.html
 
 - **扭曲变体**一共 4 个，现在全是空位：`twisted_pen_tap_return`，捏着笔敲两下，再插回笔筒；`twisted_dead_stare`，死死盯着玩家，什么也不做，不占手；`twisted_perfunctory`，做到一半就停住；`twisted_mock`，慢半拍地模仿。
 - **大动作表是彩蛋，在第五幕的 314 展示。** 编号以 M 开头的舞蹈、武术和整活动作，都用在 314 的轮播彩蛋里，不是主线玩法。主线上点动作，只算“点了一个动作”这一类输入，不按占不占手、点的是哪个动作再细分。
-  - 314 的轮播已经实现了 33 个，即 M71–M76 和 M82–M108，见 `tongzilou-314-and-plan-a.js` 里的 `SAFE314_DANCE_CAROUSEL` 和对应的 `case`。
-  - 314 还没有的 26 个留给做动作的模型：M01–M20、M77–M81 和 M109。
+  - 314 的轮播一共 37 支：M71、M73–M108，片单是 `tongzilou-314-and-plan-a.js` 里的 `SAFE314_DANCE_CAROUSEL`，舞在 Motions 的 `site/motions/dance/`，一支一个文件。
+  - 其余的 M01–M20 和 M109 不进 314 的轮播。
   - 在直播间里，玩家在那两个窗口点到这些动作时，凡是目录里有编号的，都由 Motions 执行器真的做出来，包括起身、走位、跳和坐回去，跑在 Motions 的自习室场景里；画面怎么呈现，比如镜头和桌面遮挡，还没定。两边都没有的按空位处理，默认 30 秒，可以用 `requested_sec` 单独设置。
 
 ## 7. 还没做，以后再讨论
@@ -146,5 +146,6 @@ python3 Motions/tools/build_momo_wraith.py --tower site/dev/tongzilou.html
 
 ## 修订记录
 
+- 2026-12-24：314 的舞全部重做，去掉按秒走的旧舞和单独的“猩猩挠头”。
 - 2026-12-14：本文定稿。动作窗口改成只认付了积分的点播；舞台代码只保留 Motions 里的一份；大动作表定为第五幕 314 的彩蛋；逐个核对小游戏用的人物模型和场景；核对 `MOMO_WRAITH_BUNDLE` 和用现有 `momo-wraith.vrm` 重新导出的结果逐字节一致。
 - 2026-12-15：全文按[中文写作规范](chinese-writing.md)重写。

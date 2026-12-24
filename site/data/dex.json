@@ -1,7 +1,6 @@
 {
  "_about": "图鉴（隐藏在在吗的个人主页「相册」里）。bit 是 cookie ww_dex 里的位号：只往后加，永远不改、不挪、不复用（0、10、23 空着）。src/also 按路径匹配（去掉 @2x/_sq/_16x9/_day/_lift/_thumb 后缀），由 js/dex.js 在图真的露出来、声音真的放出来的那一刻解锁。不收结局C的素材；结局B没有专属素材。thumb/full 由 scratchpad 的 build_dex.py 生成。",
  "title": "赤石英雄",
- "need": 0.75,
  "groups": [
   [
    "live",
