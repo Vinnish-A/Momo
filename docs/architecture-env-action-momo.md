@@ -23,7 +23,7 @@
 | 层 | 文件 | 管什么 | 主要接口 | 事件（`WW.bus`） |
 |---|---|---|---|---|
 | 环境 | `env.js` → `WW.env` | 当前场景、用的是哪个模型，以及灯光、台灯、雨、可可和笔筒。它只汇总，不演出，数据仍然来自各自原来的模块 | `snapshot()`、`scene()`、`model()`、`set(k, v)` | `env:change` |
-| 寞寞 | `momo.js` → `WW.momo` | 她手上在做的事：第 3 套卷子，一共 22 题，卡在第 17 题，写到了第几行。还有她身体的状态：当前片段、最近的片段、笔在哪里、手被什么占着、刚刚被打断的是什么 | `task()`、`setTask()`、`body()`、`frame()`、`doing()`、`bindStage(S)` | `momo:change` |
+| 寞寞 | `momo.js` → `WW.momo` | 她手上在做的事：她在刷的那本模拟卷，从第 3 套第 17 题往下写，一套 22 题，现在写到第几题、第几行（题目和解在 `paper.js`）。还有她身体的状态：当前片段、最近的片段、笔在哪里、手被什么占着、刚刚被打断的是什么 | `task()`、`setTask()`、`body()`、`frame()`、`doing()`、`bindStage(S)` | `momo:change` |
 | 行动 | `action.js` → `WW.action` | 所有“被要求做的动作”的唯一入口，包括公屏点单、积分兑换、后端规划和剧情安排。负责动作窗口和次数、执行状态、空位和扭曲变体 | `request()`、`perform()`、`fromPlan()`、`settled()`、`open()`、`close()`、`waitStart()`、`setTwisted()`、`current()`、`busy()` | `action:start`、`action:end`、`action:window` |
 
 动作表在 `site/data/action-slots.json`，里面有剧情要用的动作、扭曲变体，以及每个空位的计划时长。
@@ -33,7 +33,7 @@
 - 舞台发出的 `clip`、`pen`、`page`、`pendrop` 事件，和行动层发出的 `action:start`、`action:end`，都汇总到 `WW.momo`。
 - `WW.momo.frame()` 生成一帧自我感知数据，通过 `api.collectProprioceptiveFrame()` 上传给后端。
 - 为此，Mogents 的 `ProprioceptiveFrame` 新增了这些字段：
-  - `task_paper`、`task_question`、`task_total`
+  - `task_set`、`task_question`、`task_total`
   - `writing`、`pen_location`、`hands_busy`
   - `action_in_flight`、`action_is_slot`
   - `scene`、`lamp`
@@ -139,7 +139,7 @@ python3 Motions/tools/build_momo_wraith.py --export-bundle <out.json> --ref-html
 ## 7. 还没做，以后再讨论
 
 - 积分数值还没有实测平衡，目前按第一幕文档里的估算设置。
-- 她的任务进度目前一整晚都卡在第 17 题。要不要让她先写完一些题，再卡回第 17 题，需要另外决定；`WW.momo.setTask()` 已经留好了。
+- 她的进度跟着笔走：舞台每写满一行报一次 `line`，平常约 36 秒一行，两三分钟一题；写满一页马上翻页（`page_turn`）。休息、空椅、演出时笔不动，进度也不动。本子、侧屏、她被问起时说的题号都读 `WW.momo.task()`；题号随每句话发给后端（`paper`），进度存在 `st.work`，刷新和读档接着写。手部机位里字行短，写得比平常快。
 - 感知帧里的 `hand_writing_while_looking`、`audio_pen_desync`、`smile_eye_detached`、`eye_lag_ms` 仍然是默认值，要等动作那边提供信号。
 - 在第二段到第三段之间，越界的点单目前只认“再把笔弄掉”这一种。其他越界的说法，比如要她离开座位，该怎么判，等扭曲变体做出来以后再定。
 - 后端 Mogents 里的动作目录、分解器、“先学再做”和质检目前都还在，只是前端已经不再拼假舞蹈。要不要精简，另行讨论。

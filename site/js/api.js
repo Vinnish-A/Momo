@@ -36,6 +36,8 @@
   // 模型偶尔会慢到十几秒，等待由 lag.js 演成直播卡顿
   const REPLY_MS = 50000;
   const DATED = [1, 412, 655, 868, 1000, 1029, 1030];
+  // 她正写到第几套第几题
+  const paperNow = () => (({ set, q }) => [set, q])(WW.momo.task());
   function dayDates() {
     return Object.fromEntries(DATED.map((n) => [n, WW.clock.fmtDate(WW.clock.dayDate(n))]));
   }
@@ -44,7 +46,7 @@
     const sid = await session().catch(() => null);
     if (!sid) return null;
     const clock = { hour: new Date().getHours(), light: WW.lightNow() };
-    const body = { ...data, sid, kind, key, clock, dates: dayDates(), message_id: root.crypto?.randomUUID?.() };
+    const body = { ...data, sid, kind, key, clock, dates: dayDates(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
@@ -186,9 +188,9 @@
         panel_occluding_face: Boolean(live.occluded),
         composer_adopted_this_turn: Boolean(sensorState.composerAdoptedThisTurn),
         // 她手上的事和正在做的动作（WW.momo）
-        task_paper: labProp.task_paper || '数学模拟卷第3套',
-        task_question: Number(labProp.task_question || 17),
-        task_total: Number(labProp.task_total || 22),
+        task_set: labProp.task_set,
+        task_question: labProp.task_question,
+        task_total: labProp.task_total,
         writing: labProp.writing !== false,
         pen_location: labProp.pen_location || 'hand',
         hands_busy: labProp.hands_busy || null,
@@ -543,6 +545,7 @@
       sid,
       act: payload.act ?? st.stage ?? 1,
       dates: dayDates(),
+      paper: paperNow(),
       player_name: payload.player_name ?? st.name ?? '',
       day0_seen: payload.day0_seen ?? Boolean(unlocked.includes('d0001') || st.sawDay0),
       visited_underworld: payload.visited_underworld ?? Boolean(st.visitedUnderworld || st.saw1fNotice || rs.saw1fInnerNotice),

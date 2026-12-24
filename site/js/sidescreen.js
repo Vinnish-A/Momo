@@ -24,21 +24,7 @@
   const FONT = () => getComputedStyle(doc.body).fontFamily || 'sans-serif';
   const R = (a, b) => a + Math.random() * (b - a);
 
-  const PAGES = [
-    { head: '高等数学 · 第三章 微分中值定理与导数的应用', foot: '47 / 312', lines: [
-      '例 3  证明：当 x > 0 时，', '        x/(1+x) < ln(1+x) < x', '证  设 f(t) = ln(1+t)，f(t) 在 [0, x] 上满足', '拉格朗日中值定理的条件，于是',
-      '        f(x) − f(0) = f′(ξ)·x，0 < ξ < x', '即 ln(1+x) = x/(1+ξ)。由 0 < ξ < x 得', '        x/(1+x) < x/(1+ξ) < x'] },
-    { head: '数学二 · 第 3 套模拟卷', foot: '4 / 6', timer: true, lines: [
-      '17.（本题满分 10 分）', '    计算 ∫₀^π eˣ sin x dx。', '', '18.（本题满分 12 分）', '    设 f(x) = x ln x，求 f(x) 的单调区间与极值。', '',
-      '19.（本题满分 12 分）', '    求 lim (sin x − x) / x³（x → 0）。'] },
-    { head: '考研英语 · 核心词汇 Unit 12', foot: '12 / 40', lines: [
-      'abandon      v. 放弃；抛弃', 'absorb       v. 吸收；使专心', 'abstract     adj. 抽象的', 'abundant     adj. 丰富的；大量的',
-      'academic     adj. 学术的', 'accelerate   v. 加速', 'access       n. 进入；使用的机会'] },
-    { head: '政治 · 马克思主义基本原理 第二章', foot: '63 / 220', lines: [
-      '物质决定意识，意识对物质具有能动的反作用。', '意识的能动作用主要表现在：', '（1）意识活动具有目的性和计划性；', '（2）意识活动具有创造性；',
-      '（3）意识具有指导实践、改造客观世界的作用；', '（4）意识具有调控人的行为和生理活动的作用。'] },
-  ];
-  const S = { page: 1, nextPage: 0, examEnd: Date.now() + (2 * 3600 + 14 * 60) * 1000, cur: null, flipAt: 0, bound: false, typist: { at: 0, del: 0, keys: 0, turnAt: 0 } };
+  const S = { q: 0, examEnd: Date.now() + (2 * 3600 + 14 * 60) * 1000, cur: null, flipAt: 0, bound: false, typist: { at: 0, del: 0, keys: 0, turnAt: 0 } };
 
   function flash() { WW.stage.monitorFlash(); }
   function base() { return WW.director?.herAway ? 'saver' : 'study'; }
@@ -64,25 +50,27 @@
     return y + lh;
   }
   function rr(x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
-  function drawStudy(now) {
-    const pg = PAGES[S.page], f = FONT();
+  // 她正写到的那一题在最上面，下面接着同一套后面的题
+  function drawStudy() {
+    const { set, q, total } = WW.momo.task(), f = FONT();
+    if (q !== S.q) { if (S.q) flash(); S.q = q; }
     c.fillStyle = '#1b1f27'; c.fillRect(0, 0, W, H);
     c.fillStyle = '#262b35'; c.fillRect(0, 0, W, 34);
-    c.fillStyle = '#9aa6b8'; c.font = `15px ${f}`; c.fillText(pg.head, 18, 23);
+    c.fillStyle = '#9aa6b8'; c.font = `15px ${f}`; c.fillText(`数学二 · 第 ${set} 套模拟卷`, 18, 23);
     c.fillStyle = '#232833'; c.fillRect(40, 48, W - 80, H - 76);
     c.fillStyle = '#d4dae4'; c.font = `19px ${f}`;
-    pg.lines.forEach((l, i) => c.fillText(l, 62, 86 + i * 37));
-    c.fillStyle = '#6c7586'; c.font = `13px ${f}`; c.fillText(pg.foot, W - 100, H - 12);
-    if (pg.timer) {
-      const left = Math.max(0, Math.round((S.examEnd - Date.now()) / 1000));
-      const t = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60].map((n) => String(n).padStart(2, '0')).join(':');
-      c.fillStyle = '#2f3644'; rr(W - 150, 44, 118, 28, 5); c.fill();
-      c.fillStyle = '#c9d2df'; c.font = `14px ui-monospace, monospace`; c.fillText('剩余 ' + t, W - 140, 63);
+    for (let n = q, y = 86; n <= total; n++) {
+      const { score, stem } = WW.paper.problem(set, n);
+      if (y + stem.length * 34 > H - 34) break;
+      c.fillText(`${n}.（本题满分 ${score} 分）`, 62, y);
+      stem.forEach((l, i) => c.fillText(l, 82, y + (i + 1) * 34));
+      y += (stem.length + 1) * 34 + 14;
     }
-    if (now > S.nextPage) {
-      if (S.nextPage) { S.page = (S.page + 1) % PAGES.length; flash(); }
-      S.nextPage = now + R(45000, 90000);
-    }
+    c.fillStyle = '#6c7586'; c.font = `13px ${f}`; c.fillText(`${q <= 6 ? 1 : q <= 10 ? 2 : q <= 16 ? 3 : Math.floor((q - 9) / 2)} / 6`, W - 100, H - 12);
+    const left = Math.max(0, Math.round((S.examEnd - Date.now()) / 1000));
+    const t = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60].map((x) => String(x).padStart(2, '0')).join(':');
+    c.fillStyle = '#2f3644'; rr(W - 150, 44, 118, 28, 5); c.fill();
+    c.fillStyle = '#c9d2df'; c.font = `14px ui-monospace, monospace`; c.fillText('剩余 ' + t, W - 140, 63);
   }
   function drawSaver(now, o = {}) {
     c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);

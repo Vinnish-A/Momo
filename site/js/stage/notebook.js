@@ -6,14 +6,6 @@
 import * as THREE from 'three';
 import { makeRng } from '/motions/stage/rig.js';
 
-const FILLER = [
-  '17. 解：求 I = ∫₀¹ x ln(1+x²) / (1+x²)² dx', '令 u = 1+x²，则 du = 2x dx', '当 x=0 时 u=1；x=1 时 u=2', 'I = ½ ∫₁² (ln u) / u² du = ½ [−(ln u)/u |₁² + ∫₁² u⁻² du]',
-  '= −[eˣ cos x |₀^π + I]', '= e^π + 1 − I', '∴ 2I = e^π + 1', 'I = (e^π + 1) / 2', '18. 求 lim (sin x − x) / x³',
-  '= lim (cos x − 1) / 3x²', '= lim (−sin x) / 6x = −1/6', '19. f(x) = x ln x，求 f′(x)', 'f′(x) = ln x + 1',
-  '20. 解 2ˣ = 3', 'x = log₂ 3 ≈ 1.585', '21. 已知 a + b = 5，ab = 6', 'a² + b² = 25 − 12 = 13', '22. 求 ∫ x eˣ dx',
-  '= x eˣ − ∫ eˣ dx = (x − 1) eˣ + C',
-];
-
 export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit = () => {}, lighting = () => 'night' }) {
   const nb = cfg.notebook, top = nb.top, BW = nb.w, BD = nb.d;
   const CW = 1536, CH = Math.round(CW * BD / BW), K = CW / BW; // canvas px per metre
@@ -116,10 +108,11 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     const off = Math.max(0, n - W.maxLines); return i < off ? Math.max(ROW0, i - off) : i - off;
   }
   function liveText(row) { // the text for writer row `row` on the live page
+    if (S.homework) return S.homework(row, W.line);
     const pg = S.pages[S.page], n = pg.lines.length, off = pg.distortFrom ?? Math.max(0, n - W.maxLines), i = row + off;
     if (S.pageNo === 0 && i < n) return pg.lines[i];
     if (pg.distortFrom != null) return "";
-    return FILLER[(row + S.pageNo * W.maxLines + 3) % FILLER.length];
+    return "";
   }
   function strike(c, x0, x1, y, k, seed, violent = false) {
     const R = makeRng(seed), xe = x0 + (x1 - x0) * k;
@@ -173,6 +166,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
       bx.restore();
     }
     pg._x = []; pg._w = [];
+    if (S.homework) for (let row = ROW0; row < 0; row++) { S.liveLines.set(row, liveText(row)); hand(bx, S.liveLines.get(row), sx(0), ty(rowT(row)), { seed: 31 * row + 7 }); }
     if (!(live && S.pageNo > 0)) pg.lines.forEach((tx, i) => { // (a later page of her homework: only what she writes)
       const row = rowOf(pg, i, live); pg._x[i] = row;
       if (live && row >= 0) return; // on the writer's rows: drawn as she writes
@@ -230,6 +224,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     // the book canvas' right page starts at its x = CW/2; its y matches the flap's after the same far->near flip
     x.translate(-CW / 2, -(BD - ph) / 2 * K);
     const r0 = pg.distortFrom != null ? -pg.distortFrom : row0(pg);
+    if (S.homework) for (let row = ROW0; row < W.maxLines; row++) hand(x, S.liveLines.get(row) || '', sx(0), ty(rowT(row)), { seed: 31 * row + 7 + (row < 0 ? 0 : S.pageNo * 977) });
     pg.lines.forEach((tx, i) => { const m = writeRow(x, pg, i, r0 + i, tx, pi); if (pg.crossed.has(i)) strike(x, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(r0 + i)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent); });
     x.restore(); if (rig.pageTex) rig.pageTex.needsUpdate = true;
   }
@@ -237,6 +232,8 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
   // ---- public ----
   const norm = (p) => ({ lines: [...(p?.lines || [])].map(String), crossed: new Set(Array.isArray(p?.crossed) ? p.crossed : p?.crossed === true ? (p.lines || []).map((_, i) => i) : []), margin: p?.margin || null, name: p?.name || null, violent: !!p?.violent, distortFrom: p?.distortFrom ?? null });
   function set(spec = {}) {
+    if (spec.homework) { S.homework = spec.homework; spec = { pages: [{ lines: [] }], flipTo: 0 }; }
+    else if (spec.pages) S.homework = null;
     if (spec.pages) {
       const old = S.pages; S.pages = spec.pages.map(norm);
       // a page already crossed out (by cross() earlier) stays crossed
@@ -297,7 +294,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     return new Promise((res) => { S.gt = setTimeout(() => { S.glimpse = null; if (S.on) compose(); else S.dirty = true; res(true); }, Math.max(16, ms)); });
   }
   function update() {
-    if (!S.on) return;
+    if (!S.on || W.pageFull) return;   // (full: the page stays as it is until it goes over)
     // the writer: a new line committed, a new page begun (her own page turn)
     const ln = W.line;
     if (ln !== S.lastLine) {

@@ -117,7 +117,7 @@
     const mins = D.pomo ? Math.max(0, Math.round((D.pomo.endsAt - now()) / 60000)) : 0;
     const sinceStart = (now() - D.sessionT0) / 60000;
     return {
-      set: (WW.momo?.task?.().paper || '第3套').replace(/^.*?(第\d+套)$/, '$1'), problem: String(WW.momo?.task?.().q || 17),
+      set: `第${WW.momo.task().set}套`, problem: String(WW.momo.task().q),
       cocoa: sinceStart < 6 ? '还剩半杯' : '凉了',
       pomodoro: !D.pomo ? '' : D.pomo.mode === 'break' ? `在休息，还剩${mins}分钟` : `还剩${mins}分钟`,
       rain: '不小', night: h >= 23 || h < 5 ? '深夜' : h >= 18 ? '晚上' : '',
@@ -132,6 +132,8 @@
   // ---------- 开场 ----------
   async function start() {
     load();
+    if (st.work) WW.momo.resume(st.work);
+    bus().on('momo:change', ({ key }) => { if (key === 'task') { st.work = WW.momo.work(); save(); } });
     if (st.cheeseAlive) D.cheeseNow = '回来了，没怎么说话';
     st.visits++;
     const revisit = st.visits > 1;
@@ -586,7 +588,6 @@
         await sleep(10000); await freezeBeat();
         return;
       case 'rooster':
-        if(s.not_before>75)later(50000,()=>WW.action.perform('page_turn'));
         await sleep((s.not_before||0)*1000+100);
         while(valid()&&!watching())await sleep(500);
         if(valid()){await chickenBeat();bumpViewers(3);}
@@ -659,7 +660,7 @@
         break;
       case 'archive': {
         // 只调度自习动作。翻回放、回答玩家或出现插演时让开。
-        const moves=['click_pen','rub_eyes','write_think','page_turn','think_pen_chin','check_cup','pen_twirl','look_window','write_fast','tap_pen','sip','stretch'];
+        const moves=['click_pen','rub_eyes','write_think','think_pen_chin','check_cup','pen_twirl','look_window','write_fast','tap_pen','sip','stretch'];
         moves.forEach((id,i)=>{
           const delay=45+i*68;
           if(delay+14<s.remaining)later(delay*1000,()=>{
@@ -1494,14 +1495,15 @@
   }
   // ---------- 合理性的伏笔 ----------
   // 手部机位（学习直播常见）：S1 起播放器上有 [原画][手部]；平时俯拍她写题。S3 第一次切过去，本子边上一闪你的名字
-  const HW = ['17. 计算 ∫₀^π eˣ sin x dx', '解：设 I = ∫ eˣ sin x dx', '= eˣ sin x − ∫ eˣ cos x dx', '= eˣ sin x − eˣ cos x − I', '∴ 2I = eˣ(sin x − cos x)', '代入上下限……', '', '17. ________'];
+  // 她正写的那一页，舞台没起来时用：到她正写的这一行为止
+  const homework = () => Array.from({ length: 8 }, (_, i) => WW.momo.textAt(i, 7));
   function camTo(cam, o = {}) {
     const S = stage();
     D.cam = cam;
     if (S?.shot) {
       S.shot(cam === 'hand' ? 'hand' : 'stream');
-      if (cam === 'hand' && S.notebook && !o.keep) S.notebook({ pages: [{ lines: HW }], flipTo: 0 });
-    } else if (cam === 'hand') { if (!D.paperHW) D.paperHW = paperOpen([{ lines: HW }], 0); }
+      if (cam === 'hand' && S.notebook && !o.keep) S.notebook({ homework: WW.momo.textAt });
+    } else if (cam === 'hand') { if (!D.paperHW) D.paperHW = paperOpen([{ lines: homework() }], 0); }
     else { D.paperHW?.close?.(); D.paperHW = null; }
     if (o.auto) ui().live?.setCam?.(cam);
   }
@@ -1517,7 +1519,6 @@
     if (auto) { sysLine(D.data.beats?.cam_hand || '主播切换到了手部机位', 'notice'); camTo('hand', { auto: true }); await sleep(2400); }
     audio()?.glitch?.('hiccup', 60);
     if (S?.shot && S?.notebook?.glimpse) { S.notebook.glimpse(st.name, 520); await sleep(520); }
-    else if (S?.shot && S?.notebook) { S.notebook({ pages: [{ lines: HW, margin: st.name }], flipTo: 0 }); await sleep(520); S.notebook({ pages: [{ lines: HW }], flipTo: 0 }); }
     else { D.paperHW?.margin?.(st.name, 520); await sleep(520); }
     if (auto) { await sleep(2800); camTo('main', { auto: true }); }
   }

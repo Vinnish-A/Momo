@@ -53,7 +53,7 @@ function makeWorld({ clips = {}, plans = null, search = '', withClient = false }
   win.window = win;
   const ctx = vm.createContext(win);
   win.document = null;
-  for (const f of ['js/world/env.js', 'js/world/momo.js', 'js/world/action.js', 'js/world/command.js', ...(withClient ? ['js/api.js'] : [])]) {
+  for (const f of ['js/world/env.js', 'js/world/paper.js', 'js/world/momo.js', 'js/world/action.js', 'js/world/command.js', ...(withClient ? ['js/api.js'] : [])]) {
     vm.runInContext(fs.readFileSync(path.join(SITE, f), 'utf8'), ctx, { filename: f });
   }
   win.WW.momo.bindStage(stage);
@@ -169,8 +169,17 @@ async function main() {
     const f0 = WW.momo.frame();
     assert.strictEqual(f0.task_question, 17); assert.strictEqual(f0.task_total, 22);
     assert.strictEqual(f0.cocoa_cold, false);
-    for (let i = 0; i < 30; i++) stage.fire('pen', { on: true });
-    assert.strictEqual(WW.momo.frame().notebook_line, 2);
+    // 她写满一行才往下走；空椅时不走；写完一题换下一题；存下来能接着写
+    assert.strictEqual(WW.momo.task().q, 17);
+    for (let i = 1; i <= 6; i++) stage.fire('line', { line: i, full: false });
+    assert.strictEqual(WW.momo.frame().notebook_line, 6);
+    assert.strictEqual(WW.momo.task().q, 18);
+    stage.herHidden = true; stage.fire('line', { line: 7, full: false }); stage.herHidden = false;
+    assert.strictEqual(WW.momo.task().line, 6);
+    const kept = WW.momo.work();
+    for (let i = 0; i < 25; i++) stage.fire('line', { line: 1, full: false });
+    assert.strictEqual(WW.momo.task().set, 4);
+    WW.momo.resume(kept); assert.strictEqual(WW.momo.task().q, 18);
     stage.fire('clip', { name: 'look_window', on: true });
     const p = WW.action.perform({ id: 'sip' });
     await sleep(5);

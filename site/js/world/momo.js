@@ -1,7 +1,8 @@
 // 寞寞自己（WW.momo）：她此刻在做的事和她的身体。
 //
-// - 任务（task）：她整晚在写数学模拟卷第 3 套（共 22 题），卡在第 17 题。只在被问起时才说（act-0 设定）。
-//   这是她「活人感」的主心骨，舞台、聊天、导演、后端都读这一份，不要在别处再写死「第3套 / 17题」。
+// - 任务（task）：她在刷一本数学模拟卷，玩家进来时正写到第 3 套第 17 题，一套 22 题，写完一套接着写下一套（act-0 设定）。
+//   题目和解在 world/paper.js。进度只跟着她的笔走：舞台每写满一行报一次 line，休息、空椅、演出时笔不动，进度也不动。
+//   本子、侧屏、聊天、后端都读这一份；进度存在导演的 st.work 里，刷新和读档接着写。只在被问起时才说。
 // - 身体（body）：当前在播的片段、最近几个片段、笔在哪、手被什么占着、刚被打断的是哪个动作。
 //   来源是舞台事件（WW.stage.on('clip' | 'pen' | 'pendrop' | 'page' …)）和行动层（action:start / action:end）。
 // - frame()：上传给后端的自我感知帧（Mogents ProprioceptiveFrame），由这里统一生成。
@@ -14,8 +15,8 @@
   const now = () => Date.now();
   const IDLE_WRITE = new Set(['write', 'write_think', 'write_fast', 'write_loop', 'idle_write']);
 
-  const task = { paper: '数学模拟卷第3套', subject: '数学', total: 22, q: 17, line: 0, strokes: 0, pageFull: false, pages: 0, note: '卡在第17题' };
-  const STROKES_PER_LINE = 14;   // 舞台 pen 事件 = 笔尖落纸一次；约十几笔一行
+  // row：她正写的是第几行（WW.paper.row）；from：这一页从哪一行开始；line：这一行在纸上的第几格
+  const task = { subject: '数学', total: WW.paper.TOTAL, set: 3, q: 17, row: WW.paper.START, from: 0, line: 0, pageFull: false, pages: 0 };
   const body = {
     posture: 'seated',
     clip: 'write',
@@ -56,13 +57,18 @@
     S.__momoBound = true;
     S.on('clip', onClip);
     S.on('pendrop', () => { body.pen = 'offscreen'; changed('pen'); });
-    S.on('page', () => { task.pages += 1; task.line = 0; task.strokes = 0; task.pageFull = false; changed('task'); });
-    S.on('pen', (e) => {
-      if (!e || !e.on) return;
-      task.strokes += 1;
-      const line = Math.floor(task.strokes / STROKES_PER_LINE);
-      if (line !== task.line) { task.line = line; changed('task'); }
-    });
+    S.on('page', () => { task.pages += 1; task.line = 0; task.pageFull = false; task.from = task.row; changed('task'); });
+    S.on('line', ({ line, full }) => { if (!S.herHidden) { task.line = line; task.pageFull = full; goto(task.row + 1); } });
+  }
+  function goto(row) {
+    const r = WW.paper.row(row);
+    task.row = row; task.set = r.set; task.q = r.q;
+    changed('task');
+  }
+  // 纸上第 line 格写的是什么；at 是她正写的那一格。这一页开头以前是空的
+  function textAt(line, at) {
+    const i = task.row + line - at;
+    return i < task.from ? '' : WW.paper.row(i)?.text || '';
   }
 
   function bind() {
@@ -110,7 +116,7 @@
       eye_lag_ms: 0,
       performed_actions_count: Object.assign({}, body.performed),
       // 新增：她手上的事和正在做的动作
-      task_paper: task.paper,
+      task_set: task.set,
       task_question: task.q,
       task_total: task.total,
       writing,
@@ -127,12 +133,14 @@
     bind,
     bindStage,
     task: () => Object.assign({}, task),
-    setTask(p = {}) { Object.assign(task, p); changed('task'); },
+    textAt,
+    work: () => ({ row: task.row, from: task.from }),
+    resume(w) { task.from = w.from; goto(w.row); },
     body: () => Object.assign({}, body, { recent: body.recent.slice(), performed: Object.assign({}, body.performed) }),
     action: () => action,
     frame,
     // 「她在干嘛」的一句话事实（给聊天兜底用；她自己说的时候不主动提题号，被问才说）
-    doing: () => (action ? action.zh : IDLE_WRITE.has(body.clip) ? `在写${task.subject}第${task.paper.replace(/^.*第/, '')}，第${task.q}题` : body.clip),
+    doing: () => (action ? action.zh : IDLE_WRITE.has(body.clip) ? `在写${task.subject}第${task.set}套，第${task.q}题` : body.clip),
   };
   if (WW.bus) bind();
 })(typeof window !== 'undefined' ? window : globalThis);

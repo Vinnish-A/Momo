@@ -218,6 +218,17 @@ export async function createStage(host, opts = {}) {
   let nbk = null; // the notebook under the hand cam (notebook.js), built on first use
   const NB = () => nbk || (nbk = makeNotebook({ scene, cfg, writer: perf.writer, rig, ink, font: wtFont(), perf, emit: (k, ph, ex) => juEmit(k, ph, ex), lighting: () => lighting }));
   ink.prefill();
+  // 'line' {line, full}: she has written a line to its end (not a new page). A full page is turned over at once
+  const row = { at: perf.writer.line, full: false };
+  function lineStep() {
+    const W = perf.writer;
+    if (W.line !== row.at) {
+      if (!row.full && (W.pageFull || W.line === row.at + 1)) emit('line', { line: W.line, full: W.pageFull });
+      row.at = W.line;
+    }
+    if (W.pageFull && !row.full && perf.idleOn && perf.layers.body?.fromIdle) perf.play('page_turn', { prio: 0 });
+    row.full = W.pageFull;
+  }
   perf.on('pagelift', ({ dir }) => {
     if (nbk?.on) { if (dir > 0) ink.clear(); return; } // the hand cam's notebook draws its own flap
     rig.pageBlank();
@@ -855,6 +866,7 @@ export async function createStage(host, opts = {}) {
     }
     corrStep(dt);
     if (wt.job) wtStep();
+    lineStep();
     if (nbk?.on) nbk.update();
     ink.update(perf.P.penHeld >= 0.999 && !rig.frozen && !paused && !penR.on && !bst.on && !(ef.on && ef.lift) && !split.on && !absent.on && !bo.on && !apr.on && !wt.job && !(performance.now() < (wt.quietUntil || 0)));
     if (absent.on || bo.on || apr.on) { rig.pen.position.copy(rig.penRest.pos); rig.pen.quaternion.copy(rig.penRest.q); rig.mug.position.copy(rig.mugRest.pos); rig.mug.quaternion.copy(rig.mugRest.q); }
@@ -5340,7 +5352,7 @@ vec3 wwBangs(vec3 p) {
     },
     // notebook({pages: [{lines, crossed, margin, name}], page|flipTo, cross, live}): what is in her exercise book (seen with
     // shot('hand')). One page: she is writing it (each line appears as her pen goes along it; past the given lines, more
-    // homework). Several: a diary, every page already full. flipTo(i): her hand turns back (or on) to page i. cross: page
+    // homework). Several: a diary, every page already full. homework: (row, at) => text, the exercise book as she is really writing it. flipTo(i): her hand turns back (or on) to page i. cross: page
     // index whose name lines she scratches out (all its lines if it has no name). Methods: glimpse(name, ms) writes the
     // name in the margin for ms; flipTo(i); cross(line, {page}); state(). Emits stage:corrupt {kind: 'notebook',
     // phase: 'flip'|'cross'|'write'} as the page lifts / the pen touches.
