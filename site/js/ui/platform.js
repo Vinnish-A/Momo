@@ -160,6 +160,16 @@
   const dmBox = el('div', { class: 'dm-stack', 'aria-live': 'polite' });
   doc.body.append(dmBox);
   let dmSeq = 0;
+  // 手机上只留一张卡：同一个人接着发，就在这张卡里换字；换了人，新卡顶掉旧卡
+  const phoneCard = () => root.innerWidth <= 760;
+  // 卡片让开顶栏的图标和页签栏；看回放时落在弹幕那一块，不挡两个画面
+  function placeDm() {
+    if (!phoneCard()) { dmBox.style.top = ''; return; }
+    const bottom = (sel) => { const r = doc.querySelector(sel)?.getBoundingClientRect(); return r?.height ? r.bottom + 6 : 0; };
+    const top = bottom('.dlg-vod .vod-ctl') || Math.max(_.phoneTop(), bottom('#topbar'), bottom('#mobile-tabs'));
+    dmBox.style.top = Math.round(Math.max(8, Math.min(top, root.visualViewport.height - dmBox.offsetHeight - 8))) + 'px';
+  }
+  root.visualViewport.addEventListener('resize', () => { if (dmBox.children.length) placeDm(); });
   const dmObj = (ui.dm = ui.dm || {});
   const wsShow = dmObj._workspaceShow;
   dmObj.show = function (from, text, o = {}) {
@@ -173,14 +183,24 @@
     if (!chatHidden && !o.floatCard) return wsId || ('dm' + (++dmSeq));
 
     const id = wsId || ('dm' + (++dmSeq));
+    const open = phoneCard() && !o.floatCard && dmBox.querySelector('.dm-card:not(.is-out)');
+    if (open) {
+      if (open.dataset.from === from && open._more && open.classList.contains('has-reply') === !!o.reply) { open._more(text, o, id); return id; }
+      if (!open._more) return id;   // 回放里旧观众那张还没说完，不许顶掉
+      const typing = open.querySelector('.dm-inp');
+      if (typing && (typing.value.trim() || typing === doc.activeElement)) return id;   // 正在回这一位：新来的只进私聊、亮红点
+    }
     const card = el('div', { class: 'dm-card' + (o.img ? ' has-img' : '') + (o.reply ? ' has-reply' : ''), role: 'status', 'data-id': id, 'data-from': from });
     const x = el('button', { class: 'dm-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
-    const txBox = el('div', { class: 'dm-tx' }, el('b', { text: from }), el('p', { text: text || '' }));
-    if (o.img) {
-      const pic = el('img', { class: 'dm-snap', src: o.img, alt: '' });
-      pic.addEventListener('error', () => { pic.src = o.fallbackImg || _.asset('img/thumbs/d1029.jpg'); }, { once: true });
+    const txBox = el('div', { class: 'dm-tx' });
+    const fill = (say, img, fallback) => {
+      txBox.replaceChildren(el('b', { text: from }), el('p', { text: say || '' }));
+      if (!img) return;
+      const pic = el('img', { class: 'dm-snap', src: img, alt: '' });
+      pic.addEventListener('error', () => { pic.src = fallback || _.asset('img/thumbs/d1029.jpg'); }, { once: true });
       txBox.append(pic);
-    }
+    };
+    fill(text, o.img, o.fallbackImg);
     card.append(
       el('div', { class: 'dm-h' }, el('span', { class: 'dm-app', html: icon('mail') + esc(t('dmHead')) }), el('span', { class: 'dm-when', text: t('dmNow') }), x),
       el('div', { class: 'dm-m' }, el('img', { src: _.avatarUrl(o.avatar || (from === t('host') ? 'her' : null), from), alt: '' }), txBox));
@@ -218,14 +238,18 @@
       });
       card.append(form);
     }
+    if (phoneCard()) for (const old of [...dmBox.children]) old.remove();
     dmBox.prepend(card);
     while (dmBox.children.length > 4) dmBox.lastElementChild.remove();
     let gone = false;
+    const born = performance.now();
+    // 手指正落下来时卡片换了或没了：这一下不算点在新卡上，也不漏到底下的按钮
+    card.addEventListener('click', (e) => { if (gone || (phoneCard() && performance.now() - born < 350)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     const close = (why) => {
       if (gone) return; gone = true;
       clearTimeout(timer);
       card.classList.add('is-out');
-      setTimeout(() => card.remove(), 320);
+      setTimeout(() => card.remove(), phoneCard() ? 900 : 320);
       if (!wsId) emit('ui:dm', { id, from, text, action: why });
     };
     x.addEventListener('click', (e) => { e.stopPropagation(); close('close'); });
@@ -235,7 +259,15 @@
         if (typeof dmObj.openThread === 'function') { location.hash = '#/'; dmObj.openThread(from); }
       }
     });
-    timer = setTimeout(() => close('timeout'), o.ms || (o.img ? 11000 : o.reply ? 14000 : 6000));
+    const stay = (p) => { clearTimeout(timer); timer = setTimeout(() => close('timeout'), p.ms || (p.img ? 11000 : p.reply ? 14000 : 6000)); };
+    stay(o);
+    if (!o.floatCard) card._more = (say, p, newId) => {
+      fill(say, p.img, p.fallbackImg);
+      card.dataset.id = newId;
+      if (card.querySelector('.dm-inp') !== doc.activeElement) stay(p);
+      placeDm();
+    };
+    placeDm();
     if (!wsId) emit('ui:dm', { id, from, text, action: 'show' });
     return id;
   };

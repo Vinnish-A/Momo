@@ -160,13 +160,14 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
   function drawBase() {
     paper(bx);
     const pg = S.pages[S.page], prev = S.pages[S.page - 1], live = S.live && S.page === S.pages.length - 1;
-    if (prev) { // the back of the page before, faint through the paper on the left page (mirrored)
+    const behind = S.homework ? S.behind : prev?.lines.map((tx, i) => [prev.distortFrom != null ? i - prev.distortFrom : row0(prev) + i, tx, 31 * i + 7]);
+    if (behind) { // the back of the page before, faint through the paper on the left page (mirrored)
       bx.save(); bx.globalAlpha = 0.07; bx.translate(CW, 0); bx.scale(-1, 1);
-      prev.lines.forEach((tx, i) => hand(bx, tx, sx(0), ty(rowT(row0(prev) + i)), { seed: 31 * i + 7 }));
+      for (const [row, tx, seed] of behind) hand(bx, tx, sx(0), ty(rowT(row)), { seed });
       bx.restore();
     }
     pg._x = []; pg._w = [];
-    if (S.homework) for (let row = ROW0; row < 0; row++) { S.liveLines.set(row, liveText(row)); hand(bx, S.liveLines.get(row), sx(0), ty(rowT(row)), { seed: 31 * row + 7 }); }
+    if (S.homework && !S.turned && S.pageNo === 0) for (let row = ROW0; row < 0; row++) { S.liveLines.set(row, liveText(row)); hand(bx, S.liveLines.get(row), sx(0), ty(rowT(row)), { seed: 31 * row + 7 }); }
     if (!(live && S.pageNo > 0)) pg.lines.forEach((tx, i) => { // (a later page of her homework: only what she writes)
       const row = rowOf(pg, i, live); pg._x[i] = row;
       if (live && row >= 0) return; // on the writer's rows: drawn as she writes
@@ -203,36 +204,26 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
       const fs = W.pitch * K * 0.8, x0 = sx(-0.012) + fs * 0.3, y0 = ty(rowT(Math.max(ROW0, (live ? W.line : row0(pg) + pg.lines.length) - 6))); // squeezed in between the margin rule and the lines, top to bottom
       [...String(mg)].forEach((ch, j) => hand(cx, ch, x0 + Math.sin(j * 1.7) * fs * 0.06, y0 + j * fs * 1.04, { size: fs, color: 'rgba(20,16,22,0.92)', seed: 99 + j }));
     }
+    if (S.air) { cx.drawImage(S.air.left, 0, 0, CW / 2, CH, 0, 0, CW / 2, CH); cx.drawImage(S.air.right, CW / 2, 0, CW / 2, CH, CW / 2, 0, CW / 2, CH); }
     tex.needsUpdate = true; S.dirty = false;
   }
-  // the flap carries a page while it turns: her right page as the flap sees it (canvas top = her side, left = free edge)
-  function drawFlap(pi) {
-    const pc = rig.pageCanvas; if (!pc) return; const x = pc.getContext('2d');
-    if (pi === S.page) { // what is on the page now, exactly (live lines, scratches, the margin)
-      if (S.dirty) compose();
-      const [pw, ph] = rig.pageSize;
-      x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.translate(pc.width, pc.height); x.rotate(Math.PI);
-      x.drawImage(cv, CW / 2, (BD - ph) / 2 * K, pw * K, ph * K, 0, 0, pc.width, pc.height); // the hinge is the spine
-      x.restore(); if (rig.pageTex) rig.pageTex.needsUpdate = true; return;
-    }
-    const pg = S.pages[pi]; if (!pg) return;
-    const [pw, ph] = rig.pageSize, kx = pc.width / pw, ky = pc.height / ph;
-    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#e9e1d2'; x.fillRect(0, 0, pc.width, pc.height);
-    // page coords: lx in [-pw, 0], lz in [-ph/2, ph/2]; canvas x = (lx + pw) * kx, y = (lz + ph/2) * ky; text reads with the far edge up
-    x.translate(pc.width, pc.height); x.rotate(Math.PI); // now x grows from the spine to the free edge, y from the far edge to her side
-    const sc = kx / K; x.scale(sc, ky / K);
-    // the book canvas' right page starts at its x = CW/2; its y matches the flap's after the same far->near flip
-    x.translate(-CW / 2, -(BD - ph) / 2 * K);
-    const r0 = pg.distortFrom != null ? -pg.distortFrom : row0(pg);
-    if (S.homework) for (let row = ROW0; row < W.maxLines; row++) hand(x, S.liveLines.get(row) || '', sx(0), ty(rowT(row)), { seed: 31 * row + 7 + (row < 0 ? 0 : S.pageNo * 977) });
-    pg.lines.forEach((tx, i) => { const m = writeRow(x, pg, i, r0 + i, tx, pi); if (pg.crossed.has(i)) strike(x, sx(0) - 6, sx(0) + m.w + 6, ty(rowT(r0 + i)) + W.pitch * K * 0.55, 1, i + 3, !!pg.violent); });
-    x.restore(); if (rig.pageTex) rig.pageTex.needsUpdate = true;
+  // ---- a page going over ----
+  // before and after are pictures of the whole open book. While the leaf is up, what it uncovers already shows the new
+  // pages and what it has not reached yet still shows the old ones; the leaf itself carries the page it is made of.
+  const shot = () => { const c = document.createElement('canvas'); c.width = CW; c.height = CH; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+  function liftLeaf(dir, turnOver) {
+    if (S.dirty) compose();
+    const before = shot(); turnOver(); compose(); const after = shot();
+    if (dir > 0) perf.leaf.takeBook(before, after); else perf.leaf.takeBook(after, before);
+    S.air = dir > 0 ? { left: before, right: after } : { left: after, right: before };
+    compose();
   }
+  function landLeaf() { if (S.air) { S.air = null; compose(); } }
 
   // ---- public ----
   const norm = (p) => ({ lines: [...(p?.lines || [])].map(String), crossed: new Set(Array.isArray(p?.crossed) ? p.crossed : p?.crossed === true ? (p.lines || []).map((_, i) => i) : []), margin: p?.margin || null, name: p?.name || null, violent: !!p?.violent, distortFrom: p?.distortFrom ?? null });
   function set(spec = {}) {
-    if (spec.homework) { S.homework = spec.homework; spec = { pages: [{ lines: [] }], flipTo: 0 }; }
+    if (spec.homework) { S.homework = spec.homework; S.behind = null; S.pageNo = 0; S.turned = false; spec = { pages: [{ lines: [] }], flipTo: 0 }; }
     else if (spec.pages) S.homework = null;
     if (spec.pages) {
       const old = S.pages; S.pages = spec.pages.map(norm);
@@ -259,17 +250,17 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     const dir = i < S.page ? -1 : 1, from = S.page;
     const swap = () => { S.page = i; onPage(); if (S.on) compose(); };
     if (o.instant || !S.on) { swap(); emit('notebook', 'flip', { from, to: i, dir, instant: true }); return Promise.resolve(true); }
-    const carry = dir > 0 ? from : i;
-    drawFlap(carry);
-    S.flipping = { swap, done: false, lifted: false };
+    // leafing on without a pause she gets quicker: the first turn takes its time, the sixth about two thirds of it
+    const now = perf.time, run = S.run = S.run && now - S.run.at < 3 ? S.run : { n: 0, at: now };
+    S.flipping = { lifted: false };
+    const lift = () => { if (!S.flipping || S.flipping.lifted) return; S.flipping.lifted = true; liftLeaf(dir, swap); };
     // the event goes out on the frame the page lifts off the book (audio's page sound is that frame)
-    const offLift = perf.on?.('pagelift', () => { if (S.flipping && !S.flipping.lifted) { S.flipping.lifted = true; drawFlap(carry); emit('notebook', 'flip', { from, to: i, dir }); } });
-    const offPage = perf.on?.('page', () => { if (S.flipping && !S.flipping.done) { S.flipping.done = true; swap(); } });
-    const p = perf.play(dir < 0 ? 'page_back_q' : 'page_turn_q', { now: true, force: true, prio: 9 });
+    const offLift = perf.on?.('pagelift', () => { if (S.flipping?.lifted) return; lift(); emit('notebook', 'flip', { from, to: i, dir }); });
+    const p = perf.play(dir < 0 ? 'page_back_q' : 'page_turn_q', { now: true, force: true, prio: 9, pace: 1 + 0.5 * Math.min(1, run.n++ / 5) });
     return p.then((r) => {
-      offLift?.(); offPage?.();
-      if (S.flipping && !S.flipping.lifted) emit('notebook', 'flip', { from, to: i, dir, instant: true }); // never played (busy): it just is that page
-      if (S.flipping && !S.flipping.done) swap(); S.flipping = null; return !!r?.done;
+      offLift?.(); run.at = perf.time;
+      if (S.flipping && !S.flipping.lifted) { swap(); emit('notebook', 'flip', { from, to: i, dir, instant: true }); } // never played (busy): it just is that page
+      S.flipping = null; landLeaf(); return !!r?.done;
     });
   }
   // cross(line, {page}): scratch out a line (or, with line null, every line of that page that has its name, else all)
@@ -294,6 +285,7 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     return new Promise((res) => { S.gt = setTimeout(() => { S.glimpse = null; if (S.on) compose(); else S.dirty = true; res(true); }, Math.max(16, ms)); });
   }
   function update() {
+    if (S.air && !perf.leaf.turn) landLeaf(); // she was interrupted with the page in the air
     if (!S.on || W.pageFull) return;   // (full: the page stays as it is until it goes over)
     // the writer: a new line committed, a new page begun (her own page turn)
     const ln = W.line;
@@ -312,11 +304,16 @@ export function makeNotebook({ scene, cfg, writer: W, rig, ink, font, perf, emit
     if (ink?.mesh) ink.mesh.visible = false;
   }
   function show(on) {
-    S.on = !!on; group.visible = S.on; if (!S.on) W.lineEnd = null;
+    S.on = perf.leaf.lit = !!on; group.visible = S.on; if (!S.on) W.lineEnd = null;
     if (S.on) { drawDesk(); onPage(); compose(); } else if (ink?.mesh) ink.mesh.visible = true;
   }
-  perf.on?.('pagelift', ({ dir }) => { if (S.on && !S.flipping && dir > 0) drawFlap(S.page); });
-  perf.on?.('page', ({ dir }) => { if (S.on && !S.flipping && dir > 0 && S.live) { S.turned = true; compose(); } }); // the page under the flap is a fresh one
+  // her own page turn while she writes: the page under the leaf is a fresh one, and what she wrote shows through on the left
+  perf.on?.('pagelift', ({ dir }) => { if (S.on && !S.flipping) liftLeaf(dir, () => {
+    if (dir < 0 || !S.live) return;
+    if (S.homework) S.behind = [...S.liveLines].filter(([, tx]) => tx).map(([row, tx]) => [row, tx, 31 * row + 7]);
+    S.turned = true; drawBase();
+  }); });
+  perf.on?.('pageland', landLeaf);
   function state() { return { row: W.line, page: S.page, pages: S.pages.length, live: S.live, crossed: S.pages.map((p) => [...p.crossed]), on: S.on }; }
   return { set, flipTo, cross, glimpse, update, show, state, group, get on() { return S.on; } };
 }

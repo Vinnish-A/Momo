@@ -38,6 +38,7 @@
   const DATED = [1, 412, 655, 868, 1000, 1029, 1030];
   // 她正写到第几套第几题
   const paperNow = () => (({ set, q }) => [set, q])(WW.momo.task());
+  const visitor = () => WW.director.st.said.precName || '';   // 第二幕被踢的那个游客，名字是网页抽的
   function dayDates() {
     return Object.fromEntries(DATED.map((n) => [n, WW.clock.fmtDate(WW.clock.dayDate(n))]));
   }
@@ -45,7 +46,7 @@
   async function turn(kind, key, data = {}, timeoutMs = REPLY_MS) {
     const sid = await session().catch(() => null);
     if (!sid) return null;
-    const body = { ...data, sid, kind, key, dark: WW.sky.dark, dates: dayDates(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
+    const body = { ...data, sid, kind, key, dark: WW.sky.dark, dates: dayDates(), visitor: visitor(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
@@ -543,7 +544,9 @@
       ...payload,
       sid,
       act: payload.act ?? st.stage ?? 1,
+      dark: WW.sky.dark,
       dates: dayDates(),
+      visitor: visitor(),
       paper: paperNow(),
       player_name: payload.player_name ?? st.name ?? '',
       day0_seen: payload.day0_seen ?? Boolean(unlocked.includes('d0001') || st.sawDay0),
@@ -560,7 +563,7 @@
       res = await WW.lag.cover(postMogents('v6-step', body, opts.timeoutMs ?? REPLY_MS));
     } catch (error) {
       console.warn('消息未送达', error.name);
-      WW.ui?.chat?.system?.('消息没发出去，请再试一次');
+      if (body.channel !== 'qbox') WW.ui?.chat?.system?.('消息没发出去，请再试一次');   // 提问箱自己会接着问
       throw error;
     }
     if (res.failure && body.channel.startsWith('dm:')) {

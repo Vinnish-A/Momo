@@ -252,6 +252,7 @@ export const FOLEY_FILES = {
   creak_real_1:           'creak_real_1.mp3',
   creak_real_2:           'creak_real_2.mp3',
   breath_creepy:          'real/breath_creepy.mp3',
+  nail_scratch_plaster:   'real/nail_scratch_plaster.mp3',
 
   // PR #20 Real Foley & 0314 Multi-Genre Seamless Dance Tracks
   ib_glass_palm_press:           'ib_glass_palm_press.mp3',
@@ -896,7 +897,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     : defaultSeed;
   const rng = mulberry32(seed ^ 0xA5C391);
 
-  // 1) PR #20 Dynamic `1–9` Intimacy Rank Keypad PIN (4 unique digits `'1'..'9'`, with legacy `'0468'` only when `?legacy_pin=1`)
+  // 1) PR #20 Dynamic `1–8` Intimacy Rank Keypad PIN (4 unique digits `'1'..'8'`, with legacy `'0468'` only when `?legacy_pin=1`)
   let pin = '';
   const rawPin = devParam('pin') || lsObj.doorPin || lsObj.door_pin || lsObj.pin || lsObj.keypadCode || '';
   if (/^[0-9]{4}$/.test(String(rawPin).trim())) {
@@ -909,7 +910,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
     }
     pin = digits.join('');
   } else {
-    const pool19 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const pool19 = ['1', '2', '3', '4', '5', '6', '7', '8'];
     for (let i = pool19.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       const tmp = pool19[i]; pool19[i] = pool19[j]; pool19[j] = tmp;
@@ -1257,13 +1258,14 @@ const NON_1TO1_STENCIL_LABELS = [
   { stencil: '公共报刊 · 四至六楼', tape: '水电催缴投递处', crossed: '' }
 ];
 
-function makeMailboxDecalTexture(THREE, pbr, info, stateKind, slotIdx) {
+function makeMailboxDecalTexture(THREE, pbr, info, stateKind, slotIdx, onRust) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 160;
+  const wide = info.stencil.includes('·');
+  c.width = wide ? 1536 : 512; c.height = 320;
   const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
 
   // Transparent weathered decal layer (sits cleanly over the real green_metal_rust / rusty_painted_metal PBR flap!)
-  ctx.clearRect(0, 0, 256, 160);
 
   // Dark grime under mail louver slot
   ctx.fillStyle = 'rgba(12, 16, 13, 0.65)';
@@ -1278,16 +1280,16 @@ function makeMailboxDecalTexture(THREE, pbr, info, stateKind, slotIdx) {
     rg.addColorStop(0.55, 'rgba(92, 36, 16, 0.58)');
     rg.addColorStop(1.0, 'rgba(58, 20, 9, 0.88)');
     ctx.fillStyle = rg;
-    ctx.fillRect(8, 86, 240, 74);
+    ctx.fillRect(8, 86, c.width / 2 - 16, 74);
   }
 
   // Faded 1990s red spray-stencil unit label (non-1:1 shared unit numbering!)
   if (info.stencil) {
     ctx.save();
-    ctx.translate(46, 74);
+    ctx.translate(44, 80);
     ctx.rotate(((slotIdx % 5) - 2) * 0.014);
-    ctx.fillStyle = 'rgba(164, 36, 28, 0.80)';
-    ctx.font = 'bold 26px "Noto Serif CJK SC", monospace';
+    ctx.fillStyle = onRust ? 'rgba(222, 210, 180, 0.80)' : 'rgba(164, 36, 28, 0.84)';   // 锈成红的门上喷的是白漆
+    ctx.font = 'bold 40px "Noto Serif CJK SC", monospace';
     ctx.fillText(info.stencil, 0, 0);
     ctx.restore();
   }
@@ -1337,22 +1339,24 @@ function makeMailboxDecalTexture(THREE, pbr, info, stateKind, slotIdx) {
 
 function makeZeroYuanPenFlyerTexture(THREE, maxAniso) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 340;
+  c.width = 768; c.height = 1020;   // 凑近了要读得清
   const ctx = c.getContext('2d');
+  ctx.scale(3, 3);
   ctx.fillStyle = '#c8bf9e';
   ctx.fillRect(0, 0, 256, 340);
   // Mold spots
   for (let i = 0; i < 95; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(42, 52, 38, 0.22)' : 'rgba(74, 58, 38, 0.18)';
-    ctx.beginPath();
-    ctx.arc(Math.random() * 256, Math.random() * 340, 2 + Math.random() * 14, 0, Math.PI * 2);
-    ctx.fill();
+    const x = Math.random() * 256, y = Math.random() * 340, r = 3 + Math.random() * 17;
+    const spot = ctx.createRadialGradient(x, y, 0, x, y, r), rgb = i % 2 ? '74,58,38' : '42,52,38';
+    spot.addColorStop(0, `rgba(${rgb},.24)`); spot.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = spot;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   ctx.fillStyle = '#98221c';
-  ctx.font = 'bold 30px "Noto Sans CJK SC", sans-serif';
+  ctx.font = 'bold 27px "Noto Sans CJK SC", sans-serif';
   ctx.fillText('急修开锁 · 换锁芯', 16, 52);
   ctx.fillStyle = '#1d222c';
-  ctx.font = 'bold 26px monospace';
+  ctx.font = 'bold 22px "Noto Sans CJK SC", sans-serif';
   ctx.fillText('特价 0.00元 圆珠笔', 16, 108);
   ctx.font = '18px "Noto Serif CJK SC", serif';
   ctx.fillText('凭此单到校门文具店', 18, 148);
@@ -1366,8 +1370,9 @@ function makeZeroYuanPenFlyerTexture(THREE, maxAniso) {
 
 function makeIntegralCalculusScrapTexture(THREE, maxAniso) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 192;
+  c.width = 768; c.height = 576;
   const ctx = c.getContext('2d');
+  ctx.scale(3, 3);
   ctx.fillStyle = '#cbbd8e';
   ctx.fillRect(0, 0, 256, 192);
   // Damp rust ring where the brass key sat
@@ -1384,12 +1389,8 @@ function makeIntegralCalculusScrapTexture(THREE, maxAniso) {
   ctx.fillStyle = '#1b2442';
   ctx.font = 'italic 22px serif';
   ctx.fillText('17.  ... ∫₀¹ x²·ln(1+x) dx', 16, 54);
-  ctx.font = '18px monospace';
+  ctx.font = '15px monospace';
   ctx.fillText('= [ x³/3 ln(1+x) ]₀¹ - ...', 18, 92);
-  ctx.fillStyle = 'rgba(24, 30, 56, 0.85)';
-  ctx.font = '17px "Noto Serif CJK SC", serif';
-  ctx.fillText('备用钥匙留信箱 别回楼上', 18, 146);
-
   const t = new THREE.CanvasTexture(c);
   if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = maxAniso;
@@ -1400,13 +1401,15 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   const {
     pbr,
     foyerGroup,
+    ironDoor,
     interactables,
     audio,
     seed,
     pin,
     onUnlock1FDoor,
     onPickupBrassKey,
-    triggerFpvAction
+    triggerFpvAction,
+    say
   } = opts;
 
   const rng = mulberry32((seed ^ 0x38B09D) >>> 0);
@@ -1499,12 +1502,10 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   drainPipe.position.set(2.12, H / 2, 6.84);
   porchGroup.add(drainPipe);
 
-  // Dim grimy porch bulkhead lamp + rainy courtyard moonlight spill so the 38 mailboxes read moodily while grazing flashlight pops PBR!
-  const porchBulkheadLight = new THREE.PointLight(0xd99b56, 3.2, 6.2, 1.65);
-  porchBulkheadLight.position.set(0.15, 2.44, 7.65);
+  // 院子里漏进来的一点夜光。门廊顶上那盏是声控灯，在 tongzilou.html 里和楼道的灯一起登记
   const porchRainMoonLight = new THREE.PointLight(0x5c82a6, 2.4, 7.5, 1.55);
   porchRainMoonLight.position.set(0.0, 2.25, 10.55);
-  porchGroup.add(porchBulkheadLight, porchRainMoonLight);
+  porchGroup.add(porchRainMoonLight);
 
   // --- 2. 1F SECURITY DOOR BRASS KEYHOLE CYLINDER + 3D WORN `0/4/6/8` KEYPAD ---
   // Mounted directly on the 1F Security Door leaf (`ironDoor1FPivot`) & doorframe (`z = 6.60..6.70`)
@@ -1518,20 +1519,24 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   });
   const lockEscutcheon = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.016, 20), brassLockMat);
   lockEscutcheon.rotation.x = Math.PI / 2;
-  lockEscutcheon.position.set(0.50, 1.06, 6.61);
+  lockEscutcheon.position.set(1.22, 1.06, 0.05);
   const lockSlit = new THREE.Mesh(
     new THREE.BoxGeometry(0.005, 0.022, 0.018),
     new THREE.MeshBasicMaterial({ color: 0x070606 })
   );
-  lockSlit.position.set(0.50, 1.06, 6.612);
+  lockSlit.position.set(1.22, 1.06, 0.052);
   const doorHandleBar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.18, 0.045), rustPipeMat);
-  doorHandleBar.position.set(0.50, 1.22, 6.625);
-  porchGroup.add(lockEscutcheon, lockSlit, doorHandleBar);
+  doorHandleBar.position.set(1.22, 1.22, 0.065);
+  // 锁和把手跟着门扇转
+  const doorLock = new THREE.Group();
+  doorLock.name = 'doorLock';
+  doorLock.add(lockEscutcheon, lockSlit, doorHandleBar);
+  ironDoor.add(doorLock);
 
   // Register 1F security door lock cylinder interactable (dual unlock: brass key OR keypad!)
   const securityDoorLockInteractable = {
     type: 'security_door_lock',
-    x: 0.50,
+    x: 0,
     y: 1.08,
     z: 6.63,
     floor: 1,
@@ -1780,7 +1785,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     // Per-slot non-1:1 stencil / medical tape / blacked-out name decal overlay
     const labelInfo = NON_1TO1_STENCIL_LABELS[sd.index % NON_1TO1_STENCIL_LABELS.length];
     const decalMat = new THREE.MeshStandardMaterial({
-      map: makeMailboxDecalTexture(THREE, pbr, labelInfo, sd.state, sd.index),
+      map: makeMailboxDecalTexture(THREE, pbr, labelInfo, sd.state, sd.index, isHeavyRust),
       transparent: true,
       roughness: 0.78,
       metalness: 0.15,
@@ -1814,7 +1819,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     slotRoot.add(hitBox);
 
     // 3) State-Specific Physical Details & 3D Props Inside Cavities
-    let initialAngle = 0;
+    let initialAngle = 0, inside = '', page = null;   // 里面的东西；page 是能拿起来读的纸
     if (sd.state === 'open_broken') {
       // 40°–68° ajar (`0.70 .. 1.19 rad`) hanging crookedly on one broken hinge, ZERO clicks required!
       initialAngle = 0.72 + (openBrokenCount / 5) * 0.45;
@@ -1838,6 +1843,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         flyerProp.rotation.z = 0.20;
         flyerProp.position.set(-0.038, -sd.h / 2 + 0.026, 0.015);
         slotRoot.add(flyerProp);
+        inside = '里面有张纸'; page = flyerTex.image;
       } else if (propRoll === 1) {
         // Wet clump of tangled pitch-black hair inside compartment!
         const hairGrp = new THREE.Group();
@@ -1852,12 +1858,14 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
           hairGrp.add(strand);
         }
         slotRoot.add(hairGrp);
+        inside = '里面一绺湿头发';
       } else {
         // Flattened dusty 1990s plastic milk bag
         const milkBag = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.14), milkBagMat);
         milkBag.position.set(-0.08, -sd.h / 2 + 0.012, -0.01);
         milkBag.rotation.y = 0.22;
         slotRoot.add(milkBag);
+        inside = '里面一只压扁的奶袋';
       }
       openBrokenCount++;
     } else if (sd.state === 'welded_rusted_shut') {
@@ -1882,10 +1890,10 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       if (sd.index !== keySlotIndex && (sd.index % 2 === 0)) {
         // Yellowed utility slip with blacked-out name inside
         const slip = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.14), integralMat);
-        slip.rotation.x = -Math.PI / 2;
-        slip.rotation.z = -0.15;
-        slip.position.set(-0.09, -sd.h / 2 + 0.010, 0.0);
+        slip.rotation.set(-0.42, Math.PI / 2, 0.08, 'YXZ');   // 斜靠在里面，站着就看得见
+        slip.position.set(-0.12, -sd.h / 2 + 0.072, 0.0);
         slotRoot.add(slip);
+        inside = '里面有张纸'; page = integralTex.image;
       }
     } else if (sd.state === 'bent_false_hope_jam') {
       // Tiny metallic glint inside (3D bent steel wire / soda pull-tab) + bent internal tongue!
@@ -1905,10 +1913,10 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     let keyAssembly = null;
     if (sd.index === keySlotIndex) {
       const scrapMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.11), integralMat);
-      scrapMesh.rotation.x = -Math.PI / 2;
-      scrapMesh.rotation.z = 0.10;
-      scrapMesh.position.set(-0.072, -sd.h / 2 + 0.010, 0.012);
+      scrapMesh.rotation.set(-0.42, Math.PI / 2, -0.08, 'YXZ');
+      scrapMesh.position.set(-0.12, -sd.h / 2 + 0.058, 0.012);
       slotRoot.add(scrapMesh);
+      inside = '里面有张纸'; page = integralTex.image;
 
       keyAssembly = new THREE.Group();
       const kBow = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.003, 20), brassLockMat);
@@ -1947,6 +1955,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       keySlideProgress: 0,
       keyBaseX: -0.056,
       keyAssembly,
+      inside, page, tried: false,
       worldPos: new THREE.Vector3(wallFaceX, sd.y, sd.z),
       doorPivot,
       flapMesh,
@@ -1958,6 +1967,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       isOpened: sd.state === 'open_broken',
       jamSnapTimer: 0,
       jiggleTimer: 0,
+      wobble: 0,
       upstairsEchoTimer: -1
     };
 
@@ -2007,26 +2017,34 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     revealKeyIfPresent(slot);
   }
 
+  const openedText = (slot) => '拉开了，' + (slot.hasKey ? '里面压着把钥匙' : slot.inside || '里面是空的');
+
   function interactWithSlot(slot) {
-    if (!slot) return false;
     audio.init();
 
     // If the key inside this open slot is already revealed, clicking the slot also picks up the key!
     if (slot.hasKey && slot.keyRevealed && !slot.keyPickedUp) {
       pickupBrassKey(slot);
-      return true;
+      return { text: '拿到了黄铜钥匙' };
     }
+    slot.tried = true;
+    // 开着的格子：有纸就拿起来看，没有就碰一下箱门
+    const look = (empty) => {
+      slot.wobble = 0.7;
+      audio.playSample('mailbox_open_smooth_2', { gain: 0.34, rate: 1.16, pan: -0.2, wet: 0.25 });
+      triggerFpvAction('mailbox_smooth', 0.45);
+      return { text: slot.inside || empty, page: slot.page };
+    };
 
     switch (slot.state) {
       case 'open_broken':
-        // Already open/broken — zero clicks needed
-        return true;
+        return look('箱门已经坏了，里面是空的');
 
       case 'welded_rusted_shut':
         // 0° movement, 0.26s welded thud + stiff FPV left-hand jolt!
         audio.playSample('mailbox_welded_thud', { gain: 0.74, rate: 0.98 + Math.random() * 0.05, pan: -0.2, maxDur: 0.28, wet: 0.25 });
         triggerFpvAction('mailbox_welded', 0.28);
-        return true;
+        return { text: '锈死了，拉不动' };
 
       case 'smooth_ajar':
         if (!slot.isOpened) {
@@ -2036,29 +2054,32 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
           audio.playSample(sfx, { gain: 0.64, rate: 1.0, pan: -0.2, wet: 0.30 });
           triggerFpvAction('mailbox_smooth', 0.75);
           revealKeyIfPresent(slot);
-        } else {
-          slot.isOpened = false;
-          slot.targetAngle = 0.038;
-          audio.playSample('mailbox_open_smooth_2', { gain: 0.42, rate: 1.12, pan: -0.2, wet: 0.25 });
-          triggerFpvAction('mailbox_smooth', 0.45);
+          return { text: openedText(slot) };
         }
-        return true;
+        if (slot.page) return look();
+        slot.isOpened = false;
+        slot.targetAngle = 0.038;
+        audio.playSample('mailbox_open_smooth_2', { gain: 0.42, rate: 1.12, pan: -0.2, wet: 0.25 });
+        triggerFpvAction('mailbox_smooth', 0.45);
+        return { text: '合上了' };
 
       case 'rusted_swollen_multi_yank':
-        if (slot.isOpened) return true;
+        if (slot.isOpened) return look('里面是空的');
         slot.yankCount++;
         if (slot.yankCount === 1) {
-          slot.targetAngle = (3.0 * Math.PI) / 180; // 2.5mm / 3°
+          slot.targetAngle = (6.0 * Math.PI) / 180;
           audio.playSample('mailbox_rust_tug_1', { gain: 0.70, rate: 1.0, pan: -0.2, wet: 0.35 });
           triggerFpvAction('mailbox_rust_tug_1', 0.44);
-        } else if (slot.yankCount === 2) {
-          slot.targetAngle = (7.0 * Math.PI) / 180; // 7°
+          return { text: '锈住了，松了一点' };
+        }
+        if (slot.yankCount === 2) {
+          slot.targetAngle = (13.0 * Math.PI) / 180;
           audio.playSample('mailbox_rust_tug_2', { gain: 0.76, rate: 1.0, pan: -0.2, wet: 0.38 });
           triggerFpvAction('mailbox_rust_tug_2', 0.48);
-        } else {
-          burstOpenRustSlot(slot);
+          return { text: '又松了一点' };
         }
-        return true;
+        burstOpenRustSlot(slot);
+        return { text: openedText(slot) };
 
       case 'bent_false_hope_jam':
         // Opens 1.5cm (11°), jams against bent tongue with rattle, snaps back shut!
@@ -2066,15 +2087,14 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         slot.jamSnapTimer = 0.36;
         audio.playSample('mailbox_jam_rattle', { gain: 0.72, rate: 1.0, pan: -0.2, wet: 0.34 });
         triggerFpvAction('mailbox_jam', 0.56);
-        return true;
+        return { text: '开了条缝又弹回去，锁舌卡住了' };
 
       case 'locked_cylinder_jiggle':
         slot.jiggleTimer = 0.34;
         audio.playSample('mailbox_lock_jiggle', { gain: 0.62, rate: 1.0 + (Math.random() - 0.5) * 0.06, pan: -0.2, wet: 0.22 });
         triggerFpvAction('mailbox_jiggle', 0.36);
-        return true;
+        return { text: '锁着，只晃了两下' };
     }
-    return false;
   }
 
   function pickupBrassKey(slot) {
@@ -2154,13 +2174,14 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       } else {
         hs.holdTugSec += dt;
         const holdProg = clamp01(hs.holdTugSec / 2.2);
-        hs.targetAngle = Math.max(hs.targetAngle, (8.5 * Math.PI / 180) * holdProg);
+        hs.targetAngle = Math.max(hs.targetAngle, (18 * Math.PI / 180) * holdProg);
         if (Math.floor((hs.holdTugSec - dt) * 1.6) !== Math.floor(hs.holdTugSec * 1.6) && hs.holdTugSec < 2.0) {
           audio.playSample('mailbox_rust_tug_2', { gain: 0.55, rate: 0.96 + holdProg * 0.12, pan: -0.2, wet: 0.30 });
           triggerFpvAction('mailbox_rust_tug_2', 0.42);
         }
         if (hs.holdTugSec >= 2.20) {
           burstOpenRustSlot(hs);
+          say(hs.label + ' · ' + openedText(hs));
           porchState.holdingSlot = null;
         }
       }
@@ -2190,6 +2211,10 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         sl.jiggleTimer = Math.max(0, sl.jiggleTimer - dt);
         // 1.5° (`0.026 rad`) rapid lock cam rattle
         extraShake = Math.sin(nowSec * 92.0) * 0.026 * (sl.jiggleTimer / 0.34);
+      }
+      if (sl.wobble > 0) {
+        sl.wobble = Math.max(0, sl.wobble - dt);
+        extraShake = Math.sin(sl.wobble * 21) * 0.26 * sl.wobble;
       }
 
       const speed = sl.state === 'smooth_ajar' ? 6.2 : (sl.jamSnapTimer <= 0 && sl.state === 'bent_false_hope_jam' ? 18.0 : 12.5);
@@ -2229,9 +2254,11 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     }
     if (porchState.focusedMailbox) {
       const sl = porchState.focusedMailbox;
-      let suffix = '[E] 拉信报箱门';
-      if (sl.state === 'open_broken') suffix = '破损敞开';
-      else if (sl.isOpened) suffix = '已拉开';
+      const verdict = { welded_rusted_shut: '锈死了', bent_false_hope_jam: '卡住了', locked_cylinder_jiggle: '锁着' }[sl.state];
+      const open = sl.isOpened;
+      // 试过拉不开的记在箱子上，省得在三十八格里绕回来
+      const suffix = open ? (sl.page ? '[E] 看里面的纸' : sl.state === 'open_broken' ? '破损敞开' : '已拉开')
+        : sl.tried && verdict || '[E] 拉信报箱门';
       return {
         type: 'porch_mailbox',
         slot: sl,

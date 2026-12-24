@@ -104,14 +104,20 @@ class Game:
                     p.wait_for_function("!WW.ui.launcher.isOpen()", timeout=30000)
                 if p.locator(".gt-btn").is_visible():
                     p.click(".gt-btn")
+                # The story only starts once the name is in.
+                p.wait_for_selector("#nk-input", timeout=30000)
+                p.fill("#nk-input", arg)
+                p.click(".nk-form .btn-primary")
                 p.wait_for_function("!!WW.story?.current", timeout=45000)
-                if p.locator("#nk-input").is_visible():
-                    p.fill("#nk-input", arg)
-                    p.click(".nk-form .btn-primary")
             elif cmd == "卡住":
                 self.stuck.append(f"{self.i} {arg}")
             elif cmd == "没看懂":
                 self.unclear.append(f"{self.i} {arg}")
+            elif cmd == "快进":
+                # Moves this player's own story clock; nothing on the page is touched.
+                self.ahead = getattr(self, "ahead", 0) + int(arg)
+                p.context.set_extra_http_headers({"x-playtest-seconds": str(self.ahead)})
+                p.evaluate("WW.story.refresh()")
             elif cmd != "帮助":
                 act(p, line)
         except (ValueError, KeyError, IndexError, TypeError, Error) as e:
@@ -156,13 +162,14 @@ def main():
     parser.add_argument("--model", action="store_true")
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--at")
+    parser.add_argument("--phone", action="store_true")
     parser.add_argument("--name", default="青枣")
     parser.add_argument("--out", type=Path)
     opt = parser.parse_args()
     if opt.out:
         opt.out.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="momo-run-", dir=opt.out))
-    with room(opt.model, opt.headed, opt.at) as page:
+    with room(opt.model, opt.headed, opt.at, opt.phone) as page:
         game = Game(page, folder)
         try:
             game.step("查看" if opt.at else "新档 " + opt.name)

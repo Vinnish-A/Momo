@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 
 
 @contextmanager
-def room(model=False, headed=False, at=None):
+def room(model=False, headed=False, at=None, phone=False):
     with (
         tempfile.TemporaryDirectory(prefix="momo-real-") as temp,
         socket.socket() as unused,
@@ -69,7 +69,7 @@ def room(model=False, headed=False, at=None):
                     ],
                 )
                 try:
-                    with fresh_page(b, port, at) as page:
+                    with fresh_page(b, port, at, phone) as page:
                         yield page
                 finally:
                     b.close()
@@ -84,8 +84,9 @@ def room(model=False, headed=False, at=None):
 
 
 @contextmanager
-def fresh_page(b, port, at):
-    ctx = b.new_context(viewport={"width": 1200, "height": 820}, locale="zh-CN")
+def fresh_page(b, port, at, phone=False):
+    size = dict(width=390, height=844) if phone else dict(width=1200, height=820)
+    ctx = b.new_context(viewport=size, has_touch=phone, is_mobile=phone, locale="zh-CN")
     ctx.add_init_script(path=HERE / "ears.js")
     p = ctx.new_page()
     p.set_default_timeout(5000)

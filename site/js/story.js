@@ -166,17 +166,28 @@
       // 给每一问完整的作答时间。输入法候选尚未上屏时也算正在输入。
       const input=WW.ui.chat.inputEl;
       let timer;
+      const busy=new Set();
       const arm=()=>{
         clearTimeout(timer);
-        timer=setTimeout(()=>send('/timeout'),s.timeout*1000+100);
+        if(!busy.size)timer=setTimeout(()=>send('/timeout'),s.timeout*1000+100);
       };
       input.addEventListener('compositionstart',()=>clearTimeout(timer),{signal});
       input.addEventListener('compositionend',arm,{signal});
       input.addEventListener('input',e=>{if(!e.isComposing)arm();},{signal});
+      // 她正在问、话已经发出去等她答，这几秒都不算沉默。
+      on('stay:busy',({who,on})=>{
+        busy[on?'add':'delete'](who);
+        busy.size?clearTimeout(timer):arm();
+      });
       cleanup(()=>clearTimeout(timer));
       arm();
     } else if (seconds != null && ![...CLOCKED,...WW.director.ladder].includes(s.node)) {
-      later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), () => canMiss ? choose('miss') : send('/timeout'));
+      later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), async () => {
+        // 芝士起哄：点播打到一半，或者已经发出去还没轮到她做，都等他一下
+        const ordering=()=>WW.action.window('act1_hype')?.ordering || /^[\/／]/.test(WW.ui.chat.inputValue().trim());
+        for(let i=0;s.node==='request' && ordering() && i<100;i++) await wait(200);
+        if(valid()) canMiss ? choose('miss') : send('/timeout');
+      });
     }
     Promise.resolve().then(async()=>{
       if(!valid()) return;

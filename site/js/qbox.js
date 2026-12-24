@@ -16,69 +16,75 @@
 
   async function ask({ text }) {
     const box = state();
-    const stage = director.st.stage;
     if (box.closed || ui.isLocked() || ui.pending()) return;
     if (!director.st.name) { ui.restoreDraft(text); director.askName(); return; }
     delete box.gray;
+    box.waiting = text;
+    director.save();
     ui.setPending(true);
-    // 她人在门外：问题先留在箱子里，等她回来才答
-    if (WW.story.current?.absent) { box.waiting = text; director.save(); return; }
+    await deliver();
+  }
+
+  // 投进去的问题一直留在箱子里，直到她答。她人在门外就等她回来；没连上就隔一会儿再问，答案晚到也照样送到。
+  let delivering = false;
+  async function deliver() {
+    const box = state();
+    if (delivering || !box.waiting) return;
+    delivering = true;
     try {
-      let outcome;
-      try {
-        outcome = await WW.api.v6Step({ channel: 'qbox', text }, { deferStory: true });
-      } catch (error) {
-        if (state() === box && !director.st.ended && director.st.stage === stage) {
-          ui.restoreDraft(text);
-          ui.hint('没连上，等一下再发吧。');
-        }
-        return;
+      for (let tries = 0; ; tries++) {
+        if (WW.story.current?.absent) return;
+        const outcome = await WW.api.v6Step({ channel: 'qbox', text: box.waiting }, { deferStory: true }).catch(error => {
+          console.warn('[qbox] 没连上，稍后再问', error);
+          return null;
+        });
+        if (state() !== box || director.st.ended) return;
+        if (outcome && !outcome.failure) return settle(box, outcome);
+        if (outcome) WW.story.update(outcome);
+        await new Promise(done => setTimeout(done, Math.min(60000, 4000 * 2 ** tries)));
+        if (state() !== box || director.st.ended) return;
       }
-      if (state() !== box || director.st.ended || director.st.stage !== stage) return;
-      WW.story.update(outcome);
-      if (!outcome.ok) { ui.hint('没有收到回复'); return; }
-      if (outcome.mutations?.qbox_solution_clean === 'TAINTED_ASKED') {
-        WW.runState.taint({ qboxSolutionNotAsked: false });
-        director.st.askedQboxSolution = true;
-      }
-      sync(outcome);
-      director.save();
-      if (outcome.failure) {
-        ui.restoreDraft(text);
-        ui.hint('没有收到回复，稍后再试。');
-        return;
-      }
-      if (box.closed && !outcome.reply.length) {
-        invite();
-        return;
-      }
-      WW.api.applyOutcome(outcome, text);
-      const answer = outcome.reply.join(' ');
-      if (!answer) return;
-      box.history.push({ q: text, a: answer, at: Date.now() });
-      director.save();
-      ui.refreshHistory();
-      ui.setUnread(true);
-      // 当面说破了她：她赖不掉，托着腮玩味地笑着看你，箱子锁上
-      if (outcome.decision === 'found_out' && box.closed) {
-        box.foundOut = true;
-        director.save();
-        WW.action.perform({ id: 'taunt_lonely_chuckle' });
-      }
-      WW.bus.emit('story:qboxAnswered', { text, stage: director.st.stage });
     } finally {
-      ui.setPending(false);
+      delivering = false;
     }
   }
 
-  WW.bus.on('story:sync', ({ absent }) => {
-    const box = state(), text = box.waiting;
-    if (!text) return;
-    ui.setPending(true);
-    if (absent) return;
+  function settle(box, outcome) {
+    const text = box.waiting;
     delete box.waiting;
     ui.setPending(false);
-    ask({ text });
+    WW.story.update(outcome);
+    if (!outcome.ok) { ui.hint('没有收到回复'); return; }
+    if (outcome.mutations?.qbox_solution_clean === 'TAINTED_ASKED') {
+      WW.runState.taint({ qboxSolutionNotAsked: false });
+      director.st.askedQboxSolution = true;
+    }
+    sync(outcome);
+    director.save();
+    if (box.closed && !outcome.reply.length) {
+      invite();
+      return;
+    }
+    WW.api.applyOutcome(outcome, text);
+    const answer = outcome.reply.join(' ');
+    if (!answer) return;
+    box.history.push({ q: text, a: answer, at: Date.now() });
+    director.save();
+    ui.refreshHistory();
+    ui.setUnread(true);
+    // 当面说破了她：她赖不掉，托着腮玩味地笑着看你，箱子锁上
+    if (outcome.decision === 'found_out' && box.closed) {
+      box.foundOut = true;
+      director.save();
+      WW.action.perform({ id: 'taunt_lonely_chuckle' });
+    }
+    WW.bus.emit('story:qboxAnswered', { text, stage: director.st.stage });
+  }
+
+  WW.bus.on('story:sync', () => {
+    if (!state().waiting) return;
+    ui.setPending(true);
+    deliver();
   });
 
   // 提问箱小游戏：从现有的小游戏库里轮换。尝试次数跟着本次锁走，中途退出不算一局。

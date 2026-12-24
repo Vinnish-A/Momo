@@ -387,9 +387,18 @@
     scrollRaf = requestAnimationFrame(() => {
       scrollRaf = 0;
       const p = player(); if (!p) return;
+      veilHole(p);
       _.emit('ui:scroll', { playerRect: _.visibleRect(p), scrollY: root.scrollY, mini: mini.on });
       playerVis(p);
     });
+  }
+  // 整页黑下去的时候，黑幕上给画面留的洞跟着画面走：点输入框页面往上滚，不漏出一条亮的
+  function veilHole(p) {
+    const veil = doc.querySelector('.ib-page-blackout-veil.is-on');
+    if (!veil) return;
+    const r = p.getBoundingClientRect();
+    const at = { '--ib-px': Math.ceil(r.left) + 1, '--ib-py': Math.ceil(r.top) + 1, '--ib-pr': Math.floor(r.right) - 1, '--ib-pb': Math.floor(r.bottom) - 1 };
+    for (const k in at) veil.style.setProperty(k, at[k] + 'px');
   }
   let lastVis = -1;
   function playerVis(p) {
@@ -406,7 +415,7 @@
   ui.playerRect = () => { const p = player(); return p ? _.visibleRect(p) : null; };
 
   // ---------------------------------------------------------------- 手机五段式工作区栏（#mobile-tabs）与高度自适应
-  let mTab = 'chat'; // 'chat' | 'dm' | 'qbox' | 'vods' | 'rank'
+  let mTab = 'chat'; // 'chat' | 'dm' | 'vods' | 'rank'
   const phoneLive = () => root.matchMedia('(max-width: 760px)').matches && doc.body.classList.contains('route-live') && !(mini.on && mini.via === 'route');
 
   function syncMobileTabsDom() {
@@ -420,16 +429,17 @@
     }
   }
 
-  function setMobileTab(next, opts = {}) {
+  function setMobileTab(next) {
     if (next === 'public') next = 'chat';
     if (next === 'board' || next === 'intimacy') next = 'rank';
-    if (!['chat', 'dm', 'qbox', 'vods', 'rank'].includes(next)) next = 'chat';
+    // 提问箱是盖在上面的弹窗，不是一页：关掉以后页签和输入栏都还在原来的地方
+    if (next === 'qbox') { ui.qbox.open(); return mTab; }
+    if (!['chat', 'dm', 'vods', 'rank'].includes(next)) next = 'chat';
     mTab = next;
     syncMobileTabsDom();
     if (next === 'chat' && ui.chat && ui.chat.setTab) ui.chat.setTab('public', { fromMobile: true });
     else if (next === 'dm' && ui.chat && ui.chat.setTab) ui.chat.setTab('dm', { fromMobile: true });
     else if (next === 'rank' && ui.chat && ui.chat.setTab) ui.chat.setTab('intimacy', { fromMobile: true });
-    else if (next === 'qbox' && !opts.noModal && ui.qbox && !ui.qbox.isOpen()) ui.qbox.open();
     fitPhoneChat();
     _.emit('ui:mobileTab', { tab: mTab });
     return mTab;
@@ -487,7 +497,7 @@
   _.on('ui:chatTab', (p) => {
     if (!p || p.fromMobile) return;
     const mapped = p.tab === 'dm' ? 'dm' : p.tab === 'intimacy' ? 'rank' : 'chat';
-    if (mTab !== mapped && (mTab === 'chat' || mTab === 'dm' || mTab === 'rank')) {
+    if (mTab !== mapped && mTab !== 'vods') {
       mTab = mapped;
       syncMobileTabsDom();
       fitPhoneChat();
@@ -501,7 +511,7 @@
   function fitPhoneChat() {
     const col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
     if (!col || !slot) return;
-    if (!phoneLive() || mTab === 'vods' || mTab === 'qbox') {
+    if (!phoneLive() || mTab === 'vods') {
       col.style.height = '';
       col.style.minHeight = '';
       return;
@@ -516,8 +526,22 @@
   }
   ui._fitPhoneChat = fitPhoneChat;
 
+  // 手机上画面加高（投屏、她写你名字的手部机位）：页签和弹幕跟着往下让，收回时原样回去
+  ui.tall = function (on) {
+    const html = doc.documentElement, col = doc.querySelector('.chat-col'), y = root.scrollY;
+    on = on && phoneLive();
+    if (html.classList.contains('pc-tall') === on) return;
+    html.classList.toggle('pc-tall', on);
+    if (!col || !col.offsetParent) return;
+    col.style.height = '200vh';   // 先撑开，滚得回原处，再按剩下的高度收
+    root.scrollTo({ top: y, behavior: 'instant' });
+    fitPhoneChat();
+  };
+  _.on('ui:cam', ({ cam }) => ui.tall(cam === 'hand' && doc.documentElement.classList.contains('story-climax')));
+  _.on('story:diary_hand_pov', () => ui.tall(true));   // 刷新直接回到这一段时，切机位比页面先到
+
   function pinPhoneChat() {
-    if (!phoneLive() || mTab === 'vods' || mTab === 'qbox') return;
+    if (!phoneLive() || mTab === 'vods') return;
     fitPhoneChat();
     const mt = doc.getElementById('mobile-tabs'), col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
     const anchor = (mt && mt.offsetParent) ? mt : col;
@@ -529,7 +553,7 @@
 
   ui.showChat = function () {
     if (phoneLive()) {
-      if (mTab === 'vods' || mTab === 'qbox') setMobileTab('chat', { noModal: true });
+      if (mTab === 'vods') setMobileTab('chat');
       pinPhoneChat();
       return;
     }
@@ -542,6 +566,7 @@
   const pinSoon = () => { requestAnimationFrame(pinPhoneChat); setTimeout(pinPhoneChat, 350); };
   doc.addEventListener('focusin', (e) => { if (e.target.closest && e.target.closest('#chat') && e.target.matches('input, textarea')) pinSoon(); });
   _.on('chat:send', pinSoon);
+  _.on('games:end', pinSoon);   // 小游戏收掉以后，信息条和页签栏还露在画面下边
   if (root.visualViewport) root.visualViewport.addEventListener('resize', () => { fitPhoneChat(); if (chatFocused()) pinSoon(); });
   root.addEventListener('resize', fitPhoneChat);
   root.addEventListener('scroll', fitPhoneChat, {passive:true});

@@ -1,4 +1,5 @@
 import { driveCarousel } from '/motions/motions/carousel-dance.js';
+import { BEAT, CUES, driveEntrance, entranceFloor, entranceId } from '/motions/motions/carousel-entrance.js';
 // ============================================================================
 // MOMO PR #20 — `0314` ALWAYS-OPEN LUXURY SAFE ROOM (3D MOMO DANCE CAROUSEL
 // + MULTI-GENRE LONG TRACKS + DARK-DECEPTION ANTI-CAMPING DIRECTOR)
@@ -61,6 +62,7 @@ export const SAFE314_DANCE_CAROUSEL = [
   { code: 'M108', id: 'fn_waterworks_jubilation', zh: 'M108 堡垒之夜 · 假哭秒变狂喜欢呼', track: 'safe314_track_fortnite', dur: 3.2, bpm: 120 }
 ];
 
+const ENTRANCE_TRACK = 'safe314_track_electro';   // 现有四首里最快、低频最重的一首
 const ALL_314_TRACKS = [
   'safe314_track_disco',
   'safe314_track_hiphop',
@@ -649,8 +651,20 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     corridorGroup3F,
     instantiateBuiltInMomo,
     audio,
-    onEnterThreshold
+    camera,
+    floorMat,
+    slabMat,
+    entries,          // 这一局已经进来过几次；0 就是还没登过场
+    onEnterThreshold, // 每次跨进门槛
+    onShow,           // 登场炸开的那一帧
+    saveEntries
   } = opts;
+
+  // 登场以前屋里只有普通的灯：舞台的东西都藏着，灯的亮度是 0（不摘灯，免得炸开那一帧重编着色器）
+  const DANCER_X = -0.14, DANCER_Z = 1.98, DANCER_FACE_YAW = Math.PI;
+  const floor = entranceFloor(THREE, { floor: floorMat, slab: slabMat, size: [3.4, 3.5], middle: 1.80, hole: [DANCER_X, DANCER_Z] });
+  floor.root.position.y = 0.004;
+  safeRoomGroup.add(floor.root);
 
   const H = 2.74;
   // Room `0314` is on the `even` side (`z = +1.55`, interior extends toward `+Z`, doorway faces `-Z` into 3F corridor!)
@@ -806,7 +820,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     beam.rotation.x = 0.25;
 
     stageRigGroup.add(can, lens, spot, spot.target, beam);
-    return { cfg, spot, lensMat, beamMat };
+    return { cfg, spot, lensMat, beamMat, meshes: [can, lens, beam] };
   });
 
   // Backlight halo fill behind Momo dancer so her silhouette & hair gleam richly on camera!
@@ -815,9 +829,9 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   stageRigGroup.add(dancerRimFill);
 
   // 3) Instantiate 3D Momo Dancer Rig (`momo-aloof.vrm` facing `-Z` toward open doorway, `yaw = Math.PI`)
-  const DANCER_X = -0.14, DANCER_Z = 1.98, DANCER_FACE_YAW = Math.PI;
+  const UNSEEN_Y = -60;   // 登场以前她在楼外很深的地方：照样送进显卡，出来时不卡
   const builtInInst = instantiateBuiltInMomo();
-  builtInInst.root.position.set(DANCER_X, 0.0, DANCER_Z);
+  builtInInst.root.position.set(DANCER_X, UNSEEN_Y, DANCER_Z);
   safeRoomGroup.add(builtInInst.root);
 
   let activeAdapter = wrapBuiltInMomoRig(THREE, builtInInst, DANCER_FACE_YAW);
@@ -881,11 +895,14 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       safeRoomGroup.add(vrm.scene);
       builtInInst.root.visible = false;
       activeAdapter = wrapExternalThreeVrm(THREE, vrm, DANCER_FACE_YAW);
-      applySafeDancePose(THREE, activeAdapter, SAFE314_DANCE_CAROUSEL[rt.carouselIndex], rt.itemElapsed, true);
+      pose(true);
     } catch (_) {
       // Silent graceful fallback to built-in 49-bone skinned `momo-aloof.vrm` dancer rig!
     }
   })();
+
+  const showMeshes = [corridorSpillBeam, trussBar, stageFloorDisc, boomBox, ...fixtures.flatMap((f) => f.meshes)];
+  showMeshes.forEach((m) => { m.visible = entries > 0; });
 
   // 4) Runtime Carousel & Luxury Show State
   const rt = {
@@ -893,20 +910,37 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     itemElapsed: 0.0,
     totalDanceTime: 0.0,
     inSafeRoom: false,
-    entranceShowFlash: 0.0,
-    activeTrack: 'safe314_track_disco',
+    show: entries ? 'dance' : 'empty',   // empty 空屋 → enter 登场 → dance
+    showT: 0,
+    held: 0,          // 他没在看，地板多顶了几秒
+    insideFor: 0,
+    stillFor: 0,
+    activeTrack: null,
     lastElbowsDeg: { left: 135, right: 135, min: 135 },
     minObservedElbowDeg: 180,
-    entryCount: 0
+    entryCount: entries
   };
 
-  // Apply initial frame-0 M85 pose right away!
-  rt.lastElbowsDeg = applySafeDancePose(THREE, activeAdapter, SAFE314_DANCE_CAROUSEL[0], 0.0);
-  rt.minObservedElbowDeg = Math.min(rt.minObservedElbowDeg, rt.lastElbowsDeg.min);
+  function pose(reset = false) {
+    const item = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
+    if (rt.show === 'enter') {
+      rt.lastElbowsDeg = WW.action.frame('314', entranceId, () =>
+        driveEntrance(THREE, activeAdapter, floor, rt.showT, reset, solveLimbIK));
+      return;
+    }
+    activeAdapter.root.position.y = rt.show === 'empty' ? UNSEEN_Y : 0;
+    if (rt.show === 'empty') return;
+    rt.lastElbowsDeg = applySafeDancePose(THREE, activeAdapter, item, rt.itemElapsed, reset);
+    rt.minObservedElbowDeg = Math.min(rt.minObservedElbowDeg, rt.lastElbowsDeg.min);
+  }
+  if (rt.show === 'dance') floor.pose(Infinity);
+  pose(true);
 
   function syncAudioMix(playerState, computeStereoPanTo) {
+    if (rt.show === 'empty') return;
     const item = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
-    rt.activeTrack = item.track;
+    const entering = rt.show === 'enter';
+    rt.activeTrack = entering ? ENTRANCE_TRACK : item.track;
 
     if (rt.inSafeRoom) {
       // Inside 0314: duck corridor muffled leak & chase noise, bring up active full-range dance track with smooth crossfade!
@@ -915,7 +949,9 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.15);
       audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.15);
       ALL_314_TRACKS.forEach((trk) => {
-        audio.setLoopGain(trk, trk === rt.activeTrack ? 0.56 : 0.0, 0, 0.75);
+        // 登场曲第一帧就是满的；换到第一支舞也是一刀切，之后换曲才慢慢接
+        audio.setLoopGain(trk, trk === rt.activeTrack ? (entering ? 0.98 : 0.56) : 0.0, 0,
+          entering || rt.totalDanceTime < 0.3 ? 0.02 : 0.75);
       });
     } else {
       // Outside 0314: silence indoor full-range tracks, leak `safe314_corridor_muffled_loop` into 3F corridor attenuated by distance!
@@ -948,23 +984,106 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     const nowInside = (playerState.zone === 'easter_0314');
     if (nowInside && !rt.inSafeRoom) {
       rt.inSafeRoom = true;
-      rt.entryCount += 1;
-      rt.entranceShowFlash = 1.0;
+      rt.insideFor = rt.stillFor = 0;
       audio.init();
-      audio.playSample('safe314_spotlight_stinger', { gain: 0.86, rate: 1.0, wet: 0.28 });
-      audio.setSafeRoomShelter(true);
-      if (typeof onEnterThreshold === 'function') {
-        onEnterThreshold(rt.entryCount);
-      }
+      onEnterThreshold(rt.show === 'empty');
+      if (rt.show !== 'empty') audio.setSafeRoomShelter(true);
+      if (rt.show === 'dance') saveEntries(rt.entryCount += 1);
     } else if (!nowInside && rt.inSafeRoom) {
       rt.inSafeRoom = false;
       audio.setSafeRoomShelter(false);
     }
 
-    if (rt.entranceShowFlash > 0) {
-      rt.entranceShowFlash = Math.max(0, rt.entranceShowFlash - dt * 1.15);
-    }
+    if (rt.show === 'empty') {
+      if (nowInside) {
+        rt.insideFor += dt;
+        rt.stillFor = playerState.measuredSpeed < 0.2 ? rt.stillFor + dt : 0;
+        const stood = rt.stillFor > 0.22 || rt.insideFor > 1.15;
+        // 刚刷新就冲进来，曲子可能还没解码完：最多再等两秒
+        if (stood && (audio.buffers[ENTRANCE_TRACK] || rt.insideFor > 3.2)) begin();
+      }
+    } else if (rt.show === 'enter') entrance(dt, playerState);
+    else dance(dt);
+    if (nowInside && rt.show !== 'empty') keepClear(dt, playerState);
 
+    lightRoom(nowSec);
+    syncAudioMix(playerState, computeStereoPanTo);
+  }
+
+  const hit = (gain, rate) => audio.playSample(audio.pickVariant('door_pound_metal', 6), { gain, rate, wet: 0.5 });
+  function begin() {
+    rt.show = 'enter';
+    rt.showT = 0;
+    showMeshes.forEach((m) => { m.visible = true; });
+    audio.playSample('safe314_spotlight_stinger', { gain: 1.0, wet: 0.28 });
+    hit(0.8, 0.6);
+    audio.setSafeRoomShelter(true);
+    onShow();
+    saveEntries(rt.entryCount = 1);
+    pose(true);
+  }
+
+  // 登场：时间跟着曲子走。他背对着屋子中间，地板就按拍子接着顶，等他转过来（最多三秒）
+  function entrance(dt, player) {
+    let prev = rt.showT;
+    rt.showT += dt;
+    if (prev < CUES.pop && rt.showT >= CUES.pop && rt.inSafeRoom && facing(player) > 1 && rt.held < 3) {
+      rt.showT -= BEAT; rt.held += BEAT;
+      prev = CUES.again - 1e-6;
+    }
+    const cue = (name) => prev < CUES[name] && rt.showT >= CUES[name];
+    const heard = rt.inSafeRoom ? 1 : 0.3;
+    if (cue('again')) hit(0.95 * heard, 0.62);
+    if (cue('pop')) audio.playSample('iron_door_slam_2', { gain: 0.9 * heard, rate: 1.25, wet: 0.3 });
+    if (cue('leap')) audio.playSample('iron_door_slam_1', { gain: 1.0 * heard, rate: 1.1, wet: 0.35 });
+    if (cue('shut')) audio.playSample('iron_door_slam_2', { gain: 0.8 * heard, rate: 1.4, wet: 0.2 });
+    if (cue('land')) hit(1.0 * heard, 0.5);
+    if (rt.showT >= CUES.dance) {
+      WW.action.endTrack('314');
+      floor.pose(Infinity);
+      rt.itemElapsed = rt.showT - CUES.dance;
+      rt.show = 'dance';
+      pose();
+      return;
+    }
+    pose(prev < CUES.pop);
+    if (!rt.inSafeRoom) return;
+    aim(dt, player);
+    // 地板每顶一下、她落地那一下，脚底下跟着震
+    const age = rt.showT - lastHit();
+    const shake = 0.045 * Math.exp(-age * 8) * Math.sin(age * 62);
+    camera.position.y += shake;
+    camera.rotation.z += shake * 0.35;
+    camera.updateMatrixWorld(true);
+  }
+  const lastHit = () => [CUES.land, CUES.leap, CUES.pop, CUES.again].find((c) => rt.showT >= c) ?? 0;
+
+  // 玩家朝向和屋子正中差多少（弧度）
+  const hole = () => ({ x: roomRec.x + DANCER_X, z: roomRec.z + DANCER_Z });
+  function toHole(player) {
+    const h = hole(), want = Math.atan2(player.px - h.x, player.pz - h.z);
+    return Math.atan2(Math.sin(want - player.yaw), Math.cos(want - player.yaw));
+  }
+  const facing = (player) => Math.abs(toHole(player)) + player.lookBackBlend * Math.PI;
+  // 地板一响，视线被带过去：先低头看洞口，她蹿起来再跟着抬头。鼠标照样能把头拧开
+  function aim(dt, player) {
+    if (rt.showT > CUES.land || facing(player) > 1.2) return;
+    const h = hole(), up = rt.showT < CUES.pop ? 0.1 : rt.showT < CUES.leap ? 0.35 : Math.min(1.3, 0.35 + (rt.showT - CUES.leap) * 4);
+    const pitch = Math.atan2(up - 1.66, Math.hypot(player.px - h.x, player.pz - h.z));
+    player.pitch += (Math.max(-0.75, pitch) - player.pitch) * Math.min(1, dt * 8);
+    player.yaw += toHole(player) * Math.min(1, dt * 5);
+  }
+  // 他要是正站在屋子中间，地板把他顶到门那边；跳舞时也不能从她身上穿过去
+  function keepClear(dt, player) {
+    const h = hole(), dx = player.px - h.x, dz = player.pz - h.z, gap = Math.hypot(dx, dz);
+    const room = rt.show === 'enter' ? 1.25 : 0.55;
+    if (gap >= room) return;
+    const go = Math.min(room - gap, dt * 4), nx = dx, nz = dz - (rt.show === 'enter' ? 0.7 : 0.05), n = Math.hypot(nx, nz) || 1;
+    player.px += (nx / n) * go;
+    player.pz += (nz / n) * go;
+  }
+
+  function dance(dt) {
     // Advance uninterrupted mechanical dance carousel
     rt.totalDanceTime += dt;
     rt.itemElapsed += dt;
@@ -976,12 +1095,11 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       rt.carouselIndex = (rt.carouselIndex + 1) % SAFE314_DANCE_CAROUSEL.length;
       curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
     }
+    pose();
+  }
 
-    rt.lastElbowsDeg = applySafeDancePose(THREE, activeAdapter, curItem, rt.itemElapsed);
-    if (rt.lastElbowsDeg.min < rt.minObservedElbowDeg) {
-      rt.minObservedElbowDeg = rt.lastElbowsDeg.min;
-    }
-
+  function lightRoom(nowSec) {
+    const curItem = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
     // Beat-synced luxury stage spotlight show (vibrant multi-color beat wash inside 0314; warm+stage doorway beacon when outside!)
     const bpmHz = (curItem.bpm || 120) / 60.0;
     const beatPulse = 0.5 + 0.5 * Math.sin(nowSec * bpmHz * Math.PI * 2);
@@ -999,12 +1117,33 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     fixtures[2].lensMat.color.copy(cCyan);
     fixtures[2].beamMat.color.copy(cCyan);
 
-    if (rt.inSafeRoom) {
-      const surge = 1.0 + rt.entranceShowFlash * 0.25;
+    if (rt.show === 'empty') {
+      safeWarmLight.intensity = 9;   // 没有舞台灯帮忙，台灯得把整间屋照亮
+      fixtures.forEach((f) => { f.spot.intensity = 0; });
+      dancerRimFill.intensity = 0;
+      doorwaySpillSpot.intensity = 11.5;
+    } else if (rt.show === 'enter') {
+      // 每一下重击后面跟一串频闪；她只露个头盯着人的那几拍，只剩一束追光照着她
+      const age = rt.showT - lastHit(), staring = rt.showT >= CUES.pop && rt.showT < CUES.leap;
+      const spread = rt.showT > CUES.shut - 0.24 && rt.showT < CUES.shut;   // 半空中张开的那一下也不灭
+      const on = staring || spread || (age * 11.5) % 1 < 0.58;
+      // 她出来以后收一点，蹿到灯跟前再收一点，不然衣服和头发全照白了
+      const out = rt.showT >= CUES.leap, air = out && rt.showT < CUES.land;
+      const open = rt.showT >= CUES.pop && rt.showT < CUES.shut;   // 地板掀着，地上的光圈没处落
+      safeWarmLight.intensity = on ? 1.35 : 0.1;
+      fixtures.forEach((f, i) => {
+        f.spot.intensity = !on ? 0 : staring ? (i ? 0.8 : 13) : air ? (i ? 5 : 4) : out ? (i ? 11 : 10) : (i ? 26 : 30);
+        f.beamMat.opacity = !on || (staring && i) ? 0 : 0.6;
+      });
+      stageFloorMat.opacity = on && !open ? 0.9 : 0;
+      dancerRimFill.intensity = on ? (staring ? 1.5 : air ? 1.6 : out ? 3.5 : 7) : 0;
+      doorwaySpillSpot.intensity = on ? 11.5 : 1.5;
+      corridorPoolMat.opacity = on ? 0.85 : 0.2;
+    } else if (rt.inSafeRoom) {
       if (safeWarmLight) safeWarmLight.intensity = 1.35;
-      fixtures[0].spot.intensity = (4.8 + 1.1 * beatPulse) * surge;
-      fixtures[1].spot.intensity = (5.4 + 3.2 * beatPulse) * surge;
-      fixtures[2].spot.intensity = (5.4 + 3.2 * (1.0 - beatPulse)) * surge;
+      fixtures[0].spot.intensity = (4.8 + 1.1 * beatPulse);
+      fixtures[1].spot.intensity = (5.4 + 3.2 * beatPulse);
+      fixtures[2].spot.intensity = (5.4 + 3.2 * (1.0 - beatPulse));
       fixtures[0].beamMat.opacity = 0.36 + 0.10 * beatPulse;
       fixtures[1].beamMat.opacity = 0.34 + 0.16 * beatPulse;
       fixtures[2].beamMat.opacity = 0.34 + 0.16 * (1.0 - beatPulse);
@@ -1024,8 +1163,6 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       doorwaySpillSpot.intensity = 11.5 + 1.8 * beatPulse;
       corridorPoolMat.opacity = 0.78 + 0.14 * beatPulse;
     }
-
-    syncAudioMix(playerState, computeStereoPanTo);
   }
 
   function setCarouselIndex(idx, localSec = 0) {
@@ -1033,8 +1170,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     rt.itemElapsed = Math.max(0, localSec);
     const cur = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
     rt.activeTrack = cur.track;
-    rt.lastElbowsDeg = applySafeDancePose(THREE, activeAdapter, cur, rt.itemElapsed, true);
-    rt.minObservedElbowDeg = Math.min(rt.minObservedElbowDeg, rt.lastElbowsDeg.min);
+    pose(true);
     return getSummary();
   }
 
@@ -1043,6 +1179,10 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     return {
       inSafeRoom: rt.inSafeRoom,
       entryCount: rt.entryCount,
+      show: rt.show,
+      showT: Number(rt.showT.toFixed(3)),
+      stageLight: fixtures[0].spot.intensity,
+      dancerY: activeAdapter.root.position.y,
       doorAngleRad: Number(roomRec.doorAngle.toFixed(3)),
       modelSource: activeAdapter.sourceKind,
       carouselIndex: rt.carouselIndex,

@@ -178,7 +178,11 @@
       }
     });
     scrub.addEventListener('pointerup', (e) => { if (drag) { drag = false; scrub.classList.remove('is-drag'); vp.seek(posT(e), true); } });
+    scrub.addEventListener('pointercancel', () => { if (drag) { drag = false; scrub.classList.remove('is-drag'); vp.seek(st.t, true); } });
     scrub.addEventListener('pointerleave', () => { if (!drag) tip.hidden = true; });
+    // 手指一抬预览就收，不等浏览器补发 leave
+    const lift = (e) => { if (e.pointerType !== 'mouse') tip.hidden = true; };
+    scrub.addEventListener('pointerup', lift); scrub.addEventListener('pointercancel', lift);
 
     let awT = 0, awOn = false;
     const awareGo = () => {
@@ -270,6 +274,9 @@
   }
 
   vp.close = function (reason) { const st = V; if (!st) return; teardown(reason || 'close'); _.modal.close(st.modal, reason); };
+
+  // 小游戏一弹出来，回放和看大图都收掉：直播里只剩她和这个弹窗
+  _.on('games:start', () => { vp.close('game'); _.modal.close('photo'); });
 
   vp.isOpen = () => !!V;
   vp.state = () => (V ? { id: V.id, t: V.t, rate: V.rate, playing: V.playing, dur: V.dur, chatOn: V.chatOn, buffering: !!V.buffering } : null);
@@ -558,7 +565,6 @@
     const hint = el('div', { class: 'qb-hint', role: 'alert' });
     const submit = el('button', { class: 'btn btn-primary', type: 'button', text: t('qboxSubmit'), disabled: Q.draft.trim() ? null : true });
     const queue = el('span', { class: 'qb-queue' });
-    const sent = el('div', { class: 'qb-sent', hidden: true });
 
     let composing = false;
     const sync = () => {
@@ -583,9 +589,8 @@
       emit('qbox:submit', { text });
       if (hint.textContent) return;
       area.value = ''; Q.draft = ''; sync();
-      sent.innerHTML = icon('check') + `<div><b>${esc(t('qboxSent'))}</b><span class="qb-q"></span></div>`;
-      sent.querySelector('.qb-q').textContent = text;
-      sent.hidden = false;
+      Q.sent = text;
+      renderHistory();
       syncQboxVisualState();
       emit('qbox:draft', { value: '' });
     });
@@ -596,11 +601,10 @@
       el('div', { class: 'qb-area' }, area, gray, el('span', { class: 'anon', html: icon('user') + esc(t('qboxAnon')) }), cc),
       el('p', { class: 'qb-note', text: t('qboxNote') }),
       hint,
-      el('div', { class: 'qb-actions' }, submit, queue),
-      sent);
+      el('div', { class: 'qb-actions' }, submit, queue));
     const histBox = el('div', { class: 'qb-hist' });
     dlg.append(el('div', { class: 'qb-body' }, write, histBox));
-    Object.assign(Q, { dlg, area, hint, queueEl: queue, histBox, sentEl: sent, submitBtn: submit, rejectBanner, quotaBadge });
+    Object.assign(Q, { dlg, area, hint, queueEl: queue, histBox, submitBtn: submit, rejectBanner, quotaBadge });
     renderQueue();
     renderHistory();
     Q.modal = _.modal.open('qbox', dlg, {
@@ -622,7 +626,7 @@
   qb.close = () => { if (Q.modal) _.modal.close(Q.modal, 'button'); };
   qb.isOpen = () => !!Q.modal;
   qb.setQueue = (n) => { Q.queue = n; renderQueue(); };
-  qb.hint = (text) => { if (Q.hint) Q.hint.textContent = (text || ''); if (Q.sentEl && text) Q.sentEl.hidden = true; };
+  qb.hint = (text) => { if (Q.hint) Q.hint.textContent = (text || ''); if (text && Q.sent) { Q.sent = null; renderHistory(); } };
   qb.draft = () => Q.draft;
   qb.restoreDraft = (text) => { if (!Q.draft) qb.setDraft(text); };
   qb.setDraft = (s) => { Q.draft = String(s || ''); if (Q.area) { Q.area.value = Q.draft; Q.area.dispatchEvent(new Event('input')); } };
@@ -682,7 +686,13 @@
     if (answer) list.unshift({ ...answer, posted: true });
     h.innerHTML = '';
     h.append(el('h3', { html: `${esc(t('qboxHistory'))}<small class="tnum">${list.length || ''}</small>` }));
-    if (!list.length) { h.append(el('p', { class: 'empty', text: t('qboxHistoryEmpty') })); return; }
+    h.scrollTop = 0;
+    // 刚投的那条先占着最上面，她的回答就落在这一格
+    if (WW.qbox.history().at(-1)?.q === Q.sent) Q.sent = null;
+    if (Q.sent) h.append(el('div', { class: 'qa' },
+      el('div', { class: 'q' }, el('i', { text: t('qboxAnon') }), el('span', { text: Q.sent })),
+      el('div', { class: 'qb-sent', html: icon('check') + esc(t('qboxSent')) })));
+    if (!list.length && !Q.sent) { h.append(el('p', { class: 'empty', text: t('qboxHistoryEmpty') })); return; }
     for (const it of list) {
       const q = (it.q || it.question || ''), a = (it.a || it.answer || '');
       const d = _.dateOf(it);
@@ -736,6 +746,7 @@
     if (ui.launcher && ui.launcher.isOpen && ui.launcher.isOpen()) return;
     if (ui.endings && ui.endings.isOpen && ui.endings.isOpen()) return;
     if (_.gameBusy && _.gameBusy()) return;
+    if (WW.director.st.outside || doc.documentElement.classList.contains('is-tablemate-clear')) return;   // 人在直播间外面，或者坐在她旁边
     const topModal = _.modal && _.modal.top && _.modal.top();
     if (topModal && topModal.kind !== 'qbox') return;
     e.preventDefault();

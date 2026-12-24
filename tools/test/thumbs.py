@@ -27,8 +27,8 @@ SHOTS = {
   'd1032_day': dict(lighting='day', pose='write', t=7.0),
   'extra_day': dict(lighting='day', pose='type_long', t=3.0, gaze='monitor'),
   'afterleft_day': dict(lighting='day', pose='glance_camera', t=1.4, gaze='camera'),
-  'desync_27_sip': dict(lighting='night', pose='sip', t=2.6, gaze='camera'),
-  'desync_27_stare': dict(lighting='night', pose='glance_camera', t=1.4, gaze='camera'),
+  'desync_27_sip': dict(lighting='twilight', pose='sip', t=2.6, gaze='camera'),
+  'desync_27_stare': dict(lighting='twilight', pose='glance_camera', t=1.4, gaze='camera'),
   'home_pano_night': dict(lighting='night', pose='write', t=5.0, size=(1280, 720)),
   'home_pano_afternoon': dict(lighting='afternoon', pose='write', t=5.0, size=(1280, 720)),
 }

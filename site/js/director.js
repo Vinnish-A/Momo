@@ -279,7 +279,7 @@
   const kickN = () => (+st.kicked || 0) + (+st.shotKicked || 0);
   // 被移出过几次 → 这一局大家怎么对你（1 认出你；2 不理你；3 进来就走）
   const kickTier = () => Math.min(3, kickN());
-  D.kickN = kickN; D.kickTier = kickTier;
+  D.kickTier = kickTier;
   function resetAll() {
     if (D._resetting) return; D._resetting = true;
     try { WW.board?.forget?.(); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)：清除记录 = 榜上也不留
@@ -473,8 +473,7 @@
     else if (name==='blood_flash') await screamHit();
     else if (name==='look' || name==='closer') await lookPastBeat();
     else if (name==='shadow' || name==='empty_eye') await lightningChair();
-    else if (name==='early_dm27') ui().dm.openThread('27');
-    else stage()?.gaze?.('camera',{hold:2400,blink:false});
+    else if (name!=='early_dm27') stage()?.gaze?.('camera',{hold:2400,blink:false});
     await sleep(2300);
   };
   let handoff, hands, pendingMove;
@@ -749,6 +748,8 @@
         await scriptLines(ctx);
         return;
       case 'back':
+        // 提问箱里的小游戏还开着：面板挡着画面，等他玩完再从桌下起来
+        if(WW.games.running) await new Promise(r=>{const off=bus().on('games:end',()=>{off();r();});});
         await WW.pressure.rise();
         D.herAway=false;
         WW.horror.returned();
@@ -852,7 +853,7 @@
     const B = zData();
     ui().chat.setGhost(B.opts, 'zaima');
     if (n === 0) zLines(kickN() && st.kickWhy === 'zaima' ? B.poke_back : B.poke);
-    else if (n === 1) zLines(B.level1);
+    else if (n === 1) zLines(st.firstMsg ? B.level1.slice(1) : B.level1);   // 说过话的人没在潜水，只催他发在吗
     else if (n === 2) zFlood(B);
     else if (n === 3) zTips();
     else zStare(B);
@@ -2960,7 +2961,7 @@
     if (day >= 1031) { recToday(card); return; }
     const vid = day ? 'd' + String(day).padStart(4, '0') : '';
     if (vid && ui().vods?.get?.(vid)) { ui().vods.open(vid); return; }
-    if (!p.corrupted) return;
+    if (!p.corrupted) { location.hash='#/notfound'; return; }   // 没有这场录像，跟直播中那张一样打不开
     ui().toast?.('视频不存在或已被删除');
     st.recsGone = [...new Set([...(st.recsGone || []), title])].slice(-12); save();
     card?.remove();
@@ -3052,7 +3053,8 @@
     ui().live.setPomodoro(D.pomo);
     if (was?.mode === p.mode) return;
     const rest = p.mode === 'break';
-    if (was || rest) stage().mode(rest ? 'break' : 'study');
+    // 第五幕同桌以后她一直盯着人，休息铃响了也不伸懒腰
+    if ((was || rest) && !st.s5) stage().mode(rest ? 'break' : 'study');
     if (!was) return;
     audio().sfx('bell');
     if (st.stage > 3) return;

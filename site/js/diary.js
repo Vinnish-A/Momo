@@ -28,7 +28,9 @@
     }
     add('= ½ (−ln 2 / 2 + ' + nick);
     add(repeated);
-    for (const entry of t.away) add(awayLine(entry));
+    // 玩得久的人走开过几十次，全写要写三四分钟。只记最久的三次，按先后写
+    const longest = [...t.away].sort((a, b) => (b.ms || 0) - (a.ms || 0)).slice(0, 3);
+    for (const entry of t.away.filter(e => longest.includes(e))) add(awayLine(entry));
     if (t.echo && WW.traces.safe(t.echo)) add(t.echo);
     const unsent = t.answer?.q || t.deleted.at(-1);
     if (unsent && WW.traces.safe(unsent)) add(unsent, true);

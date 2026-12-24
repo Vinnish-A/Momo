@@ -510,8 +510,11 @@
     finally { slotBusy = false; button.disabled = false; }
   }
 
+  // 死亡黑屏页之后不会回到直播间：再进去要新开一局或者读档
+  const dead = () => WW.climax?.phase === 'dead_end';
   function enterLiveRoom() {
     if (slotBusy) return;
+    if (dead()) { currentView = 'saves'; renderPanel(); return; }
     closeLauncher();
     try {
       if (WW.audio && typeof WW.audio.unlock === 'function') WW.audio.unlock();
@@ -683,7 +686,7 @@
       if (!openState) return;
       if (e.key === 'Escape') {
         if (currentView !== 'home') { currentView = 'home'; renderPanel(); }
-        else closeLauncher();
+        else if (!dead()) closeLauncher();
       }
     });
     return rootEl;

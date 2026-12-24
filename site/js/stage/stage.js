@@ -259,9 +259,10 @@ export async function createStage(host, opts = {}) {
     row.full = W.pageFull;
   }
   perf.on('pagelift', ({ dir }) => {
-    if (nbk?.on) { if (dir > 0) ink.clear(); return; } // the hand cam's notebook draws its own flap
-    rig.pageBlank();
-    if (dir > 0) { const [pw, ph] = rig.pageSize; ink.stampOnto(rig.pageCanvas.getContext('2d'), rig.pageCanvas.width, rig.pageCanvas.height, pw, ph); rig.pageTex.needsUpdate = true; ink.clear(); }
+    if (nbk?.on) { if (dir > 0) ink.clear(); return; } // the hand cam's notebook puts its own pages on the leaf
+    perf.leaf.light = lighting;
+    if (dir > 0) { perf.leaf.takeInk(ink); ink.clear(); } // her ink goes over with the page
+    else { perf.leaf.blank(); rig.pageBlank(); }
   });
   perf.on('pageland', ({ dir }) => { if (dir < 0 && !nbk?.on) { ink.fillPage(); perf.writer.pageFull = true; } }); // (a diary flip back is not her going back to reread)
   perf.on('jump', ({ newPage }) => { ink.clear(); ink.prefill(); void newPage; });
@@ -647,8 +648,8 @@ export async function createStage(host, opts = {}) {
       offX = clamp(f[0] * frame.vw * (Z - 1) + frame.ox, 0, frame.vw * Z - frame.hw); offY = clamp(f[1] * frame.vh * (Z - 1) + frame.oy, 0, frame.vh * Z - frame.hh);
     }
     camera.setViewOffset(frame.vw * Z, frame.vh * Z, offX, offY, frame.hw, frame.hh);
-    // 手部机位只拍纸面往上 15 cm：她低头、前倾时垂下来的头发和脸不会贴在镜头上糊满画面
-    camera.near = camState.shot === 'hand' ? Math.max(0.03, effPos.distanceTo(effLook) - 0.15) : 0.03;
+    // 手部机位只拍纸面往上 15 cm：她低头、前倾时垂下来的头发和脸不会贴在镜头上糊满画面。翻页时手提着纸抬得更高，那一会儿放到 29 cm，不然手指被切成几截
+    camera.near = camState.shot === 'hand' ? Math.max(0.03, effPos.distanceTo(effLook) - (hcam.tall ? 0.29 : 0.15)) : 0.03;
     // atmos 留在椅背后的那团影子（.chair-shadow）按直播机位的画面位置贴在 host 上，换了机位就落到纸面上成一块灰斑
     for (const el of host.querySelectorAll('.chair-shadow')) el.style.visibility = camState.shot === 'stream' ? '' : 'hidden';
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -925,7 +926,7 @@ export async function createStage(host, opts = {}) {
     corrStep(dt);
     if (wt.job) wtStep();
     lineStep();
-    if (nbk?.on) nbk.update();
+    if (nbk?.on) { nbk.update(); if (hcam.tall !== !!perf.leaf.turn) { hcam.tall = !!perf.leaf.turn; applyCamera(); } }
     ink.update(perf.P.penHeld >= 0.999 && !rig.frozen && !paused && !penR.on && !bst.on && !(ef.on && ef.lift) && !split.on && !absent.on && !bo.on && !apr.on && !wt.job && !(performance.now() < (wt.quietUntil || 0)));
     if (absent.on || bo.on || apr.on) { rig.pen.position.copy(rig.penRest.pos); rig.pen.quaternion.copy(rig.penRest.q); rig.mug.position.copy(rig.mugRest.pos); rig.mug.quaternion.copy(rig.mugRest.q); }
     stepDolly(dt); updateFigures(dt); stepLights(dt); uncStep(dt); htStep(dt); efStep(dt);

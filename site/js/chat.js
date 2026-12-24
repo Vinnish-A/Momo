@@ -202,8 +202,8 @@
     ui()?.chat?.typing(true);
     await sleep(ms);
     // 你正打着字：她这句等你发完再出（不然她的话出现在你那句上面，像先回了你还没说的话；blind3 #14）
-    if (!opts.force && !opts.climax) await typingHold();
     ui()?.chat?.typing(false);
+    if (!opts.force && !opts.climax) await typingHold();
     if (body) { stage?.typing?.(false); if (!stage) WW.audio?.typing?.(false); }
     if (ep !== C.epoch && !opts.force) return;
     if (WW.climax?.running && !opts.climax) return;      // 高潮有自己的编排：别的地方排着的她的话一律不出
@@ -562,6 +562,12 @@
     if (!j) for (const e of es) e.note = 'backend failed';
     else if (!j.ok) for (const e of es) e.note = 'backend ' + (j.why || 'not ok');
     if (!j?.ok || !j.beat || outcome?.silent) { ledgerDone(es,'silent'); return; }
+    if (decision === 'ask_sound') {   // 问那声怪叫：只有芝士叫他去投提问箱，这句一定要出来
+      ledgerDone(es, 'regular@');
+      await sleep(rand(1400, 2800));
+      if (ep === C.epoch) for (const v of j.beat.viewers) C.show(v.name, v.text, { now: true, raw2: true });
+      return;
+    }
     let b = j && j.ok ? j.beat : null;
     const read = b?.read || j?.read || null;
     const last = recs[recs.length - 1];

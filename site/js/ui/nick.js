@@ -40,13 +40,14 @@
     // 头像
     // 旧 key 会被映射到同一张图上（soda→cocoa 之类），同一张图只留一个；常驻和「在吗」的头像不给玩家选
     const seenAv = new Set();
+    const face = (k) => { const u = _.avatarUrl(k); return u === _.avatarUrl('default') ? _.avatarUrl('me') : u; };
     const keys = ['default'].concat((presets && presets.length ? presets : PRESETS).map((p) => (typeof p === 'string' ? p : p.key)))
-      .filter((k) => { const u = _.avatarUrl(k); if (seenAv.has(u) || /av-(zaima|her|yehang|zhishi|xiaoman)/.test(u)) return false; seenAv.add(u); return true; });
+      .filter((k) => { const u = face(k); if (seenAv.has(u) || /av-(zaima|her|yehang|zhishi|xiaoman)/.test(u)) return false; seenAv.add(u); return true; });
     const names = t('nickPresetNames') || {};
     const row = el('div', { class: 'row', role: 'radiogroup', 'aria-label': t('nickAvatar') });
     const avBtns = keys.map((k, i) => {
       const b = el('button', { class: 'nk-av', type: 'button', role: 'radio', 'aria-checked': i === 0 ? 'true' : 'false', tabindex: i === 0 ? '0' : '-1', 'aria-label': names[k] || k, title: names[k] || k, 'data-k': k },
-        el('img', { src: _.avatarUrl(k), alt: '' }));
+        el('img', { src: face(k), alt: '' }));
       b.addEventListener('click', () => pick(i, true));
       b.addEventListener('keydown', (e) => {
         const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;

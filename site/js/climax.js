@@ -172,10 +172,10 @@
     for (const it of out) if (it.p) it.p.then((u) => { it.url = u; });
     return out;
   }
-  async function sayLedger(plan,named) {
+  async function sayLedger(plan,named,valid) {
     let n = 0;
     for (const it of plan) {
-      if (n >= 4) break;
+      if (n >= 4 || !await between(valid)) break;
       if (it.p) {
         if (!it.url) continue;
         await sayUrl(it.url, it.caption, estMs(it.text));
@@ -183,7 +183,7 @@
       n++;
       await sleep(500);
     }
-    if (named) { await say('TM19'); await sleep(500); }
+    if (named && await tell('TM19',valid)) await sleep(500);
   }
   X.say = say;
 
@@ -228,7 +228,7 @@
   }
 
   // ---------- Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) ----------
-  async function clearTable(D) {
+  async function clearTable(D,valid) {
     X.phase = 'tablemate';
     const S = stage(), U = ui();
 
@@ -245,18 +245,15 @@
 
     try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { console.error('[climax]', e); }
     ledger = ledgerPlan(D);          // 带玩家数据的那几句现在就开始合成
-    await say('TM01');
-    await sleep(400);
-    await say('TM02');
-    await sleep(400);
-    await say('TM03');
+    for(const id of ['TM01','TM02','TM03']){
+      if(!await tell(id,valid))return;
+      await sleep(400);
+    }
 
     // Push second steaming cup of cocoa toward right-front deskmate corner
     await S.play('push_cup2', {now:true,force:true});
     S?.gaze?.('camera', { hold: 60000, blink: false });
-    await say('TM04');
-    await sleep(700);
-
+    if(await tell('TM04',valid))await sleep(700);
   }
 
   async function runUnstoppableWelcome(D) {
@@ -333,10 +330,13 @@
     await sleep(1100);
 
   }
-  function reconnect({choose,cleanup}) {
-    // 只保留划掉的移出提示和重连按钮。
+  // 砸一阵门，贴着耳朵一句，然后安静地等。时限内点「重新进入」就回直播间
+  function reconnect({s,choose,cleanup,later}) {
+    const D=WW.director, A=audio();
+    D.st.outside=true;D.save();          // 这会儿人在直播间外面：关掉页面再回来，到时限的下场一样
     let box = doc.getElementById('momo-kickout-overlay');
     if (box) box.remove();
+    // 只保留划掉的移出提示和重连按钮。
     box = doc.createElement('div');
     box.id = 'momo-kickout-overlay';
     box.style.cssText = 'position:fixed;inset:0;z-index:9750;background:black;display:grid;place-content:center;justify-items:center;gap:16px;color:#aaa;font:14px system-ui';
@@ -344,14 +344,40 @@
     const restorePage = WW.horror.darkPage();
     box.style.zIndex = '2147483647';
     doc.body.appendChild(box);
-    const stop = WW.horror.pound();
+    A.cut('silence');
+    const fresh = s.remaining>s.timeout-3;     // 刷新回来不再砸一遍
+    const stop = fresh ? kickedOut() : ()=>{};
+    // 等她说完再装模型，砸门的时候页面不卡
+    later(fresh?5200:0,()=>behind().then(m=>m.prepare()));
     cleanup(()=>{stop();box.remove();restorePage();});
-    box.querySelector('#momo-reconnect-btn').onclick=()=>choose('back');
+    let back=false;
+    box.querySelector('#momo-reconnect-btn').onclick=()=>{back=true;choose('back');};
+    later(s.remaining*1000,()=>{if(!back)notBack();});
+  }
+  function kickedOut() {
+    const stop=WW.horror.pound(3.6);
+    const whisper=audio().voice(V2+'TM34.mp3',{close:true,delay:3.7});
+    return ()=>{stop();whisper.stop();};
+  }
+  const behind=()=>import('./behind.js');
+  let gone;      // 「没回来」只演一次；服务端判死的时候它可能已经演到一半
+  function notBack() {
+    return gone ||= (async()=>{
+      const lift=WW.horror.darkPage();
+      audio().cut('silence');
+      stage().setVisible(false);
+      try { await (await behind()).notBack(); }
+      catch(e) { console.error('[climax] 没回来这一段断了',e); }
+      return lift;
+    })();
   }
 
   async function spillPen(D) {
     X.phase = 'reconnect';
     const S = stage(), U = ui();
+    D.st.outside=false;D.save();
+    audio().cut('restore');
+    behind().then(m=>m.release());
     const exitClearPayload = { active: false, phase: 'exit', player: D?.st?.name || '' };
     bus()?.emit?.('story:tablemate_clear', exitClearPayload);
 
@@ -826,16 +852,71 @@
       }
     } finally { sending=false; }
   }
+  let lastGray='好，我答应你，以后都不走了';   // 最后一次问时灰字写的那句
+  // 她还没问留不留，玩家就先说了话：马上送去，她念完嘴边那一句就接，接完再往下念。
+  // 先说清楚不留的，同样算数，后面的都不念了
+  const EARLY=['clear','camera','allow','deny','memory'];
+  const early={open:false,busy:null,replies:[],refused:null};
+  function askEarly(){
+    if(!early.open || !pendingAnswers.length)return;
+    early.busy ||= (async()=>{
+      while(pendingAnswers.length && !early.refused){
+        const text=pendingAnswers.splice(0).join('。');
+        const res=await WW.api.v6Step({channel:'tablemate',text},{deferStory:true}).catch(error=>{console.warn('同桌闲聊没接上',error);return null;});
+        if(res && !EARLY.includes(res.stage.node))early.refused=res;
+        else if(res?.reply.length)early.replies.push(res.reply.join(''));
+      }
+    })().finally(()=>{early.busy=null;});
+  }
+  // 两句台词之间：有话要接就先接。想太久就先往下念，这一拍念完之前一定接上
+  async function between(valid,last=false){
+    while(valid() && (early.busy || early.replies.length || early.refused)){
+      if(early.refused){
+        const res=early.refused;
+        early.refused=null;early.replies.length=pendingAnswers.length=0;
+        WW.story.update(res);
+      } else if(early.replies.length)await sayLive(early.replies.shift(),valid);
+      else if(last)await early.busy;
+      else if(await Promise.race([early.busy.then(()=>false),sleep(8000).then(()=>true)]))break;
+    }
+    if(last)early.open=false;
+    return valid();
+  }
+  async function tell(id,valid){
+    if(!await between(valid))return false;
+    await say(id);
+    return valid();
+  }
+  function echoMine(text){
+    const echo=doc.createElement('div');
+    echo.className='tablemate-echo';
+    echo.textContent='我　'+text;
+    ui().chat.inputEl.closest('.chat-input').prepend(echo);
+    _st(()=>echo.remove(),6500);
+  }
+  // 灰字替他答应：在他自己的输入框里一个字一个字变实，自己发出去
+  async function answerForHim(text,valid){
+    const chat=ui().chat;
+    chat.setGhost(null);
+    chat.setInput({enabled:false,value:'',placeholder:' '});
+    chat.inputEl.classList.add('is-hers');
+    for(let i=1;i<=text.length;i++){
+      if(!valid())break;
+      chat.setInput({value:text.slice(0,i)});
+      await sleep(95);
+    }
+    await sleep(500);
+    chat.inputEl.classList.remove('is-hers');
+    chat.setInput({value:''});
+    echoMine(text);
+  }
   X.send=text=>{
     if(X.phase==='tablemate'){
       spokeAtTable=true;
-      const echo=doc.createElement('div');
-      echo.className='tablemate-echo';
-      echo.textContent='我　'+text;
-      ui().chat.inputEl.closest('.chat-input').prepend(echo);
-      _st(()=>echo.remove(),6500);
+      echoMine(text);
     }
     pendingAnswers.push(text);
+    askEarly();
     return flushAnswers();
   };
   async function answer(text){
@@ -844,6 +925,7 @@
     const started=performance.now();
     const live=view.node.startsWith('stay');
     asking.hold=!live;
+    if(live)bus().emit('stay:busy',{who:'answer',on:true});
     let first=false;
     const off=bus().on('audio:voiceLine',e=>{
       if(answering!==turn || !live || !e.audible || e.phase!=='start')return;
@@ -871,6 +953,7 @@
       throw error;
     } finally {
       if(answering===turn)answering=false;
+      if(live)bus().emit('stay:busy',{who:'answer',on:false});
       off();
     }
   };
@@ -887,13 +970,15 @@
     if(away && !waitingForPen.has(s.node))await comeBack(s.node);
     if(!X.running){
       X.running=true;X.done=false;D.st.s5=true;D.save();
+      S.mode('study');
       bus().emit('story:climax',{phase:'start'});
     }
-    if(['clear','camera','allow','deny','memory'].includes(s.node)){
+    if(EARLY.includes(s.node)){
       X.phase='tablemate';
       U.chat.setTab('public');
       U.chat.setGhost(null);
       U.chat.setInput({enabled:true,placeholder:' '});
+      early.open=true;askEarly();
     }
     if(['kick','automatic','diary'].includes(s.node)){
       pendingAnswers.length=0;
@@ -901,21 +986,31 @@
     }
     if(!s.node.startsWith('stay')){breath?.stop?.();breath=null;}
     switch(s.node){
-      case 'clear': return clearTable(D);
+      case 'clear':
+        await clearTable(D,valid);
+        return between(valid,true);
       case 'camera':
-        await say('TM05');
+        if(!await tell('TM05',valid) || !await between(valid,true))return;
         return choose(await requestTablemateCameraOnce()==='granted'?'allow':'deny');
       case 'allow':case 'deny': {
         const controller=new AbortController();
         cleanup(()=>controller.abort());
         try {
-          for(const id of s.node==='allow'?['TM06','TM07']:['TM08','TM09']){await say(id);if(!valid())return;}
+          for(const id of s.node==='allow'?['TM06','TM07']:['TM08','TM09']){if(!await tell(id,valid))return;}
           // 等贴玻璃的动作真的演完（帧率低时比 21.5 秒长）。离开这一拍才中断，不重放摄像头对白。
-          await WW.pressure.press(controller.signal);
+          let lifted=false;
+          const pressing=WW.pressure.press(controller.signal).finally(()=>{lifted=true;});
+          while(!lifted && valid()){
+            await Promise.race([pressing,sleep(300)]);
+            await between(valid);
+          }
+          await pressing;
         } catch(error) { console.warn('同桌贴近演出中断',error); }
-        return;
+        return between(valid,true);
       }
-      case 'memory':return sayLedger(ledger.length?ledger:ledgerPlan(D),s.named);
+      case 'memory':
+        await sayLedger(ledger.length?ledger:ledgerPlan(D),s.named,valid);
+        return between(valid,true);
       case 'stay1':case 'stay2':case 'stay3': {
         X.phase='tablemate';
         breath ||= audio().sfx('tablemate_close_breath_loop',{loop:true,gain:-2});
@@ -929,7 +1024,10 @@
         U.chat.setTab('public');
         U.chat.setInput({enabled:true,placeholder:s.gray});
         U.chat.setGhost([s.gray],'tablemate');
+        if(matchMedia('(pointer: fine)').matches)U.chat.focusInput();     // 手机上不自己弹键盘
+        lastGray=s.gray;
         // 进入同桌后已经可以回答。配音加载失败不应中止本拍或要求重连。
+        bus().emit('stay:busy',{who:'ask',on:true});
         try {
           if(s.live_reaction) {
             const line=s.lines.find(x=>x.channel==='tablemate');
@@ -940,12 +1038,13 @@
           console.warn('同桌提问配音未能播放',error.name);
           if(valid() && s.lines.length) U.live.caption(s.lines[0].text,5000);
         }
-        if(valid())flushAnswers();
+        if(!valid())return;
+        bus().emit('stay:busy',{who:'ask',on:false});
+        flushAnswers();
         return;
       }
       case 'automatic':
-        U.chat.setInput({enabled:false,value:'好'});
-        await Promise.all([s.live_reaction ? (s.lines.length && sayLive(s.lines[0].text,valid)) : say('TM26'),S.play(s.motion.name,{now:true,force:true,tier:s.motion.tier})]);
+        await Promise.all([answerForHim(lastGray,valid),s.live_reaction ? (s.lines.length && sayLive(s.lines[0].text,valid)) : say('TM26'),S.play(s.motion.name,{now:true,force:true,tier:s.motion.tier})]);
         return;
       case 'kick':return kickScare(ctx);
       case 'reconnect':case 'half_grace':return reconnect(ctx);
@@ -997,7 +1096,15 @@
       case 'resist':return;
       case 'A':return finishEndingA(D);
       case 'B':return finishEndingB(D);
-      case 'dead':return deadEnd(D,{ledger:s.death});
+      case 'dead': {
+        if(!D.st.outside)return deadEnd(D,{ledger:s.death});
+        const lift=await notBack();
+        gone=null;
+        D.st.outside=false;D.save();
+        audio().cut('restore');
+        await deadEnd(D,{ledger:s.death,sfx:false});
+        return lift();
+      }
       case 'C':return finishEndingC(D);
       case 'landing':case 'shortcut':
         if(s.node==='landing'){

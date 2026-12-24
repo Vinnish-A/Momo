@@ -9,12 +9,11 @@
   .mw-qbox .qb-hist { flex: 1; min-height: 0; border: 0; padding: 14px 18px; }
   .mw-qbox .qb-write { flex: none; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
   .mw-qbox .qb-write :is(.lead, .qb-note) { display: none; }
-  .mw-qbox .qb-area textarea { height: 78px; padding: 10px 12px 26px; font-size: 14px; }
+  .mw-qbox .qb-area textarea { height: 64px; padding: 10px 12px 26px; font-size: 14px; }
   .mw-qbox .qb-area .ci-ghost-mirror { inset: 10px 12px auto; font-size: 14px; }
   .mw-qbox .qb-hint { min-height: 0; margin: 4px 2px 0; }
   .mw-qbox .qb-actions { justify-content: flex-end; flex-direction: row-reverse; margin-top: 8px; }
   .mw-qbox .qb-actions .btn { height: 34px; min-width: 88px; }
-  .mw-qbox .qb-sent { margin-top: 10px; padding: 8px 12px; }
 }
 @keyframes qbo-pop { from { transform: scale(.3); opacity: 0; } }
 

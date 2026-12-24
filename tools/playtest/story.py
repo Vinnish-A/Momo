@@ -55,7 +55,7 @@ for number, items in [
     ),
     (
         3,
-        "landing 你落在一楼门外 gate 铁门有密码盘和钥匙孔 hall 你走进一楼门厅 stairs 你在楼梯和走廊间找门 room314 314的灯亮着，屋里有人跳舞 trap 门后突然有人扑过来 ritual 她的手悬在纸面上 slip1 笔弹回纸心，门锁松了一格 slip2 门锁又松了一格 unplug 摄像头红灯熄灭",
+        "landing 你落在一楼门外 gate 铁门有密码盘和钥匙孔 hall 你走进一楼门厅 stairs 你在楼梯和走廊间找门 room314 314的门开着，灯亮着 trap 门后突然有人扑过来 ritual 她的手悬在纸面上 slip1 笔弹回纸心，门锁松了一格 slip2 门锁又松了一格 unplug 摄像头红灯熄灭",
     ),
     (
         4,

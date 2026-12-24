@@ -86,7 +86,7 @@
     '豆浆油条': 'default', '小林': 'lamp', '七月': 'cat', '陈同学': 'default', '一只鹅': 'umbrella', '南风': 'star',
     '未登录用户': 'default', '寞寞': 'her',
   };
-  const AV_KEYS = new Set(['default', 'zaima', 'yehang', 'zhishi', 'xiaoman', 'cat', 'umbrella', 'lamp', 'cocoa', 'star', 'chair', 'her', 'emptydoor']);
+  const AV_KEYS = new Set(['default', 'zaima', 'yehang', 'zhishi', 'xiaoman', 'cat', 'umbrella', 'lamp', 'cocoa', 'star', 'chair', 'her', 'emptydoor', 'me']);
   const AV_FILE = { yehang: 'av-yehang.jpg', zhishi: 'av-zhishi.jpg', xiaoman: 'av-xiaoman.jpg', emptydoor: 'av-emptydoor.jpg' };
   const AV_ALIAS = {
     'plane': 'yehang', 'gratin': 'zhishi', 'wheat': 'xiaoman',
@@ -103,6 +103,8 @@
     if (k && /[./:]/.test(k)) return k;
     if (k && AV_ALIAS[k]) k = AV_ALIAS[k];
     if (!k || !AV_KEYS.has(k)) k = AV_BY_NAME[name] || (k && AV_BY_NAME[k]) || 'default';
+    // 玩家自己没挑头像：和 27、路人的灰头像分开。存档和榜单里记的还是 default
+    if (k === 'default' && name && name === (ui.chat?.self?.().name || '我')) k = 'me';
     if (k === 'her' && _.herAvatar) return _.herAvatar;
     return _.asset('img/ui/' + (AV_FILE[k] || 'av-' + k + '.svg'));
   };
@@ -200,7 +202,8 @@
     const vis = _.visibleRect(p);
     if (vis.width < 32 || vis.height < 24) return null;
     if (root.innerWidth < 760) {
-      const s = Math.round(pr.height * 0.25);
+      // 屏幕够高就多露一点：她探进来时整张脸都看得见；底下至少留够标题、视频、控制条和一段弹幕
+      const s = Math.round(Math.min(pr.height * 0.6, Math.max(pr.height * 0.25, root.innerHeight - 0.5625 * root.innerWidth - 400)));
       return { side: 'top', strip: s, pr, hole: { left: pr.left, top: pr.top, right: pr.right, bottom: pr.top + s } };
     }
     const s = Math.round(Math.max(64, pr.width * 0.07));

@@ -461,7 +461,7 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
     await g.sleep(900);
     go.textContent = '按住闭眼数';
     hint.textContent = '也可以按住空格，松开就睁眼';
-    setStat('换你当木头人', '按住按钮闭上眼睛数到三，再松开');
+    setStat('换她当木头人', '按住按钮闭上眼睛数到三，再松开');
     setPhase('eyes');
     go.disabled = false;
     const eyesDark = el('div', { class: 'wwg-mt-eyes dark' }, el('p', { text: '闭着眼睛……' }));

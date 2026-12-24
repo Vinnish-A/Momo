@@ -383,7 +383,7 @@
     tEnd = g.now() + (o.seconds || 90) * 1000;
     if(o.storyFocus) {
       WW.bus.emit('story:pace',{name:'专注倒计时'});
-      g.later(45000,()=>{if(!done)WW.action.perform('leave_frame');});
+      g.later(45000,async()=>{if(done)return;const r=await WW.action.perform('leave_frame');if(r.done)WW.stage.hideHer(true,{ms:0});});
     }
     let timedOut = false;
     let lastTick;

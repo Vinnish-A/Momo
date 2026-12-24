@@ -572,7 +572,7 @@
     const names = dmOpened();
     dmTabs.replaceChildren(...names.map((name) => {
       const th = ensureThread(name), on = activeTab === 'dm' && dmState.current === name;
-      const b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(on), 'data-who': name,
+      const b = el('button', { type: 'button', role: 'tab', 'aria-selected': String(on), 'data-who': name, title: name,
         class: 'ctab dm-contact ' + statusMeta(th.status).cls + (on ? ' is-on' : '') },
         el('img', { src: _.avatarUrl(null, name), alt: '' }),
         el('span', { text: name }),
@@ -580,6 +580,9 @@
       b.addEventListener('click', () => chat.setTab('dm', { contact: name }));
       return b;
     }));
+    // 挤不下就只留头像，正在聊的那个还带名字：开了四五个私聊，每个人都点得到
+    dmTabs.classList.remove('is-tight');
+    dmTabs.classList.toggle('is-tight', dmTabs.scrollWidth > dmTabs.clientWidth);
     dmTabs.querySelector('.is-on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     ui.mobileTabs?.setShown('dm', names.length > 0);
   }
@@ -734,27 +737,16 @@
     if (th.status !== 'online') return;
     const cleanTxt = String(userText || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
     if (!cleanTxt) return;
-    const askDesync = /(卡|喝水|画面|不一样|截图|不对劲|延迟|动作)/.test(cleanTxt);
 
     const res = await WW.api.sendDm(to, cleanTxt, { autoApply: true, ...dmOpts });
     if (!res.ok || th.status !== 'online' || taken(to)) return;
     const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];
     const muts = res.mutations || {};
-    if (to === '27' && bubbles.length && askDesync && !th.sentSnap) {
-      th.sentSnap = true;
-      appendDmMessage('27', {
-        text: bubbles[0],
-        img: './img/thumbs/desync_27_sip.jpg',
-        fallbackImg: './img/thumbs/d1029.jpg',
-        caption: '27 截下的直播画面（不同步的喝水帧）',
-      });
-    } else {
-      bubbles.forEach((bTxt, idx) => {
-        setTimeout(() => {
-          if (th.status !== 'blocked') appendDmMessage(to, { text: bTxt });
-        }, idx * 460);
-      });
-    }
+    bubbles.forEach((bTxt, idx) => {
+      setTimeout(() => {
+        if (th.status !== 'blocked') appendDmMessage(to, { text: bTxt });
+      }, idx * 460);
+    });
     const arcVals = Object.values(muts).map(String);
     if (arcVals.some((v) => v.includes('HOSTILE_LOCKED'))) {
       if (to === '夜航' && WW.director?.st) WW.director.st.yehangHostileLocked = true;
@@ -972,7 +964,7 @@
       const nmLine = el('div', { class: 'int-nm' }, el('span', { class: 'nm-tx', text: r.name }));
       if (r.level) nmLine.insertAdjacentHTML('beforeend', _.badgeHtml(r.level));
       const subText = isDead
-        ? (isOff ? '离线 · 挂机已终止' : `24h 挂机中 · 已观看 ${r.hours} 小时`)
+        ? (isOff ? '离线 · 挂机已终止' : `24h 挂机中 · 已观看 ${Math.floor(ui.members.watchMsOf(r.name) / 3600000)} 小时`)
         : (isOff ? '刚刚离开直播间' : `陪伴 ${r.hours} 小时 · 亲密度 ${_.fmtNum(r.score)}`);
       info.append(nmLine, el('div', { class: 'int-meta tnum', text: subText }));
       const stLabel = el('span', { class: 'int-st ' + (isOff ? 'is-off' : 'is-on'), text: isOff ? '离线' : '在线' });
@@ -1048,16 +1040,17 @@
       ui.intimacy.setAllDeceasedGrey(true);
     }
   });
-  paintIntimacy();
 
   // ================================================================ 公屏消息列表状态与原有全部契约
   let seq = 0;
   const byId = new Map();
   let stick = true, unseen = 0, rafScroll = 0;
   const nearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 30;
+  // 新的一行先按一行高占位，露出来才量出真高度（content-visibility），所以下一帧再贴一次底，不然两行的话会被「正在输入」压住
   function scrollBottom() {
     if (rafScroll) return;
-    rafScroll = requestAnimationFrame(() => { rafScroll = 0; list.scrollTop = list.scrollHeight; stick = true; lastTop = list.scrollTop; });
+    const down = () => { list.scrollTop = list.scrollHeight; lastTop = list.scrollTop; };
+    rafScroll = requestAnimationFrame(() => { rafScroll = 0; stick = true; down(); requestAnimationFrame(() => { if (stick) down(); }); });
   }
   function setUnseen(n) { unseen = n; newBtn.hidden = n <= 0; }
   newBtn.addEventListener('click', () => { list.scrollTop = list.scrollHeight; stick = true; lastTop = list.scrollTop; setUnseen(0); });
@@ -1072,6 +1065,10 @@
   }, { passive: true });
   list.addEventListener('wheel', (e) => { if (e.deltaY < 0 && list.scrollTop <= 0) maybeLoadHistory(); }, { passive: true });
   if (root.ResizeObserver) new ResizeObserver(() => { if (stick && activeTab === 'public') list.scrollTop = list.scrollHeight; }).observe(list);
+  // 私聊也一样：键盘弹出、画面变高时，本来看着最后一句的还看着最后一句
+  let dmStick = true;
+  dmFeed.addEventListener('scroll', () => { dmStick = dmFeed.scrollHeight - dmFeed.scrollTop - dmFeed.clientHeight < 30; }, { passive: true });
+  if (root.ResizeObserver) new ResizeObserver(() => { if (dmStick) dmFeed.scrollTop = dmFeed.scrollHeight; }).observe(dmFeed);
 
   // ---------------------------------------------------------------- 拍一拍、@ 别人
   let patAt = 0, clickT = 0, lpT = 0, lpFired = false, lpXY = null;
@@ -1595,6 +1592,7 @@
     if (on) {
       typingRow.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span>${esc(t('typing', { who: (who || t('host')) }))}</span>`;
       typingRow.classList.add('is-on');
+      if (stick) scrollBottom();
     } else typingRow.classList.remove('is-on');
   };
 

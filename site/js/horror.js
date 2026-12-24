@@ -121,18 +121,13 @@
     box.setUnread(true);
   }, 500);
 
-  function pound() {
-    const fast = D.kickN() > 0;
-    let timer, handle;
-    const start = performance.now();
-    function beat() {
-      const top = fast || performance.now() - start >= 16000;
-      // 慢的时候是指节敲铁门，急起来换成砸门
-      handle = WW.audio.sfx(top ? 'pound_heavy' : 'corridor_iron_knock', { pos: { x: -0.7, y: 0, z: 1.3 }, gain: top ? -5 : 0 });
-      timer = setTimeout(beat, 1000 / (top ? 2.8 : 1.1));
+  // 被踢出去的那一阵砸门
+  function pound(seconds) {
+    const hits = [];
+    for (let at = 0; at < seconds; at += 1 / 2.8) {
+      hits.push(WW.audio.sfx('pound_heavy', { pos: { x: -0.7, y: 0, z: 1.3 }, gain: -5, delay: at }));
     }
-    beat();
-    return () => { clearTimeout(timer); handle?.stop(); };
+    return () => { for (const hit of hits) hit?.stop(); };
   }
 
   let nextCap = performance.now() + 40000 + Math.random() * 50000;

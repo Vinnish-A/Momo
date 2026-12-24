@@ -78,18 +78,33 @@
       const c=layer(host,'canvas','width:47%;left:'+(100*Math.max(.24,Math.min(.76,x)))+'%;top:'+(100*Math.max(.29,Math.min(.72,y)))+'%;transform:translate(-50%,-58%) rotate('+(sign*14)+'deg) scaleX('+sign+');mix-blend-mode:multiply','oil-palm');
       c.width=352;c.height=472;
       const g=c.getContext('2d');
-      for(const [x,y,w,h,a] of [[66,270,30,68,-.74],[107,129,22,77,-.24],[168,100,23,86,-.05],
-        [229,112,23,80,.13],[289,166,19,62,.3],[136,307,45,73,-.54],[229,320,48,81,.38],[180,237,77,29,.08]]){
-        g.save();g.translate(x,y);g.rotate(a);g.scale(w,h);
-        const ink=g.createRadialGradient(0,0,.1,0,0,1);
-        ink.addColorStop(0,'#62431f44');ink.addColorStop(.74,'#76593d28');ink.addColorStop(1,'#76593d00');
-        g.fillStyle=ink;g.fillRect(-1,-1,2,2);
-        for(let k=.06;k<.95;k+=3/h){
-          g.beginPath();g.ellipse(.05*Math.sin(k*5),0,k*.91,k,0,Math.random()*2,4+Math.random()*2);
-          g.lineWidth=.9/w;g.strokeStyle='rgba(68,48,21,'+Math.random()*.23+')';g.stroke();
-        }
-        g.restore();
+      // 先画整只手的实影，再抠掉中间（油都挤在边上）、掌纹和没贴实的麻点
+      const hand=document.createElement('canvas');hand.width=352;hand.height=472;
+      const m=hand.getContext('2d');m.fillStyle='#5a3d1c';
+      const pad=(x,y,w,h,a)=>{m.beginPath();m.ellipse(x,y,w,h,a,0,7);m.fill();};
+      // 每根手指从指根到指尖三节（拇指两节）
+      for(const [x,y,a,w,parts] of [[92,300,-.74,27,[34,37]],[130,212,-.17,21,[29,26,31]],[174,196,-.01,22,[32,29,33]],
+        [217,206,.15,21,[30,27,31]],[256,238,.34,17,[24,20,25]]]){
+        let d=0;
+        parts.forEach((h,n)=>{d+=h-7;pad(x+Math.sin(a)*d,y-Math.cos(a)*d,w*(n===parts.length-1?1:.94),h+3,a);d+=h-3;});
       }
+      pad(134,338,50,78,-.42);pad(224,342,46,86,.2);pad(180,398,58,34,.05);
+      pad(138,250,34,30,-.2);pad(182,242,33,28,0);pad(228,256,36,32,.22);
+      const r=Math.random;
+      g.filter='blur(2.2px)';g.globalAlpha=.52;g.drawImage(hand,0,0);
+      g.globalCompositeOperation='destination-out';
+      g.filter='blur(9px)';g.globalAlpha=.62;g.drawImage(hand,0,0);
+      g.filter='none';g.globalAlpha=1;
+      for(const [x0,y0,x1,y1,x2,y2,x3,y3,w] of [[94,300,130,276,196,300,262,292,3.4],[110,282,150,300,176,356,160,420,3.6],[246,270,200,262,150,276,124,264,2.6]]){
+        g.beginPath();g.moveTo(x0,y0);g.bezierCurveTo(x1,y1,x2,y2,x3,y3);g.lineWidth=w;g.strokeStyle='#000b';g.stroke();
+      }
+      for(let y=4;y<472;y+=3.4){
+        g.beginPath();g.moveTo(0,y);
+        for(let x=0;x<=352;x+=22)g.lineTo(x,y+7*Math.sin(x*.021+y*.013)+r()*1.2);
+        g.lineWidth=1;g.strokeStyle='rgba(0,0,0,'+(.12+r()*.25)+')';g.stroke();
+      }
+      for(let k=0;k<900;k++){g.fillStyle='rgba(0,0,0,'+r()*.5+')';g.fillRect(r()*352,r()*472,1+r()*2.4,1+r()*2);}
+      g.globalCompositeOperation='source-over';
       c.animate([{opacity:0},{opacity:1}],1400);
     }
   }
@@ -132,16 +147,18 @@
     prints(palms);
     // The chat history is hidden in full screen. Show contact on the glass
     // here and leave the permanent prints on the restored chat panel.
-    const glass=[];
+    // 画里手掌心在 (51%, 70%)，对准她掌心；大小跟着画面高度，中指顺着她手指的方向（往脸那边斜）
+    // 手机竖屏里她的手撑在画面外：印子从屏幕两边的边上露进来半只
+    const glass=[], r=WW.stage.host.getBoundingClientRect();
     for(const [i,canvas] of [...document.querySelectorAll('.oil-palm')].entries()){
-      const [x,y]=Object.values(palms)[i];
+      const [side,at]=Object.entries(palms)[i], sign=side==='L'?1:-1, out=at[0]<0||at[0]>1;
+      const [x,y]=out?[.5+sign*.45,.76]:at, wide=out?r.width*.66:r.height*.43;
       const mark=canvas.cloneNode();
       mark.getContext('2d').drawImage(canvas,0,0);
       mark.className='glass-contact';
-      mark.style.cssText+=';width:17%;left:'+Math.max(10,Math.min(90,x*100))+'%;top:'+Math.max(30,Math.min(75,y*100))+'%;filter:invert(1);mix-blend-mode:screen;opacity:.58';
+      mark.style.cssText+=';width:'+wide+'px;left:'+x*100+'%;top:'+y*100+'%;transform-origin:51% 70%;transform:translate(-51%,-70%) rotate('+sign*-12+'deg) scaleX('+sign+');filter:invert(1);mix-blend-mode:screen;opacity:.58';
       $('#player').append(mark);glass.push(mark);
     }
-    const r=WW.stage.host.getBoundingClientRect();
     const {L,R}=palms;
     const cx=(r.left+(L[0]+R[0])*.5*r.width)/innerWidth;
     const cy=(r.top+(L[1]+R[1])*.5*r.height)/innerHeight;

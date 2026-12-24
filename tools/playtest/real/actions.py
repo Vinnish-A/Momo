@@ -4,8 +4,45 @@ import math
 import time
 
 
+class Finger:
+    """手机上用真的触摸事件：页面分得清手指和鼠标。"""
+
+    def __init__(self, p):
+        self.p, self.at = p, (0, 0)
+        self.cdp = p.context.new_cdp_session(p)
+
+    def send(self, kind, points):
+        self.cdp.send("Input.dispatchTouchEvent", dict(type=kind, touchPoints=points))
+
+    def move(self, x, y):
+        self.at = (x, y)
+        if self.held:
+            self.send("touchMove", [dict(x=x, y=y)])
+
+    held = False
+
+    def down(self):
+        self.held = True
+        self.send("touchStart", [dict(x=self.at[0], y=self.at[1])])
+
+    def up(self):
+        self.held = False
+        self.send("touchEnd", [])
+
+    def click(self, x, y):
+        self.p.touchscreen.tap(x, y)
+
+
+def pointer(p):
+    if not p.evaluate("matchMedia('(pointer: coarse)').matches"):
+        return p.mouse
+    if not hasattr(p, "finger"):
+        p.finger = Finger(p)
+    return p.finger
+
+
 def drag(p, x, y, u, v, seconds=0.35):
-    mouse = p.mouse
+    mouse = pointer(p)
     mouse.move(x, y)
     mouse.down()
     try:
@@ -58,6 +95,12 @@ def hold(p, key, seconds, sprint=False):
             p.keyboard.up("Shift")
 
 
+def tab(p, name, desktop):
+    """The phone page has one row of tabs, the desktop page keeps them in the side column."""
+    phone = p.locator(".mtab-btn:visible", has_text=name)
+    phone.click() if phone.count() else p.click(desktop)
+
+
 def act(p, line):
     cmd, _, arg = line.strip().partition(" ")
     parts = arg.split()
@@ -69,15 +112,17 @@ def act(p, line):
     elif cmd == "公屏" or cmd == "私聊" or cmd == "点播":
         if cmd == "私聊":
             who, _, arg = arg.partition(" ")
+            if p.locator(".mtab-btn:visible").count():
+                tab(p, "私聊", "")
             window = p.locator(f'.dm-contact[data-who="{who}"]')
             if window.count():
                 window.click()
             else:
-                click("[data-ctab=public]")
+                tab(p, "弹幕", "[data-ctab=public]")
                 p.locator(f'#chat .chat-list :has(> .m-av):has([data-user="{who}"]) .m-av').last.click()
                 click(f'.mc-dm-btn[data-dm-target="{who}"]')
         else:
-            click("[data-ctab=public]")
+            tab(p, "弹幕", "[data-ctab=public]")
             if cmd == "点播":
                 arg = "/80" if arg in ("喝水", "喝口热可可") else "/200 " + arg
         if arg:
@@ -85,29 +130,30 @@ def act(p, line):
             field.fill(arg)
             field.press("Enter")
     elif cmd in ("榜单", "亲密度榜"):
-        click("[data-ctab=intimacy]")
+        if not p.locator("[data-ctab=intimacy], .mtab-btn").first.is_visible():
+            click("a[data-nav=live]")
+        tab(p, "榜单", "[data-ctab=intimacy]")
     elif cmd in ("提问箱", "匿名帖", "提问", "转发"):
         if not p.locator(".dlg-qbox").is_visible():
-            click("#qbox-orb")
+            tab(p, "提问箱", "#qbox-orb")
         if cmd == "提问":
             p.fill(".dlg-qbox textarea", arg)
             click(".qb-actions .btn-primary")
         elif cmd == "转发":
-            p.locator(".qb-hist .qa").nth(int(parts[1]) - 1).locator(
-                "select"
-            ).select_option(parts[0])
+            p.locator(".qb-hist .qa").nth(int(parts[1]) - 1).locator(".qa-fwd").click()
+            click(f'.qa-to [data-who="{parts[0]}"]')
     elif cmd == "直播":
-        click("a[data-nav=live]")
+        tab(p, "弹幕", "a[data-nav=live]")
     elif cmd == "搜索回放" or cmd == "回放":
         if cmd == "搜索回放" or (arg and not vod(p, int(arg)).count()):
-            click("a[data-nav=vods]")
+            tab(p, "回放", "a[data-nav=vods]")
             p.fill(".va-search-in", arg)
             p.click(".va-jump-btn")
         if cmd == "回放":
             if arg:
                 vod(p, int(arg)).click()
             else:
-                p.locator("#vod-grid").scroll_into_view_if_needed()
+                tab(p, "回放", "a[data-nav=vods]")
     elif cmd == "回放私聊":
         p.locator(".vod-dm-pill").first.click()
         p.fill(".dm-card .dm-inp", arg)
@@ -138,14 +184,14 @@ def act(p, line):
         else:
             p.get_by_text(arg, exact=True).first.click()
     elif cmd == "点击":
-        p.mouse.click(*map(float, parts))
+        pointer(p).click(*map(float, parts))
     elif cmd == "按下":
-        p.mouse.move(*map(float, parts))
-        p.mouse.down()
+        pointer(p).move(*map(float, parts))
+        pointer(p).down()
     elif cmd == "移动":
-        p.mouse.move(*map(float, parts))
+        pointer(p).move(*map(float, parts))
     elif cmd == "松开":
-        p.mouse.up()
+        pointer(p).up()
     elif cmd == "拖动":
         drag(p, *map(float, parts))
     elif cmd == "拖笔":
@@ -166,14 +212,15 @@ def act(p, line):
     elif cmd in ("转身", "手电"):
         dx = math.radians(float(parts[0])) / 0.0042
         dy = math.radians(float(parts[1]) if len(parts) > 1 else 0) / 0.0038
-        n = max(1, math.ceil(max(abs(dx) / 800, abs(dy) / 500)))
+        w, h = p.viewport_size["width"], p.viewport_size["height"]
+        n = max(1, math.ceil(max(abs(dx) / (w * 0.66), abs(dy) / (h * 0.6))))
         for _ in range(n):
             drag(
                 p,
-                600 - dx / n / 2,
-                410 - dy / n / 2,
-                600 + dx / n / 2,
-                410 + dy / n / 2,
+                w / 2 - dx / n / 2,
+                h / 2 - dy / n / 2,
+                w / 2 + dx / n / 2,
+                h / 2 + dy / n / 2,
                 0.12,
             )
     elif cmd in ("开门", "互动", "贴听", "回头"):

@@ -1111,7 +1111,7 @@ export async function play(g) {
   await sayVO((await vo('your_turn')) ? 'your_turn' : 'turn', (i) => { if (i === 0) W.prompt('该你了', ''); }, 700);
   g.caption('该你来数了呀。', 2000);
   await g.sleep(900);
-  W.prompt('换你当木头人', '背对着她数到三，再转回来看她', { ms: 3200 });
+  W.prompt('换她当木头人', '背对着她数到三，再转回来看她', { ms: 3200 });
   foot(touch ? '背对着她数到三，再转回来 · 按住「闭眼」也行' : '背对着她数到三，再转回来 · 按住空格是闭眼');
   pl.locked = false;
   setPhase('eyes');

@@ -9,7 +9,8 @@
   border-radius:14px;background:#0b0c0e;padding:5px;box-shadow:0 8px 30px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08) inset;
   opacity:0;transform:translateY(10px) scale(.97);transition:opacity .45s ease,transform .45s ease;font-family:inherit}
 .pc-win.is-on{opacity:1;transform:none}
-@media (max-width:760px){html.pc-tall body.route-live #player-slot{aspect-ratio:1/1.08}}
+#player:has(.pc-win.is-on) .ov-pomo{left:28.4cqw}
+@media (max-width:760px){html.pc-tall #player:has(.pc-win.is-on) .ov-pomo{left:48.5cqw}}
 .pc-tag{position:absolute;left:.7em;top:.55em;z-index:4;font-size:.75em;line-height:1;padding:.32em .55em;border-radius:99px;background:rgba(0,0,0,.55);color:#e9edf2;white-space:nowrap}
 .pc-tag i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-right:5px;vertical-align:1px;animation:pcBlink 1.6s infinite}
 @keyframes pcBlink{50%{opacity:.25}}
@@ -20,7 +21,8 @@
 .pc-feed{position:absolute;inset:0;transition:transform .42s cubic-bezier(.2,.7,.2,1)}
 .pc-card{position:absolute;left:0;right:0;height:100%;overflow:hidden;background:#222}
 .pc-card img,.pc-card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 30%;transition:transform 6s linear,filter 2s}
-.pc-card.is-whole{background:#000}
+.pc-card.is-whole,.pc-card:has(video){background:#000}
+.pc-card video{object-fit:contain}
 .pc-card.is-whole img{object-fit:contain}
 .pc-txt{position:absolute;inset:0;display:flex;white-space:pre-line;align-items:center;justify-content:center;padding:12%;text-align:center;color:#fff;
   font-size:1.7em;line-height:1.45;font-weight:600;letter-spacing:.02em}
@@ -89,7 +91,7 @@
       feed = win.querySelector('.pc-feed');
       cards = items.map((it, i) => { const c = card(it, i); feed.append(c); return c; });
       idx = 0;
-      if (host.getBoundingClientRect().width < 560) document.documentElement.classList.add('pc-tall');
+      WW.ui.tall(true);
       host.append(win);
       const fit = () => {
         if (!win || !win.isConnected) return;
@@ -200,7 +202,7 @@
     },
     close(now) {
       const w = win; if (w) w.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch (e) {} }); win = null; feed = null; cards = [];
-      setTimeout(() => { if (!win) document.documentElement.classList.remove('pc-tall'); }, now ? 0 : 500);
+      setTimeout(() => { if (!win) WW.ui.tall(false); }, now ? 0 : 500);
       if (!w) return;
       if (now) { w.remove(); return; }
       w.classList.remove('is-on'); setTimeout(() => w.remove(), 500);

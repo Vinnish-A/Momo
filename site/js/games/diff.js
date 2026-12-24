@@ -54,6 +54,8 @@
     })();
     await Promise.race([scareP, new Promise((r) => setTimeout(r, 2500))]);
     g.check();
+    // 第四幕椅子空着的时候开的：她本来就不在，玩完也不回来，回来由剧情演
+    const gone = !!WW.director.herAway;
     // 面板盖住画面以后她就不在椅子上了；结束后回来
     g.S('hideHer', true);
     // 后手里她自己回到椅子上；中途退出时随面板一起恢复
@@ -61,8 +63,9 @@
     // 椅子空着给人看见的那几秒：告诉导演她不在画面里（常驻静音），她回来就撤
     const setAway = (on) => { on = !!on; if (on === away) return; away = on; try { if (WW.director) WW.director.herAway = on; } catch (e) { /* ignore */ } };
     g.onEnd(() => {
-      setAway(false);
       if (figOn) WW.stage?.figures?.(0);
+      if (gone) return;
+      setAway(false);
       if (herBack) return;
       WW.stage?.hideHer?.(false);
     });
@@ -322,13 +325,14 @@
       // 找到了：直播里椅子也是空的，空了很久；有人拍了拍你；再看，她已经坐回去了，正看着你
       // 她不在画面里：常驻全都停嘴，谁也不问「人呢」，等她回来（motives §2；director 的 herAway 管静音）
       g.S('hideHer', true);
-      setAway(true);
+      if (!gone) setAway(true);
       await g.sleep(6400);
       const name = G.myName();
       try { WW.ui?.chat?.system?.(`寞寞 拍了拍 ${name}`, { kind: 'pat' }); } catch (e) { /* ignore */ }
       A.synth.tap().then((b) => A.play(b, { close: true, pan: Math.random() < 0.5 ? -0.85 : 0.85, gain: 2 }));
       A.vibrate(40);
       await g.sleep(1800);
+      if (gone) return Object.assign(res, { reason: why });
       try { WW.audio?.corrupt?.('jerk'); } catch (e) { /* ignore */ }   // 同一帧：她已经坐回去了
       g.S('headTo', 'camera', { ms: 0, blink: false });
       g.S('hideHer', false); herBack = true;
@@ -340,8 +344,7 @@
     } else {
       // 时间到：她回到椅子上看着你，可房间里还有一处不一样——左边角落站着一个人
       try { WW.audio?.corrupt?.('jerk'); } catch (e) { /* ignore */ }
-      g.S('headTo', 'camera', { ms: 0, blink: false });
-      g.S('hideHer', false); herBack = true;
+      if (!gone) { g.S('headTo', 'camera', { ms: 0, blink: false }); g.S('hideHer', false); herBack = true; }
       if (g.has('figures')) { g.S('figures', 1, { preset: 'corner1' }); figOn = true; }
       // 弹幕不指出角落里的人（审计 C2：弹幕不替画面解说）
       await g.sleep(8200);

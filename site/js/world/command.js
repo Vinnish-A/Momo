@@ -45,7 +45,7 @@
       WW.chat.show('芝士焗饭', '先攒着积分呗，等会儿咱们一起点w', { now: true });
       return { ok: false, why: 'not_yet' };
     }
-    if (ordering || w?.ordering || action.busy()) { notice('等她做完这个动作吧'); return { ok: false, why: 'busy' }; }
+    if (ordering || w?.ordering || !w && action.busy()) { notice('等她做完这个动作吧'); return { ok: false, why: 'busy' }; }
     if (!charge(CUSTOM_COST)) return short(CUSTOM_COST);
     WW.bus.emit('command:custom', { desc, cost: CUSTOM_COST, window: w?.id });
     sys(`${name()} 点播了 ${desc}`);
@@ -56,7 +56,12 @@
       const res = await WW.api.v6Step({
         channel:'public', text:desc, paid:true, player_name:name(),
       }, {deferStory:true});
-      if (action.window() !== w) return {ok:false,why:'expired'};
+      if (w) await action.settled();   // 起哄时她手上还有动作：先记下，等她做完接着做
+      if (action.window() !== w) {
+        points().set(points().get()+CUSTOM_COST);
+        notice('这次没点上，积分已退回');
+        return {ok:false,why:'expired'};
+      }
       const plan = res.motions_v2_plan?.requested_action || res.motions_v2_plan?.decomposed_action;
       let started;
       if (w && res.decision === 'laugh') {
@@ -105,7 +110,11 @@
     const c = parse(text);
     if (!c) return null;
     if (!WW.climax?.running && !D().canOrder()) { D().tooEarly(); return { ok: false, why: 'focus' }; }
-    if (!canSpend()) { notice('直播间暂停兑换'); return { ok: false, why: 'closed' }; }
+    const busy = A().busy();
+    if (!canSpend() && !(busy && c.desc && A().window())) {
+      notice(busy ? '等她做完这个动作吧' : '直播间暂停兑换');
+      return { ok: false, why: busy ? 'busy' : 'closed' };
+    }
     if (c.desc) {
       if (c.n !== CUSTOM_COST) { notice(`自定义动作是 /${CUSTOM_COST} 加上动作描述`); return { ok: false, why: 'price' }; }
       return custom(c.desc);

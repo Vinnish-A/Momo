@@ -315,9 +315,15 @@ body.webfull #chat .msg.is-her { background: rgba(240, 196, 210, .08); }
 /* 同桌模式：直播画面铺满整个窗口，公屏、在线列表、私聊和页面其他部分都看不到，只留一条输入框 */
 html.is-tablemate-clear, html.is-tablemate-clear body { overflow: hidden; }
 /* 铺满整屏的画面和死亡黑屏不留滚动条那一条白边 */
-html.is-tablemate-clear, html:has(.endings-root.is-dead-end:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; }
+html.is-tablemate-clear, html:has(#momo-kickout-overlay), html:has(.endings-root.is-dead-end:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; }
 html.is-tablemate-clear #player-slot { position: fixed; inset: 0; z-index: 80; border-radius: 0; background: #000; aspect-ratio: auto; display: grid; place-items: center; }
 html.is-tablemate-clear #player { position: relative; inset: auto; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; border-radius: 0; }
+/* 手机竖着：下面直播页给播放器写的吸顶规则更具体，这里要压过它；画面铺满整屏，她就坐在你手里 */
+@media (max-width: 760px) and (orientation: portrait) {
+  html.is-tablemate-clear body.route-live #player-slot { position: fixed; inset: 0; z-index: 80; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  html.is-tablemate-clear #player { width: 100%; height: 100%; aspect-ratio: auto; }
+  html.is-tablemate-clear.pc-tall #player { height: 108vw; }   /* 她写你名字：四周全黑，中间只有本子 */
+}
 html.is-tablemate-clear #player > .ov:not(.ov-right,.ov-cap),
 html.is-tablemate-clear #player .ov-right > :not(.ov-mic),
 html.is-tablemate-clear #player .ov-ui, html.is-tablemate-clear .ww-goal,
@@ -329,13 +335,23 @@ html.is-tablemate-clear #chat {
   background: transparent; border: 0; box-shadow: none;
 }
 html.is-tablemate-clear #chat > :not(.chat-input) { display: none !important; }
-html.is-tablemate-clear #chat .chat-input { padding: 8px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(18, 14, 16, .58); backdrop-filter: blur(8px); }
+html.is-tablemate-clear #chat .chat-input { padding: 8px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; background: rgba(18, 14, 16, .7); backdrop-filter: blur(8px); }
 html.is-tablemate-clear .tablemate-echo { color: #fff; padding: 2px 8px 8px; text-align: right; overflow-wrap: anywhere; }
 html.is-tablemate-clear #player .ov-cap { bottom: 20%; }
 html.is-tablemate-clear #chat .ci-tools, html.is-tablemate-clear #chat .chat-pop { display: none !important; }
 html.is-tablemate-clear #chat .ci-box { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-field textarea { color: #f4eef1; }
-html.is-tablemate-clear #chat .ci-box textarea::placeholder, html.is-tablemate-clear #chat .ci-ghost-mirror .cg-rest { color: rgba(244, 238, 241, .4); }
+html.is-tablemate-clear #chat .ci-box textarea::placeholder, html.is-tablemate-clear #chat .ci-ghost-mirror .cg-rest { color: rgba(244, 238, 241, .66); }
+
+html.is-tablemate-clear #chat .ci-send:disabled { background: rgba(255, 255, 255, .1); color: rgba(244, 238, 241, .6); }
+/* 被移出直播间：黑页上那两行字要看得清，按钮看得出能点 */
+#momo-kickout-overlay { gap: 22px !important; }
+#momo-kickout-overlay s { font-size: 15px; color: #b9b2b6; text-decoration-color: rgba(185, 178, 182, .6); }
+#momo-reconnect-btn {
+  min-width: 132px; height: 44px; padding: 0 26px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 8px;
+  background: rgba(255, 255, 255, .1); color: #f6f0f3 !important; font: 500 15px/1 system-ui, sans-serif !important; letter-spacing: .06em; cursor: pointer;
+}
+#momo-reconnect-btn:hover, #momo-reconnect-btn:active { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .5); }
 
 /* ---------------------------------------------------------------- info bar */
 #info-bar { display: flex; align-items: center; gap: 18px; padding: 16px 4px 4px; flex-wrap: wrap; }
@@ -785,9 +801,8 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .qb-actions { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
 .qb-actions .btn { min-width: 108px; height: 38px; }
 .qb-queue { font-size: 13px; color: var(--ink-2); }
-.qb-sent { margin-top: 18px; padding: 14px 16px; border-radius: 8px; background: var(--paper-3); font-size: 13.5px; color: var(--ink-2); display: flex; gap: 10px; align-items: flex-start; }
-.qb-sent .ic { width: 18px; height: 18px; color: var(--ok); margin-top: 2px; }
-.qb-sent b { display: block; color: var(--ink); font-weight: 600; }
+.qb-sent { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--ink-3); }
+.qb-sent .ic { width: 15px; height: 15px; color: var(--ok); }
 .qb-hist { border-left: 1px solid var(--line); background: var(--paper-2); overflow-y: auto; padding: 22px 26px; }
 .qb-hist h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
 .qb-hist h3 small { color: var(--ink-3); font-weight: 400; font-size: 12px; }
@@ -879,7 +894,14 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
   .vod-ctl .tgl span:last-child { display: none; }
   .vod-ctl .vod-time { font-size: 11.5px; }
   #mini-dock .ui-chip { transform: scale(.72); }
+  /* 小窗只有两百像素宽：只留她、LIVE 和人数，别的字都挤成一团 */
+  #mini-dock :is(.ww-goal, .ov-mic, .ov-music, .ov-pomo, .ov-sticky) { display: none; }
 }
+/* 签了字，输入框就不是他的了：框和发送键都收掉 */
+html.is-tablemate-clear #chat .chat-input.is-disabled:not(:has(.is-hers)) { background: none; border-color: transparent; backdrop-filter: none; box-shadow: none; }
+html.is-tablemate-clear #chat .chat-input.is-disabled:not(:has(.is-hers)) :is(button, .ci-count) { visibility: hidden; }
+html.is-tablemate-clear #chat .chat-input.is-disabled:not(:has(.is-hers)) :is(.ci-box, .ci-field, input, textarea) { background: none; border-color: transparent; box-shadow: none; }
+html.is-tablemate-clear #chat .is-hers { color: #fff; opacity: 1; -webkit-text-fill-color: #fff; }
 #mini-dock .ui-chip { font-size: 12px; padding: 5px 10px; }
 .vod-ctl .tgl span:last-child, .vod-meta span { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
@@ -932,6 +954,8 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .ov-scene[data-style="card"] .sc-grain, .ov-scene[data-style="card"] .sc-vig { display: none; }
 .ov-scene .sc-stamp { position: absolute; right: 2.4cqw; bottom: 2.2cqw; color: rgba(255, 255, 255, .86); font: 500 max(9px, 1.3cqw)/1 var(--mono); letter-spacing: .04em; text-shadow: 0 0 2px rgba(0, 0, 0, .8), 0 1px 0 rgba(0, 0, 0, .6); white-space: pre; }
 @keyframes grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-6%, 4%); } 50% { transform: translate(5%, -3%); } 75% { transform: translate(-3%, -6%); } 100% { transform: translate(0, 0); } }
+/* 手部机位拍的就是本子，便利贴不压在字上 */
+#player[data-cam="hand"] .ov-sticky { visibility: hidden; }
 #player[data-scene] .ov-pomo, #player[data-scene] .ov-sticky, #player[data-scene] .ov-music { visibility: hidden; }
 #player[data-scene="cam"] .ov-badge, #player[data-scene="cam"] .ov-right { visibility: hidden; }
 
@@ -963,7 +987,7 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 
 /* 弹幕里的照片 */
 .msg .m-photo { display: block; margin: 5px 0 2px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-3); overflow: hidden; cursor: zoom-in; width: min(176px, 100%); }
-.msg .m-photo img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: cover; aspect-ratio: 4 / 3; }
+.msg .m-photo img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: cover; object-position: 50% 12%; aspect-ratio: 4 / 3; }
 .msg .m-photo:hover { border-color: var(--line-2); }
 /* 切片分享卡 */
 .msg .m-clip { display: flex; gap: 8px; width: 100%; max-width: 250px; margin: 5px 0 2px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; text-align: left; cursor: pointer; transition: border-color .12s, background .12s; }
@@ -1230,7 +1254,7 @@ html.is-blackout, html.is-blackout * { cursor: none !important; }
 .dm-x:hover { background: var(--paper-3); color: var(--ink); }
 .dm-x .ic { width: 14px; height: 14px; }
 .dm-m { display: flex; gap: 12px; margin-top: 10px; align-items: flex-start; }
-.dm-m img { flex: none; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: var(--paper-3); }
+.dm-m > img { flex: none; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: var(--paper-3); }
 .dm-tx b { display: block; font-size: 15px; }
 .dm-tx p { margin: 3px 0 0; font-size: 17px; line-height: 1.5; color: var(--ink); }
 
@@ -1318,7 +1342,13 @@ html.is-blackout, html.is-blackout * { cursor: none !important; }
 .vod-card .vod-plays b { font-weight: 400; }
 
 @media (max-width: 760px) {
-  .dm-stack { top: 8px; right: 8px; left: 8px; width: auto; }
+  .dm-stack { right: 10px; left: 10px; width: auto; }
+  .dm-stack .dm-card.dm-card { width: auto; max-width: none; padding: 10px 12px 12px; }
+  .dm-stack .dm-x { width: 34px; height: 34px; margin: -7px -8px -7px auto; }
+  .dm-stack .dm-m { margin-top: 8px; }
+  .dm-stack .dm-reply { margin: 10px 0 0 58px; padding: 0; border: 0; }
+  .dm-stack .dm-inp, .dm-stack .dm-send { height: 34px; border-radius: 7px; font-size: 13.5px; }
+  .dm-stack .dm-snap { max-width: 210px; }
   .dm-tx p { font-size: 16px; }
   .fraud { margin: 6px 12px 0; font-size: 12px; height: 28px; }
   .ov-gate .gt-tips { gap: 4px; margin-top: 2px; }
@@ -1740,7 +1770,22 @@ html.night-mode .fan-badge.is-follow { border-color: #7a4a3c; color: #e39a82; }
 /* 回放弹窗：直播画面一侧留一条缝给她（ending-v2 §6.1）。遮罩在缝上开个洞（util.js 设 --hl/--ht/--hr/--hb）：
    缝里的直播画面不变暗、不模糊。手机上回放是从下往上盖的底部弹层 */
 .mw-vod .mback { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--hl, 0px) var(--ht, 0px), var(--hr, 0px) var(--ht, 0px), var(--hr, 0px) var(--hb, 0px), var(--hl, 0px) var(--hb, 0px), var(--hl, 0px) var(--ht, 0px)); }
-@media (max-width: 760px) { .mw-vod .dlg { border-radius: 12px 12px 0 0; } }
+/* 手机上视频和控制条钉在上面不动，弹幕在它下面自己滚；简介和评论接在弹幕后面，往上推就看得到 */
+@media (max-width: 760px) {
+  .mw-vod .dlg { border-radius: 12px 12px 0 0; }
+  .mw-vod .dlg-head { padding: 5px 8px 5px 14px; }
+  .mw-vod .dlg-head h2 { font-size: 15.5px; }
+  .mw-vod .vod-body { --vh169: 56.25vw; display: flex; flex-direction: column; overflow-y: auto; }
+  .mw-vod .vod-left { display: contents; }
+  .mw-vod .vod-video { flex: none; position: sticky; top: 0; z-index: 5; width: 100%; height: var(--vh169); aspect-ratio: auto; border-radius: 0; }
+  .mw-vod .vod-ctl { flex: none; position: sticky; top: var(--vh169); z-index: 6; margin: 0; padding: 2px 10px 4px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .mw-vod .vod-chat { flex: none; order: 1; height: max(190px, calc(100% - var(--vh169) - 124px)); min-height: 0; border-top: 0; }
+  .mw-vod .vod-chat h3 { padding: 8px 14px; }
+  .mw-vod .vod-chat h3:has(button) + .vod-focal-viewer { display: none !important; }
+  .mw-vod .vod-chat .chat-body { min-height: 0; }
+  .mw-vod .vod-chat .chat-list { overscroll-behavior: auto; }
+  .mw-vod .vod-info { order: 2; margin: 0; padding: 14px 14px 26px; border-top: 1px solid var(--line); background: var(--card); }
+}
 
 /* 小窗（画中画，js/pip.js）：控制条上的「小窗」按钮；弹幕区搬进小窗时，原地的占位 */
 .ctl .cb-pip { grid-auto-flow: column; gap: 4px; padding: 0 9px 0 6px; }
@@ -2268,6 +2313,8 @@ html.ib-portal-entering body {
 .dm-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .dm-contact { flex: none; padding: 0 8px 0 5px; }
 .dm-contact img { width: 20px; height: 20px; border-radius: 50%; }
+.dm-tabs.is-tight .dm-contact:not(.is-on) { padding: 0 5px; }
+.dm-tabs.is-tight .dm-contact:not(.is-on) span { display: none; }
 .dm-contact.is-blocked img, .dm-contact.is-deleted img, .dm-contact.is-offline img { filter: grayscale(1); opacity: .6; }
 .dmc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
 .dm-thread-head {
@@ -2418,7 +2465,7 @@ html.ib-portal-entering body {
 .mc-dm-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; font-size: 12.5px; }
 
 /* ---------- Featured VOD Strip, 1,030-Day Archive (#/vods), Day 0 360p HUD & Replay Dead-Account DM ---------- */
-.vod-archive-wrap { display: grid; gap: 18px; }
+.vod-archive-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .va-toolbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 10px 14px; padding: 12px 14px;
@@ -2764,10 +2811,13 @@ html.is-tablemate-clear .momo-eternal-typing { bottom: 92px; }   /* 同桌画面
 
   /* Mobile Segmented Workspace Bar (#mobile-tabs: 弹幕 | 私聊 | 提问箱 | 回放 | 榜单) */
   body.route-live .mobile-tabs {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
     height: 39px; background: var(--card); border-bottom: 1px solid var(--line);
     position: relative; z-index: 11;
   }
+  html.pc-tall:not(.is-tablemate-clear) body.route-live #player-slot { aspect-ratio: 1 / 1.08; }
+  /* 她写你名字的那一段：画面加高以后只取纸上写字的那一块，字大一倍 */
+  html.pc-tall #player[data-cam="hand"] #stage-host { right: auto; left: -34%; width: 192%; }
   .mtab-btn {
     position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
     border: 0; background: transparent; color: var(--ink-2);
@@ -2813,16 +2863,16 @@ html.is-tablemate-clear .momo-eternal-typing { bottom: 92px; }   /* 同桌画面
 
 .ib-sill-shadow {
   position: absolute;
-  left: 12%;
-  right: 16%;
+  left: 0;
+  right: 0;
   top: 100%;
   height: 118px;
   pointer-events: none;
   opacity: 0;
   z-index: 42;
   background:
-    radial-gradient(50% 96% at 46% 0%, rgba(4, 7, 15, 0.68) 0%, rgba(6, 10, 20, 0.34) 54%, rgba(6, 10, 20, 0) 100%),
-    linear-gradient(180deg, rgba(4, 7, 15, 0.52) 0%, rgba(4, 7, 15, 0) 84%);
+    radial-gradient(36% 96% at 46% 0%, rgba(4, 7, 15, 0.7) 0%, rgba(6, 10, 20, 0.36) 54%, rgba(6, 10, 20, 0) 100%),
+    radial-gradient(48% 84% at 48% 0%, rgba(4, 7, 15, 0.56) 0%, rgba(4, 7, 15, 0.38) 45%, rgba(4, 7, 15, 0) 100%);
   transition: opacity 90ms linear;
 }
 #player-slot.ib-sill-reach .ib-sill-shadow {
@@ -2878,6 +2928,13 @@ body.ib-page-blackout-on #chat {
   background: rgba(3, 5, 11, 0.96) !important;
   border-color: rgba(24, 32, 48, 0.35) !important;
 }
+/* 整页都黑了，输入栏也黑下去，只剩一点轮廓和正在打的字 */
+body.ib-page-blackout-on #chat .chat-input { background: transparent; border-color: rgba(60, 72, 98, .22); }
+body.ib-page-blackout-on #chat .ci-tools { opacity: .16; }
+body.ib-page-blackout-on #chat .ci-box { background: rgba(16, 21, 33, .8); border-color: rgba(84, 98, 128, .3); box-shadow: none; }
+body.ib-page-blackout-on #chat .ci-box textarea { color: #b9c1d2; caret-color: #b9c1d2; }
+body.ib-page-blackout-on #chat .ci-box textarea::placeholder, body.ib-page-blackout-on #chat .ci-ghost-mirror .cg-rest { color: rgba(170, 182, 208, .34); }
+body.ib-page-blackout-on #chat .ci-box button { background: rgba(120, 134, 166, .14); color: rgba(185, 193, 210, .5); border-color: transparent; }
 body.ib-page-blackout-on #chat-list > .me:last-child {
   opacity: 0.36;
   filter: saturate(0.65) brightness(0.82);
