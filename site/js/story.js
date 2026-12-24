@@ -13,6 +13,7 @@
   const error = (e, resume = running ? refresh : start) => {
     if (leaving || retry) return;
     console.warn('剧情同步失败', current?.node, e.stack || e);
+    if (WW.outside.pending()) { setTimeout(resume, 1500); return; }   // 黑屏里不摊给他看，自己接着连
     reconnect = resume;
     WW.ui.chat.notice('没连上，点这里重试。');
     retry = control('重新连接', () => {
@@ -158,7 +159,8 @@
     }
     if(s.departures?.length) WW.climax.depart(s.departures).catch(error);
     WW.bus.emit('story:node',{node:s.node,act:s.act});
-    if(s.away) return;
+    WW.outside.lift(s);
+    if(s.away) return s.kick.cause && WW.outside.present(ctx);
     // 拖亮后仍要点击进入。喊过暗号的窗口沿用服务端剩余时间。
     const canMiss = s.act === 'V' && s.choices.includes('miss');
     const seconds = s.remaining ?? (canMiss ? 30 : null);
@@ -278,7 +280,7 @@
     let s=at && !resumeJump ? await api.story('/jump',{node:at}) : await api.story();
     if(!s.revision && WW.director.st.penNamed) await api.syncSessionState({pen_named:true});
     if(at) history.replaceState({jumpSid:api.getSid()},'');
-    if(s.away) {await api.story('/return');s=await api.story();}
+    if(s.away && !s.kick.cause) {await api.story('/return');s=await api.story();}
     WW.store.set('liveSession',api.getSid());
     if(s.scene && (at || s.revision))restoreScene(s);
     running=true;
@@ -286,7 +288,7 @@
   }
 
   document.addEventListener('visibilitychange',()=>{
-    if (!leaving && running && document.hidden && current && !current.ending && !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) queue(async()=>{
+    if (!leaving && running && document.hidden && current && !current.ending && !current.away && !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) queue(async()=>{
       const s=await api.story('/screen',{ticket:current.ticket});
       if(s.ticket!==current.ticket)render(await api.story());
     });
@@ -303,13 +305,13 @@
     disconnected=false;
     queue(async()=>{
       const s=await api.story();
-      if(s.away) { await api.story('/return'); return render(await api.story()); }
+      if(s.away && !s.kick.cause) { await api.story('/return'); return render(await api.story()); }
       render(s);
     });
   });
   window.addEventListener('pagehide',()=>{
     leaving = true;
-    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing','shortcut',...WW.director.ladder].includes(current?.node))
+    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !current?.away && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing','shortcut',...WW.director.ladder].includes(current?.node))
       navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
   });
   window.addEventListener('pageshow', event => {
@@ -318,5 +320,7 @@
   });
   // 「救我」落到她身上了：拿笔的 30 秒从这一刻重新算
   const asked=()=>queue(async()=>render(await api.story('/asked',{ticket:current.ticket})));
-  WW.story={at,choose:name=>chosen(name),start,update,refresh,asked,get current(){return current;}};
+  // 截图截到第八级：她发疯，把人踢出去
+  const shots=()=>queue(async()=>render(await api.story('/shots',{ticket:current.ticket})));
+  WW.story={at,choose:name=>chosen(name),start,update,refresh,asked,shots,get current(){return current;}};
 })(window);

@@ -129,7 +129,7 @@
     } catch (e) { /* ignore */ }
     const t = now();
     const lines = (C?.recent || []).slice(-20).map((r) => ({ user: r.user || '', text: String(r.text || ''), self: !!r.self, her: !!r.her, ago: Math.max(0, Math.round((t - (r.at || t)) / 1000)), new: (r.at || 0) > lastTickAt }));
-    const tier = d?.kickTier?.() || 0;
+    const tier = d.kicks();
     const ac = [...new Set(acts.filter(([, at]) => t - at < 180000).map(([k]) => k))];
     if (s.said?.zaima) ac.push('zaima');
     if (tier === 1) ac.push('kicked1'); else if (tier >= 2) ac.push('kicked2');
@@ -146,7 +146,6 @@
     const s = st(), d = D();
     if (!d || !s.name || s.ended || s.s5 || E.running || WW.climax?.running || doc.hidden) return false;
     if ((+s.stage || 1) === 1 && !s.said?.zaima) return false;            // 进门那段只认「在吗」
-    if ((d.kickTier?.() || 0) >= 3) return false;                       // 常驻进来就走了
     return true;
   }
   async function tick(why = 'tick', extra) {
@@ -157,7 +156,7 @@
     if (quiet && !fresh && !extra) return null;                           // 剧本在演、他也没说话：不问
     if (why === 'tick' && !dirty && !fresh && !(C?.recent || []).some((r) => (r.at || 0) > lastTickAt)) return null;
     tickBusy = true;
-    const body = { name: st().name || '', tier: d?.kickTier?.() || 0, alive: REGS.filter((n) => !C?.silent?.has(n)), why, cnt: S0().cnt, card: Object.assign(card(quiet), extra || {}) };
+    const body = { name: st().name || '', tier: d.kicks(), alive: REGS.filter((n) => !C?.silent?.has(n)), why, cnt: S0().cnt, card: Object.assign(card(quiet), extra || {}) };
     lastTickAt = now(); dirty = false;
     if (quiet && why === 'ask') pendingAsk = now();
     const j = await post('tick', body);
@@ -188,8 +187,7 @@
     }
   }
   function loop() {
-    const d = D(), tier = d?.kickTier?.() || 0;
-    const gap = tier >= 2 ? rand(60000, 80000) : rand(28000, 40000);
+    const gap = D().kicks() >= 2 ? rand(60000, 80000) : rand(28000, 40000);
     vsleep(gap).then(async () => { try { await tick('tick'); } catch (e) { /* ignore */ } loop(); });
   }
   // 他点名、@常驻，或者在求帮忙：3.5 秒后问一次（离上次至少 8 秒）

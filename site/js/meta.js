@@ -344,7 +344,7 @@
   //   6 她打「删掉。」
   //   7 最后一次警告：她已经在盯着你，打「……」
   //   8 她发疯：捶屏幕、脸坏掉、闪，屏幕裂开，硬切黑屏，移出直播间（rage()）
-  //   被移出以后再回来：导演把这一局清空了（只留 st.shotKicked），从第一级重新走；回来后的第一张，你从截图里回来时
+  //   因为截图被踢、又回来了：下一张从第四级起，再被踢一次就从第六级起。回来后的第一张，你从截图里回来时
   //   她已经在盯着你，打「你又拍」，然后才是这一级本来的反应
   // 只计数、不出声的只有：高潮、小游戏进行中（她在游戏里，看一眼会坏了规则）、下播以后、安全暂停（D.hold）。
   let comboAt = 0, lastShot = 0, armed = null, hcOn = false, winOut = false, pend = null;
@@ -368,8 +368,11 @@
       lead = Math.min(lead, 400);                     // 你回来过、没等她反应又去截了：下次一回来就开始
     }
   }
-  // 不分段：1…8，第八级就是发疯（被移出以后导演清空这一局，从第一级重新走）
-  const nextStep = () => Math.min(count('shotStep') + 1, 8);   // 用户定的：不分段，第一段也能一路截到第八级发疯
+  // 不分段：1…8，第八级就是发疯。用户定的：第一段也能一路截到第八级
+  // shotStep 是第 shotOf 次因截图被踢以后走到的级数；次数看服务端，读档回去两边对得上
+  const shotKicks = () => WW.story.current?.kick.counts.shots || 0;
+  const nextStep = () => Math.min(8, 1 + (count('shotOf') === shotKicks() ? count('shotStep') : [0, 3, 5][Math.min(2, shotKicks())]));
+  const setStep = (step) => { setN('shotOf', shotKicks()); setN('shotStep', step); };
   // 每一级从开始演到演完大概多久（这段时间里再按，就排到它后面）。第一级是放下手以后打字的那一段，手势本身等它真做完
   const SHOT_MS = [0, 3500, 9000, 6500, 7500, 19500, 4500, 9000, 30000];
   M.shots = () => +st().shots || 0;
@@ -389,7 +392,7 @@
     const n = s.shots;
     const mode = shotMute() ? 'count' : !pend && shotFree(nextStep()) ? 'step' : !pend ? 'queue' : 'snap';
     const step = mode === 'step' ? nextStep() : 0;
-    if (step) setN('shotStep', step);
+    if (step) setStep(step);
     emit('meta:shot', { n, step, mode, key: kind, stage: stageN() });
     if (step) { reactShot(step, n, kind); return; }
     disarm();
@@ -403,7 +406,7 @@
     if (shotMute()) { pend = null; return; }
     if (!shotFree(nextStep())) { M.pumpT = setTimeout(pump, 300); return; }
     const p = pend; pend = null;
-    const step = nextStep(); setN('shotStep', step);
+    const step = nextStep(); setStep(step);
     emit('meta:shotstep', { n: p.n, step, key: p.kind, stage: stageN() });
     reactShot(step, p.n, p.kind, true);
   }
@@ -465,7 +468,7 @@
   }
   function arm() {
     if (offAir()) return;
-    if (armed || !shotReady() || nextStep() !== 4 || !WW.stage) return;
+    if (armed || reEntry() || !shotReady() || nextStep() !== 4 || !WW.stage) return;
     const hg = canHang();
     if (!hg && !WW.stage.leanIn) return;
     armed = { at: now(), used: false, t: 0, hang: hg };
@@ -487,9 +490,9 @@
   async function reactShot(step, n, kind, late = false) {
     if (offAir()) return;
     if (step >= 5) prepRage();
-    if (step === 4) return shotFace(kind, late);
-    M.shotBusyUntil = Infinity;                       // 等你回来的这段也算在演
     const back = reEntry();                            // 被移出以后回来的第一张：你从截图里回来时她已经在盯着你
+    if (step === 4 && !back) return shotFace(kind, late);
+    M.shotBusyUntil = Infinity;                       // 等你回来的这段也算在演
     if (back) {
       gaze('camera', { hold: 600000, blink: false, snap: true });
       try { const S = WW.stage; if (S && S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (e) { /* ignore */ }
@@ -499,20 +502,19 @@
     if (offAir()) { M.shotBusyUntil = 0; return; }
     M.shotBusyUntil = now() + SHOT_MS[step] + (back ? 6000 : 0);
     if (back) {                                     // 「你又拍」，盯着你；过一会儿才是这一级本来的反应
-      setN('shotBack', +st().shotKicked || 0);
+      setN('shotBack', shotKicks());
       herSay(line('shotback', '你又拍'), { glance: false, anyway: true });
       clearTimeout(M.settleT); M.settleT = setTimeout(() => { lockStare(1200); if (!M.blurred) settle(); }, 9000);
       await sleep(3600); if (offAir()) return;
+      if (step === 4) return shotFace(kind, true);
     }
     if (step === 1) {
-      if (!back) {
-        M.shotBusyUntil = Infinity;                 // 比到放下手为止，再按的都排到后面
-        await fingerCamera();
-        if (offAir()) { M.shotBusyUntil = 0; return; }
-        M.shotBusyUntil = now() + SHOT_MS[1];
-      }
+      M.shotBusyUntil = Infinity;                   // 比到放下手为止，再按的都排到后面
+      await fingerCamera();
+      if (offAir()) { M.shotBusyUntil = 0; return; }
+      M.shotBusyUntil = now() + SHOT_MS[1];
       await herSay(line('printscreen', '别拍'), { glance: false, anyway: true });
-      if (!back) WW.stage?.typing?.(false);         // 没打成字：手也别留在键盘上
+      WW.stage?.typing?.(false);                    // 没打成字：手也别留在键盘上
       return;
     }
     if (step === 2) {
@@ -527,7 +529,7 @@
     }
     if (step === 5) return hideScreen();
     if (step === 6) {
-      if (!back) herSay('删掉。', { glance: false, anyway: true });
+      herSay('删掉。', { glance: false, anyway: true });
       return;
     }
     if (step === 7) {                               // 最后一次警告：她已经在盯着你，同一帧房间死寂；打完「……」声音回来
@@ -537,7 +539,7 @@
       setTimeout(() => unhush(tok), 3200);
       return;
     }
-    if (step === 8) { M.shotBusyUntil = 0; return rage(); }
+    if (step === 8) { snapStare(30000); return WW.story.shots(); }   // 告诉服务端：把人踢出去。轮到了就是 rage()
   }
   // 第一级的手势：连放笔约 4.5 秒。她正打着字就等她打完；开始的那一刻你得在看着。她手上有别的事（玩手机、别的动作）就不比，直接打字
   async function fingerCamera() {
@@ -549,7 +551,7 @@
     if ((await A.perform('finger_camera')).done) S.typing(true);   // 放下手直接落到键盘上，中间不插别的小动作
   }
   // 被移出过（截图那一次），回来以后还没拍过
-  const reEntry = () => (+st().shotKicked || 0) > count('shotBack');
+  const reEntry = () => shotKicks() > count('shotBack');
   function shotFace(kind, late) {
     if (canHang()) return hangShot(kind, late);
     M.shotBusyUntil = Infinity;
@@ -654,7 +656,7 @@
   // 0 s 一下子全静（数字零），她已经贴在镜头上、一动不动（S.glassStill），第三下和最后一下各撕一道很短的（不用 stretch）；0.5 s 起从里面捶屏幕 5–7 下、越来越快：
   // 每一下同一刻 = 画面一跳 + 重重的一声（A.pound）+ 整页一震 +
   // 盖在你页面上的裂纹长一截 + 音乐卡一下（A.corrupt jerk）；两下之间闪（安全模式不闪、震得轻、少几下）。她不出声，麦亮着。
-  // 最后一下：一道白裂纹横过一切 → 硬切全黑、数字零 →「你已被移出直播间」→ 关页面（只记次数 st.shotKicked）。
+  // 最后一下：一道白裂纹横过一切 → 硬切全黑、数字零 →黑下来以后归 outside.js。第四次被踢（last）：她从最后一下里扑出来。
   // 高潮、下播以后、小游戏、导演的安静段里都不会走到这一级（那些时候截图只算轻的或只计数）。
   const RG = { ready: false, on: false, timers: [] };
   // 第五级起就在后台备好：玻璃上的手、掌印、照片裂纹的图先解码好；音频那边听 meta:rageready 把捶打的录音解码好
@@ -711,9 +713,9 @@
       remove() { wrap.remove(); },
     };
   }
-  async function rage() {
-    if (RG.on || offAir() || climax()) return;
-    RG.on = true; setN('shotStep', 6);
+  M.rage = async function ({ last: fatal = false } = {}) {
+    let done; const black = new Promise((r) => { done = r; });
+    RG.on = true;
     const S = WW.stage, A = WW.audio, U = WW.ui, safe = !!WW.safeMode;
     const T = (ms, fn) => RG.timers.push(setTimeout(() => { try { fn(); } catch (e) { console.warn('rage', e); } }, ms));
     prepRage();
@@ -785,30 +787,19 @@
     function finale() {
       if (fin) return; fin = true;
       cr.final(); if (!FX) flash(90, '#fff');        // 新玻璃：碎开的那一帧本身就是冲击，不再盖白
-      T(320, () => {
+      T(fatal ? 60 : 320, () => {
         try { A?.cut?.('silence'); A?.music?.stop?.(); } catch (e) { /* ignore */ }
         try { S?.glassStill?.(false); S?.photoEyes?.(false); S?.corrupt?.('none'); S?.freeze?.(); } catch (e) { /* ignore */ }
         try { U?.live?.setMic?.(false); } catch (e) { /* ignore */ }
-        try { U?.blackout?.(true, { text: '你已被移出直播间', delay: 700 }); } catch (e) { /* ignore */ }
         cr.remove(); fl.remove();
         emit('meta:rage', { phase: 'black' });
-        rageKick();
+        RG.timers.length = 0; RG.on = false; M.shotBusyUntil = 0; lockStare(0);
+        done();
       });
     }
     T(12000, () => { if (!fin) finale(); });        // 保险：最后一下怎么都没来，也要收
-  }
-  async function rageKick() {
-    const s = st(), U = WW.ui;
-    s.shotKicked = (+s.shotKicked || 0) + 1;
-    try { M.D?.save?.(); } catch (e) { /* ignore */ }
-    try { U?.chat?.setInput?.({ enabled: false, placeholder: '你已被移出直播间' }); } catch (e) { /* ignore */ }
-    try { WW.chat?.system?.(`${nameOf() || '你'} 已被移出直播间（原因：未遵守自习室规则）`); } catch (e) { /* ignore */ }
-    emit('story:kicked', { n: s.shotKicked, why: 'shots' });
-    await sleep(3800);
-    try { root.close(); } catch (e) { /* ignore */ }
-    await sleep(400);
-    try { root.location.replace('about:blank'); } catch (e) { /* ignore */ }
-  }
+    return black;
+  };
   function onKeyDown(e) {
     const k = e.key || '', c = e.code || '';
     if (k === 'PrintScreen' || c === 'PrintScreen') return onShot('printscreen');

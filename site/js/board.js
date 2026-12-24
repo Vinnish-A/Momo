@@ -27,7 +27,7 @@
   let visMs = 0, visAt = doc.hidden ? 0 : performance.now(), lastSend = 0, off = false;
   function flushVis() { if (visAt) { const t = performance.now(); visMs += t - visAt; visAt = t; } }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) { flushVis(); visAt = 0; } else visAt = performance.now(); });
-  const kicks = () => (+st().kicked || 0) + (+st().shotKicked || 0);
+  const kicks = () => WW.director.kicks();
   const stageNow = () => { const s = st(); return s.ended ? 6 : s.s5 ? 5 : +s.stage || 0; };
   function send(ev, extra = {}, keep = false) {
     if (off || WW.story?.at) return;
@@ -53,7 +53,7 @@
     bus.on('story:stage', (e) => { if (!e || !e.resume) send('stage'); });
     bus.on('story:climax', (e) => { if (e && e.phase === 'start') send('stage'); });
     bus.on('story:ended', () => send('ending', {}, true));
-    bus.on('story:kicked', () => send('kick', {}, true));
+    bus.on('story:kicked', ({ n }) => send('kick', { kicks: n }, true));
     bus.on('gift:send', (g) => { if (!g || /可可/.test(g.name || '热可可')) send('gift', { cocoa_add: 1 }); });
     setInterval(() => { if (!doc.hidden && Date.now() - lastSend >= TICK - 1000) send('tick'); }, 20000);
     root.addEventListener('pagehide', () => send('leave', {}, true));

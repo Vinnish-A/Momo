@@ -145,8 +145,10 @@ def walk(api):
     choose("deny")
     settle("stay1")
     assert say("我不愿意")["decision"] == "tablemate_kick"
-    settle("reconnect")
-    choose("back")
+    kicked = stage()
+    post(story + "/settle", ticket=kicked["ticket"], name=kicked["active"][1])
+    assert stage()["away"] and stage()["kick"]["times"] == 1
+    post(story + "/return")
     settle("pen")
     say("救我")
     assert "27" in post("session-state", exited_actors=["27"])["exited_actors"]

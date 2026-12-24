@@ -315,7 +315,7 @@ body.webfull #chat .msg.is-her { background: rgba(240, 196, 210, .08); }
 /* 同桌模式：直播画面铺满整个窗口，公屏、在线列表、私聊和页面其他部分都看不到，只留一条输入框 */
 html.is-tablemate-clear, html.is-tablemate-clear body { overflow: hidden; }
 /* 铺满整屏的画面和死亡黑屏不留滚动条那一条白边 */
-html.is-tablemate-clear, html:has(#momo-kickout-overlay), html:has(.endings-root.is-dead-end:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; }
+html.is-tablemate-clear, html:has(.endings-root.is-dead-end:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; }
 html.is-tablemate-clear #player-slot { position: fixed; inset: 0; z-index: 80; border-radius: 0; background: #000; aspect-ratio: auto; display: grid; place-items: center; }
 html.is-tablemate-clear #player { position: relative; inset: auto; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; border-radius: 0; }
 /* 手机竖着：下面直播页给播放器写的吸顶规则更具体，这里要压过它；画面铺满整屏，她就坐在你手里 */
@@ -344,14 +344,6 @@ html.is-tablemate-clear #chat .ci-field textarea { color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-box textarea::placeholder, html.is-tablemate-clear #chat .ci-ghost-mirror .cg-rest { color: rgba(244, 238, 241, .66); }
 
 html.is-tablemate-clear #chat .ci-send:disabled { background: rgba(255, 255, 255, .1); color: rgba(244, 238, 241, .6); }
-/* 被移出直播间：黑页上那两行字要看得清，按钮看得出能点 */
-#momo-kickout-overlay { gap: 22px !important; }
-#momo-kickout-overlay s { font-size: 15px; color: #b9b2b6; text-decoration-color: rgba(185, 178, 182, .6); }
-#momo-reconnect-btn {
-  min-width: 132px; height: 44px; padding: 0 26px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 8px;
-  background: rgba(255, 255, 255, .1); color: #f6f0f3 !important; font: 500 15px/1 system-ui, sans-serif !important; letter-spacing: .06em; cursor: pointer;
-}
-#momo-reconnect-btn:hover, #momo-reconnect-btn:active { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .5); }
 
 /* ---------------------------------------------------------------- info bar */
 #info-bar { display: flex; align-items: center; gap: 18px; padding: 16px 4px 4px; flex-wrap: wrap; }
@@ -1207,6 +1199,18 @@ html, body, #topbar, #chat, .card, .chat-input, .chat-head { transition: backgro
 #blackout .bo-t.is-on { opacity: 1; }
 html.is-blackout, html.is-blackout * { cursor: none !important; }
 
+/* 被踢出去以后（js/outside.js） */
+#outside { position: fixed; inset: 0; z-index: 2147483647; background: #000; cursor: none; }
+#outside:has(.bo-re) { cursor: default; }
+html.is-outside, html.is-outside body { overflow: hidden !important; scrollbar-gutter: auto !important; }
+html.is-outside body > :not(#outside) { visibility: hidden; }   /* 底下的页面不重画，显卡都留给扑上来的那几帧 */
+#outside .bo-t { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 10px 22px; box-sizing: border-box; white-space: nowrap; color: #c9cdd3; font: 500 17px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .08em; border: 1px solid rgba(201, 205, 211, .22); border-radius: 4px; background: rgba(255, 255, 255, .03); animation: outside-in .5s .5s both; }
+#outside .bo-t svg { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: #b3121c; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+#outside .bo-re { position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); padding: 10px 18px; background: none; border: 0; color: #8b9098; font: 500 14px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .08em; cursor: pointer; animation: outside-in .5s both; }
+#outside .bo-re:disabled { color: #4a4e55; }
+@keyframes outside-in { from { opacity: 0; } }
+@media (max-width: 760px) { #outside .bo-t { font-size: 15px; padding: 9px 16px; } }
+
 /* 缩小页面：页边的眼睛 */
 .zoom-eyes { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 .zoom-eyes .ze { position: absolute; width: var(--ew, 160px); aspect-ratio: 12 / 5; margin-left: calc(var(--ew, 160px) / -2); background: url("../img/eye/eye_open.jpg") center / cover; border-radius: 50% / 50%; filter: grayscale(.4) contrast(1.05); opacity: .9; -webkit-mask: radial-gradient(ellipse at 50% 50%, #000 52%, transparent 72%); mask: radial-gradient(ellipse at 50% 50%, #000 52%, transparent 72%); }
@@ -1831,8 +1835,6 @@ html.night-mode .fan-badge.is-follow { border-color: #7a4a3c; color: #e39a82; }
 .page-404 p { margin: 0; font-size: 15px; }
 
 /* 被移出直播间：平台系统提示，看得清，冷 */
-#blackout .bo-t.is-sys { color: #c9cdd3; font: 500 17px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .08em; padding: 10px 22px; border: 1px solid rgba(201, 205, 211, .22); border-radius: 4px; background: rgba(255, 255, 255, .03); transition: opacity .5s; }
-@media (max-width: 760px) { #blackout .bo-t.is-sys { font-size: 15px; padding: 9px 16px; max-width: calc(100vw - 48px); } }
 
 /* 吓人的那一段里：平台自己的弹窗先藏着（这一拍自己的 data-pop="beat" 不藏） */
 html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !important; pointer-events: none !important; }

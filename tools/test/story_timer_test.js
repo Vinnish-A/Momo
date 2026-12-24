@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const source = require('node:fs').readFileSync(require.resolve('../../site/js/story.js'), 'utf8');
 const noop = () => {};
 const stage = (node, options) => ({
-  node, ticket: node + '-ticket', act: 'V', choices: [], lines: [], ...options,
+  node, ticket: node + '-ticket', act: 'V', choices: [], lines: [], kick: {times: 0, cause: null}, ...options,
 });
 
 async function session(initial) {
@@ -22,7 +22,7 @@ async function session(initial) {
     store: {get: noop, set: noop}, runState: {get: () => ({})},
     ui: {launcher: {activeSlot: () => 1, slots: () => []}, vods: {unlock: noop}},
     director: {st: {qbox: {}}, save: noop, presentStage: noop, present: noop, setClock: noop, ladder: []},
-    climax: {present: c => {ctx = c;}}, bus: {emit: noop, on: () => noop},
+    outside: {lift: noop, pending: noop}, climax: {present: c => {ctx = c;}}, bus: {emit: noop, on: () => noop},
   };
   vm.runInNewContext(source, {
     window: {WW, addEventListener: noop}, document: {addEventListener: noop},

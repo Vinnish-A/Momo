@@ -118,7 +118,7 @@
 重新导出女鬼副本的命令：
 
 ```bash
-python3 Motions/tools/build_momo_wraith.py --export-bundle <out.json> --ref-html site/dev/tongzilou.html
+python3 Motions/tools/build_momo_wraith.py --tower site/dev/tongzilou.html
 ```
 
 ## 6. 留给做动作的模型的空位

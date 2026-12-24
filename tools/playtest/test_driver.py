@@ -36,7 +36,7 @@ def run(address, *args, stdin=""):
 @pytest.mark.parametrize("route", [*ENDINGS, *PROOFS])
 def test_complete(address, route):
     text = run(address, "--route", route)
-    assert route == "removed" or "模拟演出完成" in text  # 一句「在吗」都没发，没有要演完的动作
+    assert "模拟演出完成" in text
     assert ENDINGS[PROOFS.get(route, route)] in text.split("## 本局总结")[1]
     assert "兜底 0 次" in text
     if route in PROOFS:

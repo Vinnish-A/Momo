@@ -363,15 +363,6 @@
    "thumb": "img/dex/t_classphoto.jpg"
   },
   {
-   "id": "door",
-   "bit": 36,
-   "type": "image",
-   "group": "vod",
-   "src": "img/room/room_night_door.jpg",
-   "title": "门",
-   "thumb": "img/dex/t_door.jpg"
-  },
-  {
    "id": "jump",
    "bit": 37,
    "type": "image",

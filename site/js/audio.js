@@ -118,6 +118,8 @@
     // the chicken-cut scream: a reversed real gasp sucking up into a real woman's scream fused with the same rooster crow
     // carried on from its burst, pitched down 7 semitones; all CC0 (art/audio/real_build/scream_rebuild.py)
     scream_hit: { file: 'scream_hit.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -9 },
+    // 她扑到脸上那一声，没有鸡叫（art/audio/real_build/kick_shriek.py）
+    kick_shriek: { file: 'kick_shriek.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2, mom: -5 },
     // real recordings that replace the synthesized one-shots (art/audio/sourced; audio_agent/sourced_build.py)
     knock_hit: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24, variants: [{ file: 'knock_hit_1.mp3' }, { file: 'knock_hit_2.mp3' }, { file: 'knock_hit_3.mp3' }, { file: 'knock_hit_4.mp3' }, { file: 'knock_hit_5.mp3' }, { file: 'knock_hit_6.mp3' }, { file: 'knock_hit_7.mp3' }, { file: 'knock_hit_8.mp3' }, { file: 'knock_hit_9.mp3' }, { file: 'knock_hit_10.mp3' }] },
     step_real: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -22, variants: [{ file: 'step_real_1.mp3' }, { file: 'step_real_2.mp3' }, { file: 'step_real_3.mp3' }, { file: 'step_real_4.mp3' }, { file: 'step_real_5.mp3' }, { file: 'step_real_6.mp3' }, { file: 'step_real_7.mp3' }, { file: 'step_real_8.mp3' }, { file: 'step_real_9.mp3' }] },
@@ -227,7 +229,7 @@
   }
   // what to fetch before the first gesture, in order
   // the hits go first so the first scream / sting / croak lands on its frame (fx audit)
-  const PRELOAD_HITS = ['pen_landing', 'cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
+  const PRELOAD_HITS = ['pen_landing', 'cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'kick_shriek', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
     'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
     'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap', 'ib_glass_palm_press', 'ib_frame_grip_creak', 'ib_walkout_pan_steps', 'taunt_cold_chuckle_breath', 'dm_tape_snap_erase', 'leak_near_mic_breath', 'lamp_tungsten_sizzle', 'paper_taut_snap_kick'];

@@ -1,5 +1,5 @@
-// 被踢出去、到时限没回来（第五幕正文「没回来」）：敲门、拍门、安静，黑屏的右上角慢慢映出她的脸，被杀。
-// 她的动作归 Motions 的 wraith.js，这里只管门声、灯光、她站在哪。
+// 被踢出去以后门外的她（第五幕正文「被踢出去以后」）：敲门、拍门、安静，黑屏的右上角慢慢映出她的脸，扑上来。
+// 哪一次从哪儿演起归 outside.js；她的动作归 Motions 的 wraith.js，这里只管门声、灯光、她站在哪。
 import * as THREE from 'three';
 import { loadVRM } from './games/vr/engine.js';
 import { MOMO_WRAITH_MODEL_URL } from './character-model.js';
@@ -54,16 +54,22 @@ function skeleton(vrm) {
 
 async function build() {
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;cursor:none';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), 2));      // 发丝比一个像素还细，低分屏上多采一点
   renderer.setClearColor(0x000000);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.05, 6);
   const world = { hd: true, disposers: [], ps1ify() {} };
   const vrm = await loadVRM(world, MOMO_WRAITH_MODEL_URL, { pbr: true });
   vrm.scene.traverse((m) => {
     if (!m.isMesh) return;
-    for (const mat of [].concat(m.material)) { mat.dithering = true; if (/EyeIris/.test(mat.name)) mat.roughness = 1; }   // 眼珠死黑，不反光
+    if (/EyeIris/.test(m.material.name)) {      // 眼珠死黑，只有角膜上一点很弱的湿光
+      m.material = new THREE.MeshPhysicalMaterial({ map: m.material.map, roughness: 0.32, specularIntensity: 0.09 });
+    }
+    for (const mat of [].concat(m.material)) {
+      mat.dithering = true;
+      if (/HAIR/.test(mat.name)) { mat.roughness = 0.6; mat.color.setScalar(0.85); }    // 湿头发，一根根看得出明暗
+    }
   });
   scene.add(vrm.scene);
   // 屏幕黑着，只有脸上落着一点冷光：从斜下方来，眼窝和头发底下留着黑，肩膀往下就看不见了
@@ -80,7 +86,7 @@ async function build() {
   const state = { monster, px: 0, py: 0, pz: FAR };
   const head = new THREE.Vector3(0, 1.45, 0);     // 抬起头以后脑袋的位置，取景按它定
   const now = new THREE.Vector3();
-  let clock = 0, light = 0, rush = 0;
+  let clock = 0, light = 0, rush = 0, push = 1;    // rush：从角上来到正中 0→1；push：到了跟前还在往前冲多少倍
   function pose(dt) {
     clock += dt;
     const z = FAR - rush * 0.24;
@@ -97,7 +103,7 @@ async function build() {
     const w = innerWidth, h = innerHeight, face = Math.min(h * 0.33, w * 0.56);
     const size = renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
-    const near = 1 + rush * (Math.min(h * 0.92, w) / face / 1.9 - 1);     // 扑到跟前，脸占满屏幕
+    const near = (1 + rush * (Math.min(h * 0.92, w * 1.2) / face - 1)) * push;     // 扑到跟前，两只眼和张开的嘴撑满屏幕
     const px = face * FAR / 0.25 * near;     // 她站的那个距离上一米是多少像素
     camera.aspect = w / h;
     camera.fov = 2 * Math.atan(h / 2 / px) * 180 / Math.PI;
@@ -106,12 +112,12 @@ async function build() {
     ch.bones[ch.boneIndexByName.head].getWorldPosition(now);
     const k = px / at(FAR, z - now.z);
     camera.setViewOffset(w, h, w / 2 - at(cx, w / 2) + at(head.x, now.x) * k,
-      h / 2 - at(cy, h / 2) - (at(head.y, now.y) + 0.06 - 1.44) * k, w, h);
+      h / 2 - at(cy, h / 2) - (at(head.y + 0.06, now.y + 0.036) - 1.44) * k, w, h);
     // 光跟着脸走，伸过来的两条胳膊留在黑里
     low.position.copy(LOW).lerp(camera.position, rush); low.position.y -= rush * 0.12;
     low.target.position.copy(FACE).lerp(now.setY(now.y + 0.07), rush); low.target.updateMatrixWorld();
     low.angle = 0.17 + 0.1 * rush;
-    low.intensity = light * 2.3; rim.intensity = light * 1.3;
+    low.intensity = light * (2.3 + 1.6 * rush); rim.intensity = light * 1.3;
     renderer.render(scene, camera);
   }
   // 贴图和着色器现在就送进显卡，头发先垂好
@@ -121,32 +127,55 @@ async function build() {
   draw();
   ch.bones[ch.boneIndexByName.head].getWorldPosition(head);
 
+  // 扑到跟前那几帧也先画一遍：嘴里、贴脸的贴图头一次上屏要卡一下
+  monster.mode = 'chase';
+  for (const k of [0.5, 1]) { rush = k; pose(1 / 30); draw(); }
+  rush = 0;
+
+  const run = (signal, seconds, step) => new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    let t = 0, last = performance.now(), id;
+    const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
+    signal.addEventListener('abort', stop, { once: true });
+    (function tick(now) {
+      const dt = Math.max(0, now - last) / 1000; last = now; t += dt;
+      step(t); pose(Math.min(0.05, dt)); draw();
+      if (t < seconds) id = requestAnimationFrame(tick);
+      else { signal.removeEventListener('abort', stop); resolve(); }
+    })(last);
+  });
+  const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = rush = 0; push = 1;
+    // 上一次的姿势会把长头发甩出去：回到原位，趁黑垂好
+    pose(0); vrm.springBoneManager.reset(); for (let i = 0; i < 12; i++) vrm.springBoneManager.update(1 / 30);
+    draw();
+  };
+  const leave = () => { canvas.remove(); WW.action.endTrack('wraith'); };
   return {
-    async play(signal) {
-      Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false;
-      light = rush = 0;
-      const run = (seconds, step) => new Promise((resolve, reject) => {
-        signal.throwIfAborted();
-        let t = 0, last = performance.now(), id;
-        const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
-        signal.addEventListener('abort', stop, { once: true });
-        (function tick(now) {
-          const dt = Math.max(0, now - last) / 1000; last = now; t += dt;
-          step(t); pose(Math.min(0.05, dt)); draw();
-          if (t < seconds) id = requestAnimationFrame(tick);
-          else { signal.removeEventListener('abort', stop); resolve(); }
-        })(last);
-      });
+    // 从看不见到最清楚用 seconds 秒，at 是已经过去的；curve 越大，前面越暗
+    async show(root, signal, seconds, at, hold, curve) {
+      start();
+      root.prepend(canvas);
       try {
-        pose(0); draw();
-        document.body.append(canvas);
-        await run(APPEAR + HOLD, (t) => { light = Math.min(1, t / APPEAR) ** 2.6; monster.gaze = 0.2 + 0.45 * ease(t, APPEAR * 0.3, APPEAR); });
-        monster.mode = 'chase';
-        WW.audio.scream({ ms: 620, hold: 0 });
-        await run(0.62, (t) => { rush = ease(t, 0.08, 0.24); });
+        await run(signal, seconds - at + hold, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** curve; monster.gaze = 0.2 + 0.45 * ease(k, 0.3, 1); });
+      } catch (error) { leave(); throw error; }
+    },
+    // 扑到满屏的那一帧和尖啸同时到，还在往前冲就断。她已经在角上就从角上来，不然直接从黑里来
+    async lunge(root, signal) {
+      const there = canvas.isConnected, full = there ? 0.2 : 0.1;
+      if (!there) start();
+      monster.mode = 'chase';
+      // 从黑里来的，出来时嘴已经张着
+      if (!there) { for (let i = 0; i < 12; i++) pose(1 / 30); root.prepend(canvas); }
+      const shriek = WW.audio.sfx('kick_shriek', { delay: full - WW.audio.lag(), gain: WW.safeMode ? -8 : 0 });
+      try {
+        await run(signal, 0.62, (t) => {
+          rush = there ? ease(t, 0.05, full) : 0.3 + 0.7 * Math.min(1, t / full);
+          push = 1 + Math.max(0, t - full) * 0.5;
+          light = there ? 1 : Math.min(1, 0.25 + 0.75 * t / full);
+        });
       } finally {
-        canvas.remove();
-        WW.action.endTrack('wraith');
+        shriek?.stop();
+        leave();
       }
     },
     dispose() { for (const f of world.disposers) f(); renderer.dispose(); renderer.forceContextLoss(); },
@@ -156,50 +185,46 @@ async function build() {
 let ready;
 export const prepare = () => (ready ||= build());
 
-// 整段先排在声音的时钟上，页面卡一下也不会乱拍
-async function door(signal) {
-  const playing = [];
-  let at = 0;
-  const hit = (name, gain, rate) => playing.push(WW.audio.sfx(name, { pos: DOOR, gain, rate, delay: at }));
-  // 敲门：三下一停，不紧不慢
-  for (let group = 0; group < 3; group++) {
-    for (let i = 0; i < 3; i++) { hit('corridor_iron_knock', 1); at += i < 2 ? 0.62 : 1.7; }
-  }
-  // 拍门：越来越急，越来越重
-  const n = 17;
-  for (let i = 0; i < n; i++) {
-    const k = i / (n - 1);
-    hit('pound_heavy', -9 + 14 * k, 1.03 - 0.1 * k);
-    at += 0.82 - 0.52 * k;
-  }
-  try { await wait(at * 1000, signal); }
-  finally { for (const sound of playing) sound?.stop(); }     // 断掉，不留尾音
-}
-
-// 页面切走就停，等他回来从头演
-export async function notBack() {
-  const her = prepare();
-  for (;;) {
-    while (document.hidden) await new Promise((resolve) => document.addEventListener('visibilitychange', resolve, { once: true }));
-    const away = new AbortController(), leave = () => away.abort();
-    document.addEventListener('visibilitychange', leave);
-    try {
-      await door(away.signal);
-      await wait(3600, away.signal);
-      await (await her).play(away.signal);
-      await wait(900, away.signal);
-      break;
-    } catch (error) {
-      if (!away.signal.aborted) throw error;
-    } finally {
-      document.removeEventListener('visibilitychange', leave);
-    }
-  }
-  return release();
-}
-
 export async function release() {
   const her = ready;
   ready = null;
   (await her)?.dispose();
+}
+
+// 门声整段先排在声音的时钟上，页面卡一下也不会乱拍；断掉时不留尾音
+async function door(signal, hits, seconds) {
+  const playing = hits.map(([at, name, gain, rate]) => WW.audio.sfx(name, { pos: DOOR, gain, rate, delay: at }));
+  try { await wait(seconds * 1000, signal); }
+  finally { for (const sound of playing) sound?.stop(); }
+}
+
+// 敲门：三下一停，不紧不慢
+export function knock(root, signal) {
+  const hits = [];
+  let at = 0;
+  for (let group = 0; group < 3; group++) {
+    for (let i = 0; i < 3; i++) { hits.push([at, 'corridor_iron_knock', 1, 1]); at += i < 2 ? 0.62 : 1.7; }
+  }
+  return door(signal, hits, at);
+}
+
+// 拍门：seconds 秒里越来越急，越来越重。whole 是整段多长，刷新回来只补剩下的
+export function hammer(signal, seconds, whole = Math.max(seconds, 15)) {
+  const hits = [], gone = whole - seconds;
+  for (let at = 0; at < whole;) {
+    const k = at / whole;
+    if (at >= gone) hits.push([at - gone, 'pound_heavy', -9 + 14 * k, 1.03 - 0.1 * k]);
+    at += 0.82 - 0.52 * k;
+  }
+  return door(signal, hits, seconds);
+}
+export const pound = (root, signal) => hammer(signal, 9.2, 9.2);
+export const quiet = (root, signal) => wait(3600, signal);
+
+// 被踢第三次：一黑屏脸就在显，seconds 秒显清楚，at 是已经过去的
+export const show = async (root, signal, seconds, at) => (await prepare()).show(root, signal, seconds, at, 0, 1.7);
+export const appear = async (root, signal, n) => (await prepare()).show(root, signal, n === 3 ? 8 : APPEAR, 0, n === 3 ? 0 : HOLD, n === 3 ? 1.7 : 2.6);
+export async function lunge(root, signal) {
+  await (await prepare()).lunge(root, signal);
+  await wait(350, signal);
 }

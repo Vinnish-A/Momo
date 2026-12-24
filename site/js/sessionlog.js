@@ -84,7 +84,6 @@
     'meta:twotabs': P(['role', 'peers']),
     'meta:rage': (p) => (p && (p.phase === 'start' || p.phase === 'black') ? ['rage', pick(p, ['phase', 'safe'])] : null),
     'story:kicked': P(['n', 'why'], 'kick'),
-    'story:kickTier': P(['tier', 'n']),
     'story:rung': P(['n', 'ms'], 'ladder'),
     'story:insult': P(['n'], 'insult'),
     'story:stare': P(['level', 'from'], 'stare'),
@@ -173,7 +172,7 @@
   function boot() {
     try {
       const s = st();
-      add('boot', Object.assign({ route: (root.location.hash || '').slice(0, 40) }, pick(s, ['name', 'stage', 'ended', 'ending', 'kicked', 'visits'])));
+      add('boot', Object.assign({ route: (root.location.hash || '').slice(0, 40) }, pick(s, ['name', 'stage', 'ended', 'ending', 'visits'])));
     } catch (e) { /* ignore */ }
     getSid();
     timer = setInterval(() => flush(false), FLUSH_MS);

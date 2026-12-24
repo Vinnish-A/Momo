@@ -324,60 +324,17 @@
     S?.gaze?.('camera', { hold: 15000, blink: false });
     const line=ctx.s.lines?.find(x=>x.channel==='tablemate');
     if(line) await sayLive(line.text,ctx.valid);
+    WW.director.kicked(ctx.s);
+    if(ctx.s.kick.times>=3) return WW.outside.strikeDead();   // 第四次：说完这句，扑上来
     // "破纸弹手" breach + heavy door pounding!
     try { S?.breach?.('fingers', { ms: 1600 }); } catch (e) { console.error('[climax]', e); }
     try { U?.cutout?.show?.('peek_top', '#player', { ms: 1100 }); } catch (e) { console.error('[climax]', e); }
     await sleep(1100);
-
+    await WW.outside.out(ctx.s.kick.times+1,{door:true});
   }
-  // 砸一阵门，贴着耳朵一句，然后安静地等。时限内点「重新进入」就回直播间
-  function reconnect({s,choose,cleanup,later}) {
-    const D=WW.director, A=audio();
-    D.st.outside=true;D.save();          // 这会儿人在直播间外面：关掉页面再回来，到时限的下场一样
-    let box = doc.getElementById('momo-kickout-overlay');
-    if (box) box.remove();
-    // 只保留划掉的移出提示和重连按钮。
-    box = doc.createElement('div');
-    box.id = 'momo-kickout-overlay';
-    box.style.cssText = 'position:fixed;inset:0;z-index:9750;background:black;display:grid;place-content:center;justify-items:center;gap:16px;color:#aaa;font:14px system-ui';
-    box.innerHTML = '<s>你已被移出直播间</s><button id="momo-reconnect-btn" style="color:#bbb;font-size:12px">重新进入</button>';
-    const restorePage = WW.horror.darkPage();
-    box.style.zIndex = '2147483647';
-    doc.body.appendChild(box);
-    A.cut('silence');
-    const fresh = s.remaining>s.timeout-3;     // 刷新回来不再砸一遍
-    const stop = fresh ? kickedOut() : ()=>{};
-    // 等她说完再装模型，砸门的时候页面不卡
-    later(fresh?5200:0,()=>behind().then(m=>m.prepare()));
-    cleanup(()=>{stop();box.remove();restorePage();});
-    let back=false;
-    box.querySelector('#momo-reconnect-btn').onclick=()=>{back=true;choose('back');};
-    later(s.remaining*1000,()=>{if(!back)notBack();});
-  }
-  function kickedOut() {
-    const stop=WW.horror.pound(3.6);
-    const whisper=audio().voice(V2+'TM34.mp3',{close:true,delay:3.7});
-    return ()=>{stop();whisper.stop();};
-  }
-  const behind=()=>import('./behind.js');
-  let gone;      // 「没回来」只演一次；服务端判死的时候它可能已经演到一半
-  function notBack() {
-    return gone ||= (async()=>{
-      const lift=WW.horror.darkPage();
-      audio().cut('silence');
-      stage().setVisible(false);
-      try { await (await behind()).notBack(); }
-      catch(e) { console.error('[climax] 没回来这一段断了',e); }
-      return lift;
-    })();
-  }
-
   async function spillPen(D) {
     X.phase = 'reconnect';
     const S = stage(), U = ui();
-    D.st.outside=false;D.save();
-    audio().cut('restore');
-    behind().then(m=>m.release());
     const exitClearPayload = { active: false, phase: 'exit', player: D?.st?.name || '' };
     bus()?.emit?.('story:tablemate_clear', exitClearPayload);
 
@@ -387,6 +344,7 @@
     await WW.action.perform({id:'write',args:{ms:2700}});
     S.gaze('camera',{hold:60000,blink:false});
     sysNotice((D.st.name || '你') + ' 重新进入了直播间');
+    U.chat.setGhost(null);
     U?.chat?.setInput?.({ enabled: true, placeholder: '说点什么吧' });
 
     WW.crossPen.configure({mode:'act5',autoEnterOnDrop:false,allowPortal:false,allowCatch:false,signalSent:false,onCatch:null,onPortalArmed:null});
@@ -1047,8 +1005,6 @@
         await Promise.all([answerForHim(lastGray,valid),s.live_reaction ? (s.lines.length && sayLive(s.lines[0].text,valid)) : say('TM26'),S.play(s.motion.name,{now:true,force:true,tier:s.motion.tier})]);
         return;
       case 'kick':return kickScare(ctx);
-      case 'reconnect':case 'half_grace':return reconnect(ctx);
-      case 'recognized':return;
       case 'spill':return spillPen(D);
       case 'pen':case 'called':case 'lit':case 'ready':
         doc.body.classList.add('pen-replays');
@@ -1097,13 +1053,10 @@
       case 'A':return finishEndingA(D);
       case 'B':return finishEndingB(D);
       case 'dead': {
-        if(!D.st.outside)return deadEnd(D,{ledger:s.death});
-        const lift=await notBack();
-        gone=null;
-        D.st.outside=false;D.save();
-        audio().cut('restore');
+        if(!s.kick.cause)return deadEnd(D,{ledger:s.death});
+        await WW.outside.end(s.kick);
         await deadEnd(D,{ledger:s.death,sfx:false});
-        return lift();
+        return WW.outside.uncover();
       }
       case 'C':return finishEndingC(D);
       case 'landing':case 'shortcut':

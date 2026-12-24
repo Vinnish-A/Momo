@@ -199,13 +199,11 @@
     if (isHer) sfx('yq_rustle', { gain: -4 });
     return id;
   }
-  // 她那张符，然后常驻跟着转：小满先（「转了」），有时再一个。被移出过两次以上：常驻不跟（他们躲着你，也躲着这个）
+  // 她那张符，然后常驻跟着转：小满先（「转了」），有时再一个
   Y.fuChain = async function () {
     preload();
     if (forward('寞寞') == null) return false;
     try { WW.bus && WW.bus.emit('yinqi:fu', { who: '寞寞' }); } catch (e) { /* ignore */ }
-    const tier = D() && D().kickTier ? D().kickTier() : 0;
-    if (tier >= 3) return true;
     const regs = ['小满', '夜航', '芝士焗饭'].filter(alive);
     if (!regs.length) return true;
     await sleep(rand(800, 1500));
@@ -221,7 +219,7 @@
   function selfForward() {
     if (forward('self') == null) return;
     const n = bump('share');
-    if (n > 1 || (D() && D().kickTier && D().kickTier() >= 2)) return;
+    if (n > 1 || D().kicks()) return;       // 被踢出去过的人发的东西，常驻不跟着转
     const r = ['小满', '夜航', '芝士焗饭'].filter(alive);
     if (r.length && Math.random() < 0.7) setTimeout(() => { if (live()) forward(pick(r)); }, rand(800, 1500));
   }

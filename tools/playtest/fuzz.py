@@ -467,8 +467,6 @@ class Run:
                 return ["选择", "drag"]
             if not force and n in ("lit", "ready"):
                 return ["选择", "enter"]
-            if not force and "back" in available:
-                return ["选择", "back"]
             return ["选择", r.choice(available)]
         if v["timeout"]:
             return ["等待", math.ceil(v["remaining"])]

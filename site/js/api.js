@@ -484,9 +484,6 @@
       }
     }
 
-    if (res.kick_player) {
-      WW.bus?.emit?.('mogents:kick', { tag: res.departure_curse_tag || '被移出过' });
-    }
     return res;
   }
 

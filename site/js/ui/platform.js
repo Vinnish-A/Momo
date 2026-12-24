@@ -942,7 +942,6 @@
     if (!on) { bo.hidden = true; de.classList.remove('is-blackout'); tx.classList.remove('is-on'); emit('ui:blackout', { on: false }); return; }
     tx.textContent = (o.text || '');
     tx.classList.remove('is-on');
-    tx.classList.toggle('is-sys', o.tone === 'system' || /移出直播间/.test(o.text || ''));
     bo.hidden = false;
     de.classList.add('is-blackout');
     if (o.text) boT = setTimeout(() => tx.classList.add('is-on'), o.delay != null ? o.delay : 2000);

@@ -621,7 +621,7 @@
     // 观众顺着说一两句
     let delay = rand(1200, 3500);
     // 她那一拍顺带的观众台词，也要过同一道关（欢迎过了别再欢迎、限频、小满不报进度）；新人第一句时由导演安排欢迎，这里不加
-    if (key !== 'first' && !shunned()) for (const v of (b.viewers || [])) { if (!C.silent.has(v.name)) { later(delay, () => { if (modelOk(v)) viewerSays(v.name, v.text); }); delay += rand(2000, 6000); } }
+    if (key !== 'first') for (const v of (b.viewers || [])) { if (!C.silent.has(v.name)) { later(delay, () => { if (modelOk(v)) viewerSays(v.name, v.text); }); delay += rand(2000, 6000); } }
     if (b.gift) bus().emit('gift:made', b.gift);
     setTimeout(() => { if (!gazeHeld() && !herAway()) WW.stage?.gaze?.('desk'); }, rand(800, 2200));
   }
@@ -645,7 +645,6 @@
     const waited = now() - t0;
     if (waited < 1600) await sleep(1600 - waited);
     if (ep !== C.epoch || C.muted) return false;
-    if (shunned() && C.regulars.includes(to)) return false;   // 他@谁都没人回
     const me = WW.director?.st?.name || '';
     const pre = me ? '@' + me + ' ' : '';
     if (C.regulars.includes(to)) {
@@ -881,21 +880,9 @@
   function aliveList() { return C.regulars.filter((n) => !C.silent.has(n)); }
   C.lastSaid = {};
   // 所有常驻观众的话（模型写的、剧本、导演的拍子）都从这里过：先过剧情状态（外卖、小满的进度），再查这场有没有说过差不多的
-  // 被移出过两次以上（导演的 kickTier ≥ 2）：常驻观众不理他，不跟他说话、不@他、不接他的话（用户 2026-12-09，笔仙圈的规矩，从不说出口）
-  function shunned() {
-    const d = WW.director; if (!d) return false;
-    const t = d.kickTier ? d.kickTier() : Math.min(3, (+d.st?.kicked || 0) + (+d.st?.shotKicked || 0));
-    return t >= 2;
-  }
-  const TO_PLAYER = /新人|新来的|新面孔|欢迎/;
   function viewerSays(user, text, extra) {
     if (!text || C.silent.has(user)) return null;
     if(!extra?.shunOk && C.regulars.includes(user) && ['pardon','downstairs','borrowed','taken','focus','empty','back'].includes(WW.story?.current?.node))return null;
-    if (shunned() && C.regulars.includes(user) && !extra?.shunOk && !extra?.kind) {
-      const nm = WW.director?.st?.name || '';
-      if ((nm && String(text).includes(nm)) || TO_PLAYER.test(text)) return null;      // 写好的台词里带着他：不发
-      if (/^(…+|\.{3,})$/.test(String(text).trim())) { if (now() - (C.shunDotAt || -1e9) < 180000) return null; C.shunDotAt = now(); }   // 警觉的「…」三分钟最多一次
-    }
     if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*\?/g, user === '芝士焗饭' ? '$1?' : '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');
     const reg = C.regulars.includes(user) && !extra?.kind;
     if (reg && (!arcOk(user, text) || regSeen(text))) return null;
@@ -1297,7 +1284,7 @@
   { let n = 0; const re = () => { try { trackScene(); trackLadder(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
     show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, startChatter, stopChatter,
-    recentForApi, aliveList, shunned, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
+    recentForApi, aliveList, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
     crowdLines, crowdNext, crowdTake, crowdSeen, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
     clearTimers() { for (const t of timers) vClear(t); timers.clear(); },
     bumpEpoch() { C.epoch++; C.queue.length = 0; },

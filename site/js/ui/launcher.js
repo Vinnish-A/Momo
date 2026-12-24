@@ -56,7 +56,8 @@
     if (/[?&](at=|skipHome=1|fast=1|dev=1|dev\b|demo\b|bench\b|ending=)/i.test(qs)) return true;
     const h = String(root.location.hash || '').replace(/^#\/?/, '').split(/[?#]/)[0].replace(/\/$/, '');
     if (h && h !== '') return true;
-    return false;
+    const out = WW.store.get('st')?.outside;     // 人还在门外：直接回到黑屏
+    return !!out && out.step !== 'done';
   }
 
   function normSlotIdx(i) {

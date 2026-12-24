@@ -58,11 +58,8 @@
   let st = DEF();
   function load() {
     st = WW.story.at && !history.state?.jumpSid ? DEF() : Object.assign(DEF(), WW.store.get('st', {}) || {});
-    // 被踢出去以后重新进来：上一局的东西在踢的那一刻已经清掉了；这里再扫一遍那之后又写进来的（弹幕记录之类）
-    if (st.kickReset) { delete st.kickReset; D.kickFresh = true; wipeLocal(); WW.store.set('st', st); }
   }
   function save() {
-    if (kickSnap) { WW.store.set('st', kickSnap); return; }   // 踢出去以后到页面关掉之间：只存那份重新开始的
     WW.store.set('st', st);
     // 只有进度（第几段.第几次来.是否下播），给页面源代码里的注释用；不含名字和任何你说过的话
     if (D._resetting) return;
@@ -130,6 +127,7 @@
   // ---------- 开场 ----------
   async function start() {
     load();
+    if (WW.outside.pending()) WW.outside.cover();     // 被踢在外面时刷新：还是黑屏
     if (st.work) WW.momo.resume(st.work);
     bus().on('momo:change', ({ key }) => { if (key === 'task') { st.work = WW.momo.work(); save(); } });
     if (st.cheeseAlive) D.cheeseNow = '回来了，没怎么说话';
@@ -138,7 +136,7 @@
     const day = WW.clock.dayNumber();
     save();
     // 回访：「你进入了直播间」比页面加载完还早
-    if (revisit && st.name && !st.ended) enterLine(`${st.name} 进入了直播间`);
+    if (revisit && st.name && !st.ended && !WW.outside.pending()) enterLine(`${st.name} 进入了直播间`);
     await loadData();
     if (st.name) ui().chat?.setSelf?.({ name: st.name, avatar: st.avatar });
     if (st.name && revisit) setTimeout(() => WW.climax?.prepareVoice?.(st.name, st.reading), 4000);
@@ -170,7 +168,6 @@
     setupLive(day, revisit);
     wireUi();
     WW.vod?.init(D);
-    if (kickN() && st.kickAt) afterKickVod();
     WW.haunt?.init(D);
     if (!/[?&]nowarm=1\b/i.test(location.search)) setTimeout(() => stage()?.breakoutPrepare?.(), 25000);
     const go = async () => {
@@ -179,12 +176,11 @@
       Z.hold = true;
       await WW.story.start();
     };
-    const sub = kickN() && !st.said.zaima ? `你被移出过直播间${kickN()}次` : undefined;
-    if (WW.story.at) {
+    if (WW.story.at || WW.outside.pending()) {
       audio().unlock();
       return go();
     }
-    const g = !audio()?.started && ui().live?.gate ? ui().live.gate({ text: '进入自习室', sub, headphones: true, notify: true }) : null;
+    const g = !audio()?.started && ui().live?.gate ? ui().live.gate({ text: '进入自习室', headphones: true, notify: true }) : null;
     if (g && g.then) g.then(go); else go();
   }
 
@@ -224,7 +220,7 @@
     let tail = hist.slice(-30);
     // 刷新：弹幕区还是刚才那样（她、常驻观众、路人和你自己的，ui/chat.js 存的最近 50 条）；存的太旧（隔了 6 小时以上）就只摆你自己的
     const log = ui().chat?.savedLog?.() || [];
-    const logFresh = !D.kickFresh && log.length && now() - (ui().chat?.savedLogAt?.() || 0) < 6 * 3600000;
+    const logFresh = log.length && now() - (ui().chat?.savedLogAt?.() || 0) < 6 * 3600000;
     // 生成的历史要比摆回来的那些更早（时间不能倒着走）：整段往前挪，最后一条落在最早那条存档之前半分钟到一分半
     if (logFresh && tail.length) {
       const t0 = Math.min(...log.map((m) => +new Date(m.time)).filter((x) => x > 0));
@@ -244,10 +240,10 @@
           C.recent.push({ id: null, user: m.self ? st.name : m.user, text: m.text, self: !!(m.self || m.kind === 'self'), her: isHerName(m.user) || m.kind === 'her', at: +m.time });
         }
       }
-      if (st.name && !revisit) chat().system(`${st.name} 重新进入了直播间`);   // 回访的「进入了直播间」上面已经发过
+      if (st.name && !revisit && !WW.outside.pending()) chat().system(`${st.name} 重新进入了直播间`);   // 回访的「进入了直播间」上面已经发过
     } else if (st.name && st.msgs.length) {
       for (const m of st.msgs.slice(-8)) ui().chat?.push?.({ user: st.name, text: m.text, self: true, kind: 'self', time: new Date(m.at), avatar: st.avatar }, { quiet: true, noLog: true });
-      if (!revisit) chat().system(`${st.name} 重新进入了直播间`);
+      if (!revisit && !WW.outside.pending()) chat().system(`${st.name} 重新进入了直播间`);
     } else if (!revisit) {
       chat().system('一位新观众进入了直播间');
     }
@@ -256,30 +252,9 @@
     lightningLoop();
   }
 
+  // 这一局被踢过几次。次数只有服务端那一份，跟着存档走
+  D.kicks = () => WW.story.current?.kick.times || 0;
   // 重新开始：清掉本站在这个浏览器里存的一切（名字、消息、火苗、进度、cookie），回到第一次来
-  // 被踢出去（在吗 / 梗 / 截图）= 这一局作废（用户：踢出去重新进入后，理应重新开始重新起名）。
-  // 只留三个数：被踢过几次（st.kicked、截图的 st.shotKicked）和最后一次为什么（st.kickWhy）。名字、段落、说过的、截图、游戏、回放……全清
-  let kickSnap = null;
-  function wipeLocal() {
-    let pid = null; try { pid = localStorage.getItem('momo:pid'); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)：被踢了还是同一个人
-    try { const keep = WW.store.get('st', null); WW.store.clear(); if (keep) WW.store.set('st', keep); } catch (e) { /* ignore */ }
-    try { if (pid != null) localStorage.setItem('momo:pid', pid); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)
-    try { for (const k of Object.keys(localStorage)) if ((/^(ww[._]|momo[:_])/.test(k)) && k !== 'momo:st' && k !== 'momo:pid') localStorage.removeItem(k); } catch (e) { /* ignore */ }
-    try { for (const k of Object.keys(sessionStorage)) if (/^(ww[._]|momo[:_])/.test(k) && k !== 'momo:st' && k !== 'momo:pid') sessionStorage.removeItem(k); } catch (e) { /* ignore */ }
-  }
-  function kickReset(e) {
-    const why = (e && e.why) || 'zaima';
-    kickSnap = Object.assign(DEF(), { kicked: +st.kicked || 0, shotKicked: +st.shotKicked || 0, kickWhy: why, kickAt: now(), kickLight: WW.lightNow(), kickReset: 1 });
-    try { WW.store.set('st', kickSnap); } catch (err) { /* ignore */ }      // 同步写：rageKick 4 秒后就关页面
-    wipeLocal();
-    // 关页面之前别的模块还可能再写（弹幕记录每 400ms 存一次）：再扫两遍，页面走的时候再扫一遍
-    root.setTimeout(wipeLocal, 900); root.setTimeout(wipeLocal, 2600);
-    root.addEventListener('pagehide', wipeLocal);
-  }
-  const kickN = () => (+st.kicked || 0) + (+st.shotKicked || 0);
-  // 被移出过几次 → 这一局大家怎么对你（1 认出你；2 不理你；3 进来就走）
-  const kickTier = () => Math.min(3, kickN());
-  D.kickTier = kickTier;
   function resetAll() {
     if (D._resetting) return; D._resetting = true;
     try { WW.board?.forget?.(); } catch (e) { /* ignore */ }   // 陪伴榜(board.js)：清除记录 = 榜上也不留
@@ -469,7 +444,7 @@
       return;
     }
     if (name==='cut27') ui().dm.setStatus('27','blocked');
-    else if (name==='kick') await zKick();
+    else if (name==='kick') return kickOut(s);
     else if (name==='blood_flash') await screamHit();
     else if (name==='look' || name==='closer') await lookPastBeat();
     else if (name==='shadow' || name==='empty_eye') await lightningChair();
@@ -561,7 +536,7 @@
     cleanup(()=>{D.calm=false;});
     switch(node) {
       case 'hello': await zHerHello(valid); return;
-      case 'removed': zClear(); zKick(); return;
+      case 'removed': return kickOut(s);
       case 'welcome':
         st.said.zaima=true;   // 从断点直接进来的没走催「在吗」那段
         U.chat.setGhost(['我在准备期末考试','我在考研','路过随便看看'],'act1');
@@ -852,9 +827,11 @@
   function zLevel(n) {
     const B = zData();
     ui().chat.setGhost(B.opts, 'zaima');
-    if (n === 0) zLines(kickN() && st.kickWhy === 'zaima' ? B.poke_back : B.poke);
+    const back = D.pokeBack; D.pokeBack = false;     // 没发「在吗」被踢，刚回来
+    if (back) zLines(B.poke_back);
+    if (n === 0) zLines(B.poke);
     else if (n === 1) zLines(st.firstMsg ? B.level1.slice(1) : B.level1);   // 说过话的人没在潜水，只催他发在吗
-    else if (n === 2) zFlood(B);
+    else if (n === 2) zLater(back ? 4000 : 0, () => zFlood(B));
     else if (n === 3) zTips();
     else zStare(B);
   }
@@ -933,14 +910,17 @@
     Z.cards = [];
     chat().burstUntil = 0;
   }
-  function zResolve() {
-    const S = stage(), high = Z.lvl >= 2;
-    st.said.zaima = Z.sent = true; save();
+  function zThaw() {
     zClear();
     if (Z.hush) { hushOff(Z.hush); Z.hush = 0; }
     ui().chat.typing(false);
     ui().chat.setGhost('', 'act1');
-    if (Z.lvl >= 4) { S.unfreezeBody(); S.recover(); }
+    if (Z.lvl >= 4) { stage().unfreezeBody(); stage().recover(); }
+  }
+  function zResolve() {
+    const high = Z.lvl >= 2;
+    st.said.zaima = Z.sent = true; save();
+    zThaw();
     if (high) setViewers(D.headCount || 5, 0, { surge: true });
     WW.story.choose('zaima');
   }
@@ -989,67 +969,25 @@
     // 只走一个入口（setCount 自己会更新画面右上角）：另外两个同时立刻写，会和动画来回闪
     if (V?.setCount) V.setCount(n, { ms }); else { ui().live?.setCount?.(n); V?.setHeadCount?.(n); }
   }
-  async function zKick(o = {}) {
-    const U = ui(), S = stage(), C = chat();
-    if (D.kicking) return;
-    D.kicking=true;
-    st.kicked = (st.kicked || 0) + 1; save();
-    U.chat?.typing?.(false);
-    U.sys?.tip?.close?.();
-    C.system(`${st.name || '你'} 已被移出直播间（原因：未遵守自习室规则）`);
-    U.chat?.setInput?.({ enabled: false, placeholder: '你已被移出直播间' });
-    await sleep(1700);
-    S?.freeze?.();
-    try { audio()?.music?.stop?.(); audio()?.ambience?.(false); } catch (e) { /* ignore */ }
-    audio()?.cut?.('silence'); U.blackout?.(true, { text: '你已被移出直播间', delay: 500 });
-    await sleep(3000);
-    // 关掉之前一帧：那句「你已被移出直播间」被一道红铅笔划掉（她的笔，不是平台的），同一帧一声笔划纸。声音走 fx，不吃静音
-    const strike = kickStrike();
-    try { audio()?.sfx?.('pencil_glide', { gain: 3, rate: 0.82, bus: 'fx' }); } catch (e) { /* ignore */ }
-    await sleep(1300);
-
-    bus().emit('story:kicked', { n: st.kicked, why: o.bye ? 'bye' : o.meme ? 'meme' : 'zaima' });
-    try { window.close(); } catch (e) { /* ignore */ }
-    // 关不掉（浏览器只让脚本关它自己开的窗口）：留在这一页的结束画面——黑屏、划掉的那句话、底下一个小小的「重新进入」。不跳空白页
-    await sleep(900);
-    if (strike?.isConnected) {
-      const re = document.createElement('button');
-      re.type = 'button'; re.className = 'bo-re'; re.textContent = '重新进入';
-      re.style.cssText = 'position:absolute;left:50%;top:calc(50% + 58px);transform:translateX(-50%);background:none;border:0;color:#5b6068;font:500 14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.08em;cursor:pointer;opacity:0;transition:opacity 2.4s';
-      re.addEventListener('click', () => location.reload());
-      document.getElementById('blackout')?.append(re);
-      document.documentElement.style.cursor = '';
-      document.getElementById('blackout').style.cursor = 'default';
-      root.setTimeout(() => { re.style.opacity = '1'; }, 2600);
-    }
-  }
-  // 红铅笔的一道（手画的：两笔，有点抖，压在字上，第二笔短一点回勾）。返回那层 svg
-  function kickStrike() {
-    const t = document.querySelector('#blackout .bo-t'), bo = document.getElementById('blackout');
-    if (!t || !bo || bo.hidden) return null;
-    const r = t.getBoundingClientRect(), br = bo.getBoundingClientRect();
-    const w = Math.max(120, r.width + 26), hgt = Math.max(30, r.height);
-    const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    sv.setAttribute('viewBox', `0 0 ${w} ${hgt}`); sv.setAttribute('aria-hidden', 'true');
-    sv.style.cssText = `position:absolute;left:${r.left - br.left - 13}px;top:${r.top - br.top}px;width:${w}px;height:${hgt}px;pointer-events:none;overflow:visible`;
-    const y = hgt * 0.54, j = () => (Math.random() - 0.5) * 2.2;
-    const line = (pts, wd, dur, delay) => {
-      const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      pa.setAttribute('d', 'M' + pts.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join(' L'));
-      pa.setAttribute('fill', 'none'); pa.setAttribute('stroke', '#b3121c'); pa.setAttribute('stroke-width', wd);
-      pa.setAttribute('stroke-linecap', 'round'); pa.setAttribute('stroke-linejoin', 'round'); pa.setAttribute('opacity', '.9');
-      sv.append(pa);
-      const L = pa.getTotalLength?.() || w * 1.2;
-      pa.style.strokeDasharray = L; pa.style.strokeDashoffset = L;
-      pa.animate?.([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: dur, delay, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'forwards' });
-      if (!pa.animate) pa.style.strokeDashoffset = 0;
-    };
-    const n = 14, A = [], B2 = [];
-    for (let i = 0; i <= n; i++) A.push([w * (i / n), y - 3 + (i / n) * 5 + j()]);
-    for (let i = 0; i <= 8; i++) B2.push([w * (0.92 - i * 0.1), y + 4 - (i / 8) * 3 + j()]);
-    line(A, 3.2, 300, 0); line(B2, 2.4, 200, 330);
-    bo.append(sv);
-    return sv;
+  // 被踢的那一刻：别的拍子都让开，记住人在外面
+  D.kicked = (s) => {
+    const U = ui(), n = s.kick.times + 1;
+    D.kicking = true;
+    if (zOn() || s.node === 'removed') { zThaw(); Z.node = ''; }
+    WW.outside.mark(n, n > 3 ? 'lunge' : 'wait');
+    U.chat.typing(false);
+    U.chat.setInput({ enabled: false, placeholder: '你已被移出直播间' });
+    bus().emit('story:kicked', { n, why: s.kick.cause || s.node });
+    return n;
+  };
+  async function kickOut(s) {
+    const shots = s.kick.cause === 'shots', last = s.kick.times >= 3;
+    if (shots) await WW.meta.rage({ last });      // 捶到最后一下，黑屏；第四次她就从这一下里扑出来
+    const n = D.kicked(s);
+    chat().system(`${st.name} 已被移出直播间（原因：未遵守自习室规则）`);
+    if (last) return WW.outside.strikeDead();
+    if (!shots) await sleep(1700);
+    await WW.outside.out(n);
   }
   // 直播画面现在看得见吗（标签页在前面、播放器至少一半在屏幕里，或者小窗开着）
   function playerSeen() {
@@ -1849,7 +1787,6 @@
   function say(user, text, o) { const C = chat(); if (!text || C.silent.has(user)) return null; return o ? C.viewerSays(user, fillX(text), o) : C.viewerSays(user, fillX(text)); }
   // 一定要出现的一句（规矩、关键的提示）：不管禁言、去重、人设弧线、节奏，马上发
   function mustSay(user, text) {
-    if (D.regsLeft?.has(user)) user = crowdId();          // 第 3 级：常驻观众进来就走了，剧情要的那句由路人说
     const C = chat(), t = fillX(text); if (!t) return null;
     const was = C.silent.has(user); if (was) C.silent.delete(user);
     let r = null;
@@ -1982,7 +1919,7 @@
   D.peak = peak;
   // 吓人的点进行中、以及结束后 3 秒：闲聊、人群、飘屏、环境里的小动静都不出
   D.rungOn = D.rungOn || (() => vnow() < (D.rungUntil || 0));
-  D.peakQuiet = () => !!D.peakOn || vnow() - (D.peakEndAt || -1e9) < 3000 || D.rungOn();
+  D.peakQuiet = () => D.kicking || !!D.peakOn || vnow() - (D.peakEndAt || -1e9) < 3000 || D.rungOn();
   // 边角的闲拍子（stage/phonebreak.js 玩一会手机）：现在能不能开始。剧情拍子、吓人的点、她盯着你/不在、在吗、踢人、游戏、回放、弹窗、页面藏起来都不行
   // 它在演的时候设 D.sideBeatOn（chain 的拍子会等它）
   D.sideBeatOk = () => {
@@ -2171,34 +2108,6 @@
     else { await sleep(3200); try { S?.gaze?.(null); S?.headTo?.('desk', { ms: 700 }); S?.typing?.(true); } catch (e) { /* ignore */ } }
     D.herStaring = false;
     await sleep(Math.max(0,58000-(now()-kickedAt)));
-  }
-
-  // ---------- 被移出过的人又来了（第 1 级认出你；第 2 级不理你、弹幕指你；第 3 级常驻观众进来就走）----------
-  function wireKickTier() {
-    let n = 0;
-    bus().on('chat:send', () => {
-      if (!kickTier() || st.ended || WW.climax?.running) return;
-      n++;
-      if (n === 2 && kickTier() === 2 && !st.said.kickHush) { st.said.kickHush = true; save(); chat().later(rand(1800, 2600), () => { if (!D.regsLeft?.has('芝士焗饭')) mustSay('芝士焗饭', KL().cheese || '你别说话了'); }); }
-    });
-  }
-  // 「你走以后」：被踢的那一刻起录的一场。椅子一直是空的，台灯开着，下雨；没有弹幕，只有人数往下掉；最后一帧房门开着一条缝
-  async function afterKickVod() {
-    const V = WW.vod, U = ui(); if (!V?.list || V.list.some((v) => v.id === 'afterkick')) return;
-    const at0 = +st.kickAt, light = st.kickLight;
-    const dur = Math.max(240, Math.min(3 * 3600, Math.round((now() - at0) / 1000)));
-    const day = WW.clock.dayNumber();
-    const lib = await fetch('./data/lib.json').then((r) => (r.ok ? r.text() : '')).catch(() => '');
-    const door = light === 'night' && lib.includes('room_night_door') ? './img/room/room_night_door.jpg' : '';
-    const plate = `./img/room/room_${light}.jpg`;
-    const acts = [{ do: 'cover', dt: 0, v: 1, img: plate }];
-    for (const [k, c] of [[0.14, 4], [0.38, 3], [0.63, 2], [0.86, 1]]) acts.push({ do: 'count', dt: Math.round(dur * k), n: c });
-    if (door) acts.push({ do: 'cover', dt: dur - 5, v: 1, img: door });
-    const v = { id: 'afterkick', generated: true, title: `陪你自习 · 第${day}天`, day, lighting: light, durSec: dur, plays: 1,
-      era: 'P', music: null, startAt: at0,
-      comments: [], replay: [], pool: {}, allowSameName: false, viewers: 5, thumb: plate, moments: [{ id: 'empty', at: 0, heat: 0, lines: [], acts }] };
-    V.list.unshift(v);
-    try { U.vods?.add?.(v, { top: true }); } catch (e) { /* ignore */ }
   }
 
   // ---------- 她认得这个页面：页面上真实的东西在她那边也是实物 ----------
@@ -2688,8 +2597,6 @@
   }
   function wirePeek() {
     plainEyesAuto();
-    wireKickTier();
-    bus().on('story:kicked', kickReset);
     const B = bus();
     wireAware();
     B.on('vod:open', replayPeek);
@@ -3096,7 +3003,7 @@
     const BEATS = { fakeBuffer, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, underDeskBeat, armInputShape,
       giftTip, chapterCard, dolls, stopMotionLoop,
       snapStare, freezeBeat, chickenBeat,
-      fingersBeat, peekAt, screamHit, precedentBeat, afterKickVod,
+      fingersBeat, peekAt, screamHit, precedentBeat,
       juziHint, sendRuleOk };
     D.dev = {
       pace: DEVK,

@@ -538,11 +538,6 @@
      "src": "./img/ui/av-emptydoor.jpg",
      "size": "256x256",
      "note": "dark phone photo of an empty room (not her room), door half open onto black; no people, text-only gen"
-    },
-    {
-     "src": "./img/room/room_night_door.jpg",
-     "size": "1920x1080",
-     "note": "her room at night, second angle of room_night (same empty chair, lamp on), her bedroom door standing open onto a black hallway; only this frame shows the door open"
     }
    ]
   }

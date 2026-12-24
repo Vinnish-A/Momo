@@ -155,11 +155,12 @@ def scene(r, g, t):
             if t == 2:
                 choice("refuse")
                 finish()
+                r.apply(dict(op="return", elapsed=0))
         else:
             finish()
             choice("refuse")
             finish()
-            choice("back")
+            r.apply(dict(op="return", elapsed=0))
             finish()
             if t:
                 choice("drag")

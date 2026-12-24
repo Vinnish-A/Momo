@@ -6,7 +6,6 @@ from pathlib import Path
 ACTS = dict(I="第一幕", II="第二幕", III="第三幕", IV="第四幕", V="第五幕")
 ENDINGS = {
     "dead": "Dead End（死亡黑屏）",
-    "removed": "被移出直播间",
     "A": "A《一直都在》",
     "B": "B《正在输入》",
     "C": "C《意义的荒原》",
@@ -47,11 +46,11 @@ for number, items in [
     ),
     (
         1,
-        "clear 公屏停住，只剩你们两人 camera 她想看看你 allow 你允许了摄像头请求 deny 你拒绝了摄像头请求 memory 她提起你之前做过的事 stay1 她问你要不要留下 stay2 她又问了一次 stay3 她在等你最后的回答 automatic 灰字替你答应了 kick 她把你踢了出去 recognized 门外的声音突然贴近",
+        "clear 公屏停住，只剩你们两人 camera 她想看看你 allow 你允许了摄像头请求 deny 你拒绝了摄像头请求 memory 她提起你之前做过的事 stay1 她问你要不要留下 stay2 她又问了一次 stay3 她在等你最后的回答 automatic 灰字替你答应了 kick 她把你踢了出去",
     ),
     (
         2,
-        "reconnect 门外响起砸门声 half_grace 留给你的时间更少了 spill 她碰倒了笔筒 pen 笔又滚到了屏幕底端 lit 试播窗口亮了 called 你喊出了暗号 ready 试播窗口还亮着 good 她把笔插回笔筒 diary 她翻开本子 day1031 第二天晚上，又来了新人 welcome_back 你的账号发出了欢迎语 resist 输入框空了，钢琴声戛然而止",
+        "spill 她碰倒了笔筒 pen 笔又滚到了屏幕底端 lit 试播窗口亮了 called 你喊出了暗号 ready 试播窗口还亮着 good 她把笔插回笔筒 diary 她翻开本子 day1031 第二天晚上，又来了新人 welcome_back 你的账号发出了欢迎语 resist 输入框空了，钢琴声戛然而止",
     ),
     (
         3,
@@ -76,7 +75,6 @@ CHOICES = dict(
     close_popup="关弹窗",
     allow="允许",
     deny="拒绝",
-    back="重连",
     drag="拖笔",
     enter="进入",
     miss="错过",
@@ -154,7 +152,7 @@ LABELS = {
     "dark_lost": "提问箱小游戏失败",
     "box_spent": "消耗一次提问",
     "box_cooldown": "额度清零",
-    "reconnected": "被踢后重新连入",
+    "reconnected": "断线后重新连入",
     "kick": "踢出直播间",
     "cold": "她冷淡下来",
     "warning": "她警告了你",
@@ -219,6 +217,4 @@ PROOFS = {
     "all_firm": "C",
     "another_light": "dead",
     "alone": "A",
-    "doors1": "B",
-    "doors2": "dead",
 }

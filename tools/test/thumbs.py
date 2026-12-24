@@ -55,7 +55,7 @@ def dex():
     put('creep/room_night_c1.jpg', 'curtain').crop((330, 0, 830, 520)).save(d / 'full_curtain.jpg', quality=88)
     put('room_night.jpg', 'corner').crop((0, 60, 640, 960)).save(d / 'full_fig_corner.jpg', quality=88)
     Image.open(room / 'creep/room_night_c5.jpg').crop((130, 110, 730, 550)).save(d / 'full_fig_window.jpg', quality=88)
-    for k, src, box in (('t_curtain', d / 'full_curtain.jpg', (60, 60, 480, 354)), ('t_fig_corner', d / 'full_fig_corner.jpg', (0, 0, 600, 420)), ('t_fig_window', d / 'full_fig_window.jpg', (50, 60, 580, 431)), ('t_door', room / 'room_night_door.jpg', (640, 40, 1540, 670))):
+    for k, src, box in (('t_curtain', d / 'full_curtain.jpg', (60, 60, 480, 354)), ('t_fig_corner', d / 'full_fig_corner.jpg', (0, 0, 600, 420)), ('t_fig_window', d / 'full_fig_window.jpg', (50, 60, 580, 431))):
         size = Image.open(d / f'{k}.jpg').size; Image.open(src).crop(box).resize(size, Image.LANCZOS).save(d / f'{k}.jpg', quality=86)
     # 分享页壁纸：关了灯的房间，窗外站着人
     im = ImageEnhance.Brightness(Image.open(room / 'room_night_out.jpg')).enhance(.62).convert('RGBA'); f = Image.open(room / 'creep/fig_corner_night.png')

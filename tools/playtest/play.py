@@ -288,7 +288,7 @@ class Game:
                 self.message(x["channel"], who, x["text"])
         place = ENDINGS.get(name, BEATS.get(name, name))
         if s["away"]:
-            place += f"。已断线，宽限 {s['grace']} 秒"
+            place += f"。{'被踢出直播间' if s['kick']['cause'] else '已断线'}，宽限 {s['grace']} 秒"
         if s["active"] and s["active"][0] != "action":
             place += "。插入演出　" + describe(s["active"][1])
         rows = [
@@ -377,7 +377,7 @@ class Game:
         arg = arg.strip()
         node = self.s["node"]
         if self.s["away"] and cmd not in ("回来", "等待", "查看"):
-            raise ValueError("已断线，请用 回来 [秒数] 重新连接")
+            raise ValueError("人不在直播间，请用 回来 [秒数] 重新连接")
         if cmd == "演到选择":
             while self.s["active"] and not self.s["ending"] and not self.s["away"]:
                 self.run("完成")
