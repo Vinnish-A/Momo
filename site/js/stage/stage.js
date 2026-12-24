@@ -251,7 +251,7 @@ export async function createStage(host, opts = {}) {
     if (nbk?.on) { if (dir > 0) ink.clear(); return; } // the hand cam's notebook puts its own pages on the leaf
     perf.leaf.light = lighting;
     if (dir > 0) { perf.leaf.takeInk(ink); ink.clear(); } // her ink goes over with the page
-    else { perf.leaf.blank(); rig.pageBlank(); }
+    else perf.leaf.blank();
   });
   perf.on('pageland', ({ dir }) => { if (dir < 0 && !nbk?.on) { ink.fillPage(); perf.writer.pageFull = true; } }); // (a diary flip back is not her going back to reread)
   perf.on('jump', ({ newPage }) => { ink.clear(); ink.prefill(); void newPage; });
@@ -954,7 +954,6 @@ export async function createStage(host, opts = {}) {
       if (rig.pen) rig.pen.visible = false;
       if (rig.mug) rig.mug.visible = false;
       if (rig.phone) rig.phone.visible = false;
-      if (rig.page) rig.page.visible = false;
       updateIbUnderLightTarget();
     } else {
       if (penHolder.hidden) penHolder.setHidden(false);

@@ -125,7 +125,7 @@ def build(model):
 
     @harness.get("/__playtest")
     async def hello():
-        return {"playtest": True, "model": model}
+        return {"playtest": True, "model": model, "rooms": list(contract.rooms)}
 
     @harness.get("/__playtest/{sid}")
     async def inspect(sid: str):
@@ -133,6 +133,7 @@ def build(model):
         async with room.lock:
             s = room.session
             return dict(
+                node=s.state.node,
                 scores={
                     a: s.state.values[s.script.actors[a].score] for a in rules.RESIDENTS
                 },
