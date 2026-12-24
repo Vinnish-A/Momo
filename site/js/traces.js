@@ -1,4 +1,4 @@
-// 单独存放，绝不合入剧情快照、事件载荷或模型上下文。
+// 单独存放，绝不合入剧情快照和事件载荷。只有 composed() 那几件事随他发出的那句交给后端，供她当面说破一件，说完就丢。
 (function ({ WW }) {
   const D = WW.director, B = WW.bus;
   const data = () => WW.store.get('traces', {
@@ -88,6 +88,43 @@
     save(t);
   }, true);
 
+  // 公屏上正在写的这一句：什么时候写起，删过几遍，之前写了又删干净的是哪句。
+  // 私聊里写的、灰字替他填的都不算他在公屏打的字。
+  const blank = (other = false) => ({ at: 0, value: '', peak: '', cuts: 0, cutting: false, other });
+  let making = blank(), dropped = null;
+  B.on('ui:chatTab', () => { making = blank(!!WW.ui.chat.inputValue()); });
+  B.on('chat:input', ({ value, ghostCompleted, sent }) => {
+    if (sent || ghostCompleted || making.other || WW.ui.chat.tab() === 'dm') { making = blank(!!value); return; }
+    const m = making;
+    if (!value) {
+      if ([...m.peak.trim()].length >= 2 && safe(m.peak)) dropped = { text: m.peak.trim(), at: Date.now() };
+      making = blank();
+      return;
+    }
+    m.at ||= Date.now();
+    if (value.length < m.value.length) {
+      if (!m.cutting) { m.cuts++; m.peak = m.value; }
+      m.cutting = true;
+    } else if (value.length > m.value.length) m.cutting = false;
+    if (!m.cutting) m.peak = value;
+    m.value = value;
+  });
+  // 他这句发出去的那一刻，网页真看见的几件事。没有的就是 0 或空。
+  function composed(text) {
+    const now = Date.now(), secs = ms => Math.round(ms / 1000), recent = at => now - at < 180000;
+    const left = data().away.findLast(x => x.kind === 'tab');
+    const seen = {
+      took: making.at && recent(making.at) ? secs(now - making.at) : 0,
+      cuts: making.cuts,
+      dropped: dropped && recent(dropped.at) && dropped.text !== text ? dropped.text : '',
+      away: left && recent(left.at + left.ms) ? secs(left.ms) : 0,
+      lull: WW.ui.chat.pushed ? secs(now - WW.ui.chat.pushed.at) : 0,
+    };
+    making = blank();
+    dropped = null;
+    return seen;
+  }
+
   function sent(el, text, to, publicLine) {
     const d = drafts.get(el);
     drafts.delete(el);
@@ -141,5 +178,5 @@
     add(t.incoming, { from, text });
     save(t);
   }
-  WW.traces = { data, save, rhythm, received, safe };
+  WW.traces = { data, save, rhythm, received, safe, composed };
 })(window);

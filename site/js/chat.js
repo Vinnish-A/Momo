@@ -149,8 +149,8 @@
   const ASK_RX = /[？?]|[吗呢嘛么]$|吗[^一-鿿]*$|什么|啥|怎么|咋|为啥|为什么|几点|多久|哪(里|儿|个|天|去)|谁|是不是|有没有|能不能|会不会|要不要/;
   C.addressee = addressee;
 
-  // 没发出去的字（删掉的弹幕、取名草稿、被拒的名字、删掉的提问）她可能会在屏幕上打出来，但这些字不离开设备：
-  // 含有它们的弹幕不发给后端
+  // 没发出去的字（删掉的弹幕、取名草稿、被拒的名字、删掉的提问）她可能会在屏幕上打出来。
+  // 含有它们的弹幕不当作公屏记录发给后端，免得别人也拿去说；删掉的弹幕只随 seen 交给她一个人
   function privateBits() {
     const st = WW.director?.st || {}, name = st.name || '';
     const out = [...(WW.traces?.data().deleted || [])];
@@ -264,17 +264,17 @@
     } catch (e) { return false; }
   }
 
-  // 本地词表没拦住、模型判出来的骂人：交给导演的冒犯阶梯（它自己计数、删消息、同一条只算一次）
-
   // 返回 true 表示消息发出去了
   function send(text, name) {
     const v = validate(text);
     if (!v.ok) { if (v.notice) ui()?.chat?.notice(v.notice); return false; }
-    // 骂人的话照样发出去，由导演走「冒犯阶梯」（删掉、盯着你……），这里不再自己拦（会吃掉阶梯的前两级）
+    // 骂人的话照样发出去，升到第几级由后端定，这里不拦
     if (profane(v.text)) { const n = (store().get('insults', 0) || 0) + 1; store().set('insults', n); }
     C.lastSend = now(); C.lastSendText = v.text; crowdOnSend();
+    const seen = WW.traces.composed(v.text);
     const id = show(name, v.text, { self: true, kind: 'viewer' });
     const rec = C.recent[C.recent.length - 1];
+    rec.seen = seen;
     const to = addressee(v.text);
     if (to && !isHerName(to)) { rec.to = to; C.atMe = null; }       // 回过了：下一句不再默认是回他
     if (isHerName(to)) rec.toHer = true;
@@ -486,7 +486,8 @@
     if (!scr && !gazeHeld() && !herAway() && !WW.story.current?.absent) WW.stage?.gaze?.('monitor');            // 先瞟一眼副屏
     const t0 = now();
     const kind = data.kind || 'chat';
-    const lastText = String(recs[recs.length - 1]?.text || '').trim();
+    const lastRec = recs[recs.length - 1];
+    const lastText = String(lastRec?.text || '').trim();
     const mk = () => {
       const p = Object.assign({
         name: d?.st?.name || '', reading: d?.st?.reading || '',
@@ -495,6 +496,7 @@
         recent: recentForApi(), alive: aliveList(), facts: store().get('facts', []),
         must: player && !atOther, state: Object.assign({}, d?.liveState?.() || {}, sceneState()), last_openers: lastOpeners(),
         stage: d?.st?.stage || 0, uncanny_ok: kind === 'chat' && uncannyOk(),
+        seen: lastRec?.seen && Object.assign({ alone: ui().chat.pushed.id === lastRec.id }, lastRec.seen),
       }, data);
       delete p.kind;
       // 本地梗百科没对上的普通弹幕：让后端顺手上网查一下这句是不是梗。问她自己、问直播间的事不查（「你是不是鬼」不是梗）
@@ -570,21 +572,28 @@
     }
     let b = j && j.ok ? j.beat : null;
     const read = b?.read || j?.read || null;
-    const last = recs[recs.length - 1];
     // 话被挡回来了（口吻不对）也留下她的反应：脸、动作、异样
     const bodyOf = b || (j && 'react' in j ? { react: j.react, gesture: j.gesture, expression: j.expression, gaze: j.gaze, uncanny: j.uncanny } : null);
     if (b && b.memory) { const f = store().get('facts', []); f.push(b.memory); store().set('facts', f.slice(-8)); }
     if (read) bus().emit('player:read', read);
     let atSaid = false;
+    // 他 @ 着别人起哄、骂人，接话的还是她
+    const others = atOther && outcome?.speaker !== '寞寞';
     if (atOther) { atSaid = await atAnswer(toViewer, j, t0, ep); if (atSaid) ledgerDone(es, 'regular@'); }
     if (ep !== C.epoch || C.muted) return;
     let lines = Array.isArray(b.reply) ? b.reply.filter(Boolean) : (b.reply ? [b.reply] : []);
-    if (atOther) { lines = []; b.viewers = []; b.uncanny = 'none'; }   // 不是跟她说的：她不回（用户 2026-12-09「我这里艾特的是别人」）
-    if (atOther) { b.react = aboutHer && b.react === 'think' ? 'think' : 'none'; b.gesture = null; b.expression = null; }   // 说的是她：最多笔抵着下巴想一下，不抬头
+    if (others) { lines = []; b.viewers = []; b.uncanny = 'none'; }   // 不是跟她说的：她不回（用户 2026-12-09「我这里艾特的是别人」）
+    if (others) { b.react = aboutHer && b.react === 'think' ? 'think' : 'none'; b.gesture = null; b.expression = null; }   // 说的是她：最多笔抵着下巴想一下，不抬头
     if (!direct) lines = lines.slice(0, 1);
     let unc = uncannyKind(b);
     const bodyOnly = !!unc;                                     // 第三段起：盯着你、笑太久、笔停住，本身就是回答
     if (j && j.meme_used && lines.length) roomMeme(j.meme_used, lines.join(' '));   // 只记她真打出来的那句里的梗
+    // 玩梗、骂人：第一级她停一下笔再回；第二级起全屋先静下来，第三级静得更久
+    if (outcome?.rung) {
+      const still = outcome.rung > 2 ? 5400 : 2400;
+      if (outcome.rung > 1) d.rungUntil = Math.max(d.rungUntil || 0, d.vnow() + still);
+      await sleep(still);
+    }
     // 看副屏到反应出现，中间正好盖住模型的延迟
     const waited = now() - t0;
     if (waited < 700) await sleep(700 - waited);
@@ -598,7 +607,7 @@
       if (!lines.length) for (const e of es) why(e, 'answered with her body only (S3+ uncanny ' + unc + ')');
       if (lines.length) d?.afterReply?.(b, lines);
     } else {
-      const ready = away ? Promise.resolve() : reactNow(b, read, last);
+      const ready = away ? Promise.resolve() : reactNow(b, read, lastRec);
       if (lines.length) {
         await ready;
         if (ep !== C.epoch) return;

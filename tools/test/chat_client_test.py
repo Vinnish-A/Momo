@@ -56,6 +56,7 @@ def main() -> None:
                 'beat': {'reply': ['审核后的回复'], 'react': 'glance', 'viewers': []},
                 'stage_outcome': {
                     'ok': True, 'reply': ['未审核的回复'], 'decision': 'normal',
+                    'rung': 3 if request.post_data_json['msgs'][-1]['text'] == '剧本第几页了' else 0,
                     'scheduled_effectors': [{'effector_id': 'lamp_cold_out', 'delay_sec': 0}],
                 },
             })
@@ -97,6 +98,40 @@ def main() -> None:
         }""")
         assert page.evaluate("WW.chat.recent.filter(m => m.her).map(m => m.text)") == ['审核后的回复']
         assert page.evaluate("WW.api.history().map(e => e.effectorId)") == ['lamp_cold_out']
+        # 公屏上写了又删掉的那句，只随他这一句交给后端一次；私聊里写的不算
+        page.evaluate("WW.director.st.stage = 0; WW.ui.chat.setInput({enabled: true}); WW.ui.chat.setTab('public')")
+        field = page.locator('.ci-field textarea')
+        def typed(draft, text):
+            field.click()
+            for _ in draft:
+                page.keyboard.insert_text(_)
+            for _ in draft:
+                page.keyboard.press('Backspace')
+            field.fill(text)
+            return page.evaluate("""async text => {
+                WW.chat.send(text, '阿青');
+                const rec = WW.chat.recent.findLast(m => m.self);
+                await WW.chat.respond(rec, 'chat');
+                WW.ui.chat.setInput({value: ''});
+                return rec.seen;
+            }""", text)
+        assert typed('我有点怕', '这都是剧本吧')['dropped'] == '我有点怕'
+        sent = [d for p, d in calls if p == '/api/mogents/turn'][-1]
+        assert sent['seen']['dropped'] == '我有点怕' and sent['seen']['alone'] is True
+        assert '我有点怕' not in json.dumps([sent['recent'], sent['msgs']], ensure_ascii=False)
+        page.evaluate("const t = WW.traces.data(); t.away.push({kind: 'tab', at: Date.now() - 9000, ms: 8000}); WW.traces.save(t)")
+        again = typed('', '建模不错')
+        assert again['dropped'] == '' and again['away'] == 8, again
+        # 第三级：全屋先静几秒，她才回那一句
+        assert page.evaluate("""async () => {
+            const from = Date.now(), her = () => WW.chat.recent.filter(m => m.her).length, was = her();
+            const done = WW.chat.respond({id:'p3', text:'剧本第几页了', user:'阿青', self:true}, 'chat');
+            await new Promise(r => setTimeout(r, 4000));
+            const quiet = her() === was && WW.director.rungOn();
+            await done;
+            return quiet && her() === was + 1 && Date.now() - from > 5400;
+        }""")
+        del calls[2:]
         # 第 0 天的原主播是「在吗」这个号：叫主播不会叫到它，提到它也不算在叫她
         old = '在吗'
         said = {

@@ -158,9 +158,10 @@ def verify_integration():
     with nullcontext() if live else patch.object(dialogue, "client") as stub:
         if not live:
             stub.return_value.chat.side_effect = model
-            from mogents import critical
+            from mogents import critical, jest
             from experiments.recog3 import offline
             critical.classify = offline.classify
+            jest.read = offline.read
         sid = client.post("/api/session", json={}).json()["sid"]
 
         def send(endpoint, **kw):
@@ -187,13 +188,6 @@ def verify_integration():
             not act["fallback"]
             and act["motions_v2_plan"]["requested_action"]["code"] == "M04"
         )
-        meme = send(
-            "turn",
-            kind="memecheck",
-            msgs=[dict(text="疯狂星期四V我50")],
-            cands=[dict(id="kfc", name="疯狂星期四", samples=["疯狂星期四V我50"])],
-        )
-        assert meme["meme"] and meme["conf"] >= 0.8
         pin, door = world(room(sid).session.seed)
         assert send("verify-door", code=pin, entered_room=door)["true_room_matched"]
         assert not send("verify-door", code="0000")["matched"]

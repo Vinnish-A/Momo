@@ -404,7 +404,7 @@
   async function scriptLines(ctx) {
     for (const line of ctx.s.lines || []) {
       if (!ctx.valid()) return;
-      if (ctx.s.node==='negotiate' || ctx.s.node==='welcome') {
+      if (['negotiate','welcome','downstairs'].includes(ctx.s.node)) {
         const key=ctx.s.node+':'+line.speaker;
         if(st.said[key]) continue;
         st.said[key]=true;
@@ -422,6 +422,7 @@
   }
   D.presentInsert = async ({s}) => {
     const name=s.active[1];
+    await D.frozen;   // 画面正冻着、要黑的那一下先演完
     if(name==='panic_exit') return xiaomanLeave();
     if(name==='excuse'||name==='still') {
       for(const text of s.interruption.lines) { ui().dm.show('芝士焗饭',text,{reply:true}); await sleep(1450); }
@@ -543,26 +544,30 @@
         cleanup(()=>U.chat.setGhost('','act1'));
         break;
       case 'exam': case 'finals': case 'visiting': break;
-      case 'delivery':
-        showAnonymous('你看到那个新来的吗','看到啦');   // 芝士匿名投的，这时谁也不点破
-        st.qbox.gray='刚才那条是谁问的';
-        mustSay('芝士焗饭','谁在提问箱里问新人啊w');
-        await sleep(2600);
-        if (!valid()) return;
-        mustSay('小满','不是我');
-        await sleep(9000);
-        if (!valid()) return;
-        mustSay('芝士焗饭','外卖四十多分钟了还没到...要不退了吧');
-        await sleep(6000);
-        if (!valid()) return;
-        mustSay('芝士焗饭','已经到了，手机静音了...两个未接来电');
-        await sleep(2500);
-        mustSay('芝士焗饭','骑手进不了一楼的防盗门，放楼下外卖架上了');
-        await sleep(2400);
-        await scriptLines(ctx);
-        await sleep(5000); patBeat();
-        await sleep(10000); await freezeBeat();
+      case 'delivery': {
+        const steps=[
+          [2600,()=>{
+            showAnonymous('你看到那个新来的吗','看到啦');   // 芝士匿名投的，这时谁也不点破
+            st.qbox.gray='刚才那条是谁问的';
+            mustSay('芝士焗饭','谁在提问箱里问新人啊w');
+          }],
+          [9000,()=>mustSay('小满','不是我')],
+          [6000,()=>mustSay('芝士焗饭','外卖四十多分钟了还没到...要不退了吧')],
+          [2500,()=>mustSay('芝士焗饭','已经到了，手机静音了...两个未接来电')],
+          [2400,()=>mustSay('芝士焗饭','骑手进不了一楼的防盗门，放楼下外卖架上了')],
+          [5000,()=>scriptLines(ctx)],
+          [10000,patBeat],
+          [0,()=>D.frozen=freezeBeat()],
+        ];
+        // 她中途停笔看他、把他踢出去，回来都从没说到的那一句接着
+        for(let i=st.said.delivery||0;i<steps.length;i++){
+          const [rest,step]=steps[i];
+          await step(); st.said.delivery=i+1; save();
+          await sleep(rest);
+          if(!valid()) return;
+        }
         return;
+      }
       case 'rooster':
         await sleep((s.not_before||0)*1000+100);
         while(valid()&&!watching())await sleep(500);
@@ -2612,11 +2617,6 @@
     watchHalfScroll();
     watchKeyboard();
   }
-  // ---------- 冒犯的阶梯（用户 2026-12-08）：骂人（脏话、骚扰、骂她或骂常驻）计数 st.offence；玩梗不在这里，由模型按人设冷淡地回 ----------
-  //   骂人 1 你那条一秒多后被删，她放下笔，硬切盯着你 8 秒，聊天全停；然后冷冷一句「{名字} 你刚说什么」，一个常驻跟一句
-  //   骂人 2 删掉，「主播设置了：禁止发送不友善言论」，她「恶心」，27「。」
-  //   3 / 4 / 5：网暴刷屏（人数暴涨）→ 拉长 + 喉音；最后一次警告；移出直播间
-  //   高潮里、结束以后都不算。后端判出 insult 也走这里（D.onInsult），同一条消息只算一次
   const offenceOff = () => st.stage >= 5 || !!WW.climax?.running || !!st.ended || !!D.hold;
   // 声音的小怪事（audio:oddity，Audio 那边自己排）：大多没人理；偶尔一个常驻打个「?」，没人接
   function onOddity() {

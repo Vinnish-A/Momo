@@ -1303,6 +1303,7 @@
       clearTimeout(restT); restT = setTimeout(endRestore, 0);
     } else endRestore();
     const id = 'm' + (++seq);
+    if (!opts2.quiet) chat.pushed = { id, at: Date.now() };   // 公屏最后一次有动静
     const row = _.renderMsg(m);
     row.dataset.id = id;
     if (!opts2.quiet) row.classList.add('is-new');
@@ -1825,7 +1826,7 @@
       Promise.resolve(WW.command.run(text)).then((r) => { if (r && r.why === 'short') { sendBtn.classList.remove('is-nudge'); void sendBtn.offsetWidth; sendBtn.classList.add('is-nudge'); } }).catch(() => ui.toast('点播没有收到回应'));
       input.value = '';
       updCount(); syncGhostMirror();
-      emit('chat:input', { value: '' });
+      emit('chat:input', { value: '', sent: true });
       return;
     }
     const g = WW.chat && WW.chat.gate && WW.chat.gate();
@@ -1842,7 +1843,7 @@
     input.value = '';
     if (ghost.list.length > 1) ghost.idx = (ghost.idx + 1) % ghost.list.length;
     updCount(); syncGhostMirror();
-    emit('chat:input', { value: '' });
+    emit('chat:input', { value: '', sent: true });
     setTimeout(coolTick, 30);
   }
 

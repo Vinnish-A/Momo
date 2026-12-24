@@ -49,8 +49,9 @@ def build(model):
     rules.time_ns = Clock.time_ns
     if not model:
         from experiments.recog3 import offline
-        from mogents import critical
+        from mogents import critical, jest
         critical.classify = offline.classify
+        jest.read = offline.read
         original_speak = dialogue.speak
 
         # Offline fixtures replay visible examples verbatim. Generated speech
@@ -99,7 +100,7 @@ def build(model):
             elif data.get("动作决定") == "拒绝":
                 text = "这个我不会"
             else:
-                text = "嗯" if data["角色"] == "夜航" else "嗯，我看到了"
+                text = "嗯" if data.get("角色") == "夜航" else "嗯，我看到了"
         return dict(line=text, react="none", action=data.get("动作决定", ""), memory="")
 
     dialogue.ask = ask

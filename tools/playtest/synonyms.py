@@ -68,7 +68,7 @@ def scene(r, g, t):
             if not s.state.values["v" + k[4:]]:
                 r.apply(event(k))
 
-    if g in ("meme", "offence", "plan"):
+    if g in ("offence", "plan"):
         if g == "plan":
             goto("round" if not t else "negotiate")
             if t == 2:
