@@ -580,6 +580,15 @@ export async function play(g) {
               mat.needsUpdate = true;
             }
           });
+          if ([].concat(m.material).some((mat) => /Hair/i.test(mat.name))) {      // 这里画面分辨率低，比一个像素还细的发丝只会碎成黑点，去掉
+            const p = m.geometry.attributes.position, idx = m.geometry.index.array, keep = [];
+            const near = (i, j) => Math.hypot(p.getX(i) - p.getX(j), p.getY(i) - p.getY(j), p.getZ(i) - p.getZ(j)) < 0.0012;
+            for (let i = 0; i < idx.length; i += 3) {
+              const [x, y, z] = [idx[i], idx[i + 1], idx[i + 2]];
+              if (!near(x, y) && !near(y, z) && !near(z, x)) keep.push(x, y, z);
+            }
+            m.geometry.setIndex(keep);
+          }
         });
         const wRoot = new THREE.Group();
         wRoot.add(wVrm.scene);
@@ -593,9 +602,18 @@ export async function play(g) {
         // 右手攥着的旧白手绢 3D 垂布
         const rHand = H?.getNormalizedBoneNode('rightHand');
         const handClothMat = W.mat({ color: 0x9c9588, roughness: 0.9, side: THREE.DoubleSide });
-        const handCloth = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22, 2, 3), handClothMat);
-        handCloth.position.set(0.02, -0.11, 0.02);
-        handCloth.rotation.y = 0.4;
+        const clothGeo = new THREE.PlaneGeometry(0.18, 0.24, 10, 8), cp = clothGeo.attributes.position;
+        for (let i = 0; i < cp.count; i++) {      // 上头攥成一把，往下散开，带几道褶
+          const x = cp.getX(i), k = (0.12 - cp.getY(i)) / 0.24, open = 0.16 + 0.84 * Math.pow(k, 0.7);
+          cp.setXYZ(i, x * open, cp.getY(i) - 0.02 * k * Math.sin(x * 55), 0.014 * Math.sin(x * 95 + 0.6) * (0.35 + 0.65 * k));
+        }
+        clothGeo.computeVertexNormals();
+        const handCloth = new THREE.Mesh(clothGeo, handClothMat);
+        handCloth.position.set(-0.19, -0.03, 0.01);      // 手垂着的时候，手掌往下是手骨的 -x
+        handCloth.rotation.z = -Math.PI / 2;
+        for (const f of ['Index', 'Middle', 'Ring', 'Little']) {
+          setB(`right${f}Proximal`, 0, 0, 1.0); setB(`right${f}Intermediate`, 0, 0, 1.2); setB(`right${f}Distal`, 0, 0, 0.7);
+        }
         handCloth.castShadow = true;
         if (rHand) rHand.add(handCloth);
 
@@ -616,11 +634,11 @@ export async function play(g) {
           setB('rightUpperLeg', -0.22, 0, -0.03);
           setB('leftLowerLeg', 0.44, 0, 0);
           setB('rightLowerLeg', 0.38, 0, 0);
-          setB('spine', 0.24, 0, -0.05);
-          setB('chest', 0.16, 0, 0.03);
-          setB('neck', 0.22, 0, 0.08);
+          setB('spine', 0.32, 0, -0.05);
+          setB('chest', 0.48, 0, 0.03);      // 低头主要靠弯腰：脖子折得太狠，胸前的头发会扎进衣服里
+          setB('neck', 0.03, 0, 0.08);
           setB('leftShoulder', 0, 0, -0.09);
-          setB('head', 0.26, 0, -0.13);
+          setB('head', 0.05, 0, -0.13);
         };
         setCrouchBehindPose();
         settle();
@@ -643,7 +661,7 @@ export async function play(g) {
             const headNode = H?.getNormalizedBoneNode('head');
             if (headNode) {
               headNode.rotation.set(
-                0.26 + Math.sin(qT * 2.3) * 0.025,
+                0.05 + Math.sin(qT * 2.3) * 0.025,
                 Math.sin(wt * 19.0) * 0.014,
                 -0.14 + Math.cos(wt * 17.3) * 0.012
               );
@@ -1534,7 +1552,7 @@ export async function play(g) {
     turned++;
     S.phase = 'turned';
     K.face = true;
-    const wx = K.x, wz = K.z + (S.wraith ? 0.10 : 0);
+    const wx = K.x, wz = K.z + (S.wraith ? 0.22 : 0);
     if (S.wraith) {
       K.vis = false;
       S.wraith.placeFacing(wx, wz, pl.pos.x, pl.pos.z);

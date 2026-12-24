@@ -218,6 +218,7 @@ export const FOLEY_FILES = {
   rain_stairwell_loop:      'real/rain_stairwell_loop.mp3',
   corridor_night_tone_loop: 'real/corridor_night_tone_loop.mp3',
   rain_window:            'rain_window.mp3',
+  kick_shriek:               'kick_shriek.mp3',        // 她的脸贴满屏幕那一声
   shriek_chase_1:            'real/shriek_chase_1.mp3',
   shriek_chase_2:            'real/shriek_chase_2.mp3',
   shriek_chase_3:            'real/shriek_chase_3.mp3',
@@ -3231,7 +3232,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       activeProps.roomRec.doorPivot.rotation.y = 1.35;
     }
     audio.playSample(audio.pickVariant('iron_door_slam', 2), { gain: 0.95, rate: 0.88, wet: 0.65 });
-    audio.playSample(audio.pickVariant('shriek_chase', 3), { gain: 0.95, rate: 1.02, delay: 0.06, wet: 0.75 });
     onTriggerDeadEnd(reason);
   }
 

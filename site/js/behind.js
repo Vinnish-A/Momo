@@ -1,5 +1,6 @@
 // 被踢出去以后门外的她（第五幕正文「被踢出去以后」）：敲门、拍门、安静，黑屏的右上角慢慢映出她的脸，扑上来。
 // 哪一次从哪儿演起归 outside.js；她的动作归 Motions 的 wraith.js，这里只管门声、灯光、她站在哪。
+// 筒子楼里被她抓死也是这张脸：grab。
 import * as THREE from 'three';
 import { loadVRM } from './games/vr/engine.js';
 import { MOMO_WRAITH_MODEL_URL } from './character-model.js';
@@ -86,7 +87,7 @@ async function build() {
   const state = { monster, px: 0, py: 0, pz: FAR };
   const head = new THREE.Vector3(0, 1.45, 0);     // 抬起头以后脑袋的位置，取景按它定
   const now = new THREE.Vector3();
-  let clock = 0, light = 0, rush = 0, push = 1;    // rush：从角上来到正中 0→1；push：到了跟前还在往前冲多少倍
+  let clock = 0, light = 0, rush = 0, push = 1, jolt = 0;    // rush：从角上来到正中 0→1；push：到了跟前还在往前冲多少倍；jolt：抖得多厉害
   function pose(dt) {
     clock += dt;
     const z = FAR - rush * 0.24;
@@ -111,8 +112,9 @@ async function build() {
     const at = (from, to) => from + (to - from) * rush;
     ch.bones[ch.boneIndexByName.head].getWorldPosition(now);
     const k = px / at(FAR, z - now.z);
-    camera.setViewOffset(w, h, w / 2 - at(cx, w / 2) + at(head.x, now.x) * k,
-      h / 2 - at(cy, h / 2) - (at(head.y + 0.06, now.y + 0.036) - 1.44) * k, w, h);
+    const shake = () => (Math.random() - 0.5) * jolt * Math.min(w, h);
+    camera.setViewOffset(w, h, w / 2 - at(cx, w / 2) + at(head.x, now.x) * k + shake(),
+      h / 2 - at(cy, h / 2) - (at(head.y + 0.06, now.y + 0.036) - 1.44) * k + shake(), w, h);
     // 光跟着脸走，伸过来的两条胳膊留在黑里
     low.position.copy(LOW).lerp(camera.position, rush); low.position.y -= rush * 0.12;
     low.target.position.copy(FACE).lerp(now.setY(now.y + 0.07), rush); low.target.updateMatrixWorld();
@@ -130,25 +132,29 @@ async function build() {
   // 扑到跟前那几帧也先画一遍：嘴里、贴脸的贴图头一次上屏要卡一下
   monster.mode = 'chase';
   for (const k of [0.5, 1]) { rush = k; pose(1 / 30); draw(); }
-  rush = 0;
 
-  const run = (signal, seconds, step) => new Promise((resolve, reject) => {
+  // hitch：卡一下最多算多少秒。扑脸不能让卡顿吃掉
+  const run = (signal, seconds, step, hitch = Infinity) => new Promise((resolve, reject) => {
     signal.throwIfAborted();
     let t = 0, last = performance.now(), id;
     const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
     signal.addEventListener('abort', stop, { once: true });
     (function tick(now) {
-      const dt = Math.max(0, now - last) / 1000; last = now; t += dt;
+      const dt = Math.max(0, now - last) / 1000; last = now; t += Math.min(hitch, dt);
       step(t); pose(Math.min(0.05, dt)); draw();
       if (t < seconds) id = requestAnimationFrame(tick);
       else { signal.removeEventListener('abort', stop); resolve(); }
     })(last);
   });
-  const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = rush = 0; push = 1;
+  const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = rush = jolt = 0; push = 1; armed = false;
     // 上一次的姿势会把长头发甩出去：回到原位，趁黑垂好
     pose(0); vrm.springBoneManager.reset(); for (let i = 0; i < 12; i++) vrm.springBoneManager.update(1 / 30);
     draw();
   };
+  // 张着嘴等在黑里，要扑的那一帧直接画
+  let armed = false;
+  const arm = () => { start(); monster.mode = 'chase'; for (let i = 0; i < 12; i++) pose(1 / 30); armed = true; };
+  arm();
   const leave = () => { canvas.remove(); WW.action.endTrack('wraith'); };
   return {
     // 从看不见到最清楚用 seconds 秒，at 是已经过去的；curve 越大，前面越暗
@@ -162,10 +168,8 @@ async function build() {
     // 扑到满屏的那一帧和尖啸同时到，还在往前冲就断。她已经在角上就从角上来，不然直接从黑里来
     async lunge(root, signal) {
       const there = canvas.isConnected, full = there ? 0.2 : 0.1;
-      if (!there) start();
       monster.mode = 'chase';
-      // 从黑里来的，出来时嘴已经张着
-      if (!there) { for (let i = 0; i < 12; i++) pose(1 / 30); root.prepend(canvas); }
+      if (!there) { if (!armed) arm(); root.prepend(canvas); }
       const shriek = WW.audio.sfx('kick_shriek', { delay: full - WW.audio.lag(), gain: WW.safeMode ? -8 : 0 });
       try {
         await run(signal, 0.62, (t) => {
@@ -177,6 +181,14 @@ async function build() {
         shriek?.stop();
         leave();
       }
+    },
+    // 被她抓到手：头一帧脸就贴满屏幕，抖着往前顶 seconds 秒，一刀断
+    async grab(root, signal, seconds) {
+      if (!armed) arm();
+      root.prepend(canvas);
+      rush = light = 1;
+      try { await run(signal, seconds, (t) => { push = 1 + t * 0.35; jolt = 0.022; }, 0.1); }
+      finally { leave(); }
     },
     dispose() { for (const f of world.disposers) f(); renderer.dispose(); renderer.forceContextLoss(); },
   };
@@ -228,3 +240,4 @@ export async function lunge(root, signal) {
   await (await prepare()).lunge(root, signal);
   await wait(350, signal);
 }
+export const grab = async (root, signal, seconds = 0.7) => (await prepare()).grab(root, signal, seconds);

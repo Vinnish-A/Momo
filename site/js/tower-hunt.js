@@ -25,8 +25,8 @@ export function climb(m, goalFloor, east, floorHeight) {
 }
 
 export function towerHunt(THREE, deps) {
-  const { WW, state, scene, voiceLights, roomsList, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
-    monsterRig, audio, pan, ear, close, pose, playerForward } = deps;
+  const { WW, seize, state, scene, voiceLights, roomsList, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
+    monsterRig, audio, pan, ear, close, pose, doorOpen, playerForward } = deps;
   const m = state.monster;
   const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
     flankCooldown: 0, scareGap: 32, travel: 0, water: -1 };
@@ -114,6 +114,7 @@ export function towerHunt(THREE, deps) {
     audio.lastScreamAt = -9; audio.playGhostScream(1, pan(m.x, m.z));
     audio.playTrapDoorSlam();
     resumeRain();
+    if (state.zone === 'porch' && !doorOpen()) seize();   // 门没开，躲不掉了
     log('doorstep-lunge');
     return true;
   }

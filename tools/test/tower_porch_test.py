@@ -76,7 +76,16 @@ with run_live_server() as base, sync_playwright() as pw:
     assert 100 < t < 180 and events == ['doorstep'], (t, events)
     s = g.evaluate("tongzilouLab.step(60,{yaw:Math.PI},true)")
     assert s['hunt']['events'][-1] == 'doorstep-lunge' and not s['endingTriggered'], s['hunt']
+    shown = "['reticle','diegetic-hint','touch-controls'].filter(i=>getComputedStyle(document.getElementById(i)).display!=='none')"
+    assert not g.evaluate(shown), '她扑过来，准星、提示和按键都收掉'
+    g.evaluate("new MutationObserver(()=>{window.face||=!!document.querySelector('#grabbed canvas')}).observe(document.body,{childList:true,subtree:true})")
     assert g.evaluate("tongzilouLab.step(360,null,true).endingTriggered") == 'DEAD_END'
+    # 抓到手：先是她的脸贴满屏幕，再黑，再出死亡页
+    assert g.evaluate("!!document.getElementById('grabbed') && !document.querySelector('#ending-modal.open')")
+    g.wait_for_selector('#ending-modal.open'); assert g.evaluate('window.face')
+    assert not g.evaluate("!!document.getElementById('grabbed')")
+    g.click('#ending-restart-btn')
+    assert len(g.evaluate(shown)) == 3, '重来以后按键要回来'
 
     # 开了门跑进走廊：换成走廊里的第一次照面，门外那一下不演
     g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0411')
