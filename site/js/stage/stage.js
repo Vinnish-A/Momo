@@ -1030,7 +1030,8 @@ export async function createStage(host, opts = {}) {
     // steam: from her mug (steam(on)) and from the second cup (steam(on, {cup: 'cup2'})); off = gone that frame
     fxState.steamPush = Math.max(0, fxState.steamPush - dt * 0.8);
     for (const [obj, list, on] of [[rig.mug, fxState.steam, fxState.steamOn], [rig.cup2, fxState.steam2, fxState.steam2On && rig.cup2?.visible]]) {
-      if (!loop.visible || !obj || !on) { list.length = 0; continue; }
+      // 双手撑在玻璃上时她整个人挡在杯子前面，热气画在最上层，会飘到她手心上
+      if (!loop.visible || !obj || !on || perf.layers.body?.name === 'act5_glass_hold') { list.length = 0; continue; }
       const top = obj.localToWorld(new V3(0, cfg.mug.h * 0.85, 0));
       const tilt = new V3(0, 1, 0).applyQuaternion(obj.quaternion).y;
       const [sx, sy, sz] = projHost(top);

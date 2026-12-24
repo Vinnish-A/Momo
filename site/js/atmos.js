@@ -228,7 +228,7 @@
       shadow.style.cssText = 'position:absolute;pointer-events:none;left:26%;top:27%;width:15%;height:35%;'+
         'background:linear-gradient(110deg,#02020b33,#010108bd);border-radius:68% 24% 0 46%;'+
         'transform:skewX(18deg) rotate(-27deg);filter:blur(9px);mask-image:linear-gradient(130deg,transparent,#000 35%,#000 67%,transparent 85%)';
-      host.append(shadow);
+      S().renderer.domElement.before(shadow);   // 在她身后：她凑到镜头前，影子不能盖到她脸上
     } else if (n<3 || n>=8) shadow?.remove();
     const reveal = storyStage() === 2 && n === 4;
     if (empty === reveal) return;
