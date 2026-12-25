@@ -2994,6 +2994,17 @@
   };
   // 只有休息时能点她做动作；芝士起哄那一拍本来就在休息里，做到铃响以后也算
   D.canOrder = () => D.pomo?.mode === 'break' || WW.story.current?.node === 'request';
+  // 点了凑企鹅飞踢：脚底贴上她镜头的那一帧，巨响和黑屏一起来
+  WW.bus.on('action:start', ({ id }) => {
+    if (id !== 'penguin_flying_kick_live') return;
+    audio().poundWarm();
+    const off = stage().performer.on('motionCue', ({ phase }) => {
+      if (phase !== 'contact') return;
+      off();
+      ui().live.blackFrame(620);
+      audio().pound(5, { n: 6 });
+    });
+  });
   let tooEarlyAt = 0;
   D.tooEarly = () => {
     if (now() - tooEarlyAt < 5000) return;

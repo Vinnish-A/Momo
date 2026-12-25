@@ -5071,7 +5071,7 @@
         document.getElementById('inspector-drawer').classList.toggle('open');
         return;
       }
-      if (e.code === 'KeyR' && !e.repeat && state.zone === 'easter_0314' && safe314System?.rt.show === 'dance') {
+      if (e.code === 'KeyR' && !e.repeat && state.zone === 'easter_0314' && safe314System?.rt.show === 'dance' && !(safe314System.rt.dark > 0)) {
         const cur = safe314System.getSummary();
         const nxt = safe314System.setCarouselIndex(cur.carouselIndex + 1);
         if (safe314HudBtn) safe314HudBtn.textContent = nextDanceText(nxt.danceTitle);

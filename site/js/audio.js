@@ -3379,6 +3379,7 @@
     _arcTick: () => { clearTimeout(arc.timer); arcTick(); return arc.log.slice(-1)[0]; },   // test hook: run the next arc event now
     croak: safe(croak, 'croak'),
     pound: safe(pound, 'pound'),
+    poundWarm,
     _real: (on) => { if (on != null) realOff = on === false; return realOff ? [] : Object.keys(REAL); },
     _peek: (phase, o) => peekPhase(phase, o || {}),
     peekSound(on) { if (on != null) peekS.on = !!on; return peekS.on; },

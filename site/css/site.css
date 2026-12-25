@@ -2944,7 +2944,7 @@ body.ib-page-blackout-on #chat {
 /* 灯是一下灭的：公屏不许慢慢变暗，滚动条那条边和浮着的蛋也一起黑 */
 body.ib-page-blackout-on, body.ib-page-blackout-on #chat, body.ib-page-blackout-on #chat * { transition: none !important; }
 html:has(body.ib-page-blackout-on) { background: #020409; scrollbar-color: #10141d #020409; }
-body.ib-page-blackout-on .qbox-orb { visibility: hidden; }
+body:is(.ib-page-blackout-on, :has(.ov-black:not([hidden]))) .qbox-orb { visibility: hidden; }
 body.ib-page-blackout-on #chat > *:not(:has(.chat-list), .chat-input),
 body.ib-page-blackout-on .chat-list > *:not(.is-self:last-child, .is-her:last-child, .is-self:has(+ .is-her:last-child)) {
   opacity: 0.05;

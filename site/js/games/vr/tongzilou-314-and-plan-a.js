@@ -2,6 +2,7 @@ import { DANCES, driveCarousel, LEAD_IN } from '/motions/motions/dance/index.js'
 import { Body } from '/motions/motions/dance/body.js';
 import { GRIPS } from '/motions/stage/rig.js';
 import { loadDancer } from '/motions/motions/dance/dancer.js';
+import { drivePenguin, PENGUINS } from '/motions/motions/penguin/index.js';
 import { BEAT, CUES, driveEntrance, entranceFloor, entranceId } from '/motions/motions/carousel-entrance.js';
 // ============================================================================
 // MOMO PR #20 — `0314` ALWAYS-OPEN LUXURY SAFE ROOM (3D MOMO DANCE CAROUSEL
@@ -73,6 +74,8 @@ export const SAFE314_DANCE_CAROUSEL = [
   { code: 'M107', id: 'fn_slow_clap_salute', zh: 'M107 堡垒之夜 · 慢鼓掌接敬礼', song: 'spring' },
   { code: 'M108', id: 'fn_waterworks_jubilation', zh: 'M108 堡垒之夜 · 假哭秒变狂喜欢呼', song: 'spring' }
 ].map((d) => ({ ...d, bpm: SONGS[d.song].bpm }));
+// 37 支跳完接着演这一组，飞踢收尾。不是舞，不算进 37 支
+const AFTER = Object.values(PENGUINS), KICK = AFTER.at(-1), DARK = 1.6;
 
 // ============================================================================
 // 2. 台上的她。真模型是 Motions 的 dance/dancer.js；没加载好以前先用内嵌的旧模型，同一套舞谱
@@ -337,6 +340,10 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     carouselIndex: 0,
     itemElapsed: 0.0,
     totalDanceTime: 0.0,
+    after: -1,        // 舞跳完以后演到凑企鹅第几个，-1 是在跳舞
+    afterT: 0,
+    turned: 0,        // 要踹的时候他背对着，等了几秒
+    dark: 0,          // 踹黑以后还要黑几秒
     inSafeRoom: false,
     show: entries ? 'dance' : 'empty',   // empty 空屋 → enter 登场 → dance
     showT: 0,         // 登场走到第几秒（按拍子算）
@@ -407,6 +414,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 
   function syncAudioMix(playerState, computeStereoPanTo) {
     if (rt.show === 'empty') return;
+    if (rt.dark > 0) { box.mix(0, 0, 0.004, false); return; }
     if (rt.inSafeRoom) {
       // Inside 0314: duck chase noise, bring up the song full-range
       audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.15);
@@ -452,6 +460,8 @@ export function createLuxurySafeRoom314System(THREE, opts) {
         if (stood && box.ready(songOf(0))) begin();
       }
     } else if (rt.show === 'enter') entrance(playerState, dt);
+    else if (rt.dark > 0) { if ((rt.dark -= dt) <= 0) again(); }
+    else if (rt.after >= 0) penguin(dt, playerState);
     else dance(dt);
     if (nowInside && rt.show !== 'empty') keepClear(dt, playerState);
 
@@ -540,11 +550,52 @@ export function createLuxurySafeRoom314System(THREE, opts) {
     while (box.beat >= rt.to) {
       WW.action.endTrack('314');
       if (rt.watched) onWatched(SAFE314_DANCE_CAROUSEL[rt.carouselIndex].code);
+      if (rt.carouselIndex === SAFE314_DANCE_CAROUSEL.length - 1 && activeAdapter.rig) { startAfter(0); return; }
       rt.carouselIndex = (rt.carouselIndex + 1) % SAFE314_DANCE_CAROUSEL.length;
       startDance(playSongOf(rt.carouselIndex) ? box.song.start : rt.to);
     }
     rt.itemElapsed = music().seconds;
     pose(dt);
+  }
+
+  // ---- 凑企鹅：一个接一个，最后一脚踹在他脸上。不伤人，也不把他踢出去
+  const black = document.createElement('div');
+  black.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;display:none';
+  document.body.appendChild(black);
+  function startAfter(i) {
+    WW.action.endTrack('314');
+    rt.after = i; rt.afterT = rt.turned = 0; rt.watched = false;
+  }
+  function penguin(dt, player) {
+    let a = AFTER[rt.after];
+    if (a === KICK) {
+      if (!rt.inSafeRoom) { again(); return; }
+      // 他背对着屋子中间：上一个动作停在盯人的那一下，等他转过来（最多六秒）
+      if (!rt.afterT && facing(player) > 0.9 && rt.turned < 6) {
+        rt.turned += dt;
+        const last = AFTER[rt.after - 1];
+        drivePenguin(activeAdapter, last.id, last.dur + rt.turned, dt);
+        return;
+      }
+    }
+    rt.afterT += dt;
+    const { done } = WW.action.frame('314', a.id, () => drivePenguin(activeAdapter, a.id, rt.afterT, dt, (cue) => { if (a === KICK && cue === 'contact') kicked(); }));
+    if (done && !(rt.dark > 0)) startAfter(rt.after + 1);
+  }
+  // 脚底贴上镜头的这一帧：巨响，全黑，歌也断
+  function kicked() {
+    rt.dark = DARK;
+    black.style.display = 'block';
+    audio.playSample('iron_door_slam_1', { gain: 1.0, rate: 0.9, wet: 0.3 });
+    hit(1.0, 0.55);
+  }
+  // 灯再亮，她已经站回屋子正中，从第一支重新跳
+  function again() {
+    WW.action.endTrack('314');
+    black.style.display = 'none';
+    activeAdapter.playing = null;
+    setCarouselIndex(0);
+    activeAdapter.still?.();
   }
 
   function lightRoom(nowSec) {
@@ -629,15 +680,17 @@ export function createLuxurySafeRoom314System(THREE, opts) {
 
   // 立刻换到第 idx 支。同一首歌接着放，跳到下一个够远的句尾
   function setCarouselIndex(idx) {
-    const n = SAFE314_DANCE_CAROUSEL.length;
-    rt.carouselIndex = ((idx % n) + n) % n;
+    const dances = SAFE314_DANCE_CAROUSEL.length, n = dances + (activeAdapter.rig ? AFTER.length : 0), i = ((idx % n) + n) % n;
+    if (i >= dances) { rt.carouselIndex = dances - 1; playSongOf(dances - 1); startAfter(i - dances); return getSummary(); }
+    rt.after = -1; rt.dark = 0;
+    rt.carouselIndex = i;
     startDance(playSongOf(rt.carouselIndex) ? box.song.start : box.beat);
     pose();
     return getSummary();
   }
 
   function getSummary() {
-    const cur = SAFE314_DANCE_CAROUSEL[rt.carouselIndex];
+    const cur = rt.after < 0 ? SAFE314_DANCE_CAROUSEL[rt.carouselIndex] : AFTER[rt.after];
     return {
       inSafeRoom: rt.inSafeRoom,
       entryCount: rt.entryCount,
@@ -647,7 +700,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
       dancerY: activeAdapter.root.position.y,
       doorAngleRad: Number(roomRec.doorAngle.toFixed(3)),
       realModel: Boolean(activeAdapter.rig),   // 真模型加载好了没有
-      carouselIndex: rt.carouselIndex,
+      carouselIndex: rt.after < 0 ? rt.carouselIndex : SAFE314_DANCE_CAROUSEL.length + rt.after,
       carouselTotal: SAFE314_DANCE_CAROUSEL.length,
       danceCode: cur.code,
       danceId: cur.id,

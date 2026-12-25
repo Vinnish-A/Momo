@@ -212,7 +212,10 @@ export async function createStage(host, opts = {}) {
     phoneLight: () => api.phoneLight(),
     onClip: (name, on) => emit('clip', { name, on }),
     onPeekFrame: null,
+    // 她走到椅子后面去了：房间图里的椅子、台灯、书要挡在她前面
+    behindFurniture: (on) => { furniture ||= scene.add(buildOccluders()).children.at(-1); furniture.visible = on; },
   };
+  let furniture = null;
   const perf = new Performer(rig, env, rng);
   installIbHoldHooks(perf);
   // the one pen holder (Motions fixtures/pen-holder-prop.js): four colour pens + her old yellow pen
