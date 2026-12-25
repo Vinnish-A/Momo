@@ -4,6 +4,7 @@ import base64, io, json, math, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 ROOT = Path(__file__).resolve().parents[2]
 OUT, ART = ROOT / 'site/img/thumbs', ROOT / 'Motions/assets/momo-games/img'
@@ -71,7 +72,7 @@ def dex():
 only = sys.argv[1:]
 if not only or 'dex' in only: dex()
 with run_live_server() as base, sync_playwright() as pw:
-    b = pw.chromium.launch(args=['--enable-unsafe-swiftshader'])
+    b = launch(pw)
     pg = b.new_page(viewport={'width': 1400, 'height': 900}); pg.set_default_timeout(120000)
     pg.goto(base + '/dev/render.html?size=1920x1080&lighting=night'); pg.wait_for_function('window.READY === true')
     for k, s in SHOTS.items():

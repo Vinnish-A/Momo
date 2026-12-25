@@ -168,9 +168,10 @@
   // 回来了
   function lift(s) {
     if (!root || s.away || s.ending) return;
-    uncover();
     keep(due(s));
     D().pokeBack = D().st.outside?.why === 'zaima';
+    // 不发「在吗」第二次被踢再回来：等她抬好头盯住了，由 director 把黑屏掀开
+    if (D().pokeBack && s.node === 'stare') WW.stage.hiccup(0); else uncover();
     D().st.outside = null; D().kicking = false; D().save();
     A().cut('restore');
     WW.stage.recover();

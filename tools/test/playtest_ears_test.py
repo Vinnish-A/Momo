@@ -5,6 +5,7 @@ from pathlib import Path
 import wave
 
 from playwright.sync_api import sync_playwright
+from gpu import launch
 
 
 def test_playtest_ears():
@@ -14,9 +15,7 @@ def test_playtest_ears():
         wav.writeframes(bytes([100, 100, 156, 156]) * 2000)
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            args=["--autoplay-policy=no-user-gesture-required"]
-        )
+        browser = launch(pw)
         page = browser.new_page()
         page.add_init_script(
             path=Path(__file__).resolve().parents[1] / "playtest/real/ears.js"

@@ -15,6 +15,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Route, sync_playwright
+from gpu import launch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'playtest'))
 from play import service
@@ -78,7 +79,7 @@ def main() -> None:
             route.continue_()
 
     with run_live_server() as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
+        browser = launch(pw)
         page = browser.new_page()
         page.set_default_timeout(8000)
         page.on('pageerror', lambda exc: errors.append(str(exc)))

@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
+from gpu import launch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SERVER_DIR = REPO_ROOT / "server"
@@ -126,16 +127,7 @@ def main() -> None:
                 assert_true(resp.status == 200, f"Expected HTTP 200 for {model_path}, got {resp.status}")
         print("  [PASS] AC-04a: Both latest VRM models (/models/momo-aloof.vrm & momo-wraith.vrm) resolve HTTP 200")
 
-        browser = p.chromium.launch(
-            headless=True,
-            args=[
-                "--use-gl=angle",
-                "--use-angle=swiftshader",
-                "--enable-unsafe-swiftshader",
-                "--disable-gpu-compositing",
-                "--autoplay-policy=no-user-gesture-required",
-            ],
-        )
+        browser = launch(p)
 
         # =====================================================================
         # DESKTOP ACCEPTANCE (1440x900)

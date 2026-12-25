@@ -806,9 +806,9 @@
     if (Z.sent) return ctx.choose('zaima');   // 发出「在吗」的同时正好到点，先换了一级：照样算数
     if (Z.node !== s.node) {
       // 刷新回来停在刚才那一级，过几秒重来一遍
-      const wait = Z.node ? 0 : 4000;
+      const wait = Z.node || (D.pokeBack && s.node === 'stare') ? 0 : 4000;
       Object.assign(Z, { on: true, node: s.node, lvl: LADDER.indexOf(s.node) - 1, t: 0 });
-      if (Z.lvl < 0) zHello(); else zLater(wait, () => zLevel(Z.lvl));
+      if (Z.lvl < 0) zHello(); else if (wait) zLater(wait, () => zLevel(Z.lvl)); else zLevel(Z.lvl);
     }
     let last = vnow();
     const tick = () => {
@@ -839,11 +839,13 @@
     const B = zData();
     ui().chat.setGhost(B.opts, 'zaima');
     const back = D.pokeBack; D.pokeBack = false;     // 没发「在吗」被踢，刚回来
-    if (back) zLines(B.poke_back);
+    Z.silent = back && n === 4;
+    if (back && !Z.silent) zLines(B.poke_back);
     if (n === 0) zLines(B.poke);
     else if (n === 1) zLines(st.firstMsg ? B.level1.slice(1) : B.level1);   // 说过话的人没在潜水，只催他发在吗
     else if (n === 2) zLater(back ? 4000 : 0, () => zFlood(B));
     else if (n === 3) zTips();
+    else if (Z.silent) zAwait(B);
     else zStare(B);
   }
   function zText() {
@@ -911,6 +913,19 @@
       if (Z.on) zLines(B.stare, 2400);
     });
   }
+  // 不发「在吗」第二次被踢再回来：黑屏一掀开，屋里已经没声音，她早停了笔盯着你，谁也不说话。她在喘气，眼睛跟着鼠标走
+  async function zAwait(B) {
+    const S = stage();
+    chat().chatterOn = false;
+    Z.hush = hushOn();
+    ui().live.danmaku.clear(0);
+    S.headTo('camera', { ms: 0, snap: true, hold: -1 });
+    await sleep(400);
+    S.freezeBody(60000, { glance: false, breathe: true });
+    WW.outside.uncover();
+    if (Z.on) zLater(1200, () => zAsk(B));
+  }
+  const zAsk = (B) => chat().herType(B.stare_her, { raw: true, force: true, noBody: true, glance: false });
   // 把催的那些全收干净
   function zClear() {
     Z.on = false;
@@ -951,7 +966,7 @@
     const talk = chars(text) >= 5 || /[?？吗呢啥谁@]/.test(text), stare = Z.lvl >= 4;
     if ((stare || !talk) && now() - Z.wrongAt > 9000) {
       Z.wrongAt = now();
-      zLater(rand(1400, 2200), () => mustSay('芝士焗饭', zData().wrong));
+      zLater(rand(1400, 2200), () => (Z.silent ? zAsk(zData()) : mustSay('芝士焗饭', zData().wrong)));
     }
     return stare;
   }

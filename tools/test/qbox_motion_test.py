@@ -1,12 +1,13 @@
 """Exercise all invitations through the live stage with audio and game outcomes stubbed."""
 from playwright.sync_api import sync_playwright
 
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 
 def main():
     with run_live_server() as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        browser = launch(pw)
         page = browser.new_page(viewport={"width": 1200, "height": 820})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))

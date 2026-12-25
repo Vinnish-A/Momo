@@ -12,6 +12,8 @@ from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "test"))
+from gpu import launch
 
 
 @contextmanager
@@ -60,14 +62,7 @@ def room(model=False, headed=False, at=None, phone=False):
             if port == 8931:
                 raise RuntimeError("端口冲突")
             with sync_playwright() as pw:
-                b = pw.chromium.launch(
-                    headless=not headed,
-                    args=[
-                        "--enable-unsafe-swiftshader",
-                        "--disable-gpu-compositing",
-                        "--autoplay-policy=no-user-gesture-required",
-                    ],
-                )
+                b = launch(pw, headed)
                 try:
                     with fresh_page(b, port, at, phone) as page:
                         yield page

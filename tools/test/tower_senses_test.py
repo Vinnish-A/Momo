@@ -2,12 +2,13 @@
 from pathlib import Path
 import os
 from playwright.sync_api import sync_playwright
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 
 def main():
     with run_live_server() as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
+        browser = launch(pw)
         for reverse in (False, True):
             page = browser.new_page(viewport={"width": 960, "height": 540})
             page.set_default_timeout(120000)

@@ -129,7 +129,7 @@
   const CSS = `
 .wwg-panel{position:fixed;z-index:95;display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#1f2329);
   border:1px solid var(--line,#e4e7eb);border-radius:10px;box-shadow:0 4px 14px rgba(15,20,30,.12),0 24px 60px -24px rgba(15,20,30,.38);
-  font-family:var(--sans,system-ui,sans-serif);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  font-family:var(--sans,system-ui,sans-serif);overflow:clip;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .wwg-panel *{box-sizing:border-box}
 .wwg-panel.has-notch{border-bottom-right-radius:0}
 .wwg-end{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(248,249,250,.96);text-align:center;padding:12px 18px;animation:wwgIn .18s ease both}
@@ -181,7 +181,7 @@
 .wwg-ghost img{display:block;width:100%;height:auto}
 .wwg-panel.wwg-shake,.wwg-pop.wwg-shake{animation:wwgJolt .38s linear}
 @keyframes wwgJolt{0%{transform:none}12%{transform:translate(-11px,4px)}28%{transform:translate(9px,-5px)}46%{transform:translate(-6px,2px)}66%{transform:translate(4px,-2px)}100%{transform:none}}
-.wwg-body{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
+.wwg-body{position:relative;flex:1;min-height:0;overflow:clip;touch-action:none}
 .wwg-foot{flex:none;min-height:50px;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 16px;border-top:1px solid var(--line,#e4e7eb);font-size:clamp(16px,1.5vw,19px);color:var(--ink-2,#545b66);text-align:center}
 .wwg-foot b{color:var(--ink,#1f2329)}
 .wwg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 22px;border-radius:8px;border:1px solid var(--accent,#3c6e91);background:var(--accent,#3c6e91);color:#fff;font-size:17px;font-weight:600;cursor:pointer;touch-action:manipulation}
@@ -1057,8 +1057,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     }
     const g = makeCtx(kind, opts);
     G._cur = g;
-    // 资源、音轨或输入事件不再返回时也要把控制权交还剧情。
-    g.later(kind === 'takeout' ? 1800000 : 210000, () => g.quit('timeout'));   // 《外卖凉了》一趟两三分钟，输了接着来几趟都行，不许半路掐断
+    g.later(1800000, () => g.quit('timeout'));   // 真卡死了才收；一局玩多久、重来几趟由各个游戏自己定，不许半路掐断
     if (G._stopPending) { G._stopPending = false; g.quit('stop'); } // G.stop() 来的时候脚本还在加载
     emit('games:start', { kind, opts });
     // 切走就暂停（document.hidden；pagehide 也算），回来接着玩

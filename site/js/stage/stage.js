@@ -5784,7 +5784,7 @@ vec3 wwBangs(vec3 p) {
     eyeFollow(on = true) { ef.enabled = !!on; if (!on && ef.on) efOff(); return ef.enabled; },
     get _ef_why() { return ef.why; },
     get awareState() { return { scroll: { on: sfl.on, frac: sfl.frac, cut: sfl.cut }, eyes: { on: ef.on, t: +ef.t.toFixed(2) }, split: split.on, penRest: penR.on, buffering: !!bfz.h }; },
-    // the body stops dead (no breath, no idle, head still) and the eyes keep following the cursor
+    // the body stops dead (no breath, no idle, head still) and the eyes keep following the cursor (fopt.breathe: she still breathes)
     // If her face is down at the page her eyes can't be seen, so first she glances up (fopt.glance:false to skip)
     async freezeBody(ms = 3000, fopt = {}) {
       clearTimeout(api._fbT); clearTimeout(api._fbG);
@@ -5794,7 +5794,7 @@ vec3 wwBangs(vec3 p) {
         perf.gaze(() => camera.position.clone(), { hold: 3000, blink: false, follow: 0.95, square: true });
         await new Promise((r) => { api._fbG = setTimeout(r, fopt.glanceMs ?? 650); });
       }
-      perf.bodyFrozen = true; perf.gaze(fopt.target === 'camera' ? () => camera.position.clone() : pointerTarget, { hold: -1, blink: false, follow: 0, square: true });
+      perf.bodyFrozen = fopt.breathe ? 'breathe' : true; perf.gaze(fopt.target === 'camera' ? () => camera.position.clone() : pointerTarget, { hold: -1, blink: false, follow: 0, square: true });
       const g = perf.gazeOv; emit('freeze_body', { on: true });
       return new Promise((res) => {
         api._fbT = setTimeout(() => { perf.bodyFrozen = false; if (perf.gazeOv === g) perf.gaze(null); emit('freeze_body', { on: false }); res({ name: 'freeze_body', done: true }); }, Math.max(16, ms));

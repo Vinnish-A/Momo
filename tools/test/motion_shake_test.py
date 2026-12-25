@@ -9,6 +9,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 CLIPS = ("chin_rest chin_rest_read think_pen_chin look_window_long rub_eyes rub_neck rub_temple yawn_cover yawn_stifle "
@@ -64,7 +65,7 @@ def main():
     clips = sys.argv[1].split(",") if len(sys.argv) > 1 else CLIPS
     bad, worst = [], [0, 0]
     with run_live_server() as base, sync_playwright() as pw:
-        b = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        b = launch(pw)
         g = b.new_page(viewport={"width": 1280, "height": 820})
         errors = []
         g.on("pageerror", lambda e: errors.append(str(e)))

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 CLIPS = ["write", "write_fast", "write_think", "page_turn", "sip", "check_cup", "stretch", "rub_eyes",
@@ -22,7 +23,7 @@ DESK = {"write", "write_fast", "write_think", "page_turn", "type_long"}
 def main():
     shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     with run_live_server() as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        browser = launch(pw)
         page = browser.new_page(viewport={"width": 1200, "height": 820})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))

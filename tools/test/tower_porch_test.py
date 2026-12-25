@@ -2,10 +2,11 @@
 """筒子楼一楼铁门外：拖动只转视角；准星指着谁才提示谁；每格信报箱说的和做的一样；磨亮的键就是密码；不开门她会来，开了门就不来。"""
 import math
 from playwright.sync_api import sync_playwright
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 with run_live_server() as base, sync_playwright() as pw:
-    b = pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
+    b = launch(pw)
     c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     g = c.new_page(); g.set_default_timeout(120000)
     errors = []

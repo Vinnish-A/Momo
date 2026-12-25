@@ -2,13 +2,14 @@
 """筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；离真门越近歇得越短；回头杀按 远处→空走廊→正面 演一次。"""
 import sys
 from playwright.sync_api import sync_playwright
+from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 E, W = '-Math.PI/2', 'Math.PI/2'
 
 with run_live_server() as base, sync_playwright() as pw:
-    b = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+    b = launch(pw)
     g = b.new_page(viewport={"width": 1280, "height": 720}); g.set_default_timeout(60000)
     errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
