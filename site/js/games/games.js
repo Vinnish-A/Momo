@@ -95,9 +95,12 @@
     if (WW.director?.usableLine) return !WW.director.usableLine(t);
     return /(傻|操|草泥|cnm|sb|nmsl|去死|哈{4,}|666|awsl|yyds|绝绝子|鸡你太美|典|急了|孝)/i.test(t);
   };
+  const KINDS = ['diff', 'muto', 'hanky', 'takeout', 'focus', 'bixian'];
+  const webgl = () => { try { return !!doc.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } };
   G.available = function (kind) {
     if (kind === 'bixian') return WW.lightNow() === 'night';
-    return ['muto', 'diff', 'hanky', 'focus'].includes(kind);
+    if (kind === 'takeout' && (matchMedia('(prefers-reduced-motion: reduce)').matches || !webgl())) return false;   // 只有三维版
+    return KINDS.includes(kind);
   };
 
   // ------------------------------------------------------------------ 加载各个玩法
@@ -120,7 +123,7 @@
     return loading[kind];
   }
   G._def = (kind, fn) => { G._defs[kind] = fn; };
-  G.preload = (kinds) => Promise.all([].concat(kinds || ['muto', 'diff', 'hanky', 'focus', 'bixian']).map(load));
+  G.preload = (kinds) => Promise.all([].concat(kinds || KINDS).map(load));
 
   // ------------------------------------------------------------------ 样式
   const CSS = `
@@ -1039,7 +1042,7 @@ html.wwg-fs-stage #player{box-shadow:none}
   // ------------------------------------------------------------------ 开始一个玩法
   G.start = async function (kind, opts = {}) {
     if (G.running) return { result: 'quit', detail: { busy: G.running } };
-    if (!G._defs[kind] && !['muto', 'diff', 'hanky', 'focus', 'bixian'].includes(kind)) return { result: 'quit', detail: { unknown: kind } };
+    if (!G._defs[kind] && !KINDS.includes(kind)) return { result: 'quit', detail: { unknown: kind } };
     if (!opts.force && !G.available(kind)) return { result: 'quit', detail: { unavailable: true } };
     opts = { introTimeout: 45000, ...opts };
     G.running = kind; G._stopPending = false;
@@ -1055,7 +1058,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     const g = makeCtx(kind, opts);
     G._cur = g;
     // 资源、音轨或输入事件不再返回时也要把控制权交还剧情。
-    g.later(210000, () => g.quit('timeout'));
+    g.later(kind === 'takeout' ? 1800000 : 210000, () => g.quit('timeout'));   // 《外卖凉了》一趟两三分钟，输了接着来几趟都行，不许半路掐断
     if (G._stopPending) { G._stopPending = false; g.quit('stop'); } // G.stop() 来的时候脚本还在加载
     emit('games:start', { kind, opts });
     // 切走就暂停（document.hidden；pagehide 也算），回来接着玩
