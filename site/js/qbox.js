@@ -89,26 +89,33 @@
 
   // 提问箱小游戏：从现有的小游戏库里轮换。尝试次数跟着本次锁走，中途退出不算一局。
   // 返回 'win' | 'lose' | null（没玩成、退出、断线）
+  // 这几个游戏里她坐在桌前。椅子空着那一段不出，免得和空椅子打架
+  const AT_HER_DESK = ['diff', 'muto', 'ask', 'rollcall', 'shield'];
+  const broken = new Set();
   async function challenge() {
     const box = state();
     const stage = director.st.stage;
     const current = () => state() === box && !director.st.ended && stage === director.st.stage;
     if (!box.completed) {
-      // 在当前可玩的游戏里选最久没玩的一种。白天跳过请笔仙，晚上再加入。
-      const pool = ['diff', 'muto', 'hanky', 'bixian'].filter(k => k !== 'bixian' || WW.games.available(k));
-      const recent = box.recentGames || [];
-      const kind = pool.sort((a, b) => recent.indexOf(a) - recent.indexOf(b))[0];
-      const r = await director.playGame(kind, box.closed ? 'password' : 'darkroom', !!box.attempts);
-      if (!current() || r.reason === 'busy' || r.detail?.error) return null;
-      box.recentGames = recent.filter(k => k !== kind).concat(kind);
-      // 挂机不玩（ignored）和超时都算输；自己点退出不算一局
-      if (r.result === 'quit' && r.reason !== 'timeout' && r.reason !== 'ignored') {
-        director.save();
-        return null;
+      // 轮着来：先出没玩过的（几个都没玩过就随便挑一个），再出最久没玩的。玩过哪些跨局记着
+      const played = WW.store.get('games-played', []);
+      const order = ['diff', 'muto', 'hanky', 'takeout']
+        .filter(k => WW.games.available(k) && !broken.has(k) && !(director.herAway && AT_HER_DESK.includes(k)))
+        .map(k => [k === box.lost ? -2 : played.indexOf(k), Math.random(), k])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , k]) => k);
+      let kind, r;
+      for (kind of order) {
+        r = await director.playGame(kind, box.closed ? 'password' : 'darkroom', !!box.attempts);
+        if (!r.detail?.error) break;
+        broken.add(kind);   // 这台机器开不起来（太慢、没有三维），换下一个，这次不再挑它
       }
+      if (!current() || !r || r.reason === 'busy' || r.detail?.error) return null;
+      WW.store.set('games-played', played.filter(k => k !== kind).concat(kind));
+      // 挂机、超时、自己点退出都算输
       box.attempts = (box.attempts || 0) + 1;
       box.completed = true;
       box.result = ['win','stay'].includes(r.result) ? 'win' : 'lose';
+      box.lost = r.result === 'lose' && box.lost !== kind ? kind : '';   // 打输了就同一个放宽再来一次；又输了、没玩完就退了，换别的
       box.gameId = crypto.randomUUID();
       director.save();
     }
@@ -171,9 +178,10 @@
     for (const r of rows) { r.classList.remove('ww-dead-lit'); void r.offsetWidth; r.classList.add('ww-dead-lit'); }
     setTimeout(() => { for (const r of rows) r.classList.remove('ww-dead-lit'); }, 1400);
   }
-  let inviting = false;
+  let inviting = false, hurry = null;
   async function invite() {
-    if (inviting || WW.games?.running || director.gameOn || WW.story.current?.absent) return;
+    if (inviting) { hurry?.(); return; }
+    if (WW.games?.running || director.gameOn || WW.story.current?.absent) return;
     inviting = true;
     const box = state();
     const stage = director.st.stage;
@@ -181,7 +189,7 @@
     const S = WW.stage, D = director, C = WW.chat, U = WW.ui;
     const control = { release: false };
     const leave = () => { ui.close(); U.go('/'); };
-    let posing = null, hushed = null;
+    let posing = null, hushed = null, again = false;
     const unhush = () => {
       if (hushed == null) return;
       C.chatterOn = hushed; hushed = null;
@@ -189,7 +197,7 @@
       WW.bus.emit('story:peak', { on: false, key: 'qbox_invite' });
     };
     try {
-      // 上一局没赢（输了、挂机、中途退出）：不升级、不说话，直接再开一局；回执没送到的那一局只补回执
+      // 上一局没赢（输了、挂机、中途退出）：不升级，也不再邀请，直接再开一局；回执没送到的那一局只补回执
       if (box.retry || box.completed) {
         leave();
         if (current()) await finish();
@@ -241,6 +249,7 @@
       await posing;
       S.gaze(null);
       inviting = false;
+      if (again) invite();
     }
 
     async function finish() {
@@ -251,8 +260,13 @@
       const line = box.foundOut ? 'GM07' : 'GM05';
       if (result === 'win') box.foundOut = false;
       director.save();
-      if (result === 'win') await WW.climax.say(line);
-      else if (result === 'lose') await WW.climax.say('GM06');
+      // 她还在说，玩家又来点箱子：不等她说完
+      if (result === 'lose') await Promise.race([WW.climax.say('GM06'), new Promise(done => { hurry = () => { again = true; done(); }; })]);
+      hurry = null;
+      if (result !== 'win') return;
+      await WW.climax.say(line);
+      // 她说完“问吧”，箱子自己打开，看得见又能问几次
+      if (current() && !U._.modal.stack.length) ui.open();
     }
   }
 

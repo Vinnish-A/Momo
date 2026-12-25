@@ -284,7 +284,7 @@ def main() -> None:
         page.evaluate("gameResult({result:'win'})")
         page.wait_for_function("!WW.ui.qbox.isLocked() && says.length===2")
         assert page.evaluate("says") == ['GM01', 'GM05']
-        page.evaluate("WW.ui.qbox.open()")
+        page.wait_for_function("WW.ui.qbox.isOpen()")
         assert calls[-1][0] == '/api/mogents/qbox/reopen'
         assert calls[-1][1]['sid']==sid and calls[-1][1]['result']=='win'
         assert calls[-1][1]['game_id']
@@ -298,18 +298,20 @@ def main() -> None:
         assert not errors, errors
         page.wait_for_function("gamesStarted.length===2")
         page.evaluate("gameResult({result:'quit'})")
-        page.wait_for_function("!WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
-        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02']
-        assert sum(path.endswith('/reopen') for path, _ in calls)==1
-        # Abandoning or timing out does not advance the invitation. Each retry rotates the game.
+        page.wait_for_function("says.length===4")
+        assert page.evaluate("!WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
+        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06']
+        assert sum(path.endswith('/reopen') for path, _ in calls)==2
+        # Quitting counts as a loss. It does not advance the invitation, and the next game is another one.
         for n, result in [(3, "quit"), (4, "win")]:
             page.evaluate("WW.ui.qbox.open()")
             page.wait_for_function(f"gamesStarted.length==={n}")
             assert page.evaluate("WW.director.st.qbox.inviteTier") == 2
             assert page.evaluate("gamesStarted.at(-1)[0] !== gamesStarted.at(-2)[0]")
             page.evaluate("result=>gameResult({result,reason:'ignored'})", result)
-            page.wait_for_function(f"says.length==={n+1}")
-        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06', 'GM05']
+            page.wait_for_function(f"says.length==={n+2}")
+        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06', 'GM06', 'GM05']
+        page.wait_for_function("WW.ui.qbox.isOpen()")
         assert page.evaluate("!WW.ui.qbox.isLocked() && WW.director.st.qbox.quota===4")
         page.evaluate("WW.bus.emit('story:stage',{stage:3}); WW.ui.qbox.open()")
         assert page.locator('.qb-quota-chip').inner_text() == '还能问 4 次'

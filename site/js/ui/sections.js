@@ -884,6 +884,9 @@
         });
         mcard.append(el('div', { class: 'mc-actions' }, dmAct));
       }
+      const shut = el('button', { type: 'button', class: 'icon-btn mc-x', 'aria-label': t('close'), html: icon('close') });
+      shut.addEventListener('click', () => closeCard());
+      mcard.append(shut);
       mcard.setAttribute('aria-label', name);
       mcard.hidden = false;
       const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 };
