@@ -134,6 +134,8 @@
     glitch_stut: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -13, variants: [{ file: 'glitch_stut_1.mp3' }, { file: 'glitch_stut_2.mp3' }] },
     static_drop: { file: 'static_drop.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -13 },
     door_burst: { file: 'real/iron_door_slam_1.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -11 },   // 破门
+    scream_far_him: { kind: 'oneshot', bus: 'fx', gain_db: -3.5, mom: -20, variants: [1, 2, 3].map((i) => ({ file: 'real/scream_outside_male_' + i + '.mp3' })) },   // 喊早了暗号，那个人（E11）
+    scream_far_her: { file: 'real/scream_outside_female.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2, mom: -20 },
     light_off: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -20, variants: [1, 2, 3].map((i) => ({ file: 'real/light_switch_old_' + i + '.mp3' })) },   // 老开关啪嗒一下，在线列表的绿点一个个灭
     cd_tick: { file: 'cd_tick.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -20 },
     whine_thin: { file: 'whine_thin.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
@@ -3384,7 +3386,7 @@
     oddity: safe(oddity, 'oddity'),
     wrong: safe(wrongDo, 'wrong'),
     _clockSteps: () => clockSteps(ctx.currentTime + 0.05),
-    _tap() { const d = ctx.createMediaStreamDestination(); graph.master.connect(d); return d.stream; },
+    _tap() { const d = ctx.createMediaStreamDestination(); graph.master.connect(d); graph.vox.connect(d); return d.stream; },
     scream: safe(scream, 'scream'),
     lag: () => ctx?.outputLatency || ctx?.baseLatency || 0,   // 排好的声音要过多久才出喇叭，秒
     mech: safe(mech, 'mech'),

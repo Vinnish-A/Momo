@@ -60,6 +60,7 @@
       WW.pressure.lost(...lost);
       WW.director.leftTooSoon(lost);
     }
+    if(outcome.decision==='unheard') WW.director.leftTooSoon([]);
     for (const name of outcome.call_out || []) WW.director.callOutRegular(name);
 
     if (outcome.stage.ticket !== current?.ticket) {

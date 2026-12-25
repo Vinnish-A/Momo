@@ -494,6 +494,13 @@
    "group": "minigame",
    "subgroup": "minigame",
    "duration": 1.411
+  },
+  {
+   "id": "LN01",
+   "text": "没人理你呀。",
+   "group": "taunt",
+   "subgroup": "taunt",
+   "duration": 1.33
   }
  ]
 }

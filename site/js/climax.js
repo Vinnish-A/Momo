@@ -939,7 +939,10 @@
         stage().gaze('camera',{hold:60000,blink:false});
         await WW.story.asked();
       } else asking.hold=false;
-      if(!live && res.reply.length) herSay(res.reply[0]);
+      if(!live && res.reply.length) {
+        herSay(res.reply[0]);
+        if(res.decision==='signal') await say('LN01');   // 一个人都没松手，她笑着说出声来
+      }
     } catch(error) {
       asking.hold=false;
       throw error;

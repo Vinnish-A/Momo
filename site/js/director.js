@@ -436,7 +436,7 @@
     }
     if(name==='premature') {
       st.prematureSignalMisfired=true;
-      await fingersBeat();
+      await tauntDone;
       if(s.interruption) _st(()=>mustSay(s.interruption.speaker,s.interruption.text), LAMP_BACK+2600);   // 他的号又亮了以后，那句话才冒出来
       return;
     }
@@ -2296,13 +2296,6 @@
     // 先看按钮，再看你
     hoverT = setTimeout(() => { if (peekOk()) { try { S.lookAtPage(null); } catch (e) { /* ignore */ } S.gaze?.('camera', { hold: 1600, blink: false }); } }, rand(1000, 1400));
   }
-  // 6 手指在框上：S4 一次，两秒
-  async function fingersBeat() {
-    if (!st.beat5_completed || st.said.fingers) return; st.said.fingers = true; save();
-    const S = stage(), A = audio();
-    A?.sfx?.('chair', { gain: -10 });
-    await Promise.race([S.edgeFingers({ ms: 2000 }), sleep(2600)]);
-  }
   // 8 回放里的她也知道：S2 起你打开一场回放，回放画面里的她停笔，头往弹窗外、直播画面那一侧偏一下；
   //   回放的弹幕里多一条现在这个时间的「在吗」（不是那天的）
   function onVodOpen({ id } = {}) {
@@ -2734,6 +2727,7 @@
         return;
       }
       if (!st.name) { pendingText = text; askName(); return; }
+      clearTimeout(D.typeEcho); ui().chat.typing(false);
       chat().send(text, st.name);
     });
     B.on('chat:input', ({ value }) => {
@@ -3008,14 +3002,27 @@
     tooEarlyAt = now();
     chat().show(pick(who), '还没到休息时间呢', { now: true });
   };
-  // 第四幕喊早了暗号（E11）：约好的人当场灭灯退网；大约一分钟后号又自己亮了，人再也不说话
-  const LAMP_BACK = 60000;
+  // 第四幕喊早了暗号（E11）：她先替他听有没有人应，笑他没人理；约好的人偏偏当真退了；
+  // 过一会儿远处一声惨叫；大约一分钟，号又自己亮了，人再也不说话。一个人都没约过，就只有她这一下
+  const LEAVE = 6000, SCREAM = 25000, LAMP_BACK = 60000;
+  let tauntDone = null;
+  const fourth = (fn) => () => { if (WW.story.current.act === 'IV') fn(); };
   D.leftTooSoon = (names) => {
-    ui().intimacy.extinguish(names);
+    const off = stage().performer.on('motionCue', (e) => { if (e.phase === 'taunt_listen_say') WW.climax.say('LN01'); });
+    tauntDone = WW.action.perform('taunt_listen_for_you').finally(off);
     names.forEach((who, i) => {
       chat().silent.add(who);
-      _st(() => { sysLine(who + ' 退出了直播间'); ui().members.setState(who, { state: 'grey' }); setViewers((D.viewN || D.headCount) - 1); audio().sfx('light_off', { gain: -3 }); }, 1000 + i * 700);
-      _st(() => { ui().intimacy.relight(who); ui().members.setState(who, { state: 'watching' }); setViewers(D.viewN + 1); }, LAMP_BACK + i * 1300);
+      _st(fourth(() => {
+        ui().intimacy.extinguish([who], { delayMs: 0 });
+        ui().members.setState(who, { state: 'grey' });
+        audio().sfx('light_off', { gain: -3 });
+        sysLine(who + ' 退出了直播间');
+      }), LEAVE + i * 700);
+      _st(fourth(() => {
+        audio().sfx(who === '小满' ? 'scream_far_her' : 'scream_far_him', { pos: { x: 3.4, y: .4, z: -4.5 } });
+        if (!WW.action.busy()) WW.action.perform('heard_it');
+      }), SCREAM + i * 11000);
+      _st(fourth(() => { ui().intimacy.relight(who); ui().members.setState(who, { state: 'watching' }); }), LAMP_BACK + i * 1300);
     });
   };
   function presence(who, state) {
@@ -3037,7 +3044,7 @@
     const BEATS = { fakeBuffer, handGlimpse, camTo, falseAlarm, lightningChair, hairStrand, lookPastBeat, underDeskBeat, armInputShape,
       giftTip, chapterCard, dolls, stopMotionLoop,
       snapStare, freezeBeat, chickenBeat,
-      fingersBeat, peekAt, screamHit, precedentBeat,
+      peekAt, screamHit, precedentBeat,
       juziHint, sendRuleOk };
     D.dev = {
       pace: DEVK,
