@@ -253,6 +253,8 @@ export const FOLEY_FILES = {
   creak_real_1:           'creak_real_1.mp3',
   creak_real_2:           'creak_real_2.mp3',
   breath_creepy:          'real/breath_creepy.mp3',
+  breath_heavy:           'real/breath_ear_slow_loop.mp3',   // 贴门听：门后沉重的喘息
+  scream_hit:             'scream_hit.mp3',                  // 假房间里的人猛地转过脸来
   nail_scratch_plaster:   'real/nail_scratch_plaster.mp3',
 
   // PR #20 Real Foley & 0314 Multi-Genre Seamless Dance Tracks
@@ -407,6 +409,8 @@ export class RealRecordedFoleyEngine {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.enabled ? 0.80 : 0.0;
     this.master.connect(this.ctx.destination);
+    this.ambient = this.ctx.createGain();      // 雨声这些一直垫着的，贴门听的时候单独压下去
+    this.ambient.connect(this.master);
 
     // Concrete stairwell slapback convolver impulse response (pure room acoustics)
     const rate = this.ctx.sampleRate;
@@ -466,6 +470,11 @@ export class RealRecordedFoleyEngine {
   }
 
   setListeningMuffle(isListening) {
+    if (!isListening && this.ambient) {
+      this.ambient.gain.setTargetAtTime(1, this.ctx.currentTime, 0.25);
+      this.heardBehind?.src.stop();
+      this.heardBehind = null;
+    }
     const rainLoop = this.activeLoops.rain_stairwell_loop;
     if (rainLoop && rainLoop.filter && this.ctx) {
       rainLoop.filter.frequency.setTargetAtTime(isListening ? 620 : 2100, this.ctx.currentTime, 0.08);
@@ -595,7 +604,7 @@ export class RealRecordedFoleyEngine {
       } else {
         filter.connect(gainNode);
       }
-      gainNode.connect(this.master);
+      gainNode.connect(this.ambient);
       src.start(0, offset);
       rec = { src, filter, panner, gainNode, loggedActive: true };
       this.activeLoops[key] = rec;
@@ -802,8 +811,21 @@ export class RealRecordedFoleyEngine {
     this.playSample('creak_real_2', { gain: 0.26, rate: 0.84, delay: 0.62, pan: pan || 0, wet: 0.85 });
   }
 
+  // 耳朵贴着门板：外面的雨压到 level，门里的才听得见；抬起头就恢复
+  _pressEar(level) {
+    this.ambient.gain.setTargetAtTime(level, this.ctx.currentTime, 0.12);
+  }
   playDoorListenCue(kind) {
-    if (kind === 'true_target') {
+    if (kind === 'dead') {
+      // 一片死寂：连外面的雨都听不见了
+      this._pressEar(0);
+    } else if (kind === 'breath') {
+      this._pressEar(0.3);
+      this.heardBehind = this.playSample('breath_heavy', { gain: 0.75, rate: 0.8, offset: 4 + Math.random() * 14, maxDur: 7, filterFreq: 1500, wet: 0.08 });
+    } else if (kind === 'name') {
+      this._pressEar(0.3);
+      this.heardBehind = this.playSample('door_name', { gain: 0.9, rate: 0.93, delay: 0.9, filterFreq: 1300, filterQ: 0.6, wet: 0.22 });
+    } else if (kind === 'true_target') {
       this.playPenScribble({ gain: 0.48, rate: 1.0, filterFreq: 1550, wet: 0.15 });
       this.playSample('rain_window', { gain: 0.38, offset: 0.8, maxDur: 1.5, filterFreq: 1250 });
     } else if (kind === 'trap') {
@@ -811,8 +833,6 @@ export class RealRecordedFoleyEngine {
       this.playSample('door_pound_muffled', { gain: 0.38, rate: 0.96, delay: 0.22, offset: Math.random() * 4, maxDur: 1.9, wet: 0.28 });
     } else if (kind === 'cold_silent') {
       this.playSample('fluorescent_start', { gain: 0.18, rate: 0.82, offset: Math.random() * 4.6, maxDur: 0.75, filterFreq: 1100, wet: 0.30 });
-    } else {
-      this.playSample('creak_real_1', { gain: 0.20, rate: 0.88, filterFreq: 950, wet: 0.35 });
     }
   }
 

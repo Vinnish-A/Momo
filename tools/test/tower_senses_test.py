@@ -6,6 +6,23 @@ from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 
+def writer(page):
+    """假房间里写题的人：推门以后停笔、慢慢转，背过身去就停在半张脸，回头看他才来最后一下。"""
+    away, seen = page.evaluate("""() => {
+      const l=tongzilouLab, w=l.writerRooms().find(w=>w.decoy), me=()=>l.writerRooms().find(r=>r.code===w.code);
+      const stand=turn=>l.setPose({x:w.x,z:w.z-w.dirZ*.35,y:w.y,floor:w.floor,zone:'corridor',pitch:-.2,
+        yaw:Math.atan2(w.x-w.at[0],w.z-w.dirZ*.35-w.at[2])+turn});
+      stand(0); l.step(90,null,true); const wrote=foley().filter(k=>k==='pen_scribble_frantic').length;
+      l.openDoor(w.code,1.34); stand(Math.PI); l.step(60*12,null,true);
+      const away={wrote,snap:me().snap,t:me().t,hit:foley().includes('scream_hit')};
+      stand(0); l.step(60*2,null,true);
+      return [away,{snap:me().snap,hit:foley().includes('scream_hit')}];
+    }""")
+    print("writer", away, seen, flush=True)
+    assert away["wrote"] and away["t"] > 6 and away["snap"] < 0 and not away["hit"]
+    assert seen["snap"] >= 0 and seen["hit"]
+
+
 def main():
     with run_live_server() as base, sync_playwright() as pw:
         browser = launch(pw)
@@ -21,6 +38,7 @@ def main():
                     const listen = audio.playDoorListenCue.bind(audio);
                     let lastCue;
                     audio.playDoorListenCue = kind => { lastCue=kind; listen(kind); };
+                    window.foley = () => audio.eventLog.map(e => e.key);
                     window.readDoor = () => {
                       const seam = worldGroup.getObjectByName('door-seam');
                       return [state._trueDoorSteadyGlow, seam?.visible ? seam.material.opacity : 0, lastCue];
@@ -62,6 +80,8 @@ def main():
                     assert pen > .90 and seam > .90 and cue == "true_target"
                 else:
                     assert pen < .3 and seam == 0 and cue == ("cold_silent" if reverse else "trap")
+            if not reverse:
+                writer(page)
             assert not errors, errors
             page.close()
         browser.close()

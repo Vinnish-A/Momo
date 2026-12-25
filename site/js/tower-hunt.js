@@ -192,14 +192,14 @@ export function towerHunt(THREE, deps) {
     if (state.zone === 'easter_0314') return false;
     h.watched = watched();
     if (h.watched) {
-      if (!m.peek || h.waited > 1.7) h.stare += dt;   // 探头时等脸露出来再算
+      if (!m.peek || h.waited > 2.7) h.stare += dt;   // 探头时等脸露出来再算
       m.gaze = Math.min(1, h.stare / byDoor(1.5, .6) + .001);
       m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
       if (h.stare > byDoor(1.5, .6) || flat() < 2.6) return burst();
     } else { m.gaze = 0; if (m.mode === 'away' && sees() && flat() < 3.2) return true; }
     if (m.mode !== 'stalk' || !h.arrived) return false;
     // 停在几米外了：先让玩家听见一口气，再现身
-    const patience = byDoor(5, 1.8) + (m.peek ? 1.6 : 0);
+    const patience = byDoor(5, 1.8) + (m.peek ? 2.6 : 0);
     h.waited += dt;
     if (!h.breathed && h.waited > patience - 1.2) {
       h.breathed = true;
@@ -218,14 +218,14 @@ export function towerHunt(THREE, deps) {
   const freeEdge = r => Math.sign(r.doorPivot.parent.localToWorld(new THREE.Vector3(1, 0, 0)).x - r.x);
   function peekSpot() {
     const px = state.px, pz = state.pz;
-    let cx, cz, x, z, along, door;
+    let cx, cz, x, z, along, door, out = 0;
     if (state.zone === 'washroom' || state.zone === 'open_room') {
       const wash = state.zone === 'washroom', r = !wash && roomAt(px, pz); if (!wash && !r) return null;
       const s = Math.sign(pz), dx = wash ? (m.x < 0 ? -1.25 : 1.25) : r.x;
       const e = wash ? Math.sign(dx) : freeEdge(r);   // 门板往里开，没门板挡着的那一边
       cx = dx + e * .5; cz = s * 1.48; z = s * 1.12;
       if (Math.abs(pz) < 2) return null;
-      x = cx + (cx - px) * (z - cz) / (cz - pz) + e * .2; along = 'x'; door = { x: wash ? dx : dx + e * .2, z: s * 1.2 };
+      x = cx + (cx - px) * (z - cz) / (cz - pz) + e * .2; along = 'x'; out = e; door = { x: wash ? dx : dx + e * .2, z: s * 1.2 };
     } else if (state.zone === 'corridor' && Math.abs(m.x) > 17.8 && flat() > 3.5 && flat() < 15) {
       const d = Math.sign(m.x), e = Math.sign(m.z) || 1;
       cx = d * 18.17; cz = e * 1.55; x = d * 18.5;
@@ -233,7 +233,7 @@ export function towerHunt(THREE, deps) {
     } else return null;
     const yaw = Math.atan2(px - x, pz - z), left = [Math.cos(yaw), -Math.sin(yaw)];
     const open = along === 'x' ? (cx - x) * left[0] : (cz - z) * left[1];
-    return { x, z, door, side: Math.sign(open) || 1, hand: { x: cx, y: (m.floor - 1) * floorHeight + 1.22, z: cz } };
+    return { x, z, door, out, side: Math.sign(open) || 1, hand: { x: cx + out * .07, y: (m.floor - 1) * floorHeight + 1.22, z: cz } };
   }
 
   // 不在追时每帧的去处；返回 {x,z,floor,rush,wait,patrol}
@@ -258,7 +258,10 @@ export function towerHunt(THREE, deps) {
     // 玩家躲在门里，或者她刚从楼梯上来：贴着墙角探头，不直接站出来
     const spot = m.floor === state.floor && Math.abs(m.y - (m.floor - 1) * floorHeight) < .12 && peekSpot();
     if (spot) {
+      // 从门板那头过来的话，不从门洞前面走过去：趁玩家看不见，直接换到露脸的那一侧
+      if (spot.out && (m.x - spot.x) * spot.out < -.3 && Math.abs(m.x - spot.door.x) < 2.6 && !sees()) m.x = spot.x + spot.out * .8;
       h.arrived = Math.hypot(m.x - spot.x, m.z - spot.z) < .25;
+      if (h.arrived && !m.peek) audio.playSample('nail_scratch_plaster', { gain: .6, offset: Math.random() * 5, maxDur: 1.1, pos: ear(spot.hand.x, spot.hand.y, spot.hand.z), wet: .3 });
       m.peek = h.arrived ? spot : null;
       if (h.arrived) { Object.assign(m, { x: spot.x, z: spot.z }); m.yaw = Math.atan2(state.px - m.x, state.pz - m.z); }
       return h.arrived ? { wait: true } : { ...spot, floor: m.floor, rush: true };
@@ -330,12 +333,13 @@ export function towerHunt(THREE, deps) {
   const face = new THREE.SpotLight(0xffc284, 0, 7, .62, .6, 1.2);
   scene.add(face, face.target);
   let faceLeft = 0;
+  let faceAt = null;      // 照的不是她，是假房间里那个人
   function overFace(dt, now) {
-    if (faceLeft <= 0) return;
+    if (faceLeft <= 0) { faceAt = null; return; }
     faceLeft -= dt;
-    face.position.set(state.px, state.py + 2.5, state.pz);
-    face.target.position.set(m.x, m.y + 1.45, m.z);
-    face.intensity = faceLeft <= 0 ? 0 : Math.sin(now * 31) * Math.cos(now * 47) < -.45 ? 3 : 26;
+    face.position.set(state.px, state.py + (faceAt ? 1.9 : 2.5), state.pz);
+    if (faceAt) face.target.position.copy(faceAt); else face.target.position.set(m.x, m.y + 1.45, m.z);
+    face.intensity = faceLeft <= 0 ? 0 : !faceAt && Math.sin(now * 31) * Math.cos(now * 47) < -.45 ? 3 : faceAt ? 34 : 26;
   }
   let staging = null, looked = false;
   function endStage(done) {
@@ -520,6 +524,7 @@ export function towerHunt(THREE, deps) {
   }
 
   return {
+    lightFace(at, seconds) { faceAt = at; faceLeft = seconds; overFace(0, 0); },
     // 试玩脚本用：站好位置以后直接起一段
     force(id) { act = { watcher: pickWatcher, hand: pickHand }[id](); return !!act; },
     at: () => act && (act.room ? [act.room.x, act.room.z] : [figure.root.position.x, figure.root.position.z]),

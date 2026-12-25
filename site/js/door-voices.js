@@ -31,6 +31,17 @@ export function doorVoices(audio) {
       current.src.addEventListener('ended', () => { current = null; }, { once: true });
     }
   }
+  // 门后有人叫玩家的名字。这句直播间里她早就合成过，存着；文字和读音得一模一样，才拿得到那一份
+  async function name() {
+    const st = window.WW.store.get('st', {});
+    if (!st.name) return;
+    const reading = st.reading ? st.reading + ' _ _ _' : '';
+    const res = await fetch('../api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${st.name}……你在吗？`, reading }) });
+    if (res.status !== 200) return;
+    const bytes = await res.arrayBuffer();
+    await audio.whenDecodedReady();
+    audio.buffers.door_name = await audio.ctx.decodeAudioData(bytes);
+  }
   function stop() { current?.src.stop(); }
-  return { ready, play, stop };
+  return { ready, play, stop, name };
 }
