@@ -56,7 +56,7 @@ class Game:
           if(document.querySelector('#webgl-canvas')){visitLog.push(['V',Date.now()]);return;}
           WW.bus.on('ui:caption',({text})=>{
             if (document.documentElement.classList.contains('is-tablemate-clear') &&
-                text && text!=='消息没发出去，请再试一次')
+                text)
               deskLines.push({说话人:'寞寞', 原文:text});
           });
           new MutationObserver(changes=>{
@@ -105,6 +105,7 @@ class Game:
                 if p.locator(".gt-btn").is_visible():
                     p.click(".gt-btn")
                 # The story only starts once the name is in.
+                p.locator(".ci-field textarea:visible").first.click(timeout=30000)
                 p.wait_for_selector("#nk-input", timeout=30000)
                 p.fill("#nk-input", arg)
                 p.click(".nk-form .btn-primary")
@@ -144,8 +145,6 @@ class Game:
             data["已见匿名帖"] = self.posts
         if data.get("结局"):
             self.ending = data["结局"]
-        if "重新连接" in data["按钮"] and not error:
-            self.stuck.append(f"{self.i} 出现重新连接")
         if error:
             data["操作提示"] = error
         if self.i == 1 or cmd == "帮助":

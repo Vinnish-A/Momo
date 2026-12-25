@@ -346,6 +346,8 @@ export function createWorld(o = {}) {
     if (!imgCache.has(url)) imgCache.set(url, new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async'; im.onload = () => res(im); im.onerror = () => res(null); im.src = url; }));
     return imgCache.get(url);
   };
+  // 贴图的画布放在内存里画。放显卡上的话，装的时候切走一下或者截一张屏，浏览器会把画布的内容弄混：墙上贴成别的图，标签变成黑块
+  const CPU = { willReadFrequently: true };
   // 贴图都缩小到 max 像素以内（低分辨率是这个画风的一部分），可以只取一块 crop: [x0,y0,x1,y1]（原图像素）
   W.tex = async function (src, m = {}) {
     const im = typeof src === 'string' ? await W.image(src) : src;
@@ -354,7 +356,7 @@ export function createWorld(o = {}) {
     const [x0, y0, x1, y1] = m.crop || [0, 0, im.naturalWidth || im.width, im.naturalHeight || im.height];
     const sw = x1 - x0, sh = y1 - y0, max = m.max || (isHD ? 1024 : 256), k = Math.min(1, max / Math.max(sw, sh));
     cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
-    const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    const c = cv.getContext('2d', CPU); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     c.drawImage(im, x0, y0, sw, sh, 0, 0, cv.width, cv.height);
     if (m.process) m.process(c, cv.width, cv.height);
     const t = prepTex(new THREE.CanvasTexture(cv), m);
@@ -383,7 +385,7 @@ export function createWorld(o = {}) {
   // 自己画的贴图（木地板、墙纸……）：draw(ctx, w, h)；返回的贴图有 redraw()
   W.canvasTex = function (w, h, draw, m = {}) {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d', CPU);
     const t = prepTex(new THREE.CanvasTexture(cv), m);
     t.redraw = (fn) => { (fn || draw)(c, w, h); t.needsUpdate = true; };
     t.redraw();
@@ -677,11 +679,34 @@ export function createWorld(o = {}) {
   W.start = function () { if (W.running || W.dead) return; W.running = true; last = 0; fpsT = performance.now(); W.resize(); raf = requestAnimationFrame(frame); };
   W.stop = function () { W.running = false; cancelAnimationFrame(raf); };
   W.pause = function (b) { W.paused = !!b; if (W.player) W.player.clearInput(); };
+  // 头一回画一样东西，显卡要现编它的材质。一口气全画，整个页面会卡死好几秒（她刚说完“陪我玩个游戏”就不动了）。
+  // 所以先交给显卡在后面编，编好了再一种材质一帧地画过去。画进 rt 的和画上屏幕的是两套，各编各的
+  W.warm = async function () {
+    const mats = [];
+    renderer.setRenderTarget(rt); mats.push(...renderer.compile(scene, camera));
+    renderer.setRenderTarget(null); mats.push(...renderer.compile(postScene, postCam));
+    while (!W.dead && !mats.every((m) => renderer.properties.get(m).currentProgram.isReady())) await new Promise((r) => setTimeout(r, 30));
+    const groups = new Map();
+    scene.traverse((m) => {
+      if (!m.material) return;
+      const k = [].concat(m.material)[0];
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push([m, m.layers.mask]);
+      m.layers.mask = 0;
+    });
+    for (const list of groups.values()) {
+      for (const [m, mask] of list) m.layers.mask = mask;
+      if (W.dead) continue;
+      await new Promise((r) => requestAnimationFrame(r));
+      if (!W.dead) W.render();
+    }
+  };
   // 测速：直接画 ms 毫秒，返回平均帧率（建场景以后、开局卡以前调用）
   W.bench = async function (ms = 900) {
     W.resize();
-    // 先编译着色器、画三帧（不计时）：第一次编译 VRM 的材质能卡好几百毫秒，算进去就会把好机器误判成慢机器
-    try { renderer.compile(scene, camera); } catch (e) { /* ignore */ }
+    // 先把着色器编好、每样东西都画过一遍（不计时）：算进去就会把好机器误判成慢机器
+    await W.warm();
+    if (W.dead) return 0;
     for (let i = 0; i < 3; i++) { await new Promise((r) => requestAnimationFrame(r)); W.step(1 / 60); }
     const t0 = now(); let n = 0, prev = t0;
     const times = [];

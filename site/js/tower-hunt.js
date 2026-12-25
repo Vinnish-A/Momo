@@ -123,7 +123,7 @@ export function towerHunt(THREE, deps) {
   const flat = () => Math.hypot(m.x - state.px, m.z - state.pz);
   function sees() {
     const dy = Math.abs(m.y - state.py), d = flat();
-    if (state.zone === 'easter_0314' || dy > 1.9) return false;
+    if (state.sheltered314 || dy > 1.9) return false;
     if (d < 2.2 || (state.zone === 'porch' && m.z > 6.6)) return true;
     const ps = Math.abs(state.px) > 17.8, ms = Math.abs(m.x) > 17.8;
     if (ps && ms) return state.px * m.x > 0 && d < 7;
@@ -163,7 +163,7 @@ export function towerHunt(THREE, deps) {
     const stairs = Math.abs(state.px) > 18.6;
     h.goal = stairs ? { x: Math.sign(state.px) * 19, z: 0, floor: state.floor } : { x: state.px, z: state.pz, floor: state.floor };
   }
-  function resumeRain() { audio.setLoopGain('rain_stairwell_loop', state.zone === 'easter_0314' ? .12 : .26, 0, 1.2); }
+  function resumeRain() { audio.setLoopGain('rain_stairwell_loop', state.sheltered314 ? .12 : .26, 0, 1.2); }
   // 玩家甩开了她：脚步和碎念突然全停，她先站着不动，再往真门那层回
   function hide() {
     m.mode = 'away'; m.speed = 0; m.losDuration = 0; m.peek = null; m.gaze = 0;
@@ -189,7 +189,7 @@ export function towerHunt(THREE, deps) {
 
   // 没在追的时候，这一帧她要不要现身。被看着就站定不动，看够了才扑出来；没被看着就接着摸近。
   function reveals(dt) {
-    if (state.zone === 'easter_0314') return false;
+    if (state.sheltered314) return false;
     h.watched = watched();
     if (h.watched) {
       if (!m.peek || h.waited > 2.7) h.stare += dt;   // 探头时等脸露出来再算
@@ -242,7 +242,7 @@ export function towerHunt(THREE, deps) {
     if (h.watched) return { wait: true };
     h.arrived = false;
     if (m.mode === 'away') {
-      if (state.zone === 'easter_0314') h.rest = byDoor(15, 3.5);
+      if (state.sheltered314) h.rest = byDoor(15, 3.5);
       else if (!act) h.rest -= dt;
       if (h.still > 0) { h.still -= dt; if (h.still <= 0) resumeRain(); }
       if (h.rest <= 0) stalk();

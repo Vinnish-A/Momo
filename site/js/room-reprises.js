@@ -22,33 +22,3 @@ export function ceremonySound(audio) {
   };
   return { room, ready };
 }
-
-export function danceReprise(action, audio, songs, motions) {
-  let beat, previous = 0, looked = false;
-  function pose(rt, player, dt, group) {
-    const { entryCount, inSafeRoom, carouselIndex, itemElapsed, activeTrack } = rt;
-    if (!inSafeRoom || entryCount < 2) {
-      action.endTrack('314-look');
-      previous = entryCount;
-      beat = null;
-      looked = false;
-      return;
-    }
-    const slow = entryCount >= 3;
-    const source = audio.activeLoops[activeTrack]?.src;
-    if (source && slow) source.playbackRate.value = 0.97;
-    const period = 60 / songs[carouselIndex].bpm;
-    if (entryCount !== previous || itemElapsed < dt) {
-      previous = entryCount;
-      beat = slow ? itemElapsed : Math.ceil((itemElapsed + .15) / (4 * period)) * 4 * period;
-    }
-    if (!slow && (looked || itemElapsed < beat)) return;
-    const id = slow ? 'dance_back_to_door' : 'dance_glance';
-    if (!motions[id]) return;
-    const done = action.frame('314-look', id, () => motions[id]({ group,
-      dt, period, elapsed: itemElapsed - beat, player: { x: player.px, y: player.py + 1.6, z: player.pz }
-    }));
-    if (done) { looked = true; action.endTrack('314-look'); }
-  }
-  return { pose };
-}

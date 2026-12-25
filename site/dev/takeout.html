@@ -8,7 +8,7 @@
   cheese=dead|home  芝士出事了（来了来了，门开）| 芝士还在屋里（猫眼黑掉）
   name=玩家的名字     again=1 按第二次来（放宽）    seed=数字 同一局再来一遍
   bot=fast|normal|slow 机器人替你踩    jump=rack|up|near1|near2|near3|face|floor3|door 直接跳到那一段
-  face=front|side|turn|above 指定躲不掉的那一下怎么来    wait=pass|look|behind|back 指定它跟上来三回都怎么走    go=1 不等点开始那张卡（没有手势时浏览器可能不出声） -->
+  face=front|side|turn|above 指定躲不掉的那一下怎么来    wait=pass|look|behind|back 指定它跟上来三回都怎么走    shape=lunge|crawl|hang|ear 下楼灯灭那一下怎么来    peek=walk|window|up 下楼头一回看见它在干什么    go=1 不等点开始那张卡（没有手势时浏览器可能不出声） -->
 <link rel="stylesheet" href="../css/site.css">
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
 <style>
@@ -45,7 +45,7 @@ const f = document.getElementById('dev'), q = new URLSearchParams(location.searc
 for (const k of ['cheese', 'name', 'again', 'bot', 'jump', 'seed']) if (q.has(k)) f.elements[k].value = q.get(k);
 async function run() {
   const v = Object.fromEntries(new FormData(f)); f.style.display = 'none';
-  const r = await WW.games.start('takeout', { force: true, force3d: true, freeQuit: true, introTimeout: 0, dbg: 1, cheese: v.cheese, name: v.name || '阿北', assist: !!v.again, bot: v.bot || null, jump: v.jump || null, seed: v.seed ? +v.seed : undefined, once: q.has('once'), face: q.get('face'), wait: q.get('wait') });
+  const r = await WW.games.start('takeout', { force: true, force3d: true, freeQuit: true, introTimeout: 0, dbg: 1, cheese: v.cheese, name: v.name || '阿北', assist: !!v.again, bot: v.bot || null, jump: v.jump || null, seed: v.seed ? +v.seed : undefined, once: q.has('once'), face: q.get('face'), wait: q.get('wait'), shape: q.get('shape'), peek: q.get('peek') });
   window.__result = r; out.textContent = JSON.stringify(r); f.style.display = '';
 }
 f.addEventListener('submit', (e) => { e.preventDefault(); run(); });

@@ -49,7 +49,12 @@
 
   function wire() {
     const bus = WW.bus; if (!bus) return;
-    bus.on('story:named', () => { send('name'); setTimeout(load, 1500); });
+    bus.on('story:named', () => {
+      visMs = 0;
+      visAt = doc.hidden ? 0 : performance.now();
+      send('name');
+      setTimeout(load, 1500);
+    });
     bus.on('story:stage', (e) => { if (!e || !e.resume) send('stage'); });
     bus.on('story:climax', (e) => { if (e && e.phase === 'start') send('stage'); });
     bus.on('story:ended', () => send('ending', {}, true));

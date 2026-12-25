@@ -113,8 +113,7 @@ export function jukebox(audio) {
     get beat() { return beatAt(SONGS[name], pos); },
     ready: (which) => Boolean(audio.ctx && audio.buffers[SONGS[which].key]),
     // 换歌：旧的很快淡掉，新的从 cue 放起。已经在放这首就什么都不做
-    play(which) {
-      if (which === name) return;
+    stop() {
       if (loop) {
         const t = audio.ctx.currentTime;
         loop.gainNode.gain.cancelScheduledValues(t);
@@ -122,7 +121,12 @@ export function jukebox(audio) {
         loop.src.stop(t + FADE * 7);
         delete audio.activeLoops[SONGS[name].key];
       }
-      name = which; loop = null; pos = SONGS[name].cue;
+      name = loop = null;
+    },
+    play(which) {
+      if (which === name) return;
+      box.stop();
+      name = which; pos = SONGS[name].cue;
       start();
     },
     tick() {

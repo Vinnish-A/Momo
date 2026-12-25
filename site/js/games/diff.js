@@ -1,6 +1,8 @@
 // 找不同（§19 G2，加上 2026-12-08 的改动）。两张她房间的静帧，盖住直播画面——她可以趁你看图的时候动。
-// 四处好找的：杯子、窗帘、钟（B 是你现在的真实时间）、便利贴（B 上是你发的第一句话，她的字）。
-// 第五处是椅子：B 里椅子上没有人。40 秒提示「椅子」。
+// 便利贴每局都不一样（B 上是你发的第一句话，她的字）；另外三处从 SPOTS 里现挑，不挑上一局刚出过的。
+// 第五处是椅子：B 里椅子上没有人。
+//   第一次玩：椅子一开始就是空的，点到它就算赢。
+//   找到过椅子以后：两张图里她都坐着，找齐前四处，B 里的她才在眼前不见了，那就是第五处。
 //   提示前点到椅子：「找到了：椅子上没有人」→ 关掉 → 直播里椅子也空着 → 拍一拍 → 2 秒后她坐回来盯着你。
 //   提示后点椅子或在 B 的椅子上停 2 秒：B 一下变成她的脸（贴得太近，眼睛不对）+ 一声 → 关掉 → 同上。
 //   超时：不吓人。B 慢慢变成她坐在椅子上看着你，直播里椅子是空的，然后关掉。
@@ -27,14 +29,61 @@
 `);
 
 
+  // 静帧上能动手脚的地方，坐标是 1600×900。都在原图上改，不另画图。shape 是要改的那一块，hit 是点中的范围
+  const paint = (c, pts, color, mode, alpha) => {
+    c.save(); c.globalCompositeOperation = mode; c.globalAlpha = alpha; c.fillStyle = color;
+    c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); c.restore();
+  };
+  const patch = (c, [sx, sy, sw, sh], [x, y, w, h]) => c.drawImage(c.canvas, sx, sy, sw, sh, x, y, w, h);
+  const BOOKS = [
+    { shape: [[1405, 89], [1427, 89], [1413, 215], [1386, 215]], color: '#3f8f6a' },
+    { shape: [[1427, 74], [1456, 74], [1447, 214], [1420, 214]], color: '#a04038' },
+    { shape: [[1485, 89], [1511, 89], [1505, 215], [1478, 215]], color: '#a8683a' },
+  ];
+  const SPOTS = {
+    cup: () => null, curtain: () => null, clock: () => null,   // 这三样画在静帧和表盘上
+    photo: () => ({ hit: [960, 135, 158, 97], edit(c) {        // 拍立得挪了地方
+      const im = document.createElement('canvas'); im.width = 62; im.height = 72;
+      im.getContext('2d').drawImage(c.canvas, 965, 158, 62, 72, 0, 0, 62, 72);
+      patch(c, [1030, 126, 62, 72], [965, 158, 62, 72]);
+      c.drawImage(im, 1052, 142);
+    } }),
+    book: () => {                                              // 架子上一本书换了颜色
+      const b = BOOKS[Math.floor(Math.random() * BOOKS.length)];
+      const xs = b.shape.map((q) => q[0]);
+      return { hit: [Math.min(...xs), 74, Math.max(...xs) - Math.min(...xs), 141], edit: (c) => paint(c, b.shape, b.color, 'color', 0.9) };
+    },
+    frame: () => ({ hit: [1200, 145, 54, 69], edit: (c) => patch(c, [1210, 217, 44, 12], [1205, 150, 44, 58]) }),   // 相框里的照片没了
+    lamp: () => ({ hit: [1017, 246, 170, 178], edit: (c) => paint(c, [[1032, 300], [1050, 299], [1072, 270], [1180, 318], [1187, 335], [1160, 380], [1110, 414], [1080, 424], [1065, 422], [1059, 412]], '#4f8a8c', 'color', 0.8) }),
+    stack: () => ({ hit: [11, 636, 286, 150], edit: (c) => paint(c, [[62, 651], [297, 636], [287, 721], [11, 741]], '#8f4038', 'color', 0.9) }),
+    screen: () => ({ hit: [1285, 357, 290, 323], edit: (c) => paint(c, [[1299, 359], [1580, 403], [1542, 680], [1276, 574]], '#07080b', 'source-over', 0.94) }),   // 显示器黑了
+  };
+
   G._def('diff', async function (g) {
     const o = g.opts;
     const light = o.light || G.light();
     const meta = await fetch(G.asset('img/games/games.json')).then((r) => r.json()).catch(() => null);
     const [imA, imB, imH] = await Promise.all(['A', 'B', 'Bher'].map((k) => G.loadImg(G.asset(`img/games/diff_${k}_${light}.jpg`))));
-    if (!meta || !imA || !imB) return { result: 'quit', detail: { error: 'assets', silent: true } };
+    if (!meta || !imA || !imB || !imH) return { result: 'quit', detail: { error: 'assets', silent: true } };
     const W = imA.naturalWidth, H = imA.naturalHeight;
     const st = G.st();
+    const again = !!WW.store.get('diff-chair', false);           // 椅子那一处他早就知道了
+    let empty = !again;                                         // B 里的椅子现在空不空
+    const last = WW.store.get('diff-spots', []);
+    const pool = Object.keys(SPOTS).filter((k) => !last.includes(k));
+    const picks = Array.from({ length: 3 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    const spots = Object.fromEntries(picks.map((k) => [k, SPOTS[k]()]));
+    // B 的底图：杯子和窗帘，没挑中的照 A 贴回去；其余的现改
+    const bake = (im) => {
+      const cv = el('canvas', { width: W, height: H }), c = cv.getContext('2d');
+      c.drawImage(im, 0, 0, W, H);
+      for (const k of ['cup', 'curtain']) {
+        const [x, y, w, h] = meta.regions[k], q = [Math.floor(x * W) - 8, Math.floor(y * H) - 8, Math.ceil(w * W) + 16, Math.ceil(h * H) + 16];
+        c.drawImage(picks.includes(k) ? imB : imA, ...q, ...q);
+      }
+      for (const k of picks) spots[k]?.edit(c);
+      return cv;
+    };
     const first = String(o.firstMsg || st.firstMsg || '').trim() || G.myName();
 
     const P = g.open({ title: '找不同', minW: 1340, minH: 610 });
@@ -89,7 +138,7 @@
     // ---- 画：静帧 + 钟（A 停在另一个时间，B 是现在）+ 便利贴（和直播画面右下角那张一样）
     const now0 = new Date(2026, 0, 1, light === 'night' ? 20 : 16, 38);   // 墙上的钟跟天色走，不是玩家的钟
     const shownAt = performance.now();
-    const aTime = new Date(now0.getTime() + (3 * 60 + 47) * 60000);
+    const aTime = new Date(now0.getTime() + (120 + Math.random() * 420) * 60000);
     const col = meta.colors?.[light] || { hand: '#2a2a2a', second: '#a03030' };
     function clock(c, d, live) {
       const cx = meta.clock.cx * W, cy = meta.clock.cy * H, r = meta.clock.r * W * 0.88;
@@ -104,7 +153,7 @@
       const rows = [...document.querySelectorAll('#player .ov-sticky .ln')].map((ln) => ({ text: ln.textContent.trim(), done: ln.classList.contains('is-done'), plain: ln.classList.contains('plain') })).filter((x) => x.text);
       return rows.length ? rows.slice(0, 4) : [{ text: '背单词50个' }, { text: '刷两套题' }, { text: '等你来', done: true }];
     })();
-    let noteRect = null;
+    const notes = {};
     function note(c, which) {
       const sc = 1.3;
       const w = 0.175 * W * sc, fs = 0.0172 * W * sc, pad = 0.015 * W * sc;
@@ -119,7 +168,7 @@
       const lh = fs * 1.34;
       const h = pad * 2 + lines.length * lh + fs * 0.1;
       const x = W * (1 - 0.024) - w, y = H * (1 - 0.052) - h;
-      noteRect = [x / W, y / H, w / W, h / H];
+      notes[which] = [x / W, y / H, w / W, h / H];
       c.translate(x + w * 0.8, y + h); c.rotate(-1.2 * Math.PI / 180); c.translate(-(x + w * 0.8), -(y + h));
       c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = fs * 0.9; c.shadowOffsetY = fs * 0.3;
       c.fillStyle = '#f3efd6'; c.fillRect(x, y, w, h);
@@ -139,24 +188,30 @@
       c.restore();
     }
     const found = new Set();
-    const marks = [];
-    let bImg = imB, bAlpha = 0, zoom = null, face = null;
-    function regionOf(k) { return k === 'note' ? noteRect : meta.regions[k]; }
+    const bEmpty = bake(imB), bHer = bake(imH), bSame = again && bake(imA);
+    let bAlpha = 0, zoom = null, face = null;
+    function regionOf(k, isB) {
+      if (k === 'note') return notes[isB ? 'B' : 'A'];
+      if (!spots[k]) return meta.regions[k];
+      const [x, y, w, h] = spots[k].hit;
+      return [x / W, y / H, w / W, h / H];
+    }
     function ring(c, k, color) {
-      const r = regionOf(k); if (!r) return;
+      const r = regionOf(k, c === pb.c);
       c.save(); c.strokeStyle = color || 'rgba(60,110,145,.95)'; c.lineWidth = W * 0.004; c.setLineDash([]);
       c.beginPath(); c.ellipse((r[0] + r[2] / 2) * W, (r[1] + r[3] / 2) * H, r[2] / 2 * W * 1.04, r[3] / 2 * H * 1.04, 0, 0, Math.PI * 2); c.stroke(); c.restore();
     }
     function draw() {
       const now = new Date(+now0 + performance.now() - shownAt);
       // A
-      pa.c.drawImage(imA, 0, 0, W, H); clock(pa.c, aTime, false); note(pa.c, 'A');
+      const same = !picks.includes('clock');
+      pa.c.drawImage(imA, 0, 0, W, H); clock(pa.c, same ? now : aTime, same); note(pa.c, 'A');
       // B
       const cb = pb.c;
       cb.save();
       if (zoom) { const k = zoom.k; const r = meta.regions.chair; const fx = (r[0] + r[2] / 2) * W, fy = (r[1] + r[3] * 0.45) * H; cb.translate(fx, fy); cb.scale(1 + k * 1.1, 1 + k * 1.1); cb.translate(-fx, -fy); }
-      cb.drawImage(imB, 0, 0, W, H);
-      if (bAlpha > 0 && imH) { cb.globalAlpha = bAlpha; cb.drawImage(imH, 0, 0, W, H); cb.globalAlpha = 1; }
+      cb.drawImage(empty ? bEmpty : bSame, 0, 0, W, H);
+      if (bAlpha > 0) { cb.globalAlpha = bAlpha; cb.drawImage(bHer, 0, 0, W, H); cb.globalAlpha = 1; }
       clock(cb, now, true); note(cb, 'B');
       cb.restore();
       if (face) {
@@ -185,10 +240,12 @@
     }
 
     // ---- 计时、提示
-    const T = o.seconds || (o.assist ? 72 : 56), HINT = o.hintAt || (o.assist ? 24 : 36);
+    const T = o.seconds || (o.assist ? 72 : 56) + (again ? 20 : 0), HINT = o.hintAt || (o.assist ? 24 : 36);
     let t = 0, hinted = false, over = false;
     const tick = () => {
       if (over || !g.alive) return;
+      // 等她消失的这一拍不扣玩家的时间。
+      if (!empty && found.size === ORDER.length - 1) return;
       t++;
       tbar.firstChild.style.width = Math.max(0, (1 - t / T) * 100) + '%';
       tbar.classList.toggle('low', T - t <= 15);
@@ -198,13 +255,13 @@
     };
 
     // ---- 点
-    const ORDER = ['cup', 'curtain', 'clock', 'note', 'chair'];
+    const ORDER = ['note', ...picks, 'chair'];
     let resolveEnd;
     const ended = new Promise((r) => { resolveEnd = r; });
-    function hitTest(nx, ny) {
+    function hitTest(nx, ny, isB) {
       for (const k of ORDER) {
-        if (found.has(k)) continue;
-        const r = regionOf(k); if (!r) continue;
+        if (found.has(k) || (k === 'chair' && !empty)) continue;
+        const r = regionOf(k, isB);
         const pad = 0.012;
         if (nx >= r[0] - pad && nx <= r[0] + r[2] + pad && ny >= r[1] - pad && ny <= r[1] + r[3] + pad) {
           // 椅子的框和她的身体重叠：A 上点她的身体也算
@@ -216,7 +273,7 @@
     // 先看过 B，再回到 A 找线索时，B 里的椅背上才多出人影。再回去看，它还在。
     let inspectedB = false;
     const glanceAway = () => {
-      if (!inspectedB || !found.size || over || g.safe() || !imH || bAlpha >= 0.36) return;
+      if (!inspectedB || !empty || !found.size || over || g.safe() || bAlpha >= 0.36) return;
       inspectedB = false;
       bAlpha += 0.18;
       draw();
@@ -231,7 +288,7 @@
       const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
       if (isB) inspectedB = true;
       else glanceAway();
-      const k = hitTest(nx, ny);
+      const k = hitTest(nx, ny, isB);
       if (!k) {
         const x = el('div', { class: 'wwg-df-x', text: '×', style: { left: (e.clientX - r.left) + 'px', top: (e.clientY - r.top) + 'px' } });
         p.box.append(x); setTimeout(() => x.remove(), 950);
@@ -244,15 +301,27 @@
       g.round(1, { found: k, n: found.size });
       if (k === 'chair') { chair(hinted ? 'scare' : 'quiet', 'click'); return; }
       draw();
+      if (again && found.size === ORDER.length - 1) g.later(1300, vanish);
       if (found.size === 1) g.later(1500, () => { if (g.present('芝士焗饭')) g.viewer('芝士焗饭', '找不同，这个我熟'); });
     };
+    // 前四处找齐了，还差一处。画面一跳，B 里坐着的她没了
+    function vanish() {
+      if (over) return;
+      empty = true;
+      loupe.hidden = true;
+      WW.audio?.corrupt?.('jerk');
+      A.synth.tap().then((b) => A.play(b, { close: true, pan: 0.0001, gain: 2 }));
+      A.vibrate(40);
+      g.shake(pb.box);
+      draw();
+    }
     pa.cv.addEventListener('click', onClick(pa, false));
     pb.cv.addEventListener('click', onClick(pb, true));
     // 悬停：放大镜；提示以后，在 B 的椅子上停 2 秒
     let hoverT = 0, hoverOn = false;
     const onMove = (p, isB) => (e) => {
       if (e.pointerType === 'mouse') showLoupe(p, e);
-      if (!isB || !hinted || over || found.has('chair')) return;
+      if (!isB || !hinted || !empty || over || found.has('chair')) return;
       const r = p.cv.getBoundingClientRect(); const c = meta.regions.chair;
       const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
       const inside = nx > c[0] && nx < c[0] + c[2] && ny > c[1] && ny < c[1] + c[3];
@@ -269,6 +338,7 @@
     // ---- 三种结局
     async function chair(path, how) {
       if (over) return; over = true;
+      WW.store.set('diff-chair', true);
       loupe.hidden = true;
       const scareImg = path === 'scare' ? scareP : null;
       if (path === 'quiet' || how === 'click') g.toast('找到了：椅子上没有人', 'ok', 1700, pb.box);
@@ -310,8 +380,9 @@
       resolveEnd({ result: idle ? 'quit' : 'lose', detail: { found: [...found], path: 'timeout', ignored: idle } });
     }
 
-    await g.intro({ title: '找不同', rules: `两张图有<b>5</b>处不同。点出最不对劲的那一处。限时${T}秒。`, go: '开始' });
+    await g.intro({ title: '找不同', rules: `两张图有<b>5</b>处不同。${again ? '全找出来' : '点出最不对劲的那一处'}。限时${T}秒。`, go: '开始' });
     // 一秒一跳；切走时不跳（g.every 暂停时不跑）
+    WW.store.set('diff-spots', picks);
     g.every(1000, tick);
     P.setInfo(`剩${T}秒`);
 

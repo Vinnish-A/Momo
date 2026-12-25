@@ -706,27 +706,15 @@
   const N = root.Notification;
   ui.notifyState = () => (!N || root.isSecureContext === false ? 'unsupported' : N.permission);
   const notify = (ui.notify = {});
-  const tips = new Set();
-  function paintTips() { for (const f of tips) f(); }
-  notify.request = function () {
-    const st0 = ui.notifyState();
-    if (st0 !== 'default') { paintTips(); return Promise.resolve(st0); }
-    let p;
-    try { p = N.requestPermission(); } catch (e) { p = null; }
-    if (!p || typeof p.then !== 'function') p = new Promise((r) => { try { N.requestPermission(r); } catch (e) { r(N.permission); } });
-    return p.then((res) => {
-      const stN = res || ui.notifyState();
-      if (stN === 'granted') {
-        try {
-          const n = new N(t('notifyTestTitle'), { body: t('notifyTestBody'), icon: _.asset('img/ui/favicon.svg'), tag: 'ww-notify-test', silent: true });
-          n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };
-        } catch (e) { /* ignore */ }
-      }
-      paintTips();
-      emit('ui:notify', { state: stN });
-      return stN;
-    }, () => { paintTips(); return ui.notifyState(); });
+  notify.enabled = () => {
+    const state = ui.notifyState();
+    return (state === 'granted' || state === 'unsupported') && _.get('bell', state === 'granted');
   };
+  function paintTips() {
+    ui.bell?.set(notify.enabled());
+    doc.querySelectorAll('.nt-row[data-state]').forEach(paintTip);
+  }
+  _.on('ui:bell', paintTips);
   const UA = navigator.userAgent || '';
   const myBrowser = /MicroMessenger/i.test(UA) ? 'wechat' : /iPhone|iPad|iPod/.test(UA) ? 'iphone' : /Firefox\//.test(UA) ? 'firefox' : /Edg\/|Chrome\//.test(UA) ? 'chrome' : /Safari\//.test(UA) && /Mac/.test(UA) ? 'safari' : '';
   const myOs = /Windows/.test(UA) ? 'win' : /Mac OS X/.test(UA) && !/iPhone|iPad/.test(UA) ? 'mac' : '';
@@ -748,29 +736,29 @@
     x.addEventListener('click', () => _.modal.close(m));
     emit('ui:notify', { help: true });
   };
-  notify.tip = function () {
-    const row = el('div', { class: 'nt-row' });
-    const paint = () => {
-      const stN = ui.notifyState();
-      row.innerHTML = '';
-      row.dataset.state = stN;
-      row.append(el('span', { class: 'nt-ic', html: icon(stN === 'granted' ? 'bell-on' : 'bell') }));
-      if (stN === 'granted') { row.append(el('span', { class: 'nt-t', html: esc(t('ntOn')) + icon('check') })); return; }
-      if (stN === 'unsupported') { row.append(el('span', { class: 'nt-t', text: t('ntInpage') })); return; }
-      if (stN === 'denied') {
-        row.append(el('span', { class: 'nt-t', text: t('ntBlocked') }));
-      } else {
-        row.append(el('span', { class: 'nt-t', text: t('ntTip') }));
-        const go = el('button', { class: 'nt-btn is-main', type: 'button', text: t('ntOpen') });
-        go.addEventListener('click', (e) => { e.stopPropagation(); notify.request(); });
-        row.append(go);
-      }
+  function paintTip(row) {
+    const state = ui.notifyState(), enabled = notify.enabled();
+    const home = row.classList.contains('lh-notify');
+    row.replaceChildren();
+    row.dataset.state = enabled ? 'granted' : state === 'granted' ? 'default' : state;
+    row.append(el('span', { class: 'nt-ic', html: icon(enabled ? 'bell-on' : 'bell') }));
+    const label = enabled ? 'ntOn' : state === 'denied' ? 'ntBlocked' : state === 'unsupported' ? 'ntInpage' : 'ntTip';
+    row.append(el('span', { class: 'nt-t', text: t(label) }));
+    if (enabled) return;
+    if (state !== 'denied') {
+      const go = el('button', { class: 'nt-btn is-main', type: 'button', text: t('ntOpen') });
+      go.addEventListener('click', (e) => { e.stopPropagation(); ui.bell.enable(); });
+      row.append(go);
+    }
+    if (!home && state !== 'unsupported') {
       const where = el('button', { class: 'nt-btn', type: 'button', text: t('ntWhere') });
       where.addEventListener('click', (e) => { e.stopPropagation(); notify.help(); });
       row.append(where);
-    };
-    paint();
-    tips.add(paint);
+    }
+  }
+  notify.tip = function (home = false) {
+    const row = el('div', { class: home ? 'nt-row lh-notify' : 'nt-row' });
+    paintTip(row);
     return row;
   };
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) paintTips(); });

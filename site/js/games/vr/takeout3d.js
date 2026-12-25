@@ -14,6 +14,7 @@ const EYE = 1.56, LEVELS = 7;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k;
 const ease = (k) => k * k * (3 - 2 * k);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const fine = (dt, f) => { const n = Math.max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) f(dt / n); };      // 弹簧一小步一小步走，一卡顿也不会甩飞
 const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const touch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
@@ -48,13 +49,16 @@ function route(T, up) {
       out.x = cr(a[0], b[0], c[0], d[0], t); out.z = cr(a[2], b[2], c[2], d[2], t);
       // 往上：先把身子撑上去；往下：先探出去，落脚那一下才沉
       const k = up ? 1 - Math.pow(1 - t, 1.7) : Math.pow(t, 1.5);
-      out.y = lerp(b[1], c[1], lerp(t, k, 0.55));
+      out.y = lerp(b[1], c[1], lerp(t, k, 0.55)); out.line = lerp(b[1], c[1], t);
       out.yaw = -Math.PI / 2 + sgn * lerp(b[3], c[3], t);
       out.slope = Math.abs(c[1] - b[1]) > 0.01 ? 1 : 0;
       return out;
     },
   };
 }
+
+// 这个地方的地有多高：平台，或者踩着的那一级
+const groundAt = (x, y, z) => { const h = x <= 0 ? 0 : x >= RUN ? HALFH : z < 0 ? (Math.floor(x / TREAD) + 1) * RISE : HALFH + (Math.floor((RUN - x) / TREAD) + 1) * RISE; return h + Math.round((y - h) / FH) * FH; };
 
 // ------------------------------------------------------------------ 拼几何：同一种材质的面都并成一块
 class Bricks {
@@ -130,7 +134,7 @@ function tube(rings, seg = 18) {          // 袖子
 }
 
 // 项目里现成的几条，直接拿来用：憋气、吐气、贴着耳朵的喘、门轴、门框哗啦响、喊
-const MORE = { gasp: 'sfx/breath_in_1', exhale: 'sfx/breath_out_2', ear: 'sfx/leak_near_mic_breath', creak: 'sfx/door_creak', rattle: 'sfx/door_rattle', shriek: 'sfx/kick_shriek', croak: 'sfx/croak_2', sizzle: 'sfx/lamp_tungsten_sizzle', laileNear: 'games/takeout/laile_1_dry' };
+const MORE = { gasp: 'sfx/breath_in_1', exhale: 'sfx/breath_out_2', ear: 'sfx/leak_near_mic_breath', creak: 'sfx/door_creak', rattle: 'sfx/door_rattle', shriek: 'sfx/kick_shriek', croak: 'sfx/croak_2', sizzle: 'sfx/lamp_tungsten_sizzle', laileNear: 'games/takeout/laile_1_dry', buzz: 'sfx/phone_buzz' };
 
 // ------------------------------------------------------------------ 声音：自己一条线，楼道的回声也在这里
 function sound(g, W) {
@@ -161,10 +165,10 @@ function sound(g, W) {
     air = ctx.createBufferSource(); air.buffer = buf.air; air.loop = true; airG = ctx.createGain(); airG.gain.value = 0; air.connect(airG); airG.connect(out); air.start(); S.air(-19, 1.2);
     S.ok = true;
   };
-  S.air = (d, sec = 0.3) => { if (!airG) return; const p = airG.gain, t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(d == null ? 0 : db(d), t + sec); };
+  S.air = (d, sec = 0.3) => { if (!airG || S.quiet) return; const p = airG.gain, t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(d == null ? 0 : db(d), t + sec); };
   // play('step', { n 第几种, at 世界坐标, gain 分贝, rate, delay, wet, lp })
   S.play = (name, o = {}) => {
-    if (!S.ok || g.paused) return null;
+    if (!S.ok || S.quiet || g.paused) return null;
     let b = sheet, seg = null;
     if (buf[name]) { b = buf[name]; seg = [0, b.duration]; }
     else { if (!map[name]) { const n = Object.keys(map).filter((k) => k.replace(/_\d+$/, '') === name); name = o.n != null ? n[o.n % n.length] : n[Math.floor(Math.random() * n.length)]; } seg = map[name]; }
@@ -227,6 +231,26 @@ const CSS = `
 @keyframes tkgather{from{gap:92px;opacity:0;transform:scale(1.5,1)}to{gap:3px;opacity:1;transform:none}}
 @keyframes tkbeat{0%{transform:none}25%{transform:scale(1.09);border-color:#fff}100%{transform:none}}
 @keyframes tkstir{0%,100%{transform:none}20%{transform:translate(-9px,-6px) rotate(-5deg)}60%{transform:translate(8px,2px) rotate(4deg)}}
+/* 手机：她发来的那句话，和芝士那一单。先举到眼前，再搁到边上；找袋子的时候又拿近 */
+.tk-ph{position:absolute;left:50%;top:50%;width:300px;margin:-190px 0 0 -150px;padding:13px 11px 26px;border-radius:30px;background:#060607;border:2px solid #2d2f33;box-shadow:0 0 90px rgba(150,180,220,.22),0 18px 50px #000;color:#1b1d21;transform:translateY(120vh);transition:transform .55s cubic-bezier(.2,.9,.3,1),opacity .4s;z-index:3;transform-origin:0 0}
+.tk-ph>div{border-radius:19px;overflow:hidden;background:#eceef1;padding:10px 14px 16px}
+.tk-ph time{display:block;text-align:center;font:600 13px/1 var(--sans,system-ui,sans-serif);color:#555b64;padding:2px 0 12px}
+.tk-ph .m{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin-bottom:14px}
+.tk-ph .m i{font:600 13px/1.2 var(--sans,system-ui,sans-serif);color:#6b717b}
+.tk-ph .m p{margin:0;padding:10px 13px;border-radius:5px 15px 15px;background:#fff;font:500 18px/1.5 var(--sans,system-ui,sans-serif)}
+.tk-ph .o{padding:12px 14px 13px;border-radius:13px;background:#fff;border-top:5px solid #f0a020;font-family:var(--sans,system-ui,sans-serif)}
+.tk-ph .o span{display:flex;justify-content:space-between;font-size:14px;line-height:1.3;color:#6b717b}.tk-ph .o span+b{margin-top:8px}
+.tk-ph .o em{font-style:normal;color:#b86e00;font-weight:600}
+.tk-ph .o b{display:block;font-size:32px;line-height:1.2;font-weight:900;letter-spacing:.01em;white-space:nowrap}
+.tk-ph[data-at="brief"]{transform:none}
+.tk-ph[data-at="side"],.tk-ph[data-at="near"],.tk-ph[data-at="off"]{left:16px;top:auto;bottom:18px;margin:0;width:204px;padding:9px 8px 9px;border-radius:20px;transform:rotate(-3deg);box-shadow:0 6px 24px #000}
+.tk-ph[data-at="near"]{transform:scale(1.22) rotate(-3deg);transform-origin:0 100%}
+.tk-ph[data-at="off"]{transform:translateY(60vh);opacity:0}
+.tk-ph:not([data-at="brief"]) time,.tk-ph:not([data-at="brief"]) .m{display:none}
+.tk-ph:not([data-at="brief"])>div{padding:0;border-radius:13px}
+.tk[data-warm]>*:not(.tk-ph){opacity:.004!important;pointer-events:none!important}
+.tk-ph.is-no{animation:tkno .5s}
+@keyframes tkno{0%,100%{translate:0}15%,55%{translate:-11px}35%,75%{translate:11px}}
 .tk-side{position:absolute;right:calc(20px + env(safe-area-inset-right,0px));top:calc(62px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:flex-end;gap:16px;transition:opacity .4s}
 .tk-temp{position:relative;font-weight:800;font-size:46px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--c,#ffbf80);text-shadow:0 1px 10px rgba(0,0,0,.7);transition:color .4s}
 .tk-temp.is-low{animation:tklow .8s ease-in-out infinite}
@@ -260,6 +284,9 @@ const CSS = `
 .tk-pad{left:50%;top:auto;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:auto;width:124px;height:132px;margin-left:-62px}
 .tk-key svg{width:62px;height:101px}.tk-key b{display:none}
 .tk-still{z-index:1;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:176px;height:132px;margin-left:-88px;border-radius:66px}.tk-still svg{width:62px;height:101px}
+.tk-ph[data-at="side"],.tk-ph[data-at="near"],.tk-ph[data-at="off"]{left:12px;top:calc(56px + env(safe-area-inset-top,0px));bottom:auto;width:150px;padding:7px 6px;border-radius:16px}
+.tk-ph[data-at="near"]{transform:scale(1.12) rotate(-3deg);transform-origin:0 0}.tk-ph[data-at="off"]{transform:translateX(-120vw)}
+.tk-ph:not([data-at="brief"]) .o{padding:7px 10px 9px}.tk-ph:not([data-at="brief"]) .o span{font-size:12px}.tk-ph:not([data-at="brief"]) .o span+b{margin-top:3px}.tk-ph:not([data-at="brief"]) .o b{font-size:27px}
 .tk-side{right:14px;top:calc(56px + env(safe-area-inset-top,0px));gap:14px;transform:scale(.86);transform-origin:100% 0}
 .tk-end p{font-size:clamp(36px,11vw,72px);flex-direction:column;align-items:center}.tk-end p.short{font-size:clamp(60px,21vw,130px)}
 }`;
@@ -278,6 +305,10 @@ function hud(g, W, press) {
   const feet = el('div', { class: 'tk-still', html: svg('two', SOLE_D) + svg('two', SOLE_D) });
   const root = el('div', { class: 'tk', 'data-off': '', 'data-mode': 'foot' }, keys['-1'], keys[1], feet, el('div', { class: 'tk-side' }, temp, el('div', { class: 'tk-watch' }, el('div', { class: 'tk-lcd' }, lcd))));
   g.panel.body.append(root);
+  // at: brief 举在眼前 / side 搁在边上 / near 找袋子时拿近 / null 收起来
+  const now = new Date(), ph = el('div', { class: 'tk-ph' }); ph.innerHTML = `<div><time>${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}</time><div class="m"><i>寞寞</i><p>芝士的外卖还在楼下呢，你去帮他拿一下。</p></div><div class="o"><span>外卖<em>已送达</em></span><b>芝士焗饭</b></div></div>`; root.append(ph);
+  H.phone = (at) => { if (at === undefined) return ph.dataset.at || null; ph.dataset.at = at || 'off'; };
+  H.phoneNo = () => { ph.classList.remove('is-no'); void ph.offsetWidth; ph.classList.add('is-no'); };
   const x = lcd.getContext('2d'); let shown = '', dTemp = null;
   const digit = (ch, ox, w, h, on) => { const t = 9, m = h / 2, R = { a: [t, 0, w - 2 * t, t], b: [w - t, t, t, m - 1.5 * t], c: [w - t, m + t / 2, t, m - 1.5 * t], d: [t, h - t, w - 2 * t, t], e: [0, m + t / 2, t, m - 1.5 * t], f: [0, t, t, m - 1.5 * t], g: [t, m - t / 2, w - 2 * t, t] }; for (const s of 'abcdefg') { x.fillStyle = on && SEG[ch].includes(s) ? 'rgba(20,24,18,.92)' : 'rgba(20,24,18,.07)'; const [a, b, c, d] = R[s]; x.fillRect(ox + a + 1, 26 + b + 1, c - 2, d - 2); } };
   H.watch = (sec, colon) => { const t = Math.floor(sec), k = t + (colon ? ':' : ' '); if (k === shown) return; shown = k; x.clearRect(0, 0, 252, 132); x.setTransform(1, 0, -0.08, 1, 10, 0); const d = String(Math.floor(t / 60) % 10) + String(t % 60).padStart(2, '0'); digit(d[0], 22, 48, 82, true); digit(d[1], 108, 48, 82, true); digit(d[2], 170, 48, 82, true); x.fillStyle = colon ? 'rgba(20,24,18,.92)' : 'rgba(20,24,18,.07)'; x.fillRect(84, 48, 9, 11); x.fillRect(84, 76, 9, 11); x.setTransform(1, 0, 0, 1, 0, 0); };
@@ -293,6 +324,8 @@ function hud(g, W, press) {
   H.clear = (on) => root.toggleAttribute('data-clear', on);
   H.mode = (m) => { if (root.dataset.mode !== m) root.dataset.mode = m; };
   H.down = (k, bad) => { const n = keys[k]; n.classList.add('is-down'); n.classList.toggle('is-bad', !!bad); setTimeout(() => n.classList.remove('is-down', 'is-bad'), bad ? 320 : 90); };
+  // 屏幕上的键和温度有光晕，头一回画也要顿一下：看手机的时候先淡得看不见地画着
+  H.warm = (on) => { root.toggleAttribute('data-warm', on); if (on) H.show(true); };
   H.show = (on) => { root.toggleAttribute('data-off', !on); };
   H.side = (on) => { root.querySelector('.tk-side').style.opacity = on ? '' : '0'; };
   let end = null;
@@ -472,7 +505,7 @@ function dress(m) {
   x.fillStyle = '#474a42'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h); const d = x.getImageData(0, 0, w, h), D = d.data, S = 512, hs = new Float32Array(S * S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) hs[j * S + i] = H(i / S, j / S);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (j * w + i) * 4, f = hs[(j >> 1) * S + (i >> 1)], k = (0.5 + 0.62 * f) * (0.9 + 0.1 * Math.sin(i * 1.9) * Math.sin(j * 1.9)); D[q] *= k * 1.0; D[q + 1] *= k * 0.95; D[q + 2] *= k * 0.8; D[q + 3] = 255; } x.putImageData(d, 0, 0);
   const map = new THREE.CanvasTexture(c); map.flipY = mat.map.flipY; map.colorSpace = mat.map.colorSpace; map.wrapS = mat.map.wrapS; map.wrapT = mat.map.wrapT; map.anisotropy = 4;
-  const n = document.createElement('canvas'), y = n.getContext('2d'); n.width = n.height = S; const e = y.createImageData(S, S), G = (i, j) => hs[((j + S) % S) * S + (i + S) % S];
+  const n = document.createElement('canvas'), y = n.getContext('2d', { willReadFrequently: true }); n.width = n.height = S; const e = y.createImageData(S, S), G = (i, j) => hs[((j + S) % S) * S + (i + S) % S];
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const dx = (G(i + 1, j) - G(i - 1, j)) * 3.4, dy = (G(i, j + 1) - G(i, j - 1)) * 3.4, l = Math.hypot(dx, dy, 1), q = (j * S + i) * 4; e.data[q] = (-dx / l * 0.5 + 0.5) * 255; e.data[q + 1] = (dy / l * 0.5 + 0.5) * 255; e.data[q + 2] = (1 / l * 0.5 + 0.5) * 255; e.data[q + 3] = 255; } y.putImageData(e, 0, 0);
   const nor = new THREE.CanvasTexture(n); nor.flipY = map.flipY; nor.wrapS = nor.wrapT = THREE.RepeatWrapping;
   Object.assign(mat, { map, normalMap: nor, alphaTest: 0, transparent: false, roughness: 0.95 }); mat.normalScale.set(0.8, 0.8); mat.color.setScalar(1.7); mat.needsUpdate = true;
@@ -502,7 +535,7 @@ function stageUp(W, X, T) {
   X.lampK = 1; X.flick = 0;                           // 吓人那几下另外压；flick 还要闪多久
   // 别处的一盏自己亮了（楼下、楼上有动静）；idx 给 -1 就灭掉
   X.far = -1; X.farLamp = (idx) => { if (X.far >= 0 && X.far !== cur) X.lamp(X.far, false); X.far = idx; if (idx >= 0) { prev = idx; prevT = 0; X.lamp(idx, true); } };
-  const tmp = new THREE.Color(), rimAt = V();
+  const tmp = new THREE.Color(), rimAt = V(), warmC = new THREE.Color(0xffe2c4);
   function lights(dt) {
     X.flick = Math.max(0, X.flick - dt); const fl = X.flick > 0 ? (Math.sin(W.t * 61) + Math.sin(W.t * 37) > 0.2 ? 0.12 : 0.9) : 1;
     prevT += dt; if (prev >= 0 && prev !== X.far && prevT > 1.25) { X.lamp(prev, false); prev = -1; }
@@ -515,10 +548,11 @@ function stageUp(W, X, T) {
     spot.position.copy(c.pos); spot.target.position.set(c.pos.x + (c.pos.x > 1 ? -0.75 : 0.6), c.pos.y - 2.4, 0); spot.intensity = 17 * kc; spot.shadow.autoUpdate = kc > 0.02;        // 灯灭了不画影子；castShadow 不许动，一动全场材质重编
     fillA.position.copy(c.pos); fillA.position.y -= 0.12; fillA.intensity = 2.3 * kc;
     const o = prev >= 0 ? prev : clamp(cur, 0, lamps.length - 1); fillB.position.copy(lamps[o].pos); fillB.position.y -= 0.1; fillB.intensity = prev >= 0 ? 6.5 * glow[o].k : 0;
-    self.intensity = 0.05 + (X.flash || 0) * 0.3 * Math.min(1, kc) + (X.herOn && !X.flash ? 0.1 : 0); self.color.setHex(X.flash || X.view === 'rack' ? 0xffe2c4 : 0x8a98b4); if (X.view === 'rack') self.intensity = 0.05 + 1.7 * kc; self.position.set(0, X.flash ? -0.2 : 0.1, X.flash ? -0.02 : 0.05);
+    self.intensity = 0.05 + (X.flash || 0) * 0.3 * Math.min(1, kc) + (X.herOn && !X.flash ? 0.1 : 0); self.color.setHex(X.flash || X.view === 'rack' ? 0xffe2c4 : 0x8a98b4); if (X.view === 'rack') self.intensity = 0.05 + 1.7 * kc; else if (!X.flash) { self.color.lerp(warmC, Math.min(1, kc)); self.intensity += 0.24 * Math.min(1, kc) + (X.glare || 0) * 1.5; }      // 灯亮着的时候，墙和台阶也把光弹回来：手里那袋不是一团黑
+    self.position.set(0, X.flash ? -0.2 : 0.1, X.flash ? -0.02 : 0.05);
     const wy = Math.floor((camera.position.y - EYE - HALFH) / FH + 0.5); moon.position.set(XW - 0.62, clamp(wy, 0, LEVELS - 2) * FH + HALFH + 1.5, 0);
     // 黑里头她身上那一道冷边：灯灭了也看得出人在哪
-    herL.intensity += ((X.herOn && !X.flash ? (X.run?.her ? clamp(1.35 - X.run.her.d, 0, 1) : 1.2) * (1 - 0.2 * Math.min(1, kc)) : 0) - herL.intensity) * (1 - Math.exp(-dt * 5)); if (X.herOn && X.her) { const q = X.her.root.position; rimAt.set(camera.position.x - q.x, 0, camera.position.z - q.z); const L = Math.max(0.2, rimAt.length()); herL.position.set(q.x + rimAt.z / L * 0.42 + rimAt.x / L * 0.5, q.y + 1.8, q.z - rimAt.x / L * 0.42 + rimAt.z / L * 0.5); }
+    herL.intensity += ((X.herOn && !X.flash ? (X.run?.her ? clamp(1.35 - X.run.her.d, 0, 1) : 1.2) * (1 - 0.2 * Math.min(1, kc)) : 0) - herL.intensity) * (1 - Math.exp(-dt * 5)); if (X.herOn && X.her) { const q = X.her.root.position; rimAt.set(camera.position.x - q.x, 0, camera.position.z - q.z); const L = Math.max(0.2, rimAt.length()); const e = X.run?.phase === 'down' ? -0.42 : 0.42; herL.position.set(q.x + rimAt.z / L * e + rimAt.x / L * 0.5, q.y + 1.8, q.z - rimAt.x / L * e + rimAt.z / L * 0.5); }
     return kc;
   }
 
@@ -550,20 +584,24 @@ function stageUp(W, X, T) {
   RB.build(W, M, rack); scene.add(rack); rack.traverse((q) => { q.castShadow = true; });
   let shelf = [];
   const shelfPos = (i) => V(rx + 0.19, rowY[3 - Math.floor(i / 3)], (1 - (i % 3)) * (X.narrow ? 0.335 : 0.44));
+  let packed = '';
   X.fillRack = (bags) => {
+    const key = JSON.stringify(bags.map((b) => [b.name, b.fresh])); if (key === packed && shelf.every((b) => !b.open && !b.gone && b.o.visible)) return; packed = key;      // 排练时已经摆好的那一架，正式开始不重摆
     const shade = Math.floor(Math.random() * skins.length); for (const b of shelf) scene.remove(b.o); shelf = bags.map((b, i) => { const q = makeBag(i + 1, b.fresh ? null : b.name, b.fresh, (i * 5 + shade) % skins.length); q.home = shelfPos(i); q.o.position.copy(q.home); q.ry = -Math.PI / 2 + (((i * 37) % 11) / 11 - 0.5) * 0.35; q.o.rotation.y = q.ry; q.f = 0; q.k = 0; q.o.userData.bag = i; if (X.narrow) q.o.scale.setScalar(0.8); scene.add(q.o); return q; });
   };
   X.shelf = () => shelf;
   let sel = -1, seen = -1;
   X.select = (i) => { sel = i; }; X.flip = (i, name) => { shelf[i].setName(name); shelf[i].open = true; }; X.takeOff = (i) => { shelf[i].o.visible = false; bag.m.material = shelf[i].m.material; sel = -1; };
-  X.rackView = () => sel;
+  X.tug = (i, mine) => { shelf[i].tug = { t: 0, mine }; if (!mine) X.puff(shelf[i].o.position, 90, 0.12); };
   function rackTick(dt) {
     const cam = camera.position, e = 1 - Math.exp(-dt * 18);
     shelf.forEach((b, i) => {
       const on = i === sel; b.k += ((on ? 1 : 0) - b.k) * e; b.f += ((b.open || on ? 1 : 0) - b.f) * (1 - Math.exp(-dt * 16));      // 一抽出来就在转身，名字跟着就到眼前
-      const near = V(lerp(b.home.x, cam.x, X.narrow ? 0.36 : 0.44), lerp(b.home.y, cam.y + X.rackDy, 0.8), lerp(b.home.z, cam.z, 0.5));
-      b.o.position.lerpVectors(b.home, near, b.k); b.o.position.y += Math.sin(b.k * Math.PI) * 0.03;
-      b.o.rotation.y = b.ry + (Math.PI * b.f) * (1 - 0) - b.f * (b.ry + Math.PI / 2) * b.k + Math.sin(b.f * Math.PI) * 0.12; b.o.rotation.z = Math.sin(b.k * Math.PI) * 0.12;
+      const near = V(0, X.narrow ? -0.07 : -0.13, X.narrow ? -0.5 : -0.62).applyQuaternion(camera.quaternion).add(cam); near.z = lerp(near.z, b.home.z, X.narrow ? 0.05 : 0.22);
+      // 去拿它：往怀里拎一把。旧袋子轻飘飘晃几下又搁回去；写着自己名字的那袋，拎到一半被里头猛地拽回去，撞在架子上
+      let pull = 0, sway = 0, back = 0; if (b.tug) { const t = b.tug.t += dt; if (b.tug.mine) { pull = t < 0.2 ? ease(t / 0.2) : 0; back = t < 0.2 ? 0 : Math.exp(-(t - 0.2) * 5.5); sway = t > 0.2 ? Math.sin((t - 0.2) * 46) * Math.exp(-(t - 0.2) * 6) * 0.3 : 0; } else { pull = Math.sin(clamp(t / 0.42, 0, 1) * Math.PI); sway = Math.sin(t * 24) * Math.exp(-t * 4.2) * 0.34; } if (t > 1.2) b.tug = null; }
+      b.o.position.lerpVectors(b.home, near, b.k * (1 - back)); b.o.position.y += Math.sin(b.k * Math.PI) * 0.03 + pull * 0.035; b.o.position.x += pull * 0.07;
+      b.o.rotation.y = b.ry + (Math.PI * b.f) * (1 - 0) - b.f * (b.ry + Math.PI / 2) * b.k + Math.sin(b.f * Math.PI) * 0.12; b.o.rotation.z = Math.sin(b.k * Math.PI) * 0.12; b.o.rotation.x = sway;
     });
   }
 
@@ -590,7 +628,7 @@ function stageUp(W, X, T) {
     if (held.visible || kn.visible) for (const h of [R, L]) W.dark(h.armRoot, 0.1 + 0.9 * Math.min(1, light));
     raise = Math.min(1, raise + dt * 2.6);
     const w = X.narrow, lean = run ? run.lean : 0;
-    pend.v += (-(pend.a - lean * 0.62) * 90 - pend.v * 7) * dt; pend.a += pend.v * dt; pend.w += (-pend.b * 70 - pend.w * 5) * dt; pend.b += pend.w * dt;
+    fine(dt, (h) => { pend.v += (-(pend.a - lean * 0.62) * 90 - pend.v * 7) * h; pend.a += pend.v * h; pend.w += (-pend.b * 70 - pend.w * 5) * h; pend.b += pend.w * h; });
     if (X.hush) { const q = Math.exp(-dt * 7); pend.v *= q; pend.w *= q; }
     const hx = w ? 0.13 : 0.35, hy = w ? -0.055 : -0.17, hz = w ? -0.6 : -0.72, y = X.eyeV * 0.5;
     const near = 0.4; held.position.set(hx + X.sway * 0.7 - lean * 0.03, hy - (1 - ease(raise)) * 0.5 - y + X.bagDrop, hz).multiplyScalar(near); held.scale.setScalar((w ? 0.66 : 0.92) * near);      // 整只手缩着放到眼前：看着一样大，扶手和墙就穿不过来
@@ -608,7 +646,7 @@ function stageUp(W, X, T) {
   BB.quad('decal', V(0.0145, 1.17, -0.32), V(0.0145, 1.17, -0.62), V(0.0145, 1.47, -0.62), V(0.0145, 1.47, -0.32), [[0.75, 0], [1, 0], [1, 0.5], [0.75, 0.5]]);
   BB.build(W, M, bang); const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 2.01), M.black); hole.rotation.y = Math.PI / 2; hole.visible = bang.visible = false; scene.add(bang, hole);
   X.bangAt = (lv, zc) => { bang.position.set(XD + 0.044, lv * FH + 0.02, zc + 0.47); hole.position.set(XD + 0.0225, lv * FH + 1.025, zc); bang.visible = hole.visible = true; bt = 0; return V(XD + 0.05, lv * FH + 1.35, zc); };
-  function bangTick(dt) { if (!bang.visible) return; bt += dt; let a = 0; for (const [t, k] of [[0, 0.17], [0.2, 0.07], [0.33, 0.12]]) if (bt >= t) a += k * Math.exp(-(bt - t) * 13) * Math.cos((bt - t) * 34); bang.rotation.y = -Math.max(0, a); if (bt > 3) bang.visible = hole.visible = false; }
+  function bangTick(dt) { if (!bang.visible) return; bt += dt; let a = 0; for (const [t, k] of [[0, 0.3], [0.2, 0.12], [0.33, 0.24]]) if (bt >= t) a += k * Math.exp(-(bt - t) * 13) * Math.cos((bt - t) * 34); bang.rotation.y = -Math.max(0, a); if (bt > 3) bang.visible = hole.visible = false; }
 
   // ---- 六楼芝士那扇门
   const door = new THREE.Group(), DB = new Bricks(), dz = 0.72, top = levels[LEVELS - 1].g;
@@ -631,89 +669,121 @@ function stageUp(W, X, T) {
   const N = 260, dp = new Float32Array(N * 3), dv = []; for (let i = 0; i < N; i++) { dp[i * 3] = (Math.random() - 0.5) * 4; dp[i * 3 + 1] = (Math.random() - 0.5) * 3; dp[i * 3 + 2] = (Math.random() - 0.5) * 3; dv.push([Math.random() * 6, 0.02 + Math.random() * 0.05]); }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); const spr = W.canvasTex(32, 32, (c) => { const q = c.createRadialGradient(16, 16, 0, 16, 16, 15); q.addColorStop(0, 'rgba(255,240,215,1)'); q.addColorStop(1, 'rgba(255,240,215,0)'); c.fillStyle = q; c.fillRect(0, 0, 32, 32); });
   const dm = new THREE.PointsMaterial({ map: spr, size: 0.013, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }), dust = new THREE.Points(dg, dm); dust.frustumCulled = false; scene.add(dust); W.disposers.push(() => { dg.dispose(); dm.dispose(); });
+  let puffN = 0, puffT = 0; X.puff = (p, n, r) => { puffT = 1; for (let q = 0; q < n; q++) { const j = (puffN++ % N) * 3; dp[j] = p.x + (Math.random() - 0.5) * r * 2; dp[j + 1] = p.y + 0.1 + (Math.random() - 0.3) * r * 2; dp[j + 2] = p.z + (Math.random() - 0.5) * r * 2; } };
   function dustTick(dt, k) {
-    const c = camera.position; dm.opacity = 0.05 + 0.4 * k;
-    for (let i = 0; i < N; i++) { const j = i * 3; dp[j] += Math.sin(W.t * 0.4 + dv[i][0]) * 0.02 * dt; dp[j + 1] -= dv[i][1] * dt; dp[j + 2] += Math.cos(W.t * 0.33 + dv[i][0] * 2) * 0.02 * dt; for (const [a, r, o] of [[0, 2, c.x], [1, 1.5, c.y], [2, 1.5, c.z]]) { const d = dp[j + a] - o; if (d > r) dp[j + a] -= r * 2; else if (d < -r) dp[j + a] += r * 2; } }
+    puffT = Math.max(0, puffT - dt * 0.7); const c = camera.position; dm.opacity = 0.05 + (0.4 + 0.5 * puffT) * k;
+    for (let i = 0; i < N; i++) { const j = i * 3; dp[j] += Math.sin(W.t * 0.4 + dv[i][0]) * 0.02 * dt; dp[j + 1] -= dv[i][1] * dt; dp[j + 2] += Math.cos(W.t * 0.33 + dv[i][0] * 2) * 0.02 * dt; for (const [a, r, o] of [[0, 2, c.x], [1, 1.5, c.y], [2, 1.5, c.z]]) { const d = dp[j + a] - o; if (d > r) dp[j + a] -= r * 2; else if (d < -r) dp[j + a] += r * 2; } if (Math.hypot(dp[j] - c.x, dp[j + 1] - c.y, dp[j + 2] - c.z) < 0.45) dp[j + 1] -= 1; }      // 贴着眼睛的那粒会糊成一个大白球
     dg.attributes.position.needsUpdate = true;
   }
 
   // ---- 它：材质、姿势、扑脸时的打光和取景都照 behind.js（被踢出去以后扑上来的那张脸），动作归 Motions 的 wraith.js
   X.her = null;
-  // 扑脸单独画一层：自己的灯、自己的镜头，叠在楼梯间上面。直接画到画布上，发丝吃得到画布的抗锯齿，不受楼梯间降画质的连累
-  const close = new THREE.Scene(), closeCam = new THREE.PerspectiveCamera(30, 1, 0.05, 6), NEAR = 0.91;      // 她站着，镜头离她多远
-  const cold = (color, angle) => { const l = new THREE.SpotLight(color, 0, 0, angle, 1, 0); close.add(l, l.target); return l; };
-  const low = cold(0xa9bccb, 0.27), rim = cold(0x6f8496, 0.2); low.intensity = 3.9; rim.intensity = 1.3;
-  rim.position.set(0.8, 2.0, -0.55); rim.target.position.set(0, 1.5, 0.05); closeCam.position.set(0, 1.44, NEAR);
+  // 扑脸单独画一层：楼梯间那几盏灯临时搬过来照她，自己的镜头，画进一张大图再叠上去。灯的数目不变，她的材质就只用编一套；发丝吃得到这张图的抗锯齿，不受楼梯间降画质的连累
+  const FACE = 3, faceRoot = new THREE.Group(), closeCam = new THREE.PerspectiveCamera(30, 1, 0.05, 6), NEAR = 0.91; scene.add(faceRoot); closeCam.layers.set(FACE);      // 她站着，镜头离她多远
+  const amb = scene.children.find((q) => q.isAmbientLight), lampsAll = [amb, ...W.lights]; for (const l of lampsAll) l.layers.enable(FACE);
+  closeCam.position.set(0, 1.44, NEAR);
+  let big = null; const over = new THREE.Scene(), overCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), overM = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ vec4 c = texture2D(t, u); vec3 k = clamp(c.rgb / max(c.a, 0.001), 0.0, 1.0); gl_FragColor = vec4(mix(k * 12.92, 1.055 * pow(k, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, k)) * c.a, c.a); }' });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), overM); over.add(quad); W.disposers.push(() => { big?.dispose(); quad.geometry.dispose(); overM.dispose(); });
   const plain = W.render, rd = W.renderer, headAt = V();
+  const layer = (n) => X.her.vrm.scene.traverse((q) => { if (q.isMesh) q.layers.set(n); });
+  // 借灯：主灯从下往上打脸，另一盏勾头发的边
+  const lent = (fn) => {
+    const was = lampsAll.map((l) => [l, l.intensity]), s = spot, a = [s.color.getHex(), s.decay, s.distance, s.angle, s.penumbra, s.shadow.autoUpdate], p0 = s.position.clone(), t0 = s.target.position.clone(), b = [fillB.color.getHex(), fillB.decay, fillB.distance], b0 = fillB.position.clone(), bg = scene.background, fog = scene.fog.density;
+    for (const l of lampsAll) l.intensity = 0; scene.background = null; scene.fog.density = 0;
+    Object.assign(s, { intensity: 3.9, decay: 0, distance: 0, angle: 0.27, penumbra: 1 }); s.color.setHex(0xa9bccb); s.shadow.autoUpdate = false; s.position.copy(closeCam.position); s.position.y -= 0.12; s.target.position.copy(headAt); s.target.position.y += 0.07;
+    Object.assign(fillB, { intensity: 1.1, decay: 0, distance: 0 }); fillB.color.setHex(0x6f8496); fillB.position.set(0.8, 2.3, -0.75);
+    fn(); for (const [l, k] of was) l.intensity = k; scene.background = bg; scene.fog.density = fog;
+    s.color.setHex(a[0]); Object.assign(s, { decay: a[1], distance: a[2], angle: a[3], penumbra: a[4] }); s.shadow.autoUpdate = a[5]; s.position.copy(p0); s.target.position.copy(t0); fillB.color.setHex(b[0]); Object.assign(fillB, { decay: b[1], distance: b[2] }); fillB.position.copy(b0);
+  };
   const drawClose = () => {
     const h = X.her, { w, h: hh } = W.size, j = X.calm ? 0 : X.shake * X.shake * hh * 0.03, r = () => (Math.random() - 0.5) * j;
     const f = h.from, px = Math.min(hh * 0.92, w * 1.2) * 4.6 * h.push; h.bone.head.getWorldPosition(headAt);      // 两只眼和张开的嘴撑满屏幕
     closeCam.aspect = w / hh; closeCam.fov = 2 * Math.atan(hh / 2 / px) * 180 / Math.PI; const k = px / (NEAR - headAt.z);
     closeCam.rotation.z = f.roll; const co = Math.cos(f.roll), si = Math.sin(f.roll), hx = headAt.x, hy = headAt.y + 0.036 - 1.44, go = Math.exp(-h.ft * 26);      // 从哪边撞进来：头一帧脸已经在画面里了
     closeCam.setViewOffset(w, hh, (hx * co + hy * si) * k - f.x * w * 0.3 * go + r(), -(hy * co - hx * si) * k + f.y * hh * 0.3 * go + r(), w, hh);
-    low.position.copy(closeCam.position); low.position.y -= 0.12; low.target.position.copy(headAt); low.target.position.y += 0.07;
-    rd.autoClear = false; rd.clearDepth(); rd.render(close, closeCam); rd.autoClear = true;
+    const cw = W.canvas.width, ch = W.canvas.height; big = big || new THREE.WebGLRenderTarget(cw, ch, { type: THREE.HalfFloatType, samples: 4 }); if (big.width !== cw || big.height !== ch) big.setSize(cw, ch);
+    lent(() => { rd.setRenderTarget(big); rd.setClearColor(0, 0); rd.clear(); rd.render(scene, closeCam); rd.setRenderTarget(null); rd.setClearColor(0, 1); });
+    overM.uniforms.t.value = big.texture; rd.autoClear = false; rd.render(over, overCam); rd.autoClear = true;
   };
   W.render = () => { plain(); if (X.her?.face && W.post.uFade.value < 1) drawClose(); };
   // 扑脸那几帧画布放大到至少一点五倍，发丝比一个像素还细；楼梯间那层不跟着放大
   const crisp = (on) => { const { w, h } = W.size, k = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2), W0 = W.size.lowW * W.q.k, H0 = W.size.lowH * W.q.k; if (on && w * k > W0) rd.setSize(Math.round(w * k), Math.round(h * k), false); else if (!on && W.canvas.width !== W0) rd.setSize(W0, H0, false); };
 
-  // 没露过面的东西（它、两只手、手里那袋）先偷偷画一遍：编材质、传贴图的那一两秒放在这里花掉，不许等它出来那一下才卡
+  // 显卡第一次画一种材质要现编，一种小半秒。趁他看着开局卡、看着手机的时候在后面一件一件编：每件单独画进一张小图，等显卡做完、让出几帧再画下一件，页面不停
+  const tiny = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 2 }); W.disposers.push(() => tiny.dispose()); rd.debug.checkShaderErrors = false;
+  X.brew = async (list) => {
+    const gl = rd.getContext(), nap = (ms) => new Promise((r) => setTimeout(r, ms)), gone = () => W.dead || gl.isContextLost(), eye = camera.clone(), seen = new Set(), jobs = []; eye.layers.set(2); for (const l of lampsAll) l.layers.enable(2);
+    for (const o of list) { const m = o.material, k = [m.type, m.customProgramCacheKey(), !!m.map, !!m.normalMap, m.transparent, m.side, m.fog, m.alphaTest > 0, m.dithering, m.isMeshPhysicalMaterial, m.blending, !!o.isSkinnedMesh, !!o.isPoints, !!o.geometry.morphAttributes.position].join(); if (!seen.has(k)) { seen.add(k); jobs.push(o); } }
+    const only = (job, fn) => { const back = []; for (const o of job) { const l = o.layers.mask, c = o.frustumCulled; o.layers.enable(2); o.frustumCulled = false; back.push(() => { o.layers.mask = l; o.frustumCulled = c; }); for (let q = o; q; q = q.parent) if (!q.visible) { const v = q; v.visible = true; back.push(() => { v.visible = false; }); } } rd.setRenderTarget(tiny); fn(); rd.setRenderTarget(null); while (back.length) back.pop()(); };
+    only(jobs, () => rd.compile(scene, eye)); while (!gone() && rd.info.programs.some((p) => !p.isReady())) await nap(12);
+    for (const o of jobs) {
+      if (gone()) return; only([o], () => rd.render(scene, eye)); await done(gl); }
+    // 剩下的只是把几何和贴图送进显卡
+    if (!gone()) { only(list, () => rd.render(scene, eye)); await done(gl); }
+  };
+  const done = async (gl) => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); do await new Promise((r) => setTimeout(r, 4)); while (!W.dead && !gl.isContextLost() && gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.UNSIGNALED); if (!W.dead) gl.deleteSync(f); };
+  // 楼：每种材质一件，再把每一层的几何送进显卡
   X.warm = async () => {
-    const h = X.her, rt = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, depthBuffer: true, samples: 2 });
-    if (h && h.face) { rt.dispose(); return; }
-    const to = (home) => { if (h) home.add(h.vrm.scene); };
-    to(h ? h.root : scene); rd.setRenderTarget(rt); const a = rd.compileAsync(scene, camera); rd.setRenderTarget(null); to(close); const b = h ? rd.compileAsync(close, closeCam) : null; to(h ? h.root : scene);
-    try { await Promise.all([a, b]); } catch (e) { /* 慢一拍而已 */ } if (W.dead || h && h.face) { rt.dispose(); return; }
-    const all = [held, kn, h && h.root].filter(Boolean), was = all.map((q) => q.visible); all.forEach((q) => { q.visible = true; });
-    rd.setRenderTarget(rt); rd.render(scene, camera); rd.setRenderTarget(null); rt.dispose(); all.forEach((q, i) => { q.visible = was[i]; });
-    if (h) { to(close); drawClose(); to(h.root); } plain();
+    const all = []; scene.traverse((o) => { if ((o.isMesh || o.isPoints) && !Array.isArray(o.material)) all.push(o); }); await X.brew(all);
   };
-  X.loadHer = async () => {
-    const vrm = await loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true }).catch((e) => { console.error('[takeout] 它没来', e); return null; });
-    if (!vrm || W.dead) return;
-    vrm.scene.traverse((m) => {
-      if (!m.isMesh) return;
+  // 她的表情有六十多个变形目标，显卡驱动会把那个循环整个摊开编，一套要一两秒：次数改成从贴图里读，就摊不开了
+  const LOOPS = ['morphnormal_vertex', 'morphtarget_vertex'].map((k) => [`#include <${k}>`, THREE.ShaderChunk[k].replace('i < MORPHTARGETS_COUNT', 'i < textureSize( morphTargetsTexture, 0 ).z')]);
+  const lighten = (m) => { const own = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); sh.vertexShader = LOOPS.reduce((a, [k, to]) => a.replace(k, to), sh.vertexShader); }; m.customProgramCacheKey = () => key + '|loop'; };
+  X.loadHer = async (coming) => {
+    const nap = () => new Promise((r) => setTimeout(r, 0)), vrm = await coming;
+    if (!vrm || W.dead) return; const mine = []; vrm.scene.traverse((m) => { if (m.isMesh) mine.push(m); });
+    for (const m of mine) {
       if (/EyeIris/.test(m.material.name)) { m.material = new THREE.MeshPhysicalMaterial({ map: m.material.map, roughness: 0.32, specularIntensity: 0.09 }); W.ps1ify(m); }      // 眼珠死黑，只有角膜上一点很弱的湿光
-      if (/^Gown/.test(m.material.name)) dress(m); else if (/^Body/.test(m.material.name)) undress(m);
-      for (const mat of [].concat(m.material)) { mat.dithering = true; if (/HAIR/.test(mat.name)) { mat.roughness = 0.6; mat.color.setScalar(0.85); } }
-    });
+      if (/^Gown/.test(m.material.name)) { await nap(); dress(m); await nap(); } else if (/^Body/.test(m.material.name)) undress(m);
+      m.material.dithering = true; if (/HAIR/.test(m.material.name)) { m.material.roughness = 0.6; m.material.color.setScalar(0.85); }
+      if (m.geometry.morphAttributes.position) { m.castShadow = false; lighten(m.material); }      // 五官不投影子：头的影子有头发撑着
+    }
     const root = new THREE.Group(); root.add(vrm.scene); root.visible = false; scene.add(root);
+    // 头发跟着她整个人走，只有她自己低头、晃，才甩：转身、挪地方不甩，不然长发横着飞出去
+    // 模型里的头发没有重量，低头的时候会硬邦邦撅成一个壳：给它重量，往下垂
+    for (const j of vrm.springBoneManager.joints) { j.center = vrm.scene; if (/Hair/.test(j.bone.name)) j.settings.gravityPower = 3.2; }
     const ch = skeleton(vrm), monster = { x: 0, y: 0, z: 0, speed: 0, mode: 'away', gaze: 0 }, state = { monster, px: 0, py: 0, pz: 0 }, act = window.WW.action;
-    const h = X.her = { root, vrm, bone: { head: vrm.humanoid.getRawBoneNode('head'), chest: vrm.humanoid.getRawBoneNode('chest') }, rig: { root: vrm.scene, ch, freezeStareTimer: 0, blinkCooldown: 0 }, face: false, push: 1, ft: 0, from: { roll: 0, x: 0, y: 0 }, t: 0, act: '', gaze: 0, speed: 0 };
-    const pose = (dt, dist) => { h.t += dt; driveWraith(act, h.rig, state, dt, h.t, dist); vrm.expressionManager.update(); vrm.scene.updateMatrixWorld(true); vrm.springBoneManager.update(dt); };
-    // 摸黑往前走：低着头，两只手垂着晃；脚落地和脚步声是同一下。站住的时候也不是死的：身子慢慢晃，头一点点歪
-    const eyeAt = V();
+    const h = { root, vrm, bone: { head: vrm.humanoid.getRawBoneNode('head'), chest: vrm.humanoid.getRawBoneNode('chest') }, rig: { root: vrm.scene, ch, freezeStareTimer: 0, blinkCooldown: 0 }, face: false, push: 1, ft: 0, from: { roll: 0, x: 0, y: 0 }, t: 0, act: '', gaze: 0, speed: 0 };
+    const pose = (dt, dist) => { h.t += dt; driveWraith(act, h.rig, state, dt, h.t, dist); vrm.expressionManager.update(); vrm.scene.updateMatrixWorld(true); const n = Math.max(1, Math.ceil(dt * 60)); for (let i = 0; i < n; i++) vrm.springBoneManager.update(dt / n); };
+    // 摸黑往前走：低着头，两只手垂着晃；脚落地和脚步声是同一下，踩在真的那一级上。站住的时候也不是死的：身子慢慢晃，头一点点歪
+    const eyeAt = V(), sole = V(), floor = (x, z) => { sole.set(x, 0, z); vrm.scene.localToWorld(sole); return clamp(groundAt(sole.x, root.position.y, sole.z) - root.position.y, -0.24, 0.24); };
     h.walk = (dt) => {
-      const p = root.position, a = h.act, f = V(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)); camera.getWorldPosition(eyeAt);
-      const face = a === 'look' || a === 'breath' || a === 'lunge'; h.gaze = clamp(h.gaze + dt * (face ? 0.85 : -2), 0, 1);
+      const p = root.position, a = h.act, f = V(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)), crawl = a === 'crawl'; camera.getWorldPosition(eyeAt);
+      const face = a === 'look' || a === 'breath' || a === 'lunge' || a === 'snap' || crawl; h.gaze = a === 'snap' ? 1 : clamp(h.gaze + dt * (face ? 0.85 : -2), 0, 1);
       if (face) { state.px = eyeAt.x; state.py = eyeAt.y - 1.6; state.pz = eyeAt.z; } else { state.px = p.x + f.x * 1.4; state.py = p.y + (h.speed ? 0.95 : 1.45) - 1.6; state.pz = p.z + f.z * 1.4; }
-      Object.assign(monster, { mode: a === 'lunge' ? 'chase' : 'away', gaze: a === 'look' ? Math.max(0.01, h.gaze) : 0, whisper: a === 'breath' || a === 'look' && h.gaze >= 1, speed: h.speed }); root.updateMatrixWorld(true);
+      if (crawl) monster.y += dt * 0.95 * 0.57; monster.groundAt = h.flip || crawl ? null : floor;
+      Object.assign(monster, { mode: a === 'lunge' ? 'chase' : 'away', gaze: a === 'look' || a === 'snap' ? Math.max(0.01, h.gaze) : 0, whisper: a === 'breath' || a === 'look' && h.gaze >= 1, speed: crawl ? 0.95 : h.speed, onStairs: crawl }); root.updateMatrixWorld(true);
       if (h.rig.motion && h.dist != null) h.rig.motion.dist = h.dist - monster.speed * dt; pose(dt, a === 'lunge' ? 1 : 9);
-      if (!h.speed && a !== 'lunge') { const t = h.t; vrm.scene.rotation.z = Math.sin(t * 0.9) * 0.018; vrm.scene.rotation.x = Math.sin(t * 0.63 + 1) * 0.012; h.bone.head.rotateZ(Math.sin(t * 0.55) * 0.1); h.bone.chest.rotateX(Math.sin(t * 1.7) * 0.025); } else vrm.scene.rotation.set(0, 0, 0);
+      if (!h.speed && a !== 'lunge' && !crawl) { const t = h.t; vrm.scene.rotation.z = Math.sin(t * 0.9) * 0.018; vrm.scene.rotation.x = Math.sin(t * 0.63 + 1) * 0.012; h.bone.head.rotateZ(Math.sin(t * 0.55) * 0.1); h.bone.chest.rotateX(Math.sin(t * 1.7) * 0.025); } else vrm.scene.rotation.set(0, 0, 0);
     };
-    h.lunge = (dt) => { vrm.scene.rotation.set(0, 0, 0); Object.assign(state, { px: 0, py: closeCam.position.y - 1.6, pz: NEAR }); Object.assign(monster, { mode: 'chase', gaze: 0.65, speed: 0, whisper: false }); pose(dt, NEAR); };
+    h.lunge = (dt) => { monster.groundAt = null; vrm.scene.rotation.set(0, 0, 0); Object.assign(state, { px: 0, py: closeCam.position.y - 1.6, pz: NEAR }); Object.assign(monster, { mode: 'chase', gaze: 0.65, speed: 0, whisper: false, onStairs: false }); pose(dt, NEAR); };
     // 换姿势：长头发别甩出去，趁没人看见垂好
-    h.settle = (go, n = 12) => { h.rig.initialized = false; h.gaze = 0; go(0); vrm.springBoneManager.reset(); for (let i = 0; i < 12; i++) vrm.springBoneManager.update(1 / 30); for (let i = 0; i < n; i++) go(1 / 30); };
-    h.settle(h.lunge); await X.warm();
+    h.settle = (go, n = 12) => { h.rig.initialized = false; h.gaze = 0; go(0); vrm.springBoneManager.reset(); for (let i = 0; i < 24; i++) vrm.springBoneManager.update(1 / 60); for (let i = 0; i < n; i++) go(1 / 30); };
+    X.her = h; h.settle(h.lunge); await nap(); await X.brew(mine); if (W.dead) return;
+    faceRoot.add(vrm.scene); layer(FACE); drawClose(); layer(0); root.add(vrm.scene); X.ready = true;
   };
-  // 她站在 p，脸朝 yaw。act：''走路、stand 站着、look 慢慢抬头看你、breath 凑到耳边、lunge 扑过来
-  X.herAt = (p, yaw, { act = '', speed = 0, dist = null, k = 1 } = {}) => {
-    const h = X.her; if (!h || h.face) return; const first = !X.herOn; h.root.position.copy(p);
-    let d = yaw - h.root.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); h.root.rotation.y = first ? yaw : h.root.rotation.y + clamp(d, -0.06, 0.06);
-    h.act = act; h.speed = speed; h.dist = dist; h.root.visible = X.herOn = true; if (first) h.settle(h.walk); W.dark(h.root, k);
+  // 她站在 p，脸朝 yaw。act：''走路、stand 站着、look 慢慢抬头看你、snap 猛地扭过头、breath 凑到耳边、lunge 扑过来、crawl 手脚并用爬上来；flip 倒吊着
+  X.herAt = (p, yaw, { act = '', speed = 0, dist = null, k = 1, flip = false, n = 12 } = {}) => {
+    const h = X.her; if (!h || h.face || !X.ready) return; const first = !X.herOn, turn = act === 'snap' ? 9 : 3.4 * X.dt; h.root.position.copy(p); if (act !== 'crawl' && !flip) h.root.position.y -= groundAt(p.x, p.y, p.z) % HALFH ? 0.05 : 0;
+    let d = yaw - h.root.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); h.root.rotation.set(0, first ? yaw : h.root.rotation.y + clamp(d, -turn, turn), flip ? Math.PI : 0); h.flip = flip;
+    h.act = act; h.speed = speed; h.dist = dist; h.root.visible = X.herOn = true; if (first) h.settle(h.walk, n); W.dark(h.root, k);
   };
-  X.herOff = () => { const h = X.her; X.herOn = false; if (h) { h.root.visible = false; if (h.face) { h.face = false; h.root.add(h.vrm.scene); crisp(false); } window.WW.action.endTrack('wraith'); } X.flash = 0; };
+  X.herOff = () => { const h = X.her; X.herOn = false; X.glare = 0; if (h) { h.root.visible = false; if (h.face) { h.face = false; h.root.add(h.vrm.scene); layer(0); crisp(false); } window.WW.action.endTrack('wraith'); } X.flash = 0; };
   // 脸对着脸，嘴已经张着
-  X.herFace = (from = {}) => { const h = X.her; if (!h) return false; h.from = Object.assign({ roll: 0, x: 0, y: 0 }, from); h.ft = 0; close.add(h.vrm.scene); W.dark(h.vrm.scene, 1); h.settle(h.lunge, X.settleN || 30); h.face = X.herOn = true; h.push = 1; X.flash = 1; crisp(true); return true; };
+  X.herFace = (from = {}) => { const h = X.her; if (!h || !X.ready) return false; h.from = Object.assign({ roll: 0, x: 0, y: 0 }, from); h.ft = 0; h.root.visible = false; faceRoot.add(h.vrm.scene); layer(FACE); W.dark(h.vrm.scene, 1); h.settle(h.lunge, X.settleN || 30); h.face = X.herOn = true; h.push = 1; X.flash = 1; crisp(true); return true; };
+  // 眼前正对着她的脸：头一帧就看着，不是慢慢转过去
+  X.herHead = (v = V()) => X.her && X.ready ? X.her.bone.head.getWorldPosition(v) : null;
   function herTick(dt) { const h = X.her; if (!h || !X.herOn || !dt) return; if (h.face) { h.push += dt * 0.5; h.ft += dt; h.lunge(dt); } else h.walk(dt); }
 
   // ---- 镜头
   const C = { p: {}, y: 0, vy: 0, pitch: -0.3, roll: 0, vr: 0, px: 0, vp: 0, fov: 0, base: 0, last: -1, lat: 0, yaw: 0 }; X.C = C;
   X.eyeV = 0; X.sway = 0; X.bagDrop = 0; X.dy = 0; X.yawOff = 0; X.pitchTo = -0.3; X.latTo = 0; X.push = 0; X.shake = 0;
+  X.dt = 0.016; X.glare = 0; X.dyRate = 3; let signYaw = 0;
   X.view = 'down'; let tr = null, stand = {};
   const target = (run) => {
-    const o = X.view === 'up' ? X.up.get(run ? run.s : 0) : X.down.get(run && X.view === 'down' ? run.s : X.view === 'rack' ? X.down.n : 0);
+    const o = X.view === 'up' ? X.up.get(run && run.phase !== 'rack' ? run.s : 0) : X.down.get(run && X.view === 'down' ? run.s : X.view === 'rack' ? X.down.n : 0);
     return o;
   };
   X.turnTo = (v, sec) => { stand = Object.assign({}, C.p); X.view = v; tr = { t: 0, sec }; };
@@ -723,39 +793,50 @@ function stageUp(W, X, T) {
   const aim = () => { const v = X.track, d = Math.atan2(-(v.x - camera.position.x), -(v.z - camera.position.z)) - C.p.yaw; X.yawOff = d - Math.PI * 2 * Math.round(d / (Math.PI * 2)); X.pitchTo = Math.atan2(v.y - camera.position.y, Math.hypot(v.x - camera.position.x, v.z - camera.position.z)); };
   X.lurch = (side) => { const m = X.calm ? 0.35 : 1; C.vy -= 2.5 * m; C.vr += side * 1.5 * m; C.vp -= 2.6 * m; X.shake = 0.3 * m; };
   let sw = 0; X.hush = false; X.hushK = 0;
+  // 竖屏窄：走近门口的时候头稍微偏过去一点，墙上的楼层号别切在画面外头
+  const signLook = (p) => {
+    if (!X.narrow || X.track || X.view === 'rack' || Math.abs(X.yawOff) > 0.02) return 0; const dx = p.x - XD, k = clamp((3 - dx) / 1, 0, 1) * clamp((dx - 0.75) / 0.5, 0, 1); if (!k) return 0;
+    let a = Math.atan2(dx, p.z) - p.yaw; a -= Math.PI * 2 * Math.round(a / (Math.PI * 2)); if (Math.abs(a) > 0.95) return 0;
+    const lim = Math.max(0.02, Math.atan(Math.tan(camera.fov * Math.PI / 360) * W.size.aspect) - Math.atan(0.27 / dx) - 0.05); return (a - clamp(a, -lim, lim)) * k;
+  };
+  // 立刻对准她的脸，不慢慢转
+  X.snapTo = (v) => { X.track = v; aim(); C.yaw = X.yawOff; C.pitch = X.pitchTo; };
   X.camera = (dt, run) => {
+    X.dt = dt;
     X.narrow = W.size.aspect < 0.9; X.rackDy = X.narrow ? -0.3 : -0.22; const p = target(run); if (X.view === 'rack') { p.x += X.narrow ? 0.62 : 0.85; p.z += X.narrow ? 0.26 : 0.4; p.y += X.narrow ? -0.2 : -0.36; p.yaw -= X.narrow ? 0.12 : 0.17; }
     if (tr) { tr.t += dt; const k = ease(clamp(tr.t / tr.sec, 0, 1)); let d = p.yaw - stand.yaw; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); const y = stand.yaw + d * k; p.x = lerp(stand.x, p.x, k); p.y = lerp(stand.y, p.y, k); p.z = lerp(stand.z, p.z, k); p.yaw = y; if (tr.t >= tr.sec) tr = null; }
     // 身子有惯性：脚一顿一顿，头是圆着走的
     if (C.s) { const q = C.s, a = 1 - Math.exp(-dt * 13), b = 1 - Math.exp(-dt * 9); let d = p.yaw - q.yaw; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); q.x += (p.x - q.x) * a; q.z += (p.z - q.z) * a; q.y += (p.y - q.y) * (1 - Math.exp(-dt * 20)); q.yaw += clamp(d * b, -5.2 * dt, 5.2 * dt); p.x = q.x; p.y = q.y; p.z = q.z; p.yaw = q.yaw; } else C.s = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
     C.p = p;
     const m = X.calm ? 0.35 : 1; X.hushK += ((X.hush ? 1 : 0) - X.hushK) * (1 - Math.exp(-dt * 4)); W.post.uVig.value = 0.48 + 0.5 * X.hushK;      // 憋着气：身子不晃了，四周收黑
-    C.vy += (-C.y * 190 - C.vy * 17) * dt; C.y += C.vy * dt; C.vr += (-C.roll * 120 - C.vr * 13) * dt; C.roll += C.vr * dt; C.vp += (-C.px * 110 - C.vp * 13) * dt; C.px += C.vp * dt;
+    fine(dt, (h) => { C.vy += (-C.y * 190 - C.vy * 17) * h; C.y += C.vy * h; C.vr += (-C.roll * 120 - C.vr * 13) * h; C.roll += C.vr * h; C.vp += (-C.px * 110 - C.vp * 13) * h; C.px += C.vp * h; });
     sw += ((run && run.mom > 0.02 ? run.foot : 0) - sw) * (1 - Math.exp(-dt * 9)); X.sway = sw * 0.017 * m; X.eyeV = C.y;
     if (X.track) aim();
     C.lat += (X.latTo - C.lat) * (1 - Math.exp(-dt * 4)); C.pitch += (X.pitchTo - C.pitch) * (1 - Math.exp(-dt * (X.track ? X.yawFast : 5))); C.yaw += (X.yawOff - C.yaw) * (1 - Math.exp(-dt * (X.yawFast || 6)));
-    const breath = Math.sin(W.t * 1.9) * 0.0035 * m * (1 - X.hushK), yaw = p.yaw + C.yaw, rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), fx = -Math.sin(yaw), fz = -Math.cos(yaw), off = X.sway + C.lat;
+    const breath = Math.sin(W.t * 1.9) * 0.0035 * m * (1 - X.hushK), yaw = p.yaw + C.yaw + (signYaw += (signLook(p) - signYaw) * (1 - Math.exp(-dt * 5))), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), fx = -Math.sin(yaw), fz = -Math.cos(yaw), off = X.sway + C.lat;
     X.shake = Math.max(0, X.shake - dt * 0.9); const q = X.shake * X.shake * 0.5 * m, r = () => (Math.random() - 0.5) * q;
     camera.position.set(p.x + rx * off + fx * X.push, p.y + EYE + C.y * m + breath + X.dy, p.z + rz * off + fz * X.push); camera.rotation.set(C.pitch + C.px * m + r(), yaw + r(), -X.sway * 0.75 + C.roll * m + r());
     if (camera.fov !== C.last) C.base = camera.fov; C.fov += (((run && (run.phase === 'down' || run.phase === 'up') ? run.mom : 0) * 6 * m + (X.fovKick || 0) - 4 * X.hushK) - C.fov) * (1 - Math.exp(-dt * 5)); camera.fov = C.base + C.fov; C.last = camera.fov; camera.updateProjectionMatrix();
     const lv = clamp(Math.round((p.y) / FH - 0.24), 0, LEVELS - 1); levels.forEach((l, i) => { l.g.visible = Math.abs(i - lv) <= 1; }); lamps.forEach((l, i) => { l.grp.visible = Math.abs(i / 2 - lv) <= 1.6; }); rack.visible = lv <= 1; shelf.forEach((b, i) => { if (!b.gone) b.o.visible = lv <= 1; });
   };
   X.frame = (dt, run) => { X.camera(dt, run); const k = lights(dt); handTick(dt, run, k); rackTick(dt); herTick(dt); bangTick(dt); dustTick(dt, k); };
-  X.signs = (labels) => levels.forEach((l, i) => l.paint(labels[i]));
+  X.signs = (labels) => levels.forEach((l, i) => { if (l.no !== labels[i]) { l.no = labels[i]; l.paint(labels[i]); } });
   X.place = () => { X.calm = calm(); X.view = 'down'; tr = null; X.signs([1, 2, 3, 4, 5, 6, 6]); X.fillRack(T.core({ seed: 1 }).bags); X.doorHome(false); cur = -1; X.goLamp(10); X.lit(true); X.frame(0.016, null); };
-  X.reset = () => { prev = X.far = -1; X.track = null; X.flick = 0; X.hush = false; bang.visible = hole.visible = false; bag.m.material = skins[0]; glow.forEach((l) => { l.on = false; l.k = 0; }); cur = -1; lit = false; tr = null; sel = -1; Object.assign(C, { s: null, y: 0, vy: 0, roll: 0, vr: 0, px: 0, vp: 0, lat: 0, yaw: 0, pitch: -0.3 }); X.yawOff = X.latTo = X.push = X.shake = X.bagDrop = X.fovKick = 0; X.yawFast = 6; X.lampK = 1; X.pitchTo = -0.3; X.showBag(false); kn.visible = false; X.herOff(); W.post.uFade.value = 0; W.post.uGain.value = 1; };
+  X.reset = () => { prev = X.far = -1; X.track = null; X.flick = 0; X.hush = false; bang.visible = hole.visible = false; bag.m.material = skins[0]; glow.forEach((l) => { l.on = false; l.k = 0; }); cur = -1; lit = false; tr = null; sel = -1; Object.assign(C, { s: null, y: 0, vy: 0, roll: 0, vr: 0, px: 0, vp: 0, lat: 0, yaw: 0, pitch: -0.3 }); X.yawOff = X.latTo = X.push = X.shake = X.bagDrop = X.fovKick = 0; X.yawFast = 6; X.dyRate = 3; X.glare = 0; signYaw = 0; X.lampK = 1; X.pitchTo = -0.3; X.showBag(false); kn.visible = false; X.herOff(); W.post.uFade.value = 0; W.post.uGain.value = 1; };
 }
 
 // ------------------------------------------------------------------ 一局：规则那边发生了什么，这边就演什么
 function wire(X, { g, W, S, H, T }) {
   const { camera } = W;
-  let run = null, bot = null, clock = 0, due = [], done = null, lastSec = -1, stepN = 0, echo = null, herN = 0, retryRes = null, home = false, shot = null, walker = null, followed = false, beatAt = 0, lamp0 = null;
+  let run = null, bot = null, clock = 0, due = [], done = null, lastSec = -1, stepN = 0, echo = null, herN = 0, retryRes = null, home = false, shot = null, walker = null, stalking = null, followed = false, beatAt = 0, lamp0 = null;
   const at = (sec, fn) => due.push({ at: clock + sec, fn });
-  const herPos = (d, side = 0) => { const p = X.up.get(run.s - d), c = Math.cos(p.yaw), s = -Math.sin(p.yaw); return { v: V(p.x + c * side, p.y, p.z + s * side), yaw: p.yaw + Math.PI, y: p.yaw }; };
+  const herPos = (d, side = 0) => { const p = X.up.get(run.s - d), c = Math.cos(p.yaw), s = -Math.sin(p.yaw); return { v: V(p.x + c * side, p.line, p.z + s * side), yaw: p.yaw + Math.PI, y: p.yaw }; };
+  // 离你 d 步远的地方（正数在身后），下楼、找袋子的时候也算
+  const near = (d) => (run.phase === 'up' ? herPos(d).v : run.phase === 'down' ? on3(X.down.get(run.s - d)) : V(0.4 + d * 0.5, 0.1, 0.6));
   const lampIdx = () => (lamp0 != null ? lamp0 : X.view === 'up' ? clamp(Math.floor((run.s + 6) / T.HALF), 0, 12) : X.view === 'rack' ? 0 : clamp(10 - Math.floor((run.s + 6) / T.HALF), 0, 10));
   const snap = () => { try { W.render(); shot = W.canvas.toDataURL('image/jpeg', 0.72); } catch (e) { shot = null; } };
   // 她自己在楼里走：path 是路，from → to 第几步，v 每秒几步
-  const downAt = (n) => X.down.get(clamp(n, 0, T.DOWN)), on3 = (p) => V(p.x, p.y, p.z);
+  const downAt = (n) => X.down.get(clamp(n, 0, T.DOWN)), on3 = (p) => V(p.x, p.line, p.z);
   const walk = (o) => { walker = Object.assign({ n: o.from, t: 0 }, o); };
   // 画面和巨响同一帧：灯满亮、脸撑满、一起砸下来
   const slam = (from, o = {}) => {
@@ -785,10 +866,12 @@ function wire(X, { g, W, S, H, T }) {
     tilt(d) { S.play('sway', { gain: -9, pan: d * 0.5 }); S.play('slosh', { gain: -15, pan: d * 0.5 }); X.jog(-d, 1.6); },
     right(d) { S.play('bag', { gain: -15, pan: d * 0.3 }); },
     lit(on) { X.lit(on); S.play(on ? 'lamp_on' : 'lamp_off', { at: X.lampPos(), gain: on ? -5 : -8, wet: 0.7 }); if (!X.hush) S.air(on ? -19 : -27, on ? 0.1 : 0.5); },
-    // 楼下的灯先亮了。有人在底下，低着头拐过去，走在你前头
+    // 楼下的灯先亮了，有人在底下。每局不一样：低着头拐过去，走在你前头；背对着你站在平台上；正往上走，朝你来
     peek() {
-      const a = run.n + 6, li = lampIdx(); echo = null; X.farLamp(clamp(li - 1, 0, 12)); S.play('lamp_on', { at: X.lampPos(), gain: 0 });
-      walk({ path: 'down', from: a, to: a + 7, v: 4.6, wait: 0.35, off: () => { X.farLamp(-1); S.play('lamp_off', { at: on3(downAt(a + 7)), gain: 2 }); } });
+      const a = run.n, li = lampIdx(), off = (n) => () => { X.farLamp(-1); S.play('lamp_off', { at: on3(downAt(n)), gain: 2 }); }; echo = null; X.farLamp(clamp(li - 1, 0, 12)); S.play('lamp_on', { at: X.lampPos(), gain: 0 });
+      if (run.peek === 'window') walk({ from: a + 8.2, to: a + 8.2, v: 0, until: () => run.n >= a + 4, off: off(a + 8) });
+      else if (run.peek === 'up') walk({ from: a + 12, to: a + 5.4, v: 4.4, wait: 0.2, turn: true, off: off(a + 6) });
+      else walk({ from: a + 6, to: a + 13, v: 4.6, wait: 0.35, off: off(a + 13) });
     },
     // 楼上砰的一声，有东西一路跑下来，到你背后停住。从这儿起，你每走一步，后面都跟着一步
     follow() {
@@ -798,38 +881,64 @@ function wire(X, { g, W, S, H, T }) {
     },
     // 经过那户的时候，里头有人整个撞在门上
     bang() {
-      const lv = Math.round(downAt(run.n).y / FH), zc = 0.72, v = X.bangAt(lv, zc); echo = null; X.lookAt(v, 30); X.fovKick = -12; X.shake = 0.9; X.flick = 0.5; X.lurch(-1);
+      const lv = Math.round(downAt(run.n).y / FH), zc = 0.72, v = X.bangAt(lv, zc); echo = null; X.snapTo(V(v.x, v.y - 0.1, v.z)); X.pushTo = X.push = -0.3; X.shake = 1; X.flick = 0.5; X.lurch(-1); X.puff(V(v.x + 0.25, v.y - 0.2, v.z), 120, 0.4);
       S.play('slam', { at: v, gain: 11, roll: 0.25, wet: 0.8 }); S.play('hit', { gain: -4 }); S.play('rattle', { at: v, gain: 6, roll: 0.3 }); at(0.2, () => S.play('slam', { at: v, gain: 3, roll: 0.3, rate: 1.2 })); at(0.33, () => { S.play('slam', { at: v, gain: 8, roll: 0.3, rate: 0.9 }); X.shake = 0.5; });
-      at(0.85, () => { X.lookAt(null, 6); X.fovKick = 0; });
+      at(0.85, () => { X.lookAt(null, 6); X.pushTo = 0; });
     },
-    // 灯灭了。前面平台的灯亮了一下，它站在那儿；再亮，已经到跟前了
+    // 灯灭了。前面平台的灯亮了一下；再亮，已经到跟前了。每局换一种来法：
+    // lunge 站在底下看着你，扑到脸前；crawl 手脚并用从底下爬上来；hang 底下没有人，它从楼上倒吊下来；ear 背对着你站着，再亮的时候在你左耳边上
     ahead() {
-      const n0 = run.n, li = lampIdx(), side = (n) => { const p = downAt(n); return { v: on3(p), yaw: Math.atan2(camera.position.x - p.x, camera.position.z - p.z) }; };
+      const n0 = run.n, li = lampIdx(), nx = clamp(li - 1, 0, 12), kind = run.shape, eye = () => camera.position, to = (v) => Math.atan2(eye().x - v.x, eye().z - v.z);
       echo = null; lamp0 = li; X.lit(false); S.play('lamp_off', { at: X.lampPos(), gain: -3 }); S.air(-34, 0.2);
-      at(0.42, () => { lamp0 = clamp(li - 1, 0, 12); X.goLamp(lamp0); X.lit(true); X.pitchTo = -0.3; S.play('lamp_on', { at: X.lampPos(), gain: 3 }); const q = side(n0 + 7.6); X.herAt(q.v, q.yaw, { act: 'stand' }); });
-      at(0.92, () => { X.lit(false); X.herOff(); S.play('lamp_off', { at: X.lampPos(), gain: 0 }); });
-      at(1.12, () => {
-        lamp0 = li; X.goLamp(li); S.cut(); X.slamOn(); X.lampK = 1.25; X.lit(true); X.herOff(); const p = camera.position, f = V(-Math.sin(X.C.p.yaw), 0, -Math.cos(X.C.p.yaw)), v = V(p.x + f.x * 0.98, p.y - EYE + 0.04, p.z + f.z * 0.98);
-        X.herAt(v, Math.atan2(p.x - v.x, p.z - v.z), { act: 'lunge' }); for (let i = 0; i < 8; i++) X.her?.walk(1 / 30); X.pitchTo = X.C.pitch = -0.16; X.shake = 1; X.fovKick = -8; S.play('hit', { gain: 3 }); S.play('shriek', { gain: -12, rate: 1.12, wet: 0.6 });
+      at(0.42, () => {
+        lamp0 = nx; X.goLamp(nx); X.lit(true); X.pitchTo = -0.3; S.play('lamp_on', { at: X.lampPos(), gain: 3 });
+        if (kind === 'crawl') walk({ from: n0 + 9, to: n0 + 6, v: 5, act: 'crawl', turn: true, off() {} });
+        else if (kind !== 'hang') { const v = on3(downAt(n0 + 7.6)); X.herAt(v, to(v) + (kind === 'ear' ? Math.PI : 0), { act: 'stand' }); }
       });
-      at(1.5, () => { X.herOff(); X.lit(false); X.lampK = 1; X.fovKick = 0; S.play('lamp_pop', { at: X.lampPos(), gain: 0 }); });
-      at(1.76, () => { lamp0 = null; X.goLamp(lampIdx()); X.lit(true); S.play('lamp_on', { at: X.lampPos(), gain: -5 }); S.air(-19, 0.4); for (let k = 0; k < 7; k++) at(k * 0.15, () => S.play('her', { at: on3(downAt(n0 + 4 + k * 1.6)), gain: 6 - k, n: k, wet: 1.3 })); });
+      at(0.95, () => { walker = null; X.lit(false); X.herOff(); S.play('lamp_off', { at: X.lampPos(), gain: 0 }); });
+      at(1.2, () => {
+        const c = eye(), y = X.C.p.yaw, foot = c.y - EYE, put = (f, l, h) => V(c.x - Math.sin(y) * f - Math.cos(y) * l, h, c.z - Math.cos(y) * f + Math.sin(y) * l); X.herOff();
+        const v = kind === 'crawl' ? put(0.42, 0, foot + 0.12) : kind === 'hang' ? put(0.72, 0, c.y + 1.36) : kind === 'ear' ? put(0.16, 0.5, foot) : put(0.8, 0, foot - 0.1);
+        X.herAt(v, to(v), { act: kind === 'ear' ? 'breath' : kind === 'crawl' ? 'crawl' : 'lunge', flip: kind === 'hang', n: 20 }); const h = X.herHead();
+        lamp0 = li; X.goLamp(li); S.cut(); X.slamOn(); X.lampK = 1.3; X.glare = 1; X.shake = 1; X.fovKick = -10; if (h) X.snapTo(h); else window.WW.fx?.hit?.({ image: window.WW.games.asset('img/scare/' + (X.narrow ? 'tilt_tears_sq' : 'tilt_tears') + '.jpg'), ms: 480, motion: ['stop', 'zoom'], after: 'snap' });
+        S.play('hit', { gain: 4 }); S.play('shriek', { gain: -9, rate: { lunge: 1.12, crawl: 0.86, hang: 1.2, ear: 1 }[kind], wet: 0.6 });
+      });
+      at(1.66, () => { X.herOff(); X.lookAt(null, 8); X.lit(false); X.lampK = 1; X.fovKick = 0; S.play('lamp_pop', { at: X.lampPos(), gain: 0 }); });
+      at(1.86, () => { lamp0 = null; X.goLamp(lampIdx()); X.lit(true); S.play('lamp_on', { at: X.lampPos(), gain: -5 }); S.air(-19, 0.4); for (let k = 0; k < 7; k++) at(k * 0.15, () => S.play('her', { at: on3(downAt(n0 + 4 + k * 1.6)), gain: 6 - k, n: k, wet: 1.3 })); });
     },
-    rack() { followed = false; echo = null; X.turnTo('rack', 0.6); X.pitchTo = X.narrow ? -0.29 : -0.14; },
+    // 站在黑里不动：脚步从背后一步一步近了，最后一下就在脖子后头。动一下，灯亮，没有人
+    stalk(sec) {
+      const mark = stalking = {}, n = 6; echo = null; S.air(-36, 0.6); S.play('rail', { at: near(5), gain: 2, wet: 1.3 });
+      for (let k = 0; k < n; k++) at(0.5 + k * (sec - 1.5) / n, () => stalking === mark && S.play('her', { at: near(5 - k * 0.85), gain: 2 + k, n: k, wet: 1.1 - k * 0.12 }));
+      at(sec - 1.5, () => stalking === mark && S.play('heart', { gain: -6 })); at(sec - 0.95, () => stalking === mark && S.play('ear', { gain: 1, pan: -0.7, wet: 0.1 }));
+    },
+    scatter() { stalking = null; S.air(-19, 0.2); S.play('exhale', { gain: -3, wet: 0.2 }); },
+    // 乱按一气：整个人摔在台阶上，灯碰灭了，听见它朝你跑过来，停在头顶上
+    tumble(d) {
+      X.lurch(d.side); H.down(d.side, true); X.dyRate = 13; X.dyTo = -1.02; X.pitchTo = X.C.pitch - 0.25; X.C.vr += d.side * 3 * (X.calm ? 0.3 : 1); X.shake = 0.8; S.play('trip', { gain: 5 }); S.play('hit', { gain: -5 }); if (run.phase === 'up') { X.jog(d.side, 5); S.play('slosh', { gain: -5, pan: 0.3 }); }
+      at(0.1, () => S.play('lamp_pop', { at: X.lampPos(), gain: 0 })); for (let k = 0; k < 6; k++) at(0.45 + k * 0.13, () => S.play('her', { at: near(5.5 - k), gain: 3 + k, n: k, wet: 1 })); at(1.3, () => S.play('ear', { gain: 0, pan: 0.6, wet: 0.15 }));
+      at(1.35, () => { X.dyRate = 5; X.dyTo = 0; });
+    },
+    // 不是芝士的：拎起来轻飘飘一只空袋子，又搁回去；写着自己名字的那袋，里头有东西在往回拽
+    tug(d) {
+      X.tug(d.i, d.mine); H.phoneNo(); if (!d.mine) { S.play('bag', { gain: -5 }); at(0.4, () => S.play('bag', { gain: -9, rate: 0.85 })); return; }
+      S.play('bag', { gain: -5 }); at(0.2, () => { S.play('slam', { at: X.shelf()[d.i].o.position.clone(), gain: 3, rate: 1.25 }); S.play('rail', { gain: -6 }); X.shake = 0.6; X.flick = 0.35; X.puff(X.shelf()[d.i].home, 60, 0.15); if (d.n > 1) S.play('croak', { at: X.shelf()[d.i].home, gain: 4 }); });
+    },
+    rack() { followed = false; echo = null; H.phone('near'); X.turnTo('rack', 0.45); X.pitchTo = X.narrow ? -0.29 : -0.14; },
     sel(i) { X.select(i); S.play('bag', { gain: -11, pan: ((i % 3) - 1) * 0.4, rate: 0.96 + Math.random() * 0.1 }); X.yawOff = ((i % 3) - 1) * (X.narrow ? -0.03 : -0.06); },
     open(d) { X.flip(d.i, d.name); S.play('bag', { gain: -14, rate: d.fresh ? 1.06 : 0.86 }); },
     mine() { S.play('lamp_off', { at: X.lampPos(), gain: -5 }); at(0.55, () => S.play('her', { at: V(1.2, 0.1, 0.9), gain: -1, n: 1 })); at(0.55, () => S.play('heart', { gain: -9 })); },
-    take(i) { X.shelf()[i].gone = true; X.takeOff(i); X.showBag(true); S.play('bag', { gain: -7, n: 2 }); S.play('slosh', { gain: -16 }); X.yawOff = 0; X.signs(T.LABEL_UP); at(0.45, () => { X.turnTo('up', 0.86); X.pitchTo = 0.13; }); },
+    take(i) { X.shelf()[i].gone = true; X.takeOff(i); X.showBag(true); S.play('bag', { gain: -7, n: 2 }); S.play('slosh', { gain: -16 }); X.yawOff = 0; X.signs(T.LABEL_UP); H.phone(null); at(0.15, () => { X.turnTo('up', 0.8); X.pitchTo = 0.13; }); },
     up() { X.lit(true); },
     // 它跟上来了：你自己先憋住一口气，脚并拢，袋子不晃，屋檐底下的风声都没了，只剩它的脚步和你的心跳
     near() { herN = 0; echo = null; X.latTo = 0; S.play('rail', { at: herPos(6).v, gain: 3, wet: 1.3 }); S.play('her', { at: herPos(5.5).v, gain: 4, n: 0 }); at(0.35, () => run && run.her && !run.her.gone && hush(true)); },
     pass(h) { S.play('pant', { at: herPos(h.d).v, gain: -3, rate: 0.62, wet: 0.2 }); },
-    stay(h) { if (h.act === 'stand') S.play('pant', { gain: -11, pan: -0.7, rate: 0.58, wet: 0.2 }); else { S.play('ear', { gain: h.act === 'breath' ? 2 : -3, pan: h.act === 'breath' ? 0.75 : -0.75, wet: 0.1 }); if (h.act === 'look') at(0.9, () => run && run.her === h && S.play('croak', { gain: -9, pan: -0.5, wet: 0.25 })); } },
+    stay(h) { if (h.act === 'snap') { S.play('croak', { at: X.herHead() || herPos(h.d).v, gain: 7, rate: 1.15 }); S.play('heart', { gain: -3 }); X.shake = 0.35; } else if (h.act === 'stand') S.play('pant', { gain: -11, pan: -0.7, rate: 0.58, wet: 0.2 }); else { S.play('ear', { gain: h.act === 'breath' ? 2 : -3, pan: h.act === 'breath' ? 0.75 : -0.75, wet: 0.1 }); if (h.act === 'look') at(0.9, () => run && run.her === h && S.play('croak', { gain: -9, pan: -0.5, wet: 0.25 })); } },
     passed() { hush(false); S.air(run.lit ? -19 : -27, 0.6); S.play('exhale', { gain: 3, wet: 0.2 }); },
     // 没站住：灯一亮，它就在你左边。整张脸横着撞进来，把你挤到墙上
     shove(h) {
-      hush(false); run.lit = true; const ahead = h.d < 0; slam({ roll: ahead ? -0.35 : 0.6, x: ahead ? 0.4 : -1 }, { hit: 5, cry: -7 }); X.lurch(ahead ? -1 : 1); X.latTo = 0.2;
-      at(0.55, () => { X.herOff(); X.fovKick = 0; X.lampK = 1; X.latTo = 0; X.flick = 0.3; }); at(0.62, () => S.play('lamp_pop', { at: X.lampPos(), gain: 0 })); for (let k = 0; k < 7; k++) at(0.8 + k * 0.17, () => run && S.play('her', { at: herPos(-2 - k * 1.5).v, gain: 5 - k, n: k, wet: 1.2 }));
+      hush(false); stalking = walker = null; X.farLamp(-1); run.lit = true; const ahead = h.d < 0; slam({ roll: ahead ? -0.35 : 0.6, x: ahead ? 0.4 : -1 }, { hit: 5, cry: -7 }); X.lurch(ahead ? -1 : 1); X.latTo = 0.2;
+      at(0.55, () => { X.herOff(); X.fovKick = 0; X.lampK = 1; X.latTo = 0; X.flick = 0.3; }); at(0.62, () => S.play('lamp_pop', { at: X.lampPos(), gain: 0 })); for (let k = 0; k < 7; k++) at(0.8 + k * 0.17, () => run && S.play('her', { at: near(-2 - k * 1.5), gain: 5 - k, n: k, wet: 1.2 }));
     },
     // 又是 3 楼：灯虚了一下，后面那一步也没跟上来
     again3() { echo = null; X.flick = 0.7; S.play('sizzle', { at: X.lampPos(), gain: -2 }); S.air(-40, 0.05); at(0.9, () => S.air(-19, 0.8)); },
@@ -870,14 +979,14 @@ function wire(X, { g, W, S, H, T }) {
     // 全黑里头，那一声又来了：这回没有隔着门，就在你耳朵边上。字和声音同一帧
     win(r) { if (r.why === 'open') { S.play('laileNear', { gain: 9, pan: -0.6, wet: 0 }); S.play('dark', { gain: -4 }); } finish(r, 0, 3.8); },
     lose(r) {
-      H.show(false); echo = null; hush(false); X.farLamp(-1); walker = null;
+      H.show(false); H.phone(null); echo = null; hush(false); X.farLamp(-1); walker = stalking = null;
       if (r.why === 'caught') {
         hush(false); X.latTo = X.C.lat; X.yawOff = X.C.yaw; X.pitchTo = X.C.pitch; slam({ roll: [-0.25, 0.3, 0][herN % 3], y: -0.6 }, { hit: 5, cry: -5 }); X.fovKick = -14; X.shake = 1.1;
         at(0.62, () => { snap(); black(true); S.play('lamp_pop', { gain: 0 }); }); finish(r, 0.95, 0);
       } else { S.play('lamp_off', { at: X.lampPos(), gain: -2 }); X.C.vy -= 1; at(0.05, () => X.lit(false)); S.air(-30, 0.4); S.play('pant', { gain: -14, rate: 0.7 }); at(0.12, () => { X.lit(true); snap(); X.lit(false); }); at(0.85, () => { black(true); S.play('dark', { gain: -4 }); }); finish(r, 1.1, 0); }
     },
   };
-  const hand = (r) => { const d = done; done = null; d && d(Object.assign({}, r, { presses: run.presses, took: run.took, face: run.face.kind })); };
+  const hand = (r) => { const d = done; done = null; d && d(Object.assign({}, r, { presses: run.presses, took: run.took, face: run.face.kind, shape: run.shape, peek: run.peek })); };
   function finish(r, wait, stay) { if (r.why === 'peep') { at(0.5, () => { black(true); S.play('lamp_off', { gain: -4 }); }); at(1.1, () => { X.over = r; hand(r); }); return; } at(wait, () => { X.herOff(); H.end(T.lineOf(r), shot); X.over = r; at(stay, () => hand(r)); }); }
 
   X.pushRate = 2.2; X.swRate = 4.2;
@@ -886,6 +995,7 @@ function wire(X, { g, W, S, H, T }) {
     if (!run || run.result || X.auto) return;
     if (!run.her && (run.phase === 'down' || run.phase === 'up') && !run.freeze && !run.stun) H.down(k); run.press(k); tell();
   };
+  X.take = () => { if (run && run.phase === 'rack') run.tug(); else if (run && run.phase === 'door' && !run.result) X.press(1); };
   // 该踩哪只，按下去那一刻就换，不等下一帧
   const tell = () => { H.clear(!!X.her?.face || run.phase !== 'rack' && run.freeze > 0); H.want(run.want); H.mode(run.phase === 'rack' ? 'bag' : run.phase === 'door' ? 'fist' : 'foot'); };
   // 直接点那一袋也行；手机上按键盖住了下面两层，点在脚印外面的先看看底下是不是袋子
@@ -893,7 +1003,7 @@ function wire(X, { g, W, S, H, T }) {
     if (run && run.phase === 'door' && !run.result) { X.press(run.knocks % 2 ? 1 : -1); return true; }      // 直接敲门板也行
     if (!run || run.phase !== 'rack') return false; const r = W.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
     const h = ray.intersectObjects(X.shelf().filter((b) => b.o.visible).map((b) => b.o), true)[0]; if (h) { let o = h.object; while (o && o.userData.bag == null) o = o.parent; if (o) { run.pick(o.userData.bag); return true; } }
-    return false;
+    if (run.sel >= 0 && run.bags[run.sel].open) { run.tug(); return true; } return false;
   };
   W.canvas.addEventListener('pointerdown', H.tapBag);
 
@@ -901,30 +1011,33 @@ function wire(X, { g, W, S, H, T }) {
     clock += dt;
     if (run && !run.result && X.live) { if (bot) { X.auto = false; bot(); } run.tick(dt); }
     for (const q of due.filter((x) => x.at <= clock)) { due.splice(due.indexOf(q), 1); q.fn(); }
-    X.dy += ((X.dyTo || 0) - X.dy) * (1 - Math.exp(-dt * 3)); X.push += ((X.pushTo || 0) - X.push) * (1 - Math.exp(-dt * X.pushRate)); X.sw = (X.sw || 0) + ((X.swingTo || 0) - (X.sw || 0)) * (1 - Math.exp(-dt * X.swRate)); X.swing(X.sw);
+    X.dy += ((X.dyTo || 0) - X.dy) * (1 - Math.exp(-dt * X.dyRate)); X.push += ((X.pushTo || 0) - X.push) * (1 - Math.exp(-dt * X.pushRate)); X.sw = (X.sw || 0) + ((X.swingTo || 0) - (X.sw || 0)) * (1 - Math.exp(-dt * X.swRate)); X.swing(X.sw);
     if (run) {
       const li = lampIdx(); if (X.goLamp(li)) S.play('lamp_on', { at: X.lampPos(), gain: -9 });
-      if (run.result) { /* 镜头也归结局管 */ } else if (run.freeze > 0) { /* 正吓着他，头归那一段管 */ } else if (run.phase === 'down') X.pitchTo = -0.36 - 0.05 * run.mom; else if (run.phase === 'up' && !run.her && X.view === 'up') X.pitchTo = 0.10;
+      if (run.result) { /* 镜头也归结局管 */ } else if (run.freeze > 0) { /* 正吓着他，头归那一段管 */ } else if (run.stun > 0 && X.dyTo) { /* 摔在地上 */ } else if (run.phase === 'down') X.pitchTo = (walker ? -0.56 : -0.36) - 0.05 * run.mom; else if (run.phase === 'up' && !run.her && X.view === 'up') X.pitchTo = 0.10;
       // 它的脚步：平时学着你走，你停了，它多走一步
       if (echo && clock > echo.t && !run.her) { S.play('her', { at: run.phase === 'down' ? on3(downAt(run.s - 4.5)) : herPos(run.n > 90 ? 4.2 : 5.6).v, gain: -5, rate: 0.94 + Math.random() * 0.1, wet: 1.3 }); if (echo.extra) echo = null; else echo = { t: clock + 0.52, extra: true, last: clock }; }
       if (walker) {
-        const k = walker; k.t += dt; if (k.t > (k.wait || 0)) k.n = Math.min(k.to, k.n + k.v * dt); const p = downAt(k.n);
-        if (k.n >= k.to || run.phase !== 'down') { walker = null; X.herOff(); k.off(); } else { X.herAt(on3(p), p.yaw + Math.PI, { speed: 1.2, dist: k.n * 0.875 }); const q = Math.floor(k.n / 1.1); if (q !== k.q) { k.q = q; S.play('her', { at: on3(p), gain: 5, n: q, wet: 1.2 }); } }
+        const k = walker; k.t += dt; if (k.t > (k.wait || 0)) k.n = k.to < k.n ? Math.max(k.to, k.n - k.v * dt) : Math.min(k.to, k.n + k.v * dt); const p = downAt(k.n);
+        if ((k.until ? k.until() || k.t > 9 : k.n === k.to) || run.phase !== 'down') { walker = null; X.herOff(); k.off(); } else { X.herAt(on3(p), p.yaw + (k.turn ? 0 : Math.PI), k.v ? { act: k.act || '', speed: 1.2, dist: Math.abs(k.n - k.from) * 0.875 } : { act: 'stand' }); const q = Math.floor(k.n / 1.1); if (q !== k.q && k.v) { k.q = q; S.play('her', { at: on3(p), gain: 5, n: q, wet: 1.2 }); } }
       }
       const h = run.her;
-      if (run.result || X.her?.face || run.freeze > 0) { /* 那张脸归那一段管 */ } else if (h && (h.off = h.off || (h.gone && run.lit))) { X.herOff(); X.yawOff = 0; X.latTo = 0; X.bagDrop = 0; herN = 0;      // 灯再亮的时候，前面已经没有人了
-      } else if (h) {
-        X.latTo = h.d < 5 ? 0.24 : 0; if (X.narrow) X.bagDrop = h.d < 2.2 && !h.gone ? -0.13 : 0;      // 手机上袋子正好挡在它脸前面：手往下沉一点
+      if (run.result || X.her?.face || run.freeze > 0) { /* 那张脸归那一段管 */ } else if (h) {
+        X.latTo = h.d < 5 && !h.gone ? 0.3 : 0; X.pushTo = h.d < 1.4 && !h.gone ? -0.2 : 0; if (X.narrow) X.bagDrop = h.d < 2.2 && !h.gone ? -0.13 : 0;      // 手机上袋子正好挡在它脸前面：手往下沉一点
         const p = herPos(h.d, h.kind === 'behind' && h.d > 0 ? -0.44 : -0.36), look = h.act === 'look' || h.act === 'breath';
         const n = Math.floor((8 - h.d) / 0.78); if (n !== herN) { herN = n; S.play('her', { at: p.v, gain: h.d > 0 ? 6 - h.d * 0.7 : 4 + h.d * 0.7, n, wet: h.d > 2 ? 1 : 0.5 }); }
-        const yaw = look ? Math.atan2(camera.position.x - p.v.x, camera.position.z - p.v.z) : h.d < h.legs[0]?.[0] ? p.yaw + Math.PI : p.yaw;
-        if (h.d < 2.4) X.herAt(p.v, yaw, { act: h.act, speed: h.stay > 0 ? 0 : 1.2, dist: (8 - h.d) * 0.875 / 0.78 }); else X.herOff();
+        const yaw = look || h.act === 'snap' ? Math.atan2(camera.position.x - p.v.x, camera.position.z - p.v.z) : h.d < h.legs[0]?.[0] ? p.yaw + Math.PI : p.yaw;
+        if (h.d < 2.4 && h.d > -12.5) X.herAt(p.v, yaw, { act: h.act, speed: h.stay > 0 ? 0 : 1.2, dist: (8 - h.d) * 0.875 / 0.78 }); else X.herOff();
+        X.glare += ((h.act === 'look' || h.act === 'snap' ? 0.42 : 0) - X.glare) * (1 - Math.exp(-dt * 6));      // 转过脸来：看得见那张脸
         // 眼睛自己偏过去看它
         if (h.act === 'breath') {        // 忍不住慢慢往左边看：脸就贴在那儿
           const a = Math.atan2(camera.position.x - p.v.x, camera.position.z - p.v.z) - p.y; X.yawFast = 2.1; X.yawOff = a - Math.PI * 2 * Math.round(a / (Math.PI * 2)) + (X.narrow ? 0.04 : -0.04); X.pitchTo = -0.05;
-        } else if (h.d < 0.6 && h.d > -3.4 && (h.kind !== 'behind' || h.d < 0)) { X.yawFast = 6; X.yawOff = X.narrow ? 0.5 : look ? 0.42 : 0.3; X.pitchTo = look ? -0.04 : -0.12; } else X.yawOff = 0;
+        } else if (h.d < 1 && !h.gone && (h.kind !== 'behind' || h.d < 0)) {      // 它走到哪儿，眼睛跟到哪儿：脸和头发都在画面里
+          const v = X.herHead() || V(p.v.x, p.v.y + 1.3, p.v.z), c = camera.position; let a = Math.atan2(c.x - v.x, c.z - v.z) - X.C.p.yaw; a -= Math.PI * 2 * Math.round(a / (Math.PI * 2));
+          X.yawFast = 7; X.yawOff = clamp(a, -0.35, 1.5) * (X.narrow ? 0.95 : 0.7); X.pitchTo = clamp(Math.atan2(v.y - 0.06 - c.y, Math.hypot(v.x - c.x, v.z - c.z)), -0.62, 0.3) * (X.narrow ? 0.95 : 0.8);
+        } else { X.yawFast = 5; X.yawOff = 0; if (h.gone) X.pitchTo = 0.1; }
         if (X.hush && clock > beatAt) { const close = clamp(1 - h.d / 6, 0, 1); beatAt = clock + 0.95 - 0.35 * close; S.play('heart', { gain: -13 + 9 * close, wet: 0.1 }); H.beat(); }
-      } else if (herN) { herN = 0; hush(false); X.herOff(); X.yawOff = 0; X.latTo = 0; X.bagDrop = 0; }
+      } else if (herN) { herN = 0; hush(false); X.herOff(); X.yawOff = X.latTo = X.pushTo = X.bagDrop = 0; }
       if (X.hush && !(h && !h.gone)) hush(false);
       if (!retryRes) tell(); H.temp(run.temp, run.K.cold, run.K.hot);
       const s2 = Math.floor(run.clock * 2); if (s2 !== lastSec && !run.result && !run.answer) { lastSec = s2; S.level(); H.watch(run.clock, s2 % 2 === 0); if (s2 % 2 === 0) S.play(s2 % 4 === 0 ? 'tick' : 'tock', { gain: run.lit ? -27 : -17, pan: 0.5, wet: 0.2 }); }
@@ -933,69 +1046,87 @@ function wire(X, { g, W, S, H, T }) {
   });
 
   X.play = (o) => new Promise((res) => {
-    due = []; walker = lamp0 = null; followed = false; X.pushRate = 2.2; X.swRate = 4.2; H.still(false); X.reset(); H.unend(); H.root.classList.remove('is-over'); echo = null; herN = 0; lastSec = -1; shot = null; home = !!o.home; X.pushTo = X.swingTo = X.sw = X.push = X.dyTo = X.dy = 0; X.over = null;
+    due = []; walker = stalking = lamp0 = null; H.phone(o.start ? null : 'side'); followed = false; X.pushRate = 2.2; X.swRate = 4.2; H.still(false); X.reset(); H.unend(); H.root.classList.remove('is-over'); echo = null; herN = 0; lastSec = -1; shot = null; home = !!o.home; X.pushTo = X.swingTo = X.sw = X.push = X.dyTo = X.dy = 0; X.over = null;
     X.view = o.start ? 'up' : 'down'; X.signs(o.start ? T.LABEL_UP : [1, 2, 3, 4, 5, 6, 6]);
-    run = T.core({ again: o.again, home: o.home, start: o.start, skip: o.skip, seed: o.seed, name: o.name, tune: o.tune, on: (t, d) => E[t]?.(d) }); X.run = run;
+    run = T.core({ again: o.again, home: o.home, start: o.start, skip: o.skip, skipShape: o.skipShape, skipPeek: o.skipPeek, seed: o.seed != null ? o.seed : X.seed, name: o.name, tune: o.tune, on: (t, d) => E[t]?.(d) }); X.run = run;
     X.fillRack(run.bags); X.doorHome(home); X.goLamp(o.start ? 0 : 10); if (o.start) { run.bags.forEach((b, i) => { if (b.fresh) { X.shelf()[i].gone = true; X.shelf()[i].o.visible = false; } }); X.showBag(true); X.pitchTo = 0.1; } X.lit(true); S.play('lamp_on', { at: X.lampPos(), gain: -5 }); S.air(-19, 0.4);
     bot = o.bot && window.TakeoutBot ? window.TakeoutBot.makeBot(run, o.bot, o.botSeed || 3) : null; X.live = true; H.show(true); done = res;
-    if (g.opts.face) { run.face.n += { front: 10, above: 1, turn: 5, side: 6 }[g.opts.face] - run.face.n % T.HALF; run.face.kind = g.opts.face; } if (g.opts.wait) run.kinds = [g.opts.wait, g.opts.wait, g.opts.wait];      // 只给试玩页
+    if (g.opts.face) { run.face.n += { front: 10, above: 1, turn: 5, side: 6 }[g.opts.face] - run.face.n % T.HALF; run.face.kind = g.opts.face; } if (g.opts.shape) run.shape = g.opts.shape; if (g.opts.peek) run.peek = g.opts.peek; if (g.opts.wait) run.kinds = [g.opts.wait, g.opts.wait, g.opts.wait];      // 只给试玩页
     if (g.opts.jump && !o.start) X.jump(g.opts.jump);
   });
+  // 开场前关着灯先走一遍楼：每层的灯、影子、贴图、袋子上的名字都送进显卡，正式开始接着画，不顿
+  X.rehearse = async (o) => {
+    X.seed = o.seed != null ? o.seed : (Math.random() * 1e9) | 0;
+    const p = H.phone(); S.quiet = true; X.play(o); H.phone(p); const nap = () => new Promise((r) => setTimeout(r, 0));
+    for (const n of [104, 91, 80, 69, 58, 47, 36, 25, 14, 3, 0]) { if (W.dead) break; run.n = run.s = n; X.C.s = null; W.step(0.03); await nap(); }
+    X.live = false; X.herOff(); X.lit(false); S.quiet = false;
+  };
   // 只给试玩页：直接跳到某一段
   X.jump = (to) => {
     const r = run, n = { up: 0, floor3: 62, near1: r.nears[0] - 6, near2: r.nears[1] - 6, near3: r.nears[2] - 6, face: r.face.n - 6, door: T.UP - 5 }[to]; if (to === 'rack') { r.n = r.s = T.DOWN - 3; r.free = true; X.C.s = null; return; }
-    Object.assign(r, { phase: 'up', free: true, found: 2, n, s: n, nextKick: n + 8, floor: T.LABEL_UP[Math.floor((n + 2) / T.FLOOR)], took: { temp: r.temp, clock: r.clock } }); X.signs(T.LABEL_UP); X.view = 'up'; X.C.s = null; X.showBag(true);
+    Object.assign(r, { phase: 'up', free: true, found: 2, n, s: n, nextKick: n + 8, floor: T.LABEL_UP[Math.floor((n + 2) / T.FLOOR)], took: { temp: r.temp, clock: r.clock } }); X.signs(T.LABEL_UP); X.view = 'up'; X.C.s = null; X.showBag(true); H.phone(null);
   };
   X.retry = () => new Promise((res) => { const q = { from: clock + 0.45, res }; retryRes = q; H.show(true); H.side(false); H.clear(false); H.mode('foot'); H.want(0); at(20, () => { if (retryRes === q) { retryRes = null; res(false); } }); }).then((v) => { H.side(true); H.unend(); return v; });
 }
 
 // ------------------------------------------------------------------ 上场
 const LAMP = 0xffd2a0;
-// 画质降到底还是慢：楼道只画一半大再放大，字和按键照样清楚
-function thin(W) {
-  let rt = null, on = false, slow = 0, at = 0; const R = W.renderer, set = R.setRenderTarget, size = W.resize;
+// 慢了降清晰度，跑稳了再一级一级升回去。0 全清，1、2 逐级变小并且不投影子，3 楼道只画一半大再放大，字和按键照样清楚
+// 不许重编材质，那要停好几秒：影子的开关不动，只让谁都不投影子
+function pace(W, X) {
+  let rt = null, lv = 0, slow = 0, good = 0, at = 0, n = 0, sum = 0, wait = 0, up = -99; const R = W.renderer, set = R.setRenderTarget, size = W.resize, cast = new Set();
   R.setRenderTarget = function (t, ...a) { rt = t || rt; return set.call(this, t, ...a); }; W.render(); R.setRenderTarget = set;
-  const cut = () => { if (!on) return; const k = Math.min(0.5, 420 / W.size.lowW); rt.setSize(Math.round(W.size.lowW * k), Math.round(W.size.lowH * k)); };
+  const cut = () => { if (lv < 3) return; const k = Math.min(0.5, 420 / W.size.lowW); rt.setSize(Math.round(W.size.lowW * k), Math.round(W.size.lowH * k)); };
   W.resize = () => { const s = W.size; size(); if (W.size !== s) cut(); };
-  W.thin = () => { if (on) return; on = true; rt.samples = 0; cut(); W.render(); };
-  // 玩到一半降画质不许重编材质，那要停好几秒：影子的开关不动，只让谁都不投影子
-  W.setQuality = (lv) => { W.q.level = Math.min(2, lv); W.noCast(); W.size.w = 0; W.resize(); W.render(); };
-  W.noCast = () => { if (W.q.level) W.scene.traverse((m) => { if (m.isMesh) m.castShadow = false; }); };
-  if (W.q.level === 2 && W.fps < 24) W.thin();
-  W.onTick((dt) => { at += dt; if (on || at < 2) return; at = 0; slow = W.q.level === 2 && W.fps < 22 ? slow + 1 : 0; if (slow > 1) W.thin(); });
+  const go = (to) => {
+    lv = to; W.q.level = Math.min(2, lv); slow = good = 0; W.scene.traverse((m) => { if (!m.isMesh) return; if (lv && m.castShadow) { cast.add(m); m.castShadow = false; } else if (!lv && cast.has(m)) m.castShadow = true; }); if (!lv) cast.clear();
+    W.size.w = 0; W.resize(); W.render();
+  };
+  // 开场前先画几帧掐表：明摆着跑不动的机器，一上来就用低一级的
+  W.gauge = async () => { const gl = R.getContext(), px = new Uint8Array(4); const run = () => { for (let i = 0; i < 2; i++) { W.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } }; run(); for (let to = 0; to < 3; to++) { const t = performance.now(); run(); await new Promise((r) => setTimeout(r, 0)); if (performance.now() - t < 70) return; go(to + 1); } };
+  W.level = () => lv; W.setLevel = go; let last = 0;
+  W.onTick(() => {
+    const t = performance.now(), ms = t - last; last = t; if (ms > 1000 || X.her?.face || g0()) { n = sum = 0; at = t; return; }
+    n++; sum += ms; if (t - at < 2000) return; const fps = n * 1000 / sum; at = t; n = sum = 0; W.fps = fps;
+    if (fps < 27 && lv < 3) { good = 0; if (++slow > 1) { if (t - up < 12000) wait = t + 45000; go(lv + 1); } } else { slow = 0; if (fps > 45 && lv && t > wait && ++good > 1) { up = t; go(lv - 1); } }
+  });
+  const g0 = () => !X.live;
 }
 export async function open(g, T, o) {
-  const X = {};
-  const got = await mount(g, {
-    title: '外卖凉了', minFps: 2,        // 再慢也先让他玩：最低画质还不够，就只画一半大（thin）；两帧都没有才算开不了
-    world: { hd: true, fog: 0.15, fogColor: 0x05060a, ambient: 0.3, ambientColor: 0x7488b0, hfov: 82, vfovMin: 60, vfovMax: 88 },
-    async build(W) {
-      [X.B, X.denim] = await Promise.all([building(W, T), W.tex('img/games/pbr/denim_fabric_diff.jpg', { repeat: [2, 3], max: 512 })]);
-      stageUp(W, X, T);
-      X.up = route(T, true); X.down = route(T, false);
-      X.place();
-    },
-  });
+  const X = {}, mark = (k) => { (X.log = X.log || []).push([k, Math.round(performance.now())]); };
+  // 楼不在开面板以前搭：面板和「开始」先出来，楼和她在他看着开局卡、看着手机的时候装
+  const got = await mount(g, { title: '外卖凉了', benchMs: 1, world: { hd: true, fixedQuality: true, fog: 0.15, fogColor: 0x05060a, ambient: 0.3, ambientColor: 0x7488b0, hfov: 82, vfovMin: 60, vfovMax: 88 }, build() {} });
   if (!got) return null;
-  const { world: W, P } = got;
+  const { world: W, P } = got; W.pause(true);
   P.root.classList.add('wwg-takeout'); P.root.style.animation = 'none'; P.body.append(o.cover);      // 面板不淡入：淡入那一下会露出后面的直播间
-  thin(W);
-  const S = sound(g, W), A = WW.audio;
-  await Promise.all([S.load(), document.fonts?.ready]);
-  // 二十兆：最多等七秒，网慢就让它在后面接着装，上楼以前早就到了。等的时候画面停着不走，不然引擎会把装它掉的帧当成机器慢，把影子关掉
-  W.pause(true); await Promise.race([X.loadHer().then(() => W.noCast()), g.sleep(7000)]); if (!g.paused) W.pause(false); o.cover.remove();
-  const H = hud(g, W, (k) => X.press(k));
-  wire(X, { g, W, S, H, T });
-  g.onPause(() => S.mute(true)); g.onResume(() => S.mute(false));
-  const KEY = { a: -1, arrowleft: -1, d: 1, arrowright: 1 };
-  const kd = (e) => { const k = KEY[String(e.key || '').toLowerCase()]; if (!k || e.ctrlKey || e.metaKey || e.altKey || !X.live) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) X.press(k); };
+  const S = sound(g, W), A = WW.audio, H = hud(g, W, (k) => X.press?.(k)); mark('open');
+  const load = async () => {
+    const snd = S.load(), coming = loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true }).catch((e) => { console.error('[takeout] 它没来', e); return null; }); [X.B, X.denim] = await Promise.all([building(W, T), W.tex('img/games/pbr/denim_fabric_diff.jpg', { repeat: [2, 3], max: 512 })]); if (W.dead) return;
+    mark('built'); stageUp(W, X, T); X.up = route(T, true); X.down = route(T, false); await document.fonts?.ready; X.place(); await X.warm(); mark('stairs'); if (W.dead) return;
+    await X.loadHer(coming); mark('her'); if (W.dead) return; await snd; wire(X, { g, W, S, H, T }); pace(W, X); await X.rehearse({ again: false, home: false, name: g.opts.name || window.WW.games.myName(), seed: g.opts.seed }); if (W.dead) return; await W.gauge(); mark('ready');
+    if (g.opts.dbg !== undefined) window.__tk = { X, W, S, H, g };
+  };
+  const ready = load(); ready.catch((e) => console.error('[takeout]', e));
+  g.onPause(() => S.mute(true)); g.onResume(() => { S.mute(false); if (!X.live) W.pause(true); });
+  const KEY = { a: -1, arrowleft: -1, d: 1, arrowright: 1, ' ': 0, enter: 0, arrowup: 0 };
+  const kd = (e) => { const k = KEY[String(e.key || '').toLowerCase()]; if (k == null || e.ctrlKey || e.metaKey || e.altKey || !X.live) return; if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName || '') && (k || e.target.tagName !== 'BUTTON') || e.target?.isContentEditable) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) (k ? X.press(k) : X.take()); };
   window.addEventListener('keydown', kd, true);
   let hushed = false;
   const shut = () => { window.removeEventListener('keydown', kd, true); S.end(); if (hushed) { hushed = false; try { A?.cut?.('restore'); } catch (e) { /* 没有房间的声音 */ } } };
   g.onEnd(shut);
-  if (g.opts.dbg !== undefined) window.__tk = { X, W, S, H, g };
+  // 头一局：黑着，手机亮了，她发来一句话。看完这一眼楼也搭好了；没搭好就接着看手机，头顶那盏灯在后面一明一灭
+  const brief = async () => {
+    try { A?.cut?.('silence'); hushed = true; } catch (e) { /* 没有房间的声音 */ }
+    const on = S.start(); H.phone('brief'); H.warm(true); on.then(() => S.play('buzz', { gain: -7, wet: 0.2 })).catch(() => null);
+    let skip = null; const early = new Promise((r) => { skip = () => r(); setTimeout(() => { for (const t of ['pointerdown', 'keydown']) { window.addEventListener(t, skip, true); g.onEnd(() => window.removeEventListener(t, skip, true)); } }, 900); });
+    await Promise.race([new Promise((r) => g.later(3000, r)), early]); for (const t of ['pointerdown', 'keydown']) window.removeEventListener(t, skip, true); await Promise.all([ready, on]);
+  };
   return {
-    async play(o) { if (!S.ok) { try { A?.cut?.('silence'); hushed = true; } catch (e) { /* 没有房间的声音 */ } await S.start(); } return X.play(o); },
+    async play(o2) { if (!S.ok) { mark('brief'); await brief(); mark('play');
+        // 幕布慢慢撤，底下的画面先跑起来：黑的楼道，灯还没亮
+        S.quiet = true; W.pause(!!g.paused); H.phone('side'); o.cover.style.transition = 'opacity .5s'; o.cover.style.opacity = 0; await new Promise((r) => g.later(550, r)); S.quiet = false; H.warm(false); mark('go');
+      }
+      W.pause(!!g.paused); const r = X.play(o2); X.seed = null; o.cover.remove(); return r; },
     retry: () => X.retry(),
     close() { X.live = false; shut(); },
   };

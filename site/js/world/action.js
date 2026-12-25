@@ -112,6 +112,7 @@
     };
     const S = stage();
     const order = opt.paid || rec.window;
+    const stayBack = rec.window === 'act1_hype' || opt.stayBack;
     const stare = opt.cold && !['perk_turn','perk_cold_look','read_monitor'].includes(a.id);
     if (order) S?.shot?.('stream');
     if (stare) S.gaze?.('camera',{hold:-1,blink:false,follow:.32});
@@ -126,17 +127,17 @@
       }
       if (rec.plan) {
         const query = req.combination ? {id:a.id,zh:a.zh,leaveChair:req.combination.leave_chair} : rec.plan;
-        res = await (S?.runPlan?.(query, {...opt.plan,combination:req.combination})
+        res = await (S?.runPlan?.(query, {...opt.plan,combination:req.combination,stayBack})
           || Promise.resolve({ done: false, error: 'no stage' }));
       } else {
-        res = await (S?.play?.(rec.clip, Object.assign({ now: true, force: true }, opt.play || {}, rec.args || {}))
+        res = await (S?.play?.(rec.clip, Object.assign({ now: true, force: true, stayBack }, opt.play || {}, rec.args || {}))
           || Promise.resolve({ done: false, error: 'no stage' }));
       }
     } catch (e) {
       res = { done: false, error: String(e && e.message || e) };
     } finally {
       if (stare) S.gaze?.(null);
-      if (order && res?.done) S.resumeWriting?.();
+      if (order && res?.done && !stayBack) S.resumeWriting?.();
       if (rec.interrupted && res) res = {...res,done:false,interrupted:true};
       const end = Object.assign(publicView(rec), { ms: now() - rec.startedAt, done: !!(res && res.done), interrupted: rec.interrupted || !!(res && res.done === false && !res.slot) });
       log.push(end); if (log.length > 30) log.shift();

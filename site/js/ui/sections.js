@@ -96,6 +96,7 @@
   };
   info.state = () => Object.assign({}, ist);
   followBtn.addEventListener('click', async () => {
+    if (!_.named()) { WW.director.askName(); return; }
     const PK = WW.perks;
     if (!ist.following) {
       ist.following = true; ist.followers++; _.set('follow', true); renderInfo();

@@ -555,12 +555,12 @@ body.wwg-mt-big #player-slot{z-index:2147483000!important}
       AU()?.cut?.('restore');
     });
     g.onEnd(() => { clearHold(); });
-    // 等你一下一下地睁眼；只有 40 秒完全没动静才算你不在
+    // 等你一下一下地睁眼；只有一分半完全没动静才算你不在
     const t0e = g.now();
     const how = await new Promise((res, rej) => {
       const iv = g.every(250, () => {
         if (reveal >= N_REVEAL && !holding) { clearInterval(iv); res('done'); return; }
-        if (!holding && _phase === 'eyes' && g.now() - Math.max(g.lastInput, t0e) > 40000) { clearInterval(iv); res('idle'); }
+        if (!holding && _phase === 'eyes' && g.now() - Math.max(g.lastInput, t0e) > 90000) { clearInterval(iv); res('idle'); }
       });
       g.quitP.catch(rej);
     });

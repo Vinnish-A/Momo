@@ -292,8 +292,8 @@ html.safe-mode .wwg-hk-grain{display:none}
       bg.style.backgroundImage = `url("${G.asset(portrait ? 'img/games/hanky_room_p.jpg' : 'img/games/hanky_room.jpg')}")`;
       const lyH = portrait ? 38 : 46;
       const cy = portrait ? h * 0.47 : h * 0.47;
-      const rx = portrait ? w * 0.34 : Math.min(w * 0.26, h * 0.6);
-      const ry = rx * (portrait ? 0.78 : 0.4);
+      const rx = portrait ? w * 0.29 : Math.min(w * 0.26, h * 0.6);
+      const ry = rx * (portrait ? 0.92 : 0.4);
       const av = portrait ? Math.round(Math.max(44, Math.min(56, w * 0.135))) : Math.round(Math.max(44, Math.min(68, Math.min(w, h * 1.4) * 0.075)));
       const H = av * 2.3;
       const tok = { rx: rx + av * 0.75, ry: ry + av * 0.62 };
@@ -908,10 +908,10 @@ html.safe-mode .wwg-hk-grain{display:none}
     const seatsNow = () => people.filter((p) => !p.me);
     let target = null, r3In = 0, r3T0 = g.now(), nudged = false, auto = false, moving = false, lastStep = 0;
     function nearestSeat(ang) {
-      const list = seatsNow(), thr = Math.PI / list.length * 0.62;
+      const list = seatsNow();
       let best = null, bd = 9;
       for (const p of list) { let d = Math.abs(norm(ang) - norm(p.ang)); d = Math.min(d, Math.PI * 2 - d); if (d < bd) { bd = d; best = p; } }
-      return bd < thr ? best : null;
+      return best;
     }
     function setTarget(p) {
       if (p === target) return;
@@ -936,8 +936,10 @@ html.safe-mode .wwg-hk-grain{display:none}
       dragging = true; tk.tgt = angAt(e.clientX, e.clientY);
       try { B.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
+    g.on(B, 'dragstart', (e) => e.preventDefault());   // 不然浏览器当成拖图片，拖到一半就断了
     g.on(B, 'pointermove', (e) => { if (dragging && dropRes && !auto) tk.tgt = angAt(e.clientX, e.clientY); });
-    const endDrag = () => { dragging = false; };
+    // 松手就站到离得最近的那个人身后，总有一个可以丢
+    const endDrag = () => { if (dragging) { dragging = false; tk.tgt = nearestSeat(tk.tgt).ang; } };
     g.on(B, 'pointerup', endDrag); g.on(B, 'pointercancel', endDrag);
     g.on(B, 'dblclick', (e) => { const seat = e.target.closest('.wwg-hk-p'); if (seat && target && target.node === seat) doDrop(); });
     g.on(doc, 'keydown', (e) => {

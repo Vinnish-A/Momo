@@ -130,10 +130,10 @@
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.querySelector('use').setAttribute('href', _.asset('img/ui/icons.svg') + '#i-' + (on ? 'bell-on' : 'bell'));
-      b.querySelector('span').textContent = on ? t('bellOn') : t('bell');
+      b.setAttribute('aria-label', t('bell'));
     };
     const N = root.Notification;
-    set(!!(_.get('bell', false) && (inpageOnly() || (N && N.permission === 'granted'))));
+    set(ui.notify.enabled());
     b.addEventListener('click', () => toggleBell());
     function toggleBell() {
       const on = b.classList.contains('is-on');
@@ -152,12 +152,13 @@
         if (!ok) ui.toast(t('bellDenied'));
         _.emit('ui:bell', { on: ok, permission: p });
       };
+      if (N.permission !== 'default') { done(N.permission); return; }
       try {
         const r = N.requestPermission(done);
         if (r && r.then) r.then(done, () => done('denied'));
       } catch (e) { done('denied'); }
     }
-    ui.bell = { set(on) { set(!!on); }, isOn: () => b.classList.contains('is-on'), el: b };
+    ui.bell = { set, enable() { if (!ui.bell.isOn()) toggleBell(); }, isOn: () => b.classList.contains('is-on'), el: b };
     let hintEl = null, hintOff = null;
     function placeHint() {
       if (!hintEl) return;
@@ -441,6 +442,7 @@
     else if (next === 'dm' && ui.chat && ui.chat.setTab) ui.chat.setTab('dm', { fromMobile: true });
     else if (next === 'rank' && ui.chat && ui.chat.setTab) ui.chat.setTab('intimacy', { fromMobile: true });
     fitPhoneChat();
+    if (root.scrollY > phonePin()) pinPhone();   // 上一页翻到了下面：新的一页从头看起
     _.emit('ui:mobileTab', { tab: mTab });
     return mTab;
   }
@@ -540,16 +542,17 @@
   _.on('ui:cam', ({ cam }) => ui.tall(cam === 'hand' && doc.documentElement.classList.contains('story-climax')));
   _.on('story:diary_hand_pov', () => ui.tall(true));   // 刷新直接回到这一段时，切机位比页面先到
 
+  // 主播那一条正好接在画面底下；它和页签之间插进来的反诈提醒跟着往下排，不把它顶到画面后面
+  const phonePin = () => Math.max(0, doc.getElementById('info-bar').getBoundingClientRect().top + root.scrollY - doc.getElementById('player-slot').offsetHeight);
+  function pinPhone() {
+    if (!phoneLive()) return;
+    const y = phonePin();
+    if (Math.abs(root.scrollY - y) > 2) root.scrollTo({ top: y, behavior: 'instant' });
+  }
   function pinPhoneChat() {
     if (!phoneLive() || mTab === 'vods') return;
     fitPhoneChat();
-    const mt = doc.getElementById('mobile-tabs'), col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
-    const anchor = (mt && mt.offsetParent) ? mt : col;
-    const ib = doc.getElementById('info-bar');
-    // 主播那一条正好接在画面底下；它和页签之间插进来的反诈提醒跟着往下排，不把它顶到画面后面
-    const first = ib && ib.offsetParent ? ib : anchor;
-    const y = first.getBoundingClientRect().top + root.scrollY - slot.offsetHeight;
-    if (Math.abs(root.scrollY - y) > 2) root.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+    pinPhone();
   }
 
   ui.showChat = function () {

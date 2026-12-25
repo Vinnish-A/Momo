@@ -838,8 +838,9 @@
         const text=pendingAnswers.shift();
         try { await answer(text); }
         catch(error){
-          console.warn('同桌消息未送达',error);
-          ui().live.caption('消息没发出去，请再试一次',4000);
+          console.warn('同桌消息未送达，接着送',error);
+          pendingAnswers.unshift(text);
+          await sleep(3000);
         }
       }
     } finally { sending=false; }
@@ -849,14 +850,74 @@
   // 先说清楚不留的，同样算数，后面的都不念了
   const EARLY=['clear','camera','allow','deny','memory'];
   const early={open:false,busy:null,replies:[],refused:null};
+  let penGame=null;
+  function putDown(){
+    penGame?.close();
+    penGame=null;
+  }
+  async function sharePen(ctx){
+    const {takePen}=await import('./stage/seance.js');
+    if(!ctx.valid())return;
+    const game=await takePen(stage(),ctx.valid,ctx.signal);
+    if(!ctx.valid()) { game?.close(); return; }
+    if(!game) throw Error('共握动作没有接到笔');
+    penGame=game;
+    ctx.cleanup(()=>queueMicrotask(()=>{
+      // 翻旧账和第一问是连续的。只有这一次换拍保留桌上的纸和同一支笔。
+      if(penGame===game && !(ctx.s.node==='memory' && WW.story.current?.node==='stay1'))putDown();
+    }));
+    return game;
+  }
+  async function seance(ctx){
+    const {s,valid}=ctx, lines=s.seance;
+    if(!await between(valid))return;
+    await sayLive(lines.invite,valid);
+    if(!await between(valid))return;
+    const game=await sharePen(ctx);
+    if(!game)return;
+    const speak=async key=>{
+      if(!valid() || !game.active || !await between(valid))return false;
+      game.glance(key!=='call');
+      await sayLive(lines[key],valid);
+      return valid() && game.active;
+    };
+    const waitTurn=async (seconds,until)=>{
+      for(let i=0;i<seconds*5 && valid() && game.active && !until();i++){
+        if(!await between(valid))return;
+        await sleep(200);
+      }
+    };
+    if(!await speak('grip'))return;
+    await waitTurn(7,()=>game.held || game.rounds>0);
+    if(!await speak('call'))return;
+    await game.draw('在',1.45);
+    if(!await speak('ask'))return;
+    // 一次回答落完才给下一轮计时。连着送来的问题照原顺序接，模型和配音的时间不扣。
+    const input=ui().chat.inputEl;
+    while(valid() && game.active && game.rounds<5){
+      const before=game.rounds;
+      await waitTurn(before ? 14 : 18,()=>game.rounds>before);
+      if(game.rounds===before && input.value.trim())await waitTurn(10,()=>game.rounds>before);
+      if(game.rounds===before)break;
+    }
+    if(!await between(valid) || !game.active)return;
+    game.release();
+    await sleep(950);
+    if(!await speak('open'))return;
+    await waitTurn(4,()=>false);
+    if(!valid() || !game.active)return;
+    await game.reclaim();
+    if(!await speak('pull'))return;
+    await speak('last');
+  }
   function askEarly(){
     if(!early.open || !pendingAnswers.length)return;
     early.busy ||= (async()=>{
       while(pendingAnswers.length && !early.refused){
-        const text=pendingAnswers.splice(0).join('。');
-        const res=await WW.api.v6Step({channel:'tablemate',text},{deferStory:true}).catch(error=>{console.warn('同桌闲聊没接上',error);return null;});
+        const text=pendingAnswers.shift();
+        const res=await WW.api.v6Step({channel:'tablemate',text,seance:!!penGame?.active},{deferStory:true}).catch(error=>{console.warn('同桌闲聊没接上',error);return null;});
         if(res && !EARLY.includes(res.stage.node))early.refused=res;
-        else if(res?.reply.length)early.replies.push(res.reply.join(''));
+        else if(res && (res.reply.length || res.pen_answer))early.replies.push({text:res.reply.join(''),mark:res.pen_answer});
       }
     })().finally(()=>{early.busy=null;});
   }
@@ -867,7 +928,12 @@
         const res=early.refused;
         early.refused=null;early.replies.length=pendingAnswers.length=0;
         WW.story.update(res);
-      } else if(early.replies.length)await sayLive(early.replies.shift(),valid);
+        return false;
+      } else if(early.replies.length){
+        const {text,mark}=early.replies.shift();
+        const game=penGame?.active && mark ? penGame : null;
+        await Promise.all([game?.reply(mark), text && sayLive(text,valid)]);
+      }
       else if(last)await early.busy;
       else if(await Promise.race([early.busy.then(()=>false),sleep(8000).then(()=>true)]))break;
     }
@@ -1006,6 +1072,7 @@
       }
       case 'memory':
         await sayLedger(ledger.length?ledger:ledgerPlan(D),s.named,valid);
+        if(valid())await seance(ctx);
         return between(valid,true);
       case 'stay1':case 'stay2':case 'stay3': {
         X.phase='tablemate';
@@ -1025,6 +1092,11 @@
         // 进入同桌后已经可以回答。配音加载失败不应中止本拍或要求重连。
         bus().emit('stay:busy',{who:'ask',on:true});
         try {
+          if(!tier){
+            if(!penGame?.active)await sharePen(ctx);
+            if(!valid())return;
+            cleanup(putDown);
+          }
           if(s.live_reaction) {
             const line=s.lines.find(x=>x.channel==='tablemate');
             if(line) await sayLive(line.text,valid);
@@ -1035,6 +1107,9 @@
           if(valid() && s.lines.length) U.live.caption(s.lines[0].text,5000);
         }
         if(!valid())return;
+        if(!tier && penGame?.active)penGame.decide(choice=>{
+          if(valid() && !sending && !pendingAnswers.length) choose(choice);
+        });
         bus().emit('stay:busy',{who:'ask',on:false});
         flushAnswers();
         return;

@@ -5,45 +5,21 @@
   const resumeJump = at && window.history.state?.jumpSid;
   let current, active, chosen, serial = Promise.resolve(), running = false;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  let retry, reconnect, leaving = false, misses = 0;
+  let retry, leaving = false, misses = 0;
   function recovered() {
     retry?.remove();
-    retry = reconnect = null;
+    retry = null;
   }
   // 自己接着连，画面演成直播卡顿，不把出错摊给他看
-  function reconnectSoon(resume) {
-    let done;
-    const t = setTimeout(() => { recovered(); resume(); }, Math.min(8000, 1000 * 2 ** misses));
-    retry = { remove() { clearTimeout(t); done(); } };
-    WW.lag.cover(new Promise(resolve => { done = resolve; }));
-  }
   const error = (e, resume = running ? refresh : start) => {
     if (leaving || retry) return;
     console.warn('剧情同步失败', current?.node, e.stack || e);
-    if (WW.outside.pending() || misses < 5) { misses++; reconnectSoon(resume); return; }
-    reconnect = resume;
-    WW.ui.chat.notice('没连上，点这里重试。');
-    retry = control('重新连接', () => {
-      const fn = reconnect;
-      recovered();
-      return fn();
-    });
+    let done;
+    const again = () => { recovered(); resume(); };
+    const t = setTimeout(again, Math.min(8000, 1000 * 2 ** misses++));
+    retry = { again, remove() { clearTimeout(t); done(); } };
+    WW.lag.cover(new Promise(resolve => { done = resolve; }));
   };
-  function control(text, action) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn story-choice';
-    button.textContent = text;
-    button.onclick = async () => {
-      if (button.disabled) return;
-      button.disabled = true;
-      try { await action(); } catch(e) { error(e); }
-      finally { button.disabled = false; }
-    };
-    button.style.cssText='display:block;width:100%;margin-bottom:5px;color:var(--accent,#bc6682);height:30px;cursor:pointer';
-    WW.ui.chat.inputEl.closest('.chat-input').prepend(button);
-    return button;
-  }
 
   function queue(fn) {
     const next = serial.then(fn);
@@ -67,6 +43,7 @@
       active?.abort();
       return refresh();
     }
+    if (outcome.stage.revision < current.revision) return letters(outcome.stage);   // 先发的后到：旧账不许盖掉新账（赢来的提问次数就是这么没的）
     Object.assign(current,outcome.stage);
     sync(current);
     if(current.departures?.length) WW.climax.depart(current.departures).catch(error);
@@ -87,12 +64,8 @@
   WW.bus.on('games:start',({opts})=>{if(opts.darkroom)recordActivity('game_start');});
   WW.bus.on('games:end',({darkroom})=>{if(darkroom)recordActivity('game_end');});
   const delivered = new Set();
-  function sync(s) {
-    clearTimeout(nextCheck);
-    if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
-    WW.director.setClock(s.pomodoro);
-    // 芝士那边的动静（自己骗自己那两句、隔一会儿一句还在敲）由后端看时间，多问几次
-    if(CLOCKED.includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,s.soon==null?Infinity:s.soon*1000+200,Math.ceil(s.remaining*1000)+80));
+  // 常驻自己找来说的话，提问箱晚到的回答
+  function letters(s) {
     for(const item of s.followups||[]){
       const key=JSON.stringify([item.at,item.channel,item.text]);
       if(delivered.has(key)) continue;
@@ -107,6 +80,14 @@
       }
       else if(item.channel==='public') WW.chat.viewerSays(item.speaker,item.text,{now:true});
     }
+  }
+  function sync(s) {
+    clearTimeout(nextCheck);
+    if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
+    WW.director.setClock(s.pomodoro);
+    // 芝士那边的动静（自己骗自己那两句、隔一会儿一句还在敲）由后端看时间，多问几次
+    if(CLOCKED.includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,s.soon==null?Infinity:s.soon*1000+200,Math.ceil(s.remaining*1000)+80));
+    letters(s);
     const st = WW.director.st;
     st.comforted27 = s.comforted27;
     if (s.act==='IV') WW.ui.chat.setDmGhost('27',s.warn27);
@@ -127,6 +108,8 @@
     misses = 0;
     if (current?.ticket===s.ticket && !active.signal.aborted) return update({stage:s});
     active?.abort();
+    // 铃响了：还开着的小游戏当场收掉，不挡她后面的话
+    if (current?.act === 'IV' && s.act === 'V') WW.games.stop('story');
     // The old close listener is gone, so dismissal cannot choose the same action twice.
     if ((current?.node === 'empty' && s.node !== 'empty') ||
         (current?.act === 'IV' && s.act === 'V')) {
@@ -245,7 +228,7 @@
   function restoreScene(s) {
     const scene=s.scene;
     const {stage,ui,chat,director:{st}}=WW;
-    st.beat5_completed=s.act!=='I';
+    st.beat5_completed=s.act!=='I' || s.node==='rooster';
     st.penCaughtAct1=scene.caught;
     st.cheeseAlive=scene.saved;
     st.said.chicken=scene.mic;
@@ -332,7 +315,7 @@
     WW.ui.chat.notice('连接断开，正在等待网络恢复。');
   });
   window.addEventListener('online',()=>{
-    if(retry) { disconnected=false; retry.click(); return; }
+    if(retry) { disconnected=false; retry.again(); return; }
     if(!disconnected) return;
     disconnected=false;
     queue(async()=>{

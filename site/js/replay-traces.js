@@ -65,7 +65,7 @@
     }
   }
   B.on('vod:time', position);
-  B.on('vod:seek', e => { clear(); position(e); });
+  B.on('vod:seek', e => { clear(); disarm(); position(e); });
   B.on('vod:play', () => { clear(); disarm(); });
   B.on('vod:pause', e => {
     if (!inside(e) || mark) return;
@@ -127,6 +127,8 @@
     }
     const shut = '.mw-vod .mback, .mw-vod .icon-btn.x';
     const grab = e => {
+      // 他去拖进度：先让他接着看，人影退回去，下次播到头再来
+      if (e.type === 'pointerdown' && e.target.closest?.('.mw-vod .scrub')) { clear(); disarm(); return; }
       if (e.type === 'keydown' ? e.key !== 'Escape' : !e.target.closest?.(shut)) return;
       e.preventDefault();
       e.stopImmediatePropagation();

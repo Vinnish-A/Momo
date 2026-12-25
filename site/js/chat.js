@@ -447,7 +447,10 @@
         await beat(batch.map((b) => b.rec), last.key, last.data);
         if (!C.queue.length) await sleep(rand(400, 1200));
       }
-    } finally { C.busy = false; }
+    } finally {
+      C.busy = false;
+      ui().chat.typing(false);   // 她没接这句：“正在输入”跟着收掉，不许一直挂着
+    }
   }
 
   // 回你的那句：照常的手速，但长句最多三秒多一点（26 个字打六秒，你早以为她不理你了）
@@ -1032,6 +1035,27 @@
   }
 
   // 闲聊：每 18–30 秒一批，先问模型，失败就从池子里拿
+  // 旁观只写公屏，不进入玩家的聊天记录、剧情事件或模型上下文。
+  function spectate() {
+    const groups = C.data.chatter.spectator;
+    let bag = [], previous, timer;
+    function next() {
+      if (!bag.length) bag = groups.slice();
+      const choices = bag.filter(group => group !== previous);
+      previous = pick(choices.length ? choices : bag);
+      bag.splice(bag.indexOf(previous), 1);
+      let i = 0;
+      function say() {
+        const [user, text] = previous[i++];
+        ui().chat.push(msgOf(user, text), { noLog: true, now: true });
+        timer = i < previous.length ? vSet(say, rand(3500, 8500)) : vSet(next, rand(18000, 34000));
+      }
+      say();
+    }
+    timer = vSet(next, rand(4000, 8000));
+    return () => vClear(timer);
+  }
+
   let chatterTimer = null;
   const quietNodes=new Set(['pardon','downstairs','borrowed','returned','knock','woken','hiding','recalled','taken','gone','round','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
   const quietRoom=()=>quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
@@ -1040,6 +1064,26 @@
     [['芝士焗饭','楼下好吵'],['小满','刚才什么声音']],
     [['夜航','嗯'],['27','。']]
   ];
+  const studying = () => {
+    const p = WW.director?.pomo;
+    return C.chatterOn && !quietRoom() && !peakQuiet() && p?.mode === 'focus' && p.endsAt > now();
+  };
+  let studyGroup = 0, studyNext = 0;
+  function firstStudy() {
+    const p = WW.director.pomo;
+    const group = C.data.chatter.firstStudy[studyGroup];
+    if (!group || now() < studyNext || p.endsAt - now() < 24000) return;
+    studyGroup++;
+    studyNext = now() + 48000;
+    let i = 0;
+    function say() {
+      if (!studying() || WW.story.current.node !== 'heart_plea') return;
+      const [user, text] = group[i++];
+      viewerSays(user, text, { now: true, raw2: true });
+      if (i < group.length) later(rand(4000, 7500), say);
+    }
+    say();
+  }
   function startChatter() {
     stopChatter(); trackGames();
     const loop = async () => {
@@ -1052,12 +1096,22 @@
         if(line)viewerSays(...line);
         return;
       }
-      if (now() < tl.until) return;                      // 剧本里的话还没说完
+      if (!studying()) return;
+      if (WW.story.current.act === 'I') {
+        if (WW.story.current.node === 'heart_plea') { arcs(); firstStudy(); }
+        return;
+      }
+      if (WW.director.pomo.endsAt - now() < 16000 || now() < tl.until) return;                      // 剧本里的话还没说完
       const alive = aliveList(); if (!alive.length) return;
       arcs();
       if (alive.includes('小满') && ARC.xm >= 2 && now() - ARC.xmPoolAt > ARC.xmGap) {
         const pool = C.data.chatter.pools?.['小满'] || [];
-        if (ARC.xmPool < pool.length) { const line = pool[ARC.xmPool++]; later(rand(1000, 6000), () => {if(!quietRoom())viewerSays('小满', line);}); }
+        if (ARC.xmPool < pool.length) {
+          const line = pool[ARC.xmPool++];
+          later(rand(1000, 6000), () => {
+            if (studying()) viewerSays('小满', line, {now:true});
+          });
+        }
         ARC.xmPoolAt = now(); ARC.xmGap = rand(55000, 85000);
       }
       // 接玩家的话由后端在回她那一轮里决定；这里只放常驻自己的日常闲聊。
@@ -1292,7 +1346,7 @@
   try { trackScene(); trackLadder(); } catch (e) { /* bus 还没有：第一次 beat 时再挂 */ }
   { let n = 0; const re = () => { try { trackScene(); trackLadder(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
-    show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, startChatter, stopChatter,
+    show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, spectate, startChatter, stopChatter,
     recentForApi, aliveList, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
     crowdLines, crowdNext, crowdTake, crowdSeen, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
     clearTimers() { for (const t of timers) vClear(t); timers.clear(); },

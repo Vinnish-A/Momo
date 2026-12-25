@@ -6,7 +6,7 @@ const PRESETS = {
   // rim on the side away from the light), the rain behind the glass long thin streaks.
   night: { streak: '150,162,185', drop: '150,165,190', streakA: 0.13, dropA: 0.3, flash: '205,218,255' },
   dusk: { streak: '196,204,218', drop: '200,208,222', streakA: 0.12, dropA: 0.28, flash: '235,240,250' },
-  afternoon: { streak: '255,226,190', drop: '255,222,188', streakA: 0.2, dropA: 0.3, flash: '255,244,232' },   // the low sun catches the rain
+  afternoon: { streak: '255,237,221', drop: '255,230,198', streakA: 0.40, dropA: 0.73, flash: '255,244,232' },   // the low sun catches the rain
   twilight: { streak: '214,190,216', drop: '216,194,220', streakA: 0.14, dropA: 0.29, flash: '236,226,250' },
   day: { streak: '220,228,240', drop: '228,234,244', streakA: 0.09, dropA: 0.24, flash: '255,255,255' },
 };
@@ -18,14 +18,15 @@ export class Rain {
     Object.assign(this.cv.style, { position: 'absolute', pointerEvents: 'none' });
     parent.appendChild(this.cv);
     this.ctx = this.cv.getContext('2d');
-    this.level = 1; this.preset = PRESETS.night; this.flashT = -1; this.flashSeq = [];
+    this.sunset = 0; this.level = 1; this.preset = PRESETS.night; this.flashT = -1; this.flashSeq = [];
     this.streaks = []; this.drops = []; this.trails = [];
     this.w = 0; this.h = 0; this.scale = 1;
   }
-  setLighting(name) { this.preset = PRESETS[name] || PRESETS.night; }
+  setLighting(name) { this.sunset = name === 'afternoon' ? 1 : 0; this.preset = PRESETS[name] || PRESETS.night; }
   blend(a, b, k) {
     const A = PRESETS[a], B = PRESETS[b], n = (x, y) => x + (y - x) * k;
     const rgb = (x, y) => x.split(',').map((v, i) => Math.round(n(+v, +y.split(',')[i]))).join(',');
+    this.sunset = n(a === 'afternoon' ? 1 : 0, b === 'afternoon' ? 1 : 0);
     this.preset = Object.fromEntries(Object.keys(A).map((q) => [q, typeof A[q] === 'string' ? rgb(A[q], B[q]) : n(A[q], B[q])]));
   }
   setLevel(k) { this.level = Math.max(0, Math.min(1.5, k)); }
@@ -39,6 +40,12 @@ export class Rain {
     // pane polygons in canvas px
     const toC = (p) => [((p[0] * fw) - x) * dpr, ((p[1] * fh) - y) * dpr];
     this.panes = (this.win.panes && this.win.panes.length ? this.win.panes : [[[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]]]).map((poly) => poly.map(toC));
+    const fog = this.fog = this.ctx.createLinearGradient(0, 0, 0, this.h);
+    fog.addColorStop(0, 'rgba(55,67,99,.56)');
+    fog.addColorStop(.29, 'rgba(104,102,134,.40)');
+    fog.addColorStop(.47, 'rgba(201,142,133,.26)');
+    fog.addColorStop(.67, 'rgba(151,141,167,.31)');
+    fog.addColorStop(1, 'rgba(72,86,116,.32)');
     this._seed();
   }
   _seed() {
@@ -65,6 +72,14 @@ export class Rain {
     c.beginPath();
     for (const poly of this.panes) { c.moveTo(poly[0][0], poly[0][1]); for (let i = 1; i < poly.length; i++) c.lineTo(poly[i][0], poly[i][1]); c.closePath(); }
     c.clip();
+    // 云层压暗上方，地平线保留一点暖光。薄雾只落在玻璃内，随黄昏淡去。
+    const sunset = this.sunset;
+    if (sunset) {
+      c.globalAlpha = sunset;
+      c.fillStyle = this.fog;
+      c.fillRect(0,0,w,h);
+      c.globalAlpha = 1;
+    }
     // lightning flash
     let fl = 0;
     if (this.flashT >= 0) {
@@ -77,13 +92,14 @@ export class Rain {
       // falling rain behind the glass
       c.lineCap = 'round';
       const wind = -0.12;
+      const speed = 1 - .48*sunset, length = 1 - .47*sunset;
       for (const st of this.streaks) {
-        st.y += st.v * dt * (st.far ? 0.8 : 1); st.x += st.v * dt * wind * 0.3;
+        st.y += st.v * dt * speed * (st.far ? 0.8 : 1); st.x += st.v * dt * speed * wind * (.3+.57*sunset);
         if (st.y - st.len > h) Object.assign(st, this._streak(false));
         const a = P.streakA * st.a * (st.far ? 0.55 : 1) * L * (1 + fl * 1.5);
         if (a < 0.01) continue;
-        c.strokeStyle = `rgba(${P.streak},${a})`; c.lineWidth = (st.far ? 0.5 : 0.8) * s * this.dpr * 0.8;
-        c.beginPath(); c.moveTo(st.x, st.y); c.lineTo(st.x - wind * st.len, st.y - st.len); c.stroke();
+        c.strokeStyle = `rgba(${P.streak},${a})`; c.lineWidth = (st.far ? 0.5 : 0.8) * s * this.dpr * (.8 + .45*sunset);
+        c.beginPath(); c.moveTo(st.x, st.y); c.lineTo(st.x - wind * st.len * length, st.y - st.len * length); c.stroke();
       }
       // drops on the glass; a few slide down and leave trails
       for (const d of this.drops) {
@@ -93,10 +109,21 @@ export class Rain {
           if (d.y > h + 5) { d.y = -5; d.x = this.rng() * w; d.v = 0; d.slide = this.rng() < 0.12; }
         } else if (this.rng() < dt * 0.02 * L) { d.slide = true; d.v = 0; }
         const a = P.dropA * d.a * Math.min(1, L) * (1 + fl);
+        if (sunset) {
+          // 近处水滴折射暗色楼影，下缘接住落日的暖光。
+          const r = d.r * 1.32;
+          c.fillStyle = `rgba(38,46,77,${.52*a*sunset})`;
+          c.beginPath(); c.ellipse(d.x,d.y-.28*r,r,r*(d.slide?1.65:1.17),0,0,Math.PI*2); c.fill();
+          if (d.slide) {
+            c.strokeStyle = `rgba(236,222,220,${.23*a*sunset})`;
+            c.lineWidth = Math.max(.6,r*.58);
+            c.beginPath(); c.moveTo(d.x,d.y-r); c.lineTo(d.x+.22*r,d.y-8*r); c.stroke();
+          }
+        }
         c.fillStyle = `rgba(${P.drop},${a * 0.16})`;
         c.beginPath(); c.ellipse(d.x, d.y, d.r, d.r * (d.slide ? 1.25 : 1), 0, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = `rgba(${P.drop},${a * 0.34})`; c.lineWidth = Math.max(0.6, d.r * 0.28);
-        c.beginPath(); c.arc(d.x, d.y, d.r * 0.82, 0.25 * Math.PI, 0.85 * Math.PI); c.stroke();
+        c.strokeStyle = `rgba(${P.drop},${a * (.34+.63*sunset)})`; c.lineWidth = Math.max(0.6, d.r * (.28+.21*sunset));
+        c.beginPath(); c.arc(d.x, d.y, d.r * (.82+.25*sunset), 0.25 * Math.PI, 0.85 * Math.PI); c.stroke();
       }
       for (let i = this.trails.length - 1; i >= 0; i--) {
         const t = this.trails[i]; t.life -= dt * 0.35;

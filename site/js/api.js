@@ -32,6 +32,18 @@
     return (await post('mogents/' + endpoint, body, timeoutMs)).json();
   }
 
+  // 玩家说的话没送到就自己再送，不告诉他。同一个编号后端只算一次
+  async function deliver(endpoint, body, timeoutMs) {
+    for (let tries = 0; ; tries++) {
+      try { return await postMogents(endpoint, body, timeoutMs); }
+      catch (error) {
+        if (tries === 3) throw error;
+        console.warn('没送到，再送一次', endpoint, error.name);
+        await new Promise(done => setTimeout(done, 1000 * 2 ** tries));
+      }
+    }
+  }
+
   // 被问到「第几天是哪天」时，后端用页面上同一个函数算出的日期作答
   // 模型偶尔会慢到十几秒，等待由 lag.js 演成直播卡顿
   const REPLY_MS = 50000;
@@ -50,12 +62,9 @@
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
-    const request = postMogents('turn', body, timeoutMs).catch(() => null);
+    const request = (data.stage_step ? deliver : postMogents)('turn', body, timeoutMs).catch(() => null);
     const result = await (data.stage_step ? WW.lag.cover(request) : request);
-    if (!result) {
-      if (kind === 'chat' && data.stage_step) WW.ui.chat.notice('没收到回音，等一会儿再试吧。');
-      return null;
-    }
+    if (!result) return null;
     if(result.stage_outcome && WW.story?.current) {
       const next=result.stage_outcome;
       if(next.stage?.active?.[0]==='action' && next.stage.ticket!==WW.story.current.ticket){
@@ -509,7 +518,6 @@
   function checkpoint(action, slot) {
     return story('/' + action + '/' + slot).catch(error => {
       console.error('剧情存档操作失败', error);
-      WW.ui?.chat?.system?.(action === 'save' ? '剧情存档失败' : '剧情读档失败');
       return null;
     });
   }
@@ -555,17 +563,7 @@
   async function v6Step(payload, opts = {}) {
     const body = stageBody(await session(), payload);
     body.message_id = root.crypto?.randomUUID?.();
-    let res;
-    try {
-      res = await WW.lag.cover(postMogents('v6-step', body, opts.timeoutMs ?? REPLY_MS));
-    } catch (error) {
-      console.warn('消息未送达', error.name);
-      if (body.channel !== 'qbox') WW.ui?.chat?.system?.('消息没发出去，请再试一次');   // 提问箱自己会接着问
-      throw error;
-    }
-    if (res.failure && body.channel.startsWith('dm:')) {
-      WW.ui?.chat?.system?.('私聊回复没能加载，请稍后再试。');
-    }
+    const res = await WW.lag.cover(deliver('v6-step', body, opts.timeoutMs ?? REPLY_MS));
     if (opts.deferStory) return res;
     if(res.stage?.active?.[0]==='action' && res.stage.ticket!==WW.story?.current?.ticket && body.channel.startsWith('dm:'))res.reply=[];
     WW.story?.update(res);

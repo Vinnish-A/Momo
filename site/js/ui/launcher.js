@@ -561,6 +561,7 @@
         })
       )
     );
+    box.append(ui.notify.tip(true));
     return box;
   }
 

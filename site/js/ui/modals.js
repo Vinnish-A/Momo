@@ -160,13 +160,16 @@
     Object.assign(st, { dlg, stageHost, playBtn, bigPlay, timeEl, scrub, fill, thumb, tip, spdBtn, spdMenu, list, waitNote, rows: 0 });
 
     const posT = (e) => { const r = scrub.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * st.dur; };
-    let drag = false;
+    let drag = false, tipT = 0;
+    // 鼠标搁在进度条上不动，预览过一会儿就收，不挡着后面的画面
+    const tipRest = () => { clearTimeout(tipT); tipT = setTimeout(() => { if (!drag) tip.hidden = true; }, 2600); };
     scrub.addEventListener('pointerdown', (e) => { drag = true; scrub.setPointerCapture(e.pointerId); scrub.classList.add('is-drag'); vp.seek(posT(e), false); });
     scrub.addEventListener('pointermove', (e) => {
       const tt = posT(e);
       if (drag) vp.seek(tt, false);
       const r = scrub.getBoundingClientRect();
       tip.hidden = false;
+      tipRest();
       tip.style.left = Math.max(88, Math.min(r.width - 88, e.clientX - r.left)) + 'px';
       tip.lastChild.textContent = fmtDur(tt);
       const sec = Math.floor(tt);
@@ -177,7 +180,7 @@
         emit('vod:preview', { id: st.id, t: sec });
       }
     });
-    scrub.addEventListener('pointerup', (e) => { if (drag) { drag = false; scrub.classList.remove('is-drag'); vp.seek(posT(e), true); } });
+    scrub.addEventListener('pointerup', (e) => { if (drag) { drag = false; scrub.classList.remove('is-drag'); vp.seek(posT(e), true); tipRest(); } });
     scrub.addEventListener('pointercancel', () => { if (drag) { drag = false; scrub.classList.remove('is-drag'); vp.seek(st.t, true); } });
     scrub.addEventListener('pointerleave', () => { if (!drag) tip.hidden = true; });
     // 手指一抬预览就收，不等浏览器补发 leave
@@ -197,6 +200,7 @@
       st.pvLock = true;
       const pv = tip.firstChild; pv.innerHTML = ''; pv.append(el('img', { src: url, alt: '' }));
       tip.hidden = false;
+      tipRest();
       A.did(1);
     };
     const awareArm = () => { awOn = true; clearTimeout(awT); awT = setTimeout(awareGo, 1500); };

@@ -54,7 +54,6 @@
     delete box.waiting;
     ui.setPending(false);
     WW.story.update(outcome);
-    if (!outcome.ok) { ui.hint('没有收到回复'); return; }
     if (outcome.mutations?.qbox_solution_clean === 'TAINTED_ASKED') {
       WW.runState.taint({ qboxSolutionNotAsked: false });
       director.st.askedQboxSolution = true;

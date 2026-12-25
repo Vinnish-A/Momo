@@ -67,7 +67,7 @@ def state(p):
       return {launcher:w?.ui?.launcher?.isOpen(),gate:w?.ui?.live?.gate?.isOpen(),stage:d?.st.stage,node:s?.node,away:s?.away,remaining:s?.remaining,
         log:c?.savedLog?.().length,own:d?.st?.msgs?.length,nick:!!d?.st?.name,
         modals:[...document.querySelectorAll('.mwrap')].map(e=>e.className),hidden:document.hidden,
-        busy:w?.games?.running,choices:[...document.querySelectorAll('.story-choice')].map(e=>e.innerText),
+        busy:w?.games?.running,
         overflow:document.documentElement.scrollWidth-innerWidth}}""")
 
 
@@ -76,16 +76,7 @@ def snap(p, name):
 
 
 def wait_story(p):
-    for _ in range(3):
-        p.wait_for_function(
-            "!!WW.story?.current || !!document.querySelector('.story-choice')",
-            timeout=120000,
-        )
-        if p.evaluate("!!WW.story?.current"):
-            return
-        print("retry")
-        p.get_by_text("重新连接", exact=True).first.evaluate("b=>b.click()")
-    raise RuntimeError("connection failed")
+    p.wait_for_function("!!WW.story?.current", timeout=120000)
 
 
 def open_room(p, base, fresh=False):

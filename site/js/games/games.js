@@ -684,12 +684,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     // 面板收掉（后手在直播画面里演，面板不挡着）。她先停下手里的小动作（喝水、伸懒腰……），后手演完再恢复
     g.restoreScroll = () => {
       if (g._sy0 == null) return;
-      let y = g._sy0; g._sy0 = null;
-      if (phone() && doc.body.classList.contains('route-live')) {
-        // 手机：弹幕区顶边贴着播放器底边（跟 shell.js 点输入框时一样），弹幕和输入框都在屏幕里
-        const col = doc.querySelector('.chat-col'), slot = doc.getElementById('player-slot');
-        if (col && slot) y = Math.max(y, col.getBoundingClientRect().top + root.scrollY - slot.offsetHeight);
-      }
+      const y = g._sy0; g._sy0 = null;
       if (Math.abs(root.scrollY - y) > 2) root.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
     };
     g.closePanel = (o = {}) => {
@@ -1058,7 +1053,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     const g = makeCtx(kind, opts);
     G._cur = g;
     g.later(1800000, () => g.quit('timeout'));   // 真卡死了才收；一局玩多久、重来几趟由各个游戏自己定，不许半路掐断
-    if (G._stopPending) { G._stopPending = false; g.quit('stop'); } // G.stop() 来的时候脚本还在加载
+    if (G._stopPending) { const why = G._stopPending; G._stopPending = false; g.quit(why); } // G.stop() 来的时候脚本还在加载
     emit('games:start', { kind, opts });
     // 切走就暂停（document.hidden；pagehide 也算），回来接着玩
     const vis = () => { if (doc.hidden) g.pause('hidden'); else g.resume('visible'); };
@@ -1113,7 +1108,8 @@ html.wwg-fs-stage #player{box-shadow:none}
     emit('games:end', { kind, darkroom: !!opts.darkroom, result: res.result, reason: res.reason, detail: res.detail });
     return res;
   };
-  G.stop = function () { if (G._cur) G._cur.quit('stop'); else if (G.running) G._stopPending = true; };
+  // why 是 'story' 时剧情已经往下走了：不放结束卡，当场收掉
+  G.stop = function (why = 'stop') { if (G._cur) G._cur.quit(why); else if (G.running) G._stopPending = why; };
   // 游戏被收掉（安全模式里按了不玩了、导演的看门狗、别处 G.stop()）：她不说话、不出声，画面一跳，她已经在看着你了，看 8 秒
   // （不再放「好吧」那句、也不打「……好吧」：用户和审计都说那是没有代价的客气退场）
   function cutLook(where, holdMs) {

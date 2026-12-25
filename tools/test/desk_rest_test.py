@@ -111,6 +111,96 @@ CHECK = r"""async () => {
     if (!p.layers.body?.params.leave) throw Error('bell skipped rising');
     advance(6);
     if (resting() || p._restAfter || layers() !== base) throw Error('break did not end');
+    // Scripted first break stays outside the idle rotation. Check the actual phone and eyes.
+    s.idle(false); p.recover(); advance(.6);
+    let asked=0;
+    const off=p.on('motionCue',e=>{
+        if(e.phase==='reading_phone' && r.phoneState==='held' && r.s.hinge.x>.5) asked++;
+    });
+    const phone=WW.action.perform('act1_rest_phone');
+    advance(8);
+    if(r.phoneState!=='held' || r.phone.position.y<desk.top+.08) throw Error('phone not lifted');
+    const gap=clearance();
+    if(gap< -8) throw Error('phone rest desk clearance '+gap);
+    advance(11); off();
+    if(!(await phone).done || asked!==1 || r.phoneState!=='rest' ||
+        r.phone.position.distanceTo(r.phoneRest.pos)>.003) throw Error('phone handoff '+asked);
+    // 把蒙皮后的顶点变到笔筒坐标系。扶正和推回都应接近外壁，不能从筒中穿过。
+    const {HOLDER_R,HOLDER_H}=await import('/motions/fixtures/pen-holder-prop.js');
+    const prop=r._sharedPenHolderProp, inverse=new THREE.Matrix4();
+    function wallGap() {
+        let gap=Infinity;
+        inverse.copy(prop.holder.matrixWorld).invert();
+        for(const {m,ids} of skin) for(const i of ids) {
+            m.getVertexPosition(i,v);
+            v.applyMatrix4(m.matrixWorld).applyMatrix4(inverse);
+            gap=Math.min(gap,Math.max(Math.hypot(v.x,v.z)-HOLDER_R, -v.y, v.y-HOLDER_H));
+        }
+        return gap;
+    }
+    for(const fps of [60,30,15]){
+        p.recover(); prop.resetUpright(); advance(.6);
+        const dt=1/fps;
+        const phone=s.play('act1_rest_phone',{now:true,force:true});
+        const arm=new THREE.Line3(), nearest=new THREE.Vector3();
+        let cheek=Infinity;
+        for(let frame=0;frame<18*fps;frame++){
+            s._advance(dt,dt);
+            const b=p.layers.body;
+            if(b?.name!=='act1_rest_phone') continue;
+            // 右肘要撑在肩外侧，收回肩膀正前方时上臂会顶穿袖口。
+            if(b.t>4 && b.t<12.5) {
+                const shoulder=r.nb('rightUpperArm').getWorldPosition(v).x;
+                const elbow=r.nb('rightLowerArm').getWorldPosition(v);
+                if(shoulder-elbow.x<.13 || Math.abs(elbow.y-desk.top-.03)>.006)
+                    throw Error('phone sleeve support '+[fps,b.t,shoulder,elbow.x,elbow.y]);
+            }
+            if(b.t>13 && b.t<14.2 || b.t>3 && b.t<4) {
+                r.nb('rightHand').getWorldPosition(arm.start);
+                r.nb('rightLowerArm').getWorldPosition(arm.end);
+                for(const {m,ids} of skin) {
+                    if(![].concat(m.material)[0].name.startsWith('Face')) continue;
+                    for(const i of ids){
+                        m.getVertexPosition(i,v); v.applyMatrix4(m.matrixWorld);
+                        cheek=Math.min(cheek,v.distanceTo(arm.closestPointToPoint(v,true,nearest)));
+                    }
+                }
+            }
+            if(b.t>.35 && (b.t<3.5 || b.t>12 && b.t<15.35) && clearance() < -4)
+                throw Error('phone fingers below desk '+[fps,b.t]);
+        }
+        if(!(await phone).done || !(cheek>.025 && cheek<.065)) throw Error('chin on arm '+[fps,cheek]);
+        const knock=s.play('act1_return_knock_holder_spill',{now:true,force:true});
+        advance(7);
+        if(!(await knock).done) throw Error('knock incomplete');
+        const pick=s.play('upright_holder_pick_one_by_one',{now:true,force:true,leaveHeroOffscreen:true});
+        let liftGap=Infinity, pushGap=Infinity;
+        for(let frame=0;frame<9*fps;frame++){
+            s._advance(dt,dt);
+            const b=p.layers.body;
+            if(b?.name!=='upright_holder_pick_one_by_one') break;
+            const gap=wallGap();
+            if(gap<-.001) throw Error('hand inside holder '+[fps,b.t,gap]);
+            if(b.t<1.7) liftGap=Math.min(liftGap,gap);
+            if(b.t>6.8) pushGap=Math.min(pushGap,gap);
+        }
+        if(!(await pick).done || Math.max(liftGap,pushGap)>.006)
+            throw Error('missed holder '+[fps,liftGap,pushGap]);
+    }
+    prop.resetUpright();
+    const shake=WW.action.perform('shake_head');
+    const gaze=[];
+    for(let i=0;i<180;i++){
+        advance(1/60);
+        const t=p.layers.head?.t;
+        if(t>.45 && t<1.8){
+            const q=r.nb('leftEye').getWorldQuaternion(new THREE.Quaternion());
+            gaze.push(v.set(0,0,1).applyQuaternion(q).x);
+            if(Math.abs(r.s.ey.x)>.16) throw Error('iris turned too far');
+        }
+    }
+    if(!(await shake).done || Math.max(...gaze)<.15 || Math.min(...gaze)>-.15)
+        throw Error('fixed stare during shake');
     return results;
 }"""
 
@@ -145,7 +235,7 @@ def main():
             assert min(samples[row["hold"] * 5 - 4:row["hold"] * 5]) >= 0, (name, samples)
     assert results["rest_reach_doodle"]["angle"] < results["rest_fold_side"]["angle"] < 0
     assert abs(results["rest_chin_hands"]["angle"]) < .08
-    print("PASS 9 desk rests, chair, elbows, head, cup, interruption, idle rotation, order and bell")
+    print("PASS 9 desk rests, chair, elbows, head, cup, interruption, idle rotation, order, bell, phone and head shake")
 
 
 if __name__ == "__main__":

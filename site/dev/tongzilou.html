@@ -406,8 +406,7 @@
   <script src="../js/core/store.js"></script>
   <script src="../js/dex.js" data-passive></script>
   <script type="module">
-    import * as corridorMotions from '/motions/motions/corridor.js';
-    import { ceremonySound, danceReprise } from '../js/room-reprises.js';
+    import { ceremonySound } from '../js/room-reprises.js';
     import { thirdFloor, residentsReady } from '../js/third-floor.js';
     import { fakeRooms, writersReady } from '../js/fake-rooms.js';
     import { towerProps } from '../js/tower-props.js';
@@ -498,7 +497,6 @@
     const audio = new RealRecordedFoleyEngine('../audio/sfx/');
     const doorSpeech = doorVoices(audio);
     const ceremony = ceremonySound(audio);
-    const reprise = danceReprise(WW.action, audio, SAFE314_DANCE_CAROUSEL, corridorMotions);
     let runConfig = parseAct5RunConfig(20261213);
 
     /* =========================================================================
@@ -3057,6 +3055,7 @@
        8. BUILD WORLD, 1F PORCH 38 MAILBOXES & BACK-OF-LIVESTREAM SYSTEM
        ========================================================================= */
     const state = {
+      get sheltered314() { return safe314System.rt.inSafeRoom; },
       seed: runConfig.seed,
       paused: false,
       modalOpen: false,
@@ -3342,13 +3341,30 @@
             if (!seen.includes(code)) WW.store.set('314-seen', [...seen, code]);
             if (SAFE314_DANCE_CAROUSEL.every((d) => d.code === code || seen.includes(d.code))) WW.dex.award();
           },
-          saveEntries: (entries) => { if (runConfig.sid) WW.store.set('314', { sid: runConfig.sid, entries }); },
+          finished: runConfig.sid && show314.sid === runConfig.sid && show314.finished,
+          saveEntries: (entries, finished = false) => { if (runConfig.sid) WW.store.set('314', { sid: runConfig.sid, entries, finished }); },
+          onLeave: () => {
+            ensure314ExitEscapePath();
+            const m = state.monster;
+            m.active = true;
+            m.mode = 'chase';
+            m.stunTimer = 0;
+            hunt.hear(40);
+          },
           onEnterThreshold: (empty) => {
             // Entering 0314 increments `non_true_rooms_entered += 1` (forfeiting Plan A pure qualification)
             // and immediately relocates Wraith >= 18m away!
             markNonTrueRoomTaint('enter_safe_room_0314');
             const m = state.monster;
             if (empty && m.active && m.mode === 'chase' && m.floor === state.floor && Math.abs(m.x - state.px) < 14) chaseAtDoor();
+            // 先躲进了 314，走廊初见的收尾不能再把她切回追逐。
+            if (state.screamRuntime.firstLight) {
+              state.screamRuntime.firstLight = null;
+              scene.fog.density = .068;
+              state.lampLock = 0;
+            }
+            hunt.hear();
+            audio.stopGhostSteps();
             relocateWraithFrom314AntiCamp(empty);
           },
           onShow: () => {
@@ -3853,7 +3869,7 @@
         for (let i = 0; i < roomsList.length; i++) {
           const rm = roomsList[i];
           if (rm.floor !== approxFloor) continue;
-          if (isMonsterEntity && (rm.isEasterEggReserved || rm.isTrueTarget)) continue;
+          if (isMonsterEntity && ((rm.isEasterEggReserved && safe314System.rt.show !== 'out') || rm.isTrueTarget)) continue;
 
           const dirZ = (rm.side === 'even') ? 1 : -1;
           let sz = z * dirZ;
@@ -4206,9 +4222,6 @@
 
       // Track player stairwell loops for Dark-Deception cross-floor flanking + open_room taint + 0314 exit escape check!
       if (state.zone !== prevPlayerZone) {
-        if (prevPlayerZone === 'easter_0314' && state.zone === 'corridor') {
-          ensure314ExitEscapePath();
-        }
         if (state.zone === 'open_room' && prevPlayerZone !== 'open_room') {
           const room=[...roomsByCode.values()].find(r=>r.floor===state.floor &&
             Math.sign(r.z)===Math.sign(state.pz) && Math.abs(r.x-state.px)<1.5);
@@ -4236,7 +4249,7 @@
       }
 
       // While player is inside 0314 Safe Room, enforce hard >= 18.5m anti-camping exclusion zone!
-      if (state.zone === 'easter_0314') {
+      if (state.sheltered314) {
         const r314 = roomsByCode.get('0314');
         const safeX = r314 ? r314.x : -11.8;
         const curDist = Math.hypot(m.x - safeX, m.y - state.py, m.z - state.pz);
@@ -4269,7 +4282,7 @@
 
       if (!m.active) {
         monsterRig.root.visible = false;
-        if (m.safeRoomCooldown > 0 && state.zone !== 'easter_0314') {
+        if (m.safeRoomCooldown > 0 && !state.sheltered314) {
           m.safeRoomCooldown = Math.max(0, m.safeRoomCooldown - dt);
           if (m.safeRoomCooldown <= 0.001 && state.screamRuntime.pursuitActivated) {
             const tr = state.trueTargetRoom;
@@ -4447,7 +4460,7 @@
       if (
         m.mode === 'chase' &&
         !state.endingTriggered &&
-        state.zone !== 'easter_0314' &&
+        !state.sheltered314 &&
         state.zone !== 'target_room' &&
         m.stunTimer <= 0.001 &&
         (state.zone !== 'porch' || ironDoorUnlocked || m.z > 6.6) &&
@@ -4655,7 +4668,7 @@
     }
 
     function summonMonsterToFloor(floor, nearX) {
-      if (state.zone === 'easter_0314') return;
+      if (state.sheltered314) return;
       const m = state.monster;
       m.vanishing = false;
       m.safeRoomCooldown = 0;
@@ -5071,7 +5084,7 @@
         document.getElementById('inspector-drawer').classList.toggle('open');
         return;
       }
-      if (e.code === 'KeyR' && !e.repeat && state.zone === 'easter_0314' && safe314System?.rt.show === 'dance' && !(safe314System.rt.dark > 0)) {
+      if (e.code === 'KeyR' && !e.repeat && state.sheltered314 && safe314System.canSkip()) {
         const cur = safe314System.getSummary();
         const nxt = safe314System.setCarouselIndex(cur.carouselIndex + 1);
         if (safe314HudBtn) safe314HudBtn.textContent = nextDanceText(nxt.danceTitle);
@@ -5566,10 +5579,12 @@
       // Update `0314` Luxury Safe Room (3D Momo mechanical dance carousel, stage lights & crossfaded multi-genre tracks)
       if (safe314System) {
         safe314System.updateSafeRoom314(dt, nowSec, state, computeStereoPanTo);
-        if (state.zone !== 'easter_0314') hushChase();
-        reprise.pose(safe314System.rt, state, dt, easterEggRegistry.get('0314').group);
+        if (!state.sheltered314) hushChase();
+        const { entryCount, activeTrack } = safe314System.rt;
+        const song = audio.activeLoops[activeTrack];
+        if (entryCount >= 3 && song) song.src.playbackRate.value = .97;
         if (safe314HudBtn) {
-          const showBtn = state.zone === 'easter_0314' && safe314System.rt.show === 'dance' && !state.modalOpen;
+          const showBtn = state.sheltered314 && safe314System.canSkip() && !state.modalOpen;
           safe314HudBtn.style.display = showBtn ? 'block' : 'none';
         }
       }
@@ -5598,7 +5613,7 @@
       // 眼睛适应黑暗：附近没有亮着的灯，过几秒能勉强看见身边
       const lampNear = voiceLights.some(l => l.intensity > 1 && Math.abs(l.y - camera.position.y) < 2.4 &&
         Math.hypot(l.x - state.px, l.z - state.pz) < 7.5);
-      const ownLight = state.zone === 'easter_0314' || state.zone === 'target_room';
+      const ownLight = state.sheltered314 || state.zone === 'target_room';
       const eyes = lampNear || ownLight ? 0 : 1;
       state.nightEyes = (state.nightEyes || 0) + (eyes - (state.nightEyes || 0)) * Math.min(1, dt * (eyes ? 0.7 : 9));
       // 手机屏小又常在亮处看：没灯时抬到刚好分得清墙和门的轮廓；有灯的时候和电脑一样

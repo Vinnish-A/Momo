@@ -620,7 +620,7 @@
       });
       bubble.append(att);
     }
-    if (mine) meta.append(el('small', { class: 'dmm-read' + (m.read ? ' is-read' : ''), text: m.failed ? '没收到回执' : m.read ? '已读' : '未读' }));
+    if (mine) meta.append(el('small', { class: 'dmm-read' + (m.read ? ' is-read' : ''), text: m.read ? '已读' : '未读' }));
     if (mine) row.append(bubble, av);
     else row.append(av, bubble);
     return row;
@@ -682,7 +682,6 @@
   const taken = who => who === '芝士焗饭' && WW.director?.st?.said?.cheeseTakenAt;
   function receipt(m, read) {
     if (!m) return;
-    if (m.failed) return;
     m.read = read;
     saveDm();
     const label = dmFeed.querySelector('[data-mid="' + CSS.escape(m.id) + '"] .dmm-read');
@@ -744,7 +743,16 @@
     const cleanTxt = String(userText || '').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').trim();
     if (!cleanTxt) return;
 
-    const res = await WW.api.sendDm(to, cleanTxt, { autoApply: true, ...dmOpts });
+    // 他没接上话就隔一会儿再替玩家送一遍，回得晚一点。一直接不上，就是他已读没回
+    let res;
+    for (const wait of [4000, 10000, 20000, 0]) {
+      res = await WW.api.sendDm(to, cleanTxt, { autoApply: true, ...dmOpts });
+      if (!res.failure) break;
+      console.warn('[dm] 没接上', to, res.failure);
+      if (!wait) return;
+      await new Promise((done) => setTimeout(done, wait));
+      if (th.status !== 'online' || taken(to) || WW.director.st.ended) return;
+    }
     if (!res.ok || th.status !== 'online' || taken(to)) return;
     const bubbles = Array.isArray(res.reply) && res.reply.length ? res.reply : [];
     const muts = res.mutations || {};
@@ -856,6 +864,7 @@
       label: status === 'online' ? '' : statusMeta(status).text, last: msgs.length ? +msgs.at(-1).time : 0 };
   }).sort((a, b) => b.open - a.open || b.last - a.last);
   dmApi.send = function (to, text, dmOpts = {}) {
+    if (!_.named()) { WW.director.askName(); return false; }
     const target = String(to || dmState.current);
     const th = ensureThread(target);
     const val = String(text || '').trim();
@@ -873,11 +882,9 @@
       try { hook.fn(val); } catch (e) { /* ignore */ }
     }
     emit('dm:send', { to: target, text: val });
-    if (!hook && !unheard(th)) standaloneDmReply(target, val, dmOpts).catch(() => {
-      entry.failed = true;
-      entry.read = false;
-      saveDm();
-      if (dmState.current === target) paintDmThread();
+    if (!hook && !unheard(th)) standaloneDmReply(target, val, dmOpts).catch((error) => {
+      console.warn('[dm] 没送到', target, error);
+      receipt(entry, false);
     });
     return true;
   };
@@ -1089,6 +1096,7 @@
   const rowUser = (row) => { const n = row && row.querySelector('.m-name'); return n ? n.dataset.user : ''; };
   const patTarget = (e) => { const h = e.target.closest('.m-av, .m-name'); const row = h && h.closest('.msg'); return row && list.contains(row) ? row : null; };
   function patRow(row) {
+    if (!_.named()) { WW.director.askName(); return false; }
     if (!row || row.classList.contains('is-self') || /\bk-(system|notice|recall|gift|deleted)\b/.test(row.className)) return false;
     const user = rowUser(row);
     if (!user || (self.name && user === self.name)) return false;
@@ -1755,6 +1763,8 @@
     updCount(); syncGhostMirror();
     if (!composing && !(e && e.isComposing)) emit('chat:input', { value: input.value });
   });
+  // 关闭取名框会把焦点还给输入框。下一次主动点击不一定再触发 focus。
+  input.addEventListener('click', () => { if (!_.named()) WW.director.askName(); });
   input.addEventListener('focus', () => { syncGhostMirror(); emit('chat:focus', { restored: restoring }); restoring = false; });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.shiftKey) return;
@@ -1816,6 +1826,7 @@
     const signal=offered && !input.value && activeTab==='public' && !composing && signalWords().includes(offered);
     const text = signal ? offered : input.value.trim();
     if (!text || input.disabled) return;
+    if (!_.named()) { WW.director.askName(); return false; }
     if (len(text)>messageLimit) { ui.toast('最多能发'+messageLimit+'个字，请删短一些'); return; }
     const target = activeTab === 'dm' ? 'dm:' + dmState.current : activeTab;
     if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return; }
@@ -2027,6 +2038,7 @@
   likes.total = () => likes.base + likes.count;
   likes.set = function (total) { likes.base = Math.max(0, total - likes.count); renderLikesDom(); };
   likes.hit = function (anchor) {
+    if (!_.named()) { WW.director.askName(); return false; }
     const now = Date.now();
     likes.recent = likes.recent.filter((x) => now - x < 10000);
     const counted = likes.recent.length < 10;

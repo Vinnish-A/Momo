@@ -219,7 +219,7 @@
     im.src = './img/ui/av-her.svg';
   }
   M.notifyState = () => { try { return 'Notification' in root ? root.Notification.permission : 'unsupported'; } catch (e) { return 'unsupported'; } };
-  M.sysNotify = () => root.isSecureContext !== false && M.notifyState() === 'granted';
+  M.sysNotify = () => root.isSecureContext !== false && M.notifyState() === 'granted' && WW.ui.bell.isOn();
   function sysNotify(body, o) {
     if (!M.sysNotify()) return false;
     try {
@@ -324,7 +324,7 @@
     if (n >= 3 && !said('copyTyped')) { mark('copyTyped'); setTimeout(() => herSay(line('copy3', '你要贴到哪里'), { glance: false }), notice()); }
   }
 
-  // ---------------------------------------------------------------- 截图键（全程）：一张比一张近
+  // ---------------------------------------------------------------- 截图键（第二幕起）：一张比一张近
   // PrintScreen（Windows 上通常只有 keyup）；Win+Shift+S（S 多半被系统吞掉：看 Win+Shift 按下后窗口马上失焦）；⌘⇧3/4/5
   // 张数记在进度里（st.shots，刷新也算同一局）。2 秒内的算同一张（keydown + keyup、组合键 + 失焦）。
   // 用户（2026-12-09）：「连按八次只有第八次有动静」——反应都演在截图工具盖着页面的时候了。所以：
@@ -351,7 +351,8 @@
   M.shotBusyUntil = 0;
   const ZH = ['零', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十'];
   const zhNum = (n) => (n >= 0 && n <= 10 ? ZH[n] : String(n));
-  const shotMute = () => !react('shot') || offAir() || climax() || !!(WW.games && WW.games.running) || !!(M.D && (M.D.gameOn || M.D.hold));
+  const shotsEnabled = () => !!nameOf() && stageN()>1 && WW.story?.current?.act!=='I';
+  const shotMute = () => !shotsEnabled() || !react('shot') || offAir() || climax() || !!(WW.games && WW.games.running) || !!(M.D && (M.D.gameOn || M.D.hold));
   // 这一级现在能开始吗（上一级演完了、遮挡卡和空椅子都过去了）
   const shotFree = (step) => now() >= M.shotBusyUntil && !RG.on && !hcOn && !M.herHidden;
   const shotReady = () => !shotMute() && !pend && shotFree(nextStep());
@@ -378,7 +379,7 @@
   M.shots = () => +st().shots || 0;
   function onShot(kind) {
     if (RG.on) return;                            // 她已经在捶屏幕了
-    if (!nameOf()) return;                       // 还没起名字：不算张数，也没有反应
+    if (!shotsEnabled()) return; // 第一幕拍照不计数，不排队，也不影响第二幕的第一张。
     if (since(lastShot) < 2000) return;          // 同一张：keydown 和 keyup、组合键和随后的失焦
     lastShot = now();
     if (offAir()) {                              // 下播以后：只悄悄记一张，不出声、不看、不盖卡、不打字
@@ -801,6 +802,7 @@
     return black;
   };
   function onKeyDown(e) {
+    if (!shotsEnabled()) return;
     const k = e.key || '', c = e.code || '';
     if (k === 'PrintScreen' || c === 'PrintScreen') return onShot('printscreen');
     if (e.shiftKey && e.metaKey) {

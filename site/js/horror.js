@@ -130,7 +130,10 @@
     return () => { for (const hit of hits) hit?.stop(); };
   }
 
-  let nextCap = performance.now() + 40000 + Math.random() * 50000;
+  let nextCap = Infinity;
+  B.on("story:stage", ({stage}) => {
+    nextCap = stage === 1 ? performance.now() + 40000 + Math.random() * 50000 : Infinity;
+  });
   function pen(on) {
     // 手里真有笔才按笔帽：她举着手机时笔声也会停
     if (on || D.st.stage !== 1 || D._penDropRunning || !WW.stage._perf.penInHand || performance.now() < nextCap) return;

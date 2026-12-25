@@ -117,7 +117,7 @@
       cocoa: sinceStart < 6 ? '还剩半杯' : '凉了',
       pomodoro: !D.pomo ? '' : D.pomo.mode === 'break' ? `在休息，还剩${mins}分钟` : `还剩${mins}分钟`,
       rain: '不小',
-      xiaoman: D.xiaomanNow, cheese: D.cheeseNow,
+      xiaoman: D.pomo?.mode === 'break' ? '正在休息，不报做题进度' : D.xiaomanNow, cheese: D.cheeseNow,
       music: (WW.audio?.music?.current?.() || {}).playing ? (WW.audio.music.current().title || '') : '',
     };
   };
@@ -143,7 +143,8 @@
 
     // 页面之外的那些（选中、复制、截图、全屏、断网、两个标签页、切出去……）：js/meta.js
     if (!WW.meta) await new Promise((r) => { const s = document.createElement('script'); s.src = './js/meta.js'; s.onload = r; s.onerror = r; document.head.append(s); });
-    try { WW.meta?.init?.(D); } catch (e) { console.warn('meta', e); }
+    if (st.name || WW.story.at || st.ended) WW.meta.init(D);
+    else bus().once('story:named', () => WW.meta.init(D));
     bus().on('ui:clearData', resetAll);
     bus().on('ui:cam', onCam);
     bus().on('audio:oddity', onOddity);
@@ -168,11 +169,20 @@
     setupLive(day, revisit);
     wireUi();
     WW.vod?.init(D);
-    WW.haunt?.init(D);
+
     if (!/[?&]nowarm=1\b/i.test(location.search)) setTimeout(() => stage()?.breakoutPrepare?.(), 25000);
     const go = async () => {
       if (ui().launcher.isOpen()) await new Promise(resolve=>bus().once('launcher:close', resolve));
-      if (!WW.story.at) await named();
+      // 旁观时只有常驻之间的公屏闲聊。
+      if (!WW.story.at && !st.name) {
+        const stop = chat().spectate();
+        await new Promise(resolve=>bus().once('story:named',resolve));
+        stop();
+      }
+      D.stageT0 = vnow(); D.sessionT0 = now();
+      WW.haunt?.init(D);
+      chat().startChatter();
+      lightningLoop();
       Z.hold = true;
       await WW.story.start();
     };
@@ -244,12 +254,8 @@
     } else if (st.name && st.msgs.length) {
       for (const m of st.msgs.slice(-8)) ui().chat?.push?.({ user: st.name, text: m.text, self: true, kind: 'self', time: new Date(m.at), avatar: st.avatar }, { quiet: true, noLog: true });
       if (!revisit && !WW.outside.pending()) chat().system(`${st.name} 重新进入了直播间`);
-    } else if (!revisit) {
-      chat().system('一位新观众进入了直播间');
     }
     ui().chat?.setInput?.({ enabled: true });
-    chat().startChatter();
-    lightningLoop();
   }
 
   // 这一局被踢过几次。次数只有服务端那一份，跟着存档走
@@ -316,7 +322,7 @@
   }
   D.enter = enter;
   D.stage = () => st.stage;
-  D.since = () => (vnow() - D.stageT0) / 1000;
+  D.since = () => st.name || WW.story.at ? (vnow() - D.stageT0) / 1000 : 0;
 
   // ---------- 段落----------
   // 每段是一串按顺序走的拍子：上一拍做完（小游戏玩完、弹窗关掉）才数下一拍的间隔。做过的拍子刷新回来直接跳过，不空等。
@@ -342,7 +348,7 @@
   D.presentStage = s => {
     const n = ['','I','II','III','IV','V'].indexOf(s.act), early = [...LADDER, 'hello', 'removed'].includes(s.node);
     if (Z.hold && !early) Z.hold = D.hold = false;
-    if (n > 1 || (n === 1 && !early && !['welcome','exam','finals','visiting','delivery','rooster'].includes(s.node))) {
+    if (n > 1) {
       st.said.chicken = true;
       ui().live.setMic(true);
     }
@@ -458,18 +464,20 @@
     else if (name!=='early_dm27') stage()?.gaze?.('camera',{hold:2400,blink:false});
     await sleep(2300);
   };
+  const receivePen = (phase, handoff) => ({id:'after_tidy_notice_missing_and_receive',args:{phase,handoff}});
   let handoff, hands, pendingMove;
-  async function move(id) {
+  async function move(id, opts) {
     await WW.action.settled();
-    const result=await WW.action.perform(id,{source:'story'});
+    const result=await WW.action.perform(id,{source:'story',...opts});
     if (!result.done) throw Error('动作没有完成 '+(id.id||id));
   }
   async function finishOrder(resumeClip) {
     const running=pendingMove;
     pendingMove=null;
     if(!running) return resumeClip ? move(resumeClip) : WW.action.settled();
-    const result=await running;
+    const {result,photo}=await running;
     if(!result?.done) throw Error('点播中断');
+    if(photo) famousFrame(photo,2);
   }
   function sitStill() {
     const S=stage(), {body,head}=S._perf.layers;
@@ -491,25 +499,45 @@
       }
     }
   };
-  // 她做动作的时候隔一会儿截一张，做完挑中间那张给游客发
-  let frames=[];
-  function filmOrder() {
-    const S=stage(); frames=[];
-    const snap=()=>{
-      if(!WW.action.busy()) return;
-      frames.push(S.snapshot({width:640,height:360,type:'image/jpeg',quality:.82}));
-      setTimeout(snap,1200);
-    };
-    setTimeout(snap,900);
+  const snapshot = S => S.snapshot({width:640,height:360,type:'image/jpeg',quality:.88});
+  function famousFrame(src,n) {
+    if (!src) throw Error('没截到第'+n+'次点播');
+    const caption='主播名场面+'+n;
+    chat().show('小满',caption,{kind:'photo',src,caption,now:true});
   }
-  async function famousFrame() {
-    const src=frames[frames.length>>1];
-    if(!src) return;
-    frames=[];
-    const caption='主播名场面+1';
-    await sleep(1400);
-    chat().show(crowdNick(),caption,{kind:'photo',src,caption,avatar:'default',now:true});
-    await sleep(2600);
+  // 取动作自己的标记。没有标记的组合动作，比较表演中双手的高度、展开幅度和表情。
+  const photoCues = new Set(['heart_pose','sip_cocoa_both_hands','ga','cheer','point','hop','freeze','deep','hey','up','hang']);
+  async function filmPlayerOrder(action) {
+    const S=stage(), p=S.performer;
+    let photo, best=-Infinity, frame, last=-Infinity;
+    // motionCue 在骨骼更新中发出。等本帧落姿后再渲染，避免截图重入同一帧。
+    function capture() {
+      if(best===Infinity) return;
+      best=Infinity;
+      queueMicrotask(()=>{ photo=snapshot(S); });
+    }
+    const offCue=p.on('motionCue',e=>{ if(photoCues.has(e.phase)) capture(); });
+    const offSip=p.on('sip',capture);
+    function sample() {
+      if(best===Infinity) return;
+      frame=requestAnimationFrame(sample);
+      const clip=p.layers.body || p.layers.head;
+      if((!clip && !action.plan) || clip?.fromIdle || /^(rest_|pen_put|pen_take|sit_down|stand_up)/.test(clip?.name) || p.time-last<.16) return;
+      if(clip?.params.go && (clip.t<clip.params.t2 || clip.params.t3)) return;
+      last=p.time;
+      const left=S.rig.nb('leftHand').matrixWorld.elements, right=S.rig.nb('rightHand').matrixWorld.elements;
+      const score=Math.max(left[13],right[13])+Math.abs(left[12]-right[12])*.4+
+        .28*(p.P.expr.happy||0)+.15*Math.abs(p.P.head.y);
+      if(score>best+.035) { photo=snapshot(S); best=score; }
+    }
+    frame=requestAnimationFrame(sample);
+    try {
+      const result=await WW.action.settled();
+      return {result,photo};
+    } finally {
+      cancelAnimationFrame(frame);
+      offCue(); offSip();
+    }
   }
   function actionWindow(ctx,id) {
     WW.action.open(id,{allow:1});
@@ -517,8 +545,7 @@
     D.eggWindow=win;
     ctx.on('action:start',a=>{
       if (a.window!==id) return;
-      pendingMove=WW.action.settled();
-      filmOrder();
+      pendingMove=filmPlayerOrder(a);
       if(a.source==='perk') {
         WW.api.v6Step({channel:'perk',paid:true,text:a.id},{autoApply:false});
       }
@@ -574,30 +601,96 @@
         }
         return;
       }
+      case 'heart_plea': {
+        await sleep((s.not_before||0)*1000+100);
+        while(valid() && (D.pomo?.mode!=='break' || !watching())) await sleep(500);
+        if(!valid()) return;
+        const [ask,refusal,plead] = s.lines;
+        const was = C.chatterOn;
+        C.chatterOn = false;
+        S.idle(false);
+        try {
+          await D.frozen;
+          await WW.action.settled();
+          if (!valid()) return;
+          await S.riseForOrder();
+          if (S._perf.penInHand) await move('pen_put');
+          if (!valid()) return;
+          // 公屏先出现，留出读字、打字和等对方回话的时间。
+          const pause = async ms => { await sleep(ms); return valid(); };
+          const off=S.performer.on('motionCue',({phase})=>{
+            if (phase==='reading_phone' && valid()) mustSay(ask.speaker,ask.text);
+          });
+          try { await move('act1_rest_phone'); } finally { off(); }
+          if (!valid()) return;
+          await move({id:'read_monitor',args:{duration:2.5}});
+          if (!await pause(650)) return;
+          await move('shake_head');
+          if (!await pause(1100)) return;
+          await C.herType(refusal.text,{raw:true,force:true,scripted:true});
+          if (!await pause(4600)) return;
+          mustSay(plead.speaker,plead.text);
+          await sleep(2300);
+        } finally {
+          C.chatterOn = was;
+          S.idle(true);
+        }
+        return;
+      }
+      case 'cheese_order': {
+        const was = C.chatterOn;
+        C.chatterOn = false;
+        S.idle(false);
+        try {
+          U.chat.system(`芝士焗饭 点播了 那个（${s.cheese_spent} 积分）`,{kind:'redeem'});
+          await sleep(2400);
+          if (!valid()) return;
+          let photo;
+          const off=S.performer.on('motionCue',({phase})=>{
+            if (phase==='reluctant_heart' && valid())
+              queueMicrotask(()=>{ photo=snapshot(S); });
+          });
+          try { await move({id:'finger_heart',args:{reluctant:true}}); } finally { off(); }
+          await sleep(1050);
+          if (!valid()) return;
+          famousFrame(photo,1);
+          await sleep(4200);
+        } finally {
+          C.chatterOn = was;
+          S.idle(true);
+        }
+        return;
+      }
       case 'rooster':
         await sleep((s.not_before||0)*1000+100);
         while(valid()&&!watching())await sleep(500);
-        if(valid()){await chickenBeat();bumpViewers(3);}
+        if(valid()) await chickenBeat();
         break;
       case 'request':
         actionWindow(ctx,ACT1_WIN);
         U.chat.setGhost?.(['/200 摇花手','/200 比个心'],'act1_hype');
         break;
-      case 'laugh': await finishOrder('act1_hype_fallback'); break;
-      case 'paid_action': await finishOrder(); await famousFrame(); break;
-      case 'stretch': await move('self_stretch'); break;
+      // 新人点播时公屏跟着起哄，落座后直接交给下一拍拉椅碰桌。
+      case 'laugh': await Promise.all([finishOrder('act1_hype_fallback'),scriptLines(ctx)]); return;
+      case 'paid_action':
+        await Promise.all([finishOrder(),scriptLines(ctx)]);
+        return;
+      case 'stretch': await Promise.all([move('self_stretch',{stayBack:true}),scriptLines(ctx)]); return;
       case 'drop_pen':
         D._penDropRunning=true; st.said.penDrop=true;
         WW.crossPen.configure({mode:'act1',allowPortal:false,allowCatch:false,onCatch:null});
         await move('act1_return_knock');
-        if(!WW.crossPen.active){S.penHolder.setHeroOffscreen(true);WW.crossPen.spawn({mode:'act1',allowPortal:false});}
+        if(!WW.crossPen.active) throw Error('旧圆珠笔没有滚出桌沿');
+        await move({id:'upright_holder_pick_one_by_one',args:{leaveHeroOffscreen:true}});
+        if (!valid()) return;
         await C.herType('呀，圆珠笔滚下去了',{raw:true,force:true});
+        if (valid()) await move(receivePen('notice'));
         return;
       case 'pen_wait':
         handoff={};
         WW.crossPen.configure({allowCatch:true,onCatch:()=>choose('return_pen')});
         if(!WW.crossPen.active)WW.crossPen.spawn({mode:'act1',allowPortal:false});
-        hands=WW.action.perform({id:'hold_hands_out_wait_and_catch',args:{waitOnly:true,handoff,duration:Infinity}});
+        hands=WW.action.perform(receivePen('wait', handoff));
         await C.herType('能帮我递一下吗？',{raw:true,force:true,noBody:true,glance:false});
         return;
       case 'catch_pen': case 'blackout':
@@ -607,17 +700,17 @@
           hands=null;
           if(!result.done){
             console.warn('接笔动作中断',result.error);
-            if(node==='catch_pen')await move({id:'hold_hands_out_wait_and_catch',args:{handoff:{caught:true}}});
+            if(node==='catch_pen') await move(receivePen('receive'));
           }
         }
-        WW.crossPen.configure({onCatch:null});
+        else if(node==='catch_pen') await move(receivePen('receive'));
+        WW.crossPen.configure({onCatch:null,allowCatch:false});
         if(node==='blackout'){
           S.playIbCrawlDemand({holdEnd:true});
           await sleep(3800);
           S.setIbCrawlMode(false);
           await reclaimPen();
         } else {
-          await move('upright_holder_pick_one_by_one');
           await scriptLines(ctx);
         }
         st.penCaughtAct1=node==='catch_pen';
@@ -631,7 +724,7 @@
         await sleep((s.not_before||0)*1000+100);
         D.breakLeft=false;
         await WW.action.settled();
-        if(valid()) await visitorScene(ctx,false);
+        if(valid()){bumpViewers(3);await visitorScene(ctx,false);}
         return;
       case 'visitor_return': return visitorScene(ctx,true);
       case 'compare':
@@ -1852,7 +1945,7 @@
   };
   const PAT_LATE = { 小满: '？', 芝士焗饭: '拍我干嘛', 夜航: '嗯', 星星: '……' };
   function onPlayerPat({ user, kind } = {}) {
-    if (!user || WW.climax?.running || st.stage >= 5) return;
+    if (!st.name || !user || WW.climax?.running || st.stage >= 5) return;
     if (now() - (D.patAt || 0) < 2500) return; D.patAt = now();
     st.pats = st.pats || {}; const k = (st.pats[user] = (st.pats[user] || 0) + 1); save();
     bus().emit('story:pat', { user, n: k });
@@ -2667,13 +2760,6 @@
 
   // ---------- 取名 ----------
   let pendingText = null, naming = false;
-  // 关掉取名框可以先看看房间，过半分钟再问；故事从起好名字开始
-  async function named() {
-    while (!st.name) {
-      await askName();
-      if (!st.name) await Promise.race([new Promise((r) => bus().once('story:named', r)), sleep(30000)]);
-    }
-  }
   async function askName() {
     if (naming || st.name) return !!st.name;
     naming = true;
@@ -2765,11 +2851,7 @@
     B.on('points:redeem', onRedeem);
     B.on('gift:send', onGift);
     B.on('follow', onFollow);
-    B.on('banner:ok', async () => {
-      try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch (e) { /* ignore */ }
-      st.notify = 'Notification' in window && Notification.permission === 'granted'; save();
-    });
-    B.on('ui:bell', () => B.emit('banner:ok'));
+    B.on('banner:ok', () => ui().bell.enable());
     B.on('pomodoro:end', () => setTimeout(() => WW.story.refresh(), 120));
     B.on('story:sameName', () => { st.sameName = true; save(); });
     B.on('chat:clip', ({ clipId }) => openClip(clipId));

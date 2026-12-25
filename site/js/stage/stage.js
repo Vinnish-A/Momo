@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadRig, makeRng, copyPose, makePose, ease } from '/motions/stage/rig.js';
 import { Performer, ACTIONS, ALIASES, FACES, handHang } from '/motions/stage/actions.js';
 import '/motions/motions/index.js'; // every Motions clip suite, incl. the storyline clips and their catalogue rows
+import { stopAtSeat } from '/motions/motions/seat-return.js';
 import { roomLayer, drawChair } from '/motions/motions/slow-room.js';
 import { installIbHoldHooks } from '/motions/motions/live-room-suite.js';
 import { clearBranchAndIbState } from '/motions/motions/branch-and-ib-suite.js';
@@ -57,7 +58,7 @@ const LIGHTS = {
   dusk: { hemi: [0x8c96a8, 0x26282e, 0.6], lamp: [0xe6e6e2, 0.14], bounce: [0x9aa2b0, 0.08], mon: [0x9ab4ff, 0.32], rim: [0x8494b8, 0.55], key: [0xc2cad8, 0.16], sun: [0x000000, 0], rain: 0.85, monGlow: 0.6, glow: 0.3, fig: 0x0d0e11, figK: 0.4 },
   // tonight opens here, the sun setting into the rain: warm only from the window side (rim), the rest of her in plain light.
   // nightfall() goes on through twilight to night.
-  afternoon: { hemi: [0xdce0ee, 0x3a3744, 0.72], lamp: [0xffe6c4, 0.1], bounce: [0xc8b8ac, 0.08], mon: [0xb8c4e4, 0.12], rim: [0xffc89c, 0.26], key: [0xfff8f2, 0.38], sun: [0xff9440, 2.2], rain: 0.8, monGlow: 0.42, glow: 0.3, fig: 0x120e14, figK: 0.4 },
+  afternoon: { hemi: [0xc7d0e5, 0x393844, 0.66], lamp: [0xffe6c4, 0.1], bounce: [0xc8b8ac, 0.08], mon: [0xb8c4e4, 0.12], rim: [0xffc299, 0.24], key: [0xfff1eb, 0.35], sun: [0xffac74, 0.88], rain: 0.78, monGlow: 0.42, glow: 0.3, fig: 0x120e14, figK: 0.4 },
   twilight: { hemi: [0xa49cc2, 0x24202e, 0.42], lamp: [0xf4e2d0, 0.13], bounce: [0xa89cb0, 0.08], mon: [0xa2b6f6, 0.18], rim: [0xd49cb4, 0.42], key: [0xffe8dc, 0.35], sun: [0xff7e88, 0.9], rain: 0.9, monGlow: 0.7, glow: 0.24, fig: 0x0c0a12, figK: 0.48 },
   day: { hemi: [0xd6dce6, 0x585a5e, 0.86], lamp: [0xf0f0f0, 0.0], bounce: [0xc8ccd4, 0.1], mon: [0xc8d8ff, 0.12], rim: [0xdde4ee, 0.42], key: [0xdfe5ee, 0.26], sun: [0x000000, 0], rain: 0.6, monGlow: 0.22, glow: 0.45, fig: 0x1e2024, figK: 0.26 },
 };
@@ -802,7 +803,8 @@ export async function createStage(host, opts = {}) {
       ? (ib.pageBlackout ? 0.34 : ib.aftermath ? 0.54 : 0.62)
       : (ib.pageBlackout ? 0.14 : 0.22);
     const ibDim = mix(1, targetDim, ibK);
-    const b = M.room * (1 - 0.35 * lstate.cold) * (camState.dim ?? 1) * ibDim;
+    const overcast = lighting === 'afternoon' ? Math.max(0,1-2*fall.k) : 0;
+    const b = M.room * (1 - .08 * overcast) * (1 - 0.35 * lstate.cold) * (camState.dim ?? 1) * ibDim;
     if (Math.abs(b - 1) > 0.005) parts.push(`brightness(${b.toFixed(3)})`);
     const satDrop = Math.max(lstate.cold, lstate.mode === 'monitor' ? 1 : 0, ibK * 0.72);
     if (satDrop > 0.01) parts.push(`saturate(${(1 - 0.35 * satDrop).toFixed(2)})`);
@@ -2499,6 +2501,12 @@ export async function createStage(host, opts = {}) {
   const dolly = { anim: null, at: 'stream' };
   function writerCenter() { return perf.writer.toWorld({ s: perf.writer.lineLen * 0.5, t: perf.writer.maxLines * perf.writer.pitch * 0.5, h: 0 }); }
   function dollyTarget(kind) {
+    if (kind === 'seance') {
+      // 坐在桌子这边，镜头与她的眼睛齐平，近处留给纸和笔。
+      const narrow = frame.hw / frame.hh < .65;
+      return { pos: new V3(-.022, 1.39, narrow ? 1.22 : 1.065), look: new V3(-.022, 1.177, .15),
+        fov: narrow ? 49 : 56, plane: 'desk', dim: .82, blur: .65 };
+    }
     if (kind === 'monitor' || kind === 'screen') {
       // square on, at the distance where the shown content fills ~94% of the frame (16:9)
       const fov = 33, [cw, ch] = monContentSize(), t = Math.tan(THREE.MathUtils.degToRad(fov / 2));
@@ -5268,6 +5276,7 @@ vec3 wwBangs(vec3 p) {
       ? (await import('/motions/orchestration/parallel-decomposer.js')).compileParallelBreakdownPlan(
           {...popt.combination,learnFirst:false},opts)
       : o.cat.buildRequestedActionPlan(spec,opts);
+    const stayBack = popt.stayBack && stopAtSeat(plan);
     // Seated catalogue skills share the live desk, depth mask and lens.
     if (spec.leaveChair === false && plan.fixture === 'study_room') plan.fixture='desk_stream';
     const idle = perf.idleOn;
@@ -5292,7 +5301,9 @@ vec3 wwBangs(vec3 p) {
     try { report = await h.result; } finally {
       perf.orchestrationDriveHook = null; o.world._planRunning = false; orch.run = null;
       const standing = spec.id === 'stand_up' && report?.status === 'succeeded';
-      if (!standing && o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream'); rig.resetPhysics?.(); }
+      const seated = stayBack && report?.status === 'succeeded';
+      if (!standing && o.world.fixtureId !== 'desk_stream') { o.world.loadFixture('desk_stream', {penHeld: !seated}); rig.resetPhysics?.(); }
+      if (seated) perf.waitAtSeat(true);
       if (orch.restoreEmpty || (spec.id === 'leave_frame' && report?.status==='succeeded')) setAbsent(true);
       if (!standing) {
         perf.basePoseHook = null;
