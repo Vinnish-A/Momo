@@ -133,6 +133,8 @@
     ping_soft: { kind: 'oneshot', bus: 'ui', gain_db: 0, mom: -20, variants: [{ file: 'ping_soft_1.mp3' }, { file: 'ping_soft_2.mp3' }] },
     glitch_stut: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -13, variants: [{ file: 'glitch_stut_1.mp3' }, { file: 'glitch_stut_2.mp3' }] },
     static_drop: { file: 'static_drop.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -13 },
+    door_burst: { file: 'real/iron_door_slam_1.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -11 },   // 破门
+    light_off: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -20, variants: [1, 2, 3].map((i) => ({ file: 'real/light_switch_old_' + i + '.mp3' })) },   // 老开关啪嗒一下，在线列表的绿点一个个灭
     cd_tick: { file: 'cd_tick.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -20 },
     whine_thin: { file: 'whine_thin.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
     wrong_note: { kind: 'oneshot', bus: 'music', gain_db: 0, mom: -20, variants: [{ file: 'wrong_note_1.mp3' }, { file: 'wrong_note_2.mp3' }, { file: 'wrong_note_3.mp3' }] },
@@ -168,7 +170,7 @@
   const raw = new Map();      // file -> Promise<ArrayBuffer>
   const decoded = new Map();  // file -> Promise<AudioBuffer|null>
   let decoderCtx = null;
-  const want = { ambience: false, rain: true, far: false, muffle: false, cut: 'restore', bed: null, musicOn: true, volume: 1, vox: 1 };
+  const want = { ambience: false, rain: true, near: 0, far: false, muffle: false, cut: 'restore', bed: null, musicOn: true, volume: 1, vox: 1 };
   const ambi = { layers: [], gen: 0 };
   const lastVariant = {};
 
@@ -283,7 +285,7 @@
     G.live = gainNode(db(MIX.bedDb), G.stut);
     G.vod = gainNode(1, G.gate);
     // rain: layers -> rain -> far lowpass -> on/off -> live
-    G.rainOn = gainNode(want.rain ? 1 : 0, G.live);
+    G.rainOn = gainNode(want.rain ? db(want.near) : 0, G.live);
     G.rainFar = ctx.createBiquadFilter(); G.rainFar.type = 'lowpass'; G.rainFar.frequency.value = 20000; G.rainFar.Q.value = 0.5;
     G.rainFar.connect(G.rainOn);
     G.rain = gainNode(1, G.rainFar);
@@ -362,7 +364,7 @@
 
   function applyState() {
     if (!started) return;
-    setP(graph.rainOn.gain, want.rain ? 1 : 0, 0);
+    setP(graph.rainOn.gain, want.rain ? db(want.near) : 0, 0);
     setP(graph.music.gain, want.musicOn ? 1 : 0, 0);
     setMuffle(want.muffle, true);
     setFar(want.far, true);
@@ -3319,7 +3321,9 @@
     },
     unlock: safe(unlock, 'unlock'),
     ambience: safe((on) => { want.ambience = !!on; if (!started) return; on ? startAmbience() : stopAmbience(); }, 'ambience'),
-    setRain: safe((b) => { want.rain = !!b; if (started) setP(graph.rainOn.gain, want.rain ? 1 : 0, 0.004); }, 'setRain'),
+    setRain: safe((b) => { want.rain = !!b; if (started) setP(graph.rainOn.gain, want.rain ? db(want.near) : 0, 0.004); }, 'setRain'),
+    // 雨声近了：同桌模式里窗外的雨抬高几分贝，sec 秒里慢慢上来
+    nearRain: safe((on, sec = 0.004) => { want.near = on ? 6 : 0; if (started && want.rain) setP(graph.rainOn.gain, db(want.near), sec); }, 'nearRain'),
     far: safe(setFar, 'far'),
     muffle: safe(setMuffle, 'muffle'),
     cut: safe(cut, 'cut'),

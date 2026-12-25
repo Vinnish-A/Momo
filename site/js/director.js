@@ -437,7 +437,7 @@
     if(name==='premature') {
       st.prematureSignalMisfired=true;
       await fingersBeat();
-      if(s.interruption) mustSay(s.interruption.speaker,s.interruption.text);
+      if(s.interruption) _st(()=>mustSay(s.interruption.speaker,s.interruption.text), LAMP_BACK+2600);   // 他的号又亮了以后，那句话才冒出来
       return;
     }
     if(name==='walkout'||name==='realize'){
@@ -2978,6 +2978,8 @@
     if (!p) { if (was) { D.pomo = null; ui().live.setPomodoro(null); } return; }
     const endsAt = now() + p.left * 1000;
     if (was?.mode === p.mode && Math.abs(was.endsAt - endsAt) < 1500) return;
+    // 第三只番茄钟走到 00:00 就停在那儿：这次的铃归第五幕清场（climax.js restBell）
+    if (was && WW.story.current.node === 'clear') return;
     D.pomo = { mode: p.mode, endsAt };
     ui().live.setPomodoro(D.pomo);
     if (was?.mode === p.mode) return;
@@ -3005,6 +3007,16 @@
     if (!who.length) return;
     tooEarlyAt = now();
     chat().show(pick(who), '还没到休息时间呢', { now: true });
+  };
+  // 第四幕喊早了暗号（E11）：约好的人当场灭灯退网；大约一分钟后号又自己亮了，人再也不说话
+  const LAMP_BACK = 60000;
+  D.leftTooSoon = (names) => {
+    ui().intimacy.extinguish(names);
+    names.forEach((who, i) => {
+      chat().silent.add(who);
+      _st(() => { sysLine(who + ' 退出了直播间'); ui().members.setState(who, { state: 'grey' }); setViewers((D.viewN || D.headCount) - 1); audio().sfx('light_off', { gain: -3 }); }, 1000 + i * 700);
+      _st(() => { ui().intimacy.relight(who); ui().members.setState(who, { state: 'watching' }); setViewers(D.viewN + 1); }, LAMP_BACK + i * 1300);
+    });
   };
   function presence(who, state) {
     ui().viewers.setState(who, state);

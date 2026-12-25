@@ -246,6 +246,58 @@
     doc.documentElement.classList.toggle('is-tablemate-clear', active);
   }
 
+  // 铃响以后镜头慢慢推近（第五幕正文 1.1）：直播画面从原来的位置越长越大，公屏、在线名单、顶栏、回放
+  // 夹在画面和屏幕边之间，被一点点挤扁，最后挤没。推到头正好是同桌全屏
+  async function tablematePush(seconds) {
+    const html = doc.documentElement, slot = doc.getElementById('player-slot');
+    const W = root.innerWidth, H = root.innerHeight, from = slot.getBoundingClientRect();
+    const scale = Math.max(W / from.width, H / from.height);
+    const parts = [];
+    for (let node = slot; node !== doc.body; node = node.parentElement) {
+      for (const other of node.parentElement.children) {
+        const r = other.getBoundingClientRect();
+        if (other === node || !r.width || !r.height || r.top >= H || r.bottom <= 0) continue;
+        const side = r.left >= from.right - 4 ? 'right' : r.top >= from.bottom - 4 ? 'bottom' : r.bottom <= from.top + 4 ? 'top' : 'over';
+        parts.push({ el: other, r, side });
+      }
+    }
+    const saved = parts.map(({ el: e }) => e.style.cssText), slotCss = slot.style.cssText;
+    Object.assign(slot.style, { position: 'relative', zIndex: 95, transformOrigin: '0 0' });
+    WW.stage.sharpen(scale);
+    WW.audio.sfx('ib_frame_grip_creak', { bus: 'fx', gain: -13, rate: .6, delay: seconds * .42 });
+    WW.audio.sfx('ib_frame_grip_creak', { bus: 'fx', gain: -7, rate: .8, delay: seconds * .66 });
+    const start = performance.now();
+    await new Promise((done) => {
+      (function step() {
+        const u = Math.min(1, (performance.now() - start) / 1000 / seconds);
+        const e = u * u * (3 - 2 * u) * .75 + u * .25;          // 起步就看得出在动，中间最快，到跟前放慢
+        const s = scale ** e, p = scale > 1.001 ? (s - 1) / (scale - 1) : e;
+        const w = from.width * s, h = from.height * s;
+        const x = (from.left + from.width / 2) * (1 - p) + W / 2 * p - w / 2;
+        const y = (from.top + from.height / 2) * (1 - p) + H / 2 * p - h / 2;
+        slot.style.setProperty('--push', p);
+        slot.style.transform = `translate(${x - from.left}px,${y - from.top}px) scale(${s})`;
+        for (const { el: e2, r, side } of parts) {
+          const k = side === 'right' ? (W - x - w) / (W - from.right) : side === 'bottom' ? (H - y - h) / (H - from.bottom) : side === 'top' ? y / from.top : 1 - p;
+          const left = Math.max(0, Math.min(1, k)), shiver = side === 'over' ? 0 : (1 - left) * (left > 0 ? 1 : 0) * Math.sin(performance.now() / 23) * .5;
+          e2.style.transformOrigin = side === 'right' ? `${W - r.left}px 50%` : side === 'bottom' ? `50% ${H - r.top}px` : `50% ${-r.top}px`;
+          e2.style.transform = side === 'right' ? `scaleX(${left}) skewY(${shiver}deg)` : side === 'over' ? '' : `scaleY(${left}) skewX(${shiver}deg)`;
+          e2.style.opacity = side === 'over' ? left : 1;
+          if (side === 'over') e2.style.zIndex = 96;
+          e2.style.filter = `brightness(${.35 + .65 * left})`;
+          e2.style.visibility = left ? '' : 'hidden';
+        }
+        if (u < 1) requestAnimationFrame(step); else done();
+      })();
+    });
+    parts.forEach(({ el: e }, i) => { e.style.cssText = saved[i]; });
+    slot.style.cssText = slotCss;
+    html.classList.remove('is-table-bell');
+    tablemateClear({ active: true });
+    WW.stage.sharpen(1);
+    doc.getElementById('chat').animate([{ opacity: 0 }, { opacity: 1 }], 700);
+  }
+
   function showByPayload(payload = {}) {
     const raw = String(payload.ending || payload.kind || '').toUpperCase();
     const sig = raw;
@@ -274,13 +326,13 @@
     showEndingB,
     showEndingC,
     tablemateClear,
+    tablematePush,
   };
 
   // Wire WW.bus listeners
   function wireBus() {
     _.on('story:dead_end', (p) => showByPayload(p || {}));
     _.on('story:ended', (p) => showByPayload(p || {}));
-    _.on('story:tablemate_clear', (p) => tablemateClear(p || {}));
   }
   wireBus();
 

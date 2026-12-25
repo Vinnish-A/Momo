@@ -314,16 +314,23 @@ body.webfull #chat .msg.is-her { background: rgba(240, 196, 210, .08); }
 
 /* 同桌模式：直播画面铺满整个窗口，公屏、在线列表、私聊和页面其他部分都看不到，只留一条输入框 */
 html.is-tablemate-clear, html.is-tablemate-clear body { overflow: hidden; }
+html.is-tablemate-clear body, html.is-table-bell body, body.ib-page-blackout-on { -webkit-user-select: none; user-select: none; }   /* 盯着她的时候手一拖，整页字都被选中，亮成一块块 */
+/* 铃断的那一帧：网页停死，滚不动，也点不动，只剩输入框还能打字 */
+html.is-table-bell, html.is-table-bell body { overflow: hidden; scrollbar-gutter: auto; }
+html.is-table-bell #app, html.is-table-bell :is(.qbox-orb, .dm-stack) { pointer-events: none; }
+html.is-table-bell #chat .chat-input { pointer-events: auto; }
+html.is-table-bell *, html.is-table-bell *::before, html.is-table-bell *::after { animation-play-state: paused !important; transition: none !important; }
 /* 铺满整屏的画面和死亡黑屏不留滚动条那一条白边 */
 html.is-tablemate-clear, html:has(.endings-root.is-dead-end:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; }
 html.is-tablemate-clear #player-slot { position: fixed; inset: 0; z-index: 80; border-radius: 0; background: #000; aspect-ratio: auto; display: grid; place-items: center; }
-html.is-tablemate-clear #player { position: relative; inset: auto; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; border-radius: 0; }
+html.is-tablemate-clear #player { position: relative; inset: auto; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
 /* 手机竖着：下面直播页给播放器写的吸顶规则更具体，这里要压过它；画面铺满整屏，她就坐在你手里 */
 @media (max-width: 760px) and (orientation: portrait) {
   html.is-tablemate-clear body.route-live #player-slot { position: fixed; inset: 0; z-index: 80; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
-  html.is-tablemate-clear #player { width: 100%; height: 100%; aspect-ratio: auto; }
   html.is-tablemate-clear.pc-tall #player { height: 108vw; }   /* 她写你名字：四周全黑，中间只有本子 */
 }
+/* 镜头推近时，画面上叠的字和贴纸也跟着淡掉，推到头只剩她 */
+html.is-table-bell :is(#player > .ov:not(.ov-right,.ov-cap), #player .ov-right > :not(.ov-mic), #player .ov-ui, #player .ov-dm, .ww-goal) { opacity: calc(1 - 1.8 * var(--push, 0)); }
 html.is-tablemate-clear #player > .ov:not(.ov-right,.ov-cap),
 html.is-tablemate-clear #player .ov-right > :not(.ov-mic),
 html.is-tablemate-clear #player .ov-ui, html.is-tablemate-clear .ww-goal,
@@ -339,6 +346,7 @@ html.is-tablemate-clear #chat .chat-input { padding: 8px; border: 1px solid rgba
 html.is-tablemate-clear .tablemate-echo { color: #fff; padding: 2px 8px 8px; text-align: right; overflow-wrap: anywhere; }
 html.is-tablemate-clear #player .ov-cap { bottom: 20%; }
 html.is-tablemate-clear #chat .ci-tools, html.is-tablemate-clear #chat .chat-pop { display: none !important; }
+html.is-tablemate-clear #chat :is(.chat-input, .ci-box) { transition: none; }   /* 不然会从直播间的白底慢慢变过来，闪一下 */
 html.is-tablemate-clear #chat .ci-box { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-field textarea { color: #f4eef1; }
 html.is-tablemate-clear #chat .ci-box textarea::placeholder, html.is-tablemate-clear #chat .ci-ghost-mirror .cg-rest { color: rgba(244, 238, 241, .66); }
@@ -1984,7 +1992,7 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
   body.pen-replays #vod-grid .vod-thumb { max-height: 10vh; width: 100%; }
 }
 body.pen-replays:has(#cross-pen.is-dragging) #vod-grid .is-day0-card,
-.vod-card.ib_portal_glow {
+.vod-card.ib_portal_glow, .portal-armed .vod-card[data-id="d0001"] {
   position: relative;
   z-index: 30;
   border-radius: 10px;
@@ -1992,7 +2000,7 @@ body.pen-replays:has(#cross-pen.is-dragging) #vod-grid .is-day0-card,
   outline: none;
 }
 body.pen-replays:has(#cross-pen.is-dragging) #vod-grid .is-day0-card .vod-thumb::after,
-.vod-card.ib_portal_glow .vod-thumb::after {
+.vod-card.ib_portal_glow .vod-thumb::after, .portal-armed .vod-card[data-id="d0001"] .vod-thumb::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2456,13 +2464,22 @@ html.ib-portal-entering body {
   color: var(--ink-4); pointer-events: none;
   overflow: hidden; text-overflow: ellipsis;
 }
-/* 触屏没有 Tab：灰字末尾给一个明确的「收下」，电脑上不显示 */
+/* 取名框和提问箱里，「收下」跟在灰字末尾 */
 .ci-ghost-mirror .cg-take { display: none; }
 @media (pointer: coarse) {
   .ci-ghost-mirror .cg-take {
     display: inline-block; flex: none; margin-left: 6px; padding: 0 6px; pointer-events: auto;
     border: 1px solid var(--line, #e3d9dd); border-radius: 4px; background: transparent;
     color: var(--ink-4); font-size: 11px; line-height: 18px;
+  }
+}
+/* 触屏没有 Tab：输入框最右端、紧挨发送键给一个「收下」，离拇指点框的地方远一点；电脑上不显示 */
+.ci-box > .cg-take { display: none; }
+@media (pointer: coarse) {
+  .ci-box > .cg-take:not([hidden]) {
+    display: block; flex: none; height: 32px; padding: 0 9px;
+    border: 1px solid var(--line, #e3d9dd); border-radius: 8px; background: transparent;
+    color: var(--ink-4); font-size: 12px;
   }
 }
 .gift-btn.is-cold { opacity: .52; filter: saturate(.3); }
@@ -2947,6 +2964,22 @@ body.ib-page-blackout-on .chat-list > :is(.is-her:last-child, .is-self:last-chil
   --ink: #b9c1d2; --ink-2: #8f98ab; --accent-ink: #a98a95;
   color: var(--ink); background: none; box-shadow: none; opacity: .8;
 }
+/* 死前最后半秒：全黑 */
+body.knock-dark::after { content: ''; position: fixed; inset: 0; z-index: 2147483646; background: #000; }
+/* 它砸回来的时候，网页一下一下黑下去，只有第 0 天周围还看得见 */
+.knock-shade { position: fixed; inset: 0; z-index: 2147482993; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), transparent 90px, rgba(0, 0, 0, .8) 300px, #000 640px); }
+/* 第 0 天不在屏幕里：它的光从那一边漏进来 */
+.portal-leak { position: fixed; left: 0; right: 0; bottom: 0; height: 30vh; z-index: 2147482994; pointer-events: none; opacity: 0;
+  background: radial-gradient(60% 100% at 50% 100%, rgba(255, 210, 104, .85), rgba(240, 176, 52, .3) 45%, transparent 100%); }
+.portal-leak.is-top { bottom: auto; top: 0; transform: scaleY(-1); }
+/* 她贴到屏幕跟前：公屏、输入框和第 0 天浮在她上面，字看得见，手也够得着 */
+body.ib-near #chat { z-index: 2147483002; background: transparent !important; border-color: transparent !important; }
+body.ib-near.pen-replays #sec-vods { z-index: 2147483002; }
+/* 只留最底下几行和输入框：再往上的字会横在她眼睛上 */
+body.ib-near #chat .chat-list { -webkit-mask-image: linear-gradient(transparent 60%, #000 88%); mask-image: linear-gradient(transparent 60%, #000 88%); }
+body.ib-near #chat :is(.chat-head, .chat-pin), body.ib-near #player .ov:not(.ov-cap) { opacity: 0; }
+body.ib-page-blackout-on .chat-list > .is-new { animation: none; }   /* 新消息那一下浅底闪不许在黑里亮 */
 
 
 /* 桌面直播间。聊天框和播放器等高，跟着页面一起滚；会员和关于寞寞接在它下面。 */

@@ -69,6 +69,7 @@ async function build() {
     }
     for (const mat of [].concat(m.material)) {
       mat.dithering = true;
+      if (/^(Body|Gown|Bottoms|Shoes|Tops)_/.test(mat.name)) mat.color.multiplyScalar(0.1);    // 只有脸亮：肩膀要是也亮，垂在前面的黑头发会把它切出一条直边
       if (/HAIR/.test(mat.name)) { mat.roughness = 0.6; mat.color.setScalar(0.85); }    // 湿头发，一根根看得出明暗
     }
   });
@@ -87,7 +88,7 @@ async function build() {
   const state = { monster, px: 0, py: 0, pz: FAR };
   const head = new THREE.Vector3(0, 1.45, 0);     // 抬起头以后脑袋的位置，取景按它定
   const now = new THREE.Vector3();
-  let clock = 0, light = 0, rush = 0, push = 1, jolt = 0;    // rush：从角上来到正中 0→1；push：到了跟前还在往前冲多少倍；jolt：抖得多厉害
+  let clock = 0, light = 0, loom = 0, rush = 0, push = 1, jolt = 0;    // loom：越过你肩膀凑上来 0→1，更大也更亮；rush：从角上来到正中 0→1；push：到了跟前还在往前冲多少倍；jolt：抖得多厉害
   function pose(dt) {
     clock += dt;
     const z = FAR - rush * 0.24;
@@ -101,14 +102,14 @@ async function build() {
   function draw() {
     const { z } = camera.position;
     // 头落在右上角；扑过来的时候往正中间来
-    const w = innerWidth, h = innerHeight, face = Math.min(h * 0.33, w * 0.56);
+    const w = innerWidth, h = innerHeight, face = Math.min(h * 0.33, w * 0.56) * (1 + 0.45 * loom);
     const size = renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
     const near = (1 + rush * (Math.min(h * 0.92, w * 1.2) / face - 1)) * push;     // 扑到跟前，两只眼和张开的嘴撑满屏幕
     const px = face * FAR / 0.25 * near;     // 她站的那个距离上一米是多少像素
     camera.aspect = w / h;
     camera.fov = 2 * Math.atan(h / 2 / px) * 180 / Math.PI;
-    const cx = w - face * 0.62 - w * 0.05, cy = face * 0.62 + h * 0.03;
+    const cx = w - face * (0.62 - 0.1 * loom) - w * 0.05, cy = face * 0.62 + h * 0.03;
     const at = (from, to) => from + (to - from) * rush;
     ch.bones[ch.boneIndexByName.head].getWorldPosition(now);
     const k = px / at(FAR, z - now.z);
@@ -119,7 +120,7 @@ async function build() {
     low.position.copy(LOW).lerp(camera.position, rush); low.position.y -= rush * 0.12;
     low.target.position.copy(FACE).lerp(now.setY(now.y + 0.07), rush); low.target.updateMatrixWorld();
     low.angle = 0.17 + 0.1 * rush;
-    low.intensity = light * (2.3 + 1.6 * rush); rim.intensity = light * 1.3;
+    low.intensity = light * (2.3 + 3.4 * loom + 1.6 * rush * (1 - loom)); rim.intensity = light * (1.3 + 1.5 * loom);
     renderer.render(scene, camera);
   }
   // 贴图和着色器现在就送进显卡，头发先垂好
@@ -146,7 +147,7 @@ async function build() {
       else { signal.removeEventListener('abort', stop); resolve(); }
     })(last);
   });
-  const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = rush = jolt = 0; push = 1; armed = false;
+  const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = loom = rush = jolt = 0; push = 1; armed = false;
     // 上一次的姿势会把长头发甩出去：回到原位，趁黑垂好
     pose(0); vrm.springBoneManager.reset(); for (let i = 0; i < 12; i++) vrm.springBoneManager.update(1 / 30);
     draw();
@@ -162,21 +163,23 @@ async function build() {
       start();
       root.prepend(canvas);
       try {
-        await run(signal, seconds - at + hold, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** curve; monster.gaze = 0.2 + 0.45 * ease(k, 0.3, 1); });
+        await run(signal, seconds - at + hold, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** curve; loom = ease(k, 0.55, 1); monster.gaze = 0.2 + 0.45 * ease(k, 0.3, 1); });
       } catch (error) { leave(); throw error; }
     },
     // 扑到满屏的那一帧和尖啸同时到，还在往前冲就断。她已经在角上就从角上来，不然直接从黑里来
-    async lunge(root, signal) {
-      const there = canvas.isConnected, full = there ? 0.2 : 0.1;
+    async lunge(root, signal, door) {
+      const there = canvas.isConnected, full = there || door ? 0.2 : 0.1;
       monster.mode = 'chase';
       if (!there) { if (!armed) arm(); root.prepend(canvas); }
       const shriek = WW.audio.sfx('kick_shriek', { delay: full - WW.audio.lag(), gain: WW.safeMode ? -8 : 0 });
+      if (door) for (const [name, gain] of [['door_burst', 4], ['pound_heavy', 5]]) WW.audio.sfx(name, { delay: full - WW.audio.lag() - (name === 'door_burst' ? 0.1 : 0), gain });
       try {
-        await run(signal, 0.62, (t) => {
+        await run(signal, 1.05, (t) => {
+          jolt = t < full ? 0 : door ? 0.012 + 0.03 * Math.max(0, 1 - t / 0.5) : 0.012;
           rush = there ? ease(t, 0.05, full) : 0.3 + 0.7 * Math.min(1, t / full);
-          push = 1 + Math.max(0, t - full) * 0.5;
+          push = 1 + Math.max(0, t - full) * 0.35;
           light = there ? 1 : Math.min(1, 0.25 + 0.75 * t / full);
-        });
+        }, 0.1);
       } finally {
         shriek?.stop();
         leave();
@@ -236,8 +239,8 @@ export const quiet = (root, signal) => wait(3600, signal);
 // 被踢第三次：一黑屏脸就在显，seconds 秒显清楚，at 是已经过去的
 export const show = async (root, signal, seconds, at) => (await prepare()).show(root, signal, seconds, at, 0, 1.7);
 export const appear = async (root, signal, n) => (await prepare()).show(root, signal, n === 3 ? 8 : APPEAR, 0, n === 3 ? 0 : HOLD, n === 3 ? 1.7 : 2.6);
-export async function lunge(root, signal) {
-  await (await prepare()).lunge(root, signal);
+export async function lunge(root, signal, n, door) {
+  await (await prepare()).lunge(root, signal, door);
   await wait(350, signal);
 }
 export const grab = async (root, signal, seconds = 0.7) => (await prepare()).grab(root, signal, seconds);

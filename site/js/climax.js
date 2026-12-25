@@ -227,24 +227,45 @@
     return Promise.race([p, rawSleep(4500).then(() => 'timeout')]);
   }
 
-  // ---------- Stage 1: Tablemate Clear (`story:tablemate_clear`) & Closeup (`push_cup2`) ----------
+  // ---------- 清场（第五幕正文 1.1） ----------
+  const REGULARS = ['夜航', '芝士焗饭', '小满', '27', '小林', '阿柚', '橘子汽水', '在吗'];
+  // 铃正响着，断在半截，同一帧整个网页停死、没有一点声音；名单自己拉开，绿点一个一个灭；她放下笔转过来，镜头推近
+  async function restBell() {
+    const S = stage(), U = ui(), A = audio();
+    const bell = A.sfx('bell', { bus: 'fx', gain: 7 });
+    await sleep(1720);
+    bell?.stop();
+    A.cut('silence');
+    A.music.stop();
+    A.pen(false);
+    chat().chatterOn = false;
+    REGULARS.forEach((who) => chat().silent.add(who));
+    U.live.danmaku.freeze();
+    root.scrollTo(0, 0);
+    doc.documentElement.classList.add('is-table-bell');
+    S.mode('tablemate');
+    S.play('act5_tablemate_settle', { now: true, force: true });
+    await sleep(900);
+    U.viewers.show();
+    const lit = U.viewers.lit().filter((who) => who !== WW.director.st.name);
+    await sleep(650);
+    for (let i = 0; i < lit.length; i++) {
+      U.viewers.lightOut(lit[i]);
+      A.sfx('light_off', { gain: i === lit.length - 1 ? 5 : -3 + i * .5, rate: 1.12 - i * .025 });
+      await sleep(Math.max(170, 520 - i * 48));
+    }
+    await sleep(750);
+    A.cut('restore');
+    A.nearRain(true, 6);
+    await U.endings.tablematePush(6.4);
+  }
+  // ---------- Stage 1: Tablemate Clear & Closeup (`push_cup2`) ----------
   async function clearTable(D,valid) {
     X.phase = 'tablemate';
-    const S = stage(), U = ui();
-
-    // Beat 1.1: Silent public-chat lock & progressive green-dot dimming (zero jarring quiz / shared-screen popups!)
-    try { if (chat()) chat().chatterOn = false; } catch (e) { console.error('[climax]', e); }
-    try { U?.live?.danmaku?.freeze?.(); } catch (e) { console.error('[climax]', e); }
-    const clearPayload = { active: true, phase: 'enter', player: D?.st?.name || '' };
-    bus()?.emit?.('story:tablemate_clear', clearPayload);
-
-    const dimList = ['夜航', '芝士焗饭', '小满', '27', '小林', '阿柚', '橘子汽水', '在吗'];
-    dimList.forEach((who, idx) => {
-      _st(() => { try { U?.viewers?.setState?.(who, 'grey'); } catch (e) { console.error('[climax]', e); } }, Math.round(140 * idx * DEVK));
-    });
-
-    try { S?.leanIn?.(true, { amount: 1.4 }); } catch (e) { console.error('[climax]', e); }
+    const S = stage();
     ledger = ledgerPlan(D);          // 带玩家数据的那几句现在就开始合成
+    await restBell();
+    if(!valid())return;
     for(const id of ['TM01','TM02','TM03']){
       if(!await tell(id,valid))return;
       await sleep(400);
@@ -252,7 +273,6 @@
 
     // Push second steaming cup of cocoa toward right-front deskmate corner
     await S.play('push_cup2', {now:true,force:true});
-    S?.gaze?.('camera', { hold: 60000, blink: false });
     if(await tell('TM04',valid))await sleep(700);
   }
 
@@ -332,13 +352,21 @@
     await sleep(1100);
     await WW.outside.out(ctx.s.kick.times+1,{door:true});
   }
+  // 从同桌全屏里退出来
+  function leaveTable() {
+    const U = ui();
+    U.endings.tablemateClear({ active: false });
+    U.live.danmaku.clear(0);
+    U.viewers.relight();
+    audio().nearRain(false);
+    stage().mode('study');
+    stage().prop('cup2', true, { instant: true });      // 推到玩家面前的那杯放回空着的那一侧
+  }
   async function spillPen(D) {
     X.phase = 'reconnect';
     const S = stage(), U = ui();
-    const exitClearPayload = { active: false, phase: 'exit', player: D?.st?.name || '' };
-    bus()?.emit?.('story:tablemate_clear', exitClearPayload);
-
-    try { S?.leanIn?.(false); } catch (e) { console.error('[climax]', e); }
+    // 公屏的框回来了，还停在清场前那一条；定在半空的弹幕收掉，名单上的人照旧亮着
+    leaveTable();
     S?.shot?.('stream');
     S.gaze(null);
     await WW.action.perform({id:'write',args:{ms:2700}});
@@ -368,18 +396,23 @@
   let away=false;   // 有人松了手，她被拽走了
   async function askForPen(){
     asking={hold:false,up:false};
+    WW.knock.sit();
     const result=await WW.action.perform({id:'chin_rest',args:{askPen:true,control:asking}});
     if(result.done && waitingForPen.has(WW.story.current.node)){
       stage().gaze(null);
-      await WW.action.perform({id:'ib_blackout_crawl_demand_pen',args:{holdEnd:true}});
+      const reached=await WW.action.perform({id:'ib_blackout_crawl_demand_pen',args:{holdEnd:true}});
+      if(reached.done && !away)WW.knock.up();
     }
+    asking.done=true;
   }
+  X.stillAsking=()=>!!demand && !asking.done;
 
   // 「救我」什么时候落到她身上（用户 2026-12-23 定）：她还坐着伸手，当场；已经起身往外探，等探到最后一刻
   const pleaLands=()=>asking.up?demand:null;
   // 坐着就起身走到边框；探在窗外就黑一下切到边框。手扣边框、回头、走出去是同一段
   function leaveRoom(){
     away=true;
+    WW.knock.away();
     return stage().playIbFrameBraceExit({from:asking.up?'window':'seat'});
   }
   // 她不在画面里时剧情接着往下走：还了笔，黑一下她又坐在那儿；进了第 0 天，屋里就空着
@@ -919,6 +952,7 @@
   X.present=async ctx=>{
     const {s,choose,cleanup,valid,send}=ctx;
     const D=WW.director,U=ui(),S=stage();
+    if(!waitingForPen.has(s.node) && s.node!=='dead')WW.knock.stop();      // 笔还了，或者进了第 0 天：门外一下子静了
     if(demand && !waitingForPen.has(s.node)){
       S.cancelClip('chin_rest');
       S.cancelClip('ib_blackout_crawl_demand_pen');
@@ -930,7 +964,6 @@
     if(away && !waitingForPen.has(s.node) && s.node!=='dead')await comeBack(s.node);
     if(!X.running){
       X.running=true;X.done=false;D.st.s5=true;D.save();
-      S.mode('study');
       bus().emit('story:climax',{phase:'start'});
     }
     if(EARLY.includes(s.node)){
@@ -944,7 +977,7 @@
       pendingAnswers.length=0;
       U.chat.setInput({enabled:false,placeholder:' '});
     }
-    if(!s.node.startsWith('stay')){breath?.stop?.();breath=null;}
+    if(!s.node.startsWith('stay')){breath?.stop?.();breath=null;U.chat.setGhost(null);}
     switch(s.node){
       case 'clear':
         await clearTable(D,valid);
@@ -1021,9 +1054,10 @@
           WW.crossPen.spawn({mode:'act5',allowPortal:s.choices.includes('drag')});
         }
         // 刷新回来时她已经被拽走了：椅子空着，不再要笔
-        if(s.exited.length && !demand && !away){away=true;S.hideHer(true,{ms:0});}
+        if(s.exited.length && !demand && !away){away=true;S.hideHer(true,{ms:0});WW.knock.away();}
         if(!away)demand ||= askForPen();
         // 她托腮伸手、爬过来要笔这段演完，玩家才看得懂她要什么：拿笔的时间从这里起算（服务端换票重新计时）
+        WW.knock.clock(s.remaining);
         if(s.node==='pen')demand?.then(()=>{if(valid() && WW.story.current.node==='pen')send('/asked');});
         if(s.choices.includes('drag'))U.vods.unlock('d0001');
         flushAnswers();
@@ -1035,9 +1069,9 @@
         // 然后柔和地切回正常的第 1031 天，钢琴曲这时才响。答应同桌和还笔两条路都从这里进迎新
         const A=audio(), penWas=A.state().pen, badge=doc.querySelector('.ov-badge');
         // 答应同桌的那条路还在同桌全屏里：先退出来、清空输入框，两条路的空镜一样
-        U.endings.tablemateClear({active:false});
+        leaveTable();
         U.chat.setInput({enabled:false,value:'',placeholder:''});
-        S.leanIn(false);S.gaze(null);
+        S.gaze(null);
         A.music.stop();A.pen(false);A.cut('silence');
         S.hideHer(true,{ms:0});
         if(badge)badge.hidden=true;   // 空镜里角标不显示天数；切回直播间时 nextStream 换成第 1031 天、21:00 起
@@ -1058,7 +1092,8 @@
         // 她等笔等到头：门外的诅咒扑回来，当场就死。刷新回来只留死亡页
         const waited=!s.kick.cause && waitingForPen.has(from);
         if(!s.kick.cause && !waited)return deadEnd(D,{ledger:s.death});
-        await (waited?WW.outside.strikeDead():WW.outside.end(s.kick));
+        WW.knock.stop();
+        await (waited?WW.outside.strikeDead({door:away}):WW.outside.end(s.kick));
         await deadEnd(D,{ledger:s.death,sfx:false});
         return WW.outside.uncover();
       }

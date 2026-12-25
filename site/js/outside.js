@@ -86,11 +86,12 @@
     await wait(5000);
   }
   // 第四次被踢，或者回来了却不还笔：没有等待，尖啸和脸一起扑上来
-  async function strikeDead() {
+  // door：她走开以后玩家干站到头，门是被撞开的，撞门声和脸同一帧
+  async function strikeDead({ door = false } = {}) {
     dark();
     // 滚动条收起来，整页要重排一次：等它排完再扑，不然最要紧的几帧会卡掉
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-    await play(4);
+    await play(4, door);
   }
 
   // 在外面等。s.kick.remaining 是服务端算的，刷新回来接着数
@@ -136,7 +137,7 @@
     while (document.hidden) await new Promise((resolve) => document.addEventListener('visibilitychange', resolve, { once: true }));
   }
   // 按次序往下演。页面切走就停，等他回来从这一次的头上演
-  async function play(n) {
+  async function play(n, door = false) {
     const plan = PLAN[n], m = await behind(), o = D().st.outside;
     let from = o?.n === n && plan.includes(o.step) ? o.step : plan[0];
     keep(true);
@@ -145,7 +146,7 @@
       const away = new AbortController(), leave = () => away.abort();
       document.addEventListener('visibilitychange', leave);
       try {
-        for (const step of plan.slice(plan.indexOf(from))) { mark(n, step); await m[step](root, away.signal, n); }
+        for (const step of plan.slice(plan.indexOf(from))) { mark(n, step); await m[step](root, away.signal, n, door); }
         break;
       } catch (error) {
         if (!away.signal.aborted) throw error;

@@ -240,13 +240,13 @@
   const input = el('textarea', { rows: 1, placeholder: t('inputPh'), autocomplete: 'off', enterkeyhint: 'send', 'aria-label': t('inputPh') });
   const ghostTypedEl = el('span', { class: 'cg-typed' });
   const ghostRestEl = el('span', { class: 'cg-rest' });
-  const ghostTake = el('button', { type: 'button', class: 'cg-take', tabindex: '-1', text: '收下' });
-  const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl, ghostTake);
+  const ghostTake = el('button', { type: 'button', class: 'cg-take', tabindex: '-1', text: '收下', hidden: true });
+  const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
   const ciField = el('div', { class: 'ci-field' }, input, ghostMirror);
   const messageLimit = 2000;
   const cc = el('span', { class: 'cc tnum', text: '0/' + messageLimit });
   const sendBtn = el('button', { class: 'ci-send', type: 'button', disabled: true, 'aria-label': t('send'), title: t('send'), html: icon('send') });
-  const ciBox = el('div', { class: 'ci-box' }, ciField, cc, sendBtn);
+  const ciBox = el('div', { class: 'ci-box' }, ciField, cc, ghostTake, sendBtn);
 
   const emoBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('emotePanel'), title: t('emotePanel'), 'aria-haspopup': 'dialog', html: icon('smile') });
   const giftBtn = el('button', { class: 'icon-btn gift-btn', type: 'button', 'aria-label': t('cocoa'), title: t('cocoa'), 'aria-haspopup': 'dialog',
@@ -400,7 +400,9 @@
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
-    if (WW.climax?.phase === 'tablemate') return WW.story.current.gray || '';
+    // 同桌模式里，只有她问留不留的那三问才有灰字，一离开就没了
+    if (/^stay[123]$/.test(WW.story?.current?.node)) return WW.story.current.gray || '';
+    if (WW.climax?.phase === 'tablemate') return '';
     if (offered && activeTab==='public' && !input.value) return offered;
     if (activeTab==='public' && WW.story?.current?.node==='empty' && input.value) {
       return ['椅子怎么空了，笔还在桌上','她刚才一直在听吗'].find(line=>line.startsWith(input.value)) || '';
@@ -417,6 +419,10 @@
   }
 
   function syncGhostMirror() {
+    drawGhostMirror();
+    ghostTake.hidden = ghostMirror.hidden;
+  }
+  function drawGhostMirror() {
     const cand = currentGhostCandidate();
     const val = input.value || '';
     if (!cand) {
@@ -493,7 +499,7 @@
   };
   chat.ghostState = () => ({ mode: ghost.mode, list: ghost.list.slice(), index: ghost.idx, current: currentGhostCandidate() });
 
-  // 灰字只在玩家明确收下时才填进输入框：电脑上按 Tab，触屏上点灰字末尾的「收下」。点输入框本身只是放光标
+  // 灰字只在玩家明确收下时才填进输入框：电脑上按 Tab，触屏上点发送键左边的「收下」。点输入框本身只是放光标
   ghostTake.addEventListener('mousedown', (e) => e.preventDefault());
   ghostTake.addEventListener('click', () => completeGhost());
 
@@ -1021,6 +1027,14 @@
     },
     refresh: paintIntimacy,
     extinguish: extinguishActors,
+    // 灭掉的号自己又亮了：人已经没了，号还在线
+    relight(actor) {
+      intState.extinguished.delete(actor);
+      paintIntimacy();
+      intList.querySelector(`.int-row[data-name="${CSS.escape(actor)}"]`)?.classList.add('is-extinguishing');
+      viewers.grey(actor, false);
+      dmApi.setStatus(actor, 'online');
+    },
     setAllDeceasedGrey(on = true) {
       intState.deceasedGrey = !!on;
       paintIntimacy();
@@ -2085,6 +2099,18 @@
       .map((r) => ({ name: r.name, avatar: r.avatar, level: r.level,
         state: intState.extinguished.has(r.name) || (r.deceased && intState.deceasedGrey) ? 'grey' : 'watching' }));
   }
+  // 铃响以后在线名单自己拉开，绿点一个接一个灭
+  // 只是看着灭：人都还在，重连回来名单照旧亮着
+  const vwOut = new Set();
+  viewers.show = function () { chat.setTab('public'); vwPanel.hidden = false; paintViewers(); };
+  viewers.lit = () => vList.concat(idleViewers()).filter((v) => v.state !== 'grey').map((v) => v.name);
+  viewers.lightOut = function (name) {
+    vwOut.add(name);
+    const row = [...vwPanel.children].find((r) => r.dataset.name === name);
+    row.classList.add('is-grey');
+    row.scrollIntoView({ block: 'nearest' });
+  };
+  viewers.relight = function () { vwOut.clear(); vwPanel.hidden = true; renderViewers(); };
   viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length;
   function renderViewers() {
     const n = (headCount != null ? headCount : vList.length) + viewers.idleLit();
@@ -2103,7 +2129,7 @@
     const rows = vList.concat(idleViewers());
     if (!rows.length) { vwPanel.append(el('div', { class: 'vw-empty', text: t('viewersEmpty') })); return; }
     for (const v of rows) {
-      const b = el('button', { class: 'vw-row' + (v.state === 'grey' ? ' is-grey' : ''), type: 'button', role: 'listitem', 'data-name': v.name },
+      const b = el('button', { class: 'vw-row' + (v.state === 'grey' || vwOut.has(v.name) ? ' is-grey' : ''), type: 'button', role: 'listitem', 'data-name': v.name },
         el('img', { src: _.avatarUrl(v.avatar, v.name), alt: '' }),
         el('span', { class: 'nm', style: { color: _.nameColor(v.name, v.color) }, text: v.name }));
       if (v.level != null || v.badge) b.insertAdjacentHTML('beforeend', _.badgeHtml(v.badge || v.level));

@@ -9,7 +9,7 @@ const stage = (node, options) => ({
 
 async function session(initial) {
   let scene = initial, ctx;
-  const timers = new Map(), calls = [];
+  const timers = new Map(), calls = [], heard = [];
   const WW = {
     api: {
       getSid: noop, syncSessionState: noop,
@@ -22,11 +22,12 @@ async function session(initial) {
     store: {get: noop, set: noop}, runState: {get: () => ({})},
     ui: {launcher: {activeSlot: () => 1, slots: () => []}, vods: {unlock: noop}},
     director: {st: {qbox: {}}, save: noop, presentStage: noop, present: noop, setClock: noop, ladder: []},
-    outside: {lift: noop, pending: noop}, climax: {present: c => {ctx = c;}}, bus: {emit: noop, on: () => noop},
+    outside: {lift: noop, pending: noop}, climax: {present: c => {ctx = c;}, stillAsking: () => false}, knock: {clock: noop},
+    bus: {emit: (e, s) => {if (e === 'story:sync') heard.forEach(f => f(s));}, on: (e, f) => {if (e === 'story:sync') heard.push(f); return () => heard.splice(heard.indexOf(f), 1);}},
   };
   vm.runInNewContext(source, {
     window: {WW, addEventListener: noop}, document: {addEventListener: noop},
-    navigator: {onLine: true}, URLSearchParams, AbortController, console,
+    navigator: {onLine: true}, URLSearchParams, AbortController, console, performance: {now: () => 0},
     setTimeout(fn, ms) {timers.set(fn, ms); return fn;},
     clearTimeout(fn) {timers.delete(fn);},
   });
@@ -63,10 +64,13 @@ async function main() {
   await called.change(stage('ready', {remaining: 12}));
   await called.expire(12080);
   assert.deepEqual(called.calls, [['/timeout', 'ready-ticket']]);
+  const thought = await session(stage('ready', {remaining: 12}));
+  await thought.change(stage('ready', {remaining: 17}));      // 她想了五秒，服务端还给了玩家
+  await thought.expire(17080);
   const other = await session(stage('window', {act: 'III', choices: ['miss']}));
   assert.equal(other.timers.size, 0);
   await other.change(stage('pen', {away: true, choices: ['miss']}));
   assert.equal(other.timers.size, 0);
-  console.log('PASS 第五幕掉笔与拖亮超时、还笔或进楼取消、暗号剩余时间、离线和跨幕隔离');
+  console.log('PASS 第五幕掉笔与拖亮超时、还笔或进楼取消、暗号剩余时间、她想得久补回来、离线和跨幕隔离');
 }
 main().catch(e => {console.error(e); process.exitCode = 1;});

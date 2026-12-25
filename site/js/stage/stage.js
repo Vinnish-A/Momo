@@ -32,7 +32,8 @@ export const STAGE_CONFIG = {
   notebook: { x: 0.04, z: 0.42, rotY: 0.1, top: 1.012, w: 0.42, d: 0.3 },
   mug: { x: -0.36, z: 0.36, r: 0.042, h: 0.095, color: 0xe9e2d4, handleYaw: 2.4 },
   // the second cup (prop('cup2')): where it ends up on the empty side of the desk, and how far she pushes it there [dx, dz]
-  cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04] },
+  cup2: { x: 0.3, z: 0.22, push: [0.12, 0.04],
+    near: { x: 0.108, z: 0.362 } }, // 同桌模式：推到玩家面前，竖着拿的手机也看得见
   // pos: the monitor (cool fill light). look: where her eyes go to read it; nudged forward of it
   // so she turns about 60 degrees (a three-quarter face) instead of showing the back of her head.
   monitor: { pos: [0.54, 1.24, 0.06], look: [0.5, 1.28, 0.3], glowR: 0.09 },
@@ -312,6 +313,8 @@ export async function createStage(host, opts = {}) {
     occDrop: 0,
     sillReach: false,
     pageBlackout: false,
+    near: null,            // 她贴到屏幕跟前时照哪儿取景（Motions ib_blackout_close_in 的 near）
+    dipUntil: 0,           // 砸门那一下，照着她的光跟着暗一下
     phase: 'idle',
     horrorStage: 'none',
     boOn: false,
@@ -375,6 +378,7 @@ export async function createStage(host, opts = {}) {
     ib.dom = { playerEl, slotEl, ov, sillShadow, pageVeil, frost, blackoutCut };
     return ib.dom;
   }
+  const ibNear = () => (ib.near && (!ib.near.tall || innerHeight > innerWidth) ? ib.near : null);
   function syncIbDom() {
     const isFlash = !!(ib.on && ib.blackoutFlash);
     ibCutEl.style.display = isFlash ? '' : 'none';
@@ -393,6 +397,7 @@ export async function createStage(host, opts = {}) {
     slotEl.classList.toggle('ib-bezel-gripped', ib.on && !isFlash && ib.bezelGripped);
     playerEl.classList.toggle('ib-bezel-gripped', ib.on && !isFlash && ib.bezelGripped);
     document.body.classList.toggle('ib-page-blackout-on', pageDark);
+    document.body.classList.toggle('ib-near', !!(ib.on && ibNear()));
     if (pageVeil) {
       if (pageDark) {
         const r = playerEl.getBoundingClientRect();
@@ -419,6 +424,7 @@ export async function createStage(host, opts = {}) {
       ib.occDrop = 0;
       ib.sillReach = false;
       ib.pageBlackout = false;
+      ib.near = null;
       occ.position.y = d.top - 0.6;
       ib.phase = 'idle';
       ib.bezelGripped = false;
@@ -477,6 +483,7 @@ export async function createStage(host, opts = {}) {
       ib.occDrop = clamp(p.occDrop, 0, 1);
       occ.position.y = d.top - 0.6 - 0.16 * ib.occDrop;
     }
+    if ('near' in p) ib.near = p.near;
     if ('sillReach' in p) ib.sillReach = !!p.sillReach;
     if ('pageBlackout' in p) ib.pageBlackout = !!p.pageBlackout;
     if ('glassPressed' in p) ib.glassPressed = !!p.glassPressed;
@@ -576,14 +583,15 @@ export async function createStage(host, opts = {}) {
 
   // ---------- layout: a 16:9 frame that covers the host ----------
   const frame = { hw: 1, hh: 1, vw: 1, vh: 1, ox: 0, oy: 0, dpr: 1 };
+  let sharp = 1;                       // 画面要被放大多少倍：先画细，推近时不糊（同桌推近）
   let paused = false, stir = false;   // stir：暂停以后只有她还在动（第四幕起慢慢抬头）
   function layout() {
-    const r = host.getBoundingClientRect();
-    const hw = Math.max(2, Math.round(r.width)), hh = Math.max(2, Math.round(r.height));
+    const hw = Math.max(2, host.offsetWidth), hh = Math.max(2, host.offsetHeight);
     let vw, vh;
     if (hw / hh > 16 / 9) { vw = hw; vh = hw * 9 / 16; } else { vh = hh; vw = hh * 16 / 9; }
     Object.assign(frame, { hw, hh, vw, vh, ox: (vw - hw) / 2, oy: (vh - hh) / 2 });
     frame.dpr = Math.min(window.devicePixelRatio || 1, o.mode === 'vod' ? 1 : 1.5) * (o.pixelRatio || 1);
+    frame.dpr = Math.min(frame.dpr * sharp, Math.max(frame.dpr, Math.sqrt(3.6e6 / (hw * hh))));
     renderer.setPixelRatio(frame.dpr); renderer.setSize(hw, hh, false);
     fx.width = Math.round(hw * frame.dpr); fx.height = Math.round(hh * frame.dpr);
     Object.assign(room.style, { width: vw + 'px', height: vh + 'px' });
@@ -1800,30 +1808,34 @@ export async function createStage(host, opts = {}) {
       const camRight = new V3().setFromMatrixColumn(camera.matrixWorld, 0);
       const rawHoriz = dT.clone().sub(dC).dot(camRight);
       const convScreen = imgLeft ? 0.018 : -0.018;
-      const horizFrac = clamp(convScreen + rawHoriz * 1.25, -0.22, 0.22);
+      const horizFrac = ibNear() ? convScreen * 2 : clamp(convScreen + rawHoriz * 1.25, -0.22, 0.22);      // 贴到跟前，两只眼都钉死在你身上
 
       // Authentic `teyeCompose` / `jump_focus.jpg` proportions:
       // Narrow horizontal human almond (`aspect = 2.14 : 1`) with lower-sanpaku (`下三白`) iris tucked right under upper lid!
-      const W = eyeW * 1.42;
-      const H = W / 2.12;
-      const hw = W * 0.5, hh = H * 0.5;
 
       const midX = (pLeft[0] + pRight[0]) * 0.5;
       const midY = (pLeft[1] + pRight[1]) * 0.5;
       const topAlongDown = (pTop[0] - midX) * downX + (pTop[1] - midY) * downY;
       const botAlongDown = (pBot[0] - midX) * downX + (pBot[1] - midY) * downY;
+      const W = eyeW * 1.42;
+      // 贴到跟前时眼睛睁到底：眼眶撑满她自己的上下眼睑，黑眼珠四面都露白
+      const near = ibNear();
+      const H = Math.max(W / 2.12, near ? botAlongDown - topAlongDown + 3.6 * dpr + W * 0.05 : 0);
+      const hw = W * 0.5, hh = H * 0.5;
 
       // Conceal VRoid's lower-lid skin dash at `pBot` invisibly using shadowed cheek slate tone
-      c.save();
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.translate(midX + downX * (botAlongDown - 0.8 * dpr), midY + downY * (botAlongDown - 0.8 * dpr));
-      c.rotate(ang);
-      c.filter = `blur(${(1.6 * dpr).toFixed(2)}px)`;
-      c.fillStyle = 'rgba(38, 43, 54, 0.96)';
-      c.beginPath();
-      c.ellipse(0, 0, W * 0.38, H * 0.32, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
+      if (!near) {
+        c.save();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.translate(midX + downX * (botAlongDown - 0.8 * dpr), midY + downY * (botAlongDown - 0.8 * dpr));
+        c.rotate(ang);
+        c.filter = `blur(${(1.6 * dpr).toFixed(2)}px)`;
+        c.fillStyle = 'rgba(38, 43, 54, 0.96)';
+        c.beginPath();
+        c.ellipse(0, 0, W * 0.38, H * 0.32, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
 
       // Seat upper lid arch naturally under her calm deadpan brow ridge (`-3.6px` above 3D upper lid crease `pTop`)
       const upperArchX = midX + downX * (topAlongDown - 3.6 * dpr);
@@ -3527,8 +3539,7 @@ export async function createStage(host, opts = {}) {
     if (bo.cv) {
       bo.cv.style.display = 'none';
       bo.cv.style.clipPath = '';
-      bo.cv.style.maskImage = '';
-      bo.cv.style.webkitMaskImage = '';
+      bo.cv.style.maskImage = bo.cv.style.webkitMaskImage = bo.fade = '';
       bo.cv.style.filter = '';
     }
     if (!bo.on) herOnLayer(false);
@@ -3575,6 +3586,17 @@ export async function createStage(host, opts = {}) {
     teyeDraw();
   }
 
+  // 她已经贴到屏幕跟前：不再按直播框取景，镜头正对着她的脸，近得多，脸落在整个网页里
+  function ibNearCam(cam, n, W, H, hr) {
+    const eyes = eyesMid(), dir = camera.position.clone().sub(eyes).normalize(), tall = H > W, k = Math.tan(THREE.MathUtils.degToRad(n.fov / 2));
+    const p = eyes.clone().project(camera), x = tall ? 0.5 : mix(clamp((hr.left + (p.x + 1) / 2 * hr.width) / W, 0.2, 0.8), 0.5, n.at);
+    cam.position.copy(eyes).addScaledVector(dir, n.span / 2 / k);
+    cam.up.set(Math.sin(n.roll), Math.cos(n.roll), 0); cam.lookAt(eyes); cam.up.set(0, 1, 0);
+    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tall ? k * H / W : k)); cam.aspect = W / H; cam.near = 0.015;
+    cam.setViewOffset(W, H, W * (0.5 - x), H * (0.5 - n.y), W, H);
+  }
+  // 身子往下沉进黑里；脸占满屏幕以后只收最底下一点
+  const nearFade = (n) => n.span > 0.3 ? 'linear-gradient(#000 50%, transparent 86%)' : 'linear-gradient(#000 82%, transparent 112%)';
   function ibBoRender() {
     if (!ib.boOn || !bo.r2) return;
     if (ib.blackoutFlash || !ib.on || ib.offscreen) { ibBoStop(); return; }
@@ -3600,6 +3622,8 @@ export async function createStage(host, opts = {}) {
     cam.position.copy(camera.position);
     cam.quaternion.copy(camera.quaternion);
     cam.setViewOffset(frame.vw * Z, frame.vh * Z, offX - hr.left, offY - hr.top, W, H);
+    const near = ibNear();
+    if (near) ibNearCam(cam, near, W, H, hr);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
 
@@ -3607,7 +3631,8 @@ export async function createStage(host, opts = {}) {
     // without a severed waist gap; below `hr.bottom`, Pass 2 uses `cam.far` so ONLY geometry in front of the sill renders!
     occ.layers.disable(LAYER_HER);
     if (ib.phase === 'looking_back_player' || ib.phase === 'bezel_gripped' || ib.phase === 'walking_out') occ.layers.enable(LAYER_HER); // (on her feet behind the desk: it cuts her as it does in the video)
-    if (bo.cv.style.maskImage) { bo.cv.style.maskImage = ''; bo.cv.style.webkitMaskImage = ''; }
+    const fade = near ? nearFade(near) : '';
+    if (bo.fade !== fade) { bo.fade = fade; bo.cv.style.maskImage = bo.cv.style.webkitMaskImage = fade; }
 
     const isStage2Sill = ib.phase === 'tableau_2_sill_reach';
     const isRightFrameExit = ib.phase === 'bezel_gripped' || ib.phase === 'looking_back_player' || ib.phase === 'walking_out';
@@ -3615,7 +3640,8 @@ export async function createStage(host, opts = {}) {
       ? 'none'
       : isStage2Sill
         ? 'saturate(0.80) contrast(1.05) brightness(0.96)'
-        : 'contrast(1.10) brightness(0.96)';
+        : performance.now() < ib.dipUntil ? 'contrast(1.10) brightness(0.34)'
+          : near ? 'saturate(0.68) brightness(1.5) contrast(1.12)' : 'contrast(1.10) brightness(0.96)';
     if (bo.cv.style.filter !== filt) bo.cv.style.filter = filt;
 
     const pL = clamp(Math.floor(hr.left), 0, W);
@@ -3624,7 +3650,9 @@ export async function createStage(host, opts = {}) {
     const pB = clamp(Math.round(hr.bottom), 0, H);
 
     let pass1, pass2, sillZ, band;
-    if (isRightFrameExit) {
+    if (near) {
+      pass1 = [0, 0, W, H]; pass2 = [0, 0, 0, 0]; band = [[0, 0], [W, H]];
+    } else if (isRightFrameExit) {
       pass1 = [pL, pT, pR, pB];
       sillZ = -0.4; // her fingers round the border, on the page side of it
       pass2 = ib.gripSide === 'left'
@@ -4634,7 +4662,8 @@ vec3 wwStretch(vec3 p) {
   }
   function crnDraw(dt) {
     // Crown strands are projected from the desk lens, never the travelling camera.
-    const vis = !orch.world?.legIk.enabled && rig.vrm.scene.visible && camState.shot === 'stream';
+    // 她凑到玻璃上时画布本身被放大了，这一层没跟着放大，发丝会画到她脸上
+    const vis = perf.mode !== 'tablemate' && !gl.style.transform && !orch.world?.legIk.enabled && rig.vrm.scene.visible && camState.shot === 'stream';
     const head = rig.nb('head'), hp = head.getWorldPosition(new V3()), d = vis ? camera.position.distanceTo(hp) : 9;
     const want = vis && !safe() ? 1 - clamp((d - 0.95) / 0.45, 0, 1) : 0;
     crn.k = want; // (a cut, not a fade: it is the hair, not an effect)
@@ -5481,7 +5510,7 @@ vec3 wwBangs(vec3 p) {
       const empty = on === 'empty'; if (rig.cocoa2) rig.cocoa2.visible = !empty;
       api.steam(!empty && popt.steam !== false, { cup: 'cup2' });
       const busy = perf.special || rig.frozen || apr.on || bo.on || absent.on || scr.on;
-      if (popt.animate === false || popt.instant || busy || cup.visible) { cup.visible = true; cup.position.set(cf.x, cfg.desk.top, cf.z); cup.quaternion.identity(); if (cup.userData.shadow) cup.userData.shadow.visible = true; return Promise.resolve({ name, done: true }); }
+      if (popt.animate === false || popt.instant || busy || cup.visible) { const at = perf.mode === 'tablemate' ? cf.near : cf; cup.visible = true; cup.position.set(at.x, cfg.desk.top, at.z); cup.quaternion.identity(); if (cup.userData.shadow) cup.userData.shadow.visible = true; return Promise.resolve({ name, done: true }); }
       cup.visible = false;
       return perf.play('cup2_give', { force: true, ...popt });
     },
@@ -5860,6 +5889,7 @@ vec3 wwBangs(vec3 p) {
     nightfall,
     get dark() { return lighting === 'afternoon' ? fall.k : 1; },
     setSpeed(k) { loop.speed = Math.max(0.05, +k || 1); },
+    sharpen(k) { sharp = k; resized(); },
     setFpsCap(n) { loop.cap = Math.max(5, +n || 60); },
     setMini(on) { loop.cap = on ? 30 : (o.fps || (o.mode === 'vod' ? 24 : 60)); },
     setVisible(b) { loop.visible = !!b; rig.vrm.scene.visible = !!b && !absent.on; rig.pen.visible = !!b; },
@@ -5943,6 +5973,10 @@ vec3 wwBangs(vec3 p) {
       camera.updateMatrixWorld();
       // 第五幕只有右手讨笔。画面闪黑前后都跟随掌心。
       if (['pen','called','lit','ready'].includes(window.WW.story?.current?.node)) {
+        if (ibNear()) {      // 她占满了屏幕：往她脸上、手上递都算
+          const [cx, cy] = boProj(eyesMid()), dx = innerWidth * 0.34, dy = innerHeight * 0.3;
+          return { left: cx - dx, right: cx + dx, top: cy - dy, bottom: cy + dy, cx, cy };
+        }
         const hand = rig.effectorWorld('R','palm').project(camera);
         const cx=hr.left+(1+hand.x)*hr.width/2, cy=hr.top+(1-hand.y)*hr.height/2;
         const dx=hr.width*.14, dy=hr.height*.16;
@@ -6056,6 +6090,9 @@ vec3 wwBangs(vec3 p) {
       syncIbDom();
       return perf.play('ib_blackout_crawl_demand_pen', { now: true, force: true, clearIbHold: true, ...iopt });
     },
+    // 要不到笔，再贴近一步（0 起）。黑多久、亮起来什么样都在动作里；离上次砸门近的那一下 dip 只让光暗一暗
+    closer(step) { return perf.play('ib_blackout_close_in', { now: true, force: true, step }); },
+    dip(ms) { ib.dipUntil = performance.now() + ms; },
     // from: 'seat' while she still sits with her palm out; otherwise from the held lean out of the window. She stays out.
     playIbFrameBraceExit(iopt = {}) {
       return perf.play('ib_spot_escape_brace_frame_exit', { now: true, force: true, allowFromOffscreen: true, stayOffscreen: true, ...iopt });

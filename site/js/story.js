@@ -56,7 +56,9 @@
     if(outcome.decision?.startsWith('early_')){
       const first=outcome.decision.slice(6);
       const words=WW.director.st.agreedSignalWords||{};
-      WW.pressure.lost(first,...current.bound.filter(n=>words[first] && words[n]===words[first] && current.choices.includes('early_'+n)));
+      const lost=[...new Set([first,...current.bound.filter(n=>words[first] && words[n]===words[first] && current.choices.includes('early_'+n))])];
+      WW.pressure.lost(...lost);
+      WW.director.leftTooSoon(lost);
     }
     for (const name of outcome.call_out || []) WW.director.callOutRegular(name);
 
@@ -192,12 +194,28 @@
       cleanup(()=>clearTimeout(timer));
       arm();
     } else if (seconds != null && ![...CLOCKED,...WW.director.ladder].includes(s.node)) {
-      later(Math.ceil(seconds * 1000) + (canMiss ? 0 : 80), async () => {
+      let due, timer;
+      const arm=(sec)=>{
+        clearTimeout(timer);
+        due=performance.now()+sec*1000;
+        timer=setTimeout(()=>{if(valid()) late().catch(error);},Math.ceil(sec*1000)+(canMiss ? 0 : 80));
+      };
+      cleanup(()=>clearTimeout(timer));
+      // 她想得久，服务端不算玩家的时间：剩余秒数变了，这里和砸门声都跟着重新数
+      on('story:sync',({remaining})=>{
+        if(remaining==null || Math.abs(performance.now()+remaining*1000-due)<400)return;
+        arm(remaining);
+        WW.knock.clock(remaining);
+      });
+      const late=async () => {
         // 芝士起哄：点播打到一半，或者已经发出去还没轮到她做，都等他一下
         const ordering=()=>WW.action.window('act1_hype')?.ordering || /^[\/／]/.test(WW.ui.chat.inputValue().trim());
         for(let i=0;s.node==='request' && ordering() && i<100;i++) await wait(200);
+        // 三十秒从她要完笔起算。机子卡、她还没要完，就等她要完
+        while(valid() && s.node==='pen' && WW.climax.stillAsking()) await wait(200);
         if(valid()) canMiss ? choose('miss') : send('/timeout');
-      });
+      };
+      arm(seconds);
     }
     Promise.resolve().then(async()=>{
       if(!valid()) return;
@@ -232,10 +250,12 @@
     st.said.penDrop=st.beat5_completed || scene.pen==='player';
     st.s5=s.act==='V';
     ui.live.setMic(scene.mic);
-    const close=scene.camera==='tablemate' && !['spill','pen','lit','called','ready','good','diary'].includes(s.node);
-    stage.shot(close?'close':s.node==='diary'?'hand':'stream');
+    // 清场还没演完就刷新了：从铃响重新来
+    const close=scene.camera==='tablemate' && !['clear','spill','pen','lit','called','ready','good','diary'].includes(s.node);
+    stage.shot(s.node==='diary'?'hand':'stream');
+    WW.audio.nearRain(close);
     if(close) {
-      stage.gaze('camera',{hold:-1,blink:false});
+      stage.mode('tablemate');
       stage.prop('cup2',true);
       ui.endings.tablemateClear({active:true,phase:'enter',player:st.name});
     }
@@ -247,8 +267,10 @@
       if(lit) { chat.silent.add(who); st.said.cheeseTakenAt ||= Date.now(); }
       else if(gone || st.s5) {
         chat.silent.add(who);
-        ui.viewers.setState(who,'grey');
-        ui.members.setState(who,{state:'grey'});
+        if(gone || close) {   // 同桌的时候名单全灭着；重连回来，活人又静静地挂着
+          ui.viewers.setState(who,'grey');
+          ui.members.setState(who,{state:'grey'});
+        }
       }
       if(!lit && (gone || status==='blocked'))ui.dm.setStatus(who,gone?'offline':'blocked');
     }

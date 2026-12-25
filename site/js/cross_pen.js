@@ -292,10 +292,7 @@
 
   function armDay0Portal(card) {
     st.portalArmed = true;
-    const allDay0 = doc.querySelectorAll('.vod-card[data-id="d0001"]');
-    allDay0.forEach((c) => {
-      c.classList.add('ib_portal_glow', 'is-portal-armed');
-    });
+    doc.body.classList.add('portal-armed');      // 回放栏什么时候重画，第 0 天都亮着
     try { WW.audio?.sfx?.('cloth_linen_rustle', { gain: -2 }); } catch (e) { /* ignore */ }
     hidePenOnly();
     emit('crosspen:portal_armed', { url: buildPortalUrl() });
@@ -487,9 +484,8 @@
       st.entering = false;
       st.onCatch = null;
       st.onPortalArmed = null;
-      doc.querySelectorAll('.vod-card.ib_portal_glow, .vod-card.is-portal-armed').forEach((c) => {
-        c.classList.remove('ib_portal_glow', 'is-portal-armed');
-      });
+      doc.body.classList.remove('portal-armed');
+      doc.querySelectorAll('.vod-card.ib_portal_glow').forEach((c) => c.classList.remove('ib_portal_glow'));
     },
     buildPortalUrl,
     enterPortal,
@@ -499,7 +495,6 @@
     get state() { return { active: st.active, dragging: st.dragging, resting: st.raf === 0, mode: st.mode, allowPortal: st.allowPortal, portalArmed: st.portalArmed, signalSent: st.signalSent, x: Math.round(st.x), y: Math.round(st.y) }; },
   };
 
-  // Re-apply ib_portal_glow if UI re-renders #vod-grid while portal is armed
   if (WW.bus && WW.bus.on) {
     WW.bus.on('vod:click', (p) => {
       if (st.portalArmed && p && p.id === 'd0001') enterPortal();

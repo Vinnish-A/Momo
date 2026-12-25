@@ -69,44 +69,87 @@
     return ()=>{cancelAnimationFrame(frame);list.removeEventListener('scroll',scroll);window.removeEventListener('scroll',pageScroll);canvas.remove();};
   }
 
-  function prints(palms){
-    if($('.oil-palm'))return;
-    WW.store.set('oilPalm',palms);
-    const host=$('#chat .chat-body');
-    for(const [side,[x,y]] of Object.entries(palms)){
-      const sign=side==='L'?1:-1;
-      const c=layer(host,'canvas','width:47%;left:'+(100*Math.max(.24,Math.min(.76,x)))+'%;top:'+(100*Math.max(.29,Math.min(.72,y)))+'%;transform:translate(-50%,-58%) rotate('+(sign*14)+'deg) scaleX('+sign+');mix-blend-mode:multiply','oil-palm');
-      c.width=352;c.height=472;
-      const g=c.getContext('2d');
-      // 先画整只手的实影，再抠掉中间（油都挤在边上）、掌纹和没贴实的麻点
-      const hand=document.createElement('canvas');hand.width=352;hand.height=472;
-      const m=hand.getContext('2d');m.fillStyle='#5a3d1c';
-      const pad=(x,y,w,h,a)=>{m.beginPath();m.ellipse(x,y,w,h,a,0,7);m.fill();};
-      // 每根手指从指根到指尖三节（拇指两节）
-      for(const [x,y,a,w,parts] of [[92,300,-.74,27,[34,37]],[130,212,-.17,21,[29,26,31]],[174,196,-.01,22,[32,29,33]],
-        [217,206,.15,21,[30,27,31]],[256,238,.34,17,[24,20,25]]]){
-        let d=0;
-        parts.forEach((h,n)=>{d+=h-7;pad(x+Math.sin(a)*d,y-Math.cos(a)*d,w*(n===parts.length-1?1:.94),h+3,a);d+=h-3;});
+  // 一只贴平的手：每根手指从指根到指尖是连着的一条，指节处微微收进去一点，指肚最宽。f 是各关节的位置（px）
+  function pressedHand(m,f,wide){
+    const span=Math.hypot(f.middle[0][0]-f.wrist[0],f.middle[0][1]-f.wrist[1]);
+    const line=(pts,w)=>{
+      for(let i=0;i<pts.length-1;i++)for(let k=0;k<=24;k++){
+        const u=k/24,x=pts[i][0]*(1-u)+pts[i+1][0]*u,y=pts[i][1]*(1-u)+pts[i+1][1]*u;
+        const r=w*(i===pts.length-2?1.04+.1*Math.sin(Math.PI*u):.95+.09*Math.sin(Math.PI*u));
+        m.beginPath();m.arc(x,y,r,0,7);m.fill();
       }
-      pad(134,338,50,78,-.42);pad(224,342,46,86,.2);pad(180,398,58,34,.05);
-      pad(138,250,34,30,-.2);pad(182,242,33,28,0);pad(228,256,36,32,.22);
+    };
+    for(const [n,w] of [['index',.125],['middle',.13],['ring',.122],['little',.105],['thumb',.15]])line(f[n],span*w*wide);
+    // 掌：指根一排、大鱼际、小鱼际、掌根，中间略空
+    const root=['index','middle','ring','little'].map(n=>f[n][0]);
+    m.lineJoin=m.lineCap='round';m.lineWidth=span*.27*wide;m.strokeStyle=m.fillStyle;
+    m.beginPath();root.forEach((p,i)=>i?m.lineTo(...p):m.moveTo(...p));
+    const heel=[f.wrist[0]*.86+f.middle[0][0]*.14,f.wrist[1]*.86+f.middle[0][1]*.14];
+    m.lineTo(heel[0]*.8+root[3][0]*.2,heel[1]*.8+root[3][1]*.2);
+    m.lineTo(heel[0]*.8+f.thumb[0][0]*.2,heel[1]*.8+f.thumb[0][1]*.2);
+    m.lineTo(...f.thumb[1]);m.closePath();m.stroke();m.fill();
+  }
+  // 把这只手摆进画布：关节坐标（屏幕比例）换成画布像素，四周留一圈
+  function fit(f,W,H){
+    const px=Object.fromEntries(Object.entries(f).map(([n,v])=>[n,n==='wrist'?[v[0]*W,v[1]*H]:v.map(p=>[p[0]*W,p[1]*H])]));
+    const all=Object.values(px).flatMap(v=>Array.isArray(v[0])?v:[v]);
+    const pad=Math.hypot(px.middle[0][0]-px.wrist[0],px.middle[0][1]-px.wrist[1])*.34;
+    const x=Math.min(...all.map(p=>p[0]))-pad,y=Math.min(...all.map(p=>p[1]))-pad;
+    const w=Math.max(...all.map(p=>p[0]))+pad-x,h=Math.max(...all.map(p=>p[1]))+pad-y;
+    const to=k=>Object.fromEntries(Object.entries(px).map(([n,v])=>[n,n==='wrist'?[(v[0]-x)*k,(v[1]-y)*k]:v.map(p=>[(p[0]-x)*k,(p[1]-y)*k])]));
+    return {x,y,w,h,to};
+  }
+  function prints({palms,hands,box}){
+    if($('.oil-palm'))return;
+    WW.store.set('oilPalm',{palms,hands,box});
+    const host=$('#chat .chat-body');
+    for(const side of ['L','R']){
+      const [x,y]=palms[side], b=fit(hands[side],...box), k=440/b.h, f=b.to(k);
+      const c=layer(host,'canvas','width:47%;left:'+(100*Math.max(.24,Math.min(.76,x)))+'%;top:'+(100*Math.max(.29,Math.min(.72,y)))+'%;transform:translate(-50%,-58%) rotate('+(side==='L'?8:-8)+'deg);mix-blend-mode:multiply','oil-palm');
+      const w=c.width=Math.round(b.w*k),h=c.height=440;
+      const g=c.getContext('2d');
+      // 先画整只手的实影，再抠掉中间（油都挤在边上）、指节的横纹、掌纹和没贴实的麻点
+      const hand=document.createElement('canvas');hand.width=w;hand.height=h;
+      const m=hand.getContext('2d');m.fillStyle='#5a3d1c';pressedHand(m,f,1);
       const r=Math.random;
       g.filter='blur(2.2px)';g.globalAlpha=.52;g.drawImage(hand,0,0);
       g.globalCompositeOperation='destination-out';
       g.filter='blur(9px)';g.globalAlpha=.62;g.drawImage(hand,0,0);
-      g.filter='none';g.globalAlpha=1;
-      for(const [x0,y0,x1,y1,x2,y2,x3,y3,w] of [[94,300,130,276,196,300,262,292,3.4],[110,282,150,300,176,356,160,420,3.6],[246,270,200,262,150,276,124,264,2.6]]){
-        g.beginPath();g.moveTo(x0,y0);g.bezierCurveTo(x1,y1,x2,y2,x3,y3);g.lineWidth=w;g.strokeStyle='#000b';g.stroke();
+      g.filter='none';g.globalAlpha=1;g.strokeStyle='#000b';
+      for(const n of ['index','middle','ring','little','thumb'])for(const i of [1,2]){
+        const [p,q]=[f[n][i],f[n][i+1]],a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2;
+        g.lineWidth=2.4;g.beginPath();g.moveTo(p[0]-Math.cos(a)*20,p[1]-Math.sin(a)*20);g.lineTo(p[0]+Math.cos(a)*20,p[1]+Math.sin(a)*20);g.stroke();
       }
-      for(let y=4;y<472;y+=3.4){
+      const mid=(p,q,u)=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u], A=f.thumb[1],I=f.index[0],L=f.little[0],Q=f.wrist;
+      for(const [p,c1,c2,q,lw] of [[mid(A,I,.72),mid(I,Q,.3),mid(L,Q,.35),mid(L,Q,.5),3.2],[mid(A,I,.8),mid(I,Q,.35),mid(A,Q,.2),mid(A,Q,.75),3.4],[mid(L,Q,.2),mid(L,Q,.3),mid(I,Q,.2),mid(I,L,.4),2.6]]){
+        g.beginPath();g.moveTo(...p);g.bezierCurveTo(...c1,...c2,...q);g.lineWidth=lw;g.stroke();
+      }
+      for(let y=4;y<h;y+=3.4){
         g.beginPath();g.moveTo(0,y);
-        for(let x=0;x<=352;x+=22)g.lineTo(x,y+7*Math.sin(x*.021+y*.013)+r()*1.2);
+        for(let x=0;x<=w;x+=22)g.lineTo(x,y+7*Math.sin(x*.021+y*.013)+r()*1.2);
         g.lineWidth=1;g.strokeStyle='rgba(0,0,0,'+(.12+r()*.25)+')';g.stroke();
       }
-      for(let k=0;k<900;k++){g.fillStyle='rgba(0,0,0,'+r()*.5+')';g.fillRect(r()*352,r()*472,1+r()*2.4,1+r()*2);}
+      for(let k=0;k<900;k++){g.fillStyle='rgba(0,0,0,'+r()*.5+')';g.fillRect(r()*w,r()*h,1+r()*2.4,1+r()*2);}
       g.globalCompositeOperation='source-over';
       c.animate([{opacity:0},{opacity:1}],1400);
     }
+  }
+  // 按实的那一片肉：贴着玻璃的地方血被挤走，发白、发平，边上一圈挤出来的红
+  function flesh(f,[W,H]){
+    const b=fit(f,W,H),k=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas');
+    c.width=Math.round(b.w*k);c.height=Math.round(b.h*k);
+    c.className='glass-contact';
+    c.style.cssText='position:absolute;z-index:12;pointer-events:none;left:'+b.x+'px;top:'+b.y+'px;width:'+b.w+'px;height:'+b.h+'px';
+    const g=c.getContext('2d'),at=b.to(k),shape=(colour,wide,blur,alpha,op='source-over')=>{
+      const s=document.createElement('canvas');s.width=c.width;s.height=c.height;
+      const m=s.getContext('2d');m.fillStyle=colour;pressedHand(m,at,wide);
+      g.globalCompositeOperation=op;g.filter='blur('+blur*k+'px)';g.globalAlpha=alpha;g.drawImage(s,0,0);
+    };
+    shape('#7d3f44',.98,3.2,.55);
+    shape('#000',.72,3.6,.85,'destination-out');
+    shape('#c9b4b4',.74,3.4,.6);
+    shape('#e2d4d1',.40,4.5,.45);
+    return c;
   }
   function clearPrints(){
     document.querySelectorAll('.oil-palm').forEach(e=>e.remove());
@@ -135,30 +178,27 @@
     svg.style.cssText='position:fixed;width:0;height:0';
     svg.innerHTML='<filter id="face-pressure" filterUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'" color-interpolation-filters="sRGB"><feImage href="'+map.toDataURL()+'" preserveAspectRatio="none" result="curve"/><feDisplacementMap in="SourceGraphic" in2="curve" xChannelSelector="R" yChannelSelector="G"/></filter>';
     document.body.append(svg);
-    const bend=svg.querySelector('feDisplacementMap'), saved=el.style.filter;
+    const lens=svg.querySelector('filter'), bend=svg.querySelector('feDisplacementMap'), saved=el.style.filter;
     el.style.filter='url(#face-pressure)';
     return {
-      set(k){bend.setAttribute('scale',Math.min(155,W*.2)*k);},
+      set(k){
+        if(el===root)lens.setAttribute('y',scrollY);      // 滤镜按整页的坐标算：手机上打过字，页面往上滚了一截，不跟着挪底下就漏出一条白
+        bend.setAttribute('scale',Math.min(155,W*.2)*k);
+      },
       remove(){el.style.filter=saved;svg.remove();}
     };
   }
   // 位移量从脸中央向外衰减，同一个滤镜跨过画框和右栏。
-  function contact({palms}){
-    prints(palms);
-    // The chat history is hidden in full screen. Show contact on the glass
-    // here and leave the permanent prints on the restored chat panel.
-    // 画里手掌心在 (51%, 70%)，对准她掌心；大小跟着画面高度，中指顺着她手指的方向（往脸那边斜）
-    // 手机竖屏里她的手撑在画面外：印子从屏幕两边的边上露进来半只
-    const glass=[], r=WW.stage.host.getBoundingClientRect();
-    for(const [i,canvas] of [...document.querySelectorAll('.oil-palm')].entries()){
-      const [side,at]=Object.entries(palms)[i], sign=side==='L'?1:-1, out=at[0]<0||at[0]>1;
-      const [x,y]=out?[.5+sign*.45,.76]:at, wide=out?r.width*.66:r.height*.43;
-      const mark=canvas.cloneNode();
-      mark.getContext('2d').drawImage(canvas,0,0);
-      mark.className='glass-contact';
-      mark.style.cssText+=';width:'+wide+'px;left:'+x*100+'%;top:'+y*100+'%;transform-origin:51% 70%;transform:translate(-51%,-70%) rotate('+sign*-12+'deg) scaleX('+sign+');filter:invert(1);mix-blend-mode:screen;opacity:.58';
-      $('#player').append(mark);glass.push(mark);
-    }
+  function contact({palms,hands}){
+    const host=WW.stage.host,r=host.getBoundingClientRect(),box=[host.offsetWidth,host.offsetHeight];
+    prints({palms,hands,box});
+    // 公屏这时不在画面里：油印留给它，玻璃上先看见的是被压平的肉
+    const glass=['L','R'].map(side=>{
+      const mark=flesh(hands[side],box);
+      $('#player').append(mark);
+      mark.animate([{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.9,.3,1)'});
+      return mark;
+    });
     const {L,R}=palms;
     const cx=(r.left+(L[0]+R[0])*.5*r.width)/innerWidth;
     const cy=(r.top+(L[1]+R[1])*.5*r.height)/innerHeight;
@@ -175,13 +215,12 @@
     return ()=>{glass.forEach(mark=>mark.remove());cancelAnimationFrame(raf);bend.remove();breath?.stop();};
   }
   async function press(signal){
-    WW.stage.shot('stream');
-    WW.stage.leanIn(false);
     let release;
     const lift=()=>{release?.();release=null;};
     try{
+      WW.stage.sharpen(2.6);      // 画面要放大两倍多，先画细
       await motion('act5_glass_hold',{glass_contact:p=>{release=contact(p);},glass_release:lift},signal);
-    }finally{lift();}
+    }finally{lift();WW.stage.sharpen(1);}
   }
 
   // 单独保留本局实际送出的公屏记录，不能把私聊、模型上下文或自动补全混进来。
