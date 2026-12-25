@@ -4663,7 +4663,7 @@ vec3 wwStretch(vec3 p) {
   function crnDraw(dt) {
     // Crown strands are projected from the desk lens, never the travelling camera.
     // 她凑到玻璃上时画布本身被放大了，这一层没跟着放大，发丝会画到她脸上
-    const vis = perf.mode !== 'tablemate' && !gl.style.transform && !orch.world?.legIk.enabled && rig.vrm.scene.visible && camState.shot === 'stream';
+    const vis = perf.mode !== 'tablemate' && perf.layers.body?.name !== 'taunt_listen_for_you' && !gl.style.transform && !orch.world?.legIk.enabled && rig.vrm.scene.visible && camState.shot === 'stream';
     const head = rig.nb('head'), hp = head.getWorldPosition(new V3()), d = vis ? camera.position.distanceTo(hp) : 9;
     const want = vis && !safe() ? 1 - clamp((d - 0.95) / 0.45, 0, 1) : 0;
     crn.k = want; // (a cut, not a fade: it is the hair, not an effect)

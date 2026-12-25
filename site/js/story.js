@@ -99,11 +99,12 @@
       if(item.channel.startsWith('dm:')) WW.ui.dm.show(item.speaker,item.text,{reply:true});
       else if(item.channel==='qbox'){
         if(item.question){
-          WW.director.st.qbox.history.push({q:item.question,a:item.text,at:Date.now()});
+          WW.director.st.qbox.history.push({q:item.question,a:item.text,at:Date.now(),posted:item.posted});
           WW.ui.qbox.refreshHistory();
           WW.ui.qbox.setUnread(true);
         }else WW.ui.chat.notice(item.text);
       }
+      else if(item.channel==='public') WW.chat.viewerSays(item.speaker,item.text,{now:true});
     }
     const st = WW.director.st;
     st.comforted27 = s.comforted27;
