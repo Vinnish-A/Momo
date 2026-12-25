@@ -5,15 +5,22 @@
   const resumeJump = at && window.history.state?.jumpSid;
   let current, active, chosen, serial = Promise.resolve(), running = false;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  let retry, reconnect, leaving = false;
+  let retry, reconnect, leaving = false, misses = 0;
   function recovered() {
     retry?.remove();
     retry = reconnect = null;
   }
+  // 自己接着连，画面演成直播卡顿，不把出错摊给他看
+  function reconnectSoon(resume) {
+    let done;
+    const t = setTimeout(() => { recovered(); resume(); }, Math.min(8000, 1000 * 2 ** misses));
+    retry = { remove() { clearTimeout(t); done(); } };
+    WW.lag.cover(new Promise(resolve => { done = resolve; }));
+  }
   const error = (e, resume = running ? refresh : start) => {
     if (leaving || retry) return;
     console.warn('剧情同步失败', current?.node, e.stack || e);
-    if (WW.outside.pending()) { setTimeout(resume, 1500); return; }   // 黑屏里不摊给他看，自己接着连
+    if (WW.outside.pending() || misses < 5) { misses++; reconnectSoon(resume); return; }
     reconnect = resume;
     WW.ui.chat.notice('没连上，点这里重试。');
     retry = control('重新连接', () => {
@@ -113,6 +120,7 @@
   function render(s) {
     if (!running) return;
     recovered();
+    misses = 0;
     if (current?.ticket===s.ticket && !active.signal.aborted) return update({stage:s});
     active?.abort();
     // The old close listener is gone, so dismissal cannot choose the same action twice.

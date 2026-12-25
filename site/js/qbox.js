@@ -197,6 +197,8 @@
       WW.bus.emit('story:peak', { on: false, key: 'qbox_invite' });
     };
     try {
+      // 她正从桌下起来：别拿游戏盖住，等她起来
+      while (WW.story.current?.node === 'back' && D.herAway) await sleep(200);
       // 上一局没赢（输了、挂机、中途退出）：不升级，也不再邀请，直接再开一局；回执没送到的那一局只补回执
       if (box.retry || box.completed) {
         leave();
@@ -217,11 +219,15 @@
         leave();
         await sleep(400);
       }
-      await WW.action.settled();
-      if (!current()) return;
-      const p = pose(tier, control);
-      posing = p.done;
-      if (!await p.ready || !current()) return;
+      // 椅子空着：没有人可以摆姿势，只有她的声音
+      let p = null;
+      if (!D.herAway) {
+        await WW.action.settled();
+        if (!current()) return;
+        p = pose(tier, control);
+        posing = p.done;
+        if (!await p.ready || !current()) return;
+      }
       box.inviteTier = tier;
       D.save();
       if (T.posed) {
@@ -237,12 +243,12 @@
           if (current()) leave();
         }
         await line;
-        if (tier === 3 && !await p.cup()) return;
+        if (tier === 3 && p && !await p.cup()) return;
       } else {
         await sleep(2600);
       }
       unhush();
-      if (current() && WW.action.current()?.id === 'qbox_invite_t' + tier) await finish();
+      if (current() && (!p || WW.action.current()?.id === 'qbox_invite_t' + tier)) await finish();
     } finally {
       unhush();
       control.release = true;

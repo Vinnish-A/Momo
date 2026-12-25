@@ -30,7 +30,7 @@
 
   const windows = new Map();     // id -> { id, allow, used, mode, openedAt, waiters: Set }
   let current = null;            // 正在执行的动作
-    let settleWaiters = [];
+  const settleWaiters = [];
   let twistedMode = false;
   const PAID_SOURCES = new Set(['story', 'perk', 'command']);
   const isPaid = (opt) => !!(opt && (opt.paid || PAID_SOURCES.has(opt.source)));
@@ -136,16 +136,22 @@
       const end = Object.assign(publicView(rec), { ms: now() - rec.startedAt, done: !!(res && res.done), interrupted: rec.interrupted || !!(res && res.done === false && !res.slot) });
       log.push(end); if (log.length > 30) log.shift();
       current = null;
-      const ws = settleWaiters;
-      settleWaiters = [];
       emit('action:end', end);
-      for (const fn of ws) { try { fn(end); } catch (e) { /* ignore */ } }
+      wake(end);
     }
     return Object.assign({ id: rec.id, slot: rec.slot }, res || {});
   }
 
   function publicView(r) {
     return { id: r.id, code: r.code, zh: r.zh, clip: r.clip, plan: r.plan, slot: r.slot, sec: r.sec, hands: r.hands, kind: r.kind, source: r.source, window: r.window, startedAt: r.startedAt };
+  }
+
+  // 一次只叫醒一个。它接着做了下一个动作，后面的就继续等，不会两个同时醒来、后一个被拒
+  async function wake(end) {
+    while (!current && settleWaiters.length) {
+      settleWaiters.shift()(end);
+      await new Promise((r) => setTimeout(r));
+    }
   }
 
   // 现在没在做动作就立刻好；在做就等它做完（不设上限——这正是「没做完不算结束」）
