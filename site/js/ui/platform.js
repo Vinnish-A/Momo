@@ -583,8 +583,6 @@
   setTimeout(fxStage, 0);
 
   // ================================================================ 跳脸
-  const scareEl = el('div', { class: 'scare', hidden: true, 'aria-hidden': 'true' }, el('img', { alt: '' }));
-  doc.body.append(scareEl);
   function loadImg(src) {
     if (!imgCache.has(src)) imgCache.set(src, new Promise((res) => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(true); im.onerror = () => res(false); im.src = src; }));
     return imgCache.get(src);
@@ -622,18 +620,9 @@
       const fit = narrow ? 'contain' : 'cover';
       const ms = o.ms != null ? o.ms : 150;
       const safe = !!WW.safeMode;
-      if (WW.fx && WW.fx.hit && !o.legacy) {
-        emit('ui:scare', { src, ms, safe, via: 'fx' });
-        const h = WW.fx.hit({ image: url, imageFit: fit, ms, motion: o.shake ? 'shake' : null, after: 'snap', sound: o.sound, lead: o.lead });
-        return h.done.then(() => undefined);
-      }
-      const img = scareEl.firstChild;
-      if (!(await loadImg(url))) { emit('ui:scare', { src, missing: true }); return; }
-      img.src = url; img.style.objectFit = fit;
-      scareEl.className = 'scare' + (safe ? ' is-safe' : '') + (o.shake && !safe ? ' is-shake' : '');
-      scareEl.hidden = false;
-      emit('ui:scare', { src, ms, safe });
-      return new Promise((res) => setTimeout(() => { scareEl.hidden = true; scareEl.className = 'scare'; res(); }, ms));
+      emit('ui:scare', { src, ms, safe, via: 'fx' });
+      const h = WW.fx.hit({ image: url, imageFit: fit, ms, motion: o.shake ? 'shake' : null, after: 'snap', sound: o.sound, lead: o.lead });
+      return h.done.then(() => undefined);
     },
   };
 

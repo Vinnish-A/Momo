@@ -119,6 +119,11 @@
     if (typeof opt.onStart === 'function') { try { opt.onStart(publicView(rec)); } catch (e) { /* ignore */ } }
     let res = null;
     try {
+      const rise = order && S?.riseForOrder?.();
+      if (rise) {
+        await rise;
+        if (rec.interrupted) return { id: rec.id, done: false, interrupted: true };
+      }
       if (rec.plan) {
         const query = req.combination ? {id:a.id,zh:a.zh,leaveChair:req.combination.leave_chair} : rec.plan;
         res = await (S?.runPlan?.(query, {...opt.plan,combination:req.combination})

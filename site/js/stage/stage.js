@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadRig, makeRng, copyPose, makePose, ease } from '/motions/stage/rig.js';
 import { Performer, ACTIONS, ALIASES, FACES, handHang } from '/motions/stage/actions.js';
 import '/motions/motions/index.js'; // every Motions clip suite, incl. the storyline clips and their catalogue rows
+import { roomLayer, drawChair } from '/motions/motions/slow-room.js';
 import { installIbHoldHooks } from '/motions/motions/live-room-suite.js';
 import { clearBranchAndIbState } from '/motions/motions/branch-and-ib-suite.js';
 import { ensurePenHolderProp } from '/motions/fixtures/pen-holder-prop.js';
@@ -207,7 +208,23 @@ export async function createStage(host, opts = {}) {
   };
   const fxState = { phone: 0, mon: 0, monPulse: 0, steamPush: 0, steam: [], steam2: [], steamOn: true, steam2On: false, lightning: 0, flashLight: 0 };
   const phN = new V3();
+  let restChair;
+  function turnRestChair(yaw, back = 0) {
+    if (!yaw && !back) {
+      restChair?.el.remove();
+      restChair = null;
+      return;
+    }
+    if (o.background !== 'auto') return;
+    if (!restChair) {
+      restChair = roomLayer(bg);
+      restChair.el.dataset.restChair = "";
+    }
+    drawChair(restChair.g, bg, yaw, 0, api.dark, back);
+  }
   const env = {
+    turnRestChair,
+    resetChairAndDesk: () => turnRestChair(0),
     cfg, points, camPos: () => camera.position.clone(),
     phoneLight: () => api.phoneLight(),
     onClip: (name, on) => emit('clip', { name, on }),
@@ -3772,6 +3789,7 @@ export async function createStage(host, opts = {}) {
   };
   function ambBusyWhy() {
     const P = perf, b = P.layers.body, h = P.layers.head;
+    if (P.mode === 'break' && window.WW?.story?.current?.absent) return 'double';
     if (absent.on) return 'hidden'; if (bo.on) return 'breakout'; if (scare.on) return 'scare'; if (lstate.stare) return 'stare';
     if (P.special) return 'special'; if (P.bodyFrozen) return 'freeze'; if (rig.frozen || paused || P.paused) return 'paused';
     if (P.gazeOv) return 'gaze'; if (P.glassOv) return 'glass'; if (P.leanOv) return 'lean'; if (P.turnOv) return 'turn';
@@ -3790,8 +3808,7 @@ export async function createStage(host, opts = {}) {
   // ---------- corrupt(): 崩坏. Six looks from mature horror, each paired with a sound on the same frame ----------
   // jerk (Ju-On, MiSide): she moves at 6-8 fps, no in-betweens, now and then one frame of a wrong pose
   // overturn (MiSide, The Exorcist): the head keeps rolling past what a neck allows, slowly; the eyes stay on you
-  // stretch (Smile, Ugly Mita): mouth corners pulled past the face, one eye sliding lower and out, the jaw too long;
-  //   it grows over the hold, from "did it change?" to undeniable
+  // stretch: she goes still and looks straight into the camera
   // tear (DDLC): her layer only: sliced sideways, RGB split, pixels dragged down from the eyes and mouth, a datamosh frame
   // closer (MiSide, Weeping Angel): black cuts; after each she is nearer, head down; the last one, head up
   // shadow (J-horror): her shadow on the wall does not do what she does: it has turned to you, and its arm rises
@@ -3839,12 +3856,9 @@ export async function createStage(host, opts = {}) {
       S_api().gaze('camera', { hold: a.ms > 0 ? a.ms + 400 : 600000, blink: false });
       stareFace(true, 'stare'); rig.corrTurn = { p: 0, y: 0, r: 0 }; rig.hairFall = 0.25; a.gaze = perf.gazeOv;
       if (!a.safe) peSet('overturn', true, { both: true });
-    } else if (a.kind === 'stretch' && !o.legacy) {
-      stareFace(true, 'stare'); S_api().gaze('camera', { hold: a.ms > 0 ? a.ms + 400 : 600000, blink: false, follow: 1, square: true }); a.gaze = perf.gazeOv; a.still = true;
-      if (!a.safe) peSet('stretch', true, { both: true, blood: 1 });
     } else if (a.kind === 'stretch') {
-      stretchInstall(); stareFace(true, 'stare'); a.side = o.side ?? (rng() < 0.5 ? -1 : 1);
-      S_api().gaze('camera', { hold: a.ms > 0 ? a.ms + 400 : 600000, blink: false }); a.gaze = perf.gazeOv;
+      stareFace(true, 'stare'); S_api().gaze('camera', { hold: a.ms > 0 ? a.ms + 400 : 600000, blink: false, follow: 1, square: true }); a.gaze = perf.gazeOv;
+      if (!a.safe) peSet('stretch', true, { both: true, blood: 1 });
     } else if (a.kind === 'tear') {
       tearInit(); a.next = 0; a.mode = 'clean'; a.n = 0; gl.style.visibility = 'hidden'; tcv.style.display = '';
     } else if (a.kind === 'closer') {
@@ -3862,13 +3876,8 @@ export async function createStage(host, opts = {}) {
       if (corr.jk.drove) { corr.jk.drove = false; S_api().leanIn(false); perf.gaze(null); }
     } else if (a.kind === 'overturn') {
       rig.corrTurn = null; rig.hairFall = 0; peSet('overturn', false); perf.gaze(null); if (!scare.on) stareFace(false); // snaps back, all at once
-    } else if (a.kind === 'stretch' && a.still) {
-      peSet('stretch', false); perf.gaze(null); if (!scare.on) stareFace(false);
     } else if (a.kind === 'stretch') {
-      stretchSet(0, 1); for (const k in SMILE_WIDE) rig.setMorph(k, scare.smile === 'wide' ? SMILE_WIDE[k] : 0); rig.setMorph('Fcl_MTH_A', 0);
-      if (a.dead && !scare.on) rig.setIrisWarp(null);
-      if (a.mouthDark && !apr.on) herDim(1);
-      perf.gaze(null); if (!scare.on) stareFace(false);
+      peSet('stretch', false); perf.gaze(null); if (!scare.on) stareFace(false);
     } else if (a.kind === 'tear') {
       gl.style.visibility = ''; if (tcv) { tcv.style.display = 'none'; tc.clearRect(0, 0, tcv.width, tcv.height); }
     } else if (a.kind === 'closer') {
@@ -3888,15 +3897,7 @@ export async function createStage(host, opts = {}) {
       rig.corrTurn = { r: THREE.MathUtils.degToRad(deg) * e * ov.dir, y: 0.03 * e * ov.dir, p: 0.05 * e }; // a little forward too: from under the brows
     }
     const st = corr.act.stretch;
-    if (st && st.still) { if (!st.stepped && corrU(st) > 0.5) { st.stepped = true; corrEmit('stretch', 'step', { g: 0.5 }); } }
-    else if (st) {
-      const u = corrU(st), g = st.k * (0.1 * u + 0.9 * Math.pow(u, 2.2)); // you doubt it first, then you cannot
-      stretchSet(g, st.side, 2.4 + 0.9 * g, 0.55 + 0.25 * g); // the grin pulled out and up; the jaw only a little long (more read as a beak)
-      rig.setMorph('Fcl_MTH_Fun', Math.min(1.6, 1.7 * g)); rig.setMorph('Fcl_MTH_E', 0.65 * g); rig.setMorph('Fcl_MTH_A', 0.16 * clamp((g - 0.45) / 0.4, 0, 1)); rig.setMorph('Fcl_MTH_Sorrow', 0); rig.setMorph('Fcl_MTH_Down', 0);
-      if (!st.safe && !st.dead && g > 0.35) { st.dead = true; rig.setIrisWarp(...DEAD_WARP); } // the eyes go dark as the grin passes what a smile is
-      if (!apr.on && !st.mouthDark && g > 0.3) { st.mouthDark = true; herDim(1, mouthDark); } // the inside of the pulled mouth dark, never red
-      if (!st.stepped && g > 0.5) { st.stepped = true; corrEmit('stretch', 'step', { g }); }
-    }
+    if (st && !st.stepped && corrU(st) > 0.5) { st.stepped = true; corrEmit('stretch', 'step', { g: 0.5 }); }
     const sh = corr.act.shadow;
     if (sh && shadow.plane) { shadow.op = Math.min(1, shadow.op + dt / 0.5); shadow.plane.visible = true; }
   }
@@ -4326,7 +4327,6 @@ vec3 wwStretch(vec3 p) {
     const q = new THREE.Quaternion().setFromEuler(_ae.set(-pit, yaw, 0, 'YXZ'));
     rig.nb('leftEye').quaternion.copy(q); rig.nb('rightEye').quaternion.copy(q);
   }
-  const mouthDark = (name) => (/FaceMouth/.test(name) ? 0.2 : 1);
   const aprTone = (name) => (/HAIR|Hair/.test(name) ? 0.42 : /FaceMouth/.test(name) && apr.lift ? 0.18 : /^Tops|^Body/.test(name) ? 0.5 : 1); // wet black-brown hair; the open mouth a dark hole; the shirt in the hair's shade
   function aprHook() { const st = apr.cur; if (!st) return; aprPose(st); aprEyes(); }
   function aprFill(P) {
@@ -5331,9 +5331,11 @@ vec3 wwBangs(vec3 p) {
     // can play(name) run it? (a real clip, an alias, or one of the special cases play() handles itself)
     has: (name) => perf.has(name) || ['peek', 'freeze', 'slump', 'snap_close', 'real_eye', 'cursor_glance', 'cup2_give'].includes(ALIASES[name] || name),
     faces: () => Object.keys(FACES),
+    riseForOrder() { return perf.riseForOrder(); },
     resumeWriting() {
       setShot('stream');
       perf.gaze(null);
+      if (perf.mode === 'break' || perf.layers.body?.params.leave) return;
       perf.play('write',{now:true,force:true,ms:6000});
     },
     cancelClip(name) { return perf.cancelClip(name); },

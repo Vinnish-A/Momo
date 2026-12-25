@@ -1371,14 +1371,6 @@ html.is-outside body > :not(#outside) { visibility: hidden; }   /* 底下的页�
   .sc-b { font-size: 15.5px; }
 }
 
-/* 跳脸（plot3 §23） */
-.scare { position: fixed; inset: 0; z-index: 400; background: #000; pointer-events: none; }
-.scare[hidden] { display: none; }
-.scare img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.scare.is-safe { background: transparent; }
-.scare.is-safe img { opacity: .4; }
-.scare.is-shake img { animation: scshake .09s steps(2) infinite; }
-@keyframes scshake { 0% { transform: translate(-1.2%, .8%) scale(1.04); } 50% { transform: translate(1.4%, -1%) scale(1.05); } 100% { transform: translate(-.6%, -1.2%) scale(1.04); } }
 .cv-endcard .ec-aud-s { margin-top: .5cqw; color: #aeb5be; font-size: max(9px, 1.1cqw); letter-spacing: .08em; }
 .cv-endcard .ec-top { display: grid; grid-template-columns: max-content max-content max-content; gap: .3cqw 1.6cqw; align-items: baseline; }
 .cv-endcard .ec-top b { font-weight: 600; }
