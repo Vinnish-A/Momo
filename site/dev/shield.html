@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>dev · 弹幕护体</title>
+<!-- 参数都可以写在网址里：
+  meme=1    他刷过「弹幕护体」（开场说另一句）      few=1  今晚公屏上只有三句话
+  name=玩家的名字     again=1 按第二次来（放宽）    seed=数字 同一局再来一遍
+  bot=fast|normal|slow|spam 机器人替你玩    jump=two|lurch|dim|hands|near|bury|lose 直接跳到那一段    go=1 不等点开始    once=1 输了不再来 -->
+<link rel="stylesheet" href="../css/site.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
+<style>
+  html,body{margin:0;height:100%;background:#15171b;color:#d8dbe0;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+  #player{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden}
+  #dev{position:fixed;inset:0;margin:auto;width:min(340px,88vw);height:max-content;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;z-index:5;padding:18px;border-radius:8px;background:rgba(21,23,27,.94)}
+  #dev select,#dev input{height:34px;background:#23262c;color:inherit;border:1px solid #444a54;border-radius:5px;padding:0 8px;font:inherit;min-width:0}
+  #dev button{grid-column:1/-1;height:42px;border:0;border-radius:5px;background:#b9442f;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  #out{grid-column:1/-1;font:12px/1.5 ui-monospace,monospace;color:#98a0ab;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="player"></div>
+<form id="dev">
+  <label>开场</label><select name="meme"><option value="">没刷过「弹幕护体」</option><option value="1">刷过</option></select>
+  <label>今晚的话</label><select name="few"><option value="">一屏</option><option value="1">只有三句</option></select>
+  <label>玩家名字</label><input name="name" value="阿北" maxlength="20">
+  <label>第几次</label><select name="again"><option value="">第一次</option><option value="1">第二次（放宽）</option></select>
+  <label>谁来玩</label><select name="bot"><option value="">自己</option><option value="fast">快手</option><option value="normal">普通手</option><option value="slow">慢手</option><option value="spam">每秒叠一条</option></select>
+  <label>从哪开始</label><select name="jump"><option value="">从头</option><option value="two">第二只眼睁开以前</option><option value="lurch">第一次扑近以前</option><option value="dim">灯灭以前</option><option value="hands">她伸手以前</option><option value="near">凑到跟前</option><option value="bury">撑满一分钟以前</option><option value="lose">快要输</option></select>
+  <label>种子</label><input name="seed" placeholder="随机">
+  <button>开一局</button><div id="out"></div>
+</form>
+<script src="../js/core/bus.js"></script>
+<script src="../js/fx.js"></script>
+<script src="../js/core/store.js"></script>
+<script src="../js/ui/strings.js"></script>
+<script src="../js/ui/util.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/world/action.js"></script>
+<script src="../js/games/games.js"></script>
+<script src="./shield-bot.js"></script>
+<script type="module">
+import { createStage } from '../js/stage/stage.js';
+const f = document.getElementById('dev'), q = new URLSearchParams(location.search), out = document.getElementById('out');
+for (const k of ['meme', 'few', 'name', 'again', 'bot', 'jump', 'seed']) if (q.has(k)) f.elements[k].value = q.get(k);
+// 这一页没有真的公屏：大家的话用今晚的聊天记录，另加几条刚进来的
+const NEW = [['小熊软糖', '晚上好'], ['7788', '在吗'], ['小熊软糖', '今天雨好大'], ['7788', '她刚才是不是抬头了'], ['晚风', '歇会儿'], ['kk', '好困'], ['7788', '这个主播几点下播啊'], ['小熊软糖', '我也在写'], ['kk', '新来的？']];
+const scrollback = await (await fetch('../data/chat/scrollback.json')).json();
+const OWN = ['有人吗', '你在写什么', '你怎么不理我', '这题选C吧'];
+const stage = await createStage(document.getElementById('player'), { lighting: 'night' });
+window.WW.stage = stage; window.__stage = stage;
+async function run() {
+  const v = Object.fromEntries(new FormData(f)), me = v.name || '阿北'; f.style.display = 'none';
+  const own = OWN.concat(v.meme ? ['弹幕护体'] : []), log = v.few ? NEW.slice(0, 2) : NEW, mine = v.few ? own.slice(0, 1).concat(v.meme ? ['弹幕护体'] : []) : own;
+  const st = { name: me, msgs: mine.map((text, i) => ({ text, at: i })) };
+  WW.director = Object.assign(WW.director || {}, { st });
+  WW.chat = { data: { scrollback: v.few ? { today: [] } : scrollback } };
+  WW.ui.chat = Object.assign(WW.ui.chat || {}, { savedLog: () => log.map(([user, text]) => ({ user, text, kind: 'viewer' })).concat(mine.map((text) => ({ user: me, text, kind: 'self', self: true }))) });
+  const r = await WW.games.start('shield', { force: true, freeQuit: true, introTimeout: 0, dbg: 1, name: me, assist: !!v.again, bot: v.bot || null, jump: v.jump || null, seed: v.seed ? +v.seed : undefined, once: q.has('once') });
+  window.__result = r; out.textContent = JSON.stringify(r); f.style.display = '';
+}
+f.addEventListener('submit', (e) => { e.preventDefault(); run(); });
+window.__ready = 1;
+if (q.has('go')) run().catch((e) => { out.textContent = String(e); throw e; });
+</script>
+</body>
+</html>

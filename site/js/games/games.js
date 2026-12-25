@@ -95,7 +95,7 @@
     if (WW.director?.usableLine) return !WW.director.usableLine(t);
     return /(傻|操|草泥|cnm|sb|nmsl|去死|哈{4,}|666|awsl|yyds|绝绝子|鸡你太美|典|急了|孝)/i.test(t);
   };
-  const KINDS = ['diff', 'muto', 'hanky', 'takeout', 'focus', 'bixian'];
+  const KINDS = ['diff', 'muto', 'hanky', 'takeout', 'ask', 'rollcall', 'shield', 'focus', 'bixian'];
   const webgl = () => { try { return !!doc.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } };
   G.available = function (kind) {
     if (kind === 'bixian') return WW.lightNow() === 'night';

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>dev · 换我问你</title>
+<!-- 参数都可以写在网址里：
+  bot=fast|normal|slow 机器人替你圈    jump=1..5 从第几道开始    last=behind|holding 第五道问哪个    seed=数字 同一局再来一遍
+  again=1 按第二次来（放宽）    bare=1 这一局什么都没发生过（题目全从屋里的东西出）    once=1 输了不接着来    fall=0|1|2 输了她怎么来（涂黑、写到一半扑、灯灭）    safe=1 惊吓减弱    go=1 不等点按钮 -->
+<link rel="stylesheet" href="../css/site.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
+<style>
+  html,body{margin:0;height:100%;background:#15171b;color:#d8dbe0;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+  #player{position:fixed;inset:0}
+  #dev{position:fixed;inset:0;margin:auto;width:min(340px,88vw);height:max-content;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;z-index:5}
+  #dev select,#dev input{height:34px;background:#23262c;color:inherit;border:1px solid #444a54;border-radius:5px;padding:0 8px;font:inherit;min-width:0}
+  #dev button{grid-column:1/-1;height:42px;border:0;border-radius:5px;background:#b9442f;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  #out{grid-column:1/-1;font:12px/1.5 ui-monospace,monospace;color:#98a0ab;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="player"></div>
+<form id="dev">
+  <label>谁来圈</label><select name="bot"><option value="">自己</option><option value="fast">快手</option><option value="normal">普通手</option><option value="slow">慢手</option></select>
+  <label>从第几道</label><select name="jump"><option value="">从头</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+  <label>第五道</label><select name="last"><option value="">轮着来</option><option value="behind">你身后有几个人</option><option value="holding">现在是谁在握着笔</option></select>
+  <label>第几次</label><select name="again"><option value="">第一次</option><option value="1">第二次（放宽）</option></select>
+  <label>这一局</label><select name="bare"><option value="">说过话、看过回放</option><option value="1">刚进来，什么都没做</option></select>
+  <label>输了</label><select name="fall"><option value="">轮着来</option><option value="0">涂黑整张纸</option><option value="1">题写到一半扑过来</option><option value="2">灯先灭</option></select>
+  <label>种子</label><input name="seed" placeholder="随机">
+  <button>开一局</button><div id="out"></div>
+</form>
+<script src="../js/core/bus.js"></script>
+<script src="../js/fx.js"></script>
+<script src="../js/core/store.js"></script>
+<script src="../js/ui/strings.js"></script>
+<script src="../js/ui/util.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/games/games.js"></script>
+<script src="./ask-bot.js"></script>
+<script>
+const f = document.getElementById('dev'), q = new URLSearchParams(location.search), out = document.getElementById('out');
+for (const k of ['bot', 'jump', 'last', 'again', 'bare', 'fall', 'seed']) if (q.has(k)) f.elements[k].value = q.get(k);
+if (q.has('safe')) WW.safeMode = true;
+async function run() {
+  const v = Object.fromEntries(new FormData(f)); f.style.display = 'none';
+  const r = await WW.games.start('ask', { force: true, freeQuit: true, introTimeout: 0, dbg: 1, facts: v.bare ? { name: '青枣' } : AskBot.FACTS, seen: v.seed ? [] : null, fall: v.fall || null, assist: !!v.again, bot: v.bot || null, jump: v.jump || null, last: v.last || null, seed: v.seed ? +v.seed : undefined, once: q.has('once') });
+  window.__result = r; out.textContent = JSON.stringify(r); f.style.display = '';
+}
+f.addEventListener('submit', (e) => { e.preventDefault(); run(); });
+if (q.has('go')) run().catch((e) => { out.textContent = String(e); });
+</script>
+</body>
+</html>

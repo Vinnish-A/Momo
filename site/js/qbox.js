@@ -97,9 +97,9 @@
     const stage = director.st.stage;
     const current = () => state() === box && !director.st.ended && stage === director.st.stage;
     if (!box.completed) {
-      // 轮着来：先出没玩过的（几个都没玩过就随便挑一个），再出最久没玩的。玩过哪些跨局记着
+      // 七个轮着来：先出没玩过的（几个都没玩过就随便挑一个），再出最久没玩的。玩过哪些跨局记着
       const played = WW.store.get('games-played', []);
-      const order = ['diff', 'muto', 'hanky', 'takeout']
+      const order = ['diff', 'muto', 'hanky', 'takeout', 'ask', 'rollcall', 'shield']
         .filter(k => WW.games.available(k) && !broken.has(k) && !(director.herAway && AT_HER_DESK.includes(k)))
         .map(k => [k === box.lost ? -2 : played.indexOf(k), Math.random(), k])
         .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , k]) => k);

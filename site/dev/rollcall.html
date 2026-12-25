@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>dev · 晚自习点名</title>
+<!-- 参数都可以写在网址里：
+  name=玩家的名字   cheese=dead|home 芝士出事了（只剩一个勾）| 还在   gone=夜航,27 还有谁出事了
+  again=1 按第二次来（放宽）   seed=数字 同一局再来一遍   once=1 输了不留在那儿等再来
+  bot=fast|normal|slow 机器人替你按（bs=数字 换一个人）   jump=1|2|3 直接到第二页 | 第三页 | 最后一次   go=1 不等点开始那张卡 -->
+<link rel="stylesheet" href="../css/site.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","@pixiv/three-vrm":"../vendor/three-vrm/three-vrm.module.js"}}</script>
+<style>
+  html,body{margin:0;height:100%;background:#15171b;color:#d8dbe0;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+  #player{position:fixed;inset:0}
+  #dev{position:fixed;inset:0;margin:auto;width:min(340px,88vw);height:max-content;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;z-index:5}
+  #dev select,#dev input{height:34px;background:#23262c;color:inherit;border:1px solid #444a54;border-radius:5px;padding:0 8px;font:inherit;min-width:0}
+  #dev button{grid-column:1/-1;height:42px;border:0;border-radius:5px;background:#b9442f;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  #out{grid-column:1/-1;font:12px/1.5 ui-monospace,monospace;color:#98a0ab;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="player"></div>
+<form id="dev">
+  <label>玩家名字</label><input name="name" value="阿北" maxlength="20">
+  <label>芝士</label><select name="cheese"><option value="home">还在</option><option value="dead">出事了</option></select>
+  <label>还有谁出事了</label><input name="gone" placeholder="夜航,27">
+  <label>第几次</label><select name="again"><option value="">第一次</option><option value="1">第二次（放宽）</option></select>
+  <label>谁来按</label><select name="bot"><option value="">自己</option><option value="fast">快手</option><option value="normal">普通手</option><option value="slow">慢手</option></select>
+  <label>从哪开始</label><select name="jump"><option value="">第一页</option><option value="1">第二页</option><option value="2">第三页</option><option value="3">最后一次</option></select>
+  <label>种子</label><input name="seed" placeholder="随机">
+  <button>开一局</button><div id="out"></div>
+</form>
+<script src="../js/core/bus.js"></script>
+<script src="../js/fx.js"></script>
+<script src="../js/core/store.js"></script>
+<script src="../js/ui/strings.js"></script>
+<script src="../js/ui/util.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/world/action.js"></script>
+<script src="../js/games/games.js"></script>
+<script src="./rollcall-bot.js"></script>
+<script>
+const f = document.getElementById('dev'), q = new URLSearchParams(location.search), out = document.getElementById('out');
+for (const k of ['name', 'cheese', 'gone', 'again', 'bot', 'jump', 'seed']) if (q.has(k)) f.elements[k].value = q.get(k);
+async function run() {
+  const v = Object.fromEntries(new FormData(f)), folk = {}; f.style.display = 'none';
+  if (v.cheese === 'dead') folk['芝士焗饭'] = 'gone'; for (const n of v.gone.split(/[,，\s]+/)) if (n) folk[n] = 'gone';
+  const r = await WW.games.start('rollcall', { force: true, force3d: true, freeQuit: true, introTimeout: 0, dbg: 1, name: v.name || '阿北', folk, assist: !!v.again, bot: v.bot || null, botSeed: +q.get('bs') || undefined, jump: v.jump || null, seed: v.seed ? +v.seed : undefined, once: q.has('once') });
+  window.__result = r; out.textContent = JSON.stringify(r); f.style.display = '';
+}
+f.addEventListener('submit', (e) => { e.preventDefault(); run(); });
+if (q.has('go')) run().catch((e) => { out.textContent = String(e); });
+</script>
+</body>
+</html>
