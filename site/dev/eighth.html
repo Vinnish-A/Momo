@@ -49,20 +49,6 @@
     #history { gap: 0; }
     .stats { display: none; }
   }
-  /* Keep the video itself outside of the container used to size the broadcast badges. */
-  video[data-hit] { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1000;
-    object-fit: cover; border-radius: 0; cursor: none; background: black; }
-  /* Moving grain swamps the H.264 motion detail. Reuse the room's camera grain. */
-  .hud::before { content: ""; position: absolute; inset: 0; background: url(/img/ui/grain.png); opacity: 0; }
-  video[data-hit] + .hud { position: fixed; inset: -9%; width: auto; height: auto; z-index: 1001;
-    animation: grain .54s steps(4) infinite; }
-  video[data-hit] + .hud::before { opacity: 1; }
-  video[data-hit] + .hud > * { display: none; }
-  @media (max-aspect-ratio: 4/3) {
-    video[data-hit="1"] { object-position: 19% center; }
-    video[data-hit="2"] { object-position: 56% center; }
-    video[data-hit="3"] { object-position: 45% center; }
-  }
 </style>
 </head>
 <body>
@@ -77,8 +63,8 @@
 <main class="live-row wrap">
   <div class="player-col">
     <div id="player-slot">
-      <video preload="auto" playsinline disablepictureinpicture disableremoteplayback poster="/motions/fixtures/eighth/work00.jpg" aria-label="寞寞的直播画面"></video>
-      <div class="hud">
+      <video class="eighth-take" preload="auto" playsinline disablepictureinpicture disableremoteplayback poster="/motions/fixtures/eighth/work00.jpg" aria-label="寞寞的直播画面"></video>
+      <div class="hud eighth-grain">
         <div class="ov ov-badge"><span class="live"><i></i>直播中</span></div>
         <div class="ov ov-right"><span class="ov-chip"><svg class="ic"><use href="/img/ui/icons.svg#i-mic-off"/></svg>麦克风已静音</span></div>
       </div>
@@ -109,6 +95,7 @@
 </main>
 <div id="outside" hidden><button type="button" class="bo-re" hidden>重新进入</button></div>
 <script type="module">
+  import { prepare, watchFrames } from '/js/eighth.js';
   const video = document.querySelector('video');
   const capture = document.querySelector('#capture');
   const label = capture.querySelector('b');
@@ -132,33 +119,10 @@
   // iOS reserves audio level control for the hardware keys.
   if (video.volume === 1) volume.parentElement.hidden = true;
 
-  // The three cuts share the 30 fps media clock with the baked impact sounds.
-  function present(time) {
-    const frame = Math.round(time * 30);
-    if (frame < 275) return;
-    const hit = frame < 286 ? '1' : frame < 301 ? '2' : '3';
-    if (video.dataset.hit !== hit) video.dataset.hit = hit;
-  }
-
-  let playing = false;
-  let callback;
-  function nextFrame() {
-    if (video.requestVideoFrameCallback) {
-      callback = video.requestVideoFrameCallback((_, meta) => {
-        present(meta.mediaTime);
-        nextFrame();
-      });
-    } else {
-      callback = requestAnimationFrame(() => {
-        present(video.currentTime);
-        nextFrame();
-      });
-    }
-  }
+  let playing = false, stopFrames;
   function stop() {
     playing = false;
-    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(callback);
-    else cancelAnimationFrame(callback);
+    stopFrames?.();
     video.pause();
     delete video.dataset.hit;
   }
@@ -178,7 +142,7 @@
     if (!playing) {
       playing = true;
       capture.hidden = true;
-      nextFrame();
+      stopFrames = watchFrames(video);
     }
     try {
       await video.play();
@@ -196,9 +160,7 @@
     label.textContent = '正在载入…';
     try {
       // Download the complete short take before starting. No network waits mid-shot.
-      const response = await fetch('/motions/fixtures/eighth/take.mp4');
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const blob = await response.blob();
+      const blob = await prepare();
       if (video.src) URL.revokeObjectURL(video.src);
       video.onloadeddata = ready;
       video.onerror = () => failed(video.error);

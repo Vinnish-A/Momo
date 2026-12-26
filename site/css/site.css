@@ -3054,3 +3054,29 @@ html.is-tablemate-clear #player.is-seance .ov-cap { bottom:auto; top:37%; width:
 @media (min-aspect-ratio: 6/5) {
   html.is-tablemate-clear #player.is-seance .ov-cap { left:4%; top:25%; width:28%; text-align:left; transform:none; }
 }
+
+/* 第八张。先对齐播放器，最后三下越过直播框。竖屏分别对准三次落点。 */
+.eighth-layer { position: fixed; z-index: 2147483600; pointer-events: none; }
+.eighth-layer video { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: inherit; }
+.eighth-layer video:not([data-hit]) + .eighth-grain {
+  position: absolute; inset: 0; container-type: inline-size; color: #eef1f4;
+}
+.eighth-layer.paused::after {
+  content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-40%, -50%);
+  border: 18px solid transparent; border-left: 28px solid #fff; border-right: 0;
+  filter: drop-shadow(0 1px 5px #000);
+}
+video.eighth-take[data-hit] {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1000;
+  object-fit: cover; border-radius: 0; cursor: none; background: black;
+}
+video.eighth-take[data-hit] + .eighth-grain {
+  position: fixed; inset: -9%; width: auto; height: auto; z-index: 1001;
+  background: url(/img/ui/grain.png); animation: grain .54s steps(4) infinite;
+}
+video.eighth-take[data-hit] + .eighth-grain > * { display: none; }
+@media (max-aspect-ratio: 4/3) {
+  video.eighth-take[data-hit="1"] { object-position: 19% center; }
+  video.eighth-take[data-hit="2"] { object-position: 56% center; }
+  video.eighth-take[data-hit="3"] { object-position: 45% center; }
+}

@@ -3342,7 +3342,6 @@
     // the rage's glass: decoded when meta prepares the rage (prepRage runs from the step-5 shot on), so every hit is on its frame
     b.on('meta:shot', (p) => { if (p && +p.step >= 5) poundWarm(); });
     b.on('meta:rageready', () => poundWarm());
-    b.on('meta:rage', (p) => { if (p && p.phase === 'start') poundWarm(); });
     // the stage's peek (peekAround), when it only reaches the bus (Stage also calls A.corrupt('peek'); peekPhase dedupes)
     b.on('stage:corrupt', (p) => { if (p && p.kind === 'peek') setTimeout(() => peekPhase(p.phase, p), 20); });
     // her phone landing on the desk (S.phone.drop(): the chicken cut): the thud through her mic
@@ -3367,6 +3366,12 @@
     init() { return api; },
     get started() { return started; },
     get ctx() { return ctx; },
+    // 带原声的演出和其他音效共用音量。切掉房间底噪时，演出的声音仍在。
+    mediaFx(el) {
+      const source = ctx.createMediaElementSource(el);
+      source.connect(graph.fx);
+      return source;
+    },
     state() {
       return { started, ctx: ctx ? ctx.state : 'none', ambience: want.ambience, rain: want.rain, far: want.far, muffle: want.muffle,
         cut: want.cut, volume: want.volume, vox: want.vox, pen: pen.on, typing: typing.on, vod: !!vodState, bed: want.bed,

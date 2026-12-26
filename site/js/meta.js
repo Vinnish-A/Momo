@@ -343,7 +343,7 @@
   //   5 画面被盖住，「主播暂时隐藏了画面」12 秒，只剩她贴着你的呼吸；揭开是空椅子，弹幕「她不让拍了」
   //   6 她打「删掉。」
   //   7 最后一次警告：她已经在盯着你，打「……」
-  //   8 她发疯：捶屏幕、脸坏掉、闪，屏幕裂开，硬切黑屏，移出直播间（rage()）
+  //   8 五次快门，她越来越近，椅子空了。最后三下冲出直播框，黑屏，移出直播间。
   //   因为截图被踢、又回来了：下一张从第四级起，再被踢一次就从第六级起。回来后的第一张，你从截图里回来时
   //   她已经在盯着你，打「你又拍」，然后才是这一级本来的反应
   // 只计数、不出声的只有：高潮、小游戏进行中（她在游戏里，看一眼会坏了规则）、下播以后、安全暂停（D.hold）。
@@ -356,7 +356,6 @@
   // 这一级现在能开始吗（上一级演完了、遮挡卡和空椅子都过去了）
   const shotFree = (step) => now() >= M.shotBusyUntil && !RG.on && !hcOn && !M.herHidden;
   const shotReady = () => !shotMute() && !pend && shotFree(nextStep());
-  const busy = (ms) => { M.shotBusyUntil = Math.max(M.shotBusyUntil, now() + ms); };   // rage() 用
   // 你不在看这个页面：截图工具盖着（窗口失焦）或者切走了
   const away = () => doc.hidden || (winOut && !(doc.hasFocus && doc.hasFocus()));
   // 等你回到页面，再过 lead 毫秒（中途又走了就重新等）。Win+Shift+S 的失焦要晚几十毫秒才来：先等一下再看
@@ -369,7 +368,7 @@
       lead = Math.min(lead, 400);                     // 你回来过、没等她反应又去截了：下次一回来就开始
     }
   }
-  // 不分段：1…8，第八级就是发疯。用户定的：第一段也能一路截到第八级
+  // 从第二幕开始累计，第一幕没有截图惩罚。
   // shotStep 是第 shotOf 次因截图被踢以后走到的级数；次数看服务端，读档回去两边对得上
   const shotKicks = () => WW.story.current?.kick.counts.shots || 0;
   const nextStep = () => Math.min(8, 1 + (count('shotOf') === shotKicks() ? count('shotStep') : [0, 3, 5][Math.min(2, shotKicks())]));
@@ -378,7 +377,7 @@
   const SHOT_MS = [0, 3500, 9000, 6500, 7500, 19500, 4500, 9000, 30000];
   M.shots = () => +st().shots || 0;
   function onShot(kind) {
-    if (RG.on) return;                            // 她已经在捶屏幕了
+    if (RG.on || M.D?.kicking || WW.story?.current?.away) return;
     if (!shotsEnabled()) return; // 第一幕拍照不计数，不排队，也不影响第二幕的第一张。
     if (since(lastShot) < 2000) return;          // 同一张：keydown 和 keyup、组合键和随后的失焦
     lastShot = now();
@@ -537,7 +536,7 @@
       setTimeout(() => unhush(tok), 3200);
       return;
     }
-    if (step === 8) { snapStare(30000); return WW.story.shots(); }   // 告诉服务端：把人踢出去。轮到了就是 rage()
+    if (step === 8) return WW.story.shots();
   }
   // 第一级的手势：连放笔约 4.5 秒。她正打着字就等她打完；开始的那一刻你得在看着。她手上有别的事（玩手机、别的动作）就不比，直接打字
   async function fingerCamera() {
@@ -648,156 +647,72 @@
       setTimeout(() => { gaze('desk'); try { S?.hideHer?.(false, { ms: 1500 }); } catch (e) { /* ignore */ } setTimeout(() => { M.herHidden = false; }, 1500); }, 6000);
     }, 12000);
   }
-  // ---------------------------------------------------------------- 第八级：她发疯（第三段起，警告之后的那一张）
-  // 用户：「截图截多了就开始捶屏幕，表情崩坏，开始频繁闪烁，我说你去死吧你去死吧各种话，用自然语夹着机械音，开始说，把玩家推出踢出游戏」
-  //       「动静动作都大一点，音乐声效动效合作的好」
-  // 0 s 一下子全静（数字零），她已经贴在镜头上、一动不动（S.glassStill），第三下和最后一下各撕一道很短的（不用 stretch）；0.5 s 起从里面捶屏幕 5–7 下、越来越快：
-  // 每一下同一刻 = 画面一跳 + 重重的一声（A.pound）+ 整页一震 +
-  // 盖在你页面上的裂纹长一截 + 音乐卡一下（A.corrupt jerk）；两下之间闪（安全模式不闪、震得轻、少几下）。她不出声，麦亮着。
-  // 最后一下：一道白裂纹横过一切 → 硬切全黑、数字零 →黑下来以后归 outside.js。第四次被踢（last）：她从最后一下里扑出来。
-  // 高潮、下播以后、小游戏、导演的安静段里都不会走到这一级（那些时候截图只算轻的或只计数）。
-  const RG = { ready: false, on: false, timers: [] };
-  // 第五级起就在后台备好：玻璃上的手、掌印、照片裂纹的图先解码好；音频那边听 meta:rageready 把捶打的录音解码好
+  // 第五张起预载整段，快门之间没有网络等待。减少闪烁时仍用玻璃上的掌印。
+  const RG = { on: false, take: null };
   function prepRage() {
-    try { WW.rageFx?.prep?.(); } catch (e) { /* ignore */ }
-    if (RG.ready) return;
-    RG.ready = true;
+    if (WW.safeMode) {
+      WW.rageFx.prep();
+      emit('meta:rageready', {});
+    } else if (!RG.take) {
+      RG.take = import('./eighth.js').then(async film => ({film, blob: await film.prepare()}))
+        .catch(error => {
+          console.warn('第八张载入失败，切换到玻璃演出', error);
+          RG.take = null;
+          return null;
+        });
+    }
+  }
+
+  async function glassHits(fatal) {
+    const fx = WW.rageFx, audio = WW.audio;
     emit('meta:rageready', {});
+    const ready = await fx.prep();
+    if (ready) fx.start({safe:true});
+    else WW.stage.glassStill(true, {blood:1});
+    await WW.ui.live.sleep(1000);
+    for (let i=0; i<4; i++) {
+      const last = i===3;
+      audio.pound(i, {n:4, last, safe:true});
+      if (ready) fx.hit(i, 4, last);
+      emit('meta:rage', {phase:'hit', i, n:4, last});
+      if (!last) await WW.ui.live.sleep(800 * .9 ** i);
+    }
+    if (ready) fx.final();
+    await WW.ui.live.sleep(fatal ? 60 : 320);
+    WW.outside.cover();
+    if (ready) fx.remove();
+    else WW.stage.glassStill(false);
   }
-  function rageStyle() {
-    if (doc.getElementById('ww-rage-style')) return;
-    const css = doc.createElement('style'); css.id = 'ww-rage-style';
-    css.textContent = '.ww-crack,.ww-rflash{position:fixed;inset:0;pointer-events:none}.ww-crack{z-index:2147483600}.ww-crack svg{width:100%;height:100%;display:block}' +
-      '.ww-rflash{z-index:2147483601;opacity:0;background:#fff}';
-    doc.head.append(css);
-  }
-  // 裂纹：盖在整个页面上（玻璃是你的屏幕），从她拳头落下的地方往外长，一下比一下大
-  function crackLayer() {
-    const NS = 'http://www.w3.org/2000/svg', w = root.innerWidth, h = root.innerHeight, L = Math.hypot(w, h);
-    const wrap = doc.createElement('div'); wrap.className = 'ww-crack'; wrap.setAttribute('aria-hidden', 'true');
-    const svg = doc.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('preserveAspectRatio', 'none');
-    wrap.append(svg); doc.documentElement.append(wrap);
-    const P = doc.getElementById('player'), r = P ? P.getBoundingClientRect() : { left: 0, top: 0, width: w, height: h };
-    const c = { x: r.left + r.width * rand(0.42, 0.58), y: r.top + r.height * rand(0.36, 0.5) };
-    const ends = [];
-    const poly = (pts, wd, col) => {
-      const p = doc.createElementNS(NS, 'polyline');
-      p.setAttribute('points', pts.map((q) => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' '));
-      p.setAttribute('fill', 'none'); p.setAttribute('stroke', col); p.setAttribute('stroke-width', wd.toFixed(2));
-      p.setAttribute('stroke-linejoin', 'miter'); p.setAttribute('stroke-linecap', 'round'); svg.append(p);
-    };
-    const crack = (pts, wd) => { poly(pts, wd + 1.6, 'rgba(12,12,14,.55)'); poly(pts, wd, 'rgba(255,255,255,.93)'); };   // 深色底边 + 白线：亮的暗的页面上都看得见
-    const jag = (from, ang, len, seg) => {
-      const pts = [from]; let p = from, a = ang; const st0 = len / seg;
-      for (let k = 0; k < seg; k++) { a += (Math.random() - 0.5) * 0.55; const d = st0 * rand(0.6, 1.4); p = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d }; pts.push(p); }
-      return pts;
-    };
-    return {
-      hit(i, n) {
-        const R = L * (0.06 + 0.5 * Math.pow((i + 1) / n, 1.25));
-        if (!ends.length) {
-          for (let k = 0; k < 8; k++) { const a = (k / 8) * 2 * Math.PI + rand(-0.25, 0.25), pts = jag(c, a, L * rand(0.04, 0.07), 6); crack(pts, 1.7); ends.push({ p: pts[pts.length - 1], a }); }
-          return;
-        }
-        for (const e of ends.splice(0)) {
-          const pts = jag(e.p, e.a, R * rand(0.35, 0.6), 9); crack(pts, Math.max(0.9, 1.9 - i * 0.15)); ends.push({ p: pts[pts.length - 1], a: e.a });
-          if (Math.random() < 0.4 && ends.length < 36) { const a2 = e.a + (Math.random() < 0.5 ? -1 : 1) * rand(0.4, 0.9), q = jag(e.p, a2, R * rand(0.2, 0.35), 6); crack(q, 0.9); ends.push({ p: q[q.length - 1], a: a2 }); }
-        }
-        const rr = R * rand(0.22, 0.32), ring = [];                       // 一圈蛛网
-        for (let k = 0; k <= 28; k++) { const a = (k / 28) * 2 * Math.PI; ring.push({ x: c.x + Math.cos(a) * rr * rand(0.85, 1.15), y: c.y + Math.sin(a) * rr * rand(0.85, 1.15) }); }
-        for (let k = 0; k < ring.length - 1; k++) if (Math.random() < 0.65) crack([ring[k], ring[k + 1]], 0.9);
-      },
-      final() { const a = rand(-0.35, 0.35); crack(jag(c, a, L, 28), 3.4); crack(jag(c, a + Math.PI, L, 28), 3.4); },
-      remove() { wrap.remove(); },
-    };
-  }
-  M.rage = async function ({ last: fatal = false } = {}) {
-    let done; const black = new Promise((r) => { done = r; });
+
+  M.rage = async function ({last = false} = {}) {
     RG.on = true;
-    const S = WW.stage, A = WW.audio, U = WW.ui, safe = !!WW.safeMode;
-    const T = (ms, fn) => RG.timers.push(setTimeout(() => { try { fn(); } catch (e) { console.warn('rage', e); } }, ms));
+    M.shotBusyUntil = Infinity;
+    disarm();
+    clearTimeout(M.settleT);
+    lockStare(30000);
     prepRage();
-    // 新的玻璃（js/ragefx.js）：真手拍在玻璃上、掌印、照片裂纹、最后碎成几片。图没备好就走下面的老路（裂纹线）
-    let FX = null;
-    try { const fx = WW.rageFx; if (fx && fx.prep && (await Promise.race([fx.prep(), sleep(900)])) === true) FX = fx; } catch (e) { FX = null; }
-    rageStyle();
-    lockStare(20000); busy(30000); disarm();
-    emit('meta:rage', { phase: 'start', safe, fx: !!FX });
-    const n = safe ? 4 : 5 + Math.floor(Math.random() * 3);
-    let fin = false;
-    // 节拍表（毫秒，从现在起）：0.5 s 第一下，越来越快
-    const at = []; for (let i = 0, t = FX ? 1000 : 500, g = safe ? 800 : 720; i < n; i++, t += g, g *= safe ? 0.9 : 0.8) at.push(Math.round(t));
-    // 0 s：一下子全静；她已经贴在镜头上，脸开始坏
-    try { WW.fx?.hushForget?.(); M.faceHush = 0; } catch (e) { /* ignore */ }
-    try { A?.cut?.('silence'); } catch (e) { /* ignore */ }
-    let restored = false;
-    const restore = () => { if (restored) return; restored = true; try { A?.cut?.('restore'); } catch (e) { /* ignore */ } };
-    T(FX ? 1500 : 1200, restore);                   // 第一下捶打时声音回来（保险：最晚 1.2 / 1.5 秒）
-    // 新玻璃：她已经在镜头后面、贴着玻璃，一秒钟一动不动、一点声音没有，然后才开始捶
-    if (FX) FX.start({ safe });
-    else {
-      // 她贴在镜头上、一动不动的一帧（S.glassStill：身体和头冻住，两只真人照片的眼睛，冷光）。没有就是凑近 + 直勾勾地盯 + 照片眼睛
-      let still = false;
-      try { still = !!(S && S.glassStill && S.glassStill(true, { blood: 1 }) !== false); } catch (e) { still = false; }
-      if (!still) {
-        try { S?.leanIn?.(true, { amount: 'close' }); } catch (e) { /* ignore */ }
-        gaze('camera', { hold: 15000, blink: false, snap: true });
-        try { S?.photoEyes?.(true); } catch (e) { /* ignore */ }
-      }
-      // 不用 stretch（青蛙嘴，像搞笑）。画面要静：只在第三下和最后一下各撕一道很短的
-      const tearAt = [...new Set([Math.min(2, n - 1), n - 1])];
-      for (const i of tearAt) T(at[i] + 20, () => { try { S?.corrupt?.('tear', { ms: 240, k: 1.1 }); } catch (e) { /* ignore */ } });
+    const take = WW.safeMode ? null : await RG.take;
+    WW.fx.hushForget();
+    M.faceHush = 0;
+    WW.audio.cut('silence');
+    emit('meta:rage', {phase:'start', safe:!!WW.safeMode, take:!!take});
+    try {
+      if (take) {
+        try {
+          await take.film.play(take.blob, i => emit('meta:rage', {phase:'hit', i, n:3, last:i===2}));
+        } catch (error) {
+          console.warn('第八张播放失败，切换到玻璃演出', error);
+          WW.stage.hiccup(0);
+          await glassHits(last);
+        }
+      } else await glassHits(last);
+      WW.ui.live.setMic(false);
+      emit('meta:rage', {phase:'black'});
+    } finally {
+      RG.on = false;
+      M.shotBusyUntil = 0;
+      lockStare(0);
     }
-    const cr = FX ? { hit: (i, nn, last) => FX.hit(i, nn, last), final: () => FX.final(), remove: () => FX.remove() } : crackLayer();
-    const fl = doc.createElement('div'); fl.className = 'ww-rflash'; fl.setAttribute('aria-hidden', 'true'); doc.documentElement.append(fl);
-    let lastFlash = 0;
-    const flash = (ms, col) => {                    // 整页闪一下：一秒最多三下（光敏安全），安全模式不闪
-      if (safe || performance.now() - lastFlash < 340) return;
-      lastFlash = performance.now(); fl.style.background = col;
-      const op = col === '#fff' ? (FX ? 0.4 : 0.85) : (FX ? 0.6 : 0.9);   // 合成器上跑的动画：主线程卡住也不会停在白屏上（新玻璃：淡一些，手要看得见）
-      try { fl.animate([{ opacity: op }, { opacity: op, offset: 0.99 }, { opacity: 0 }], { duration: ms, easing: 'linear' }); } catch (e) { /* ignore */ }
-    };
-    const B = doc.body, PL = doc.getElementById('player');
-    const shake = (i, last) => {
-      const amp = safe ? 2 : last ? 14 : 4 + i * 1.6, a = Math.random() * 2 * Math.PI, dx = Math.cos(a) * amp, dy = Math.sin(a) * amp * 0.75;
-      try { B?.animate?.([{ transform: 'translate(0,0)' }, { transform: `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)` }, { transform: `translate(${(-dx * 0.45).toFixed(1)}px,${(-dy * 0.45).toFixed(1)}px)` }, { transform: 'translate(0,0)' }], { duration: safe ? 240 : last ? 260 : 170, easing: 'ease-out' }); } catch (e) { /* ignore */ }
-      if (!safe) try { PL?.animate?.([{ transform: 'scale(1)' }, { transform: `scale(${last ? 1.04 : 1.018})` }, { transform: 'scale(1)' }], { duration: 160, easing: 'ease-out' }); } catch (e) { /* ignore */ }
-    };
-    // 一下捶打：拳（舞台那一帧）、声、震、裂、音乐卡，同一刻
-    const onHit = (i, last) => {
-      if (i === 0) restore();
-      try { if (!last) A?.corrupt?.('jerk', { phase: 'step' }); } catch (e) { /* ignore */ }
-      if (A && A.pound) A.pound(i, { n, last, safe });
-      S?.glitch?.('hiccup', 90);
-      shake(i, last);
-      cr.hit(i, n, last);
-      emit('meta:rage', { phase: 'hit', i, n, last });
-      if (!last && !safe) {                         // 两下之间：页面闪、画面也跳
-        T(70, () => { S?.glitch?.(i % 2 && !FX ? 'tear' : 'hiccup', 80); flash(50, i % 2 ? '#000' : '#fff'); });
-      }
-      if (last) finale();
-    };
-    at.forEach((ms, i) => T(ms, () => { if (!fin) onHit(i, i === n - 1); }));
-    // 捶打的时候她的麦亮着
-    T(560, () => { try { U?.live?.setMic?.(true); } catch (e) { /* ignore */ } });
-    // 最后一下：白裂纹横过一切 → 硬切全黑、数字零 → 移出直播间
-    function finale() {
-      if (fin) return; fin = true;
-      cr.final(); if (!FX) flash(90, '#fff');        // 新玻璃：碎开的那一帧本身就是冲击，不再盖白
-      T(fatal ? 60 : 320, () => {
-        try { A?.cut?.('silence'); A?.music?.stop?.(); } catch (e) { /* ignore */ }
-        // 先盖住直播画面，再撤掉玻璃、恢复室内灯，避免露出一帧亮着的房间。
-        WW.outside.cover();
-        try { S?.glassStill?.(false); S?.photoEyes?.(false); S?.corrupt?.('none'); S?.freeze?.(); } catch (e) { /* ignore */ }
-        try { U?.live?.setMic?.(false); } catch (e) { /* ignore */ }
-        cr.remove(); fl.remove();
-        emit('meta:rage', { phase: 'black' });
-        RG.timers.length = 0; RG.on = false; M.shotBusyUntil = 0; lockStare(0);
-        done();
-      });
-    }
-    T(12000, () => { if (!fin) finale(); });        // 保险：最后一下怎么都没来，也要收
-    return black;
   };
   function onKeyDown(e) {
     if (!shotsEnabled()) return;
@@ -904,7 +819,7 @@
     clearTimeout(M.blurT);
     const t0 = now();
     M.blurT = setTimeout(() => {
-      if (doc.hidden || M.blurred || stageN() < 3 || climax() || st().ended) return;
+      if (RG.on || doc.hidden || M.blurred || stageN() < 3 || climax() || st().ended) return;
       M.blurred = true; M.blurAt = t0;
       emit('meta:blur', { stage: stageN() });
       if (react('blur') && !held()) { gaze('camera', { hold: 600000, blink: false, snap: true }); M.blurGaze = true; }

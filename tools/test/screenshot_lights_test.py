@@ -1,4 +1,4 @@
-"""第七张的抬眼不能快进房间，第八张贴玻璃时灯只灭一次，黑屏后才恢复。"""
+"""第七张的抬眼不能快进房间，减少闪烁时第八张贴玻璃，灯只灭一次，黑屏后才恢复。"""
 import sys
 from pathlib import Path
 
@@ -14,6 +14,7 @@ with room(at="archive") as page:
         WW.stage && WW.meta.inited && !WW.director.hold""")
     page.evaluate("""() => {
         const s = WW.stage, st = WW.director.st;
+        WW.ui.live.safeMode(true);
         st.shots = st.said['meta:shotStep'] = 6;
         const out = document.querySelector('#stage-host img[data-out]');
         window.trace = {steps:[], hits:[], dark:[], warnings:0};

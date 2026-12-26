@@ -1,4 +1,4 @@
-/* ragefx.js: the screenshot rage, seen through the glass (meta.js rage() drives it; old crack-line path stays as fallback).
+/* ragefx.js: reduced-flash screenshot punishment, seen through the glass (driven by meta.js).
  * She is right behind the lens. Each hit: her real open palm slams flat on the glass in one frame (squash/settle ~60 ms),
  * stays 250-400 ms, pulls off and leaves a wet foggy print that fades over seconds (prints pile up). A photo crack grows
  * from the impact, bigger each hit. Her face comes nearer each hit (S.leanIn amounts), photo eyes on the last two.

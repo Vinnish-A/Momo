@@ -1165,7 +1165,7 @@
   };
   async function kickOut(s) {
     const shots = s.kick.cause === 'shots', last = s.kick.times >= 3;
-    if (shots) await WW.meta.rage({ last });      // 捶到最后一下，黑屏；第四次她就从这一下里扑出来
+    if (shots) await WW.meta.rage({ last });      // 第八张放完才开始算门外的时间。第四次被踢直接扑脸
     else if (!last) { stare(3, 8000); await sleep(2400); }   // 玩梗玩过头：她先停笔抬头盯住他，再把人请出去
     const n = D.kicked(s);
     chat().system(`${st.name} 已被移出直播间（原因：未遵守自习室规则）`);
