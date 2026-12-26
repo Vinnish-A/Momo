@@ -3,19 +3,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "playtest/real"))
-from room import room
+from room import enter_new_slot, room
 
 
 with room() as page:
     page.set_default_timeout(45000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    if page.locator("#launcher-home").is_visible():
-        page.click("#launcher-saves-btn")
-        page.click('.lh-slot[data-slot="1"] .lhs-open')
-    if page.locator(".gt-btn").is_visible():
-        page.click(".gt-btn")
-    page.wait_for_function("!WW.ui.launcher.isOpen() && !WW.ui.live.gate.isOpen()")
+    enter_new_slot(page)
     page.evaluate("""()=>{
         window.beats=[];
         window.passive=[];

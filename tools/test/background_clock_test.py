@@ -55,6 +55,10 @@ with room(at="request") as page:
     # 切回来的凝视演完才能点。这个插演会重新打开同一个点播窗口。
     page.wait_for_function("WW.action.window('act1_hype')?.id && WW.perks.canRedeem()")
     assert page.evaluate("WW.story.current.remaining") > 23
+    assert page.evaluate("""() => {
+        const invitation = WW.story.current.lines[0];
+        return WW.ui.chat.savedLog().filter(m => m.user===invitation.speaker && m.text===invitation.text).length===1;
+    }""")
     field=page.locator(".ci-field textarea:visible").first
     field.fill("/200 摇花手")
     field.press("Enter")

@@ -106,3 +106,14 @@ def fresh_page(b, port, at, phone=False):
         yield p
     finally:
         ctx.close()
+
+
+def enter_new_slot(page, slot=1):
+    if page.locator("#launcher-home").is_visible():
+        page.click("#launcher-saves-btn")
+        with page.expect_navigation(wait_until="domcontentloaded", timeout=45000):
+            page.click(f'.lh-slot[data-slot="{slot}"].is-empty .lhs-open')
+        page.wait_for_function("!!window.WW?.stage && WW.ui.live.gate.isOpen()", timeout=120000)
+    if page.locator(".gt-btn").is_visible():
+        page.click(".gt-btn")
+    page.wait_for_function("!WW.ui.launcher.isOpen() && !WW.ui.live.gate.isOpen()")

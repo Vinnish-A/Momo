@@ -209,9 +209,7 @@
   }
 
   // ---------------------------------------------------------------- 系统通知
-  // 只在你点过「允许」之后。直播里每局最多 2 条（第三段起、标签页在后台）；余波 21:00 那条另算（o.after）。
-  // 发不了系统通知（http 站点不是安全上下文 / 浏览器没有 / 没允许）：改成页面里的一张卡片（WW.ui.inpageNotify）。
-  // 你不在时它排着队，回来时已经在那儿了，时间写的是它"到"的那一刻。条数限制两种一起算。
+  // 第二幕起，整局只在后台叫一次。结局的晚九点另算。
   let notifIcon = './img/ui/av-her.svg';
   function rasterIcon() {          // 有的系统通知不认 SVG 图标：先画成 PNG
     const im = new Image();
@@ -220,13 +218,23 @@
   }
   M.notifyState = () => { try { return 'Notification' in root ? root.Notification.permission : 'unsupported'; } catch (e) { return 'unsupported'; } };
   M.sysNotify = () => root.isSecureContext !== false && M.notifyState() === 'granted' && WW.ui.bell.isOn();
-  function sysNotify(body, o) {
+  async function sysNotify(body, o, allowed) {
     if (!M.sysNotify()) return false;
     try {
       const n = new root.Notification(o.title || '寞寞自习', { body, icon: notifIcon, tag: o.tag || 'momo', silent: false });
       n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };
       return true;
-    } catch (e) { return false; }     // 安卓 Chrome 只能用 service worker 发：改用页面里的卡片
+    } catch (e) {
+      if (!navigator.serviceWorker) return false;
+      try {
+        // 移动 Chrome 要求通过 ServiceWorkerRegistration 发通知。没有订阅推送。
+        await navigator.serviceWorker.register('./notify-sw.js');
+        const worker = await navigator.serviceWorker.ready;
+        if (!allowed() || !M.sysNotify()) return false;
+        await worker.showNotification(o.title || '寞寞自习', {body, icon:notifIcon, tag:o.tag || 'momo'});
+        return true;
+      } catch (error) { console.warn('系统通知未送达', error.name); return false; }
+    }
   }
   function inpageNotify(body, o) {
     const f = WW.ui && WW.ui.inpageNotify;
@@ -240,15 +248,19 @@
     try { card = f({ from: o.from || '寞寞', avatar: o.avatar || './img/ui/av-her.svg', text, kind: o.kind || 'dm', at: Date.now(), ms: o.ms || 9000, onClick }); } catch (e) { return false; }
     return true;
   }
-  M.notify = function (body, o = {}) {
-    if (!body) return false;
-    if (!o.after) {
-      if (stageN() < 3 || !doc.hidden || held() || climax()) return false;
-      if (count('notifN') >= 2 || since(M.notifAt) < 90000) return false;
-    }
-    const how = sysNotify(body, o) ? 'system' : inpageNotify(body, o) ? 'inpage' : null;
-    if (!how) return false;
-    M.notifAt = now();
+  let notifying = false;
+  M.notify = async function (body, o = {}) {
+    const allowed = () => o.after || (stageN() >= 2 && nameOf() && doc.hidden && !offAir() &&
+      !held() && !climax() && !WW.ui.live.controls.state().paused && !WW.games?.running && !M.pip && !M.pipAway &&
+      !WW.story.current?.away && !M.D.kicking && !count('notifN'));
+    if (!body || notifying || !allowed()) return false;
+    notifying = true;
+    let how;
+    try {
+      if (await sysNotify(body, o, allowed)) how = 'system';
+      else if (o.after && inpageNotify(body, o)) how = 'inpage';
+      else return false;
+    } finally { notifying = false; }
     const k = o.after ? 0 : bump('notifN');
     try { WW.stage?.phoneLight?.(); } catch (e) { /* ignore */ }   // 她桌上的手机亮了一下
     emit('meta:notified', { body, n: k, after: !!o.after, how });

@@ -80,7 +80,8 @@
   }
 
   async function tts(text, reading) {
-    const response = await post('tts', { text, reading }, 6000);
+    // 同桌模式可能在合成上一句，给排队和解码留时间。
+    const response = await post('tts', { text, reading }, 35000);
     const blob = await response.blob();
     if (!blob.size || !blob.type.startsWith('audio/')) return null;
     const url = URL.createObjectURL(blob);
@@ -290,28 +291,10 @@
       ? (typeof v2Plan.requested_action === 'string' ? { id: v2Plan.requested_action } : v2Plan.requested_action)
       : null;
     const decompAct = v2Plan.decomposed_action || null;
-    const learnSpec = decompAct || reqAct;
-
-    const shouldLearn = Boolean(learnSpec && learnSpec.learn_first && !v2Plan.skip_monitor_learn);
-    if (shouldLearn) WW.sidescreen.show('dance', { title: learnSpec.title || learnSpec.zh || learnSpec.code || '', ms: 2600 });
-
-    // 交给行动层执行原片段或完整的并行动作计划。
-    const startChoreo = () => {
-      const spec = reqAct || decompAct;
-      if (!spec) return false;
-      if (WW.action && typeof WW.action.fromPlan === 'function') {
-        const r = WW.action.fromPlan(spec, { source: 'mogents', paid });
-        return Boolean(r && r.handled);
-      }
-      return false;
-    };
-
-    if (shouldLearn && !paid) {
-      S.gaze?.('monitor', { hold: 750 });
-      schedule(620, startChoreo);
-      return true;
-    }
-    return startChoreo();
+    const spec = reqAct || decompAct;
+    if (!spec || !WW.action?.fromPlan) return false;
+    const action = v2Plan.skip_monitor_learn && spec.breakdowns ? { ...spec, learn_first: false } : spec;
+    return !!WW.action.fromPlan(action, { source: 'mogents', paid }).handled;
   }
 
   function triggerEffector(effectorId, opts = {}) {
@@ -513,13 +496,14 @@
     const next = data.sid;
     await postMogents('session-state', {sid: next, seed, active_slot: slot}, 15000);
     await postMogents('story/' + encodeURIComponent(next) + '/save/' + slot, {}, 20000);
-    root.sessionStorage?.setItem(SID_KEY, next);
-    sid = next;
-    sidPromise = Promise.resolve(next);
+    return next;
   }
 
-  function checkpoint(action, slot) {
-    return story('/' + action + '/' + slot, action === 'restore' ? {loading:true} : {}).catch(error => {
+  function checkpoint(action, slot, target) {
+    const request = target
+      ? postMogents('story/' + encodeURIComponent(target) + '/restore/' + slot, {loading:true}, REPLY_MS)
+      : story('/' + action + '/' + slot, action === 'restore' ? {loading:true} : {});
+    return request.catch(error => {
       console.error('剧情存档操作失败', error);
       return null;
     });
@@ -578,18 +562,22 @@
     return res;
   }
 
-  function sendDm(to, text, { forwarded_qbox, forwarded_post, ...opts } = {}) {
+  function sendDm(to, text, { forwarded_qbox, forwarded_post, ghost_adopted, ...opts } = {}) {
     return v6Step({
       channel: 'dm:' + to,
       text,
       forwarded_qbox,
-      forwarded_post,
+      forwarded_post, ghost_adopted,
     }, opts);
   }
 
   const api = {
     v6Step,
     sendDm,
+    async ghostPen(channel, recent) {
+      const reply = await postMogents('ghost-pen', {sid:await session(),channel,recent}, 14000);
+      return reply.candidates[0] || '';
+    },
     async useSession(id) {
       const previous = sid;
       sid = id;

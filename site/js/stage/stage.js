@@ -5352,6 +5352,9 @@ vec3 wwBangs(vec3 p) {
       const own = rig.poseHook;
       const bodyProfile = bp.probeBodyProfile(rig);
       orch.world = new ws.WorldState({ scene, rig, perf, player: null, bodyProfile, legacyRoomGroup: new THREE.Group(), legacyPaperGroup: new THREE.Group(), setWardrobeClip: null });
+      orch.world.legacyRoomGroup.userData.setMonitorOmen = (mode, topic) => {
+        if (o.mode !== 'vod') window.WW.bus.emit('action:tutorial', {active: mode === 'tutorial', title: topic.split('|')[0]});
+      };
       orch.hook = rig.poseHook; rig.poseHook = own; // the world's leg IK and joint limits: only while a plan runs
       orch.executor = new ex.PlanExecutor({ world: orch.world, skillRegistry: sk.createSkillRegistry(), bodyProfile });
       orch.cat = cat;
@@ -5365,10 +5368,10 @@ vec3 wwBangs(vec3 p) {
     if (!spec) return { name: String(query), done: false, error: 'unknown plan' };
     if (orch.run) return { name: spec.id, done: false, error: 'busy' };
     creepYield();
-    const opts = { variant:popt.variant || 'normal', skipLearn:popt.learn !== true };
+    const opts = { variant:popt.variant || 'normal', skipLearn:true };
     const plan = popt.combination
       ? (await import('/motions/orchestration/parallel-decomposer.js')).compileParallelBreakdownPlan(
-          {...popt.combination,learnFirst:false},opts)
+          popt.combination,opts)
       : o.cat.buildRequestedActionPlan(spec,opts);
     const stayBack = popt.stayBack && spec.leaveChair && stopAtSeat(plan);
     // Seated catalogue skills share the live desk, depth mask and lens.

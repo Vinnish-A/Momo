@@ -2494,16 +2494,6 @@ html.ib-portal-entering body {
 }
 .va-page-info { font-size: 13px; color: var(--ink-2); }
 
-/* Missing record gap cards in 1,030-day archive */
-.vod-card.is-missing-gap { cursor: default; opacity: .78; }
-.vod-thumb.is-gap-thumb { background: #2b2628; }
-.vod-thumb.is-gap-thumb .gap-center {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 5px;
-  color: #b7a8ae; font-size: 12px; letter-spacing: .04em;
-}
-.vod-thumb.is-gap-thumb .gap-center .ic { width: 18px; height: 18px; opacity: .75; }
-
 /* Day 0 (1999) 360p raw trial HUD inside VOD player */
 .vod-scene.is-day0-raw {
   filter: contrast(1.08) saturate(.64) sepia(.14);

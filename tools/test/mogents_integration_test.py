@@ -211,7 +211,18 @@ def verify_integration():
             assert send("turn", kind="callback")["line"]
             assert send("turn", kind="crowd")["lines"]
             assert send("turn", kind="gift")["beat"]["reply"]
-            assert send("ghost-pen")["candidates"]
+            assert not send("ghost-pen", channel="public", recent=[])["candidates"]
+            from mogents.monet_contract import room as current_room
+            pen_room = current_room("pen-integration")
+            for cmd in pen_room.session.script.summaries["IV"].proofs["alone"].commands:
+                if pen_room.session.state.node == "archive":
+                    break
+                pen_room.session.apply(cmd)
+            suggestion = client.post("/api/mogents/ghost-pen", json={
+                "sid":pen_room.sid, "channel":"dm:27",
+                "recent":[{"speaker":"27","text":"我这边她没动啊"}],
+            })
+            assert suggestion.raise_for_status().json()["candidates"]
             assert send("session-state", seed=123)["ok"]
             for route in ["ledger", "session-state"]:
                 assert client.get("/api/mogents/" + route, params=dict(sid=sid)).json()[

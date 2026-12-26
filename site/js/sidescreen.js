@@ -3,7 +3,7 @@
 //
 // 平时公屏和提问箱并排，回复时展开提问箱。
 // 临时画面 show(mode, opts)，到 opts.ms 自己翻回底色：
-//   dance   点播动作的像素小人示范（opts.title），动作做完前一直循环
+//   dance   现场合成动作的像素小人示范（opts.title），学完就收
 //   typist  像素小人坐在小桌前，跟着玩家的按键打字（attention:key），停手后定住，再转头正对镜头
 //   qbox    提问箱界面：opts.question 高亮，她的回复 opts.answer 一个字一个字出来
 //   mirror  玩家此刻的页面；在私聊里就是那个私聊窗口，输入框里的字跟着玩家一起长
@@ -294,11 +294,12 @@
   setInterval(draw, 100);
 
   // ---------------------------------------------------------------- 她在做的事
-  // 点播的动作：做之前和做的时候，侧屏放这支动作的像素示范
+  // 只在现场合成的动作真的开始学时播放。示范结束就回到原来的直播画面。
   let dance = null;
-  bus.on('action:start', (a) => { if (a.window || ['perk', 'command', 'mogents'].includes(a.source)) dance = show('dance', { title: a.zh }); });
-  bus.on('order:absent', ({ title }) => { dance = show('dance', { title, ms: 9000 }); });
-  bus.on('action:end', () => { if (dance) { clear(dance); dance = null; } });
+  bus.on('action:tutorial', ({active, title}) => {
+    if (active) dance = show('dance', {title});
+    else if (dance) { clear(dance); dance = null; }
+  });
   // 提问箱：她回答时，侧屏上是提问箱，正在回答的那一条高亮
   bus.on('qbox:submit', () => {
     const question = WW.director.st.qbox.waiting;

@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "playtest/real"))
-from room import room, fresh_page
+from room import enter_new_slot, room, fresh_page
 
 
 def check(page, mode):
@@ -15,12 +15,7 @@ def check(page, mode):
         calls.append(route.request.post_data_json["name"])
         route.fulfill(json={"accepted":True, "verdict":"ok", "confidence":1, "category":"ok"})
     page.route("**/api/name",review)
-    if page.locator("#launcher-home").is_visible():
-        page.click("#launcher-saves-btn")
-        page.click('.lh-slot[data-slot="1"] .lhs-open')
-    if page.locator(".gt-btn").is_visible():
-        page.click(".gt-btn")
-    page.wait_for_function("!WW.ui.launcher.isOpen() && !WW.ui.live.gate.isOpen()")
+    enter_new_slot(page)
     page.locator(".ci-field textarea:visible").first.click()
     nick = page.locator("#nk-input")
     if mode == 'draft':

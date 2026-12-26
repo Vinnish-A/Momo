@@ -33,8 +33,9 @@
     };
   }
 
+  const cleanTaints = () => ({ qboxSolutionNotAsked: true, door1fFirstTry: true, nonTrueRoomsEntered: 0, saw1fInnerNotice: false });
+
   function loadSessionTaints() {
-    const def = { qboxSolutionNotAsked: true, door1fFirstTry: true, nonTrueRoomsEntered: 0, saw1fInnerNotice: false };
     try {
       const raw = root.sessionStorage && root.sessionStorage.getItem(SESSION_TAINTS_KEY);
       if (raw) {
@@ -49,12 +50,12 @@
         }
       }
     } catch (e) { /* ignore */ }
-    return def;
+    return cleanTaints();
   }
 
   function saveSessionTaints(patch, allowReset = false) {
     const cur = allowReset
-      ? { qboxSolutionNotAsked: true, door1fFirstTry: true, nonTrueRoomsEntered: 0, saw1fInnerNotice: false }
+      ? cleanTaints()
       : loadSessionTaints();
     if (patch && typeof patch === 'object') {
       if (allowReset) {
@@ -119,7 +120,7 @@
     return out;
   }
 
-  function createFreshRunState(seedOpt, slotOpt = 1) {
+  function createFreshRunState(seedOpt, slotOpt = 1, taints = loadSessionTaints()) {
     const seed = ((seedOpt != null ? Number(seedOpt) : (now() ^ Math.floor(Math.random() * 0xFFFFFFFF))) >>> 0) || 20261213;
     const prng = mulberry32(seed);
     const floors = [3, 4, 5, 6];
@@ -145,7 +146,6 @@
     };
     const doorPin = `${doorPinRanks.host0}${doorPinRanks.juzi412}${doorPinRanks.ayou655}${doorPinRanks.xiaolin868}`;
     const intimacyBoard = buildIntimacyBoardFromRanks(doorPinRanks, seed);
-    const taints = loadSessionTaints();
 
     return {
       version: 6,
@@ -241,6 +241,7 @@
 
   const runStateApi = {
     KEY: RUN_STATE_KEY,
+    newSlot(seed, slot) { return createFreshRunState(seed, slot, cleanTaints()); },
     get() { return loadRunState(); },
     patch(p) {
       const cur = loadRunState();

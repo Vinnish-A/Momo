@@ -20,6 +20,12 @@
 
 `GET /api/health` 返回固定的 `{"ok":true,"model":true}`，只能说明服务连得上，不能说明模型可用。
 
+### 进度和回放
+
+同一局的活动进度写到 `MOMO_STATE/story/<sid>/live.json`。剧情变更、暂停和恢复都会更新这份记录。服务重启后从中恢复，玩家手动保存的六个槽位各自独立。切档时新页面先装入选中槽位的快照，再启动聊天和舞台。
+
+Monet 的 `replay_access(session, viewer)` 决定回放对谁可见。寞寞和提问箱能查到自己藏过的全部场次。当前节点的 `unlocked` 给玩家本人使用，`public_replays` 供公开归档使用。试播只进前者。回放时长只给有权看这场的玩家，人物拿不到试播时长。
+
 ### 当前接口
 
 `server/app.py` 在进程内挂载 `mogents.router.create_router`，并传入会话记录、梗存储和昵称判定这几个回调。静态站公开 `site/`、指定的 Motions 资源和共享词表。模型配置由 `mogents.config` 读取，Momo 没有自己的模型客户端。
@@ -59,6 +65,13 @@ node tools/test/name_test.js
 node tools/test/name_verify_test.js
 python3 tools/test/room_contract_test.py
 python3 tools/test/story_restart_test.py
+python3 tools/test/slot_switch_test.py
+python3 tools/test/request_once_test.py
+python3 tools/test/background_clock_test.py
+python3 tools/test/replay_access_test.py
+python3 tools/test/ghost_agent_test.py
+python3 tools/test/notification_test.py
+python3 tools/test/voice_room_test.py
 python3 tools/test/board_review_test.py
 node tools/content/memes_validate.js
 python3 tools/test/story_questions_test.py

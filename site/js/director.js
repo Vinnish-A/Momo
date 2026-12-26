@@ -86,7 +86,7 @@
   // 吓人的拍子只在玩家看得见她的时候发生：页面在前台、直播没被弹窗盖住、她没在打字
   // 小游戏开着（谁开的都算）以及关掉后 3 秒：算没在看直播，拍子、探头都不动
   function gameBusy() { return !!D.gameOn || !!WW.games?.running || vnow() - (D.gameEndAt || -1e9) < 3000; }
-  // （回放画面里的她、遮挡算没在看、静音说话、全屏一步、窄窗）用户还没定：代码留着，默认不开（?ui62 测试用）
+  // （回放画面里的她、遮挡算没在看、全屏一步、窄窗）用户还没定：代码留着，默认不开（?ui62 测试用）
   D.flags = Object.assign({ ui62: /[?&]ui62\b/.test(location.search) }, D.flags || {});
   const ui62 = () => !!D.flags?.ui62;
   // 小窗分屏（pip.js 设 D.splitHold）：网页里椅子是空的，要看见她的拍子都等着（不跳过、不算次数）；
@@ -448,10 +448,12 @@
         if (!ctx.valid()) return;
         lastPublic = line.speaker;
       }
-      if (['negotiate','welcome','downstairs'].includes(ctx.s.node)) {
+      if (['negotiate','welcome','downstairs','request'].includes(ctx.s.node)) {
         const key=ctx.s.node+':'+line.speaker;
         if(st.said[key]) continue;
-        st.said[key]=true;
+        st.said[key]=true; save();
+        // 重连可能先从公屏记录恢复了邀请。点播窗口仍照常打开。
+        if(ctx.s.node==='request' && ui().chat.savedLog().some(m=>m.user===line.speaker && m.text===line.text)) continue;
       }
       if (line.channel.startsWith('dm:')) {
         const img=ui().dm.pictures[line.text];
@@ -624,6 +626,7 @@
     if (s.absent) D.calm=true;   // 桌前只剩分身：它好好坐着休息，什么异样都不演
     else if(D.orderedAbsent) { D.orderedAbsent=false; S.idle(true); }
     cleanup(()=>{D.calm=false;});
+    if (['archive','rest','negotiate'].includes(node) && !s.absent) callInRoom(ctx);
     switch(node) {
       case 'hello': await zHerHello(valid); return;
       case 'removed': return kickOut(s);
@@ -955,7 +958,7 @@
   D.isZaima = isZaima;
   function ladder(ctx) {
     const { s } = ctx;
-    if (Z.sent) return ctx.choose('zaima');   // 发出「在吗」的同时正好到点，先换了一级：照样算数
+    if (Z.sent || st.said.zaima) return ctx.choose('zaima');   // 发出「在吗」的同时正好到点，先换了一级：照样算数
     if (Z.node !== s.node) {
       // 刷新回来停在刚才那一级，过几秒重来一遍
       const wait = Z.node || (D.pokeBack && s.node === 'stare') ? 0 : 4000;
@@ -2011,9 +2014,26 @@
     if (WW.vod?.openClip) WW.vod.openClip(id || 'xiaolin');
     else WW.vod?.open?.('d0868');
   }
-  // 麦克风图标自己亮了一下，传来你的名字（只有你听得见，没人接话了）
-  // ---------- 被叫名字 ----------
-  // 她的声音叫了你的名字（climax.js 的 WW.voice 发 voice:named）。7 秒内你开口 = 答应；没开口 = 你守住了规矩
+  // 她喊的是玩家，不往公屏贴这句话。玩家在看回放、读私聊或等回复时先让开。
+  function callInRoom({s,valid,cleanup}) {
+    const key='called:'+s.node;
+    if(st.said[key])return;
+    const line={archive:'call',rest:'near',negotiate:'curse'}[s.node];
+    const free=()=>valid() && watching() && !D.herAway && !D.herStaring && !D.calm &&
+      !D.peakQuiet() && !chat().busy && !WW.action.busy() && !WW.volume.busy() &&
+      !stage().herHidden && !stage().buffering && !replayOpen() && !ui().launcher.isOpen() &&
+      !ui().live.isPaused();
+    let timer;
+    const attempt=async()=>{
+      if(!valid())return;
+      if (!free() || WW.voice.busy) { timer=setTimeout(attempt,4500); return; }
+      const ok=await WW.voice.line(line,{look:true,close:s.act!=='II',valid:free});
+      if(ok){st.said[key]=true;save();}
+      else if(valid())timer=setTimeout(attempt,45000);
+    };
+    timer=setTimeout(attempt,rand(18000,26000));
+    cleanup(()=>clearTimeout(timer));
+  }
   function onNameCalled({ key } = {}) {
     if (document.hidden || WW.climax?.running || st.stage < 2) return;
     D.nameCallAt = now(); D.nameCallKey = key || 'name';
@@ -2504,30 +2524,6 @@
     };
     root.setTimeout(() => push(1), rand(6000, 9500));
   }
-  // 11 你把音量拖到 0：S2 起她抬头，嘴在动，一直动到你把声音调回来；调回来时什么都没有（硬切回写字）
-  const mute = { on: false };
-  function silentTalk() {   // 给 Stage 的 mouth() 一个假的「声音」：说话的节奏（音节、停顿），没有真的声音
-    return { fftSize: 256, getFloatTimeDomainData(buf) {
-      const t = performance.now() / 1000, word = Math.sin(t * 1.3) + Math.sin(t * 0.47 + 1.7) > -0.4 ? 1 : 0;
-      const syl = Math.max(0, Math.sin(t * 2 * Math.PI * 4.2)), a = 0.11 * word * (0.4 + 0.6 * syl);
-      for (let i = 0; i < buf.length; i++) buf[i] = a * Math.sin(i * 0.37 + t * 40);
-    } };
-  }
-  function muteOff() {
-    if (!mute.on) return; mute.on = false; root.clearInterval(mute.iv);
-    const S = stage(); try { S?.mouth?.(null); S?.headTo?.(null); } catch (e) { /* ignore */ }
-  }
-  function onVolume(p = {}) {
-    if (!ui62()) return;
-    const S = stage(); if (!S?.mouth) return;
-    const v = p.muted ? 0 : +(p.v ?? p.volume ?? 1);
-    if (v > 0.001) { muteOff(); return; }
-    if (mute.on || st.stage < 2 || st.s5 || st.ended || D.peakOn || D.herAway || D.herStaring || gameBusy() || WW.climax?.running) return;
-    mute.on = true;
-    try { S.headTo?.('camera', { ms: 900, hold: -1 }); S.mouth(silentTalk()); } catch (e) { mute.on = false; return; }
-    // 别的拍子（高潮、她离开座位、盯着你）要用她的时候，让出来
-    mute.iv = root.setInterval(() => { if (D.peakOn || D.herAway || D.herStaring || st.s5 || st.ended || WW.climax?.running) muteOff(); }, 500);
-  }
   // 13 全屏 / 退出全屏算一次眨眼：画面重排的那一帧，她已经离镜头近了一步（椅子往前挪一点，不响）
   //   和 atmos 的步子同向：atmos 下一步把她摆到更近的时候直接接上（这里只到 0.4，坐到镜头正前方还是 atmos 的事）
   let fsAt = -1e9;
@@ -2803,7 +2799,6 @@
     B.on('ui:typingAt', onTypingAt);
     B.on('ui:hoverTarget', onHoverTarget);
     B.on('vod:open', onVodOpen);
-    B.on('ui:volume', onVolume);
     document.addEventListener('fullscreenchange', onFullscreenStep);
     document.addEventListener('webkitfullscreenchange', onFullscreenStep);
     watchNarrow();
@@ -2933,6 +2928,14 @@
     B.on('member:hover', onMemberHover);
     B.on('member:leave', () => clearTimeout(D.hoverT));
     B.on('player:pause', onPause);
+    B.on('player:volume', ({value,muted}) => {
+      if(muted || !value) stage()?.mouth?.(null);
+    });
+    B.on('volume:hand', ({phase}) => {
+      // 她抬眼看手伸出去的方向，声音恢复了才开口。
+      if(phase==='start' && !D.peakQuiet() && !WW.action.busy() && !D.herAway)
+        stage().gaze('camera',{hold:2800});
+    });
     B.on('points:redeem', onRedeem);
     B.on('gift:send', onGift);
     B.on('follow', onFollow);

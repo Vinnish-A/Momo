@@ -1,11 +1,5 @@
-// 音量：玩家把直播的音量拉到 0、点静音以后（2026-12-09 用户批的设计；2026-12-15 起她在静音时不再出声）。
-//
-// 1. 静音只关房间：雨、底噪、音乐、她桌上的声音、所有音效。她的人声（她说的话、机械音）不经过 master，静音也照样听得见
-//    （audio.js 的 vox 通道；volume(v, {voice})）。音量大于 0 时滑块照常调所有声音，人声也一样。
-// 2. 音量一回到 10% 以上：两秒真正的静音，房间回来；静音超过 1.2 秒的，她再打一行「这样才对」。
-// 3. 每次静音大约四成的概率，一只手从直播画面的下沿伸出来，捏住音量滑块，一直拖到最大，松手，缩回画面里（不会连着两次）。
-//    手拖过 10% 的那一刻和自己调回来一样，但她不打字：手已经替她说完了。
-//    手机上没有音量滑块：手捏住静音按钮，按回有声。
+// 静音时不说话。声音恢复后再等两秒，第二幕起才贴着耳朵叫名字。
+// 第一次静音她会伸手去够音量条。往后四成概率，不连着两次。
 // 可选的短视频层（?vsv=1）：静音期间房间里有人在刷短视频，静音开始时响，调回来的同一帧停。
 // 高潮、小游戏、下播以后、安全暂停的时候都不做。标签页藏起来就停，回来还静音就接着来。没有闪烁。
 // 只记一个数：本局静音了几次（st.volMutes），和上一次有没有出手（st.volHandLast）。
@@ -37,7 +31,6 @@
 
   const HAND_P = 0.4;          // 每次静音出手的概率（上一次出过手就不出）
   const RESTORE = 0.1;         // 音量回到这以上算调回来了
-  const MUTE_VOICE = 1;        // 静音时她人声的电平：和默认 80% 时一样
   const SILENCE_MS = 2000;
 
   // ------------------------------------------------------------ log (dev / tests)
@@ -58,7 +51,7 @@
     const a = A(); if (!a || !a.volume) return;
     if (now() < silenceUntil) { a.volume(0, { voice: 0, t: 0 }); return; }
     const v = effVol(), g = gainOf(v);
-    a.volume(g, { voice: v <= 0 ? MUTE_VOICE : g, t: t != null ? t : 0.02 });
+    a.volume(g, { t: t != null ? t : 0.02 });
   }
   function hardSilence(ms, after) {
     clearTimeout(silenceT);
@@ -75,7 +68,7 @@
     if (WW.climax && WW.climax.running) return 'climax';
     if ((WW.games && WW.games.running) || d.gameOn) return 'game';
     if (s.ended || s.left) return 'offair';
-    if (d.hold) return 'hold';
+    if (!s.name || d.hold || WW.ui?.live?.isPaused?.()) return 'hold';
     return '';
   }
   const blocked = () => !!why();
@@ -196,7 +189,7 @@
     const w = why();
     if (w) { note('mute', { n: V.n, blocked: w }); return; }
     svStart();
-    const roll = Math.random(), hand = !prev && (roll < HAND_P || V.force === true);
+    const roll = Math.random(), hand = !prev && (!s.volHandSeen || roll < HAND_P || V.force === true);
     V.force = false;
     note('mute', { n: V.n, roll: +roll.toFixed(3), prevHand: prev, hand });
     if (hand) V.pend = 1.0;
@@ -206,13 +199,16 @@
     const ran = V.t >= 1.2, live = !why();
     svEnd();
     note('restore', { by, ran, t: +V.t.toFixed(2) });
-    if (live) hardSilence(SILENCE_MS, by === 'hand' || !ran ? null : () => {
-      setTimeout(() => {
-        if (V.muted || blocked()) return;
-        try { WW.chat && WW.chat.herType && WW.chat.herType('这样才对', { glance: false }); note('typed', { text: '这样才对' }); } catch (e) { /* ignore */ }
-      }, 700);
-    });
+    if (live) hardSilence(SILENCE_MS, ran ? restoredVoice : null);
     else apply(0.02);
+  }
+  function restoredVoice() {
+    const scene=WW.story.current, n=V.n;
+    const valid=()=>WW.story.current?.ticket===scene?.ticket && !V.muted && V.n===n &&
+      !blocked() && !doc.hidden && effVol()>RESTORE && !D().peakQuiet() && !D().calm &&
+      !D().herAway && !D().clipOpen && !WW.chat.busy && !WW.action.busy();
+    if (st().stage < 2 || !valid()) return;
+    WW.voice.line(n>1 || st().stage===4 ? 'curse' : 'listen',{look:true,close:true,valid});
   }
   function onVolume(p = {}) {
     if (p.by === 'hand') return;
@@ -289,7 +285,7 @@
   function startHand() {
     if (V.hand || !V.muted || blocked()) { note('hand', { skipped: V.hand ? 'busy' : !V.muted ? 'unmuted' : why() }); return; }
     const T = target(); if (!T) { note('hand', { skipped: 'no control' }); return; }
-    const s = st(); s.volHandLast = true; save();
+    const s = st(); s.volHandSeen = s.volHandLast = true; save();
     style();
     try { ctls().show(); } catch (e) { /* ignore */ }
     if (T.slider) T.vol.classList.add('ww-vgrab');
@@ -338,7 +334,7 @@
         Hd.v = v;
         try { ctls().setVolume(v, v <= 0); } catch (e) { /* ignore */ }
         apply(0);
-        if (!Hd.passed && v > RESTORE) { Hd.passed = true; V.muted = false; V.pend = 0; svEnd(); killHandSound(); hardSilence(SILENCE_MS, null); note('restore', { by: 'hand', v: +v.toFixed(2) }); }
+        if (!Hd.passed && v > RESTORE) { Hd.passed = true; V.muted = false; V.pend = 0; svEnd(); killHandSound(); hardSilence(SILENCE_MS, restoredVoice); note('restore', { by: 'hand', v: +v.toFixed(2) }); }
       }
       const K = knob(T, T.slider ? (Hd.gripped ? Hd.v : effVol()) : 0);
       // motion: out of the bottom of the picture (graded like the video: soft, dim, warm, small), coming forward through the

@@ -323,6 +323,19 @@
     }
     await api.syncSessionState({seed:WW.runState.get().seed});
     let s=at && !resumeJump ? await api.story('/jump',{node:at}) : await api.story();
+    // 上一版重启会丢掉整间房。不能拿开局的剧情套在后几幕的聊天记录上。
+    const {st}=WW.director;
+    if(!at && st.stage > 1 && s.act==='I') {
+      const saved=record?.sid===api.getSid() && record.stage>=st.stage && record.playerName===st.name;
+      if(saved && !sessionStorage.getItem('recovering-slot')) {
+        sessionStorage.setItem('recovering-slot','1');
+        if(await WW.ui.launcher.loadSlot(slot-1)) return;
+      }
+      WW.ui.launcher.open('saves');
+      WW.ui.toast('没有读到这份存档，请重试');
+      return;
+    }
+    window.sessionStorage?.removeItem('recovering-slot');
     if(!s.revision && WW.director.st.penNamed) await api.syncSessionState({pen_named:true});
     if(at) history.replaceState({jumpSid:api.getSid()},'');
     if(s.away && !s.kick.cause) {await api.story('/return');s=await api.story();}

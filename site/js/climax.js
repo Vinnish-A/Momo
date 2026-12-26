@@ -32,9 +32,6 @@
     running: false,
     done: false,
     phase: 'idle',
-    voiceUrl: null,
-    voiceP: null,
-    lines: {},
     testAnswer: null,
     lastLedger: null,
   };
@@ -46,42 +43,91 @@
   X.resolveLedgerSnapshot = resolveLedgerSnapshot;
 
   // ---------- WW.voice：叫你名字的合成句（director.js 的叫名字、被叫名字以后的「我在」）、机械音字幕、小游戏的预录 ----------
-  const NAMED = { call: '{n}……你在吗？', here: '{n}……我在这儿呢。' };
-  const hanCount = (t) => (String(t).match(/[\u4e00-\u9fff]/g) || []).length;
-  function readingFor(tpl, reading) {
-    if (!reading) return '';
-    const parts = tpl.split('{n}'), r = [];
-    parts.forEach((p, i) => { if (i) r.push(reading); for (let k = hanCount(p); k > 0; k--) r.push('_'); });
-    return r.join(' ');
-  }
-  X.prepareVoice = function (name, reading) {
-    if (!name || !WW.api?.tts) return Promise.resolve(null);
-    if (X.voiceP && X.voiceFor === name) return X.voiceP;
-    X.voiceFor = name; X.lines = {}; X.voiceUrl = null;
-    const say = (key) => WW.api.tts(NAMED[key].replace(/\{n\}/g, name), readingFor(NAMED[key], reading || ''))
-      .then((u) => { if (u && X.voiceFor === name) X.lines[key] = u; return u; }).catch(() => null);
-    X.voiceP = say('call').then((u) => (X.voiceUrl = u));
-    X.voiceP.then(() => say('here'));
-    return X.voiceP;
+  const NAMED = {
+    call: '{n}，你在吗？',
+    here: '{n}，我在这儿呢。',
+    near: '{n}，我小声点说。你别回头。',
+    listen: '{n}，这回听清了吧？',
+    curse: [
+      '{n}，我恨死你了。今晚你一闭眼，我就凑到你耳朵边上念你的名字。',
+      '{n}，你开门看看。外头那个学你说话的东西，学得像不像？',
+      '{n}，等你死了，我也让你每天晚上准时来。你看，小林今晚就没迟到。',
+    ],
   };
+  const hanCount = t => (String(t).match(/[一-鿿]/g) || []).length;
+  function readingFor(text, name, reading) {
+    const i = text.indexOf(name);
+    if (!name || !reading || i < 0) return '';
+    const blanks = s => Array(hanCount(s)).fill('_');
+    return [...blanks(text.slice(0,i)),reading,...blanks(text.slice(i+name.length))].join(' ');
+  }
+  const audible = () => audio()?.state().vox > 0 && audio().ctx?.state === 'running';
+  async function synth(text, st=WW.director.st) {
+    const url = await WW.api.tts(text, readingFor(text, st.name, st.reading));
+    if (!url) throw Error('声音服务没有返回音频');
+    const buf = await audio().prepareVoice(url);
+    if (!buf) throw Error('配音解码失败');
+    return {url,duration:buf.duration * 1000};
+  }
+  function tryVoice(text, st) {
+    return synth(text,st).catch(error=>{
+      console.warn('合成失败',error.name);
+      return null;
+    });
+  }
+  // 只留本次昵称的短句。临时断网不记成“已经合成”。
+  const names = new Map();
+  function namedClip(key, st) {
+    const line=key==='curse' ? NAMED.curse[(st.curses || 0)%NAMED.curse.length] : NAMED[key];
+    const text=line.replace('{n}',()=>st.name), id=JSON.stringify([text,st.reading]);
+    if (!names.has(id)) names.set(id,tryVoice(text,st).then(clip=>{
+      if (!clip) names.delete(id);
+      return clip;
+    }));
+    return names.get(id);
+  }
+  X.prepareVoice = async (name,reading) => {
+    if (!name || !audible()) return;
+    const st={name,reading};
+    await namedClip('call',st);
+    if (audible() && WW.director.st.name===name && !X.running) await namedClip('here',st);
+  };
+  let speaking=false;
+  async function callPlayer(key, o={}) {
+    const st=WW.director.st, name=st.name;
+    const ready=()=>name && st.name===name && audible() && !doc.hidden && !st.ended &&
+      !X.running && !WW.games?.running && (!o.valid || o.valid());
+    if(speaking || !ready()) return false;
+    speaking=true;
+    try {
+      const clip=await namedClip(key,st);
+      if(!clip || !ready()) return false;
+      if(o.look) stage().gaze('camera',{hold:clip.duration+750});
+      if(!o.noCall) bus().emit('voice:named',{key});
+      const ok=await X.clip(clip.url,{...o,maxMs:clip.duration+1500});
+      if(ok && key==='curse'){ st.curses=(st.curses || 0)+1; WW.director.save(); }
+      return ok;
+    } finally { speaking=false; }
+  }
   async function playClip(url, maxMs, o = {}) {
     try {
       const v = await audio()?.voice?.(url, { pan: o.pan, gain: o.gain, close: o.close, behind: o.behind, room: o.room });
       if (v?.analyser) stage()?.mouth?.(v.analyser);
       const expired = Symbol();
-      if (await Promise.race([v?.ended, sleep(maxMs).then(() => expired)]) === expired) {
+      const result=await Promise.race([v?.ended, ui().live.sleep(maxMs).then(() => expired)]);
+      if (result === expired) {
         v?.stop?.();
         return false;
       }
-      return !!v;
-    } catch (e) { return false; }
+      return result === true;
+    } catch (e) { console.warn('声音播放失败',e.name); return false; }
   }
   X.clip = (url, o = {}) => (async () => {
     const L = ui()?.live;
     if (o.mic) L?.setMic?.(true);
     if (o.mic) await sleep(450);
     const ok = await playClip(url, o.maxMs || 6000, o);
-    if (o.mic) { await sleep(350); L?.setMic?.(false); }
+    if (o.mic) { await sleep(350); L?.setMic?.(!!WW.director.st.said.chicken); }
     return ok;
   })();
   function speakMech(text) {
@@ -102,8 +148,9 @@
   WW.voice = {
     clip: X.clip,
     mech: (t) => speakMech(t),
-    name: (o = {}) => { if (!X.voiceUrl) return Promise.resolve(false); if (!o.noCall) bus()?.emit?.('voice:named', { key: 'name' }); return X.clip(X.voiceUrl, o); },
-    line: (key, o = {}) => (X.lines[key] ? X.clip(X.lines[key], o) : Promise.resolve(false)),
+    name: (o={}) => callPlayer('call',o),
+    line: callPlayer,
+    get busy() { return speaking; },
   };
 
   // ---------- v2 配音（docs/voice-lines.md）：预生成的在 audio/voice/v2/<ID>.mp3，运行时的走 /api/tts ----------
@@ -111,29 +158,47 @@
   const V2 = './audio/voice/v2/';
   let v2P = null;
   const v2 = () => (v2P = v2P || fetch(V2 + 'manifest.json', {signal: AbortSignal.timeout(6000)}).then((r) => r.json()).then((m) => new Map(m.lines.map((x) => [x.id, x]))));
+  const estMs = text => 600 + hanCount(text) * 230;
   async function sayUrl(url, text, duration, opts={}) {
-    // 预录台词先解码再打字幕。现场合成已经显示过文字，声音到达时不从头再打一遍。
-    if(!opts.captionShown){
-      await audio().prepareVoice(url);
-      ui().live.caption(text,duration);
+    const voiced=url && audible();
+    if(voiced) await audio().prepareVoice(url);
+    ui().live.caption(text,duration);
+    await Promise.all([voiced && playClip(url,duration+2500,opts), sleep(duration*.95)]);
+    ui().live.caption(null);
+  }
+  // 她开口时就合成下一句。只提前准备已经选中、一定会演的台词。
+  const waitingVoices=new Map();
+  function tableVoice(id) {
+    if(!waitingVoices.has(id))waitingVoices.set(id,v2().then(async lines=>{
+      const m=lines.get(id), name=WW.director.st.name;
+      const text=id==='TM20' && name ? name+'，以后每天晚上都来这儿做我的同桌，好不好？' : m.text;
+      const clip=await tryVoice(text);
+      return clip && {...clip,caption:m.caption || text};
+    }));
+    return waitingVoices.get(id);
+  }
+  function ahead(id) {
+    if(audible()) tableVoice(id).catch(error=>console.warn('同桌配音预载失败',error.name));
+  }
+  // 同桌现场合成。固定句断网时用同一句的预录，临时回复保留完整字幕。
+  async function say(id, o={}) {
+    const m=(await v2()).get(id);
+    if(!m) throw Error('没有这条配音：'+id);
+    const original=m.caption || m.text;
+    if(id.startsWith('TM') && audible()) {
+      const clip=await tableVoice(id);
+      waitingVoices.delete(id);
+      if(o.valid && !o.valid())return;
+      const next={TM01:'TM02',TM02:'TM03',TM03:'TM04',TM04:'TM05',TM06:'TM07',TM08:'TM09'}[id];
+      if(next)ahead(next);
+      if(clip)return sayUrl(clip.url,clip.caption,clip.duration,o);
     }
-    // A muted or unavailable voice can finish immediately. Keep the subtitle readable.
-    await Promise.all([playClip(url,duration+2500,opts), sleep(duration * 0.95)]);
-    ui().live.caption(null);
+    return sayUrl(V2+id+'.mp3',original,m.duration*1000,o);
   }
-  async function say(id, o = {}) {
-    const m = (await v2()).get(id);
-    if (!m) throw Error('没有这条配音：' + id);
-    return sayUrl(V2 + id + '.mp3', m.caption || m.text, m.duration * 1000, o);
-  }
-  const estMs = (text) => 600 + hanCount(text) * 230;
   async function sayLive(text,valid) {
-    ui().live.caption(text,16000);
-    const url=await WW.api.tts(text,'').catch(e=>{console.warn('同桌合成失败',e.name);return null;});
-    if(!valid()) return;
-    if(url) await sayUrl(url,text,estMs(text),{captionShown:true});
-    else await sleep(estMs(text));
-    ui().live.caption(null);
+    if(!valid())return;
+    const clip=audible() && await WW.lag.cover(tryVoice(text));
+    if(valid())await sayUrl(clip?.url,text,clip?.duration || estMs(text));
   }
   // TTS 把阿拉伯数字一位一位地念，分钟数先换成汉字
   function cnNum(n) {
@@ -146,14 +211,14 @@
   }
 
   // 翻旧账：哪一条成立就说哪一条，最多四条。带玩家数据的两句（TM10、TM11）进同桌模式时就开始合成，
-  // 轮到它时还没合成好就跳过
+  // 轮到时等声音回来，失败时保留字幕。
   function ledgerPlan(D) {
     const st = D?.st || {}, rs = WW.runState?.get?.() || {};
     const out = [];
     let pending=Promise.resolve();
     function live(id,text,caption) {
-      pending=pending.then(()=>WW.api.tts(text,'')).catch(error=>console.warn('翻旧账配音失败',error.name));
-      out.push({id,text,caption,p:pending,url:null});
+      pending=pending.then(()=>audible() && tryVoice(text));
+      out.push({id,text,caption,p:pending});
     }
     if (st.comforted27) out.push({id:'TM16'});
     if (st.firstAt) {
@@ -169,7 +234,6 @@
     if (rs.cheeseAlive === true) out.push({ id: 'TM14' });
     else if (rs.cheeseAlive === false) out.push({ id: 'TM15' });
     if (st.prematureSignalMisfired) out.push({ id: 'TM17' });
-    for (const it of out) if (it.p) it.p.then((u) => { it.url = u; });
     return out;
   }
   async function sayLedger(plan,named,valid) {
@@ -177,9 +241,10 @@
     for (const it of plan) {
       if (n >= 4 || !await between(valid)) break;
       if (it.p) {
-        if (!it.url) continue;
-        await sayUrl(it.url, it.caption, estMs(it.text));
-      } else await say(it.id);
+        const clip=await it.p;
+        if(!valid())return;
+        await sayUrl(clip?.url, it.caption, clip?.duration || estMs(it.text));
+      } else await say(it.id,{valid});
       n++;
       await sleep(500);
     }
@@ -217,8 +282,6 @@
     if (!root.navigator?.mediaDevices || typeof root.navigator.mediaDevices.getUserMedia !== 'function') {
       return 'unsupported';
     }
-    // 先解码。权限回调只关轨，下一句沿用正常配音与字幕，不再等待下载。
-    await audio().prepareVoice('./audio/voice/v2/TM06.mp3');
     const p = root.navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then((stream) => {
       // PRIVACY REDLINE (LINE 1 OF CALLBACK): immediately stop all tracks! Zero video/audio binding, zero frame reads!
       stream.getTracks().forEach((t) => t.stop());
@@ -263,6 +326,7 @@
   async function clearTable(D,valid) {
     X.phase = 'tablemate';
     const S = stage();
+    ahead('TM01');
     ledger = ledgerPlan(D);          // 带玩家数据的那几句现在就开始合成
     await restBell();
     if(!valid())return;
@@ -947,7 +1011,7 @@
   }
   async function tell(id,valid){
     if(!await between(valid))return false;
-    await say(id);
+    await say(id,{valid});
     return valid();
   }
   function echoMine(text){
@@ -1098,6 +1162,7 @@
         bus().emit('stay:busy',{who:'ask',on:true});
         try {
           if(!tier){
+            if(!s.live_reaction)ahead('TM20');
             if(!penGame?.active)await sharePen(ctx);
             if(!valid())return;
             cleanup(putDown);
@@ -1105,7 +1170,7 @@
           if(s.live_reaction) {
             const line=s.lines.find(x=>x.channel==='tablemate');
             if(line) await sayLive(line.text,valid);
-          } else await say(['TM20',spoke?'TM21':'TM23','TM24'][tier]);
+          } else await say(['TM20',spoke?'TM21':'TM23','TM24'][tier],{valid});
         }
         catch (error) {
           console.warn('同桌提问配音未能播放',error.name);

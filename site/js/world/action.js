@@ -57,18 +57,28 @@
       return a ? a.hands !== 'none' : true;
     } catch (e) { return true; }
   }
+  // 同一条有窗口限制的计划，点名、兜底和重播可能分别传入动作名、编号或剧情别名。
+  function storyAction(r, id) {
+    const story = table.story || {};
+    if (story[id]) return story[id];
+    return Object.values(story).find(e => e.plan && (
+      e.plan === (r.code || id).toUpperCase() || e.skill === id ||
+      e.skill === r.clip || id === e.plan.toLowerCase() + '_' + e.skill
+    ));
+  }
   // req: 字符串（片段名或表里的 id）或 { id, code, clip, zh, sec, hands, kind }
   function resolve(req) {
     if (!req) return null;
     if (typeof req === 'string') req = { id: req };
     const id = String(req.id || req.code || req.clip || '').trim();
-    const fromTable = (table.story || {})[id] || (table.twisted || {})[id] || null;
+    const fromTable = storyAction(req, id) || (table.twisted || {})[id] || null;
     const kind = req.kind || ((table.twisted || {})[id] ? 'twisted' : (table.story || {})[id] ? 'story' : 'requested');
     const candidates = [req.clip, fromTable && fromTable.clip, req.clip_name, req.clipName, id].filter(Boolean);
-    const clip = stagePlan(id) && !stageHas(id) ? null : candidates.find((c) => stageHas(c)) || null;
-    const code = String(req.code || '').toUpperCase();
-    // no clip: a catalogued Motions plan (M01–M109 ...) runs it for real; only what neither has is a slot
-    const plan = req.combination ? id : clip ? null : [code, id].find((q) => q && stagePlan(q)) || null;
+    const code = String(req.code || fromTable?.plan || '').toUpperCase();
+    // 兜底和点名大笑都走站立计划。聊天用的同名短片段不能抢走离座和回座。
+    const full = fromTable?.plan;
+    const clip = full || (stagePlan(id) && !stageHas(id)) ? null : candidates.find(c => stageHas(c)) || null;
+    const plan = req.combination ? id : clip ? null : [full, code, id].find(q => q && stagePlan(q)) || null;
     const planSec = Number(req.sec)
       || Number(fromTable && fromTable.sec)
       || Number((table.requested_sec || {})[code])
@@ -234,13 +244,8 @@
   }
   function onlyWindowOf(req) {
     const r = typeof req === 'string' ? { id: req } : (req || {});
-    const story = table.story || {};
-    for (const k of Object.keys(story)) {
-      const e = story[k];
-      if (!e || !e.only_window) continue;
-      if ((r.code || r.id || '').toUpperCase() === 'M65' && k === 'act1_hype_fallback') return e.only_window;
-      if (r.id === k || (e.clip && (r.id === e.clip || r.clip === e.clip))) return e.only_window;
-    }
+    const e = storyAction(r, r.id || r.code || r.clip || '');
+    if (e?.only_window) return e.only_window;
     return null;
   }
   // 后端（Mogents）规划出来的动作 → 统一入口

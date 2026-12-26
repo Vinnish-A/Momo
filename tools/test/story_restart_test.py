@@ -36,11 +36,13 @@ def worker(phase):
             stage_routes.rooms.pop(sid)
             assert post("/restore/6")["node"] == "exam"
         elif phase == "restore":
+            assert client.get(path).json()["node"] == "exam"
             assert client.post(base + "another/restore/1").status_code == 400
             assert post("/restore/6")["node"] == "exam"
             assert post("/restore/1")["node"] == "welcome"
             post("/choose/finals")
         elif phase == "forget":
+            assert client.get(path).json()["node"] == "finals"
             assert post("/restore/1")["node"] == "welcome"
             assert client.post("/api/mogents/forget", json={"sid": sid}).json()[
                 "removed"
@@ -58,6 +60,7 @@ def main():
                 env={**os.environ, "MOMO_STATE": tmp},
             )
             files = list((Path(tmp) / "story").glob("restart-test/[1-6].json"))
+            assert (Path(tmp) / "story/restart-test/live.json").exists() == (phase in ("save", "restore"))
             assert len(files) == 2 * int(phase in ("save", "restore"))
     print("PASS story save, eviction, restart, isolated restore,  permanent deletion")
 

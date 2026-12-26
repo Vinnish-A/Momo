@@ -10,7 +10,7 @@ from PIL import Image, ImageStat
 from playwright.sync_api import Error
 
 from actions import act
-from room import HERE, room
+from room import HERE, enter_new_slot, room
 
 SCREEN = (HERE / "screen.js").read_text()
 ACTS = ["I", "II", "III", "IV", "V"]
@@ -98,12 +98,7 @@ class Game:
         error = ""
         try:
             if cmd == "新档":
-                if p.locator("#launcher-home").is_visible():
-                    p.click("#launcher-saves-btn")
-                    p.click('.lh-slot[data-slot="1"] .lhs-open')
-                    p.wait_for_function("!WW.ui.launcher.isOpen()", timeout=30000)
-                if p.locator(".gt-btn").is_visible():
-                    p.click(".gt-btn")
+                enter_new_slot(p)
                 # The story only starts once the name is in.
                 p.locator(".ci-field textarea:visible").first.click(timeout=30000)
                 p.wait_for_selector("#nk-input", timeout=30000)

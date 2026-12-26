@@ -17,6 +17,36 @@
     const u = new URL(root.location.href);
     if (u.searchParams.has('fresh')) { wipeAll(); u.searchParams.delete('fresh'); root.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
   } catch (e) { /* ignore */ }
+  // 换档在新文档里完成。旧页面的 pagehide 仍会保存离开时间，它不能盖掉选中的档。
+  const shared = new Set(['momo:save_slots', 'momo:active_slot', 'momo:ui.music', 'momo:ui.rain', 'momo:ui.safe',
+    'momo_sid', 'momo_session_taints']);
+  const runKey = k => /^(ww[._]|momo[:_])/.test(k) && !shared.has(k);
+  const ss = root.sessionStorage;
+  const resume = /^(new|load):([0-5])$/.exec(ss.getItem('resume-story'));
+  if (resume) {
+    const [, mode, index] = resume;
+    const slot = JSON.parse(ls.getItem('momo:save_slots'))[index];
+    const snapshot = slot.storageSnap;
+    const run = JSON.parse(snapshot.momo_run_state);
+    run.apexTainted = slot.apexTainted;
+    run.activeSlot = slot.slot;
+    for (const key of Object.keys(ls)) if (runKey(key)) ls.removeItem(key);
+    for (const [key, value] of Object.entries(snapshot)) {
+      if (runKey(key)) ls.setItem(key, value);
+    }
+    ls.setItem('momo_run_state', JSON.stringify(run));
+    ls.setItem('momo:active_slot', index);
+    ls.setItem('momo:liveSession', JSON.stringify(slot.sid));
+    ss.setItem('momo_sid', slot.sid);
+    ss.removeItem('broadcast-over');
+    if (mode === 'new') {
+      ss.removeItem('momo_session_taints');
+      for (const key of Object.keys(ss)) {
+        if (/^momo:(haunt:|yinqi:|followLive$)/.test(key)) ss.removeItem(key);
+      }
+    }
+    ss.setItem('resume-story', '1');
+  }
   let locked = false;     // 清除之后、页面走之前：谁也别再往里写（不然内存里的进度会在 pagehide 时写回去）
   WW.store = {
     get(k, def = null) {
@@ -27,6 +57,9 @@
     clear() {
       if (ls) { for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (k && k.startsWith(P)) ls.removeItem(k); } }
       mem.clear();
+    },
+    snapshot() {
+      return Object.fromEntries(Object.keys(ls).filter(runKey).map(k => [k, ls.getItem(k)]));
     },
     raw: () => ls,
     lock() { locked = true; },

@@ -4,7 +4,7 @@
   "requested_sec": {},
   "story": {
     "self_stretch": { "zh": "起身伸懒腰再坐回去", "clip": null, "sec": 8 },
-    "act1_hype_fallback": { "zh": "奶龙捧腹大笑", "clip": "nailoong_belly_laugh", "sec": 6, "only_window": "act1_hype" },
+    "act1_hype_fallback": { "zh": "奶龙捧腹大笑", "plan": "M65", "skill": "nailoong_belly_laugh", "only_window": "act1_hype" },
     "act1_return_knock": { "zh": "做完动作回座位碰到桌子，笔筒翻倒", "clip": "act1_return_knock_holder_spill", "sec": 8 },
     "act1_pen_unreturned_reclaim": { "zh": "没还笔：黑幕后笔直接回到她手里，攥着笔一直盯着你", "clip": null, "sec": 8 }
   },

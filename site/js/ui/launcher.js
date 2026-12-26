@@ -126,23 +126,7 @@
   }
 
   function writeSlots(slots) {
-    try { root.localStorage.setItem(SLOTS_KEY, JSON.stringify(slots)); } catch (e) { /* ignore */ }
-    return slots;
-  }
-
-  function collectSessionSnapshot() {
-    const snap = {};
-    try {
-      for (let i = 0; i < root.localStorage.length; i++) {
-        const k = root.localStorage.key(i);
-        if (!k) continue;
-        if (k === SLOTS_KEY || k === ACTIVE_SLOT_KEY) continue;
-        if (k.startsWith('momo:') || k.startsWith('ww.') || k.startsWith('momo_')) {
-          snap[k] = root.localStorage.getItem(k);
-        }
-      }
-    } catch (e) { /* ignore */ }
-    return snap;
+    root.localStorage.setItem(SLOTS_KEY, JSON.stringify(slots));
   }
 
   function currentSessionSummary() {
@@ -201,7 +185,7 @@
       trueRoomCode: cur.trueRoomCode,
       apexTainted,
       ending: (WW.director && WW.director.st && WW.director.st.ending) || '',
-      storageSnap: collectSessionSnapshot(),
+      storageSnap: WW.store.snapshot(),
       shot: WW.stage ? WW.stage.snapshot({ width: 384, height: 216, type: 'image/jpeg', quality: .72 }) : prev.shot,
     };
     if(!await WW.api.checkpoint('save',idx+1)){
@@ -217,55 +201,18 @@
     return record;
   }
 
-  function applySnapshotToRuntime(record, opts = {}) {
-    const snap = (record && record.storageSnap) || {};
-    try {
-      const toRemove = [];
-      for (let i = 0; i < root.localStorage.length; i++) {
-        const k = root.localStorage.key(i);
-        if (!k || k === SLOTS_KEY || k === ACTIVE_SLOT_KEY) continue;
-        if (k === 'momo_run_state' || k.startsWith('momo:') || k.startsWith('ww.')) toRemove.push(k);
-      }
-      for (const k of toRemove) root.localStorage.removeItem(k);
-      for (const k of Object.keys(snap)) {
-        if (snap[k] != null) root.localStorage.setItem(k, snap[k]);
-      }
-    } catch (e) { /* ignore */ }
-
-    if (WW.runState && typeof WW.runState.patch === 'function') {
-      const patch = {
-        runSeed: record.runSeed || randomSeedHex(),
-        apexTainted: !!record.apexTainted,
-        apex_tainted: !!record.apexTainted,
-      };
-      if (record.intimacyOrder) {
-        patch.intimacyRanks = record.intimacyOrder;
-        patch.intimacy_ranks = record.intimacyOrder;
-      }
-      if (record.pin1F) {
-        patch.pin1F = record.pin1F;
-        patch.doorPin = record.pin1F;
-      }
-      if (Array.isArray(record.unlockedVods)) patch.unlockedVods = record.unlockedVods.slice();
-      WW.runState.patch(patch);
+  function switchSlot(mode, idx) {
+    // 旧页只指定要进哪一格，存档在 core/store.js 里先于聊天、时钟和舞台加载。
+    sessionStorage.setItem('resume-story', mode + ':' + idx);
+    const url = new URL(location.href);
+    url.searchParams.delete('ending');
+    if (url.searchParams.has('at')) {
+      url.searchParams.delete('at');
+      url.searchParams.set('dev', '1');
     }
-
-    if (ui.vods && typeof ui.vods.setUnlocked === 'function') {
-      ui.vods.setUnlocked(record.unlockedVods || []);
-    }
-    if (ui.intimacy && typeof ui.intimacy.refresh === 'function') {
-      ui.intimacy.refresh();
-    }
-    if (WW.director && WW.director.st) {
-      if (record.playerName) WW.director.st.name = record.playerName;
-      if (record.stage) WW.director.st.stage = record.stage;
-      WW.director.st.apexTainted = !!record.apexTainted;
-    }
-    if (opts.reload) {
-      const url = new URL(root.location.href);
-      url.searchParams.set('skipHome', '1');
-      root.location.href = url.toString();
-    }
+    url.hash = '';
+    history.replaceState(null, '', url);
+    location.reload();
   }
 
   async function loadSlot(i, opts = {}) {
@@ -273,15 +220,12 @@
     const slots = readSlots();
     const record = slots[idx];
     if (!record || record.empty) {
-      if (opts.startIfEmpty) return startFreshSlot(idx, opts);
+      if (opts.startIfEmpty) return startFreshSlot(idx);
       if (!opts.silent && ui.toast) ui.toast(`存档位 ${idx + 1} 为空，可在此新开一局`);
       return null;
     }
-    const previous=WW.api.getSid();
     if(!record.sid){ui.toast('这个存档没有剧情记录');return null;}
-    await WW.api.useSession(record.sid);
-    if(!await WW.api.checkpoint('restore',idx+1)) {
-      if(previous) await WW.api.useSession(previous);
+    if(!await WW.api.checkpoint('restore',idx+1,record.sid)) {
       ui.toast('没有读到这份存档，请重试');
       return null;
     }
@@ -297,72 +241,31 @@
       slots[idx] = record;
       writeSlots(slots);
     }
-    setActiveSlotIdx(idx);
-    applySnapshotToRuntime(record);
-    _.emit('launcher:loaded', { slot:idx+1,record });
-    sessionStorage.setItem('resume-story','1');
-    if (WW.story.at) history.replaceState(null,'',location.pathname+'?dev');
-    location.reload();
+    switchSlot('load', idx);
     return record;
   }
 
-  async function startFreshSlot(i, opts = {}) {
+  async function startFreshSlot(i) {
     const idx = normSlotIdx(i);
     const slots = readSlots();
-    const seed = randomSeedHex();
-    await WW.api.createSlot(parseInt(seed, 16) || 20261213, idx + 1);
-
-    // Clear active run keys so new slot starts 100% independent & untainted
-    try {
-      const toRemove = [];
-      for (let kIdx = 0; kIdx < root.localStorage.length; kIdx++) {
-        const k = root.localStorage.key(kIdx);
-        if (!k || k === SLOTS_KEY || k === ACTIVE_SLOT_KEY) continue;
-        if (k === 'momo_run_state' || k.startsWith('momo:') || k.startsWith('ww.')) toRemove.push(k);
-      }
-      for (const k of toRemove) root.localStorage.removeItem(k);
-    } catch (e) { /* ignore */ }
-
-    WW.runState.reset(parseInt(seed, 16), { resetTaints: true, slot: idx + 1 });
-    if (ui.vods && typeof ui.vods.setUnlocked === 'function') ui.vods.setUnlocked([]);
-    if (ui.intimacy && typeof ui.intimacy.refresh === 'function') ui.intimacy.refresh();
-
-    const freshSummary = currentSessionSummary();
+    const run = WW.runState.newSlot(parseInt(randomSeedHex(), 16), idx + 1);
+    const sid = await WW.api.createSlot(run.seed, run.activeSlot);
     const record = {
-      sid: WW.api.getSid(),
-      index: idx,
-      slot: idx + 1,
-      label: '存档位 ' + (idx + 1),
+      ...emptySlotRecord(idx),
+      sid,
       empty: false,
-      runSeed: seed,
+      runSeed: run.runSeed,
       savedAt: Date.now(),
-      day: 1031,
-      stage: 1,
-      playerName: '',
-      unlockedVods: [],
-      intimacyOrder: freshSummary.intimacyOrder,
-      pin1F: freshSummary.pin1F,
-      trueRoomCode: freshSummary.trueRoomCode,
-      apexTainted: false,
+      day: 1030,
+      intimacyOrder: run.intimacyBoard,
+      pin1F: run.doorPin,
+      trueRoomCode: run.trueRoom.code,
       ending: '',
-      storageSnap: collectSessionSnapshot(),
+      storageSnap: { [WW.runState.KEY]: JSON.stringify(run) },
     };
     slots[idx] = record;
     writeSlots(slots);
-    setActiveSlotIdx(idx);
-    if(WW.story?.current){
-      sessionStorage.setItem('resume-story','1');
-      location.reload();
-      return record;
-    }
-    if (ui.endings && ui.endings.isOpen && ui.endings.isOpen()) ui.endings.close();
-    closeLauncher();
-    _.emit('launcher:fresh', { slot: idx + 1, record });
-    if (opts.reload) {
-      const url = new URL(root.location.href);
-      url.searchParams.set('skipHome', '1');
-      root.location.href = url.toString();
-    }
+    switchSlot('new', idx);
     return record;
   }
 

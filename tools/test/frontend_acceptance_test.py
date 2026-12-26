@@ -445,6 +445,12 @@ def main() -> None:
         )
         assert_true(archive_res["totalDays"] >= 1030, f"Full #/vods archive must span >= 1030 days, got {archive_res['totalDays']}")
         assert_true(archive_res["cards"] >= 20, f"#/vods page must render >= 20 VOD cards on page 1, got {archive_res['cards']}")
+        assert not page.locator('#vod-grid-page [data-id="d0001"]').count()
+        field = page.locator(".va-search-in:visible").first
+        field.fill("第0天")
+        field.press("Enter")
+        assert page.locator("#vod-grid-page").inner_text().strip() == "找不到"
+        page.locator(".va-clear-btn:visible").first.click()
         snap(cdp, page, "05_desktop_vods_1030_archive.png")
         page.evaluate("location.hash = '#/'")
         page.wait_for_timeout(250)

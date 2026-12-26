@@ -565,12 +565,13 @@
     const take = el('button', { class: 'cg-take', type: 'button', tabindex: '-1', text: '收下' });
     const gray = el('div', { class: 'ci-ghost-mirror', hidden: true }, grayText, take);
     const offer = () => {
-      const line = area.value ? '' : WW.director.st.qbox.gray || '';
+      const line = area.value || Q.pending ? '' : WW.director.st.qbox.gray || ui.chat.boxGhost() || '';
       grayText.textContent = line; gray.hidden = !line;
       area.placeholder = line ? '' : t('qboxPh');
     };
     const accept = () => { qb.setDraft(grayText.textContent); area.focus(); };
     take.addEventListener('click', accept);
+    qb.refreshGhost=offer;
     setTimeout(offer, 1800);
     const cc = el('span', { class: 'cc tnum', text: [...Q.draft].length + '/' + MAXQ });
     const hint = el('div', { class: 'qb-hint', role: 'alert' });
@@ -626,6 +627,7 @@
         Q.modal = null;
         Q.dlg = null;
         syncQboxVisualState();
+        qb.refreshGhost=null;
         emit('qbox:close', { draft: Q.draft });
       },
     });

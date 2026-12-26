@@ -338,7 +338,7 @@
   // ================================================================ 五幕幽灵灰字补全（Tab Ghost-Text Mirror）
   const GHOST_POOLS = {
     act1: ['晚上好', '寞寞喝口水吧', '我也开始写了'],
-    // 往后没有常驻灰字：第二幕只在 27 对账的私聊里浮出，第三幕由剧情点放，第四幕跟着玩家打的字走
+    // 后面几幕由灰字自己接话，剧情钉住的几句优先。
     later: [],
   };
   const ghost = {
@@ -397,6 +397,67 @@
     cue.gap=53000+Math.random()*32000;
     WW.traces.save(log);
   },500);
+  // 只取当前窗口实际露出来的几句，草稿、光标和没发出的字留在网页。
+  let pencilled = null, adopted = null, drawing = false, nextPen = 0, lastWindow = '';
+  const surface = () => activeTab === 'dm' ? 'dm:' + dmState.current : activeTab;
+  function availablePen() {
+    const s = WW.story?.current;
+    return s && ui.live && !ui.launcher.isOpen() && ['II','III','IV'].includes(s.act) && !s.away && !s.active && !s.absent &&
+      !document.hidden && !WW.games?.running && !WW.ui.live.isPaused() &&
+      !WW.director.kicking && !WW.director.hold && !WW.director.peakOn;
+  }
+  function windowLines(ch) {
+    const rows = ch==='qbox' ? ui.qbox.history().slice(0,3).reverse().flatMap(r=>[
+        ['匿名',r.q || r.question],['寞寞',r.a || r.answer]]) :
+      ch==='public' ? chat.recent(10).filter(m=>m.user && !['notice','system','recall','deleted','gift'].includes(m.kind))
+        .map(m=>[m.self?'我':m.user,m.text]) :
+      dmState.threads.get(ch.slice(3)).msgs.slice(-6).filter(m=>m.kind==='text').map(m=>[m.self?'我':ch.slice(3),m.text]);
+    return rows.filter(([,text])=>text).slice(-6).map(([speaker,text])=>({speaker:[...speaker].slice(0,32).join(''),text:[...String(text)].slice(0,320).join('')}));
+  }
+  const penWindow = () => ui.qbox.isOpen() ? 'qbox' : surface();
+  let windowChange = 0;
+  function switchWindow() { windowChange++; clearPen(); }
+  function clearPen() {
+    if (!pencilled) return;
+    pencilled = null;
+    syncGhostMirror();
+    ui.qbox.refreshGhost?.();
+  }
+  chat.boxGhost = () => pencilled?.channel==='qbox' ? pencilled.line : '';
+  async function drawPen() {
+    if (!availablePen()) { clearPen(); return; }
+    const channel = penWindow(), box = channel==='qbox';
+    if (channel==='intimacy' || (!box && (!input.offsetWidth || input.disabled || WW.director.modalOpen)) ||
+        (box && (ui.qbox.pending() || ui.qbox.isLocked() || WW.director.st.qbox.gray)) ||
+        (channel.startsWith('dm:') && (!DM_REGULARS.includes(dmState.current) ||
+          dmState.threads.get(dmState.current)?.status!=='online' || dmGhostOverride.has(dmState.current)))) {
+      clearPen();return;
+    }
+    const rows = windowLines(channel), ticket=WW.story.current.ticket;
+    const key = JSON.stringify([ticket,channel,rows]);
+    if (pencilled && (key!==pencilled.key || performance.now()>=pencilled.end)) clearPen();
+    if (!rows.length || drawing || key===lastWindow || performance.now()<nextPen ||
+        (box ? ui.qbox.draft() : (composing || input.value || currentGhostCandidate()))) return;
+    const windowId=windowChange;
+    nextPen=performance.now()+8500;
+    drawing=true;
+    try {
+      const line=await WW.api.ghostPen(channel,rows);
+      if (windowId!==windowChange || !availablePen() || penWindow()!==channel || WW.story.current.ticket!==ticket ||
+          JSON.stringify(windowLines(channel))!==JSON.stringify(rows) ||
+          (box ? ui.qbox.draft() || ui.qbox.pending() : input.value || composing || currentGhostCandidate())) return;
+      lastWindow=key;
+      if(!line) return;
+      pencilled={channel,key,line,end:performance.now()+17000};
+      nextPen=performance.now()+22000;
+      if(box) ui.qbox.refreshGhost(); else syncGhostMirror();
+    } catch (error) { console.warn('灰字没写完',error.name); }
+    finally { drawing=false; }
+  }
+  setInterval(drawPen, 2400);
+  for (const event of ['ui:chatTab','dm:thread','qbox:open','qbox:close','qbox:submit','story:node']) _.on(event, switchWindow);
+  document.addEventListener('visibilitychange', switchWindow);
+  input.addEventListener('input',()=>{ adopted=null; });
   function currentGhostCandidate() {
     if (!ghost.enabled || input.disabled || input.classList.contains('is-tug-war')) return '';
     if (activeTab === 'intimacy') return '';
@@ -412,8 +473,9 @@
       const th = dmState.threads.get(dmState.current);
       if (th && th.status !== 'online') return '';
       if (dmGhostOverride.has(dmState.current)) return dmGhostOverride.get(dmState.current);
-      return '';
+      return pencilled?.channel===surface() ? pencilled.line : '';
     }
+    if (pencilled?.channel==='public') return pencilled.line;
     const arr = ghost.list || [];
     return arr.length ? String(arr[ghost.idx % arr.length] || '') : '';
   }
@@ -455,6 +517,8 @@
     if (!cand || input.disabled) return false;
     if (val !== '' && !(cand.startsWith(val) && cand.length > val.length)) return false;
     withdraw();
+    adopted = {channel:surface(),text:cand};
+    clearPen();
     input.value = cand;
     updCount();
     syncGhostMirror();
@@ -554,7 +618,6 @@
     _.set('dmThreads', {threads, seq: dmState.seq, signals: [...dmState.agreedSignal]});
   }
   restoreDm();
-  _.on('launcher:fresh', () => { dmState.current = null; restoreDm(); chat.setTab('public'); syncDmDots(); });
 
   function totalDmUnread() {
     let n = 0;
@@ -1277,7 +1340,6 @@
     try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { items = []; }
     const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? v : v; return o; };
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } };
-    _.on('launcher:fresh', () => { items = []; });
     const ended = () => { try { return !!(root.WW && WW.director && WW.director.st && WW.director.st.ended); } catch (e) { return false; } };
     return {
       reset() { items=[]; save(); },
@@ -1859,7 +1921,9 @@
     }
     const remember = () => { lastSend = {target, text, at: performance.now()}; };
     if (activeTab === 'dm') {
-      if (dmApi.send(dmState.current, text)) {
+      if (dmApi.send(dmState.current, text, {ghost_adopted:adopted?.channel===target && adopted.text===text})) {
+        adopted=null;
+        clearPen();
         remember();
         input.value = '';
         updCount();
@@ -1885,6 +1949,7 @@
     atClose();
     const to = atTo(text);
     remember();
+    adopted=null; clearPen();
     withdraw();
     emit('chat:send', to ? { text, to } : { text });
     input.value = '';

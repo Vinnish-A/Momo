@@ -1,6 +1,6 @@
 // 画面下面的东西：直播信息栏（桌面尺寸纹丝不动，手机端单行可折叠）、积分兑换、
 // 往期回放（首页 8 卡精选条，隐藏场次 d0001/d0868/d0655/d0412 解锁后置顶且 d0001 恒在 index 0；
-// #/vods 1,030 天全量确定性归档，含世纪分段筛选、每页 24 场分页、0–1030 搜索跳转及未解锁缺失记录占位）、
+// #/vods 1,030 天全量确定性归档，含世纪分段筛选、每页 24 场分页、1–1030 搜索跳转，试播只留在玩家自己的精选条里）、
 // 会员名单与资料卡、关于寞寞小卡片、粉丝作品、提问箱区块入口。
 (function (root) {
   'use strict';
@@ -347,7 +347,7 @@
     return null;
   };
   vods.list = () => vList.slice();
-  vods.archiveCount = () => 1030 + (unlockedSet.has('d0001') ? 1 : 0);
+  vods.archiveCount = () => 1030;
   vods.archiveTotalCount = vods.archiveCount;
   vods.dateOf = function (v) {
     if (v.date != null) return _.midnight(new Date(v.date));
@@ -409,28 +409,6 @@
     if (playsSeen[v.id] !== (v.plays || 0)) { playsSeen[v.id] = v.plays || 0; savePlays(); }
     a.addEventListener('click', (e) => { e.preventDefault(); openVod(v.id); });
     return a;
-  }
-
-  function missingGapCard(dayNum) {
-    const id = HIDDEN_DAYS[dayNum] || ('d' + String(dayNum).padStart(4, '0'));
-    const box = el('div', {
-      class: 'vod-card is-missing-gap',
-      'data-missing-day': String(dayNum),
-      'data-missing-id': id,
-      tabindex: '0',
-      role: 'button',
-      'aria-label': `第 ${dayNum} 天`,
-    });
-    const th = el('div', { class: 'vod-thumb is-gap-thumb' },
-      el('div', { class: 'gap-center' },
-        el('span',{html:icon('lock')})));
-    const title = el('h3', { class: 'vod-title', text: `第 ${dayNum} 天` });
-    const meta = el('div', { class: 'vod-meta' }, el('span', { text: '回放未公开' }));
-    box.append(th, title, meta);
-    const tryRecover = () => ui.toast(`第 ${dayNum} 天的回放已被房主设为不公开`);
-    box.addEventListener('click', tryRecover);
-    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tryRecover(); } });
-    return box;
   }
 
   function openVod(id) {
@@ -498,20 +476,12 @@
     const items = [];
     // 已生成的特别切片置顶
     for (const s of specialTop) items.push({ type: 'vod', day: s.day || 1031, vod: s });
-    // 第 0 天：已解锁则置顶显示，没解锁时只有搜 0 才看得到缺失记录卡
-    if (unlockedSet.has('d0001')) {
-      const d0 = byDay.get(0) || vods.get('d0001');
-      if (d0) items.push({ type: 'vod', day: 0, vod: d0 });
-    } else if (archState.query.trim() === '0' || /第\s*0\s*天|试播/.test(archState.query)) {
-      items.push({ type: 'gap', day: 0 });
-    }
+    // 玩家能单独看试播，也不会在公开归档里搜到第 0 天。
+    const published = WW.story?.current?.public_replays;
     // 1030 倒序至 1
     for (let d = 1030; d >= 1; d--) {
       const hid = HIDDEN_DAYS[d];
-      if (hid && !unlockedSet.has(hid)) {
-        items.push({ type: 'gap', day: d });
-        continue;
-      }
+      if (hid && !(published ? published.includes(hid) : unlockedSet.has(hid))) continue;
       const authored = byDay.get(d);
       if (authored) {
         items.push({ type: 'vod', day: d, vod: authored });
@@ -535,16 +505,10 @@
       const exactNum = /^(?:第\s*)?(\d{1,4})(?:\s*天)?$/.exec(q);
       if (exactNum) {
         const targetDay = +exactNum[1];
-        if (targetDay === 0 && !out.some((x) => x.day === 0)) {
-          out = [{ type: unlockedSet.has('d0001') ? 'vod' : 'gap', day: 0, vod: vods.get('d0001') }];
-        } else {
-          out = out.filter((it) => it.day === targetDay || String(it.day).includes(String(targetDay)));
-          out.sort((a, b) => (a.day === targetDay ? -1 : b.day === targetDay ? 1 : b.day - a.day));
-        }
+        out = out.filter(it => it.day === targetDay);
       } else {
         const kw = q.toLowerCase();
         out = out.filter((it) => {
-          if (it.type === 'gap') return (`第${it.day}天 回放未公开`).includes(kw);
           const v = it.vod;
           return String(v.title || '').toLowerCase().includes(kw) || String(v.desc || '').toLowerCase().includes(kw) || String(it.day).includes(kw);
         });
@@ -620,12 +584,9 @@
 
     const grid = el('div', { class: 'vod-grid', id: 'vod-grid-page' });
     if (!slice.length) {
-      grid.append(el('div', { class: 'empty', text: '没有找到' }));
+      grid.append(el('div', { class: 'empty', text: '找不到' }));
     } else {
-      for (const it of slice) {
-        if (it.type === 'gap') grid.append(missingGapCard(it.day));
-        else grid.append(card(it.vod));
-      }
+      for (const it of slice) grid.append(card(it.vod));
     }
     wrap.append(grid);
 

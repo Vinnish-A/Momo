@@ -7,7 +7,7 @@
 //
 // 总线：master ← gate(静音门) ← duck ← muffle ← live{music, rain, room, actions, ui, realroom, bed}
 //                                   gate ← vod
-//       vox ← voice, vfx（她的人声：不经过静音门，也不经过 master；玩家静音只关房间的声音，不关她，见 volume() 和 volume.js）
+//       vox ← voice, vfx（人声独立混音，跟随播放器静音）
 //       master ← fx（脚步、身后的声音、刺耳声：也不经过静音门）
 //
 // 声音的位置（§10.1）：S1–S3 从直播里来（voice / live）；S4 起从你这边来（voice {close}）；高潮从你正后方来（behind，HRTF）。
@@ -277,7 +277,7 @@
     G.testVoice = gainNode(1, ctx.destination);
     G.testFx = gainNode(1, G.master);
     G.closePen = gainNode(0, G.gate);
-    // her voice has its own path to the output (volume.js: the player's mute silences the room, not her; see api.volume)
+    // 人声与房间分开混音，播放器静音时两个通道一起关。
     G.vox = gainNode(want.vox, G.testVoice);
     G.voice = gainNode(db(MIX.voiceDb), G.vox);
     G.vfx = gainNode(1, G.vox);       // her close / behind / machine voice: placed like fx, on the voice path
@@ -1247,8 +1247,16 @@
     emit('audio:mediaVoice', { url: src, breath: !!br });
     return { ended, analyser: null, stop() { gone = true; try { el.pause(); if (br) br.pause(); } catch (e) { /* ignore */ } VL.end(); endRes(false); } };
   }
+  const speakingNow = new Set();
   function voice(srcIn, opts = {}) {
+    const h = startVoice(srcIn, opts);
+    speakingNow.add(h);
+    h.ended.then(() => speakingNow.delete(h));
+    return h;
+  }
+  function startVoice(srcIn, opts) {
     const dummy = { ended: Promise.resolve(false), analyser: null, stop() {} };
+    if (want.vox === 0 || held) { voiceLine(srcIn, opts).skipped(opts.delay); return dummy; }
     if (ctx && ctx.state !== 'running' && typeof srcIn === 'string' && document.hidden) return mediaVoice(srcIn, opts);
     if (!started) { warn('voice before audio start, skipped'); voiceLine(srcIn, opts).skipped(opts.delay); return dummy; }
     if (opts.behind) return behind(srcIn, opts.close && opts.dist == null ? Object.assign({}, opts, { dist: 0.35 }) : opts);
@@ -2373,7 +2381,7 @@
       let started2 = false;
       const go = () => {
         if (started2) return; started2 = true;
-        const vs = pickV(); if (!vs.length) { resolve(false); return; }
+        const vs = pickV(); if (want.vox === 0 || held || !vs.length) { resolve(false); return; }
         const u = new SpeechSynthesisUtterance(text);
         u.voice = vs[0]; u.lang = vs[0].lang; u.rate = o.rate || 0.75; u.pitch = o.pitch != null ? o.pitch : 0.1; u.volume = 1;
         let done = false; const fin = (ok) => { if (!done) { done = true; resolve(ok); } };
@@ -2387,10 +2395,11 @@
   }
   function mech(text, o = {}) {
     text = String(text || '').trim();
-    if (!text) return Promise.resolve(false);
+    if (!text || want.vox===0 || held) return Promise.resolve(false);
     const wait = o.wait != null ? +o.wait : 2500;
     const abP = mechPrepare(text);
     return Promise.race([abP, new Promise((r) => setTimeout(() => r('late'), wait))]).then((ab) => {
+      if (want.vox===0 || held) return false;
       if (!ab || ab === 'late' || !started || ctx.state !== 'running') return mechSpeech(text, o);
       return bufferOf(ab).then((buf) => new Promise((res) => {
         const S = mechOn(ctx, o.out || graph.vfx, buf, o, ctx.currentTime + 0.02);   // o.out: volume.js's own path
@@ -3459,6 +3468,10 @@
     volume: safe((v, o = {}) => {
       want.volume = clamp(+v, 0, 1); want.vox = clamp(o.voice != null ? +o.voice : want.volume, 0, 1);
       const t = o.t != null ? Math.max(0, +o.t) : 0.02;
+      if (!want.vox) {
+        for (const h of speakingNow) h.stop();
+        if (root.speechSynthesis?.speaking) root.speechSynthesis.cancel();
+      }
       if (started) { setP(graph.master.gain, want.volume, t); setP(graph.vox.gain, want.vox, t); }
     }, 'volume'),
     bindStage: safe(bindStage, 'bindStage'),

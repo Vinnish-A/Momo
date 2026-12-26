@@ -119,7 +119,7 @@ async def session_log(request: Request):
 async def tts(request: Request):
     body = await request.json()
     try:
-        clip = await speech.speak(body['text'][:48], body.get('reading', ''))
+        clip = await speech.speak(body['text'][:240], body.get('reading', ''))
     except Exception as exc:
         log.warning('tts failed error=%s %s', type(exc).__name__, exc)
         clip = None

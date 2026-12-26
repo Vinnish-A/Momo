@@ -216,7 +216,7 @@ async function main() {
   }
   // 8. 奶龙大笑只是第一幕起哄的兜底：别的窗口、窗口外、撕破脸以后都不演
   {
-    const { WW, played } = makeWorld({ clips: { nailoong_belly_laugh: { ms: 20 } }, withClient: true });
+    const { WW, played } = makeWorld({ clips: { nailoong_belly_laugh: { ms: 20 } }, plans: { M65: { ms: 20 } }, withClient: true });
     await WW.action.ready;
     WW.action.open('other_window', { allow: 1 });
     assert.strictEqual(WW.action.request({ id: 'act1_hype_fallback' }).handled, false, 'not in another window');
@@ -231,7 +231,7 @@ async function main() {
     WW.action.open('act1_hype', { allow: 1 });
     WW.api.applyOutcome({ ok: true, motions_v2_plan: { requested_action: { id:'nailoong_belly_laugh', code:'M65' } } }, '翻个跟头', { paid: true });
     await sleep(5); await WW.action.settled();
-    assert.deepStrictEqual(played, ['nailoong_belly_laugh'], 'plays in the act-1 hype window');
+    assert.deepStrictEqual(played, ['plan:M65'], 'plays in the act-1 hype window');
     console.log('  [PASS] 奶龙 fallback only in the act-1 hype window');
   }
   // 9. 点播指令：/80 兑同价固定项，/200 描述 是自定义动作；积分不够不扣；起哄窗口里付过的才照做
@@ -292,7 +292,7 @@ async function main() {
   }
   {
     for (const desc of ['站起来','举手','点点头']) {
-      const { WW, played } = makeWorld({ withClient:true, clips:{
+      const { WW, played } = makeWorld({ withClient:true, plans: {M65:{ms:20}}, clips:{
         wave_small:{ms:20}, nailoong_belly_laugh:{ms:20},
       } });
       await WW.action.ready;
@@ -318,7 +318,7 @@ async function main() {
       assert.strictEqual(balance,40);
       assert.deepStrictEqual(notices.length,1); assert.ok(notices[0].endsWith(' 点播了 '+desc));
       assert.deepStrictEqual(messages,[['芝士焗饭','桌子太小啦']]);
-      assert.deepStrictEqual(played,['nailoong_belly_laugh']);
+      assert.deepStrictEqual(played,['plan:M65']);
       assert.ok((await WW.action.settled()).done);
     }
   }
