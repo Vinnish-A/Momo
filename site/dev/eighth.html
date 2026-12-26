@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>寞寞自习 · 第八张</title>
+<link rel="icon" href="/img/ui/favicon.svg">
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  html { scrollbar-gutter: auto; }
+  #topbar .topbar-in { height: 56px; padding-block: 0; flex-wrap: nowrap; }
+  .sound { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; }
+  .sound input { width: clamp(60px, 18vw, 110px); margin: 0; accent-color: var(--accent); cursor: pointer; }
+  #player-slot { box-shadow: var(--shadow-3); }
+  video, .hud, #capture { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+  .hud { container-type: inline-size; pointer-events: none; }
+  #capture { display: flex; align-items: end; justify-content: end; padding: 2%; border: none; background: transparent; z-index: 6; }
+  #capture:disabled { cursor: progress; }
+  #capture span { display: flex; align-items: center; gap: 8px; background: white; color: var(--ink); border-radius: 6px; padding: 10px 18px; box-shadow: var(--shadow-2); font-weight: 600; }
+  #capture:enabled:hover span { background: var(--accent-soft-2); color: var(--accent-ink); }
+  #capture:disabled span { color: white; background: #15131ac9; }
+  #capture svg { width: 20px; height: 20px; }
+  #info-bar { padding-right: 4px; }
+  .stats, .audience { display: flex; gap: 6px; align-items: center; color: var(--ink-2); font-size: 13px; }
+  .stats .ic { color: var(--accent); }
+  .audience { margin-right: 6px; }
+  .chat-head strong { color: var(--accent-ink); }
+  #history { flex: 1; display: flex; flex-direction: column; justify-content: end; gap: clamp(4px, 1vh, 12px); padding: 12px 0; }
+  #history .msg { padding: 8px 14px; align-items: center; }
+  #history .m-name { cursor: auto; text-decoration: none; margin-right: 8px; }
+  #history .m-av, #history img { width: 24px; height: 24px; }
+  @media (max-width: 1080px) {
+    .chat-col { height: 460px; }
+  }
+  @media (max-width: 760px) {
+    #topbar { margin-bottom: 0; }
+    #site-name { font-size: 20px; }
+    #capture span { padding: 8px 12px; font-size: 13px; }
+    #info-bar { padding: 15px 14px 18px; }
+    #stream-title { font-size: clamp(12px, 4vw, 16px); }
+    .stats { display: none; }
+    .chat-col { height: auto; min-height: 415px; margin-bottom: 12px; }
+    #history { gap: 4px; }
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    .live-row { grid-template-columns: minmax(0, 1fr) 245px; gap: 10px; }
+    #topbar .topbar-in { height: 44px; }
+    .chat-col { height: 385px; min-height: 0; }
+    #history { gap: 0; }
+    .stats { display: none; }
+  }
+  /* Keep the video itself outside of the container used to size the broadcast badges. */
+  video[data-hit] { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1000;
+    object-fit: cover; border-radius: 0; cursor: none; background: black; }
+  /* Moving grain swamps the H.264 motion detail. Reuse the room's camera grain. */
+  .hud::before { content: ""; position: absolute; inset: 0; background: url(/img/ui/grain.png); opacity: 0; }
+  video[data-hit] + .hud { position: fixed; inset: -9%; width: auto; height: auto; z-index: 1001;
+    animation: grain .54s steps(4) infinite; }
+  video[data-hit] + .hud::before { opacity: 1; }
+  video[data-hit] + .hud > * { display: none; }
+  @media (max-aspect-ratio: 4/3) {
+    video[data-hit="1"] { object-position: 19% center; }
+    video[data-hit="2"] { object-position: 56% center; }
+    video[data-hit="3"] { object-position: 45% center; }
+  }
+</style>
+</head>
+<body>
+<header id="topbar">
+  <div class="topbar-in wrap">
+    <div class="brand"><img class="brand-mark" src="/img/ui/av-her.svg" alt=""><span id="site-name">寞寞自习</span></div>
+    <label class="sound"><svg class="ic"><use href="/img/ui/icons.svg#i-volume"/></svg>试演音量
+      <input id="volume" type="range" min="0" max="100" value="70">
+    </label>
+  </div>
+</header>
+<main class="live-row wrap">
+  <div class="player-col">
+    <div id="player-slot">
+      <video preload="auto" playsinline disablepictureinpicture disableremoteplayback poster="/motions/fixtures/eighth/work00.jpg" aria-label="寞寞的直播画面"></video>
+      <div class="hud">
+        <div class="ov ov-badge"><span class="live"><i></i>直播中</span></div>
+        <div class="ov ov-right"><span class="ov-chip"><svg class="ic"><use href="/img/ui/icons.svg#i-mic-off"/></svg>麦克风已静音</span></div>
+      </div>
+      <button id="capture" type="button" aria-live="polite" disabled>
+        <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+          <path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4.3"/>
+        </svg><b>正在载入…</b></span>
+      </button>
+    </div>
+    <div id="info-bar">
+      <div class="ib-host">
+        <div class="ib-av"><img src="/img/ui/av-her.svg" alt=""><span class="lv">直播中</span></div>
+        <div class="ib-main">
+          <h1 id="stream-title">陪你自习 · 第1030天 · 今天也一起加油</h1>
+          <div class="ib-meta"><span class="host">寞寞</span><span class="tag">学习</span><span class="tag">陪伴</span><span class="tag">不露脸</span></div>
+        </div>
+      </div>
+      <div class="stats"><svg class="ic"><use href="/img/ui/icons.svg#i-heart"/></svg>4216</div>
+    </div>
+  </div>
+  <aside class="chat-col">
+    <div id="chat">
+      <div class="chat-head"><strong>公屏</strong><span class="audience"><svg class="ic"><use href="/img/ui/icons.svg#i-user"/></svg>4人</span></div>
+      <div class="chat-pin"><svg class="ic"><use href="/img/ui/icons.svg#i-pin"/></svg>主播平时打字回复</div>
+      <div id="history"></div>
+    </div>
+  </aside>
+</main>
+<div id="outside" hidden><button type="button" class="bo-re" hidden>重新进入</button></div>
+<script type="module">
+  const video = document.querySelector('video');
+  const capture = document.querySelector('#capture');
+  const label = capture.querySelector('b');
+  const outside = document.querySelector('#outside');
+  const back = outside.querySelector('button');
+  const volume = document.querySelector('#volume');
+
+  // A local snapshot of the preceding warnings. No live chat or game session.
+  const messages = ['别拍', '说了别拍', '你拍了三张了', '好看吗', '她不让拍了', '删掉。', '……'];
+  document.querySelector('#history').innerHTML = messages.map((line, i) => {
+    const her = i !== 4;
+    return `<div class="msg${her ? ' is-her' : ''}">
+      <span class="m-av"><img src="/img/ui/av-${her ? 'her' : 'xiaoman'}.svg" alt=""></span>
+      <div class="m-body">${her ? '<span class="tag-host">主播</span>' : ''}<span class="m-name">${her ? '寞寞' : '小满'}</span>${line}</div>
+    </div>`;
+  }).join('');
+
+  function setVolume() { video.volume = volume.valueAsNumber / 100; }
+  volume.oninput = setVolume;
+  setVolume();
+  // iOS reserves audio level control for the hardware keys.
+  if (video.volume === 1) volume.parentElement.hidden = true;
+
+  // The three cuts share the 30 fps media clock with the baked impact sounds.
+  function present(time) {
+    const frame = Math.round(time * 30);
+    if (frame < 275) return;
+    const hit = frame < 286 ? '1' : frame < 301 ? '2' : '3';
+    if (video.dataset.hit !== hit) video.dataset.hit = hit;
+  }
+
+  let playing = false;
+  let callback;
+  function nextFrame() {
+    if (video.requestVideoFrameCallback) {
+      callback = video.requestVideoFrameCallback((_, meta) => {
+        present(meta.mediaTime);
+        nextFrame();
+      });
+    } else {
+      callback = requestAnimationFrame(() => {
+        present(video.currentTime);
+        nextFrame();
+      });
+    }
+  }
+  function stop() {
+    playing = false;
+    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(callback);
+    else cancelAnimationFrame(callback);
+    video.pause();
+    delete video.dataset.hit;
+  }
+  function offer(text, action) {
+    label.textContent = text;
+    capture.disabled = false;
+    capture.hidden = false;
+    capture.onclick = action;
+  }
+  function failed(error) {
+    console.error('第八张试演', error);
+    stop();
+    offer('载入失败，点击重试', load);
+  }
+
+  async function play() {
+    if (!playing) {
+      playing = true;
+      capture.hidden = true;
+      nextFrame();
+    }
+    try {
+      await video.play();
+    } catch (error) {
+      if (error.name === 'AbortError' && (away() || !playing)) return;
+      if (error.name !== 'NotAllowedError') return failed(error);
+      stop();
+      offer('点击播放', play);
+    }
+  }
+
+  function ready() { offer('截第八张', play); }
+  async function load() {
+    capture.disabled = true;
+    label.textContent = '正在载入…';
+    try {
+      // Download the complete short take before starting. No network waits mid-shot.
+      const response = await fetch('/motions/fixtures/eighth/take.mp4');
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const blob = await response.blob();
+      if (video.src) URL.revokeObjectURL(video.src);
+      video.onloadeddata = ready;
+      video.onerror = () => failed(video.error);
+      video.src = URL.createObjectURL(blob);
+    } catch (error) { failed(error); }
+  }
+
+  function away() { return document.hidden || !document.hasFocus(); }
+  function attentionChanged() {
+    if (!playing || video.ended) return;
+    if (away()) video.pause();
+    else if (video.paused) play();
+  }
+  document.addEventListener('visibilitychange', attentionChanged);
+  window.addEventListener('blur', attentionChanged);
+  window.addEventListener('focus', attentionChanged);
+  window.addEventListener('keyup', event => {
+    if (capture.hidden || capture.disabled) return;
+    if (event.key === 'PrintScreen' || (event.code === 'Space' && event.target === document.body)) capture.click();
+  });
+  video.onended = () => {
+    outside.hidden = false;
+    document.documentElement.classList.add('is-outside');
+    stop();
+    setTimeout(() => { back.hidden = false; back.focus({ preventScroll: true }); }, 750);
+  };
+  back.onclick = () => {
+    back.hidden = true;
+    video.addEventListener('seeked', () => {
+      document.documentElement.classList.remove('is-outside');
+      outside.hidden = true;
+      ready();
+      capture.focus({ preventScroll: true });
+    }, { once: true });
+    video.currentTime = 0;
+  };
+  load();
+</script>
+</body>
+</html>
