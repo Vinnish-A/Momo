@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>寞寞自习 · 第 1030 天</title>
+    <link rel="icon" href="/img/ui/favicon.svg" />
+    <link rel="stylesheet" href="wall.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/three.module.js",
+          "three/addons/": "/vendor/three/addons/",
+          "@pixiv/three-vrm": "/vendor/three-vrm/three-vrm.module.js"
+        }
+      }
+    </script>
+    <script src="/js/core/bus.js"></script>
+    <script src="/js/world/action.js"></script>
+  </head>
+  <body>
+    <div id="source"></div>
+    <main>
+      <section id="view"><iframe title="寞寞自习" src="room.html"></iframe></section>
+      <aside id="rail">
+        <div id="people"></div>
+        <section id="detail">
+          <header>
+            <strong>私聊</strong><button id="mail">私聊</button><button id="public">公屏</button
+            ><button id="notes">留字</button>
+          </header>
+          <div class="log" tabindex="0"></div>
+        </section>
+      </aside>
+    </main>
+    <dialog><img alt="27 的截图" /><button aria-label="关闭">×</button></dialog>
+    <script type="module" src="desk.js"></script>
+  </body>
+</html>

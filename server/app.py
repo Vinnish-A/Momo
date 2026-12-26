@@ -19,6 +19,7 @@ os.environ.setdefault('MOMO_STATE', str(ROOT / 'server/state'))
 
 from mogents import regs, router, stage_routes, usage
 import admin
+from glory import api as glory_api
 import board
 import memelearn
 import sessionlog
@@ -161,6 +162,7 @@ async def index(request: Request):
     return Response(content=html, media_type='text/html; charset=utf-8', headers={'Cache-Control': 'no-cache'})
 
 
+app.include_router(glory_api)
 app.include_router(admin.router)                   # 管理面板(admin.py)：要在静态站之前挂上
 
 if not MOMO_MODEL.is_file() or not all((MOTION_IMAGES / name).is_dir() for name in MOTION_IMAGE_DIRS):

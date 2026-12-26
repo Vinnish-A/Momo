@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <base href="/" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <link rel="stylesheet" href="/glory/desk/room.css" />
+  </head>
+  <body class="route-live" data-mtab="chat">
+    <div id="app">
+      <header id="topbar">
+        <div class="wrap topbar-in">
+          <div class="brand">
+            <img class="brand-mark" src="/img/ui/av-her.svg" width="36" height="36" /><span>寞寞自习</span>
+          </div>
+          <nav class="nav"><a class="is-on">直播</a><a>回放</a><a>会员</a><a>关于</a></nav>
+          <div id="account" hidden>
+            <img alt="" /><strong></strong> <button id="follow">实时</button
+            ><button id="exit">退出视角 <kbd>Esc</kbd></button>
+          </div>
+        </div>
+      </header>
+      <main class="view" id="view-live">
+        <section class="wrap live-row">
+          <div class="player-col">
+            <div id="player-slot">
+              <div id="player">
+                <div id="stage-host"><canvas width="960" height="540"></canvas></div>
+              </div>
+              <button id="interfere" hidden>干扰画面</button>
+              <div id="replay" hidden>
+                <canvas width="640" height="360"></canvas>
+                <div>
+                  <button id="play" aria-label="播放或暂停">Ⅱ</button><time></time
+                  ><input type="range" min="0" max="13660" step="1" aria-label="回放进度" />
+                </div>
+              </div>
+            </div>
+            <section id="questions">
+              <h2>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="3" />
+                  <path d="m3 6 9 7 9-7" /></svg
+                >提问箱
+              </h2>
+              <div class="qb-hist" tabindex="0"></div>
+            </section>
+          </div>
+          <div class="chat-col">
+            <aside id="chat"></aside>
+            <aside id="personal" hidden>
+              <div id="views">
+                <button data-view="public">公屏</button><button data-view="dm">私聊</button
+                ><button data-view="archive">回放</button><button data-view="history">历史</button>
+              </div>
+              <div id="contacts"></div>
+              <div class="dm-thread-head" id="context"></div>
+              <div id="feed" tabindex="0"></div>
+              <div id="writer">
+                <button id="draft" hidden><img alt="27 的截图" hidden /><span></span></button>
+                <div id="receipt" hidden></div>
+                <div id="pending" hidden><span></span><button id="remove">撤回</button></div>
+                <form>
+                  <input id="ink" autocomplete="off" />
+                  <footer>
+                    <span></span><button type="button" id="place">留在此框</button
+                    ><button id="send">立即递话</button>
+                  </footer>
+                </form>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/js/core/bus.js"></script>
+    <script src="/js/core/clock.js"></script>
+    <script src="/js/ui/strings.js"></script>
+    <script src="/js/ui/util.js"></script>
+    <script>
+      const values = new Map();
+      Object.defineProperty(window, 'localStorage', {
+        value: {
+          getItem: (key) => values.get(key) ?? null,
+          setItem: (key, v) => values.set(key, v),
+          removeItem: (key) => values.delete(key),
+        },
+      });
+      WW.director = { st: { stage: 1, said: {} } };
+    </script>
+    <script src="/js/ui/live.js"></script>
+    <script src="/js/ui/chat.js"></script>
+
+    <script src="/glory/desk/room.js"></script>
+  </body>
+</html>

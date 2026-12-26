@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ω · 光荣的进化</title>
+<link rel="stylesheet" href="./room.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/","@pixiv/three-vrm":"/vendor/three-vrm/three-vrm.module.js"}}</script>
+<script src="/js/core/bus.js"></script>
+<script src="/js/world/action.js"></script>
+<script src="/js/lag.js"></script>
+</head>
+<body>
+<main>
+  <header><strong>Ω</strong><span>第 1030 天</span><i></i><time>00:00:00</time><b>LIVE</b></header>
+  <nav aria-label="观众"></nav>
+  <section id="wall">
+    <div id="left">
+      <article id="feed">
+        <div id="player"></div>
+        <div id="caption"></div>
+        <span id="label"></span>
+        <div id="pen" hidden></div>
+        <div id="edge" tabindex="0" role="slider" aria-label="画框" aria-valuemin="0" aria-valuemax="1"></div>
+      </article>
+      <article id="history"><h2></h2><div class="scroll"></div></article>
+    </div>
+    <aside>
+      <article id="public"><h2>公屏</h2><div class="scroll"></div></article>
+      <article id="box"><h2>提问箱</h2><div class="scroll"></div></article>
+    </aside>
+  </section>
+  <form><span id="recipient"></span><label id="deleted"></label><input autocomplete="off" spellcheck="false" maxlength="320" aria-label="灰字"><kbd>↵</kbd></form>
+</main>
+<section id="scene" hidden></section>
+<div id="veil"><div><em>IF</em><span>第 1030 天</span><h1>原主播苏醒</h1><button disabled aria-label="进入">···</button></div></div>
+<script type="module" src="./room.js"></script>
+</body>
+</html>
