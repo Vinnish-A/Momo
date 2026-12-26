@@ -161,11 +161,13 @@ def main() -> None:
             page.locator('.dlg-qbox textarea').fill(question)
             with page.expect_response('**/api/mogents/v6-step', timeout=5000) as response:
                 page.locator('.qb-actions .btn').click()
-            page.wait_for_function('!WW.ui.qbox.pending()', timeout=5000)
+            page.wait_for_function('!WW.ui.qbox.pending()', timeout=18000)
             return response.value.json()
 
         page.evaluate("WW.ui.qbox.open()")
+        page.evaluate("window.boxStart=performance.now()")
         submit('你喜欢喝热可可吗')
+        assert page.evaluate("performance.now()-boxStart >= 5400")
         assert page.locator('.qa .q i').first.inner_text() == '匿名'
         assert page.locator('.qa .a span').first.inner_text() == '已经凉了，喝不下了'
         assert page.evaluate('WW.ui.qbox.unread()')
@@ -207,7 +209,7 @@ def main() -> None:
         # Someone who left, and an old account: the card is delivered, nobody reads it, no request.
         count = len(calls)
         page.evaluate("WW.ui.dm.setStatus('夜航', 'offline')")
-        nobody = ('夜航', '橘子汽水', '在吗')
+        nobody = ('夜航', '橘子汽水', '在吗', '小林')
         cards = [forward(2, who).inner_text() for who in nobody]
         page.wait_for_timeout(2200)
         for who in nobody:
@@ -215,17 +217,29 @@ def main() -> None:
             assert len(sent) == 1 and sent[0]['self'] and sent[0]['read'] is False
         assert all('转发提问箱记录' in x and '未读' in x for x in cards) and len(calls) == count
         # Their member card opens the same thread, and typing there goes nowhere either.
-        for who in ('在吗',):
+        for who in ('在吗', '小林'):
             page.evaluate("who => WW.ui.memberCard.open(who)", who)
             page.locator(f'.mc-dm-btn[data-dm-target="{who}"]').click()
             assert page.locator('.dm-contact.is-on').get_attribute('data-who') == who
             page.locator('.ci-box textarea').fill('你还在吗')
             page.keyboard.press('Enter')
         page.wait_for_timeout(2200)
-        for who in ('在吗',):
+        for who in ('在吗', '小林'):
             sent = page.evaluate("who => WW.ui.dm.threads().find(t => t.name === who).messages", who)
             assert [(m['self'], m['read']) for m in sent] == [(True, False)] * 2, sent
         assert len(calls) == count
+        page.evaluate("""()=>{
+            const chat=WW.ui.chat;
+            chat.push({user:'芝士焗饭', text:'上一条发言'}, {now:true});
+            WW.ui.memberCard.open('芝士焗饭');
+        }""")
+        card = page.locator('.mcard')
+        assert '上一条发言' in card.inner_text()
+        page.evaluate("window.latestId=WW.ui.chat.push({user:'芝士焗饭', text:'刚发的新消息'}, {now:true})")
+        assert '刚发的新消息' in card.inner_text()
+        page.evaluate("WW.ui.chat.replace(latestId,{kind:'recall'})")
+        assert '上一条发言' in card.inner_text() and '刚发的新消息' not in card.inner_text()
+        page.keyboard.press('Escape')
         # Whoever blocked him cannot be picked.
         page.evaluate("WW.ui.dm.setStatus('芝士焗饭', 'blocked')")
         page.evaluate("WW.ui.qbox.open()")
@@ -249,7 +263,7 @@ def main() -> None:
 
         check_probe('门禁密码第一位是几')
         count = page.evaluate('WW.qbox.history().length')
-        # Control only the minigame result. Lock, completion and reopen use the real client and server.
+        # Control the minigame choice and results. Lock, completion and reopen use the real client and server.
         page.evaluate("""() => {
             window.savedGame=WW.director.playGame;
             window.gamesStarted=[];
@@ -260,7 +274,8 @@ def main() -> None:
             // 提问箱小游戏开场：她看着镜头说一句再弹游戏。这页没有舞台，只记她说了哪句
             const listeners = new Map();
             WW.stage ||= new Proxy({
-                performer:{on:(key,fn)=>{listeners.set(key,fn);return ()=>listeners.delete(key)}},
+                herHidden:false, buffering:false, writeActive:false, rig:{phoneState:'desk',mugOnDesk:true},
+                performer:{layers:{},typer:{on:false},on:(key,fn)=>{listeners.set(key,fn);return ()=>listeners.delete(key)}},
                 has:id=>id.startsWith('qbox_invite_t'),
                 play:(id,{control}={})=>{
                     if (!id.startsWith('qbox_invite_t')) return Promise.resolve({done:false});
@@ -298,20 +313,29 @@ def main() -> None:
         page.wait_for_function('WW.ui.qbox.isLocked() && !WW.ui.qbox.isOpen()')
         assert not errors, errors
         page.wait_for_function("gamesStarted.length===2")
-        page.evaluate("gameResult({result:'quit'})")
-        page.wait_for_function("says.length===4")
+        # Exit the real intro. The server still receives the loss, but she never says GM06.
+        page.evaluate("gameResult(savedGame('diff','password'))")
+        page.locator('.wwg-intro .wwg-btn').wait_for()
+        page.locator('.wwg-quit').click()
+        page.wait_for_function("WW.director.st.qbox.retry && !WW.director.st.qbox.completed")
         assert page.evaluate("!WW.ui.qbox.isOpen() && WW.ui.qbox.isLocked()")
-        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06']
+        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02']
         assert sum(path.endswith('/reopen') for path, _ in calls)==2
+        assert [data['result'] for path, data in calls if path.endswith('/reopen')] == ['win', 'lose']
         # Quitting counts as a loss. It does not advance the invitation, and the next game is another one.
         for n, result in [(3, "quit"), (4, "win")]:
             page.evaluate("WW.ui.qbox.open()")
             page.wait_for_function(f"gamesStarted.length==={n}")
             assert page.evaluate("WW.director.st.qbox.inviteTier") == 2
             assert page.evaluate("gamesStarted.at(-1)[0] !== gamesStarted.at(-2)[0]")
-            page.evaluate("result=>gameResult({result,reason:'ignored'})", result)
-            page.wait_for_function(f"says.length==={n+2}")
-        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06', 'GM06', 'GM05']
+            if result == 'quit':
+                page.evaluate("gameResult(savedGame('diff','password'))")
+                page.locator('.wwg-intro .wwg-btn').click()
+                page.locator('.wwg-quit').click()
+            else:
+                page.evaluate("gameResult({result:'win'})")
+            page.wait_for_function(f"says.length==={n+1}")
+        assert page.evaluate("says") == ['GM01', 'GM05', 'GM02', 'GM06', 'GM05']
         page.wait_for_function("WW.ui.qbox.isOpen()")
         assert page.evaluate("!WW.ui.qbox.isLocked() && WW.director.st.qbox.quota===4")
         page.evaluate("WW.bus.emit('story:stage',{stage:3}); WW.ui.qbox.open()")

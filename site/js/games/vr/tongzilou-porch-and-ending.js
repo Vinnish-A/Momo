@@ -292,8 +292,8 @@ export const FOLEY_TRIM_DB = {
   metal_door_creak_heavy: -1.4,
   iron_door_slam_1: -2.3, iron_door_slam_2: 1.1, iron_door_slam_lock: 3.0,
   door_pound_frantic_metal: -6.4, door_pound_muffled: -0.9, relay_click: -5.8,
-  door_knock_metal_1: -4.9, door_knock_metal_2: -4.1, door_knock_metal_3: -3.8,
-  door_knock_metal_4: -3.8, door_knock_metal_5: -4.2, door_knock_metal_6: -4.9,
+  door_knock_metal_1: -1.9, door_knock_metal_2: -1.1, door_knock_metal_3: -0.8,
+  door_knock_metal_4: -0.8, door_knock_metal_5: -1.2, door_knock_metal_6: -1.9,
   door_pound_metal_1: 2.3, door_pound_metal_2: -0.9, door_pound_metal_3: -2.2,
   door_pound_metal_4: -0.3, door_pound_metal_5: -0.7, door_pound_metal_6: -2.2,
   step_corridor_1: 5.4, step_corridor_2: 4.0, step_corridor_3: 5.2,
@@ -302,7 +302,8 @@ export const FOLEY_TRIM_DB = {
   step_stair_4: -3.5, step_stair_5: -3.4, step_stair_6: -4.7,
   steps_run_concrete: 6.0, steps_run_stairs: 1.7,
   fluorescent_start: 4.9, fluorescent_flicker_loop: 3.5, pen_scribble_frantic: 2.7,
-  rain_behind_door_loop: -5.1, rain_stairwell_loop: -6.9,
+  rain_behind_door_loop: -5.1, rain_stairwell_loop: -9.9,
+  rain_window: -3, corridor_night_tone_loop: -3, apex_bright_room_tone: -3,
   shriek_chase_1: 0.9, shriek_chase_2: 1.8, shriek_chase_3: 1.3,
   scream_far_1: 1.6, scream_far_2: 1.4, scream_far_3: 0.2, scream_far_4: 3.8,
   wet_cloth_slap_1: 4.1, wet_cloth_slap_2: 2.6, wet_cloth_slap_3: 5.1, wet_cloth_slap_4: 3.0,
@@ -755,9 +756,9 @@ export class RealRecordedFoleyEngine {
   // 慢敲用指节敲铁门，急砸用砸铁门，各自随机轮换
   playKnock(heavy) {
     if (heavy) {
-      this.playSample(this.pickVariant('door_pound_metal', 6), { gain: 0.42, rate: 0.96, wet: 0.48 });
-      this.playSample(this.pickVariant('door_pound_metal', 6), { gain: 0.46, rate: 0.94, delay: 0.15, wet: 0.52 });
-      this.playSample(this.pickVariant('door_pound_metal', 6), { gain: 0.58, rate: 0.98, delay: 0.29, wet: 0.56 });
+      this.playSample(this.pickVariant('door_pound_metal', 6), { gain: 0.53, rate: 0.96, wet: 0.48 });
+      this.playSample(this.pickVariant('door_pound_metal', 6), { gain: 0.58, rate: 0.94, delay: 0.15, wet: 0.52 });
+      this.playSample(this.pickVariant('door_pound_metal', 6), { gain: 0.73, rate: 0.98, delay: 0.29, wet: 0.56 });
     } else {
       this.playSample(this.pickVariant('door_knock_metal', 6), { gain: 0.48, rate: 1.02, wet: 0.42 });
       this.playSample(this.pickVariant('door_knock_metal', 6), { gain: 0.44, rate: 0.99, delay: 0.18, wet: 0.42 });

@@ -127,13 +127,13 @@
   async function offer(delay) {
     if (!await rest(delay)) return;
     const st = N;
-    if (!st.names || !st.names.length) st.names = [...t('nickOffers')].sort(() => Math.random() - 0.5);
+    if (!st.names || !st.names.length) st.names = [...rules().rules.offers].sort(() => Math.random() - 0.5);
     const name = st.names.pop(); st.hers = true;
     if (await write(name, { offered: name }) && await rest(5200) && await erase()) offer(700);
   }
   function accept() {
     const st = N, name = st.offer; if (!name) return;
-    if (st.hers) st.given = name;
+    st.given = st.hers ? name : null;
     st.input.value = name; st.input.dispatchEvent(new Event('input')); st.input.focus();
   }
   // 你自己在打字，她就收笔。停下来时打的是别人的名字，不等提交她就擦掉；你自己删光的名字，她替你写回来
@@ -141,6 +141,8 @@
     const st = N, v = st.input.value.trim();
     if (st.eye) return;
     hush();
+    if (st.input.value === st.given) return;
+    st.given = null;
     if (v) {
       if (len(v) >= len(st.draft)) st.draft = v;
       if (!await rest(850) || st.checking) return;
@@ -198,6 +200,14 @@
     const st = N; if (!st || st.checking) return;
     const value = st.input.value.trim();
     if (!value) return;
+    // 只认这一次收下的原文。去空格、改字、把自己删掉的名字捡回来都照常检查。
+    if (st.given && st.input.value === st.given) {
+      st.submitted = st.given;
+      hush();
+      nick.result({ok:true, name:st.given});
+      return;
+    }
+    st.given = null;
     if (sentenceLike(value)) {
       st.sentence = value;
       st.submitted = value;
@@ -222,7 +232,7 @@
       if (hadEye && ui.chat) ui.chat.setMark(true);
       // 硬切：眼睛直接没了，对话框直接关
       stopEye();
-      st.result = { name, avatar: st.avatar, reading: r.reading, byPen: st.submitted === st.given };
+      st.result = { name, avatar: st.avatar, reading: r.reading, byPen: !!st.given && name === st.given && st.submitted === st.given };
       _.modal.close(st.modal, 'ok');
       // 刚才当名字打进来的那句话，放回弹幕输入框（不替你发）
       if (st.sentence && ui.chat && !ui.chat.inputValue()) setTimeout(() => { if (!ui.chat.inputValue()) ui.chat.setInput({ value: st.sentence }); }, 60);

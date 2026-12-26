@@ -5,14 +5,6 @@
   const { WW } = window;
   const D = () => WW.director, A = () => WW.audio;
   const behind = () => import('./behind.js');
-  // 到时限没回来，每一次从哪儿演起
-  const PLAN = {
-    1: ['knock', 'pound', 'quiet', 'appear', 'lunge'],
-    2: ['pound', 'quiet', 'appear', 'lunge'],
-    3: ['appear', 'lunge'],
-    4: ['lunge'],
-  };
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let root = null, ending = null, armed = false;
 
   const mark = (n, step, why = D().st.outside?.why) => { D().st.outside = { n, step, why }; D().save(); };
@@ -74,16 +66,37 @@
     if (live) A().sfx('pencil_glide', { gain: 3, rate: 0.82, bus: 'fx' });
   }
 
-  // 被踢的那一刻：黑屏、那行字，过一会儿被划掉。door：同桌时拒绝，门外砸一阵，贴着耳朵一句
+  function reenter() {
+    const existing = root.querySelector('.bo-re');
+    if (existing) return existing;
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'bo-re'; back.textContent = '重新进入';
+    root.append(back);
+    return back;
+  }
+
+  // 黑屏时就能点。踢出这段演完、服务端记下次数以后，present 才能发回房请求。
   async function out(n, { door = false } = {}) {
     dark();
-    const t = words();
-    setTimeout(() => keep(true), door ? 5000 : 0);
+    const t = words(), back = reenter();
     setTimeout(() => { if (t.isConnected) strike(t, true); }, door ? 5200 : 3000);
-    if (!door) return;
-    WW.horror.pound(3.6);
-    A().voice('./audio/voice/v2/TM34.mp3', { close: true, delay: 3.7 });
-    await wait(5000);
+    keep(true);
+    if (!door) {
+      back.onclick = () => { back.disabled = true; };
+      return;
+    }
+    const stop = WW.horror.pound(3.6);
+    const voice = A().voice('./audio/voice/v2/TM34.mp3', { close: true, delay: 3.7 });
+    await new Promise(resolve => {
+      const timer = setTimeout(resolve, 5000);
+      back.onclick = () => {
+        back.disabled = true;
+        clearTimeout(timer);
+        stop();
+        voice.stop();
+        resolve();
+      };
+    });
   }
   // 第四次被踢，或者回来了却不还笔：没有等待，尖啸和脸一起扑上来
   // door：她走开以后玩家干站到头，门是被撞开的，撞门声和脸同一帧
@@ -100,34 +113,31 @@
     mark(n, 'wait', s.kick.cause);
     dark();
     if (!root.querySelector('.bo-t')) strike(words(), false);
-    root.querySelector('.bo-re')?.remove();
-    const back = document.createElement('button');
-    back.type = 'button'; back.className = 'bo-re'; back.textContent = '重新进入';
-    root.append(back);
-    let around = null, gone = false, whole = !document.hidden;
+    const back = reenter();
+    if (back.disabled) return send('/return');
+    let around = null;
     const stop = () => { around?.abort(); around = null; };
-    // 第二次一黑屏就在拍门，第三次脸已经在显；切走就停，回来按剩下的时间接上
+    // 敲门、拍门、显脸都在宽限内。刷新或切回来只补剩下的，直到扑脸才关门。
     const begin = () => {
       stop();
-      if (document.hidden) { whole = false; return; }
+      if (document.hidden || back.disabled) return;
       around = new AbortController();
-      const sec = (until - performance.now()) / 1000, { signal } = around;
-      if (sec <= 0 || n === 1) return;
-      const step = n === 2 ? behind().then((m) => m.hammer(signal, sec)) : behind().then((m) => m.show(root, signal, s.grace, s.grace - sec));
-      step.catch((e) => { if (!signal.aborted) console.error('[outside]', e); });
+      const { signal } = around;
+      behind().then(m => m.approach(root, signal, n, until))
+        .catch(e => { if (!signal.aborted) console.error('[outside]', e); });
     };
     document.addEventListener('visibilitychange', begin);
-    cleanup(() => { document.removeEventListener('visibilitychange', begin); if (!gone) stop(); });
+    cleanup(() => { document.removeEventListener('visibilitychange', begin); stop(); });
     begin();
     keep(true);
-    back.onclick = () => { back.disabled = true; send('/return'); };
+    back.onclick = () => {
+      back.disabled = true;
+      stop();
+      send('/return');
+    };
     later(left, () => {
       if (back.disabled) return;
-      gone = true;
-      back.remove(); root.querySelector('.bo-t').remove();
-      if (n !== 3) stop();
-      // 拍门、显脸要是当着他的面演完了，就往下接；他没在看，从头来
-      if (whole && n > 1) mark(n, n === 2 ? 'quiet' : 'lunge');
+      around?.abort('lunge');
       end({ times: n });
       send('/return', { late: true });
     });
@@ -136,21 +146,20 @@
   async function seen() {
     while (document.hidden) await new Promise((resolve) => document.addEventListener('visibilitychange', resolve, { once: true }));
   }
-  // 按次序往下演。页面切走就停，等他回来从这一次的头上演
+  // 最后扑上来这一刻必须让玩家看到。
   async function play(n, door = false) {
-    const plan = PLAN[n], m = await behind(), o = D().st.outside;
-    let from = o?.n === n && plan.includes(o.step) ? o.step : plan[0];
+    const m = await behind();
     keep(true);
+    mark(n, 'lunge');
     for (;;) {
       await seen();
       const away = new AbortController(), leave = () => away.abort();
       document.addEventListener('visibilitychange', leave);
       try {
-        for (const step of plan.slice(plan.indexOf(from))) { mark(n, step); await m[step](root, away.signal, n, door); }
+        await m.lunge(root, away.signal, door);
         break;
       } catch (error) {
         if (!away.signal.aborted) throw error;
-        from = plan[0];
       } finally {
         document.removeEventListener('visibilitychange', leave);
       }
@@ -163,6 +172,8 @@
     const o = D().st.outside;
     if (o?.n === times && o.step === 'done') return Promise.resolve();
     dark();
+    root.querySelector('.bo-re')?.remove();
+    root.querySelector('.bo-t')?.remove();
     return ending ||= play(Math.min(4, times)).catch((e) => console.error('[outside]', e)).finally(() => { ending = null; });
   }
 

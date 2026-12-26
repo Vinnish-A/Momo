@@ -7,7 +7,7 @@
     slit.className = 'archive-slit';
     slit.style.cssText = 'position:absolute;z-index:4;top:0;height:100%;aspect-ratio:.58;pointer-events:none;'+
       'background:url('+face+') 25% 30% / 220% auto no-repeat;filter:brightness(.63) saturate(.6);'+
-      'mask-image:linear-gradient(90deg,#000 65%,transparent)';
+      'mask-image:radial-gradient(ellipse 50% 50%,#000 38%,rgba(0,0,0,.8) 55%,transparent 100%)';
     host.append(slit);
     return slit;
   }

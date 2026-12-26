@@ -73,30 +73,46 @@
     return (atPrefix + s).trim();
   }
   C.chatty = chatty;
-  // 观众的话一条一条来（用户 2026-12-09：「弹幕出现的太快了」）：两条观众发言之间隔 1.5–3 秒，排不上的往后推；
+  // 观众的话一条一条来（用户 2026-12-09：「弹幕出现的太快了」）：两条观众发言之间隔 2.5–4 秒，同一人连发还要给他打字的时间，排不上的往后推；
   // 推出去 9 秒还排不上的就不要了。她、你自己、平台、照片、高潮、刷屏（C.burstUntil / extra.now）不排。
   C.paceAt = 0; C.burstUntil = 0;
-  function paceDelay(user, extra) {
+  function paceDelay(user, text, extra) {
     if (extra.self || extra.now || isHerName(user)) return 0;
     if (extra.kind && extra.kind !== 'viewer') return 0;
     if (WW.climax?.running || C.burstUntil > now()) return 0;
-    const t = now(), at = Math.max(t, C.paceAt);
+    const t = now(), prev = C.recent.at(-1);
+    const typed = prev?.user === user ? prev.at + Math.min(8500, 2200 + [...text].length * 380) : 0;
+    const at = Math.max(t, C.paceAt, typed);
     if (at - t > 9000) return -1;
-    C.paceAt = at + rand(1500, 3000);
+    C.paceAt = at + rand(2500, 4000);
     return at - t;
   }
+  // 第一幕掉笔到收手，公屏只留玩家自己的话。前一拍排队的闲聊也别挤进来。
+  const penScene = () => ['drop_pen', 'pen_wait', 'catch_pen', 'blackout'].includes(WW.story?.current?.node);
   function show(user, text, extra = {}) {
+    if (penScene() && !extra.self && (!extra.kind || ['viewer', 'her'].includes(extra.kind))) return null;
     if (!extra.self && typeof text === 'string' && !extra.raw2) text = chatty(text, extra);
-    const d = paceDelay(user, extra);
+    const d = paceDelay(user, String(text), extra);
     if (d < 0) return null;
-    if (d > 120) { const ep = C.epoch; later(d, () => { if (ep !== C.epoch || WW.climax?.running || WW.director?.st?.ended || C.silent.has(user)) return; show(user, text, Object.assign({}, extra, { now: true })); }); return null; }
+    if (d > 120) {
+      const ep = C.epoch, ticket = WW.story?.current?.ticket;
+      later(d, () => {
+        if (ep !== C.epoch || ticket !== WW.story?.current?.ticket || WW.climax?.running ||
+            WW.director?.st?.ended || C.silent.has(user)) return;
+        show(user, text, Object.assign({}, extra, { now: true }));
+      });
+      return null;
+    }
     if (extra.now) { extra = Object.assign({}, extra); delete extra.now; }
-    const m = msgOf(user, text, extra);
+    const {invite = 0, ...display} = extra;
+    const m = msgOf(user, text, display);
     const id = ui()?.chat?.push(m);
+    if (invite && id == null) return null;
+    if (invite) C.paceAt = Math.max(C.paceAt, now() + 3000);
     // 平时也偶尔有弹幕飘过画面（用户：「别的地方偶尔也要出现弹幕」）：观众的话三成左右同时飘一条，最密 4 秒一条
-    if (id != null && !isHerName(user) && !extra.self && m.kind === 'viewer' && !WW.climax?.running && !WW.director?.st?.ended
+    if (id != null && !isHerName(user) && !extra.self && !extra.onVideo && m.kind === 'viewer' && !WW.climax?.running && !WW.director?.st?.ended
         && now() - (C.dmAt || 0) > 4000 && Math.random() < 0.32) { C.dmAt = now(); try { ui()?.live?.danmaku?.push?.(text, {}); } catch (e) { /* ignore */ } }
-    const rec = { id, user, text, self: !!extra.self, her: isHerName(user), at: now() };
+    const rec = { id, user, text, invite, ticket: WW.story?.current?.ticket, self: !!extra.self, her: isHerName(user), at: now() };
     C.recent.push(rec); if (C.recent.length > 40) C.recent.shift();
     if (!rec.self) { shownPush(text); WW.memes?.note?.(text); }   // 谁刷了梗（她、常驻观众、人群）：梗百科记下，接下来 90 秒有人接梗认得出
     if (rec.her) C.herLog.push(rec.at);
@@ -158,13 +174,12 @@
     try { for (const r of WW.nickname?.rejected?.(localStorage) || []) if (r?.name && r.name !== name) out.push(r.name); } catch (e) { /* ignore */ }
     return out.map((t) => String(t || '').trim()).filter((t) => [...t].length >= 2);
   }
+  function publicRows(n = 12) {
+    const priv = privateBits();
+    return C.recent.filter(r => r.self || !priv.some(x => String(r.text || '').includes(x))).slice(-n);
+  }
   function recentForApi(n = 12) {
-    const priv = privateBits(), out = [];
-    for (const r of C.recent) {
-      if (!r.self && priv.some((x) => String(r.text || '').includes(x))) continue;
-      out.push({ id: String(r.id ?? ''), user: r.user, text: r.text, self: r.self });
-    }
-    return out.slice(-n);
+    return publicRows(n).map(r => ({id:String(r.id ?? ''), user:r.user, text:r.text, self:r.self}));
   }
 
   // ---------- 她打字 ----------
@@ -182,8 +197,15 @@
     while (now() - t0 < max && d.inputValue && now() - (d.inputAt || 0) < 2000) await sleep(250);
   }
   async function herType(text, opts = {}) {
-    if (!text || (WW.story?.current?.absent && !opts.scripted)) return;   // 她人在门外，账号一个字不打
+    if (penScene() || !text || (WW.story?.current?.absent && !opts.scripted)) return;   // 她人在门外，账号一个字不打
     const ep = C.epoch;
+    const release = opts.noBody ? null : await WW.stage?.prepareReply?.();
+    try {
+      if (ep !== C.epoch && !opts.force || opts.valid && !opts.valid()) return;
+      return await typeLine(text, opts, ep);
+    } finally { release?.(); }
+  }
+  async function typeLine(text, opts, ep) {
     const len = [...text].length;
     const ms = opts.typingMs || Math.max(900, (len / rand(4, 6)) * 1000 + rand(300, 900));
     const stage = WW.stage;
@@ -191,6 +213,7 @@
     const body = !opts.noBody;
     if (opts.glance !== false && !gazeHeld()) stage?.gaze?.('monitor');
     await sleep(rand(250, 600));
+    if (opts.valid && !opts.valid()) return;
     if (body) { stage?.typing?.(true); if (!stage) WW.audio?.typing?.(true); }
     if (opts.hesitate) {
       ui()?.chat?.typing(true); await sleep(rand(700, 1400)); ui()?.chat?.typing(false);
@@ -205,6 +228,7 @@
     ui()?.chat?.typing(false);
     if (!opts.force && !opts.climax) await typingHold();
     if (body) { stage?.typing?.(false); if (!stage) WW.audio?.typing?.(false); }
+    if (opts.valid && !opts.valid()) return;
     if (ep !== C.epoch && !opts.force) return;
     if (WW.climax?.running && !opts.climax) return;      // 高潮有自己的编排：别的地方排着的她的话一律不出
     let out = text;
@@ -382,7 +406,7 @@
   }
   function herAway() { const S = WW.stage, d = WW.director; return !!(d?.herAway || S?.herHidden); }
   // 她的手和头被剧本占着（拿着手机、直勾勾看着你、破框）：等她空下来再打字
-  function busyBody() { const S = WW.stage, d = WW.director; return !!(S?.phone?.holding || d?.herStaring || (S?.breakoutMode && S.breakoutMode !== 'none')); }
+  function busyBody() { const S = WW.stage, d = WW.director; return !!(S?.performer?.waitingAtSeat || S?.phone?.holding || d?.herStaring || (S?.breakoutMode && S.breakoutMode !== 'none')); }
   // ---------- 剧本正在演：他说什么、发什么表情，她都不闲聊（用户 2026-12-09「这里剧情正在推进 还能接梗」）----------
   // 吓人的那一下（peakQuiet）、第四段那一串（人群贴图、芝士焗饭下楼、倒水、全静 → 机械音 → 敲门 → 我在你后面 → 拍肩 → 爬回来、别回头、第0001天）、高潮。
   // 拍子演完还留一小段：那口气还没缓过来。最多她留在戏里：不回，或者第四段起很偶尔一句「…」「嘘」
@@ -393,6 +417,7 @@
     const d = WW.director, st = d?.st || {};
     if (WW.climax?.running || (d?.climaxQueued && !st.ended)) return 'climax';
     if (st.ended) return '';
+    if (penScene()) return 'pen';
     if (d?.peakOn || d?.peakQuiet?.()) return 'peak';
     if (d?.beatOn && d.beatOn in SCRIPT_TAIL) return d.beatOn;
     for (const [k, u] of SCR) { if (now() < u) return k; SCR.delete(k); }
@@ -419,7 +444,7 @@
     let told = false;
     while (busyBody() && now() - t0 < 30000 && ep === C.epoch) {
       // 等久了有人替你说一句（她拿着手机、在忙）；她直勾勾看着你的时候不说（那份安静是故意的）
-      if (!told && es.length && now() - es[0].at > 6500) { told = true; noticeLine(phone ? 'phone' : WW.director?.herStaring ? 'stare' : 'busy'); }
+      if (!told && es.length && now() - t0 >= 10000 && !quietRoom() && !scriptOn()) { told = true; noticeLine(S?.phone?.holding ? 'phone' : WW.director?.herStaring ? 'stare' : 'busy'); }
       await vsleep(400);
     }
     for (const e of es) e.wait = '';
@@ -478,7 +503,7 @@
       return;
     }
     // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接。话照样交给后端：剧情和常驻都要知道玩家说了什么
-    const scr = PLAYER_KEYS.has(key) && !atOther ? (recs.map((r) => r.scr).find(Boolean) || scriptOn()) : '';
+    const scr = PLAYER_KEYS.has(key) && (!atOther || penScene()) ? (recs.map((r) => r.scr).find(Boolean) || scriptOn()) : '';
     const aboutHer = atOther && recs.some((r) => namesHer(r.text) || /她/.test(r.text));   // @别人但说的是她：她只瞟一眼弹幕，不打字
     const player = PLAYER_KEYS.has(key);
     const direct = key === 'first' || key === 'must' || key === 'goodbye' || (!toViewer && recs.some((r) => r.toHer || /寞寞|主播|@/.test(r.text) || ASK_RX.test(r.text)));
@@ -530,7 +555,7 @@
     // 等到演出结束再显示结果。同一条消息只提交一次，避免重复推进状态。
     if (WW.director.peakOn || SCN.peakAt > t0) await peakWait(ep, es);
     if (ep !== C.epoch || C.muted) { for (const e of es) why(e, 'climax started'); return; }
-    let sk = player && !atOther ? scr || scriptOn() : '';
+    let sk = player && (!atOther || penScene()) ? scr || scriptOn() : '';
     // 剧本演出（鸡叫视频这类）中途收到的回复：后端已经当她说过了，等这段演完再打出来，不丢。同桌高潮另走自己的频道
     if (sk && sk !== 'climax') {
       for (const e of es) e.wait = 'script ' + sk + ' (reply after it)';
@@ -569,7 +594,7 @@
     if (!j?.ok || !j.beat || outcome?.silent) { ledgerDone(es,'silent'); return; }
     if (decision === 'ask_sound') {   // 问那声怪叫：只有芝士叫他去投提问箱，这句一定要出来
       ledgerDone(es, 'regular@');
-      await sleep(rand(1400, 2800));
+      await sleep(rand(1700, 2800));
       if (ep === C.epoch) for (const v of j.beat.viewers) C.show(v.name, v.text, { now: true, raw2: true });
       return;
     }
@@ -604,36 +629,49 @@
     const away = herAway();
     if (!away && lines.length) await bodyWait(ep, es);
     if (ep !== C.epoch || C.muted) return;
-    if (unc && !away) {
-      await runUncanny(unc, lines, ep);
-      ledgerDone(es, lines.length ? 'her (uncanny ' + unc + ')' : 'her body (uncanny ' + unc + ')');
-      if (!lines.length) for (const e of es) why(e, 'answered with her body only (S3+ uncanny ' + unc + ')');
-      if (lines.length) d?.afterReply?.(b, lines);
-    } else {
-      const ready = away ? Promise.resolve() : reactNow(b, read, lastRec);
-      if (lines.length) {
-        await ready;
-        if (ep !== C.epoch) return;
-        // 她不在座位上（倒水去了、被藏起来）：字自己从她的账号打出来，没有手
-        const o = away ? { noBody: true, glance: false } : {};
-        if (es.length && es.every((e) => e.fb)) return;
-        for (const e of es) e.replying = true;
-        mark(es, 'type0');
-        const fresh = !es.length || now() - es[0].at < 2500;
-        const id = await herType(lines[0], Object.assign({ hesitate: !away && fresh && Math.random() < 0.18, typingMs: replyMs(lines[0]) }, o));
-        for (const e of es) e.replying = false;
-        if (id != null) ledgerDone(es, 'her');
-        // 第二句：他又发了新的就不补了，先回新的（不然下一句要多等五六秒）
-        if (lines[1] && ep === C.epoch && !C.queue.length) { await sleep(rand(900, 2200)); if (!C.queue.length && ep === C.epoch) await herType(lines[1], Object.assign({ glance: false, typingMs: replyMs(lines[1]) }, o)); }
-        d?.afterReply?.(b, lines);
+    // 从抬脸读弹幕到最后一条发出都先坐好。点头、挥手也不能直接把趴桌动作替掉。
+    const release = !away && (lines.length || b.gesture || b.react && b.react !== 'none') ? await WW.stage?.prepareReply?.() : null;
+    try {
+      if (ep !== C.epoch || C.muted) return;
+      if (unc && !away) {
+        await runUncanny(unc, lines, ep);
+        ledgerDone(es, lines.length ? 'her (uncanny ' + unc + ')' : 'her body (uncanny ' + unc + ')');
+        if (!lines.length) for (const e of es) why(e, 'answered with her body only (S3+ uncanny ' + unc + ')');
+        if (lines.length) d?.afterReply?.(b, lines);
       } else {
-        await sleep(rand(300, 900));
+        const ready = away ? Promise.resolve() : reactNow(b, read, lastRec);
+        if (lines.length) {
+          await ready;
+          if (ep !== C.epoch) return;
+          // 她不在座位上（倒水去了、被藏起来）：字自己从她的账号打出来，没有手
+          const o = away ? { noBody: true, glance: false } : {};
+          if (es.length && es.every((e) => e.fb)) return;
+          for (const e of es) e.replying = true;
+          mark(es, 'type0');
+          const fresh = !es.length || now() - es[0].at < 2500;
+          const id = await herType(lines[0], Object.assign({ hesitate: !away && fresh && Math.random() < 0.18, typingMs: replyMs(lines[0]) }, o));
+          for (const e of es) e.replying = false;
+          if (id != null) ledgerDone(es, 'her');
+          // 第二句：他又发了新的就不补了，先回新的（不然下一句要多等五六秒）
+          if (lines[1] && ep === C.epoch && !C.queue.length) { await sleep(rand(900, 2200)); if (!C.queue.length && ep === C.epoch) await herType(lines[1], Object.assign({ glance: false, typingMs: replyMs(lines[1]) }, o)); }
+          d?.afterReply?.(b, lines);
+        } else {
+          await sleep(rand(300, 900));
+        }
       }
-    }
+    } finally { release?.(); }
     // 观众顺着说一两句
-    let delay = rand(1200, 3500);
+    let delay = rand(1800, 3500);
+    const ticket = lastRec?.ticket;
     // 她那一拍顺带的观众台词，也要过同一道关（欢迎过了别再欢迎、限频、小满不报进度）；新人第一句时由导演安排欢迎，这里不加
-    if (key !== 'first') for (const v of (b.viewers || [])) { if (!C.silent.has(v.name)) { later(delay, () => { if (modelOk(v)) viewerSays(v.name, v.text); }); delay += rand(2000, 6000); } }
+    if (key !== 'first') for (const v of (b.viewers || [])) {
+      if (C.silent.has(v.name)) continue;
+      later(delay, () => {
+        if (ep !== C.epoch || ticket !== WW.story?.current?.ticket || quietRoom() || scriptOn()) return;
+        if (modelOk(v)) viewerSays(v.name, v.text);
+      });
+      delay += rand(2000, 6000);
+    }
     if (b.gift) bus().emit('gift:made', b.gift);
     setTimeout(() => { if (!gazeHeld() && !herAway()) WW.stage?.gaze?.('desk'); }, rand(800, 2200));
   }
@@ -793,7 +831,7 @@
     const u = b && b.uncanny;
     return u && UNC_KINDS.includes(u) && uncannyOk() ? u : null;
   }
-  // 异样停住的那几秒里谁都不说话；过去以后七成没人提，三成只有一句平平的（在停完 1.5 秒以后）。没人点破、没人说「又」
+  // 异样停住的那几秒里谁都不说话；过去以后七成没人提，三成只有一句平平的（从异样开始至少等十秒）。没人点破、没人说「又」
   const UNC_CHAT = {
     stare: { regs: [['芝士焗饭', '主播?']], crowd: ['她不眨眼的吗'] },
     smile: { regs: [['芝士焗饭', '笑啥呢']], crowd: ['笑得好久'] },
@@ -801,7 +839,9 @@
   };
   function uncannyChat(key, ms) {
     if (Math.random() < 0.7) return;
-    later(ms, () => {
+    const ticket = WW.story?.current?.ticket;
+    later(Math.max(10000, ms), () => {
+      if (ticket !== WW.story?.current?.ticket || quietRoom() || scriptOn()) return;
       const d = WW.director, u = UNC_CHAT[key]; if (!u || C.muted || WW.climax?.running) return;
       if (d?.crowdOn && d.crowdSay) {
         const ownC = C.data.chatter?.reactions?.['uncanny_' + key + '_crowd'];
@@ -893,7 +933,7 @@
   C.lastSaid = {};
   // 所有常驻观众的话（模型写的、剧本、导演的拍子）都从这里过：先过剧情状态（外卖、小满的进度），再查这场有没有说过差不多的
   function viewerSays(user, text, extra) {
-    if (!text || C.silent.has(user)) return null;
+    if (penScene() || !text || C.silent.has(user)) return null;
     if(!extra?.shunOk && C.regulars.includes(user) && ['pardon','downstairs','borrowed','taken','focus','empty','back'].includes(WW.story?.current?.node))return null;
     if (!extra?.kind) text = String(text).replace(/([\u4e00-\u9fff])\s*\?/g, user === '芝士焗饭' ? '$1?' : '$1？').replace(/([\u4e00-\u9fff])\s*!/g, '$1！');
     const reg = C.regulars.includes(user) && !extra?.kind;
@@ -993,29 +1033,6 @@
   const timers = new Set();
   function later(ms, fn) { const t = vSet(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; }
 
-  // 剧本时间线：stageX: [{after, user, text}]，after 以进入该段的时刻为零点
-  const tl = { timers: new Set(), until: 0 };
-  function runTimeline(name, t0) {
-    for (const t of tl.timers) vClear(t);
-    tl.timers.clear(); tl.until = 0;
-    const list = C.data.chatter[name] || [];
-    for (const it of list) {
-      const due = t0 + it.after * 1000 - now();
-      if (due < -2000) continue;
-      tl.until = Math.max(tl.until, now() + due + 8000);
-      const fire = () => {
-        if (peakQuiet()) { tl.timers.add(later(1500, fire)); return; }   // 吓人的那一下里不插话：往后挪，不丢
-        if (!C.chatterOn) return;
-        if (it.kind === 'recall') { recall(it.user, it.text); return; }
-        const go = () => viewerSays(it.user, fill(it.text));
-        // 同一个人刚说过话，写好的台词也往后挪一点，别一口气连发
-        const wait = 9000 - (now() - (C.lastSaid[it.user] || 0));
-        if (wait > 0) later(wait + rand(500, 2500), () => { if (C.chatterOn) go(); }); else go();
-      };
-      const h = later(Math.max(0, due), () => { tl.timers.delete(h); fire(); });
-      tl.timers.add(h);
-    }
-  }
   function fill(s) { return String(s || '').replace(/\{name\}/g, WW.director?.st?.name || '新来的'); }
 
   // 你在公屏上说破了她：够全屋看清，然后笔一停，她把它删了
@@ -1034,7 +1051,6 @@
     ui()?.chat?.replace(id, { kind: 'recall', text: `${user} 撤回了一条消息`, time: new Date() });
   }
 
-  // 闲聊：每 18–30 秒一批，先问模型，失败就从池子里拿
   // 旁观只写公屏，不进入玩家的聊天记录、剧情事件或模型上下文。
   function spectate() {
     const groups = C.data.chatter.spectator;
@@ -1057,68 +1073,110 @@
   }
 
   let chatterTimer = null;
-  const quietNodes=new Set(['pardon','downstairs','borrowed','returned','knock','woken','hiding','recalled','taken','gone','round','focus','empty','back','visitor','visitor_return','desync','compare','anonymous','blackout']);
-  const quietRoom=()=>quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
-  const lateLines=[
-    [['小满','眼睛好酸'],['芝士焗饭','手机快没电了']],
-    [['芝士焗饭','楼下好吵'],['小满','刚才什么声音']],
-    [['夜航','嗯'],['27','。']]
-  ];
-  const studying = () => {
-    const p = WW.director?.pomo;
-    return C.chatterOn && !quietRoom() && !peakQuiet() && p?.mode === 'focus' && p.endsAt > now();
-  };
-  let studyGroup = 0, studyNext = 0;
-  function firstStudy() {
-    const p = WW.director.pomo;
-    const group = C.data.chatter.firstStudy[studyGroup];
-    if (!group || now() < studyNext || p.endsAt - now() < 24000) return;
-    studyGroup++;
-    studyNext = now() + 48000;
-    let i = 0;
-    function say() {
-      if (!studying() || WW.story.current.node !== 'heart_plea') return;
-      const [user, text] = group[i++];
-      viewerSays(user, text, { now: true, raw2: true });
-      if (i < group.length) later(rand(4000, 7500), say);
+  const quietNodes=new Set(['pardon','downstairs','borrowed','returned','knock','woken','hiding','recalled','taken','gone','round','focus','empty','back','visitor','visitor_return','desync','compare','anonymous']);
+  const quietRoom=()=>penScene() || quietNodes.has(WW.story?.current?.node) || WW.climax?.running;
+  // 同一个节点也可能跨过铃声。只在桌前空下来的那段时间聊。
+  function socialWindow() {
+    const d = WW.director, s = WW.story?.current, p = d?.pomo;
+    if (!s || !p || !C.chatterOn || C.muted || C.busy || C.queue.length || document.hidden ||
+        s.away || s.absent || s.player_paused || ui()?.live?.isPaused?.() || s.active?.[0] === 'insert' ||
+        d.st?.ended || d.herAway || d.kicking || d.peakOn || d.sideBeatOn || d.gameOn || WW.games?.running ||
+        WW.stage?.buffering || WW.action?.busy?.() || scriptOn() || busyBody() ||
+        now() - Math.max(C.lastSend, d.inputAt || 0) < 6500 || p.endsAt - now() < 5000) return '';
+    switch (s.node) {
+      case 'heart_plea': return p.mode === 'focus' ? 'firstStudy' : '';
+      case 'visitor': return d.breakLeft && p.mode === 'break' ? 'firstBreak' : '';
+      case 'archive': return p.mode === 'focus' ? 'archive' : '';
+      case 'rest': return p.mode === 'break' ? 'rest' : '';
+      case 'negotiate': return Number(document.documentElement.dataset.stall || 0) < 3 ? 'negotiate' : '';
+      default: return '';
     }
-    say();
+  }
+  function present(who) {
+    const s = WW.story.current;
+    if (isHerName(who)) return !s.absent && !WW.stage?.herHidden;
+    const state = s.scene?.residents?.[who];
+    return C.regulars.includes(who) && !C.silent.has(who) && !s.exited?.includes(who) && !s.quiet_residents?.includes(who) &&
+      (!state || state === 'open') && !(who === '27' && ['III', 'IV'].includes(s.act));
+  }
+  // 她看的是公屏。小动作做完才打字，点播和玩家发言随时可以把这句打断。
+  async function socialLine(line, valid, invite = 0) {
+    const {name, text, react, pat} = line;
+    if (!valid() || !present(name)) return false;
+    if (pat) {
+      if (!present(pat) || pat === name) return false;
+      ui().chat.system(name + ' 拍了拍 ' + pat, {kind:'pat'});
+      WW.audio?.pat?.({close:false});
+      C.lastSaid[name] = now();
+      return true;
+    }
+    if (!text) return false;
+    const extra = {now:true, raw2:true, invite};
+    if (!isHerName(name)) {
+      if (name === '27' && text === '。' && rateOk(name)) {
+        C.lastSaid[name] = now();
+        return show(name, text, extra) != null;
+      }
+      return viewerSays(name, text, extra) != null;
+    }
+    const release = await WW.stage?.prepareReply?.();
+    try {
+      if (!valid()) return false;
+      const r = REACT[react];
+      if (r && bodyFree()) {
+        WW.stage.gaze?.('monitor');
+        face(r.face, r.w, r.hold);
+        if (r.clip && !(lateStage() && CUTE.has(react)) && WW.action) {
+          const result = await WW.action.perform(r.clip, {source:'chat'});
+          if (!result.done) return false;
+        }
+      }
+      if (!valid()) return false;
+      const id = await herType(text, {raw:true, valid, extra});
+      if (id != null) C.lastSaid[name] = now();
+      return id != null;
+    } finally { release?.(); }
+  }
+
+  const conversations = {};
+  let nextTalk = 0, conversation = 0;
+  bus()?.on?.('story:node', ({node}) => {
+    conversation++;
+    if (node === 'visitor') nextTalk = now() + 24000; // 鸡叫过后先让公屏静下来
+  });
+  function exchange(key) {
+    const groups = conversations[key] ??= C.data.chatter[key].slice();
+    const p = WW.director.pomo;
+    const missing = ([who, text]) => !present(who) || C.regulars.some(name => text.includes(name === '芝士焗饭' ? '芝士' : name) && !present(name));
+    // 第一幕有前后呼应。第二幕写题时间长，开头过后每次从未聊过的话题里挑。
+    const available = groups.filter(g => !g.some(row => missing(row) || regSeen(row[1])));
+    const group = key === 'archive' && groups.length < C.data.chatter[key].length ? pick(available) : available[0];
+    if (!group || p.endsAt - now() < 12000 + group.length * 7500 || !rateOk(group[0][0])) return;
+    groups.splice(groups.indexOf(group), 1);
+    nextTalk = now() + (key === 'negotiate' ? rand(65000, 92000) : rand(43000, 58000));
+    const turn = ++conversation, ticket = WW.story.current.ticket;
+    let last = C.recent.at(-1);
+    const valid = () => turn === conversation && WW.story.current?.ticket === ticket &&
+      socialWindow() === key && C.recent.at(-1) === last && !group.some(missing);
+    async function say(pos) {
+      const [name, text, react] = group[pos];
+      const more = pos + 1 < group.length;
+      if (!await socialLine({name, text, react}, valid, more ? 0 : 1)) return;
+      last = C.recent.at(-1);
+      if (more) later(rand(4400, 7600), () => say(pos + 1));
+    }
+    say(0);
   }
   function startChatter() {
     stopChatter(); trackGames();
-    const loop = async () => {
-      chatterTimer = setTimeout(loop, rand(18000, 30000));
-      if (!C.chatterOn || document.hidden || peakQuiet() || quietRoom()) return;
-      if(WW.story?.current?.act==='IV'){
-        const level=Number(document.documentElement.dataset.stall);
-        if(level>=3)return;
-        const line=lateLines[level].find(([who,text])=>!C.silent.has(who)&&rateOk(who)&&!regSeen(text));
-        if(line)viewerSays(...line);
-        return;
-      }
-      if (!studying()) return;
-      if (WW.story.current.act === 'I') {
-        if (WW.story.current.node === 'heart_plea') { arcs(); firstStudy(); }
-        return;
-      }
-      if (WW.director.pomo.endsAt - now() < 16000 || now() < tl.until) return;                      // 剧本里的话还没说完
-      const alive = aliveList(); if (!alive.length) return;
-      arcs();
-      if (alive.includes('小满') && ARC.xm >= 2 && now() - ARC.xmPoolAt > ARC.xmGap) {
-        const pool = C.data.chatter.pools?.['小满'] || [];
-        if (ARC.xmPool < pool.length) {
-          const line = pool[ARC.xmPool++];
-          later(rand(1000, 6000), () => {
-            if (studying()) viewerSays('小满', line, {now:true});
-          });
-        }
-        ARC.xmPoolAt = now(); ARC.xmGap = rand(55000, 85000);
-      }
-      // 接玩家的话由后端在回她那一轮里决定；这里只放常驻自己的日常闲聊。
-      const who = pick(alive); const pool = C.data.chatter.pools?.[who];
-      if (pool && who !== '小满' && rateOk(who)) viewerSays(who, pick(pool));
+    const loop = () => {
+      chatterTimer = setTimeout(loop, rand(6000, 10000));
+      const key = socialWindow();
+      if (!key || now() < nextTalk || now() - (C.recent.at(-1)?.at || 0) < 12500) return;
+      if (key === 'archive' || key === 'firstStudy') arcs();
+      exchange(key);
     };
-    chatterTimer = setTimeout(loop, rand(6000, 12000));
+    chatterTimer = setTimeout(loop, rand(8000, 14000));
   }
   // 小游戏真实的结果（bus 'games:end' {kind, result, reason}）→ 事实，随每次请求发给模型（api.js 合进 facts）。
   // 没有的事模型不许说：没玩过就是没玩过
@@ -1155,7 +1213,7 @@
     return GAME_FACTS.map((x) => `${x.f}（${ago(t - x.at)}）`);
   }
   // 芝士焗饭的外卖、小满的进度：代码说到哪一步，模型就只能写到哪一步
-  const ARC = { xm: 1, xmAt: now() - 6 * 60000, xmPool: 0, xmPoolAt: now(), xmGap: 60000 };
+  const ARC = { xm: 1, xmAt: now() - 6 * 60000 };
   const XM = ['在做第3套，快做完了', '第3套刚做完，在歇会儿', '在做第4套，刚开始', '第4套做完了，在对答案，今天不写新的了'];
   function arcs() {
     const d = WW.director; if (!d) return;
@@ -1165,7 +1223,11 @@
   }
   // 27 隔很久才发一个句号，夜航也不会连着嗯
   const GAP = { '27': 150000, '夜航': 40000, '小满': 30000, '芝士焗饭': 12000 };
-  function rateOk(name) { return now() - (C.lastSaid[name] || 0) >= (GAP[name] || 10000); }
+  function rateOk(name, reply = false) {
+    // 她刚报过进度，寞寞问她一句，她可以接着答。夜航和 27 仍旧很少说话。
+    const gap = reply && ['小满','芝士焗饭','寞寞'].includes(name) ? 6500 : GAP[name] || 10000;
+    return now() - (C.lastSaid[name] || 0) >= gap;
+  }
   // 只管模型写的：限频、别再欢迎、别讲功能、小满不报题号
   function modelOk(l) {
     const tx = l.text || '';
@@ -1207,7 +1269,7 @@
   }
   C.arcs = ARC;
 
-  function stopChatter() { if (chatterTimer) clearTimeout(chatterTimer); chatterTimer = null; }
+  function stopChatter() { conversation++; if (chatterTimer) clearTimeout(chatterTimer); chatterTimer = null; }
 
   // 某人不再说话：名字变灰；过一会儿又亮「观看中」，但再也不说
   function silence(user, relightMs = 40000) {
@@ -1346,9 +1408,9 @@
   try { trackScene(); trackLadder(); } catch (e) { /* bus 还没有：第一次 beat 时再挂 */ }
   { let n = 0; const re = () => { try { trackScene(); trackLadder(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
-    show, system, send, respond, herType, viewerSays, recall, silence, runTimeline, spectate, startChatter, stopChatter,
-    recentForApi, aliveList, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
-    crowdLines, crowdNext, crowdTake, crowdSeen, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
+    show, system, send, respond, herType, viewerSays, recall, silence, socialWindow, socialLine, present, rateOk, spectate, startChatter, stopChatter,
+    recentForApi, publicRows, aliveList, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
+    crowdLines, crowdNext, crowdTake, crowdSeen, quietRoom, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
     clearTimers() { for (const t of timers) vClear(t); timers.clear(); },
     bumpEpoch() { C.epoch++; C.queue.length = 0; },
   });

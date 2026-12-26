@@ -1,6 +1,6 @@
 import re
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 def clip(s, n):
     s = '' if s is None else str(s).strip()
@@ -16,7 +16,15 @@ class BoardProgress(BaseModel):
     pid: str = Field(..., pattern=r'^[A-Za-z0-9_-]{16,40}$')
     ev: Literal['tick', 'stage', 'ending', 'kick', 'name', 'gift', 'leave'] = 'tick'
     name: str = ''
+    pen_named: bool = False
     avatar: str = ''                # one of the nickname dialog's preset keys
+
+    @model_validator(mode='before')
+    @classmethod
+    def _original_offer(cls, data):
+        if isinstance(data, dict) and data.get('pen_named') and data.get('name') != clip(data.get('name'), 16):
+            return dict(data, pen_named=False)
+        return data
 
     @field_validator('avatar', mode='before')
     @classmethod

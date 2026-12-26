@@ -7,11 +7,11 @@
   "oneshot_momentary_lufs": -20.0
  },
  "targets_lufs": {
-  "rain_distant": -26.0,
-  "rain_window": -29.5,
-  "rain_gutter": -31.5,
-  "room_tone": -47.0,
-  "lamp_hum": -53.0,
+  "rain_distant": -30.0,
+  "rain_window": -33.5,
+  "rain_gutter": -35.5,
+  "room_tone": -51.0,
+  "lamp_hum": -57.0,
   "realroom": -20.5,
   "thunder": -25.0,
   "pen": -31.0,
@@ -25,9 +25,9 @@
   "gift": -27.0,
   "bell": -26.5,
   "drip": -31.0,
-  "bed_campfire": -27.0,
-  "bed_cafe": -28.0,
-  "bed_library": -28.0
+  "bed_campfire": -31.0,
+  "bed_cafe": -32.0,
+  "bed_library": -32.0
  },
  "sounds": {
   "rain_distant": {
@@ -38,7 +38,7 @@
     0.25,
     90.25
    ],
-   "gain_db": -3.02,
+   "gain_db": -7.02,
    "lufs": -22.98,
    "tp": -10.149999618530273,
    "seam": {
@@ -72,7 +72,7 @@
     0.25,
     53.77
    ],
-   "gain_db": -6.49,
+   "gain_db": -10.49,
    "lufs": -23.01,
    "tp": -1.090000033378601,
    "seam": {
@@ -106,7 +106,7 @@
     0.25,
     63.0
    ],
-   "gain_db": -7.06,
+   "gain_db": -11.06,
    "lufs": -24.44,
    "tp": -0.8199999928474426,
    "seam": {
@@ -140,7 +140,7 @@
     0.25,
     40.25
    ],
-   "gain_db": -24.02,
+   "gain_db": -28.02,
    "lufs": -22.98,
    "tp": -6.739999771118164,
    "seam": {
@@ -174,7 +174,7 @@
     0.25,
     20.25
    ],
-   "gain_db": -30.0,
+   "gain_db": -34.0,
    "lufs": -23.0,
    "tp": -18.829999923706055,
    "seam": {
@@ -1161,7 +1161,7 @@
     0.25,
     50.25
    ],
-   "gain_db": 8.17,
+   "gain_db": 4.17,
    "lufs": -35.17,
    "tp": -1.0299999713897705,
    "seam": {
@@ -1195,7 +1195,7 @@
     0.25,
     50.25
    ],
-   "gain_db": -5.02,
+   "gain_db": -9.02,
    "lufs": -22.98,
    "tp": -4.820000171661377,
    "seam": {
@@ -1229,7 +1229,7 @@
     0.25,
     50.25
    ],
-   "gain_db": -5.03,
+   "gain_db": -9.03,
    "lufs": -22.97,
    "tp": -1.7100000381469727,
    "seam": {
@@ -1370,40 +1370,40 @@
   "corridor_iron_knock": {
    "kind": "oneshot",
    "bus": "fx",
-   "gain_db": -9.0,
+   "gain_db": -4.0,
    "variants": [
     {
      "file": "real/door_knock_metal_1.mp3",
-     "gain_db": -9.6,
+     "gain_db": -4.6,
      "mom_max": -17.4
     },
     {
      "file": "real/door_knock_metal_2.mp3",
-     "gain_db": -8.8,
+     "gain_db": -3.8,
      "mom_max": -18.2
     },
     {
      "file": "real/door_knock_metal_3.mp3",
-     "gain_db": -8.5,
+     "gain_db": -3.5,
      "mom_max": -18.5
     },
     {
      "file": "real/door_knock_metal_4.mp3",
-     "gain_db": -8.5,
+     "gain_db": -3.5,
      "mom_max": -18.5
     },
     {
      "file": "real/door_knock_metal_5.mp3",
-     "gain_db": -9.0,
+     "gain_db": -4.0,
      "mom_max": -18.0
     },
     {
      "file": "real/door_knock_metal_6.mp3",
-     "gain_db": -9.6,
+     "gain_db": -4.6,
      "mom_max": -17.4
     }
    ],
-   "proc": "real recording, one knuckle knock on a metal door per file; gain_db per variant to -27 momentary",
+   "proc": "real recording, one knuckle knock on a metal door per file; gain_db per variant to -22 momentary",
    "source": "audio/sfx/real/manifest.json"
   },
   "pound_heavy": {
@@ -1564,7 +1564,7 @@
   "apex_bright_room_tone": {
    "kind": "loop",
    "bus": "room",
-   "gain_db": -9.0,
+   "gain_db": -13.0,
    "file": "apex_bright_room_tone.mp3"
   }
  }

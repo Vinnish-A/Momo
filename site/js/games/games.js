@@ -715,6 +715,7 @@ html.wwg-fs-stage #player{box-shadow:none}
     g.on = (target, evt, fn, o) => { target.addEventListener(evt, fn, o); g.offs.push(() => target.removeEventListener(evt, fn, o)); };
     g.quit = (why = 'button') => {
       if (!g.alive) return;
+      if (g._inIntro) g.detail.where = 'intro';
       g.alive = false; g.quitting = why;
       for (const ab of aborters) ab();
       aborters.clear();
@@ -990,7 +991,7 @@ html.wwg-fs-stage #player{box-shadow:none}
         placePop();
       } else (o.host || g.panel.body).append(box);
       let done = false;
-      const ign = g.opts.introTimeout > 0 ? g.later(g.opts.introTimeout, () => { if (!done) { g.detail.where = 'intro'; g.quit('ignored'); } }) : null;
+      const ign = g.opts.introTimeout > 0 ? g.later(g.opts.introTimeout, () => { if (!done) g.quit('ignored'); }) : null;
       // 30 秒还没点：邀请跳两下，她瞟一眼，弹幕催一句（只一次；还是不会自己开始）
       const nudge = g.later(g.opts.nudgeAt ?? 30000, () => {
         if (done) return;

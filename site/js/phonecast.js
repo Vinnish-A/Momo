@@ -118,7 +118,7 @@
       c.classList.remove('is-paused');
       return new Promise((resolve) => {
         let done = false;
-        const finish = () => { if (done) return; done = true; resolve(); };
+        const finish = (watched = false) => { if (done) return; done = true; resolve(watched === true); };
         WW.ui.live.sleep(fallbackMs + 400).then(finish);
         const startBar = (durMs) => {
           if (!bar) return;
@@ -126,7 +126,7 @@
           bar.style.transition = `width ${durMs}ms linear`; bar.style.width = '100%';
         };
         if (!v) { startBar(fallbackMs); return; }
-        v.onended = finish;
+        v.onended = () => finish(true);
         v.onerror = () => { startBar(Math.min(4000, fallbackMs)); setTimeout(finish, Math.min(4000, fallbackMs)); };
         try {
           v.currentTime = 0;

@@ -54,7 +54,6 @@
 
   const st = {
     el: null,
-    auraEl: null,
     active: false,
     dragging: false,
     mode: 'act1',          // 'act1' | 'act5'
@@ -74,7 +73,6 @@
     dragOffY: 0,
     onCatch: null,
     onPortalArmed: null,
-    hoverCatch: false,
     hoverVod: null,
   };
 
@@ -94,13 +92,6 @@
     node.innerHTML = '<div class="cp-body">' + PEN_SVG + '</div>';
     doc.body.appendChild(node);
     st.el = node;
-
-    const aura = doc.createElement('div');
-    aura.id = 'cross-pen-catch-aura';
-    aura.className = 'cp-catch-aura';
-    aura.hidden = true;
-    doc.body.appendChild(aura);
-    st.auraEl = aura;
 
     wireEvents(node);
     return node;
@@ -128,9 +119,20 @@
     return bar && bar.offsetParent ? Math.min(h - 26, bar.getBoundingClientRect().top + 6) : h - 26;
   }
 
+  // 从屏幕底端递回直播画面时，笔跟着远近缩小。捏着笔尖也要一直捏在同一处。
+  function penScale(y) {
+    if (st.mode !== 'act1' || !st.allowCatch) return 1;
+    const r = getCatchRect();
+    if (!r) return 1;
+    const floor = restY();
+    const t = clamp((floor-y)/Math.max(1, floor-r.bottom), 0, 1);
+    const size = clamp((r.right-r.left)*.59 / 320, .14, 1);
+    return 1 + (size-1)*t*t*(3-2*t);
+  }
+
   function applyTransform() {
     if (!st.el) return;
-    st.el.style.transform = `translate3d(${(st.x - 170).toFixed(1)}px, ${(st.y - 26).toFixed(1)}px, 0) rotate(${st.rot.toFixed(2)}deg)`;
+    st.el.style.transform = `translate3d(${(st.x - 170).toFixed(1)}px, ${(st.y - 26).toFixed(1)}px, 0) rotate(${st.rot.toFixed(2)}deg) scale(${penScale(st.y)})`;
   }
 
   function stopPhysics() {
@@ -195,6 +197,7 @@
     if (!st.allowCatch || WW.stage?.herHidden) return null;
     const sRect = WW.stage?.cupCatchClientRect?.();
     if (sRect && sRect.right > sRect.left) return sRect;
+    if (st.mode === "act1") return null;
     const pl = doc.getElementById('player') || doc.getElementById('stage-host');
     if (!pl) return null;
     const r = pl.getBoundingClientRect();
@@ -224,23 +227,6 @@
   }
 
   function updateHoverTargets(cx, cy) {
-    const cr = getCatchRect();
-    const inCatch = !!(cr && cx >= cr.left && cx <= cr.right && cy >= cr.top && cy <= cr.bottom);
-    st.hoverCatch = inCatch;
-    if (st.auraEl) {
-      if (cr && st.dragging) {
-        st.auraEl.hidden = false;
-        st.auraEl.style.left = Math.round(cr.left) + 'px';
-        st.auraEl.style.top = Math.round(cr.top) + 'px';
-        st.auraEl.style.width = Math.round(cr.right - cr.left) + 'px';
-        st.auraEl.style.height = Math.round(cr.bottom - cr.top) + 'px';
-        st.auraEl.classList.toggle('is-hit', inCatch);
-      } else {
-        st.auraEl.hidden = true;
-        st.auraEl.classList.remove('is-hit');
-      }
-    }
-
     const vodCard = findDay0CardAt(cx, cy);
     if (st.hoverVod && st.hoverVod !== vodCard && !st.portalArmed) {
       st.hoverVod.classList.remove('ib_portal_glow');
@@ -250,7 +236,6 @@
       vodCard.classList.add('ib_portal_glow');
     }
     if (st.el) {
-      st.el.classList.toggle('is-over-catch', inCatch);
       st.el.classList.toggle('is-over-portal', !!vodCard);
     }
   }
@@ -320,11 +305,7 @@
     st.dragging = false;
     if (st.el) {
       st.el.hidden = true;
-      st.el.classList.remove('is-dragging', 'is-over-catch', 'is-over-portal');
-    }
-    if (st.auraEl) {
-      st.auraEl.hidden = true;
-      st.auraEl.classList.remove('is-hit');
+      st.el.classList.remove('is-dragging', 'is-over-portal');
     }
     WW.stage?.setPenTrackClient?.(null, null);
   }
@@ -365,12 +346,13 @@
       if (!st.dragging) return;
       e.preventDefault();
       const w = root.innerWidth || 1280, h = root.innerHeight || 720;
-      const nx = clamp(e.clientX - st.dragOffX, 60, w - 60);
-      const ny = clamp(e.clientY - st.dragOffY, 26, h - 18);
+      const scale = penScale(e.clientY);
+      const nx = clamp(e.clientX - st.dragOffX*scale, 60, w - 60);
+      const ny = clamp(e.clientY - st.dragOffY*scale, 26, h - 18);
       const dx = nx - st.x;
       st.x = nx;
       st.y = ny;
-      st.rot = clamp(-6 + dx * 0.45, -24, 18);
+      st.rot = clamp(-6 + dx * 0.45, -24, 18) * scale;
       applyTransform();
       WW.stage?.setPenTrackClient?.(e.clientX, e.clientY);
       updateHoverTargets(e.clientX, e.clientY);
@@ -389,21 +371,23 @@
       const cy = e ? e.clientY : st.y;
       updateHoverTargets(cx, cy);
 
-      const vodCard = findDay0CardAt(cx, cy);
+      const vodCard = e.type === "pointerup" && findDay0CardAt(cx, cy);
       if (vodCard && st.allowPortal) {
         armDay0Portal(vodCard);
         return;
       }
 
       const cr = getCatchRect();
-      const caught = !!(cr && cx >= cr.left && cx <= cr.right && cy >= cr.top && cy <= cr.bottom);
-      if (st.auraEl) { st.auraEl.hidden = true; st.auraEl.classList.remove('is-hit'); }
-      if (caught) {
+      const inside = (x,y) => cr && x >= cr.left && x <= cr.right && y >= cr.top && y <= cr.bottom;
+      // 捏着笔尖拖时，笔身或手指到头顶都算数。第五幕仍往她伸出的手上递。
+      const mode = st.mode;
+      const centered = mode === 'act1' && inside(st.x, st.y);
+      if (e.type === 'pointerup' && (centered || inside(cx,cy))) {
         const cb = st.onCatch;
-        const mode = st.mode;
+        const drop = {mode, x: centered ? st.x : cx, y: centered ? st.y : cy};
         hidePenOnly();
-        emit('crosspen:caught', { mode });
-        if (typeof cb === 'function') { try { cb({ mode }); } catch (err) { console.error('[crossPen]', err); } }
+        emit('crosspen:caught', drop);
+        if (typeof cb === 'function') { try { cb(drop); } catch (err) { console.error('[crossPen]', err); } }
         return;
       }
 

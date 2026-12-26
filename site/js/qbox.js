@@ -20,6 +20,7 @@
     if (!director.st.name) { ui.restoreDraft(text); director.askName(); return; }
     delete box.gray;
     box.waiting = text;
+    box.askedAt = Date.now();
     director.save();
     ui.setPending(true);
     await deliver();
@@ -29,9 +30,10 @@
   let delivering = false;
   async function deliver() {
     const box = state();
-    if (delivering || !box.waiting) return;
+    if (delivering || (!box.waiting && !box.writing)) return;
     delivering = true;
     try {
+      if (box.writing) return await publish(box);
       for (let tries = 0; ; tries++) {
         if (WW.story.current?.absent) return;
         const outcome = await WW.api.v6Step({ channel: 'qbox', text: box.waiting }, { deferStory: true }).catch(error => {
@@ -39,7 +41,10 @@
           return null;
         });
         if (state() !== box || director.st.ended) return;
-        if (outcome && !outcome.failure) return settle(box, outcome);
+        if (outcome && !outcome.failure) {
+          await settle(box, outcome);
+          return;
+        }
         if (outcome) WW.story.update(outcome);
         await new Promise(done => setTimeout(done, Math.min(60000, 4000 * 2 ** tries)));
         if (state() !== box || director.st.ended) return;
@@ -49,45 +54,67 @@
     }
   }
 
+  // 她先读一遍，想一会儿再打字。模型已经花掉的时间算在内，慢回复不再多等。
+  function writing(box, outcome) {
+    const q = box.waiting, a = outcome.reply.join(' ');
+    const reading = 3000 + Math.min(2600, [...q].length * 120) + Math.random() * 1100;
+    const typing = Math.min(8000, [...a].length * 190);
+    const elapsed = Date.now() - box.askedAt;
+    let left = Math.max(0, Math.max(5500, reading + typing) - elapsed);
+    // 接近限时的最后几秒，先把已经答出来的线索给玩家。
+    if (outcome.stage?.remaining != null)
+      left = Math.min(left, Math.max(0, outcome.stage.remaining * 1000 - 12000));
+    return { q, a, due: Date.now() + left, typing, foundOut: outcome.decision === 'found_out' };
+  }
+
   function settle(box, outcome) {
     const text = box.waiting;
+    if (outcome.reply.length) box.writing = writing(box, outcome);
     delete box.waiting;
-    ui.setPending(false);
+    delete box.askedAt;
     WW.story.update(outcome);
     if (outcome.mutations?.qbox_solution_clean === 'TAINTED_ASKED') {
       WW.runState.taint({ qboxSolutionNotAsked: false });
       director.st.askedQboxSolution = true;
     }
     sync(outcome);
+    // 收到答案就存下，重开页面只接着打字，不能再投一次、扣两次额度。
     director.save();
-    if (box.closed && !outcome.reply.length) {
-      invite();
+    if (!box.writing) {
+      ui.setPending(false);
+      if (box.closed) invite();
+      else WW.api.applyOutcome(outcome, text);
       return;
     }
-    WW.api.applyOutcome(outcome, text);
-    const answer = outcome.reply.join(' ');
-    if (!answer) return;
-    box.history.push({ q: text, a: answer, at: Date.now() });
+    return publish(box, outcome);
+  }
+
+  async function publish(box, outcome) {
+    const post = box.writing;
+    const left = Math.max(0, post.due - Date.now());
+    WW.bus.emit('qbox:typing', { answer: post.a, left, typing: post.typing });
+    if (left) await new Promise(done => setTimeout(done, left));
+    if (state() !== box || director.st.ended || post !== box.writing) return;
+    delete box.writing;
+    box.history.push({ q: post.q, a: post.a, at: Date.now() });
+    if (post.foundOut && box.closed) box.foundOut = true;
     director.save();
+    ui.setPending(false);
     ui.refreshHistory();
     ui.setUnread(true);
-    // 当面说破了她：她赖不掉，托着腮玩味地笑着看你，箱子锁上
-    if (outcome.decision === 'found_out' && box.closed) {
-      box.foundOut = true;
-      director.save();
-      WW.action.perform({ id: 'taunt_lonely_chuckle' });
-    }
-    WW.bus.emit('story:qboxAnswered', { text, stage: director.st.stage });
+    if (outcome) WW.api.applyOutcome(outcome, post.q);
+    if (post.foundOut && box.closed) WW.action.perform({ id: 'taunt_lonely_chuckle' });
+    WW.bus.emit('story:qboxAnswered', { text: post.q, stage: director.st.stage });
   }
 
   WW.bus.on('story:sync', () => {
-    if (!state().waiting) return;
+    if (!state().waiting && !state().writing) return;
     ui.setPending(true);
     deliver();
   });
 
-  // 提问箱小游戏：从现有的小游戏库里轮换。尝试次数跟着本次锁走，中途退出不算一局。
-  // 返回 'win' | 'lose' | null（没玩成、退出、断线）
+  // 提问箱小游戏：从现有的小游戏库里轮换。尝试次数跟着本次锁走，退出照样算一次。
+  // 返回 'win' | 'lose' | null（没能加载、断线）
   // 这几个游戏里她坐在桌前。椅子空着那一段不出，免得和空椅子打架
   const AT_HER_DESK = ['diff', 'muto', 'ask', 'rollcall', 'shield'];
   const broken = new Set();
@@ -113,6 +140,8 @@
       // 挂机、超时、自己点退出都算输
       box.attempts = (box.attempts || 0) + 1;
       box.completed = true;
+      // 没点开始就退出也照常结算，但她不说“你输了”。断线后补交回执时也要记得。
+      box.quitAtIntro = r.detail?.where === 'intro';
       box.result = ['win','stay'].includes(r.result) ? 'win' : 'lose';
       box.lost = r.result === 'lose' && box.lost !== kind ? kind : '';   // 打输了就同一个放宽再来一次；又输了、没玩完就退了，换别的
       box.gameId = crypto.randomUUID();
@@ -266,7 +295,7 @@
       if (result === 'win') box.foundOut = false;
       director.save();
       // 她还在说，玩家又来点箱子：不等她说完
-      if (result === 'lose') await Promise.race([WW.climax.say('GM06'), new Promise(done => { hurry = () => { again = true; done(); }; })]);
+      if (result === 'lose' && !box.quitAtIntro) await Promise.race([WW.climax.say('GM06'), new Promise(done => { hurry = () => { again = true; done(); }; })]);
       hurry = null;
       if (result !== 'win') return;
       await WW.climax.say(line);

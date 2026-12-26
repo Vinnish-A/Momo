@@ -64,8 +64,6 @@
     { key: 'song', label: '点一首歌', cost: 120, pick: 'song' },
     { key: 'stretch', label: '伸个懒腰', cost: 150 },
     { key: 'finger_heart', label: '比心', cost: 200 },
-    { key: 'turn', label: '回头看一眼', cost: 250 },
-    { key: 'look', label: '看镜头3秒', cost: 300 },
   ];
   P.items = () => ITEMS.map((x) => Object.assign({}, x));
   // 点歌：歌单里挑四首（不含正在放的）
@@ -86,6 +84,7 @@
     const s=WW.story?.current;
     if (climax() || WW.games?.running) return false;
     if (s?.absent) return true;
+    if (s?.act === 'I' && !D().st.beat5_completed && !w) return false;
     return !WW.action?.busy() && !w?.ordering && !w?.used &&
       !(s?.active && !w && !D().breakLeft) && !D()?.herAway;
   };
@@ -104,8 +103,7 @@
     const what=extra.title || it.label;
     ui().chat.system(`${myName()} 点播了 ${what}`, {kind:'redeem'});
     if (WW.story.current.absent) return {ok:true,queued:false,result:D().orderAbsent('perk',key,what)};
-    const id={sip:'sip',song:'read_monitor',stretch:'stretch',finger_heart:'finger_heart',
-      turn:'perk_turn',look:'perk_look'}[key];
+    const id={sip:'sip',song:'read_monitor',stretch:'stretch',finger_heart:'finger_heart'}[key];
     const order=WW.action.request(id,{source:'perk'});
     if (key==='song') {
       const m=A().music;

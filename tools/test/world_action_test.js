@@ -262,7 +262,7 @@ async function main() {
     // 起哄之前：不收分
     let r = await WW.command.run('/200 挥挥手');
     assert.strictEqual(r.why, 'not_yet'); assert.strictEqual(pts, 250);
-    assert.strictEqual(viewers[0][0], '芝士焗饭');
+    assert.deepStrictEqual(viewers, []);
     assert.deepStrictEqual(notes, []);
     // 起哄窗口：扣 200，照做
     WW.action.open('act1_hype', { allow: 1 });

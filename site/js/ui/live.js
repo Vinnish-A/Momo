@@ -48,7 +48,7 @@
   function tick() {
     const now = Date.now();
     const sec = Math.floor(now / 1000);
-    if (sec === lastSec || cs.paused) return;
+    if (sec === lastSec || playbackHeld) return;
     lastSec = sec;
     // 第 1031 天是新的一场：角标从晚上 21:00 起走钟点，和空镜里侧屏的 21:00 接上
     if (st.clockAt != null) { const d = new Date(st.clockAt + now - st.start); $.up.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
@@ -334,7 +334,7 @@
   const ctl = el('div', { class: 'ctl', role: 'toolbar', 'aria-label': t('ctl.settings') });
   const cb = (name, label, onclick) => el('button', { class: 'cb', type: 'button', 'aria-label': label, title: label, html: icon(name), onclick });
   const cs = { paused: false, volume: 0.8, muted: false, quality: 0, webfull: false, fs: false, music: _.get('music', true), rain: _.get('rain', true), latencyAuto: true };
-  const bPlay = cb('pause', t('ctl.pause'), () => { const on = !cs.paused; live.paused(on); emit('player:pause', { on, paused: on }); });
+  const bPlay = cb('pause', t('ctl.pause'), () => live.paused(!cs.paused));
   const bVol = cb('volume', t('ctl.mute'), () => setVol(cs.volume, !cs.muted, true));
   const volIn = el('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(cs.volume), 'aria-label': t('ctl.volume') });
   volIn.addEventListener('input', () => setVol(+volIn.value, +volIn.value === 0, true));
@@ -398,7 +398,7 @@
 
   const chipPaused = el('div', { class: 'ui-chip chip-paused', hidden: true, html: icon('pause') + esc(t('paused')) });
   const bigPlay = el('button', { class: 'big-play', type: 'button', hidden: true, 'aria-label': t('ctl.play'), html: icon('play') });
-  bigPlay.addEventListener('click', (e) => { e.stopPropagation(); live.paused(false); emit('player:pause', { on: false, paused: false }); });
+  bigPlay.addEventListener('click', (e) => { e.stopPropagation(); live.paused(false); });
   const chipSound = el('button', { class: 'ui-chip chip-sound', type: 'button', hidden: true, html: icon('volume-x') + esc(t('soundChip')) });
   chipSound.addEventListener('click', (e) => { e.stopPropagation(); chipSound.hidden = true; emit('player:sound', { on: true }); });
   const spinner = el('div', { class: 'spinner', hidden: true });
@@ -577,16 +577,28 @@
     setTimeout(jitter, 2200 + Math.random() * 2600);
   })();
 
-  let resumeT = 0;
+  // 切到别的标签页只停播放，不能替玩家按下或松开暂停键。
+  let resumeT = 0, playbackHeld = false;
+  function syncPlayback() {
+    const scene = WW.story?.current;
+    const hidden = doc.hidden && typeof scene?.player_paused === 'boolean' && !scene.away;
+    const on = cs.paused || hidden;
+    if (on === playbackHeld) return;
+    playbackHeld = on;
+    if (on) st.pausedAt = Date.now();
+    else if (st.start != null) st.start += Date.now() - st.pausedAt;
+    if (!DM.frozen) for (const it of DM.items) it.anim[on ? 'pause' : 'play']();
+    WW.bus.emit(on ? 'player:held' : 'player:resumed');
+  }
+  doc.addEventListener('visibilitychange', syncPlayback);
+  WW.bus.on('story:node', syncPlayback);
   live.paused = function (on) {
     on = !!on;
     const was = cs.paused;
     cs.paused = on;
+    if (was !== on) emit('player:pause', { on, paused: on });
     P.classList.toggle('is-paused', on);
-    if (on !== was) {
-      if (!DM.frozen) for (const it of DM.items) it.anim[on ? 'pause' : 'play']();
-      WW.bus.emit(on ? 'player:held' : 'player:resumed');
-    }
+    syncPlayback();
     setIcon(bPlay, on ? 'play' : 'pause', on ? t('ctl.play') : t('ctl.pause'));
     clearTimeout(resumeT);
     chipPaused.classList.remove('fade-out');
@@ -601,11 +613,11 @@
       } else chipPaused.hidden = true;
     }
   };
-  live.isPaused = () => cs.paused;
+  live.isPaused = () => playbackHeld;
   // 只在画面没暂停的时候走的等待：画面里正在演的东西用它
   live.sleep = async function (ms) {
     while (ms > 0) {
-      if (cs.paused) await new Promise((r) => WW.bus.once('player:resumed', r));
+      if (playbackHeld) await new Promise((r) => WW.bus.once('player:resumed', r));
       const t0 = performance.now();
       let off, tm;
       await new Promise((r) => { tm = setTimeout(r, ms); off = WW.bus.on('player:held', r); });

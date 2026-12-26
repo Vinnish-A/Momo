@@ -355,6 +355,9 @@ html.is-tablemate-clear #chat .ci-send:disabled { background: rgba(255, 255, 255
 
 /* ---------------------------------------------------------------- info bar */
 #info-bar { display: flex; align-items: center; gap: 18px; padding: 16px 4px 4px; flex-wrap: wrap; }
+@media (min-width:761px) {
+  #info-bar { padding-right: 82px; }
+}
 .ib-host { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 300px; }
 .ib-av { position: relative; flex: none; width: 52px; height: 52px; }
 .ib-av img { width: 52px; height: 52px; border-radius: 50%; display: block; border: 2px solid var(--card); box-shadow: 0 0 0 2px var(--live); }
@@ -1927,9 +1930,6 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
   cursor: grabbing;
   filter: drop-shadow(0 18px 24px rgba(10, 8, 6, 0.56)) drop-shadow(0 0 14px rgba(246, 206, 84, 0.48));
 }
-.cross-pen.is-over-catch .cp-svg {
-  transform: scale(1.04);
-}
 .cross-pen.is-over-portal {
   filter: drop-shadow(0 12px 20px rgba(235, 174, 52, 0.82)) drop-shadow(0 0 20px rgba(255, 218, 118, 0.88));
 }
@@ -1939,22 +1939,6 @@ html.ww-hush .is-hushed, html.ww-hush #notice-bar { visibility: hidden !importan
   height: 52px;
   pointer-events: none;
   transition: transform 0.14s ease;
-}
-
-.cp-catch-aura {
-  position: fixed;
-  z-index: 9580;
-  pointer-events: none;
-  border-radius: 999px;
-  border: 1.5px dashed rgba(245, 206, 98, 0.36);
-  background: radial-gradient(ellipse at center, rgba(248, 214, 118, 0.14) 0%, rgba(248, 214, 118, 0) 72%);
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
-}
-.cp-catch-aura[hidden] { display: none !important; }
-.cp-catch-aura.is-hit {
-  border-color: rgba(252, 218, 112, 0.82);
-  background: radial-gradient(ellipse at center, rgba(252, 218, 112, 0.28) 0%, rgba(252, 218, 112, 0) 74%);
-  transform: scale(1.03);
 }
 
 /* Ib-style Day 0 VOD Portal Glow (`ib_portal_glow`) */

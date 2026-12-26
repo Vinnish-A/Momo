@@ -35,7 +35,7 @@
     if (!s.name && !kicks() && ev !== 'kick') return;
     flushVis();
     const watch = Math.min(15, visMs / 60000);
-    const body = Object.assign({ pid: pid(), ev, name: s.name || '', avatar: s.avatar && s.avatar !== 'default' ? s.avatar : '', watch_add: +watch.toFixed(2),
+    const body = Object.assign({ pid: pid(), ev, name: s.name || '', pen_named: !!s.penNamed, avatar: s.avatar && s.avatar !== 'default' ? s.avatar : '', watch_add: +watch.toFixed(2),
       stage: stageNow(), ending: s.ended ? (s.ending || 'A') : '', kicks: kicks(), cocoa_add: 0,
       title: WW.dex && WW.dex.title && WW.dex.title() ? WW.dex.titleText() : '' }, extra);
     visMs = Math.max(0, visMs - watch * 60000);

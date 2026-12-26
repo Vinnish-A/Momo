@@ -858,6 +858,7 @@
     name: th.name, status: th.status, unread: th.unread, messages: th.msgs.slice(),
   }));
   // 能转发给谁：四位常驻和没人看的号，不管在不在线。收不到的（注销、拉黑）垫底，其余按最近聊过的先后
+  dmApi.canContact = name => DM_REGULARS.includes(name) || DM_OLD.includes(name);
   dmApi.contacts = () => [...DM_REGULARS, ...DM_OLD].map((name) => {
     const { status, msgs } = ensureThread(name);
     return { name, status, open: status === 'online' || status === 'offline',
@@ -1207,6 +1208,24 @@
   let keyHold = 0, drainT = 0;
   const held = [];
   let lastShownT = 0;
+  // 只有已经落到公屏上的消息才算发言。按实际到达顺序保留记录，撤回后露出上一条。
+  const spoken = new Map();
+  function updateSpeech(id, msg) {
+    const who = msg.self ? self.name : msg.user;
+    if (!who) return;
+    const lines = spoken.get(who) || [];
+    const index = lines.findIndex(x=>x.id===id);
+    const text = msg.kind === 'photo' ? msg.caption || msg.text : msg.text;
+    if (text && (!msg.kind || ['viewer','her','self','photo'].includes(msg.kind))) {
+      const entry = {id, last:text, lastAt:+new Date(msg.time || Date.now())};
+      if (index >= 0) lines[index]=entry;
+      else lines.push(entry);
+    } else if (index >= 0) lines.splice(index,1);
+    else return;
+    spoken.set(who, lines.slice(-12));
+    emit('chat:publicLast', {name:who});
+  }
+  chat.lastPublic = name => spoken.get(name)?.at(-1);
   function appendRow(id, m) {
     const cur = byId.get(id);
     if (!cur) return;
@@ -1223,6 +1242,7 @@
     if (last && last.dataset.day !== dk) list.append(sepEl(day, m.label));
     cur.el.dataset.day = dk;
     list.append(cur.el);
+    updateSpeech(id, cur.msg);
     empty.hidden = true;
     if (stick || m.self || m.kind === 'self') scrollBottom();
     else setUnseen(unseen + 1);
@@ -1389,6 +1409,7 @@
     cur.el.replaceWith(row);
     byId.set(id, { el: row, msg: merged });
     chatLog.update(id, merged);
+    if (row.isConnected) updateSpeech(id, merged);
     if (stick) scrollBottom();
     return true;
   };
@@ -1396,6 +1417,7 @@
     if (scById.has(id)) { scExpire(id, true); return true; }
     const cur = byId.get(id);
     if (!cur) return false;
+    updateSpeech(id, {...cur.msg, kind:'deleted'});
     cur.el.remove(); if (cur.att) cur.att.forEach((n) => n.remove()); byId.delete(id);
     if (!byId.size) empty.hidden = false;
     return true;
@@ -1414,7 +1436,7 @@
     if (wasStuck) scrollBottom();
     return node;
   };
-  chat.clear = function () { list.innerHTML = ''; byId.clear(); hist.cursor = undefined; hist.done = false; empty.hidden = false; setUnseen(0); stick = true; };
+  chat.clear = function () { spoken.clear(); list.innerHTML = ''; byId.clear(); hist.cursor = undefined; hist.done = false; empty.hidden = false; setUnseen(0); stick = true; };
   chat.notice = (text) => chat.push({ kind: 'notice', text: text });
   chat.system = function (text, o = {}) {
     const k = o.kind || 'system';

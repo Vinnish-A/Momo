@@ -84,7 +84,6 @@
         // glassStill: right at the lens, dead still, the approved photo eyes (one with the thin red line), mouth shut
         s.glassStill?.(true, { blood: 1 });
         s.closeFocus?.(false);                                         // sharp at the lens, not the near-blur
-        s.lights?.('monitor', 0);                                      // the lamp dies on the silence: only the cold screen light
       }
     } catch (e) { /* ignore */ }
     // closer than the stage can lean: the picture itself closes in on her face (her eyes stay where they are), shoulders
@@ -306,7 +305,7 @@
     R.box = R.cl = R.sh = R.sheen = R.grab = null; R.hands = []; R.prints = []; R.last = null;
     if (R.on) {
       R.on = false;
-      try { const s = S(); s?.glassStill?.(false); s?.closeFocus?.(true); s?.lights?.('normal', 0); } catch (e) { /* ignore */ }
+      try { const s = S(); s?.glassStill?.(false); s?.closeFocus?.(true); } catch (e) { /* ignore */ }
       if (R.host && R.hostKeep) { R.host.style.transform = R.hostKeep.t; R.host.style.transformOrigin = R.hostKeep.o; }
       R.host = R.hostKeep = R.eye = null;
     }

@@ -108,8 +108,8 @@
   // 她已经在看你了：这一帧就到位（不是转过来），盯 ms，然后慢慢低回去。不做一两秒的「看一眼」——那一下转头很滑稽
   function snapStare(ms = 8000) {
     const S = WW.stage; if (!S) return;
+    // 舞台单独让视线到位。快进整场会一起跳过灯光、雨和手上的动作。
     gaze('camera', { hold: ms, blink: false, snap: true });
-    try { if (S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (e) { /* ignore */ }
     lockStare(ms + 300);
     setTimeout(captureStare, 700);
     clearTimeout(M.settleT); M.settleT = setTimeout(() => { if (!M.blurred) settle(); }, ms);
@@ -423,7 +423,6 @@
       penHush(3000);
       if (!staring) {
         gaze('camera', { hold: 3000, blink: false, snap: true });
-        try { const S = WW.stage; if (S && S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (e) { /* ignore */ }
         lockStare(3300);
       }
       emit('meta:shotsnap', { kind: staring ? 'hush' : 'snap' });
@@ -464,8 +463,7 @@
     const S = WW.stage; if (!S) return;
     if (!M.faceHush) M.faceHush = hush({ stall: 110 });
     try { S.leanIn?.(true, { amount: 'close' }); } catch (e) { /* ignore */ }
-    gaze('camera', { hold: 12000, blink: false });
-    try { if (S.step) for (let i = 0; i < 10; i++) S.step(0.12); } catch (e) { /* ignore */ }
+    gaze('camera', { hold: 12000, blink: false, snap: true });
   }
   function arm() {
     if (offAir()) return;
@@ -496,7 +494,6 @@
     M.shotBusyUntil = Infinity;                       // 等你回来的这段也算在演
     if (back) {
       gaze('camera', { hold: 600000, blink: false, snap: true });
-      try { const S = WW.stage; if (S && S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (e) { /* ignore */ }
       lockStare(600000);
     }
     await backFor(back ? 200 : rand(1500, 2500));
@@ -746,7 +743,6 @@
         try { S?.leanIn?.(true, { amount: 'close' }); } catch (e) { /* ignore */ }
         gaze('camera', { hold: 15000, blink: false, snap: true });
         try { S?.photoEyes?.(true); } catch (e) { /* ignore */ }
-        try { if (S && S.step) for (let i = 0; i < 10; i++) S.step(0.12); } catch (e) { /* ignore */ }
       }
       // 不用 stretch（青蛙嘴，像搞笑）。画面要静：只在第三下和最后一下各撕一道很短的
       const tearAt = [...new Set([Math.min(2, n - 1), n - 1])];
@@ -790,6 +786,8 @@
       cr.final(); if (!FX) flash(90, '#fff');        // 新玻璃：碎开的那一帧本身就是冲击，不再盖白
       T(fatal ? 60 : 320, () => {
         try { A?.cut?.('silence'); A?.music?.stop?.(); } catch (e) { /* ignore */ }
+        // 先盖住直播画面，再撤掉玻璃、恢复室内灯，避免露出一帧亮着的房间。
+        WW.outside.cover();
         try { S?.glassStill?.(false); S?.photoEyes?.(false); S?.corrupt?.('none'); S?.freeze?.(); } catch (e) { /* ignore */ }
         try { U?.live?.setMic?.(false); } catch (e) { /* ignore */ }
         cr.remove(); fl.remove();
@@ -954,7 +952,6 @@
     M.leaveGazeAt = now();
     const pt = { top: { x, y: -160 }, bottom: { x, y: H + 160 }, left: { x: -220, y }, right: { x: W + 220, y } }[edge];
     gaze(pt, { hold: 8000, blink: false, snap: true });
-    try { const S = WW.stage; if (S && S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (err) { /* ignore */ }
     lockStare(8300);
     clearTimeout(M.settleT); M.settleT = setTimeout(() => { if (!M.blurred) settle(); }, 8000);
   }
@@ -1061,13 +1058,13 @@
     try { WW.stage?.pipMode?.(on && !held() && !climax()); } catch (e) { /* ignore */ }
     emit('meta:pip', { on, hidden: doc.hidden });
   }
-  // 页面一藏起来，就把她抬头那一下直接做完（快进 1 秒）：iOS 很快会冻住后台页面，小窗里停住的最后一帧就是她在看你。
+  // 页面一藏起来，就把她抬头那一下直接做完：iOS 很快会冻住后台页面，小窗里停住的最后一帧就是她在看你。
   // 安卓和电脑上页面还在跑，小窗里她一直看着你
   function pipHidden() {
     M.pipAway = M.pip;
     if (!M.pip) return;
     const S = WW.stage, go = !held() && !climax();
-    try { S?.pipMode?.(go); if (go && S && S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (e) { /* ignore */ }
+    try { S?.pipMode?.(go); } catch (e) { /* ignore */ }
   }
 
   // 「她在看你」的一张图：她每次直视镜头的时候，从直播画面上截一张她的脸（不超过 45 秒一次），给锁屏卡片用

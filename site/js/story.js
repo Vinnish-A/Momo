@@ -50,6 +50,26 @@
   }
   const CLOCKED=['archive','negotiate','rest','knock','hiding','gone'];
   let nextCheck;
+  // 暂停键先停本地。只有服务端明确返回播放状态时才对表，读档和重连也走这里。
+  let syncingPlayer = false, playerChanged = false;
+  function syncPlayer() {
+    if (!playerChanged || !running || syncingPlayer || typeof current?.player_paused !== 'boolean') return;
+    const paused = WW.ui.live.isPaused();
+    if (paused === current.player_paused) { playerChanged = false; return; }
+    syncingPlayer = true;
+    queue(async () => {
+      let state;
+      try { state = await api.story(paused ? '/pause' : '/resume'); }
+      finally { syncingPlayer = false; }
+      update({stage:state});
+    });
+  }
+  function playerChange() { playerChanged = true; syncPlayer(); }
+  WW.bus.on('player:held', () => {
+    if (typeof current?.player_paused === 'boolean') clearTimeout(nextCheck);
+    playerChange();
+  });
+  WW.bus.on('player:resumed', playerChange);
   function recordActivity(op) {
     if(current?.act!=='IV' || current.away)return;
     queue(async()=>{
@@ -78,22 +98,27 @@
           WW.ui.qbox.setUnread(true);
         }else WW.ui.chat.notice(item.text);
       }
-      else if(item.channel==='public') WW.chat.viewerSays(item.speaker,item.text,{now:true});
+      else if(item.channel==='public') WW.chat.viewerSays(item.speaker,item.text,{now:true,invite:!!item.own});
     }
   }
   function sync(s) {
     clearTimeout(nextCheck);
+    syncPlayer();
     if(s.act==='IV') WW.ui.decay.fourth(s.stall_in);
     WW.director.setClock(s.pomodoro);
     // 芝士那边的动静（自己骗自己那两句、隔一会儿一句还在敲）由后端看时间，多问几次
-    if(CLOCKED.includes(s.node) && !s.away) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,s.soon==null?Infinity:s.soon*1000+200,Math.ceil(s.remaining*1000)+80));
+    if(CLOCKED.includes(s.node) && !s.away && !s.player_paused && !WW.ui.live?.isPaused?.()) nextCheck=setTimeout(refresh,Math.min(['knock','hiding'].includes(s.node)?4000:Infinity,s.soon==null?Infinity:s.soon*1000+200,Math.ceil(s.remaining*1000)+80));
     letters(s);
     const st = WW.director.st;
     st.comforted27 = s.comforted27;
     if (s.act==='IV') WW.ui.chat.setDmGhost('27',s.warn27);
     st.agreedActors = s.bound;
     st.exitedActors = s.exited;
-    if (s.saved !== undefined) st.cheeseAlive = s.saved;
+    // 平常推进和读档都以 Monet 为准。翻旧账和进楼前要用同一份结果。
+    if (s.saved !== undefined) {
+      st.cheeseAlive = s.saved;
+      if (WW.runState.get().cheeseAlive !== s.saved) WW.runState.patch({cheeseAlive:s.saved});
+    }
     WW.ui.vods.unlock(s.unlocked);
     if (s.qbox_closed!==st.qbox.closed || s.qbox_quota!==st.qbox.quota) {
       WW.qbox.sync(s);
@@ -178,7 +203,7 @@
       });
       cleanup(()=>clearTimeout(timer));
       arm();
-    } else if (seconds != null && ![...CLOCKED,...WW.director.ladder].includes(s.node)) {
+    } else if (seconds != null && !(s.node==='request' && s.active) && ![...CLOCKED,...WW.director.ladder].includes(s.node)) {
       let due, timer;
       const arm=(sec)=>{
         clearTimeout(timer);
@@ -187,7 +212,10 @@
       };
       cleanup(()=>clearTimeout(timer));
       // 她想得久，服务端不算玩家的时间：剩余秒数变了，这里和砸门声都跟着重新数
-      on('story:sync',({remaining})=>{
+      const stopped = () => typeof s.player_paused === 'boolean' && WW.ui.live.isPaused();
+      on('player:held',()=>{if(stopped()){ clearTimeout(timer); due=0; }});
+      on('story:sync',({remaining, player_paused})=>{
+        if (player_paused || stopped()) { clearTimeout(timer); due=0; return; }
         if(remaining==null || Math.abs(performance.now()+remaining*1000-due)<400)return;
         arm(remaining);
         WW.knock.clock(remaining);
@@ -200,7 +228,7 @@
         while(valid() && s.node==='pen' && WW.climax.stillAsking()) await wait(200);
         if(valid()) canMiss ? choose('miss') : send('/timeout');
       };
-      arm(seconds);
+      if (!s.player_paused && !stopped()) arm(seconds);
     }
     Promise.resolve().then(async()=>{
       if(!valid()) return;
@@ -266,7 +294,9 @@
     if(at && !resumeJump) {
       st.name='青枣';
       ui.chat.setSelf({name:st.name});
-      ui.points.set(scene.spent?150:Math.max(200,150+Math.floor(scene.elapsed/60)*10));
+      ui.points.set(scene.spent ? 150 : s.act==='I' && !st.beat5_completed
+        ? Math.min(190,150+Math.floor(scene.elapsed/60)*10)
+        : Math.max(200,150+Math.floor(scene.elapsed/60)*10));
       ui.chat.clear();
       chat.recent.length=0;
     }
@@ -299,15 +329,28 @@
     WW.store.set('liveSession',api.getSid());
     if(s.scene && (at || s.revision))restoreScene(s);
     running=true;
+    playerChanged = true;
     render(s);
   }
 
-  document.addEventListener('visibilitychange',()=>{
-    if (!leaving && running && document.hidden && current && !current.ending && !current.away && !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) queue(async()=>{
-      const s=await api.story('/screen',{ticket:current.ticket});
+  // 切屏依然算一次。把反应留到回来以后，免得隐藏时就播掉了。
+  let screenTicket;
+  function reportScreen() {
+    if (!screenTicket || document.hidden || WW.ui.live.isPaused()) return;
+    const ticket=screenTicket;
+    screenTicket=null;
+    queue(async()=>{
+      if (ticket!==current?.ticket || leaving) return;
+      const s=await api.story('/screen',{ticket});
       if(s.ticket!==current.ticket)render(await api.story());
     });
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) return reportScreen();
+    if (!leaving && running && current && !current.ending && !current.away &&
+        !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) screenTicket=current.ticket;
   });
+  WW.bus.on('player:resumed',reportScreen);
   let disconnected=false;
   window.addEventListener('offline',()=>{
     if(!running || current?.ending) return;

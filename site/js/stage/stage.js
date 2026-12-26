@@ -277,7 +277,7 @@ export async function createStage(host, opts = {}) {
   });
   perf.on('pageland', ({ dir }) => { if (dir < 0 && !nbk?.on) { ink.fillPage(); perf.writer.pageFull = true; } }); // (a diary flip back is not her going back to reread)
   perf.on('jump', ({ newPage }) => { ink.clear(); ink.prefill(); void newPage; });
-  for (const e of ['pen', 'page', 'sip', 'cupdown', 'cupup', 'chair', 'key', 'stretch', 'blow', 'penclick', 'tick', 'timer', 'pendrop', 'cuppick', 'cupdown2', 'cupslide']) perf.on(e, (p) => { emit(e, p); if (e === 'blow') fxState.steamPush = 1; });
+  for (const e of ['page', 'sip', 'cupdown', 'cupup', 'chair', 'key', 'stretch', 'blow', 'penclick', 'tick', 'timer', 'pendrop', 'cuppick', 'cupdown2', 'cupslide']) perf.on(e, (p) => { emit(e, p); if (e === 'blow') fxState.steamPush = 1; });
   // phone: stage.on('phoneFlick') etc., and on the page bus as 'stage:phoneFlick' (live stage only, not the VOD copy)
   for (const e of ['phoneUp', 'phoneFlick', 'phoneRelease', 'phoneDrop', 'phoneSettle', 'phoneDown']) perf.on(e, (p) => { emit(e, p); if (o.mode !== 'vod') window.WW?.bus?.emit?.('stage:' + e, p); });
   // motion horror variants (actions.js: glitch freeze/twice, stretch_far, sip_never, window_linger, tuck_hidden):
@@ -492,7 +492,8 @@ export async function createStage(host, opts = {}) {
   });
   perf.on('ib_blackout_state', (p) => {
     if ('lit' in p) ib.lit = !!p.lit;
-    if (!ib.on && p?.on !== false) setIbCrawlMode(true, { instant: true, sizzle: p?.sizzle === true });
+    // 停止爬出动作也会发 blackoutFlash:false 清理闪帧，不能因此重新进入黑场。
+    if (!ib.on && (p.on || p.blackoutFlash)) setIbCrawlMode(true, { instant: true, sizzle: p.sizzle === true });
     const prevFlash = ib.blackoutFlash;
     if ('blackoutFlash' in p) ib.blackoutFlash = !!p.blackoutFlash;
     if ('fullBlackoutCut' in p) ib.fullBlackoutCut = !!p.fullBlackoutCut;
@@ -668,8 +669,6 @@ export async function createStage(host, opts = {}) {
     camera.setViewOffset(frame.vw * Z, frame.vh * Z, offX, offY, frame.hw, frame.hh);
     // 手部机位只拍纸面往上 15 cm：她低头、前倾时垂下来的头发和脸不会贴在镜头上糊满画面。翻页时手提着纸抬得更高，那一会儿放到 29 cm，不然手指被切成几截
     camera.near = camState.shot === 'hand' ? Math.max(0.03, effPos.distanceTo(effLook) - (hcam.tall ? 0.29 : 0.15)) : 0.03;
-    // atmos 留在椅背后的那团影子（.chair-shadow）按直播机位的画面位置贴在 host 上，换了机位就落到纸面上成一块灰斑
-    for (const el of host.querySelectorAll('.chair-shadow')) el.style.visibility = camState.shot === 'stream' ? '' : 'hidden';
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     // room layer follows the camera: for any camera other than the stream one, the drawing is re-projected as the
     // plane it mostly is (the back wall; the desk for the paper shot) with a CSS homography
@@ -731,7 +730,10 @@ export async function createStage(host, opts = {}) {
   const cssMatrix = (h) => `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].map((v) => +v.toFixed(9)).join(',')})`;
   // ---------- lighting ----------
   // light state = time-of-day table x lights() mode mix x coldLight()
-  const lstate = { mode: 'normal', mix: { ...LMODES.normal }, cold: 0, anim: null };
+  const lstate = { glass: false, mode: 'normal', mix: { ...LMODES.normal }, cold: 0, anim: null };
+  // 贴玻璃时台灯熄灭，房间原本的渐暗、回亮仍按自己的时间走。
+  const lightMix = () => lstate.glass ? LMODES.monitor : lstate.mix;
+  const lightMode = () => lstate.glass ? 'monitor' : lstate.mode;
   function setLighting(name) {
     if (!LIGHTS[name]) return; lighting = name;
     fall.k = 0; lightNow = LIGHTS[name];
@@ -764,7 +766,7 @@ export async function createStage(host, opts = {}) {
     rain.blend(from, to, t); rain.setLevel(lightNow.rain); applyLights();
   }
   function applyLights() {
-    const P = lightNow, M = lstate.mix, cold = Math.max(lstate.cold, lstate.coldHer || 0);
+    const P = lightNow, M = lightMix(), cold = Math.max(lstate.cold, lstate.coldHer || 0);
     const ibK = clamp(ib.mix || 0, 0, 1);
     // Preserve authentic LMODES.monitor cold lamp-off balance (matching image_94ab85.jpg: zero warm lamp, cool monitor + subtle screen fill)
     const isPageAbyss = ib.horrorStage === 'page_abyss';
@@ -797,7 +799,7 @@ export async function createStage(host, opts = {}) {
   }
   // the drawing follows the lights: crossfade to lamp-off `room_night_out.jpg` & preserve dim cold room spatial ruler!
   function roomFilter() {
-    const M = lstate.mix, parts = [];
+    const M = lightMix(), parts = [];
     const ibK = clamp(ib.mix || 0, 0, 1);
     const targetDim = outInfo.ok
       ? (ib.pageBlackout ? 0.34 : ib.aftermath ? 0.54 : 0.62)
@@ -806,7 +808,7 @@ export async function createStage(host, opts = {}) {
     const overcast = lighting === 'afternoon' ? Math.max(0,1-2*fall.k) : 0;
     const b = M.room * (1 - .08 * overcast) * (1 - 0.35 * lstate.cold) * (camState.dim ?? 1) * ibDim;
     if (Math.abs(b - 1) > 0.005) parts.push(`brightness(${b.toFixed(3)})`);
-    const satDrop = Math.max(lstate.cold, lstate.mode === 'monitor' ? 1 : 0, ibK * 0.72);
+    const satDrop = Math.max(lstate.cold, lightMode() === 'monitor' ? 1 : 0, ibK * 0.72);
     if (satDrop > 0.01) parts.push(`saturate(${(1 - 0.35 * satDrop).toFixed(2)})`);
     if (camState.blur) parts.push(`blur(${camState.blur}px)`);
     return parts.join(' ');
@@ -814,10 +816,10 @@ export async function createStage(host, opts = {}) {
   function applyRoomLook() {
     room.style.filter = roomFilter();
     const ibK = clamp(ib.mix || 0, 0, 1);
-    const k = outInfo.ok ? Math.max(lstate.mix.out, ibK) : 0;
+    const k = outInfo.ok ? Math.max(lightMix().out, ibK) : 0;
     outImg.style.opacity = String(k);
     for (const v of fall.veils) { v.img.style.opacity = String(v.at()); v.out.style.opacity = String(v.at() * k); }
-    if (!outInfo.ok && lstate.mix.out > 0) room.style.filter = (room.style.filter + ` brightness(${(1 - 0.55 * lstate.mix.out).toFixed(2)})`).trim();
+    if (!outInfo.ok && lightMix().out > 0) room.style.filter = (room.style.filter + ` brightness(${(1 - 0.55 * lightMix().out).toFixed(2)})`).trim();
   }
 
   // ---------- frame loop ----------
@@ -825,6 +827,21 @@ export async function createStage(host, opts = {}) {
   // §6.3 (all silent): split = PiP open, the page's player shows the empty chair; penR = the pen stopped, eyes up (#5);
   // bfz = the fake buffering freeze (#8); ef = eyes alone follow a cursor resting on her (#4); sfl = scroll-follow (#3)
   const split = { on: false }, penR = { on: false, g: null }, bfz = { h: null, t: 0, pending: null };
+  // 直播卡住时只有第一幕那一拍还画眼睛。普通的停笔、盯人不影响房间。
+  // 笔尖压在纸上也可能只是搁着手。只有动作在落笔、笔尖也真碰到纸，才出声。
+  function writing() {
+    return !!(!absent.on && !perf.paused && !perf.bodyFrozen && !loop.freeze && !rig.frozen &&
+      !perf.ph && rig.phoneState !== 'held' && !perf.typingOn && perf.penInHand &&
+      (perf.forceWrite || (perf.writeActive && !perf.writePause)));
+  }
+  let penSound = false;
+  function syncPen() {
+    // 空椅子的笔声由那段剧情自己控制。
+    if (absent.on) { penSound = null; return; }
+    const on = writing() && !!rig.penOn && !rig.penMute;
+    if (on !== penSound) { penSound = on; emit('pen', { on }); }
+  }
+  const frameHeld = () => loop.freeze || perf.bodyFrozen === 'room';
   const ef = { t: 0, on: false, asked: false, until: 0, enabled: true }, sfl = { on: false, wait: 0, frac: 1, cut: null, last: 0, reT: 0, sgn: 1, enabled: true };
   const aware = () => window.WW?.director?.aware || null;
   // a scripted move (a clip someone asked for, a queued one, the phone, a special pose, typing) always wins over the two
@@ -857,6 +874,7 @@ export async function createStage(host, opts = {}) {
     render();
     if (glitch.list.length || gfx.style.display !== 'none' || root.style.transform) drawGlitches(now);
     if (ib.boOn) ibBoRender(); else if (bo.on) boRender(dt * loop.speed);
+    syncPen();
     emit('frame', { now });
     if (split.on) splitRender(); // PiP has her (it composed from the frame just emitted); the page keeps the empty chair
     if (bfz.pending) { const d = bfz.pending; bfz.pending = null; d(); }
@@ -878,6 +896,10 @@ export async function createStage(host, opts = {}) {
     c.restore(); c.globalAlpha = 1; c.filter = 'none';
   }
   function step(dt) {
+    // 画中画、抓图也会绕过主循环单独步进。
+    if (loop.freeze) return;
+    if (loop.resizePending && !frameHeld()) resized();
+    if (perf.bodyFrozen === 'room') { perf.update(dt); return; }
     syncPaused();
     if (paused && !bo.on && !apr.on && !ib.on) { if (stir) perf.update(dt); return; }   // 暂停：热气、雨、显示器、光全停在这一帧
     if (voice.an) {
@@ -1044,7 +1066,7 @@ export async function createStage(host, opts = {}) {
       const P = lightNow, G = cfg.monitor.glow, GL = cfg.monitor.glass, gr = (cfg.monitor.glowR || 0.09) * H * (frame.vh ? (camState.zoom || 1) : 1);
       fxState.flick = (fxState.flick ?? 0.5) + ((fxState.flickT = (fxState.flickT ?? 0) - dt) < 0 ? ((fxState.flickT = 0.4 + rng() * 2.2), (rng() - 0.5) * 0.35) : 0);
       fxState.flick = clamp(fxState.flick + (0.5 - fxState.flick) * dt * 0.8, 0.2, 0.8);
-      const ibMonMult = (ib.on && ib.mix > 0.12) ? (ib.pageBlackout ? 0.38 : 1.18) : lstate.mix.monFx;
+      const ibMonMult = (ib.on && ib.mix > 0.12) ? (ib.pageBlackout ? 0.38 : 1.18) : lightMix().monFx;
       const a = P.monGlow * ibMonMult * (0.3 + fxState.flick * 0.14 + fxState.mon * 0.5);
       c.globalCompositeOperation = 'screen';
       if (a > 0.004 && Array.isArray(G) && Array.isArray(G[0])) {
@@ -1108,14 +1130,29 @@ export async function createStage(host, opts = {}) {
     render();
   }
   function onBack() { backAt.t = performance.now(); if (perf.gazeOv?.cam) gazeSnap(); }
-  const onVis = () => { const h = document.hidden; const wasPip = pip.active; if (loop.hidden && !h && !wasPip) jumpState(); loop.hidden = h; pipUpdate(); if (!h) onBack(); };
+  const onVis = () => {
+    const hidden = document.hidden;
+    if (loop.hidden && !hidden && !pip.active) {
+      // 直播停表时保留原来的纸页、姿势和执笔位置。回来第一帧不补后台的时间。
+      if (typeof window.WW?.story?.current?.player_paused === 'boolean') loop.jumped = true;
+      else jumpState();
+    }
+    loop.hidden = hidden;
+    pipUpdate();
+    if (!hidden) onBack();
+  };
   document.addEventListener('visibilitychange', onVis);
   const onFocus = () => onBack();
   window.addEventListener('focus', onFocus);
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { for (const e of es) { const v = e.isIntersecting; if (!loop.inView && v) { jumpState(); loop.inView = v; onBack(); } loop.inView = v; } }) : null;
   io?.observe(host);
   // 改尺寸会清空画布，当场补画，不然有一帧房间里没有她
-  const resized = () => { layout(); rain.draw(0); render(); drawFx(0); };
+  const resized = () => {
+    // layout 会清空画布并重新生成雨滴。卡帧时保留原图，恢复后再排版。
+    loop.resizePending = frameHeld();
+    if (loop.resizePending) return;
+    layout(); rain.draw(0); render(); drawFx(0);
+  };
   const ro = 'ResizeObserver' in window ? new ResizeObserver(resized) : null;
   ro?.observe(host);
   const offBus = window.WW?.bus?.on?.('ui:resize', resized);
@@ -2391,7 +2428,8 @@ export async function createStage(host, opts = {}) {
   }
   // Sitting at the lens is a resting pose, not a hold: a requested action (WW.action plays with force, Motions plans)
   // takes her back to the desk first. Without this every story action after atmos step 7 was refused as 'busy'.
-  function creepYield() { if (perf.special?.creep) creepPose(0); }
+  // recover() 可能已清掉 special，但前移的椅子仍在原处。
+  function creepYield() { if (crp.k > .45) creepPose(0); }
 
   // ---------- shots ----------
   // close: the climax shot. Her whole face, a little hair above the crown and the top of her shoulders, centred,
@@ -2457,15 +2495,8 @@ export async function createStage(host, opts = {}) {
   // with dark glass; monFace is her live screen at the same place in 3D. The one with a bezel below is only for the dolly.
   const MON = { c: new V3(0.555, 1.2315, 0.06), w: 0.381, h: 0.22, yaw: -1.28, pitch: -0.055 };
   const monitor3d = new THREE.Group(); monitor3d.visible = false;
-  const monDefault = document.createElement('canvas'); monDefault.width = 768; monDefault.height = 444; // the paper she is on (sidescreen.js draws the live one in the room; replays and stills show this)
-  {
-    const c = monDefault.getContext('2d');
-    c.fillStyle = '#1b1f27'; c.fillRect(0, 0, 768, 444); c.fillStyle = '#262b35'; c.fillRect(0, 0, 768, 40);
-    c.fillStyle = '#9aa6b8'; c.font = '18px sans-serif'; c.fillText('数学二 · 第 3 套模拟卷', 22, 27);
-    c.fillStyle = '#232833'; c.fillRect(48, 56, 672, 340); c.fillStyle = '#d4dae4'; c.font = '23px sans-serif';
-    ['17.（本题满分 10 分）', '    计算 ∫₀^π eˣ sin x dx。', '', '18.（本题满分 12 分）', '    设 f(x) = x ln x，求 f(x) 的单调区间与极值。', '', '19.（本题满分 12 分）', '    求 lim (sin x − x) / x³（x → 0）。'].forEach((l, i) => c.fillText(l, 74, 98 + i * 40));
-    c.fillStyle = '#6c7586'; c.font = '16px sans-serif'; c.fillText('4 / 6', 650, 426);
-  }
+  // 首帧和回放用副屏快照。单独预览舞台时没有直播间界面，保留黑玻璃。
+  const monDefault = window.WW?.sidescreen?.snapshot() || document.createElement('canvas');
   const monTex = { tex: null, canvas: null, live: false, w: 0, h: 0, dirty: true, last: 0, fps: 30 };
   const monScreenMat = new THREE.MeshBasicMaterial({ toneMapped: false });
   let monScr = null;
@@ -2840,6 +2871,7 @@ export async function createStage(host, opts = {}) {
     return camera.position.clone().addScaledVector(back, 0.75).addScaledVector(right, sx * 0.42).addScaledVector(up, 0.2);
   }
   function setAbsent(on) {
+    if (on && !absent.on && penSound) emit('pen', { on: false });
     absent.on = !!on;
     rig.vrm.scene.visible = loop.visible && !absent.on;
     rig.pen.visible = loop.visible;
@@ -2880,7 +2912,7 @@ export async function createStage(host, opts = {}) {
       pip.active = true;
       const off = new V3(-0.42, 0.26, 0); // the viewer's face is up and to the left of a corner PiP window
       perf.gaze(() => camera.position.clone().add(off), { hold: -1, blink: true, follow: 0.7 });
-      perf.typing(false);
+      perf.typing(false); gazeSnap();
       clearInterval(pip.timer); let last = performance.now();
       pip.timer = setInterval(() => { const n = performance.now(); const d = Math.min((n - last) / 1000, 1 / 10); last = n; if (document.hidden) { step(d * loop.speed); render(); } }, 50);
     } else if (!want && pip.active) {
@@ -5137,6 +5169,67 @@ vec3 wwBangs(vec3 p) {
     if (scare.on) { rig.blink.t = -1; rig.blink.wL = rig.blink.wR = 0; }
   }
 
+  // 帘子固定在房间里，跟着整张背景推移。坐标和 room.json 一样，按 1920 × 1080 计算。
+  let curtain = null;
+  const slit = { x: 400, w: 256, h: 512 };
+  function curtainPeek(open, face) {
+    curtain?.remove();
+    curtain = null;
+    if (!open) return;
+    const cv = curtain = document.createElement('canvas');
+    cv.dataset.curtain = face ? 'face' : 'gap';
+    cv.width = slit.w * 2; cv.height = slit.h * 2;
+    Object.assign(cv.style, { position:'absolute', pointerEvents:'none', left:slit.x/19.2+'%',
+      top:'0', width:slit.w/19.2+'%', height:slit.h/10.8+'%' });
+    const g = cv.getContext('2d');
+    g.scale(2,2);
+    g.translate(-slit.x,0);
+    // 挂点和下摆没动，只有贴脸的这一段布被顶开，最宽不到二十像素。
+    const edge = new Path2D('M531 0 C538 120 558 162 557 247 C556 331 548 385 550 505');
+    const crack = new Path2D(edge);
+    crack.lineTo(531,0); crack.closePath();
+    g.fillStyle='#070811'; g.fill(crack);
+    if (face) {
+      g.save();
+      const hair = new Path2D(edge);
+      // 发尾被窗台挡住，靠外的几绺在肩膀前散开。
+      hair.lineTo(511,505);
+      hair.bezierCurveTo(513,445,489,420,481,373);
+      hair.bezierCurveTo(486,406,479,430,490,459);
+      hair.bezierCurveTo(472,421,477,390,469,339);
+      hair.bezierCurveTo(453,246,447,142,541,105);
+      hair.lineTo(531,0);
+      g.clip(hair);
+      g.filter='brightness(.88) saturate(.52) contrast(1.1)';
+      g.drawImage(face,440,58,205,474);
+      g.filter='none';
+      const shadow = g.createRadialGradient(523,252,12,523,252,158);
+      shadow.addColorStop(0,'#01030c00'); shadow.addColorStop(.6,'#02051166'); shadow.addColorStop(1,'#02030bee');
+      g.fillStyle=shadow; g.fillRect(425,0,150,510);
+      g.restore();
+      g.strokeStyle='#080811ad';
+      for (let i=0;i<10;i++) {
+        g.lineWidth=.45+(i%4)*.34;
+        g.beginPath(); g.moveTo(534,108+i);
+        g.bezierCurveTo(405+i*6,160, 479-i*3,309, 475+i*2,368+Math.sin(i)*72);
+        g.stroke();
+      }
+    }
+    g.lineWidth=2.4; g.strokeStyle='#030410ba'; g.stroke(edge);
+    g.translate(2,0); g.strokeStyle='rgba(135,153,173,.15)'; g.stroke(edge);
+    if (face) {
+      // 指节绕到布前面，布边从手指下穿过去。路径沿原图的手指轮廓。
+      g.translate(438,58); g.scale(205/320,474/740);
+      const fingers = new Path2D('M165 448 Q174 415 200 414 C232 411 268 422 254 443 Q249 459 199 451 L183 479 Q211 467 292 495 C327 509 306 542 283 534 L200 517 L185 542 Q273 534 282 563 Q294 589 257 586 L182 581 L174 594 Q240 589 254 611 Q264 641 209 642 Q171 649 155 631 C136 613 150 582 153 562 C142 544 154 518 158 504 Q155 482 165 448 Z');
+      g.shadowColor='#02010a'; g.shadowBlur=12; g.shadowOffsetY=6;
+      g.fillStyle='#080712'; g.fill(fingers);
+      g.clip(fingers);
+      g.filter='brightness(.48) saturate(.6)';
+      g.drawImage(face,0,0);
+    }
+    room.append(cv);
+  }
+
   // draw the whole stream picture (room drawing + rain + 3D + fx) into a 2D canvas
   function drawRoomLayers(c) {
     c.drawImage(bg, 0, 0, frame.vw, frame.vh);
@@ -5145,6 +5238,7 @@ vec3 wwBangs(vec3 p) {
     if (ko > 0.001 && outInfo.ok) { c.globalAlpha = ko; c.drawImage(outImg, 0, 0, frame.vw, frame.vh); c.globalAlpha = 1; }
     if (fall.k && ko > 0.001) { for (const v of fall.veils) { c.globalAlpha = v.at() * ko; c.drawImage(v.out, 0, 0, frame.vw, frame.vh); } c.globalAlpha = 1; }
     const rr = cfg.window.rect; c.drawImage(rain.cv, rr[0] * frame.vw, rr[1] * frame.vh, rr[2] * frame.vw, rr[3] * frame.vh);
+    if (curtain) c.drawImage(curtain, slit.x*frame.vw/1920, 0, slit.w*frame.vw/1920, slit.h*frame.vh/1080);
   }
   function composeInto(c, W, Hh, sopt = {}) {
     const sx = W / frame.hw, sy = Hh / frame.hh;
@@ -5276,7 +5370,7 @@ vec3 wwBangs(vec3 p) {
       ? (await import('/motions/orchestration/parallel-decomposer.js')).compileParallelBreakdownPlan(
           {...popt.combination,learnFirst:false},opts)
       : o.cat.buildRequestedActionPlan(spec,opts);
-    const stayBack = popt.stayBack && stopAtSeat(plan);
+    const stayBack = popt.stayBack && spec.leaveChair && stopAtSeat(plan);
     // Seated catalogue skills share the live desk, depth mask and lens.
     if (spec.leaveChair === false && plan.fixture === 'study_room') plan.fixture='desk_stream';
     const idle = perf.idleOn;
@@ -5343,6 +5437,7 @@ vec3 wwBangs(vec3 p) {
     has: (name) => perf.has(name) || ['peek', 'freeze', 'slump', 'snap_close', 'real_eye', 'cursor_glance', 'cup2_give'].includes(ALIASES[name] || name),
     faces: () => Object.keys(FACES),
     riseForOrder() { return perf.riseForOrder(); },
+    prepareReply() { return perf.prepareReply(); },
     resumeWriting() {
       setShot('stream');
       perf.gaze(null);
@@ -5372,7 +5467,14 @@ vec3 wwBangs(vec3 p) {
     // idle(false) stops the whole idle brain (she just sits)
     idle(on, iopt = {}) { perf.idle(on, iopt); },
     activity(name, aopt = {}) { perf.setActivity(name, aopt); },
-    mode(name) { perf.setMode(name); },
+    mode(name) {
+      // 共握和日记都按右手、原座位对准纸面。切到同桌时交还座位和笔。
+      if (name === 'tablemate') {
+        if (crp.k) creepPose(0);
+        api.penHand('R');
+      }
+      perf.setMode(name);
+    },
     // the idle brain stops picking these (aliases ok) until called again with []; a running clip finishes normally
     // groups: 'cosy' (drinks, stretches, yawns, hair play, little laughs and waves), 'drink', 'window'
     idleExclude(names = [], xopt = {}) {
@@ -5466,6 +5568,7 @@ vec3 wwBangs(vec3 p) {
     // lighting shows that lighting's own plate (or its own override), and coming back shows this one again.
     // null: back to the default plate (and lamp-off plate) for the current lighting. Resolves true once it shows.
     // veils: { twilight: [url, out], night: [url, out] }: the same change in the rooms the afternoon is turning into.
+    curtainPeek,
     async setPlate(url, popt = {}) {
       const tok = ++plateOv.tok, load = async (u) => {
         const href = new URL(u, SITE).href;
@@ -5609,7 +5712,7 @@ vec3 wwBangs(vec3 p) {
     stareFace(on = true, kind = 'stare') { stareFace(on, kind); autoStare = false; },
     coldLight(on = true) { coldLight(on); autoStare = false; },
     lights(mode = 'normal', ms = 0, lopt = {}) { return lightsTo(mode, ms, lopt); },
-    get lightsMode() { return lstate.mode; },
+    get lightsMode() { return lightMode(); },
     figures(n = 0, fopt = {}) { return setFigures(n, fopt); },
     _figFlash(k = null) { figs.force = k; }, // dev stills: hold the figures' flash level (null: follow the lightning)
     _figVis() { return figs.groups.some((g) => g.visible && g.count > 0) ? figs.list.map((f) => f.name).join(',') : ''; }, // dev: drawn this frame?
@@ -5628,11 +5731,19 @@ vec3 wwBangs(vec3 p) {
     // frame: she is right at the lens (leanIn close), dead still (body and head frozen), the photo eyes on both eyes
     // (blood 1: the red line on one), mouth closed, no hands in frame, cold dim light. off: back as she was.
     glassStill(on = true, go = {}) {
-      if (!on) { if (!api._gs) return Promise.resolve({ name: 'glass_still', on: false }); api._gs = false; peSet('glass', false); stareFace(false); perf.bodyFrozen = false; api.leanIn(false); if (perf.gazeOv === api._gsG) perf.gaze(null); emit('glass_still', { on: false }); return Promise.resolve({ name: 'glass_still', on: false }); }
-      api._gs = true; perf.bodyFrozen = false; api.leanIn(true, { amount: go.amount ?? 'close' });
+      if (!on) {
+        if (!lstate.glass) return Promise.resolve({ name: 'glass_still', on: false });
+        lstate.glass = false;
+        peSet('glass', false); applyLights(); stareFace(false);
+        perf.bodyFrozen = false; api.leanIn(false);
+        if (perf.gazeOv === api._gsG) perf.gaze(null);
+        emit('glass_still', { on: false });
+        return Promise.resolve({ name: 'glass_still', on: false });
+      }
+      perf.bodyFrozen = false; api.leanIn(true, { amount: go.amount ?? 'close' });
       api.gaze('camera', { hold: -1, blink: false, follow: 1, square: true }); if (perf.gazeOv) perf.gazeOv.snap = 8; api._gsG = perf.gazeOv;
       if (perf.leanOv) Object.assign(perf.leanOv, { snap: 70 }); for (let i = 0; i < 70; i++) perf.update(1 / 60); rig.resetPhysics?.();
-      stareFace(true); peSet('glass', true, { both: true, blood: go.blood ?? 1 });
+      lstate.glass = true; stareFace(true); peSet('glass', true, { both: true, blood: go.blood ?? 1 }); applyLights();
       perf.bodyFrozen = true; render(); emit('glass_still', { on: true });
       return Promise.resolve({ name: 'glass_still', on: true });
     },
@@ -5772,6 +5883,7 @@ vec3 wwBangs(vec3 p) {
       });
     },
     get herHidden() { return absent.on; },
+    get writeActive() { return writing(); },
     // §6.3 #2 (PiP): while on, each drawn frame is rendered with her (emit 'frame': pip.js composes it), then again
     // without her for the page: the page's player shows the empty chair. off: she is back on this frame. Silent.
     splitHer(on = true) { split.on = !!on; if (split.on) splitRender(); else render(); return split.on; },
@@ -5807,7 +5919,7 @@ vec3 wwBangs(vec3 p) {
       return new Promise((res) => {
         let fired = false;
         const done = () => {
-          if (fired) return; fired = true; clearTimeout(bfz.t); bfz.pending = null; loop.freeze = true;
+          if (fired) return; fired = true; clearTimeout(bfz.t); bfz.pending = null; loop.freeze = true; syncPen();
           const h = {
             release(ro = {}) {
               if (bfz.h !== h) return; bfz.h = null; clearTimeout(bfz.t);
@@ -5823,12 +5935,12 @@ vec3 wwBangs(vec3 p) {
         bfz.t = setTimeout(() => { if (fired) return; step(1 / 60); render(); done(); }, 400); // no frame coming (hidden, out of view): draw it now
       });
     },
-    get buffering() { return !!bfz.h; },
+    get buffering() { return !!bfz.pending || frameHeld(); },
     // §6.3 #3 / #4 switches (both on by default; the director's aware gate decides when they fire)
     scrollFollow(on = true) { sfl.enabled = !!on; if (!on && sfl.on) sflEnd(); return sfl.enabled; },
     eyeFollow(on = true) { ef.enabled = !!on; if (!on && ef.on) efOff(); return ef.enabled; },
     get _ef_why() { return ef.why; },
-    get awareState() { return { scroll: { on: sfl.on, frac: sfl.frac, cut: sfl.cut }, eyes: { on: ef.on, t: +ef.t.toFixed(2) }, split: split.on, penRest: penR.on, buffering: !!bfz.h }; },
+    get awareState() { return { scroll: { on: sfl.on, frac: sfl.frac, cut: sfl.cut }, eyes: { on: ef.on, t: +ef.t.toFixed(2) }, split: split.on, penRest: penR.on, buffering: api.buffering }; },
     // the body stops dead (no breath, no idle, head still) and the eyes keep following the cursor (fopt.breathe: she still breathes)
     // If her face is down at the page her eyes can't be seen, so first she glances up (fopt.glance:false to skip)
     async freezeBody(ms = 3000, fopt = {}) {
@@ -5839,7 +5951,8 @@ vec3 wwBangs(vec3 p) {
         perf.gaze(() => camera.position.clone(), { hold: 3000, blink: false, follow: 0.95, square: true });
         await new Promise((r) => { api._fbG = setTimeout(r, fopt.glanceMs ?? 650); });
       }
-      perf.bodyFrozen = fopt.breathe ? 'breathe' : true; perf.gaze(fopt.target === 'camera' ? () => camera.position.clone() : pointerTarget, { hold: -1, blink: false, follow: 0, square: true });
+      perf.bodyFrozen = fopt.room ? 'room' : fopt.breathe ? 'breathe' : true;
+      perf.gaze(fopt.target === 'camera' ? () => camera.position.clone() : pointerTarget, { hold: -1, blink: false, follow: 0, square: true });
       const g = perf.gazeOv; emit('freeze_body', { on: true });
       return new Promise((res) => {
         api._fbT = setTimeout(() => { perf.bodyFrozen = false; if (perf.gazeOv === g) perf.gaze(null); emit('freeze_body', { on: false }); res({ name: 'freeze_body', done: true }); }, Math.max(16, ms));
@@ -5983,6 +6096,7 @@ vec3 wwBangs(vec3 p) {
       const depth = 0.72;
       rig.penTrackTarget = ray.o.clone().add(ray.d.multiplyScalar(depth / Math.max(0.2, -ray.d.z)));
     },
+    penReleaseRay: clientRay,
     cupCatchClientRect() {
       const hr = host.getBoundingClientRect();
       if (!hr.width || !hr.height) return null;
@@ -5998,14 +6112,15 @@ vec3 wwBangs(vec3 p) {
         const dx=hr.width*.14, dy=hr.height*.16;
         return {left:cx-dx,right:cx+dx,top:cy-dy,bottom:cy+dy,cx,cy};
       }
-      // 双手伸出来时，接笔区跟随手腕在当前机位的投影。
+      // 第一幕：拖到发顶上方就能松手。按实时头部投影计算，窄屏也留够手指的位置。
       if (window.WW.story?.current?.node === 'pen_wait') {
-        const hands = rig.nb('leftHand').getWorldPosition(new V3())
-          .lerp(rig.nb('rightHand').getWorldPosition(new V3()), 0.5).project(camera);
-        const cx = hr.left + (1 + hands.x) * hr.width / 2;
-        const cy = hr.top + (1 - hands.y) * hr.height / 2 - hr.height * 0.035;
-        const dx = Math.max(90, hr.width * 0.14), dy = Math.max(54, hr.height * 0.13);
-        return {left:cx-dx, right:cx+dx, top:cy-dy, bottom:cy+dy, cx, cy};
+        const [x,y,w,h] = api.headBox(0);
+        const cx = hr.left + (x + w/2)*hr.width;
+        const crown = hr.top + y*hr.height;
+        const dx = Math.max(42, w*hr.width*.55);
+        const top = Math.max(0, Math.min(hr.top, crown) - 24);
+        const bottom = Math.max(hr.top + 42, crown + h*hr.height*.35);
+        return {left:cx-dx, right:cx+dx, top, bottom, cx, cy:Math.max(hr.top+8,crown)};
       }
       const cPt = new V3(0.0, 1.06, 0.64).project(camera);
       const cx = hr.left + ((cPt.x + 1) / 2) * hr.width;

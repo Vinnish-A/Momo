@@ -12,7 +12,8 @@ def check(catch):
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         assert page.evaluate("""()=>{
-            WW.ui.points.set(300);
+            WW.ui.points.add(80);
+            if (WW.ui.points.get() >= 200) throw Error("early points");
             window.trace=[];
             window.breakChat=[];
             WW.bus.on('chat:arrived',e=>{
@@ -37,11 +38,12 @@ def check(catch):
             return !WW.perks.canRedeem() && WW.story.current.lines.map(l=>l.text);
         }""") == ["主播，能不能再表演一下那个？", "不要", "求你了主播，再表演一下吧"]
         page.wait_for_function("WW.story.current.node==='cheese_order'")
+        assert page.evaluate("WW.ui.points.get()<200")
         assert page.evaluate("WW.director.pomo.mode==='break' && !WW.perks.canRedeem() && WW.story.current.cheese_spent===200")
         page.locator(".sys-redeem", has_text="芝士焗饭 点播了 那个（200 积分）").wait_for()
         page.get_by_text("主播名场面+1", exact=True).first.wait_for()
         page.wait_for_function("WW.action.window('act1_hype')?.id")
-        assert page.evaluate("[300,310].includes(WW.ui.points.get()) && WW.story.current.node==='request'")
+        assert page.evaluate("WW.ui.points.get()===200 && WW.story.current.node==='request'")
         assert page.evaluate("performance.now()-orderStart > 24000")
         field = page.locator(".ci-field textarea:visible").first
         field.fill("/200 比心")
@@ -63,6 +65,7 @@ def check(catch):
             page.wait_for_function("trace.includes('catch_pen')", timeout=15000)
         page.wait_for_function("trace.includes('scroll')")
         messages = page.evaluate("breakChat")
+        assert all("递一下" not in line and "滚下去" not in line and "接住" not in line for _, line in messages), messages
         assert [line for line in messages if line[1].startswith("主播名场面")] == [
             ["小满","主播名场面+1"], ["小满","主播名场面+2"]
         ], messages

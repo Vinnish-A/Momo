@@ -17,7 +17,7 @@
 
   // 一下砸门。force 0–1：多重；far 0–1：多远。画面、窗口和声音落在同一帧
   function hit(force, far = 0) {
-    A().sfx('pound_heavy', { pos: { x: -0.7 - far * 5, y: 0, z: 1.3 + far * 9 }, gain: -13 + 17 * force - 9 * far, rate: 1.02 - 0.16 * force - 0.12 * far });
+    A().sfx('pound_heavy', { pos: { x: -0.7 - far * 5, y: 0, z: 1.3 + far * 9 }, gain: -8 + 12 * force - 9 * far, rate: 1.02 - 0.16 * force - 0.12 * far });
     if (force > 0.55) A().sfx('thump_low', { gain: -16 + 14 * force - 10 * far, rate: 1.1 });
     setTimeout(() => mode && shake(force * (1 - far * 0.75)), A().lag() * 1000);
   }

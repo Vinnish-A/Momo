@@ -70,11 +70,15 @@ def pen(p, target):
     try:
         p.wait_for_timeout(180)
         if target == "手":
-            p.locator("#cross-pen-catch-aura").hover(force=True)
+            # 第一幕是她的发顶，第五幕是她伸出的手。判定范围跟着实时机位移动。
+            rect = p.evaluate("WW.stage.cupCatchClientRect()")
+            p.mouse.move(rect["cx"], rect["cy"], steps=6)
         else:
             card = vod(p, int(target))
-            card.scroll_into_view_if_needed()
-            card.hover(force=True)
+            # 第 0 天亮着时一直在动，等它静止会错过拖笔时限。
+            card.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+            r = card.bounding_box()
+            p.mouse.move(r['x'] + r['width']/2, r['y'] + r['height']/2, steps=6)
     finally:
         p.mouse.up()
 

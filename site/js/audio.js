@@ -46,7 +46,7 @@
 
   // ------------------------------------------------------------ mix constants
   const MIX = {
-    musicTarget: -27.5,     // LUFS: one step under the rain (rain sum about -23.7)
+    musicTarget: -27.5,     // LUFS: alongside the rain (rain sum about -27.7)
     // track loudness as played when music.json has no lufs field (measured 2026-12-08: all -18 LUFS; the guitar era
     // is mono, which two speakers play 3 dB louder)
     musicAssumed: { now: -18, break: -18, synth: -18, guitar: -15 },
@@ -63,17 +63,17 @@
   const FALLBACK = {
     base: 'audio/sfx/',
     sounds: {
-      rain_distant: { file: 'rain_distant.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 90.25], gain_db: -3 },
-      rain_window: { file: 'rain_window.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 53.77], gain_db: -6.5 },
-      rain_gutter: { file: 'rain_gutter.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 63.0], gain_db: -4 },
-      room_tone: { file: 'room_tone.mp3', kind: 'loop', bus: 'room', loop: [0.25, 40.25], gain_db: -24 },
-      lamp_hum: { file: 'lamp_hum.mp3', kind: 'loop', bus: 'room', loop: [0.25, 20.25], gain_db: -30 },
+      rain_distant: { file: 'rain_distant.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 90.25], gain_db: -7 },
+      rain_window: { file: 'rain_window.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 53.77], gain_db: -10.5 },
+      rain_gutter: { file: 'rain_gutter.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 63.0], gain_db: -11 },
+      room_tone: { file: 'room_tone.mp3', kind: 'loop', bus: 'room', loop: [0.25, 40.25], gain_db: -28 },
+      lamp_hum: { file: 'lamp_hum.mp3', kind: 'loop', bus: 'room', loop: [0.25, 20.25], gain_db: -34 },
       realroom: { file: 'realroom.mp3', kind: 'loop', bus: 'realroom', loop: [0.25, 9.25], gain_db: 2.4 },
       ping: { kind: 'oneshot', bus: 'ui', gain_db: -7.5, variants: [{ file: 'ping.mp3' }] },
     },
   };
   // additions (Audio agent, 2026-12-08), merged into whatever manifest loads. These files are stored at their playback
-  // loudness (gain_db 0): momentary max as played, on the sfx.json scale (rain sum about -23.7 LUFS, her voice lines about
+  // loudness (gain_db 0): momentary max as played, on the sfx.json scale (rain sum about -27.7 LUFS, her voice lines about
   // -11.5 momentary max). Rendered by scratchpad/audio/render.py; sources in CREDITS.md (音效 · 新增).
   const EXTRA = {
     pen_landing: { kind: 'oneshot', file: 'pen_landing.mp3', gain_db: -6, bus: 'fx' },
@@ -118,10 +118,13 @@
     // the chicken-cut scream: a reversed real gasp sucking up into a real woman's scream fused with the same rooster crow
     // carried on from its burst, pitched down 7 semitones; all CC0 (art/audio/real_build/scream_rebuild.py)
     scream_hit: { file: 'scream_hit.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -9 },
+    // 只在第二遍鸡叫用。原声起头，接本地 CC0 实录 Freesound 320740（AderuMoro）
+    // 和 208893（peridactyloptrix），高声逐渐抬升。最后留 20 毫秒给硬切。
+    chicken_scream: { file: 'chicken_scream.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, ms: 2100 },
     // 她扑到脸上那一声，没有鸡叫（art/audio/real_build/kick_shriek.py）
     kick_shriek: { file: 'kick_shriek.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2, mom: -5 },
     // real recordings that replace the synthesized one-shots (art/audio/sourced; audio_agent/sourced_build.py)
-    knock_hit: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24, variants: [{ file: 'knock_hit_1.mp3' }, { file: 'knock_hit_2.mp3' }, { file: 'knock_hit_3.mp3' }, { file: 'knock_hit_4.mp3' }, { file: 'knock_hit_5.mp3' }, { file: 'knock_hit_6.mp3' }, { file: 'knock_hit_7.mp3' }, { file: 'knock_hit_8.mp3' }, { file: 'knock_hit_9.mp3' }, { file: 'knock_hit_10.mp3' }] },
+    knock_hit: { kind: 'oneshot', bus: 'fx', gain_db: 1.5, mom: -22.5, variants: [{ file: 'knock_hit_1.mp3' }, { file: 'knock_hit_2.mp3' }, { file: 'knock_hit_3.mp3' }, { file: 'knock_hit_4.mp3' }, { file: 'knock_hit_5.mp3' }, { file: 'knock_hit_6.mp3' }, { file: 'knock_hit_7.mp3' }, { file: 'knock_hit_8.mp3' }, { file: 'knock_hit_9.mp3' }, { file: 'knock_hit_10.mp3' }] },
     step_real: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -22, variants: [{ file: 'step_real_1.mp3' }, { file: 'step_real_2.mp3' }, { file: 'step_real_3.mp3' }, { file: 'step_real_4.mp3' }, { file: 'step_real_5.mp3' }, { file: 'step_real_6.mp3' }, { file: 'step_real_7.mp3' }, { file: 'step_real_8.mp3' }, { file: 'step_real_9.mp3' }] },
     creak_real: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24, variants: [{ file: 'creak_real_1.mp3' }, { file: 'creak_real_2.mp3' }, { file: 'creak_real_3.mp3' }, { file: 'creak_real_4.mp3' }] },
     breath_out: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24, variants: [{ file: 'breath_out_1.mp3' }, { file: 'breath_out_2.mp3' }] },
@@ -151,7 +154,7 @@
     yq_burn: { file: 'yq_burn.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
     flame: { file: 'flame.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -25 },
     apex_wraith_shatter: { file: 'apex_wraith_shatter.mp3', kind: 'oneshot', bus: 'fx', gain_db: -1.5, mom: -16 },
-    apex_bright_room_tone: { file: 'apex_bright_room_tone.mp3', kind: 'loop', bus: 'room', gain_db: -9.0, mom: -28 },
+    apex_bright_room_tone: { file: 'apex_bright_room_tone.mp3', kind: 'loop', bus: 'room', gain_db: -13, mom: -28 },
     yq_hiss: { file: 'yq_hiss.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
     // Ib fourth-wall blackout crawl & frame-brace walkout + D01-D08 branch foley + Tongzilou 314 cues
     ib_glass_palm_press: { file: 'ib_glass_palm_press.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -20 },
@@ -233,7 +236,7 @@
   }
   // what to fetch before the first gesture, in order
   // the hits go first so the first scream / sting / croak lands on its frame (fx audit)
-  const PRELOAD_HITS = ['pen_landing', 'cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'kick_shriek', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
+  const PRELOAD_HITS = ['pen_landing', 'cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'chicken_scream', 'kick_shriek', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
     'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
     'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap', 'ib_glass_palm_press', 'ib_frame_grip_creak', 'ib_walkout_pan_steps', 'taunt_cold_chuckle_breath', 'dm_tape_snap_erase', 'leak_near_mic_breath', 'lamp_tungsten_sizzle', 'paper_taut_snap_kick'];
@@ -313,8 +316,8 @@
     if (on) { parked = [...made].filter((el) => !el.paused); parked.forEach((el) => el.pause()); if (ctx) ctx.suspend(); }
     else { if (ctx && started) ctx.resume(); parked.forEach((el) => el.play()); parked = []; }
   }
-  WW.bus.on('player:held', () => hold(true));
-  WW.bus.on('player:resumed', () => hold(false));
+  // 换标签页会停剧情钟，歌和后台的 @ 提醒继续响。只有手动暂停才挂起声音。
+  WW.bus.on('player:pause', ({paused}) => hold(paused));
   // 直播暂停着去看回放：回放照样有声音，回来还是停着
   WW.bus.on('vod:open', () => { if (held && ctx) ctx.resume(); });
   WW.bus.on('vod:close', () => { if (held && ctx) ctx.suspend(); });
@@ -375,7 +378,7 @@
     if (pen.wanted) pen.set(true);
     if (typing.wanted) typing.set(true);
     if (music.pending) { const p = music.pending; music.pending = null; musicApi.play(p.idx, p.opts); }
-    if (want.cut !== 'restore') cut(want.cut);
+    if (want.cut !== 'restore') applyCut(want.cut);
   }
 
   // ------------------------------------------------------------ ambience
@@ -437,24 +440,24 @@
 
   // ------------------------------------------------------------ cuts
   const CUT_MUTE = ['music', 'rain', 'room', 'actions', 'bed'];
-  let realroomSrc = null, gateTimer = null;
+  let realroomSrc = null;
   let cutTok = 0;
   function cut(mode, ms) {
     mode = mode || 'restore';
     want.cut = mode;
     const tok = ++cutTok;
     if (mode === 'silence' && +ms > 0) setTimeout(() => { if (cutTok === tok && want.cut === 'silence') cut('restore'); }, +ms);
-    if (!started) return;
+    if (started) applyCut(mode);
+  }
+
+  // 解锁声音时沿用原来的静音期限。黑帧只把音量降到零，保持上游音频时钟在走。
+  // Chromium 断开节点会停住卡顿效果，重连时可能错过恢复音量的那一帧。
+  function applyCut(mode) {
     const G = graph;
     if (mode === 'silence') {
-      // true digital zero: everything behind the gate, room tone and hum included
       setP(G.gate.gain, 0, 0.004);
-      clearTimeout(gateTimer);
-      gateTimer = setTimeout(() => { if (want.cut === 'silence') { try { G.gate.disconnect(); G.gate._off = true; } catch (e) { /* ignore */ } } }, 40);
       return;
     }
-    if (G.gate._off) { try { G.gate.connect(G.master); } catch (e) { /* ignore */ } G.gate._off = false; }
-    clearTimeout(gateTimer);
     if (mode === 'realroom') {
       for (const b of CUT_MUTE) setP(G[b].gain, 0, 0.004);
       setP(G.realroom.gain, 1, 0.004);
@@ -470,7 +473,7 @@
     if (realroomSrc) { try { realroomSrc.src.stop(); realroomSrc.g.disconnect(); } catch (e) { /* ignore */ } realroomSrc = null; }
     setP(G.realroom.gain, 0, 0.004);
     setP(G.music.gain, want.musicOn ? 1 : 0, 0.004);
-    for (const b of ['rain', 'room', 'actions', 'bed']) setP(G[b].gain, 1, 0.004);
+    for (const b of ['rain', 'room', 'actions', 'ui', 'bed']) setP(G[b].gain, 1, 0.004);
     setP(G.gate.gain, 1, 0.004);
   }
 
@@ -1319,7 +1322,7 @@
   // chicken('phone'|'broken', {gain, pan, onBurst, onCut}) -> {ended, burst, cut, stop(), at:{burst, cut}}
   // 'broken' plays the same crow and stops dead at the BURST (1.34 s, mid-crow; the .burst promise / 'burst' event fire
   // 30 ms early so a scream() called on it lands on the exact sample).
-  // .cut = 2.20 s, where the director's 860 ms scream cut falls. Promises resolve false if stopped / no file.
+  // .cut = 2.20 s, the phone impact cue, independent of the scream length. Promises resolve false if stopped / no file.
   // Bus event 'audio:chicken' {kind, phase: 'start'|'burst'|'cut'|'end'}.
   function chicken(kind, o = {}) {
     if (kind && typeof kind === 'object') { o = kind; kind = kind.broken ? 'broken' : (kind.kind || 'phone'); }
@@ -2034,7 +2037,7 @@
     const nodes = []; let tt = t;
     const KN = realSet('knock_hit') || B.knocks, k0 = Math.floor(Math.random() * KN.length);   // one hand: neighbouring takes
     for (let i = 0; i < n; i++) {
-      const amp = db(-13 + (+o.gain || 0) + (i === 1 ? 1 : (i === n - 1 && n > 2) ? -1.5 : 0) + (Math.random() - 0.5));
+      const amp = db(-8 + (+o.gain || 0) + (i === 1 ? 1 : (i === n - 1 && n > 2) ? -1.5 : 0) + (Math.random() - 0.5));
       oneShot(c, KN[(k0 + i) % KN.length], tt, amp, lp, 0.97 + Math.random() * 0.06, nodes);
       tt += (o.interval || 0.3) * (0.93 + Math.random() * 0.14);
     }
@@ -2209,7 +2212,55 @@
     biq(y, 'hp', 90, 0.7, sr);
     return peakTo(y, 0.9);
   }
-  const GLITCH_REAL_DB = 0;
+  // 卡住的声音有四种。每次从没用过的里面抽，换一轮也不连着播同一种。
+  let failures = [], lastFailure;
+  function stallSound(sec, at, gain) {
+    if (!failures.length) failures = ['buffer', 'ratchet', 'motor', 'relay'];
+    const pool = failures.filter(k => k !== lastFailure);
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    failures.splice(failures.indexOf(kind), 1);
+    lastFailure = kind;
+    const sr = ctx.sampleRate;
+    const buf = ctx.createBuffer(1, Math.ceil(sr * sec), sr);
+    const y = buf.getChannelData(0);
+    const speed = rnd(.87, 1.14);
+    let phase = 0, noise = 0;
+    const teeth = Math.round(sr / rnd(63, 86));
+    const cycle = 2 * Math.PI;
+    for (let i = 0; i < y.length; i++) {
+      const t = i / sr, u = t / sec, x = t * speed;
+      if (i % 9 === 0) noise = Math.random() * 2 - 1;
+      if (kind === 'buffer') {
+        // 同一小截破音不断回卷，电平被切成一段一段。
+        const k = i % teeth;
+        y[i] = (k < 12 ? 1 : Math.sin(k * cycle * 3 / teeth) * .45) + noise * .22;
+        if (i >= teeth) y[i] = y[k];
+      } else if (kind === 'ratchet') {
+        // 一连串逐渐减慢的卡齿声，每一下都带着金属余振。
+        const z = ((32 - 10*u) * x) % 1;
+        y[i] = Math.exp(-4*z) * (Math.sin(9*cycle*z) + .48*Math.sin(31*cycle*z) + .4*noise);
+      } else if (kind === 'motor') {
+        // 转速往下掉，到半路又挣扎着转了一次。
+        phase += cycle * speed * (178 - 109*u + (u>.57 ? 57 : 0)) / sr;
+        y[i] = Math.tanh(3*Math.sin(phase)) + .32*Math.sin(phase*6.1) + .18*noise;
+      } else {
+        // 继电器一对一对地跳，短促的电流嘶声夹在中间。
+        const r = (x * 7) % 1, z = r < .38 ? r : r - .38;
+        y[i] = Math.exp(-9*z) * (Math.sin(26*cycle*z) + noise) + (r < .38 ? .22*noise : 0);
+      }
+    }
+    biq(y, 'hp', 85, .7, sr);
+    biq(y, 'lp', 3400, .65, sr);
+    peakTo(y, .93);
+    for (let i = 0; i < y.length; i++) {
+      const t = i / sr;
+      y[i] *= Math.min(1, t/.003, (sec-t)/.018);
+      if (kind === 'buffer' && (t * speed * 13) % 1 > .72) y[i] *= .12;
+    }
+    const level = {buffer:-14, ratchet:-10, motor:-17, relay:-10}[kind];
+    oneShot(ctx, buf, at, db(level + gain - (WW.safeMode ? 6 : 0)), graph.fx);
+    return kind;
+  }
   function glitch(kind, ms, o = {}) {
     if (kind && typeof kind === 'object') { o = kind; kind = o.kind; ms = o.ms; }
     kind = kind || 'hiccup';
@@ -2222,16 +2273,17 @@
       while (x < t + dur) { const r = Math.random(); p.setValueAtTime(r < 0.42 ? 0 : r < 0.62 ? 0.35 : 1, x); x += 0.025 + Math.random() * 0.035; }
       p.setValueAtTime(1, t + dur);
     } catch (e) { /* ignore */ }
-    const GB = kind === 'freeze' ? realPick('static_drop') : realPick('glitch_stut', kind === 'tear' ? 1 : 0);
-    if (GB) oneShot(ctx, GB, t, db((kind === 'tear' ? -12 : kind === 'freeze' ? -15 : -13) + G + GLITCH_REAL_DB), graph.fx, 1, null, Math.random() * Math.max(0, GB.duration - dur - 0.05), Math.max(0.09, Math.min(dur, GB.duration)));
-    else oneShot(ctx, climaxBank(ctx).buzz, t, db((kind === 'tear' ? -24 : -27) + G), graph.fx, 1, null, Math.random() * 1.2, Math.max(0.09, dur));
+    const fault = kind === 'freeze' ? stallSound(dur, t, G) : null;
+    const GB = fault ? realPick('static_drop') : realPick('glitch_stut', kind === 'tear' ? 1 : 0);
+    if (GB) oneShot(ctx, GB, t, db((kind === 'tear' ? -12 : fault ? -22 : -13) + G), graph.fx, 1, null, Math.random() * Math.max(0, GB.duration - dur - 0.05), Math.max(0.09, Math.min(dur, GB.duration)));
+    else if (!fault) oneShot(ctx, climaxBank(ctx).buzz, t, db((kind === 'tear' ? -24 : -27) + G), graph.fx, 1, null, Math.random() * 1.2, Math.max(0.09, dur));
     if (kind === 'tear') {
       load('glitch_burst').then((r) => {
         const buf = r && r.bufs[0]; if (!buf) return;
         oneShot(ctx, buf, Math.max(t, ctx.currentTime), db((r.e.gain_db || 0) - 6 + G), graph.fx, 1, null, 0, Math.min(buf.duration, Math.max(0.12, dur)));
       });
     }
-    emit('audio:glitch', { kind, ms: dur * 1000 });
+    emit('audio:glitch', { kind, ms: dur * 1000, fault });
     return { ended: new Promise((r) => setTimeout(() => r(true), dur * 1000 + 20)) };
   }
 
@@ -3120,13 +3172,14 @@
     return { ended };
   }
 
-  // scream({ms, gain, hold, delay}): the chicken cut. 0.62 s on the call's frame: a gasp sucked up backwards (the hit is
-  // 0.14 s in), a real woman's scream with the same rooster crow carried on underneath, pitched down; at ms (default
-  // 620) everything goes to digital zero at once: the scream and the bed (music, rain, room) for `hold` s (default 1.2,
-  // 0 = the bed stays). fx bus. WW.safeMode: 8 dB down. -> {ended, cutAt (ms from now)}
+  // scream({ms, chicken, gain, hold, delay})：尾音切断后，房间一起静下来 hold 秒。
+  // hold 默认 1.2 秒，传 0 保持房间声。安全模式额外降低 8 dB。
   let screamLast = -1e9, screamCur = null, chickBurst = null;
+  // 鬼图只闪一下，声音继续。安全模式和其他跳脸仍然跟画面一起收。
+  const screamClip = o => o.chicken && !(o.safe ?? WW.safeMode) ? 'chicken_scream' : 'scream_hit';
+  const screamMs = o => EXTRA[screamClip(o)].ms || +o.ms || 620;
   function screamOn(c, out, buf, o, t) {
-    const ms = clamp(+o.ms || 620, 80, buf.duration * 1000), G = (+o.gain || 0) + ((o.safe != null ? o.safe : WW.safeMode) ? -8 : 0);
+    const ms = clamp(screamMs(o), 80, buf.duration * 1000), G = (+o.gain || 0) + ((o.safe != null ? o.safe : WW.safeMode) ? -8 : 0);
     const g = c.createGain(); g.gain.value = db(G); g.connect(out);
     const src = c.createBufferSource(); src.buffer = buf; src.connect(g); src.start(t);
     const cutT = t + ms / 1000;
@@ -3140,11 +3193,11 @@
     screamLast = performance.now();
     let endRes; const ended = new Promise((r) => { endRes = r; });
     let t = ctx.currentTime + 0.004 + Math.max(0, +o.delay || 0);
-    const ms = +o.ms || 620;
+    const ms = screamMs(o);
     // the chicken's burst: chicken_broken stops dead at its burst point; the scream lands on that exact sample (the burst
     // event fires 30 ms early for this) or, if the call comes late, right away
     if (chickBurst && !o.delay && Math.abs(chickBurst - ctx.currentTime) < 0.25) { t = Math.max(t, chickBurst); chickBurst = null; }
-    load('scream_hit').then((r) => {
+    load(screamClip(o)).then((r) => {
       const buf = r && r.bufs[0]; if (!buf) { endRes(false); return; }
       const t2 = Math.max(t, ctx.currentTime + 0.002), S = screamOn(ctx, graph.fx, buf, o, t2);
       const hold = o.hold != null ? +o.hold : 1.2;
@@ -3435,7 +3488,7 @@
         for (const it of o.seq || []) poundOn(c, bus, L, it, it.at);
         return go();
       });
-      if (kind === 'scream') return load('scream_hit').then((r) => { screamOn(c, c.destination, r.bufs[0], o, 0.05); return go(); });
+      if (kind === 'scream') return load(screamClip(o)).then((r) => { screamOn(c, c.destination, r.bufs[0], o, 0.05); return go(); });
       if (kind === 'croak' || kind === 'croakSeq') return Promise.all([load('croak'), load('croak_sting')]).then(([r, rs]) => {
         const vb = c.createGain(); vb.gain.value = db(MIX.voiceDb); vb.connect(c.destination);
         const seq = kind === 'croakSeq' ? (o.seq || []) : [Object.assign({ at: 0.05, level: 3 }, o)];

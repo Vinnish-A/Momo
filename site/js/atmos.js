@@ -1,7 +1,7 @@
 // 氛围：它只在你不看的时候动。WW.atmos
 //
 // 1 第二幕从缓冲后开始。离开标签或看回放满四秒，在私聊输入框满八秒，每次只动一处。
-//   1 她近了一点，2 窗帘裂开，3 椅背影子拖到窗帘，4 空椅、眼睛和笔声。
+//   1 她近了一点，2 帘边拉开一条窄缝，3 半张脸从帘后探出来，4 空椅、眼睛和笔声。
 //   后面各幕沿用同一间房。5 窗里的人，6 换手，7 坐到镜头前，8 高潮。
 //   房间的变化是和原图逐像素对齐的整张图（img/room/creep/，Motions/tools/room_bake 生成），用 S.setPlate 换上去。
 // 2 背景里的人：S2–S4 一共 2–4 次，你正看着的时候，窗帘缝、黑窗户、窗边的角落里，一个很暗的人形 1.5 秒淡出来，
@@ -23,7 +23,7 @@
   const CREEP = new URL('../img/room/creep/', SRC).href, ROOM = new URL('../img/room/', SRC).href;
 
   const CAP = { 1: 0, 2: 4, 3: 5, 4: 7 };                // Strict Act 1 Horror Gate: 0 room/curtain steps in Stage 1!
-  const STATE = [0, 0, 1, 1, 1, 5, 5, 5, 5];              // 第几步用哪张房间图
+  const STATE = [0, 0, 0, 0, 0, 5, 5, 5, 5];              // 第几步用哪张房间图
   // 手机（播放器窄于 600 px）：所有变化都小得看不见，她挪得再多一点、窗户里那个头再重一点、背景里的人大一点往中间站
   const phone = () => { const p = doc.getElementById('player'); const w = p ? p.getBoundingClientRect().width : root.innerWidth; return w > 0 && w < 600; };
   const POSE = (n) => (n >= 7 ? (phone() ? 0.8 : 0.7) : n >= 1 ? (phone() ? 0.25 : 0.17) : 0);
@@ -88,7 +88,7 @@
 
   // ---------------------------------------------------------------- 变化落在画面哪一块；那一块上面有没有东西挡着
   // 房间图上的框（1920x1080 px）。窗帘、窗户是房间图本身；3/6/7 是她，4 是桌子右边那个杯子
-  const REG = { 1: [500, 0, 740, 540], 2: [500, 0, 740, 540], 3: [600, 120, 1360, 1080], 4: [1240, 780, 1500, 1010], 5: [265, 0, 535, 510], 6: [640, 640, 1360, 1080], 7: [500, 80, 1420, 1080] };
+  const REG = { 1: [500, 0, 740, 540], 2: [520, 0, 580, 505], 3: [425, 90, 580, 480], 4: [1240, 780, 1500, 1010], 5: [265, 0, 535, 510], 6: [640, 640, 1360, 1080], 7: [500, 80, 1420, 1080] };
   const PANE_R = [[269, 0], [529, 0], [529, 505], [296, 505]];                  // 右边那扇玻璃
   const BOOKS = [[0, 890], [77, 782], [357, 764], [379, 806], [385, 871], [338, 993], [0, 1016]];
   const DESK_Y = 886;                                                            // 桌面后沿
@@ -156,6 +156,7 @@
     // 天正在黑：夜里那张也一起换，两张叠着
     return Object.assign({}, o, { out: u }, L === 'afternoon' && { veils: Object.fromEntries(['twilight', 'night'].map((n) => [n, [plateUrl(state, n), outUrl(state, n)]])) });
   };
+  const curtainFace = '/motions/assets/horror/curtain_peek_juon.png';
   const warmed = new Map();
   function warm(url) {
     if (!url || warmed.has(url)) return warmed.get(url);
@@ -167,11 +168,13 @@
   const nextStep = () => sv.step===3 && storyStage()!==2 ? 5 : sv.step+1;
   function nextReady() {
     const n = nextStep(), L = lightOf();
+    if (n === 3) { warm(curtainFace); return ready.has(curtainFace); }
     if (STATE[n] === STATE[sv.step]) return true;
     const u = plateUrl(STATE[n], L); if (!u) return true;
     warm(u); return ready.has(u);
   }
   function warmAround() {
+    if (sv.step === 2) warm(curtainFace);
     const L = lightOf(); if (!has(L)) return;
     for (const k of [STATE[sv.step], STATE[Math.min(8, sv.step + 1)]]) { warm(plateUrl(k, L)); warm(outUrl(k, L)); }
   }
@@ -193,11 +196,17 @@
       plateBusy = plateBusy.then(() => setPlate(url, withOut(st, L, { hard: true }))).catch((e) => { console.error('[atmos] 换房间图', e); return false; });
       await plateBusy;
     }
-    const k = POSE(n);
-    if (k !== applied.pose && s.creepPose) { applied.pose = k; try { s.creepPose(k); } catch (e) { console.warn('[atmos] creepPose', e); } }
-    else if (k !== applied.pose && !s.creepPose) { applied.pose = k; fallbackPose(k); }
-    const hand = n >= 6 ? 'L' : 'R';
-    if (hand !== applied.hand && s.penHand) { applied.hand = hand; try { s.penHand(hand); } catch (e) { /* ignore */ } }
+    // 换房间图期间可能已经切到同桌。此后只换背景，不能再把她和笔移离纸面。
+    if (!ended() && s.performer?.mode !== 'tablemate') {
+      const k = POSE(n);
+      if (k !== applied.pose && s.creepPose) { applied.pose = k; try { s.creepPose(k); } catch (e) { console.warn('[atmos] creepPose', e); } }
+      else if (k !== applied.pose && !s.creepPose) { applied.pose = k; fallbackPose(k); }
+      const hand = n >= 6 ? 'L' : 'R';
+      if (hand !== applied.hand && s.penHand) { applied.hand = hand; try { s.penHand(hand); } catch (e) { /* ignore */ } }
+    }
+    const face = n === 3 ? await warm(curtainFace) : null;
+    if (sv.step !== n) return;
+    s.curtainPeek(n === 2 || n === 3, face);
     roomTrace(n);
     const cup = n >= 5;
     if (cup !== applied.cup && s.prop) {
@@ -221,15 +230,6 @@
   let changed = false, empty = false;
   function roomTrace(n) {
     const host = doc.querySelector('#stage-host');
-    let shadow = host.querySelector('.chair-shadow');
-    if (n >= 3 && n < 8 && !shadow) {
-      shadow = doc.createElement('div');
-      shadow.className = 'chair-shadow';
-      shadow.style.cssText = 'position:absolute;pointer-events:none;left:26%;top:27%;width:15%;height:35%;'+
-        'background:linear-gradient(110deg,#02020b33,#010108bd);border-radius:68% 24% 0 46%;'+
-        'transform:skewX(18deg) rotate(-27deg);filter:blur(9px);mask-image:linear-gradient(130deg,transparent,#000 35%,#000 67%,transparent 85%)';
-      S().renderer.domElement.before(shadow);   // 在她身后：她凑到镜头前，影子不能盖到她脸上
-    } else if (n<3 || n>=8) shadow?.remove();
     const reveal = storyStage() === 2 && n === 4;
     if (empty === reveal) return;
     empty = reveal;
@@ -567,7 +567,7 @@
     state: () => ({ step: sv.step, figs: sv.figs.slice(), q: sv.q, plan: fig.plan && { stage: fig.plan.stage, inMs: Math.round(fig.plan.at - vclock()) }, figOn: fig.on && fig.where, ep: ep && { ms: Math.round(performance.now() - ep.t0), applied: ep.applied } }),
     reasons: () => reasons(),
     // 高潮：第 8 步（椅子空了）是 climax.js 演的，这里只记下来，不再往前走、不再出人
-    toStep(n) { n = Math.max(0, Math.min(8, n | 0)); sv.step = n; A.step = n; save(); if (n >= 8) { figCut('climax'); fig.plan = null; } },
+    toStep(n) { n = Math.max(0, Math.min(8, n | 0)); sv.step = n; A.step = n; save(); if (n >= 8) { S()?.curtainPeek(false); figCut('climax'); fig.plan = null; } },
     debug: {
       async setStep(n) { n = Math.max(0, Math.min(8, n | 0)); await loadJson(); figCut('debug'); sv.step = n; A.step = n; save(); await stage(n, { debug: true }); return n; },
       async figure(where = 'window', o = {}) { await loadJson(); return showFigure(where, Object.assign({ force: true }, o)); },

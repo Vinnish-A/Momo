@@ -25,7 +25,7 @@
   // 每次只挪一点点，跳得多（刚进第三幕）就分几秒走完
   async function step() {
     const S = WW.stage;
-    if (!S || busy || !S.nightfall) return;
+    if (!S || busy || S.buffering || WW.ui.live.isPaused() || !S.nightfall) return;
     shown ??= S.dark;
     const to = dark(), gap = to - shown;
     if (Math.abs(gap) < 0.002 && !(to === 1 && S.lighting !== 'night')) return;

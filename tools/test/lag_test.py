@@ -44,13 +44,13 @@ def main():
             assert page.evaluate("clean()")
             return page.evaluate("[...log]")
 
-        page.evaluate("slow(3, 1200)")
+        page.evaluate("slow(1, 5200)")
         assert finish() == []
         page.evaluate("slow(1, 11000)")
         page.wait_for_function("document.querySelector('.ww-lag')", timeout=20000)
         shot("0-stall")
         seen = finish()
-        assert seen and set(seen) == {"stall"}, seen
+        assert seen == ["stall"], seen
         page.evaluate("slow(3, 20000)")
         page.wait_for_function("log.includes('stare')", timeout=30000)
         shot("1-stare")
@@ -61,7 +61,7 @@ def main():
         page.wait_for_timeout(1500)
         shot("3-after")
         page.evaluate("slow(3, 10000)")      # inside the gap she does not do it again
-        assert set(finish()) == {"stall"}
+        assert finish() == []
         assert not errors, errors
         print("PASS", seen)
         browser.close()

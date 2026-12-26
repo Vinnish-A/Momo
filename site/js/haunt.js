@@ -33,7 +33,7 @@
   const once = (k) => { try { if (!ss) return !H['_' + k] && (H['_' + k] = true); if (ss.getItem('momo:haunt:' + k)) return false; ss.setItem('momo:haunt:' + k, '1'); return true; } catch (e) { return true; } };
   const calm = () => !!(H.D && H.D.calm);                              // 导演安排的安静段：不闹
   const gameOn = () => !!((WW.games && WW.games.running) || (H.D && H.D.gameOn));
-  const blocked = () => !!(WW.climax?.running || (H.D && H.D.hold) || calm() || gameOn());
+  const blocked = () => !!(WW.ui?.live?.controls?.state().paused || WW.climax?.running || (H.D && H.D.hold) || calm() || gameOn());
   const pipOn = () => !!(WW.meta && (WW.meta.pip || WW.meta.pipAway));      // 开着小窗：你一直看着她
   // 合成的声音（敲门、叮、呼吸）只在 AudioContext 真的在跑时出：iOS 一切到后台声音就停了，排进去的声音会攒着、你一回来全部一起响
   const audioLive = () => { try { const c = WW.audio && WW.audio.ctx; return !!(c && c.state === 'running'); } catch (e) { return false; } };
@@ -44,7 +44,6 @@
   function snapLook(ms) {
     const S = WW.stage; if (!S || !S.gaze) return;
     S.gaze('camera', { hold: ms, blink: false, snap: true });
-    try { if (S.step) for (let i = 0; i < 8; i++) S.step(0.12); } catch (e) { /* ignore */ }
   }
   function settle(ms = 2800) {
     const S = WW.stage;
@@ -147,9 +146,9 @@
   // 人在 Word 里也要被叫回来。http 站点发不了系统通知：只有声音和标签页（标题「【有人@你】」，图标右上角的红点数字一直涨）。
   // 故事照样暂停（导演只数看得见的时间），这些只是后台的动静；你一回来全部停下。开着小窗算在看，不做。不拦你走，关掉页面全停。
   // 手机冻住期间错过的不补（at() 晚了 5 秒以上就跳过）；合成的声音只在 AudioContext 真的在跑时出。
-  //   头一分钟（PLAN）：每 3–7 秒一下，从轻到重，每一下的时间抖 ±0.7 秒。
-  //     第一段：标题+红点 → 叮 → 叮叮+常驻 @ 你 → 笔停、椅子响 → 歌跳一下 → 她打「人呢」+叮 → 一串叮（常驻刷 @ 你）→ 笔在桌上敲 → 歌停，只剩房间声
-  //     第二段：更快、更近：40 秒三下敲门；叮更密
+  //   头一分钟（PLAN）：从轻到重，每一下的时间抖 ±0.7 秒。
+  //     第一幕自习和休息都不催人回来，歌照常放。
+  //     第二幕开始有人 @ 你，40 秒三下敲门。
   //     第三段：加歌慢慢变调；房间突然死寂几秒，然后很近的一口气；通知卡、标题轮换
   //     第四段：加脚步从左往右走过你身后、敲门
   //   一分钟以后轮换（POOL），一局里的大句子在 LATER 的时间点插进来：五分钟以内每 14–40 秒一下（越往后的段越密），
@@ -181,7 +180,6 @@
   }
   // ---------------------------------------------------------------- 离开时的动静（见上面「离开」）
   const PLAN = {
-    1: [[3000, 'tab'], [6000, 'ping'], [12000, 'at'], [18000, 'chair'], [25000, 'skip'], [32000, 'her'], [40000, 'burst', 5], [50000, 'tap'], [60000, 'musicOff']],
     2: [[3000, 'tab'], [5500, 'ping'], [9500, 'at'], [13500, 'chair'], [17000, 'spell'], [22500, 'skip'], [27500, 'her'], [33000, 'burst', 5],
       [40000, 'knock', 'right'], [46000, 'tap'], [51500, 'burst', 3], [57000, 'musicOff']],
     3: [[3000, 'tab'], [5000, 'ping'], [11500, 'at'], [15000, 'chair'], [20000, 'notify'], [24000, 'skip'], [25000, 'spell'], [28000, 'detune'],
@@ -192,12 +190,11 @@
   // 一局里的大句子：到点以后轮换的下一拍就是它
   const LATER = { 2: [[62000, 'readout']], 3: [[240000, 'repost']], 4: [[150000, 'repost']] };
   const POOL = {
-    1: ['at', 'burst', 'tap', 'ping', 'chair'],
     2: ['at', 'burst', 'tap', 'ping', 'knock', 'chair'],
     3: ['at', 'burst', 'tap', 'knock', 'dead', 'ping'],
     4: ['at', 'burst', 'tap', 'knock', 'pass', 'dead', 'ping'],
   };
-  const GAP = { 1: [22000, 40000], 2: [18000, 34000], 3: [16000, 30000], 4: [14000, 26000] };
+  const GAP = { 2: [18000, 34000], 3: [16000, 30000], 4: [14000, 26000] };
   const awayOk = () => !!H.W && doc.hidden && !blocked() && !pipOn();
   const synthOk = () => awayOk() && audioLive();
   const secs = () => (H.W ? Math.round((mono() - H.W.t0) / 100) / 10 : 0);
@@ -210,7 +207,16 @@
   // 叮：一串里的每一下都排在音频时钟上（后台的定时器一秒才醒一次，靠它排不出连着的几下）
   function pings(times, gain = -5) {
     const A = WW.audio;
-    if (synthOk() && A && A.sfx) for (const d of times) A.sfx('ping', { gain: gain + rand(-1.5, 1), delay: d });
+    if (synthOk()) for (const d of times) {
+      const sound = A.sfx('ping', { gain: gain + rand(-1.5, 1), delay: d });
+      if (sound) {
+        H.voices.push(sound);
+        sound.ended.then(() => {
+          const i = H.voices.indexOf(sound);
+          if (i >= 0) H.voices.splice(i, 1);
+        });
+      }
+    }
     bump(times.length);
     return true;
   }
@@ -357,7 +363,7 @@
     const i = W.later.findIndex(([ms]) => ms <= t);
     if (i >= 0) { const [, k, arg] = W.later.splice(i, 1)[0]; if (fire(W, k, arg)) return; }
     const pool = POOL[W.S].filter((k) => !W.recent.includes(k)).sort(() => Math.random() - 0.5);
-    for (const k of pool) if (fire(W, k)) { W.recent.push(k); if (W.recent.length > 2) W.recent.shift(); return; }
+    for (const k of pool) if (fire(W, k)) { W.recent.push(k); if (W.recent.length >= Math.min(3, POOL[W.S].length)) W.recent.shift(); return; }
   }
   // 她停了笔：你不在的这段时间里，舞台那边再落笔也不出笔声
   function penGuard() {
@@ -367,7 +373,9 @@
   }
   // 这一次离开结束（回来、或者又一次 visibilitychange）：放开死寂、歌的音高和开关还原
   function endAway() {
-    const W = H.W; H.W = null; H.penOff = false;
+    const W = H.W; H.W = null;
+    if (H.penOff && WW.stage?.writeActive) WW.audio.pen(true);
+    H.penOff = false;
     if (!W) return null;
     const A = WW.audio;
     unhushW(W);
@@ -385,7 +393,7 @@
     if (st.ended && !H.after) return;
     // 余波：标签页标题是「在吗」，图标在眨眼
     if (H.after) { tabLook(['在吗']); return; }
-    if (pipOn()) return;
+    if (pipOn() || st.stage < 2) return;
     const S = Math.max(1, Math.min(4, +st.stage || 1));
     const W = (H.W = { t0: mono(), S, n: 0, log: [], recent: [], later: (LATER[S] || []).map((x) => x.slice()), hush: 0, musicOff: false, rate0: null });
     let last = 0;
@@ -432,7 +440,7 @@
     const n = H.posted || { self: 0, crowd: 0 };
     emit('meta:returned', { awayMs: away, secs: Math.round(away / 1000), stage: st.stage, pip, posted: n.self, backlog: n.crowd, empty: beat.empty, stare: beat.stare, after: beat.after, beat: beat.beat, aftermath: H.after, cues: W ? W.log.length : 0 });
     if (!live) return;
-    if (W && W.log.length && away >= 8000 && !pip && !game && !beat.beat && st.stage < 5) whereLine(st, away);
+    if (W?.S >= 2 && W.log.length && away >= 8000 && !pip && !game && !beat.beat && st.stage >= 2 && st.stage < 5) whereLine(st, away);
     // meta.js 没接上的话：她至少看你两秒
     if (!(WW.meta && WW.meta.inited) && haunt && !pip && !beat.stare && away >= 8000) {
       snapLook(8000); setTimeout(() => settle(), 8000);
@@ -452,15 +460,13 @@
     if (!S || !S.gaze || pip || away < 8000 || st.ended || st.stage >= 5 || calm() || D.hold || WW.climax?.running || gameOn() || D.clipOpen || D.modalOpen || D.herStaring) return none;
     const said = st.said || (st.said = {});
     const mark = (k) => { said['meta:' + k] = true; try { D.save?.(); } catch (e) { /* ignore */ } };
-    const ff = (n = 10) => { try { if (S.step) for (let i = 0; i < n; i++) S.step(0.12); } catch (e) { /* ignore */ } };   // 直接做完：这一帧就已经是那样
     const lock = (ms) => { D.herStaring = true; setTimeout(() => { D.herStaring = false; }, ms); };   // 这期间导演的拍子先等等
     const C = WW.chat, alive = (u) => !!(C && C.viewerSays) && !(C.silent && C.silent.has && C.silent.has(u));
     const say = (users, text, ms) => setTimeout(() => { if (doc.hidden || WW.climax?.running) return; const u = users.find(alive); if (u) C.viewerSays(u, text); }, ms);
     if (st.stage === 2 && away >= 45000 && !said['meta:empty2'] && S.freezeBody) {
       mark('empty2');
-      S.headTo?.('camera', { ms: 300, hold: 9000 });
+      S.headTo?.('camera', { snap: true, hold: 9000 });
       try { S.expression?.('surprised', 0.12, 0, 9000); } catch (e) { /* ignore */ }
-      ff(12);
       S.freezeBody(8000, { glance: false, target: 'camera' });
       lock(8600);
       // 像直播卡住了：回来那一帧房间的声音掉没了（只是死寂，不响）；她动起来的那一帧声音原样回来
@@ -468,7 +474,7 @@
       setTimeout(() => {
         try { S.unfreezeBody?.(); S.expression?.('neutral', 0, 0); } catch (e) { /* ignore */ }
         try { WW.fx?.unhush?.(tok); } catch (e) { /* ignore */ }
-        S.gaze('desk'); ff(14);
+        S.gaze('desk', { snap: true });
       }, 8000);
       if (!said['meta:empty2_27']) { said['meta:empty2_27'] = true; say(['27'], '你走的时候她就这样了', rand(19000, 22000)); }
       emit('meta:returnbeat', { stage: 2, kind: 'frozen', ms: 8000 });
@@ -484,9 +490,8 @@
       setTimeout(() => {
         try { S.figures(0); } catch (e) { /* ignore */ }
         try { WW.fx?.unhush?.(tok); } catch (e) { /* ignore */ }
-        S.gaze('desk');
+        S.gaze('desk', { snap: true });
         S.hideHer(false, { ms: 0 });
-        ff(6);
       }, 8000);
       emit('meta:returnbeat', { stage: st.stage, kind: 'behind', ms: 8000 });
       return { empty: 8000, stare: true, after: 8000, beat: true };

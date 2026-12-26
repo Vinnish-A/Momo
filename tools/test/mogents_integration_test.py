@@ -37,6 +37,7 @@ def verify_node_frontend_modules() -> None:
     const sfxCalls = [];
     global.window = global;
     global.WW = {
+      momo: { activity: () => "writing" },
       bus: { emit: () => {} },
       audio: { sfx: (id) => sfxCalls.push(id) },
       sidescreen: { show: (k) => stageCalls.push('sidescreen:' + k) },
@@ -232,7 +233,8 @@ def verify_integration():
             assert call("log", ev=[dict(t=int(time.time() * 1000), k="test")])["ok"]
             assert call("board/progress", ev="stage", stage=1)["ok"]
             assert client.get("/api/board", params={"pid": pid}).is_success
-            with patch(
+            voice = dict(model="test", voice_id="test", base_url="http://tts", api_key="test")
+            with patch.object(momo_app.speech, "load_secrets", return_value={"minimax": voice}), patch(
                 "httpx.AsyncClient.post",
                 AsyncMock(
                     return_value=httpx.Response(

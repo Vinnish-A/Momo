@@ -46,9 +46,9 @@ def main():
             assert not (ROOT / "site/data/profanity.json").exists()
             pid = "nickname-review-01"
 
-            def report(name):
+            def report(name, pen_named=False):
                 res = client.post(
-                    "/api/board/progress", json={"name": name, "pid": pid, "ev": "name"}
+                    "/api/board/progress", json={"name": name, "pid": pid, "ev": "name", "pen_named": pen_named}
                 )
                 assert res.json()["ok"], res.text
                 return board.P[pid]["n"]
@@ -69,6 +69,12 @@ def main():
                 assert report(name) == (name if allowed else "")
                 assert model.chat_structured.call_count == calls
             assert model.chat_structured.call_count == 3
+            assert report("小雨伞", True) == "小雨伞"
+            assert model.chat_structured.call_count == 3
+            assert report(" 小雨伞", True) == "小雨伞"
+            assert report("小雨伞呀", True) == "小雨伞呀"
+            assert report("橙子皮") == "橙子皮"
+            assert model.chat_structured.call_count == 6
         print(
             "PASS nickname form, board-only review, cache reuse and shared browser vocabulary"
         )

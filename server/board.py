@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import tempfile
+from pathlib import Path
 import time
 
 from mogents import stage_routes
@@ -28,6 +29,7 @@ PID_RE = re.compile(r'^[A-Za-z0-9_-]{16,40}$')
 
 # Use the exact reviewed string. Similar spellings can have different verdicts.
 VERDICT: dict[str, bool] = {}
+OFFERS = frozenset(json.loads((Path(HERE).parent / 'site/data/name-rules.json').read_text(encoding='utf-8'))['offers'])
 
 
 def note_verdict(name, result):
@@ -111,7 +113,8 @@ def allow(pid):
 async def progress(req):
     """req: schemas.BoardProgress. Watch minutes and cocoa are deltas the server caps by elapsed time; the rest only goes up."""
     global _dirty
-    if req.name and req.name not in VERDICT:
+    offered = req.pen_named and req.name in OFFERS
+    if req.name and not offered and req.name not in VERDICT:
         note_verdict(req.name, await stage_routes.review_nickname(req.name))
     now = time.time()
     p = P.get(req.pid)
@@ -131,7 +134,7 @@ async def progress(req):
     if req.cocoa_add:
         p['c'] = min(p.get('c', 0) + req.cocoa_add, int(p['m'] / 2) + 3)
     if req.name:
-        p['n'] = req.name if VERDICT[req.name] else ''
+        p['n'] = req.name if offered or VERDICT[req.name] else ''
     if req.kicks > p.get('k', 0):
         p['k'] = req.kicks; p['ka'] = int(now)
         p['kn'] = p.get('n', '') or p.get('kn', '')

@@ -9,7 +9,6 @@ import { driveWraith } from '/motions/motions/wraith.js';
 const { WW } = window;
 const DOOR = { x: -0.7, y: 0, z: 1.3 };
 const FAR = 1.15;            // 她离玩家（镜头）多远，米
-const APPEAR = 15, HOLD = 2.6;   // 从看不见到最清楚，再从头发底下盯着你，秒
 const ease = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const wait = (ms, signal) => new Promise((resolve, reject) => {
@@ -158,13 +157,13 @@ async function build() {
   arm();
   const leave = () => { canvas.remove(); WW.action.endTrack('wraith'); };
   return {
-    // 从看不见到最清楚用 seconds 秒，at 是已经过去的；curve 越大，前面越暗
-    async show(root, signal, seconds, at, hold, curve) {
+    // 从看不见到最清楚用 seconds 秒，at 是已经过去的
+    async show(root, signal, seconds, at) {
       start();
       root.prepend(canvas);
       try {
-        await run(signal, seconds - at + hold, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** curve; loom = ease(k, 0.55, 1); monster.gaze = 0.2 + 0.45 * ease(k, 0.3, 1); });
-      } catch (error) { leave(); throw error; }
+        await run(signal, seconds - at, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** 1.7; loom = ease(k, 0.55, 1); monster.gaze = 0.2 + 0.45 * ease(k, 0.3, 1); });
+      } catch (error) { if (signal.reason !== 'lunge') leave(); throw error; }
     },
     // 扑到满屏的那一帧和尖啸同时到，还在往前冲就断。她已经在角上就从角上来，不然直接从黑里来
     async lunge(root, signal, door) {
@@ -213,33 +212,35 @@ async function door(signal, hits, seconds) {
   finally { for (const sound of playing) sound?.stop(); }
 }
 
-// 敲门：三下一停，不紧不慢
-export function knock(root, signal) {
+// 第一次先安静两秒，敲三组三下，再拍门。第二次直接拍门。最后一秒门声停下来，接八秒显脸。
+export async function approach(root, signal, n, until) {
+  signal.throwIfAborted();
+  const left = (until - performance.now()) / 1000;
   const hits = [];
-  let at = 0;
-  for (let group = 0; group < 3; group++) {
-    for (let i = 0; i < 3; i++) { hits.push([at, 'corridor_iron_knock', 1, 1]); at += i < 2 ? 0.62 : 1.7; }
+  const hit = (remaining, ...sound) => {
+    if (left >= remaining) hits.push([left - remaining, ...sound]);
+  };
+  if (n === 1) {
+    for (let group = 0; group < 3; group++) {
+      for (let i = 0; i < 3; i++) hit(28 - group * 3 - i * 0.62, 'corridor_iron_knock', 1, 1);
+    }
   }
-  return door(signal, hits, at);
+  if (n < 3) {
+    const span = n === 1 ? 10 : 6;
+    for (let at = 0; at < span;) {
+      const k = at / span;
+      hit(9 + span - at, 'pound_heavy', -3 + 8 * k, 1.03 - 0.1 * k);
+      at += 0.82 - 0.52 * k;
+    }
+  }
+  if (left > 8) await door(signal, hits, left - 8);
+  const her = await prepare();
+  signal.throwIfAborted();
+  const seconds = (until - performance.now()) / 1000;
+  if (seconds > 0) await her.show(root, signal, 8, 8 - seconds);
 }
 
-// 拍门：seconds 秒里越来越急，越来越重。whole 是整段多长，刷新回来只补剩下的
-export function hammer(signal, seconds, whole = Math.max(seconds, 15)) {
-  const hits = [], gone = whole - seconds;
-  for (let at = 0; at < whole;) {
-    const k = at / whole;
-    if (at >= gone) hits.push([at - gone, 'pound_heavy', -9 + 14 * k, 1.03 - 0.1 * k]);
-    at += 0.82 - 0.52 * k;
-  }
-  return door(signal, hits, seconds);
-}
-export const pound = (root, signal) => hammer(signal, 9.2, 9.2);
-export const quiet = (root, signal) => wait(3600, signal);
-
-// 被踢第三次：一黑屏脸就在显，seconds 秒显清楚，at 是已经过去的
-export const show = async (root, signal, seconds, at) => (await prepare()).show(root, signal, seconds, at, 0, 1.7);
-export const appear = async (root, signal, n) => (await prepare()).show(root, signal, n === 3 ? 8 : APPEAR, 0, n === 3 ? 0 : HOLD, n === 3 ? 1.7 : 2.6);
-export async function lunge(root, signal, n, door) {
+export async function lunge(root, signal, door) {
   await (await prepare()).lunge(root, signal, door);
   await wait(350, signal);
 }

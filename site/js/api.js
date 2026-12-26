@@ -11,6 +11,7 @@
     const r = await fetch('./api/' + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+      keepalive: path.endsWith('/pause'),
     });
     if (!r.ok) throw new Error(path + ' HTTP ' + r.status);
     return r;
@@ -55,10 +56,12 @@
     return Object.fromEntries(DATED.map((n) => [n, WW.clock.fmtDate(WW.clock.dayDate(n))]));
   }
 
+  const heardScream = () => WW.story?.current?.node === 'rooster' &&
+    WW.director.heardScream === WW.story.current.ticket;
   async function turn(kind, key, data = {}, timeoutMs = REPLY_MS) {
     const sid = await session().catch(() => null);
     if (!sid) return null;
-    const body = { ...data, sid, kind, key, dark: WW.sky.dark, dates: dayDates(), visitor: visitor(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
+    const body = { ...data, sid, kind, key, heard_scream: heardScream(), dark: WW.sky.dark, dates: dayDates(), visitor: visitor(), paper: paperNow(), activity: WW.momo.activity(), message_id: root.crypto?.randomUUID?.() };
     const facts = WW.chat.gameFacts();
     if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
@@ -176,7 +179,7 @@
     const frame = Object.assign(
       {
         posture: labProp.posture || 'seated',
-        active_clip: labProp.active_clip || 'write',
+        active_clip: labProp.active_clip || null,
         activity_loop_sec: Number(labProp.activity_loop_sec || 0),
         recent_idle_clips: Array.isArray(labProp.recent_idle_clips) ? labProp.recent_idle_clips : [],
         pen_in_hand: labProp.pen_in_hand !== false,
@@ -200,7 +203,7 @@
         task_set: labProp.task_set,
         task_question: labProp.task_question,
         task_total: labProp.task_total,
-        writing: labProp.writing !== false,
+        writing: !!labProp.writing,
         pen_location: labProp.pen_location || 'hand',
         hands_busy: labProp.hands_busy || null,
         action_in_flight: labProp.action_in_flight || null,
@@ -516,7 +519,7 @@
   }
 
   function checkpoint(action, slot) {
-    return story('/' + action + '/' + slot).catch(error => {
+    return story('/' + action + '/' + slot, action === 'restore' ? {loading:true} : {}).catch(error => {
       console.error('剧情存档操作失败', error);
       return null;
     });
@@ -549,10 +552,12 @@
       ...payload,
       sid,
       act: payload.act ?? st.stage ?? 1,
+      heard_scream: heardScream(),
       dark: WW.sky.dark,
       dates: dayDates(),
       visitor: visitor(),
       paper: paperNow(),
+      activity: WW.momo.activity(),
       player_name: payload.player_name ?? st.name ?? '',
       day0_seen: payload.day0_seen ?? Boolean(unlocked.includes('d0001') || st.sawDay0),
       visited_underworld: payload.visited_underworld ?? Boolean(st.visitedUnderworld || st.saw1fNotice || rs.saw1fInnerNotice),

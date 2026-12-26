@@ -139,7 +139,28 @@
   }
   points.get = () => points.n;
   points.set = (n) => { points.n = Math.max(0, Math.round(n)); _.set('points', points.n); renderPts(); if (!ptsMenu.hidden) buildPts(); };
+  // 第一次点播前留出最后十分。多赚的奖励记在本局，收完笔再到账。
+  const beforeOrder = () => !WW.director?.st?.beat5_completed && !_.get('firstOrderOpen', false);
+  points.openFirstOrder = () => {
+    if (!beforeOrder()) return;
+    _.set('firstOrderOpen', true);
+    const deferred = Math.max(0, points.n - 200);
+    if (deferred) _.set('heldPoints', _.get('heldPoints', 0) + deferred);
+    points.set(200);
+  };
+  _.on('story:beat5_completed', () => {
+    const held = _.get('heldPoints', 0);
+    if (held) { _.set('heldPoints', 0); points.add(held, {silent:true}); }
+  });
   points.add = function (n, opts = {}) {
+    if (n > 0 && !WW.director?.st?.beat5_completed) {
+      const available = beforeOrder() ? Math.max(0, 190 - points.n) : 0;
+      if (n > available) {
+        _.set('heldPoints', _.get('heldPoints', 0) + n - available);
+        n = available;
+      }
+      if (!n) return;
+    }
     points.set(points.n + n);
     ptsBtn.classList.remove('is-bump'); void ptsBtn.offsetWidth; ptsBtn.classList.add('is-bump');
     if (!opts.silent) {
@@ -150,6 +171,7 @@
     }
     emit('points:change', { n: points.n, delta: n });
   };
+  _.on('action:window', () => { if (!ptsMenu.hidden) buildPts(); });
   _.on('story:named', () => renderPts());
   points.setItems = (items) => { points.items = items; };
   const itemsNow = () => (WW.perks && WW.perks.items ? WW.perks.items() : points.items || t('redeem'));
@@ -228,7 +250,7 @@
   });
   let visSec = 0;
   setInterval(() => {
-    if (!points.auto || doc.visibilityState !== 'visible' || !_.named()) return;
+    if (!points.auto || doc.visibilityState !== 'visible' || ui.live.isPaused() || !_.named()) return;
     if (++visSec % 60 === 0) points.add(WW.director?.st?.beat5_completed ? 5 : 10, { silent: true });   // 第一幕之后减半（perks.js 头注释）
   }, 1000);
   renderPts();
@@ -771,6 +793,8 @@
     if (ui.route && ui.route() === 'members' && ui.pages) ui.pages.refresh('members');
   }
   function lastCell(m, ld) {
+    const latest = ui.chat.lastPublic(m.name);
+    if (latest) { m = {...m, ...latest}; ld = new Date(latest.lastAt); }
     if (liveLast(m.name)) {
       const td = el('td', { class: 'last hide-sm' });
       td.append(el('span', { 'data-live-last': '1', 'data-fallback': (m.last || ''), text: (ui.chat && ui.chat.inputEl && ui.chat.inputEl.value) || (m.last || '') }));
@@ -809,7 +833,11 @@
   members.leftAt = (name) => leftAt.get(name) || null;
   const mcard = el('div', { class: 'mcard', role: 'dialog', 'aria-modal': 'false', hidden: true, tabindex: '-1' });
   doc.body.append(mcard);
-  let cardTimer = 0, closeCard = () => {}, cardName = null;
+  let cardTimer = 0, closeCard = () => {}, cardName = null, renderLast;
+  _.on('chat:publicLast', ({name}) => {
+    if (cardName === name) renderLast?.();
+    if (ui.route?.() === 'members') ui.pages?.refresh('members');
+  });
   ui.memberCard = {
     open(who, anchor, extra) {
       const name = (typeof who === 'string' ? who : who && who.name);
@@ -824,7 +852,6 @@
       clearInterval(cardTimer);
       const s = stateOf(m);
       const j = members.joinedAt(m);
-      const ld = members.lastDate(m);
       mcard.innerHTML = '';
       const top = el('div', { class: 'mc-top' }, el('img', { src: _.avatarUrl(m.avatar, name), alt: '' }));
       const h = el('h4', { text: name });
@@ -861,9 +888,18 @@
       }
       if (ticks.length) cardTimer = setInterval(() => ticks.forEach((f) => f()), 1000);
       const lastDd = el('dd');
-      if (liveLast(name)) lastDd.append(el('span', { 'data-live-last': '1', 'data-fallback': (m.last || ''), text: (ui.chat && ui.chat.inputEl && ui.chat.inputEl.value) || (m.last || '') }));
-      else if (m.last) { lastDd.append(el('span', { text: m.last })); if (ld) lastDd.append(el('small', { text: _.dateLabel(ld) })); }
-      else lastDd.append(el('span', { style: { color: 'var(--ink-3)' }, text: t('cardNone') }));
+      renderLast = () => {
+        const recent = ui.chat.lastPublic(name) || m;
+        const date = members.lastDate(recent);
+        lastDd.replaceChildren();
+        if (liveLast(name)) {
+          lastDd.append(el('span', { 'data-live-last':'1', 'data-fallback':recent.last || '', text:ui.chat.inputEl?.value || recent.last || '' }));
+        } else if (recent.last) {
+          lastDd.append(el('span', {text:recent.last}));
+          if (date) lastDd.append(el('small', {text:_.dateLabel(date)}));
+        } else lastDd.append(el('span', {style:{color:'var(--ink-3)'},text:t('cardNone')}));
+      };
+      renderLast();
       dl.append(el('dt', { text: t('cardLast') }), lastDd);
       if (m.first) dl.append(el('dt', { text: t('cardFirst') }), el('dd', { text: m.first }));
       if (m.homepage && homepageOpen()) {
@@ -874,8 +910,8 @@
       mcard.append(top, s === 'deleted' ? el('p', { class: 'mc-deleted', text: t('cardAccountDeleted') || t('cardDeleted') }) : dl);
       const fol = isSelf ? (ist.following ? 1 : 0) : m.follows != null ? m.follows : days != null ? 1 : null;
       if (s !== 'deleted' && fol != null) mcard.append(el('div', { class: 'mc-follows', text: t('cardFollows', { n: fol }) }));
-      const isDeadVod = WW.vod.isDeadVodAccount(name) && vods.isUnlocked(WW.vod.DEAD_VOD_ACCOUNTS[name].vodId);
-      const canDm = ['27', '夜航', '芝士焗饭', '小满', '在吗'].includes(name);
+      const isDeadVod = WW.vod.isDeadVodAccount(name) && WW.ui.vodPlayer?.isOpen() && WW.vod.cur?.id === WW.vod.DEAD_VOD_ACCOUNTS[name].vodId;
+      const canDm = ui.dm.canContact(name);
       if (!isSelf && (isDeadVod || (canDm && s !== 'deleted'))) {
         const dmAct = el('button', { type: 'button', class: 'mc-dm-btn', html: icon('dm') + '<span>私聊</span>', 'data-dm-target': name });
         dmAct.addEventListener('click', () => {
@@ -900,7 +936,7 @@
       y = Math.max(10, Math.min(innerHeight - ch - 10 - (parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--notice-h')) || 0), y));
       Object.assign(mcard.style, { left: x + 'px', top: y + 'px' });
       closeCard();
-      closeCard = _.popover(mcard, anchor, () => { clearInterval(cardTimer); cardName = null; emit('member:close', { name }); });
+      closeCard = _.popover(mcard, anchor, () => { clearInterval(cardTimer); cardName = null; renderLast = null; emit('member:close', { name }); });
       emit('member:open', { name, rect: mcard.getBoundingClientRect() });
     },
     close() { closeCard(); },

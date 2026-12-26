@@ -248,12 +248,6 @@
       "id": "noise",
       "name": "来点白噪音",
       "cost": 150
-    },
-    {
-      "key": "look",
-      "id": "look",
-      "name": "让寞寞看镜头3秒",
-      "cost": 300
     }
   ],
   "noise": [

@@ -10,6 +10,7 @@ const stage = (node, options) => ({
 async function session(initial) {
   let scene = initial, ctx;
   const timers = new Map(), calls = [], heard = [];
+  const run = {cheeseAlive:false};
   const WW = {
     api: {
       getSid: noop, syncSessionState: noop,
@@ -19,7 +20,7 @@ async function session(initial) {
         return stage('dead');
       },
     },
-    store: {get: noop, set: noop}, runState: {get: () => ({})},
+    store: {get: noop, set: noop}, runState: {get: () => run, patch: data => Object.assign(run, data)},
     ui: {launcher: {activeSlot: () => 1, slots: () => []}, vods: {unlock: noop}},
     director: {st: {qbox: {}}, save: noop, presentStage: noop, present: noop, setClock: noop, ladder: []},
     outside: {lift: noop, pending: noop}, climax: {present: c => {ctx = c;}, stillAsking: () => false}, knock: {clock: noop},
@@ -33,7 +34,7 @@ async function session(initial) {
   });
   await WW.story.start();
   return {
-    timers, calls, choose: name => ctx.choose(name),
+    run, director: WW.director, timers, calls, choose: name => ctx.choose(name),
     async change(next) {scene = next; await WW.story.refresh();},
     async expire(ms) {
       assert.deepEqual([...timers.values()], [ms]);
@@ -46,6 +47,15 @@ async function session(initial) {
 }
 
 async function main() {
+  for (const saved of [true, false]) {
+    const session3 = await session(stage('knock', {act:'III', saved:false, remaining:40}));
+    await session3.change(stage('round', {act:'III', saved}));
+    assert.equal(session3.run.cheeseAlive, saved);
+    session3.run.cheeseAlive = !saved;
+    await session3.change(stage('clear', {act:'V', saved}));
+    assert.equal(session3.director.st.cheeseAlive,saved);
+    assert.equal(session3.run.cheeseAlive,saved);
+  }
   for (const node of ['pen', 'lit']) {
     const s = stage(node, {choices: ['miss', 'return_pen', 'enter']});
     const idle = await session(s);

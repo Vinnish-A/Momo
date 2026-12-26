@@ -279,7 +279,6 @@
   async function runUnstoppableWelcome(D) {
     X.phase = 'unstoppable';
 
-    ui().live.nextStream();
     const U = ui(), inp = U?.chat?.inputEl;
     const msg = WW.story.current.draft || '新来的？一起自习吧';
     viewerSay('游客_3819','真一直在自习啊');
@@ -610,20 +609,26 @@
     });
   }
 
-  function prepareTug(D) {
+  // 新游客进房前，常驻先聊两句。这几秒不占玩家抢退格的时间。
+  async function openStudyDay(s, valid) {
+    stage().steam(true);
+    stage().play('write', { now: true, force: true });
+    if (!s.exited.includes('小满') && s.scene.residents['小满'] !== 'dead') {
+      viewerSay('小满', '第2套还剩最后一道', '#5f9a4c');
+    }
+    await sleep(1800);
+    if (!valid()) return;
+    // 替玩家退网的号只亮着。先前死掉的芝士会重复从前的话。
+    if (!s.exited.includes('芝士焗饭')) {
+      const text = s.scene.residents['芝士焗饭'] === 'dead' ? '刚点完外卖，坐着写吧' : '写完了';
+      viewerSay('芝士焗饭', text, '#d9822b');
+    }
+    await sleep(1800);
+  }
+
+  function prepareTug() {
     X.phase = 'tug_of_war';
-    const U = ui(), S = stage(), A = audio(), inp = U?.chat?.inputEl;
-    // Day 1031 opening: 21:00 study stream resumes with piano, cocoa steam, and your green dot lit among regulars
-    U.live.nextStream();
-    S?.steam?.(true);
-    S?.play?.('write', { now: true, force: true });
-    const rs = WW.runState ? WW.runState.get() : {};
-    const exited = Array.isArray(rs.exitedActors) ? rs.exitedActors : [];
-    const cheeseAlive = !!(rs.cheeseAlive || D.st.cheeseAlive) && !exited.includes('芝士焗饭');
-    if (!exited.includes('小满')) viewerSay('小满', '第2套还剩最后一道', '#5f9a4c');
-    if (cheeseAlive) viewerSay('芝士焗饭', '写完了', '#d9822b');
-    else if (!D.st.said.cheeseTakenAt) viewerSay('芝士焗饭', '刚点完外卖，坐着写吧', '#d9822b');
-    void A;
+    const U = ui(), inp = U.chat.inputEl;
     U?.chat?.setInput?.({ enabled: true, value: '', placeholder: '' });
     if (inp) { inp.classList.add('is-tug-war'); try { inp.focus(); } catch (e) { console.error('[climax]', e); } }
 
@@ -1154,15 +1159,21 @@
         S.hideHer(true,{ms:0});
         if(badge)badge.hidden=true;   // 空镜里角标不显示天数；切回直播间时 nextStream 换成第 1031 天、21:00 起
         const saver=WW.sidescreen.show('saver',{time:'21:00'});
-        await sleep(3600);
+        // 在空镜里取这局的名单，和刷新恢复使用同一份记录。
+        const [day] = await Promise.all([s.scene ? s : WW.api.story(), sleep(3600)]);
+        if (!valid() || day.node !== 'day1031') return;
         U.live.nextStream();
         WW.sidescreen.clear(saver);
         A.cut('restore');
         await S.hideHer(false,{ms:1400});
         A.music.play();A.pen(penWas);
+        if(valid()) await openStudyDay(day,valid);
         return;
       }
-      case 'welcome_back':return runUnstoppableWelcome(D);
+      case 'welcome_back':
+        // 抢退格失败时，游客已进房，没删完的字也已经发出去了。
+        if (/^erase\d+$/.test(from)) return;
+        return runUnstoppableWelcome(D);
       case 'resist':return;
       case 'A':return finishEndingA(D);
       case 'B':return finishEndingB(D);
@@ -1188,7 +1199,7 @@
     if(/^erase\d+$/.test(s.node)){
       const spec={...TUG_ROUNDS[Number(s.node.slice(5))-1],phrases:[s.draft]};
       const input=U.chat.inputEl;
-      if(spec.round===1)prepareTug(D);
+      if(spec.round===1)prepareTug();
       input.value='';input.focus();
       const result=await runSingleTugRound(spec,U);
       if(!valid())return;

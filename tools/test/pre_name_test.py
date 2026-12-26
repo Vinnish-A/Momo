@@ -21,7 +21,7 @@ with room() as page:
         window.passive=[];
         const push=WW.ui.chat.push;
         WW.ui.chat.push=function(m,opts){
-            if(opts?.noLog && m.kind==='viewer') passive.push([m.user,m.text]);
+            if(opts?.noLog && ['viewer','her'].includes(m.kind)) passive.push([m.user,m.text]);
             return push.call(this,m,opts);
         };
         for (const key of ['story:node','meta:shot','pomodoro:end','action:start','chat:arrived'])

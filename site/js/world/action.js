@@ -244,17 +244,20 @@
     return null;
   }
   // 后端（Mogents）规划出来的动作 → 统一入口
-  function fromPlan(spec, opt = {}) {
-    if (!spec) return { handled: false, mode: 'none' };
+  function planRequest(spec) {
     const s = typeof spec === 'string' ? { id: spec } : spec;
-    return request({
+    return {
       id: s.clip_name || s.clipName || s.id || s.code,
       code: s.code,
       combination: s.breakdowns ? s : null,
       clip: s.clip_name || s.clipName || null,
       zh: s.title || s.zh,
       args: s.args || null,
-    }, Object.assign({ source: 'mogents' }, opt));
+    };
+  }
+  function fromPlan(spec, opt = {}) {
+    if (!spec) return { handled: false, mode: 'none' };
+    return request(planRequest(spec), Object.assign({ source: 'mogents' }, opt));
   }
 
   // The corridor and room 314 have independent bodies and advance only on simulation frames.
@@ -284,7 +287,7 @@
     resolve,
     perform,
     request,
-    fromPlan,
+    fromPlan, planRequest,
     settled,
     open,
     close,

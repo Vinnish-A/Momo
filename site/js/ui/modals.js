@@ -467,21 +467,28 @@
 
     doc.body.append(orb);
     Q.orb = orb;
-    // 没拖过的时候，蛋摆在她桌上：笔筒左边那块空桌面，控制条上面
+    // 默认停在直播信息栏右端。信息栏不在屏内时靠窗边，给她的手和字幕留位置。
     const player = doc.getElementById('player');
-    const onDesk = () => {
+    const infoBar = doc.getElementById('info-bar');
+    const dockOrb = () => {
       if (_.get('qboxOrbPos', null) || orb.classList.contains('is-dragging')) return;
-      const r = player.getBoundingClientRect(), top = r.bottom - 62 - orb.offsetHeight;
-      const shown = r.width && !player.closest('#mini-dock') && top > 90 && top + orb.offsetHeight < root.innerHeight - 8;
+      const r = player.getBoundingClientRect(), bar = infoBar.getBoundingClientRect();
+      const inBar = bar.width && bar.top > 62 && bar.bottom < root.innerHeight - 8;
+      const top = inBar ? bar.top + Math.max(1, (bar.height - orb.offsetHeight) / 2) : r.top + r.height * .64 - orb.offsetHeight;
+      const left = inBar ? bar.right - orb.offsetWidth - 10 : r.left + r.width * .035;
+      const shown = r.width && !player.closest('#mini-dock') && top > 64 && top + orb.offsetHeight < root.innerHeight - 8;
       Object.assign(orb.style, shown
-        ? { left: Math.round(r.left + r.width * .66) + 'px', top: Math.round(top) + 'px', right: 'auto', bottom: 'auto' }
+        ? { left: Math.round(left) + 'px', top: Math.round(top) + 'px', right: 'auto', bottom: 'auto' }
         : { left: '', top: '', right: '', bottom: '' });
       placeQbox();
     };
-    new ResizeObserver(onDesk).observe(player);
-    root.addEventListener('scroll', onDesk, { passive: true });
-    root.addEventListener('hashchange', () => requestAnimationFrame(onDesk));
-    onDesk();
+    const dockObserver = new ResizeObserver(dockOrb);
+    dockObserver.observe(player);
+    dockObserver.observe(infoBar);
+    root.addEventListener('scroll', dockOrb, { passive: true });
+    root.addEventListener('resize', dockOrb);
+    root.addEventListener('hashchange', () => requestAnimationFrame(dockOrb));
+    dockOrb();
     Q.orbDot = dot;
     Q.orbTime = timeTag;
     syncQboxVisualState();
@@ -541,7 +548,7 @@
   qb.open = function () {
     if (Q.modal || WW.games?.running || WW.director.gameOn) return;
     // 额度用完以后再来碰提问箱：不开箱，回直播间陪她玩一局（qbox.js invite）
-    if (qb.isLocked()) { WW.qbox.invite(); return; }
+    if (!Q.pending && qb.isLocked()) { WW.qbox.invite(); return; }
     qb.setUnread(false);
     const dlg = el('div', { class: 'dlg-qbox', 'aria-labelledby': 'qb-h' });
     const xBtn = el('button', { class: 'icon-btn x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
@@ -646,6 +653,7 @@
   // 她被送走了，提问箱也跟着没了
   qb.retire = () => { ensureOrb(); Q.orb.style.display = 'none'; };
   qb.unread = () => !!Q.unread;
+  qb.history = () => WW.qbox.history().slice().reverse().concat(Q.history || []);
   qb.refreshHistory = renderHistory;
   qb.pending = () => Q.pending;
   qb.setPending = (pending) => {
@@ -685,14 +693,15 @@
   function renderQueue() { if (Q.queueEl) { const on = Q.queue != null && Q.queue > 0; Q.queueEl.textContent = on ? t('qboxQueue', { n: Q.queue }) : ''; Q.queueEl.hidden = !on; } }
   function renderHistory() {
     const h = Q.histBox; if (!h) return;
-    const list = WW.qbox.history().slice().reverse().concat(Q.history || []);
+    const list = qb.history();
     const answer = WW.traces.data().answer;
     if (answer) list.unshift({ ...answer, posted: true });
     h.innerHTML = '';
     h.append(el('h3', { html: `${esc(t('qboxHistory'))}<small class="tnum">${list.length || ''}</small>` }));
     h.scrollTop = 0;
     // 刚投的那条先占着最上面，她的回答就落在这一格
-    if (WW.qbox.history().at(-1)?.q === Q.sent) Q.sent = null;
+    if (Q.pending) Q.sent = WW.director.st.qbox.waiting || WW.director.st.qbox.writing?.q || Q.sent;
+    else if (WW.qbox.history().at(-1)?.q === Q.sent) Q.sent = null;
     if (Q.sent) h.append(el('div', { class: 'qa' },
       el('div', { class: 'q' }, el('i', { text: t('qboxAnon') }), el('span', { text: Q.sent })),
       el('div', { class: 'qb-sent', html: icon('check') + esc(t('qboxSent')) })));

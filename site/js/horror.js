@@ -125,7 +125,7 @@
   function pound(seconds) {
     const hits = [];
     for (let at = 0; at < seconds; at += 1 / 2.8) {
-      hits.push(WW.audio.sfx('pound_heavy', { pos: { x: -0.7, y: 0, z: 1.3 }, gain: -5, delay: at }));
+      hits.push(WW.audio.sfx('pound_heavy', { pos: { x: -0.7, y: 0, z: 1.3 }, gain: -3, delay: at }));
     }
     return () => { for (const hit of hits) hit?.stop(); };
   }
@@ -143,7 +143,7 @@
   function pending(node) {
     return ['pardon', 'desync'].includes(node) && !D.st.said['heard:' + node];
   }
-  async function perform({ node, lines = [] }) {
+  async function perform({ node, lines = [] }, waitForRoom) {
     if (!pending(node)) return;
     D.st.said['heard:' + node] = true;
     D.save();
@@ -161,6 +161,17 @@
         WW.fx.unhush(token);
       }
     }
+    if (node==='pardon') {
+      if (!await waitForRoom()) return;
+      // 私聊里还有没发出去的话时，保留收信人，不能让回车把草稿发到公屏。
+      const writingDm = ui.chat.tab() === 'dm' &&
+        (ui.chat.inputValue() || document.activeElement === ui.chat.inputEl);
+      if (!writingDm) {
+        if (ui.mobileTabs.get() === 'vods') ui.mobileTabs.set('chat');
+        if (ui.chat.tab() !== 'public') ui.chat.setTab('public');
+        ui.chat.scrollToBottom();
+      }
+    }
     for (const line of lines) {
       if (node==='pardon' && line.channel==='dm:27') {
         ui.chat.setGhost('他都说没事了，你别太自责');
@@ -171,8 +182,11 @@
       if (line.channel !== 'public') continue;
       if (node==='pardon' && line.speaker==='27') await wait(4800);
       const who = line.speaker === '死号借用' ? '小林' : line.speaker;
-      WW.chat.show(who, line.text, { now: true, raw2: true });
-      await wait(1700);
+      if (node === 'pardon' && !await waitForRoom()) return;
+      const onVideo = node === 'pardon' && ui.chat.tab() !== 'public';
+      WW.chat.show(who, line.text, { now: true, raw2: true, onVideo });
+      if (onVideo) ui.live.danmaku.push(who + '：' + line.text, {});
+      await wait(node === 'desync' ? 7600 : 3200);
     }
     if(node==='pardon') {
       await wait(10000);

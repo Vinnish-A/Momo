@@ -2,7 +2,7 @@
 //
 // - 任务（task）：她在刷一本数学模拟卷，玩家进来时正写到第 3 套第 17 题，一套 22 题，写完一套接着写下一套（act-0 设定）。
 //   题目和解在 world/paper.js。进度只跟着她的笔走：舞台每写满一行报一次 line，休息、空椅、演出时笔不动，进度也不动。
-//   本子、侧屏、聊天、后端都读这一份；进度存在导演的 st.work 里，刷新和读档接着写。只在被问起时才说。
+//   本子、聊天、后端都读这一份；进度存在导演的 st.work 里，刷新和读档接着写。只在被问起时才说。
 // - 身体（body）：当前在播的片段、最近几个片段、笔在哪、手被什么占着、刚被打断的是哪个动作。
 //   来源是舞台事件（WW.stage.on('clip' | 'pen' | 'pendrop' | 'page' …)）和行动层（action:start / action:end）。
 // - frame()：上传给后端的自我感知帧（Mogents ProprioceptiveFrame），由这里统一生成。
@@ -19,7 +19,7 @@
   const task = { subject: '数学', total: WW.paper.TOTAL, set: 3, q: 17, row: WW.paper.START, from: 0, line: 0, pageFull: false, pages: 0 };
   const body = {
     posture: 'seated',
-    clip: 'write',
+    clip: null,
     clipSince: now(),
     recent: [],              // 最近 6 个片段名
     pen: 'hand',             // hand | holder | offscreen | player（滚到你屏幕上了）
@@ -46,7 +46,7 @@
       body.performed[name] = (body.performed[name] || 0) + 1;
       changed('clip');
     } else if (body.clip === name) {
-      body.clip = 'write';
+      body.clip = null;
       body.clipSince = now();
       changed('clip');
     }
@@ -92,19 +92,48 @@
     B.on('story:beat5_completed', () => { body.pen = 'hand'; changed('pen'); });
   }
 
+  // 读正在执行的身体层。头部短动作、排队中的点播和纸上的题号都不能说明她在写。
+  function activity() {
+    const s = WW.stage, p = s?.performer;
+    if (!p) return null;
+    if (s.herHidden) return 'away';
+    const clip = p.layers.body, name = clip?.name || '';
+    if (s.buffering || p.bodyFrozen || s.rig.frozen) return 'still';
+    if (p.typer.on || name === 'type_loop') return 'typing';
+    if (name === 'act1_rest_phone' || name.startsWith('rest_')) {
+      if (clip.params.leaving) return 'rising';
+      if (name === 'rest_lean_back') return 'reclining';
+      const lying = s.rig.s.lean.x.x + s.rig.s.hinge.x > .6;
+      if (s.rig.phoneState === 'held') return lying ? 'desk_phone' : 'phone';
+      if (!lying) return 'rest';
+      return name === 'rest_cup_close' ? 'desk_cup' : name === 'rest_pen_flick' ? 'desk_pen' : 'desk';
+    }
+    if (s.rig.phoneState === 'held') return 'phone';
+    if (s.writeActive) return 'writing';
+    if (s.rig.mugOnDesk === false) return 'cup';
+    if (name === 'finger_heart') return 'heart';
+    if (name === 'page_turn') return 'page';
+    if (name === 'read_monitor') return 'monitor';
+    if (name === 'self_stretch') return 'stretch';
+    if (action?.slot) return 'performing';
+    return p.mode === 'break' ? 'rest' : 'pause';
+  }
+
   // 后端自我感知帧（字段与 Mogents ProprioceptiveFrame 一一对应；新增字段后端会照收）
   function frame() {
     const env = WW.env?.snapshot?.() || {};
-    const writing = IDLE_WRITE.has(body.clip);
+    const doing = activity(), writing = doing === 'writing';
     // 画面上看得见的位置：舞台把她藏起来（空椅）时是 away，坐到镜头正前方（atmos 第 7 步）时是 at_lens
     const S = WW.stage;
+    const held = !!S?.performer?.penInHand;
     const posture = S?.herHidden ? 'away' : +S?.creep > 0.45 ? 'at_lens' : body.posture;
     return {
       posture,
-      active_clip: body.clip || 'write',
+      activity: doing,
+      active_clip: S?.performer?.layers.body?.name || null,
       activity_loop_sec: Math.round((now() - body.clipSince) / 100) / 10,
       recent_idle_clips: body.recent.slice(),
-      pen_in_hand: body.pen === 'hand',
+      pen_in_hand: held,
       notebook_line: task.line,
       page_full: task.pageFull,
       cocoa_cold: env.cocoa === 'cold',
@@ -121,7 +150,7 @@
       task_question: task.q,
       task_total: task.total,
       writing,
-      pen_location: body.pen,
+      pen_location: held ? 'hand' : body.pen === 'hand' ? 'desk' : body.pen,
       hands_busy: body.handsBusy,
       action_in_flight: action ? action.zh : null,
       action_is_slot: !!(action && action.slot),
@@ -139,9 +168,8 @@
     resume(w) { task.from = w.from; goto(w.row); },
     body: () => Object.assign({}, body, { recent: body.recent.slice(), performed: Object.assign({}, body.performed) }),
     action: () => action,
-    frame,
-    // 「她在干嘛」的一句话事实（给聊天兜底用；她自己说的时候不主动提题号，被问才说）
-    doing: () => (action ? action.zh : IDLE_WRITE.has(body.clip) ? `在写${task.subject}第${task.set}套，第${task.q}题` : body.clip),
+    frame, activity,
+
   };
   if (WW.bus) bind();
 })(typeof window !== 'undefined' ? window : globalThis);

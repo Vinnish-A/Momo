@@ -23,7 +23,7 @@ CHECK = r"""async () => {
     }
     if (!result?.done) throw Error(JSON.stringify(result));
   }
-  for (const name of ['penguin_gugugaga_live','penguin_flying_kick_live','self_stretch','M85','finger_heart','act1_hype_fallback','sip']) {
+  for (const name of ['penguin_gugugaga_live','penguin_flying_kick_live','self_stretch','M85','M04','M08','finger_heart','act1_hype_fallback','sip']) {
     WW.crossPen.resetAll();
     p.recover();
     s._advance(.5,1/60);
@@ -33,7 +33,7 @@ CHECK = r"""async () => {
     await finish(order.result);
     WW.action.close('act1_hype');
     trace.length=0;
-    const stood = !['finger_heart','act1_hype_fallback','sip'].includes(name);
+    const stood = !['M04','M08','finger_heart','act1_hype_fallback','sip'].includes(name);
     if ((hip()<-.11)!==stood || !!p.waitingAtSeat!==stood) throw Error(name+' seat '+hip());
     // 等剧情下一拍的时间可变，不能开始写字或让椅子自己复位。
     s._advance(.55,1/60);
@@ -73,7 +73,11 @@ CHECK = r"""async () => {
       await Promise.resolve();
       s._advance(12,1/60);
       if (!missing() || p.layers.body?.name!==id) throw Error('automatic return');
-      if (name==='finger_heart') handoff.caught=true;
+      if (name==='finger_heart') {
+        const bounds=s.host.getBoundingClientRect();
+        handoff.ray=s.penReleaseRay(bounds.left+bounds.width/2,bounds.top+20);
+        handoff.caught=true;
+      }
       else handoff.withdraw=true;
       await finish(wait);
       if (handoff.withdraw ? !missing() : !prop.pens.every(p=>p.inHolder && p.mesh.visible))
@@ -105,4 +109,4 @@ with run_live_server() as base, sync_playwright() as pw:
     page.evaluate(CHECK)
     browser.close()
 assert not errors, errors[:3]
-print('PASS 第一幕七种动作接碰桌、笔筒翻倒、旧笔出画和中断清理')
+print('PASS 第一幕九种动作接碰桌、笔筒翻倒、旧笔出画和中断清理')

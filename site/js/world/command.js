@@ -42,7 +42,6 @@
     const action = A(), w = action.window(), d = D();
     if (points() && points().get() < CUSTOM_COST) return short(CUSTOM_COST);
     if (!w && !d.st.beat5_completed && !action.twisted()) {
-      WW.chat.show('芝士焗饭', '先攒着积分呗，等会儿咱们一起点w', { now: true });
       return { ok: false, why: 'not_yet' };
     }
     if (ordering || w?.ordering || !w && action.busy()) { notice('等她做完这个动作吧'); return { ok: false, why: 'busy' }; }

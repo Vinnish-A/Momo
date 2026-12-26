@@ -32,10 +32,14 @@
 .wwg-hanky .wwg-body{background:#0a0d15;color:#e8ecf2}
 .wwg-hanky.is-paused *{animation-play-state:paused!important}
 .wwg-hk-bg{position:absolute;inset:0;z-index:0;background:#0a0d15 50% 70%/cover no-repeat;filter:brightness(var(--bgb,.82)) saturate(.8) contrast(1.04);transition:filter 2.6s ease}
-/* 把当轮的操作留在头像上方。小横屏用底栏里同一句提示。 */
+/* 先在头像上方提示，再留在底栏。小横屏只用底栏，操作按钮始终可用。 */
 .wwg-hanky .wwg-prompt{top:3%;font-size:clamp(17px,2.1vw,26px);padding:.35em .8em}
 .wwg-hanky.wwg-vr .wwg-prompt{top:calc(52px + env(safe-area-inset-top,0px))}
 @media(max-height:500px){.wwg-hanky .wwg-prompt{display:none}}
+@media(min-height:501px){
+  .wwg-hanky .wwg-body:has(> .wwg-prompt) + .wwg-foot{visibility:hidden}
+  .wwg-hanky .wwg-foot button{visibility:visible}
+}
 .wwg-hk-floor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .wwg-hk-glow{position:absolute;border-radius:50%;pointer-events:none;mix-blend-mode:screen;transform:translate(-50%,-50%);
   background:radial-gradient(closest-side,rgba(255,200,135,.46),rgba(255,172,98,.17) 42%,rgba(255,150,80,.05) 70%,rgba(255,150,80,0) 100%);opacity:var(--lamp,1);transition:opacity 2.6s ease;animation:hkFlick 2.9s infinite}
