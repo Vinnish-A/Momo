@@ -432,7 +432,7 @@
     const away = Math.round(Math.max(mono() - H.hiddenAt, now() - H.lastHiddenAt));
     H.hiddenAt = 0;
     const pip = !!(WW.meta && WW.meta.pipAway);          // 你开着小窗走的：你一直看着她
-    const live = !WW.ui.live.controls.state().paused && !WW.climax?.running && !D.hold && !st.ended;
+    const live = st.stage >= 2 && !WW.ui.live.controls.state().paused && !WW.climax?.running && !D.hold && !st.ended;
     const haunt = live && !calm() && st.stage >= 3;
     const game = !!((WW.games && WW.games.running) || D.gameOn);   // 小游戏自己管你走开这件事（比如笔仙松手）
     // 第一帧画出来之前就定好她在不在椅子上、在看哪儿
@@ -449,7 +449,7 @@
 
   // 回来时她的样子。可怕的是她在哪儿、只有你看见了，不是她不在。弹幕不大惊小怪，歌照放，什么都不宣布。
   // 导演的拍子优先：安静段、高潮、小游戏、暂停、下播以后、开着小窗、弹窗挡着直播、她正在盯人时都不做。
-  //   第一、二段，走开 8 秒以上：第一帧她已经在直勾勾地看着屏幕，盯 8 秒，再慢慢低回去写。
+  //   第二段，走开 8 秒以上：第一帧她已经在直勾勾地看着屏幕，盯 8 秒，再慢慢低回去写。
   //   第二段，走开 45 秒以上（一局一次）：第一帧她就已经整个转过来对着镜头，一动不动、不眨眼、嘴微微张着，像你走了以后一直这样；
   //     8 秒后硬切回写字（没有过渡），她从不承认。没人提；大约 20 秒后 27 打「你走的时候她就这样了」，没人接。
   //   第三段起，走开 20 秒以上（一局一次）：第一帧椅子是空的，她的身形就站在椅子正后面，一动不动；8 秒后硬切：她坐在那儿写字，不看你。
@@ -496,7 +496,7 @@
       emit('meta:returnbeat', { stage: st.stage, kind: 'behind', ms: 8000 });
       return { empty: 8000, stare: true, after: 8000, beat: true };
     }
-    if (st.stage <= 2) {
+    if (st.stage === 2) {
       snapLook(8000);
       lock(8200);
       setTimeout(() => settle(), 8000);

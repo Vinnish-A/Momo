@@ -121,19 +121,29 @@ def mixed(page, first_act):
     assert page.evaluate("!trace.counts.length"), "程序暂停或短暂切屏不应计入"
     button(page, MUTE, False)
     assert page.evaluate("WW.ui.live.controls.state().muted")
+    if first_act:
+        page.keyboard.press("PrintScreen")
+        page.wait_for_timeout(2500)
+        assert page.evaluate("""() => WW.ui.live.controls.state().muted && !WW.director.st.volMutes &&
+            !WW.volume.state().hand && !WW.volume.state().sv && !trace.shots.length""")
     page.locator(MUTE).click()
     assert not page.evaluate("WW.ui.live.controls.state().muted")
     # 两秒内反复开关只算一次。
     page.locator(MUTE).click()
     page.locator(MUTE).click()
     page.wait_for_timeout(2300)
-    switch(page, 1300)
+    switch(page, 8500 if first_act else 1300)
+    if first_act:
+        assert page.evaluate("!WW.director.herStaring && !WW.director.st.aways?.length")
     page.wait_for_timeout(2300)
     pause_resume(page)
     counts = page.evaluate("trace.counts")
     print("first act" if first_act else "mixed", counts, flush=True)
     assert counts == ([] if first_act else [[1, "mute"], [2, "away"], [3, "pause"]])
     assert page.evaluate("!trace.phases.length && !trace.hands.length")
+    if first_act:
+        assert page.evaluate("""() => WW.story.current.act==='I' && WW.director.st.controlCount===0 &&
+            !WW.director.st.volMutes && !trace.shots.length && !WW.director.st.volHandSeen""")
 
 
 def trigger(page, folder, phone, safe=False):
@@ -266,7 +276,7 @@ def check(case, folder):
             "response",
             lambda res: (
                 receipts.append((res.url.rsplit("/", 1)[-1], res.status))
-                if res.url.endswith(("/controls", "/return", "/shots"))
+                if res.url.endswith(("/controls", "/return", "/shots")) or (case == "act1" and res.url.endswith("/screen"))
                 else None
             ),
         )

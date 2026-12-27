@@ -493,7 +493,7 @@
     if (name==='cut27') ui().dm.setStatus('27','blocked');
     else if (name==='kick') return kickOut(s);
     else if (name==='blood_flash') await screamHit();
-    else if (name==='look' || name==='closer') await lookPastBeat();
+    else if (name==='closer') await lookPastBeat();
     else if (name==='shadow' || name==='empty_eye') await lightningChair();
     else if (name!=='early_dm27') stage()?.gaze?.('camera',{hold:2400,blink:false});
     await sleep(2300);
@@ -505,7 +505,7 @@
     const result=await WW.action.perform(id,{source:'story',...opts});
     if (!result.done) throw Error('动作没有完成 '+(id.id||id));
   }
-  async function finishOrder(spec) {
+  async function finishOrder(spec, moment) {
     // 读档和动作中断后，仍然执行已付过积分的那一项。没有执行回执就不能碰桌。
     if (!pendingMove) {
       if (!spec) throw Error('没有找到已点播的动作');
@@ -519,7 +519,7 @@
     const result=await pendingMove;
     pendingMove=null;
     if(!result?.done) throw Error('点播中断');
-    famousMoment(2);
+    famousMoment(2, moment);
   }
   function sitStill() {
     const S=stage(), {body,head}=S._perf.layers;
@@ -541,10 +541,11 @@
       }
     }
   };
-  function famousMoment(n) {
+  function famousMoment(n, text) {
     const key='famous:'+n;
     if(st.said[key]) return;
-    mustSay('小满','主播名场面+'+n);
+    // 小满自己存图，只把这句玩笑打在公屏上。玩家的截图只看本机操作。
+    mustSay('小满',text);
     st.said[key]=true;
     save();
   }
@@ -665,7 +666,7 @@
           await move({id:'finger_heart',args:{reluctant:true}});
           await sleep(1050);
           if (!valid()) return;
-          famousMoment(1);
+          famousMoment(1, s.famous_moment);
           await sleep(4200);
         } finally {
           C.chatterOn = was;
@@ -683,9 +684,9 @@
         U.chat.setGhost?.(['/200 摇花手','/200 比个心'],'act1_hype');
         break;
       // 新人点播时公屏跟着起哄，落座后直接交给下一拍拉椅碰桌。
-      case 'laugh': await Promise.all([finishOrder('act1_hype_fallback'),scriptLines(ctx)]); return;
+      case 'laugh': await Promise.all([finishOrder('act1_hype_fallback',s.famous_moment),scriptLines(ctx)]); return;
       case 'paid_action':
-        await Promise.all([finishOrder(s.paid_move),scriptLines(ctx)]);
+        await Promise.all([finishOrder(s.paid_move,s.famous_moment),scriptLines(ctx)]);
         return;
       case 'stretch':
         await S.riseForOrder();
@@ -1672,7 +1673,7 @@
   D.camTo = camTo;
   // 你什么时候走开、走了多久（日记里用估的说法）
   function noteAway({ awayMs, secs } = {}) {
-    if (!awayMs || st.stage >= 5 || st.ended) return;
+    if (!awayMs || st.stage < 2 || st.stage >= 5 || st.ended) return;
     st.aways = [...(st.aways || []), { at: now() - awayMs, s: secs || Math.round(awayMs / 1000) }].slice(-6); save();
   }
   // 第四段的猎奇人群（议论你、起哄）：真名只用真被踢过的人（被移出的人才是被缠上的）；其余匿名或编的

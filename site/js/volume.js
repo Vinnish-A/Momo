@@ -1,5 +1,5 @@
 // 静音时不说话。声音恢复后再等两秒，第二幕起才贴着耳朵叫名字。
-// 第一次静音她会伸手去够音量条。往后四成概率，不连着两次。
+// 从第二幕起，第一次静音她会伸手去够音量条。往后四成概率，不连着两次。
 // 可选的短视频层（?vsv=1）：静音期间房间里有人在刷短视频，静音开始时响，调回来的同一帧停。
 // 高潮、小游戏、下播以后、安全暂停的时候都不做。标签页藏起来就停，回来还静音就接着来。没有闪烁。
 // 只记一个数：本局静音了几次（st.volMutes），和上一次有没有出手（st.volHandLast）。
@@ -175,6 +175,11 @@
     V.muted = true; V.t = 0; V.pend = 0;
     cancelSilence();
     const s = st();
+    // 第一幕按下的静音只管音量，跨幕后再开声音也不追认。
+    if (!WW.story?.current || WW.story.current.act === 'I') {
+      V.n = 0;
+      return;
+    }
     s.volMutes = (s.volMutes || 0) + 1; V.n = s.volMutes;
     const prev = !!s.volHandLast;
     s.volHandLast = false; save();
@@ -189,6 +194,7 @@
   }
   function onRestore(by) {
     V.muted = false; V.pend = 0;
+    if (!V.n && by==='player') return;
     const ran = by==='hand' || V.t >= 1.2, live = !why();
     svEnd();
     note('restore', { by, ran, t: +V.t.toFixed(2) });
@@ -266,7 +272,7 @@
   }
   function available(control) {
     const d = D(), s = WW.story?.current, stage = WW.stage;
-    if (!s || !stage || doc.hidden || s.away || s.absent || s.ending || s.act === 'V' ||
+    if (!s || s.act === 'I' || !stage || doc.hidden || s.away || s.absent || s.ending || s.act === 'V' ||
         d.hold || d.herAway || d.modalOpen || d.clipOpen || d.gameOn || d.calm ||
         d.herStaring || d.peakQuiet() || d.st.ended || d.st.left || !d.st.name ||
         WW.games?.running || WW.climax.running || WW.ui.launcher.isOpen() ||
@@ -274,7 +280,7 @@
         stage.herHidden || stage.buffering || stage.frameInfo().shot !== 'stream' ||
         stage.performer.bodyFrozen || stage.rig.frozen ||
         stage.breakoutMode !== 'none' || s.active) return false;
-    if (control === 'resume') return s.act !== 'I' && cstate().paused && s.player_paused;
+    if (control === 'resume') return cstate().paused && s.player_paused;
     return V.muted && (V.hand?.touched || effVol() === 0) && !WW.ui.live.isPaused();
   }
 
@@ -289,7 +295,7 @@
   function onPause({paused, by}) {
     if (by === 'momo') return;
     cancelControl();
-    if (!paused || by !== 'player' || doc.hidden || st().stage < 2 || st().stage > 4) return;
+    if (!paused || by !== 'player' || doc.hidden || !WW.story.current?.controls_available) return;
     const response = WW.controlHorror.note('pause');
     if (response === 'freeze' && !V.muted) {
       pendingResume = { ticket:WW.story.current.ticket };
@@ -383,7 +389,7 @@
   // ------------------------------------------------------------ clock
   function tick() {
     const n = now(), dt = Math.min(1, (n - V.last) / 1000); V.last = n;   // a hidden tab never counts (visibilitychange resets V.last)
-    if (!V.muted || doc.hidden) return;
+    if (!V.muted || (!V.n && !V.pend) || doc.hidden) return;
     const w = why();
     if (w) { svEnd(); V.pend = 0; return; }
     svStart();
@@ -429,7 +435,7 @@
     log: () => LOG.slice(),
     // true while the mute is ours: the hand is running, the hard silence after a mute, or a mute that is not blocked (other
     // listeners of the same 'player:volume' may run before ours). meta.js's S4 volume reaction and the director check it.
-    busy: () => !!V.hand || V.pend > 0 || now() < silenceUntil || (effVol() <= 0 && !why()),
+    busy: () => !!V.hand || V.pend > 0 || now() < silenceUntil || (V.n > 0 && effVol() <= 0 && !why()),
     // the 短视频 layer (off unless ?vsv=1 or this): a phone playing short videos somewhere in the room while muted
     // 开发页可指定下一次静音触发，仍然不连着来两次。
     _force: /[?&]dev\b/.test(location.search) ? () => { V.force = true; } : undefined,

@@ -346,7 +346,7 @@
     render(s);
   }
 
-  // 切屏依然算一次。把反应留到回来以后，免得隐藏时就播掉了。
+  // 只有剧本允许切屏反应的节点才留回执，等玩家回来再演。
   let screenTicket;
   function reportScreen() {
     if (!screenTicket || document.hidden || WW.ui.live.isPaused()) return;
@@ -360,7 +360,7 @@
   }
   document.addEventListener('visibilitychange',()=>{
     if (!document.hidden) return reportScreen();
-    if (!leaving && running && current && !current.ending && !current.away &&
+    if (!leaving && running && current?.screen_available && !current.ending && !current.away &&
         !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) screenTicket=current.ticket;
   });
   WW.bus.on('player:resumed',reportScreen);

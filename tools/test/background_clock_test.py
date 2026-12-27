@@ -52,7 +52,8 @@ with room(at="request") as page:
         page.evaluate("WW.ui.live.paused(false)")
     page.wait_for_function("!WW.story.current.player_paused")
     print("PASS 切屏和手动暂停各跨过 400 秒，休息和点播倒计时均未变",flush=True)
-    # 切回来的凝视演完才能点。这个插演会重新打开同一个点播窗口。
+    # 第一幕来回切屏，点播窗口仍在，不能有凝视插演或切屏记录。
+    assert page.evaluate("!WW.story.current.active && !WW.director.st.controlCount && !WW.director.st.aways?.length")
     page.wait_for_function("WW.action.window('act1_hype')?.id && WW.perks.canRedeem()")
     assert page.evaluate("WW.story.current.remaining") > 23
     assert page.evaluate("""() => {
