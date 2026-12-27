@@ -53,13 +53,19 @@ def test_pause():
         assert before['clock']==grip['clock'] and grip['story'] and grip['local'], events
         assert grip['audio']=='suspended',events
         assert any(e['k']=='action:end' and e['done'] for e in events),events
+        # 第三次她先看玩家，再按播放。第四次没有专门的反应，遵守两分钟冷却。
+        page.evaluate("log.length=0")
+        pause()
+        page.wait_for_function("log.some(e=>e.id==='glance_camera' && e.k==='action:end' && e.done)")
+        page.wait_for_function("!WW.story.current.player_paused && !WW.action.busy()")
+        assert page.evaluate("WW.director.st.controlCount===3 && log.filter(e=>e.by==='momo').length===1")
         page.evaluate("log.length=0")
         pause()
         page.wait_for_timeout(5400)
         assert page.evaluate("WW.ui.live.isPaused() && !log.some(e=>e.k==='pause:hand')")
         play()
         assert not errors, errors
-        print('PASS 主动抢先播放、触达才恢复、冷却',flush=True)
+        print('PASS 主动抢先播放、触达才恢复、第三次回看、第四次冷却',flush=True)
 
 
 if __name__=='__main__':

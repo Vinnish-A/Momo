@@ -3051,3 +3051,24 @@ video.eighth-take[data-hit] + .eighth-grain > * { display: none; }
   video.eighth-take[data-hit="2"] { object-position: 56% center; }
   video.eighth-take[data-hit="3"] { object-position: 45% center; }
 }
+
+/* 她先按住网页，指腹下出现一圈雾，双掌落下才裂开。 */
+html.controls-locked { overflow:hidden; scrollbar-gutter:auto; }
+.controls-locked #player :is(.chip-paused, .big-play, .ctl) { visibility:hidden; }
+.controls-locked .ov-cap { bottom:10%; }
+.controls-locked body { pointer-events:none; }
+.controls-frozen body *:not(.controls-impact *, .control-contact) { animation-play-state:paused!important; }
+.control-contact, .controls-impact { position:fixed; pointer-events:none; z-index:2147483602; }
+.control-contact {
+  width:clamp(19px,2.5vw,42px); aspect-ratio:.76; border-radius:50%; transform:translate(-50%,-50%) rotate(-24deg);
+  background:repeating-radial-gradient(ellipse at 46% 64%,#ede8e33d 0 1px,transparent 1px 3px);
+  box-shadow:0 0 12px 4px #fff2; animation:control-fog 3s ease-out both;
+}
+@keyframes control-fog { from{opacity:.95} to{opacity:.12} }
+.controls-impact { inset:0; width:100vw; height:100vh; height:100dvh; overflow:hidden; background:#11000533; }
+.controls-impact video { filter:contrast(1.18) saturate(1.25); }
+.controls-impact video ~ .control-crack { opacity:.21; }
+.controls-impact video[data-hit="3"] ~ .control-crack { opacity:.11; }
+.control-crack { position:absolute; z-index:1002; width:115vmax; max-width:none; opacity:.56; mix-blend-mode:screen; }
+.control-crack-L { transform:translate(-66.8%,-57.62%); }
+.control-crack-R { transform:translate(-32.88%,-48.34%); }

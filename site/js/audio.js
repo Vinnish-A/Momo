@@ -3399,9 +3399,10 @@
     get started() { return started; },
     get ctx() { return ctx; },
     // 带原声的演出和其他音效共用音量。切掉房间底噪时，演出的声音仍在。
-    mediaFx(el) {
+    mediaFx(el, {impact=false} = {}) {
       const source = ctx.createMediaElementSource(el);
-      source.connect(graph.fx);
+      // 同一片玻璃上，掌击和近景的尖叫共用限幅器。
+      source.connect(impact ? rageBus() : graph.fx);
       return source;
     },
     state() {

@@ -393,5 +393,9 @@
   const asked=()=>queue(async()=>render(await api.story('/asked',{ticket:current.ticket})));
   // 截图截到第八级：她发疯，把人踢出去
   const shots=()=>queue(async()=>render(await api.story('/shots',{ticket:current.ticket})));
-  WW.story={at,choose:name=>chosen(name),start,update,refresh,asked,shots,get current(){return current;}};
+  const controls=()=>queue(async()=>{
+    if (!current?.controls_available || current.active || current.away) return;
+    render(await api.story('/controls',{ticket:current.ticket}));
+  });
+  WW.story={at,choose:name=>chosen(name),start,update,refresh,asked,shots,controls,get current(){return current;}};
 })(window);

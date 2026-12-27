@@ -224,6 +224,7 @@ export async function createStage(host, opts = {}) {
     drawChair(restChair.g, bg, yaw, 0, api.dark, back);
   }
   const env = {
+    camera, renderer,
     controlPoint({x,y}, depth) {
       const b = gl.getBoundingClientRect(), eye = camera.position;
       const ray = new V3((x-b.left)*2/b.width-1,1-(y-b.top)*2/b.height,.5).unproject(camera).sub(eye);
@@ -906,10 +907,14 @@ export async function createStage(host, opts = {}) {
   }
   function step(dt) {
     // 画中画、抓图也会绕过主循环单独步进。
-    if (loop.freeze || (paused && perf.controlsPending && document.hidden)) return;
+    if (loop.freeze || (perf.controlsPending && document.hidden)) return;
     if (loop.resizePending && !frameHeld()) resized();
     if (perf.bodyFrozen === 'room') { perf.update(dt); return; }
     syncPaused();
+    if (window.WW?.controlHorror?.frozen) {
+      if (perf.controlsPending && !document.hidden && document.hasFocus()) perf.update(dt);
+      return;
+    }
     if (paused && !bo.on && !apr.on && !ib.on) { if (stir || perf.controlsPending) perf.update(dt); return; }   // 暂停：热气、雨、显示器、光全停在这一帧
     if (voice.an) {
       // mouth from the voice: RMS of the analyser's waveform, fast attack, slower release, capped
@@ -5350,10 +5355,10 @@ vec3 wwBangs(vec3 p) {
     return warmSt;
   }
 
-  async function reachPlayer(opts) {
-    const name='player_controls';
+  const playerMoves = new Set(['player_controls','player_control_rebuke','player_mute_tap','player_pause_stare']);
+  async function reachPlayer(name, opts) {
     if (perf.controlsPending || perf.bodyFrozen || perf.special || rig.frozen || orch.run) return {name,done:false,error:'busy'};
-    const task=perf.controlsPending={cancel:false};
+    const task=perf.controlsPending={name,cancel:false};
     const valid=()=>!task.cancel && opts.valid?.()!==false;
     const pen=perf.penInHand;
     syncPaused();
@@ -5362,7 +5367,7 @@ vec3 wwBangs(vec3 p) {
       if(!valid()) return {name,done:false};
       perf.gaze(null);
       const out=await perf.play(name,{...opts,valid});
-      if (pen && out.done && !perf.penInHand && !perf.layers.body) await perf.play('pen_take',{now:true});
+      if (pen && name==='player_controls' && out.done && !perf.penInHand && !perf.layers.body) await perf.play('pen_take',{now:true});
       return out;
     } finally {
       perf.controlsPending=null;
@@ -5480,12 +5485,12 @@ vec3 wwBangs(vec3 p) {
       perf.play('write',{now:true,force:true,ms:6000});
     },
     cancelClip(name) {
-      if (name==='player_controls' && perf.controlsPending) { perf.controlsPending.cancel=true; return true; }
+      if (perf.controlsPending?.name === name) { perf.controlsPending.cancel=true; return true; }
       return perf.cancelClip(name);
     },
     play(name, popt = {}) {
       name = ALIASES[name] || name;
-      if (name === 'player_controls') return reachPlayer(popt);
+      if (playerMoves.has(name) || (name==='glance_camera' && popt.controlLook)) return reachPlayer(name,popt);
       if (popt.cup === 'cup2' && ['sip', 'blow_cocoa', 'check_cup', 'hold_mug'].includes(name)) {
         if (!rig.cup2?.visible) return Promise.resolve({ name, done: false, error: 'no cup2' });
         return perf.play('cup2_sip', { force: true, ...popt });
@@ -6053,6 +6058,20 @@ vec3 wwBangs(vec3 p) {
       return p;
     },
     pause(b) { paused = !!b; stir = false; syncPaused(); },
+    async freeForPlayer() {
+      // 暂停按在了自习动作中间。松开手里的东西，杯子落桌后才轮到下一段。
+      const action = window.WW.action;
+      if (!paused || perf.controlsPending || !action.busy() || action.current().source === 'controls') return;
+      perf.controlsPending = {name:'landing'};
+      syncPaused();
+      try {
+        action.interrupt();
+        await action.settled();
+      } finally {
+        perf.controlsPending = null;
+        syncPaused();
+      }
+    },
     setLighting(name) { setLighting(name); return loadBackground(name); },
     nightfall,
     get dark() { return lighting === 'afternoon' ? fall.k : 1; },

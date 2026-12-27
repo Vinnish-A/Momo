@@ -74,6 +74,8 @@ python3 tools/test/notification_test.py
 python3 tools/test/voice_room_test.py
 python3 -B tools/test/playback_control_test.py
 python3 -B tools/test/player_reach_test.py
+python3 -B tools/test/controls_rage_test.py
+python3 -B tools/test/eighth_live_test.py
 python3 -B tools/test/live_body_test.py
 python3 -B tools/test/first_break_test.py
 python3 tools/test/board_review_test.py

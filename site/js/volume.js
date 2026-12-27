@@ -180,8 +180,9 @@
     s.volHandLast = false; save();
     const w = why();
     if (w) { note('mute', { n: V.n, blocked: w }); return; }
+    V.response = WW.controlHorror.note('mute');
     svStart();
-    const roll = Math.random(), hand = !prev && (!s.volHandSeen || roll < HAND_P || V.force === true);
+    const roll = Math.random(), hand = !!V.response || (!prev && (!s.volHandSeen || roll < HAND_P || V.force === true));
     V.force = false;
     note('mute', { n: V.n, roll: +roll.toFixed(3), prevHand: prev, hand });
     if (hand) V.pend = 1.0;
@@ -192,9 +193,14 @@
     svEnd();
     note('restore', { by, ran, t: +V.t.toFixed(2) });
     const ticket = WW.story.current?.ticket;
+    const response = V.response;
+    V.response = '';
+    if (response === 'freeze' || response === 'warn') { cancelSilence(); apply(.02); return; }
     if (live) hardSilence(SILENCE_MS, ran ? async () => {
       if (V.hand?.control === 'volume') await WW.action.settled();
-      if (ticket === WW.story.current?.ticket) restoredVoice();
+      if (ticket !== WW.story.current?.ticket) return;
+      if (response === 'whisper') WW.controlHorror.whisper();
+      else restoredVoice();
     } : null);
     else apply(0.02);
   }
@@ -251,7 +257,8 @@
     plan.timer = setTimeout(async () => {
       if (plan !== pendingResume || doc.hidden) return;
       try {
-        if (plan.ticket === WW.story.current?.ticket) await reach('resume');
+        if (!WW.story.current?.active) await WW.stage.freeForPlayer();
+        if (plan === pendingResume && plan.ticket === WW.story.current?.ticket) await reach('resume');
       } finally {
         if (plan === pendingResume) clearResume();
       }
@@ -283,10 +290,15 @@
     if (by === 'momo') return;
     cancelControl();
     if (!paused || by !== 'player' || doc.hidden || st().stage < 2 || st().stage > 4) return;
+    const response = WW.controlHorror.note('pause');
+    if (response === 'freeze' && !V.muted) {
+      pendingResume = { ticket:WW.story.current.ticket };
+      return;
+    }
     const last = st().lastResumeTouch;
-    if (last && (Date.now() - last < 120000 || Math.random() >= .3)) return;
-    pendingResume = { ticket:WW.story.current.ticket };
-    scheduleResume(5000);
+    if (!response && last && (Date.now() - last < 120000 || Math.random() >= .3)) return;
+    pendingResume = { ticket:WW.story.current.ticket, response };
+    scheduleResume(response ? 1600 : 5000);
   }
 
   async function reach(control) {
@@ -347,6 +359,11 @@
     const args = {control,target,touch,valid};
     if (start.slider) args.drag = turnUp;
     try {
+      const response = resume ? pendingResume?.response : V.response;
+      if (response) {
+        await WW.controlHorror.before(response, valid, gripSound);
+        if (!valid()) return;
+      }
       const result = await WW.action.perform({id:'player_controls',args}, {
         source:'controls', onStart:()=>phase('start'),
       });
@@ -384,7 +401,7 @@
       emit('player:pause-music', true);
     } else {
       V.last = now();
-      if (pendingResume && !V.hand) scheduleResume(450);
+      if (pendingResume && !V.hand && (!WW.controlHorror.due() || V.muted)) scheduleResume(450);
     }
   });
 
@@ -402,6 +419,12 @@
   setTimeout(() => apply(0), 0);
 
   WW.volume = {
+    // 上一次静音她没出手，第七、八次可能由切屏触发。台词要等她把声音拉回来。
+    restoreForControl(response) {
+      if (!V.muted || V.hand || V.pend || !available('volume')) return;
+      V.response = response;
+      V.pend = .1;
+    },
     state: () => ({ muted: V.muted, t: +V.t.toFixed(2), n: V.n, hand: !!V.hand, sv: !!SVS, silence: now() < silenceUntil, blocked: why(), handLast: !!st().volHandLast }),
     log: () => LOG.slice(),
     // true while the mute is ours: the hand is running, the hard silence after a mute, or a mute that is not blocked (other

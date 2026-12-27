@@ -95,7 +95,7 @@
   let speaking=false;
   async function callPlayer(key, o={}) {
     const st=WW.director.st, name=st.name;
-    const ready=()=>name && st.name===name && audible() && !doc.hidden && !st.ended &&
+    const ready=()=>name && st.name===name && audible() && (o.background || !doc.hidden) && !st.ended &&
       !X.running && !WW.games?.running && (!o.valid || o.valid());
     if(speaking || !ready()) return false;
     speaking=true;
@@ -147,6 +147,15 @@
   }
   WW.voice = {
     clip: X.clip,
+    // 在她伸手时备好配音。到动作落点还没拿到，就让字幕先说完，不拖住手。
+    prepareControl(text) {
+      const ready = tryVoice(text);
+      return async (options = {}) => {
+        const clip = await Promise.race([ready, sleep(options.waitMs ?? 650).then(()=>null)]);
+        if (options.valid && !options.valid()) return;
+        await sayUrl(clip?.url, text, clip?.duration || estMs(text), options);
+      };
+    },
     mech: (t) => speakMech(t),
     name: (o={}) => callPlayer('call',o),
     line: callPlayer,

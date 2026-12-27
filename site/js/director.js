@@ -57,7 +57,7 @@
     nickDrafts: [], sameName: false, sameNameVod: '', vodsOpened: [],
     stares: 0, peeks: { banner: 0, scroll: 0, modal: 0 }, glances: { zaima: 0, exit: 0 },
     extra: null, extraOpened: false, s5: false, ended: false, left: false, endedAt: 0,
-    voiceHeard: false, devtools: false, insults: 0,
+    voiceHeard: false, devtools: false, insults: 0, controlCount: 0,
     follow: false, unfollowed: false, gifts: 0, lastLeave: 0, awayLines: [],
     lastSeenDay: 0, revisitShown: 0, watched: 0,
     beat5_completed: false, penCaughtAct1: false, cheeseAlive: false, agreedActors: [], convictionMargin: {}, exitedActors: [],
@@ -762,7 +762,7 @@
         moves.forEach((id,i)=>{
           const delay=45+i*68;
           if(delay+14<s.remaining)later(delay*1000,()=>{
-            if(watching()&&!D.sideBeatOn&&!WW.action.busy()&&!C.busy) return WW.action.perform(id);
+            if(!U.live.isPaused()&&!D.kicking&&watching()&&!D.sideBeatOn&&!WW.action.busy()&&!C.busy) return WW.action.perform(id);
           });
         });
         on('vod:pause',({id,manual})=>{if(manual && id==='d0868' && s.choices.includes('pause'))choose('pause');});
@@ -1121,12 +1121,14 @@
   };
   async function kickOut(s) {
     const shots = s.kick.cause === 'shots', last = s.kick.times >= 3;
-    if (shots) await WW.meta.rage({ last });      // 第八张放完才开始算门外的时间。第四次被踢直接扑脸
+    const controls = s.kick.cause === 'controls';
+    if (controls) await WW.controlHorror.play(s);
+    else if (shots) await WW.meta.rage({ last });      // 第八张放完才开始算门外的时间。第四次被踢直接扑脸
     else if (!last) { stare(3, 8000); await sleep(2400); }   // 玩梗玩过头：她先停笔抬头盯住他，再把人请出去
     const n = D.kicked(s);
     chat().system(`${st.name} 已被移出直播间（原因：未遵守自习室规则）`);
     if (last) return WW.outside.strikeDead();
-    if (!shots) await sleep(1700);
+    if (!shots && !controls) await sleep(1700);
     await WW.outside.out(n);
   }
   // 直播画面现在看得见吗（标签页在前面、播放器至少一半在屏幕里，或者小窗开着）

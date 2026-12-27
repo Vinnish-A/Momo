@@ -1,0 +1,231 @@
+"""播放器第八次操作。真实按钮、模拟切屏、全屏惊吓和重连，用独立试玩服务。
+
+python3 -B tools/test/controls_rage_test.py [--out /tmp/controls-rage] [act1 desktop phone safe]
+"""
+
+import argparse
+import json
+import tempfile
+import time
+from pathlib import Path
+
+from player_reach_test import MUTE, PAUSE, PLAY, button, room
+
+
+def setup(page, node):
+    page.set_default_timeout(60000)
+    page.wait_for_function(
+        """node => WW.story.current?.node === node && WW.meta.inited && WW.audio.started &&
+        !WW.stage.buffering && WW.story.current.player_paused === false""",
+        arg=node,
+    )
+    page.evaluate("""() => {
+        const s=WW.director.st;
+        window.trace={counts:[],phases:[],hands:[],shots:[],pounds:[],peak:0,warnings:0,captions:[]};
+        window.hide=hidden=>{
+            // Playwright 强制前台焦点，模拟 document.hidden，不代替游戏计数。
+            if(hidden) Object.defineProperty(document,'hidden',{configurable:true,value:true});
+            else delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        };
+        const now=()=>Math.round(performance.now());
+        WW.bus.on('meta:control', ({n,kind}) => trace.counts.push([n,kind]));
+        for (const key of ['meta:shot','meta:shotstep','meta:rage'])
+            WW.bus.on(key, () => trace.shots.push(key));
+        for (const key of ['volume:hand','pause:hand'])
+            WW.bus.on(key, e=>{ if(e.phase!=='drag') trace.hands.push([key,e.phase]); });
+        WW.bus.on('meta:control-warning',()=>trace.warnings++);
+        const pound=WW.audio.pound, caption=WW.ui.live.caption;
+        WW.audio.pound=(...args)=>{trace.pounds.push(now()); return pound(...args);};
+        WW.ui.live.caption=(text,...args)=>{
+            const lines=WW.story.current.control_lines||{};
+            const key=Object.keys(lines).find(k=>lines[k]===text);
+            if(key) trace.captions.push(key);
+            return caption(text,...args);
+        };
+        WW.bus.on('meta:controls-rage', e=>{
+            const phase=e.phase, at=now(), el=document.querySelector('.controls-impact');
+            const r=el?.getBoundingClientRect();
+            trace.phases.push([phase,at]);
+            if(phase==='hit') {
+                trace.cracks = el?.querySelectorAll('.control-crack').length;
+                trace.impact = r ? [r.x,r.y,r.width,r.height] : null;
+                const listen=()=>{
+                    trace.peak=Math.max(trace.peak,WW.audio.meter().peak);
+                    if(now()-at<700) requestAnimationFrame(listen);
+                };
+                listen();
+            }
+        });
+        window.shotState=()=>[WW.meta.shots(),s.said['meta:shotStep']||0,WW.story.current.kick.counts.shots||0];
+    }""")
+    page.wait_for_timeout(500)
+
+
+def switch(page, ms):
+    page.evaluate("hide(true)")
+    page.wait_for_timeout(ms)
+    page.evaluate("hide(false)")
+
+
+def pause_resume(page):
+    button(page, PAUSE, False)
+    page.wait_for_function("WW.story.current.player_paused")
+    switch(page, 1300)
+    assert page.evaluate("WW.ui.live.controls.state().paused")
+    button(page, PLAY, False)
+    page.wait_for_function("WW.story.current.player_paused === false")
+
+
+def mixed(page, first_act):
+    page.evaluate("WW.ui.live.paused(true)")
+    page.wait_for_function("WW.story.current.player_paused")
+    page.evaluate("WW.ui.live.paused(false)")
+    page.wait_for_function("WW.story.current.player_paused === false")
+    switch(page, 260)
+    page.wait_for_timeout(2200)
+    assert page.evaluate("!trace.counts.length"), "程序暂停或短暂切屏不应计入"
+    button(page, MUTE, False)
+    assert page.evaluate("WW.ui.live.controls.state().muted")
+    page.locator(MUTE).click()
+    assert not page.evaluate("WW.ui.live.controls.state().muted")
+    # 两秒内反复开关只算一次。
+    page.locator(MUTE).click()
+    page.locator(MUTE).click()
+    page.wait_for_timeout(2300)
+    switch(page, 1300)
+    page.wait_for_timeout(2300)
+    pause_resume(page)
+    counts = page.evaluate("trace.counts")
+    print("first act" if first_act else "mixed", counts, flush=True)
+    assert counts == ([] if first_act else [[1, "mute"], [2, "away"], [3, "pause"]])
+    assert page.evaluate("!trace.phases.length && !trace.hands.length")
+
+
+def trigger(page, folder, phone, safe=False):
+    if phone or safe:
+        # 桌面完整触发八次，手机只补到第七次，用真实静音按钮验证另一条触发路径。
+        page.evaluate("WW.director.st.controlCount = 7")
+    else:
+        for n in range(4, 8):
+            page.wait_for_timeout(2350)
+            switch(page, 1300)
+            page.wait_for_function("n=>trace.counts.at(-1)?.[0]===n", arg=n, timeout=4000)
+        page.wait_for_function("trace.warnings===1", timeout=20000)
+        assert page.evaluate("trace.captions.includes('avoid') && !trace.phases.length")
+    page.wait_for_timeout(2300)
+    if safe:
+        # 正在按圆珠笔时突然暂停，旧版会等着已经停住的手，永远轮不到拍屏。
+        page.evaluate("WW.ui.live.safeMode(true); void WW.action.perform('click_pen')")
+        page.wait_for_function("WW.action.current()?.id==='click_pen'")
+    button(page, MUTE if phone else PAUSE, phone)
+    page.wait_for_function("trace.phases.length", timeout=35000)
+    until = time.monotonic() + 50
+    previous = ""
+    while time.monotonic() < until:
+        phase = page.evaluate("trace.phases.at(-1)[0]")
+        if phase != previous:
+            page.screenshot(path=folder / f"{phase}.png")
+            print(phase, flush=True)
+            previous = phase
+            if phase == "hit":
+                page.wait_for_timeout(280)
+                assert page.locator(".controls-impact video").count() == (0 if safe else 1)
+                page.screenshot(path=folder / "close.png")
+        if phase == "black":
+            break
+        page.wait_for_timeout(35)
+    back = page.locator("#outside .bo-re")
+    back.wait_for(timeout=5000)
+    page.wait_for_function("WW.story.current.away && WW.story.current.kick.times===1", timeout=6000)
+    assert page.evaluate("""() => {
+        const s=WW.story.current;
+        return s.away && s.kick.cause==='controls' && s.kick.counts.controls===1 &&
+            s.kick.times===1 && s.grace===30 && WW.audio.state().cut==='silence';
+    }""")
+    page.screenshot(path=folder / "outside.png")
+    with page.expect_response("**/return") as response:
+        if phone:
+            back.tap()
+        else:
+            back.click()
+    assert response.value.ok
+    page.wait_for_function(
+        """() => {
+        const s=WW.story.current;
+        return s.node==='archive' && !s.away && s.kick.counts.controls===1 && !WW.director.kicking &&
+            !WW.ui.live.isPaused() && !s.player_paused && !document.querySelector('#outside,.controls-impact') &&
+            WW.audio.state().cut==='restore';
+    }""",
+        timeout=10000,
+    )
+    page.wait_for_timeout(800)
+    page.screenshot(path=folder / "back.png")
+    assert page.evaluate("WW.director.st.controlCount===0 && !WW.stage.buffering")
+    result = page.evaluate("trace")
+    print(result["counts"], result["phases"], "peak", result["peak"], flush=True)
+    assert result["counts"][-1] == [8, "mute" if phone else "pause"]
+    assert sum(n == 8 for n, _ in result["counts"]) == 1
+    assert [k for k, _ in result["phases"]] == ["start", "freeze", "hit", "black"]
+    assert result["impact"] == [0, 0, page.viewport_size["width"], page.viewport_size["height"]]
+    assert result["cracks"] == 2
+    assert any(abs(at - result["phases"][2][1]) < 50 for at in result["pounds"])
+    assert result["captions"][-2:] == ["button", "trapped"]
+    if phone:
+        assert [phase for event, phase in result["hands"] if event == "volume:hand"] == [
+            "start",
+            "grip",
+            "release",
+            "end",
+        ]
+    elif not safe:
+        assert [n for n, _ in result["counts"]] == list(range(1, 9))
+    assert result["peak"] > 0.02, "冲击时音频输出太低"
+    assert not result["shots"]
+    assert page.evaluate("!WW.ui.live.controls.state().muted && WW.ui.live.controls.state().volume > 0")
+    page.wait_for_function("WW.audio.meter().peak > 0.001", timeout=6000)
+
+
+def check(case, folder):
+    folder.mkdir(exist_ok=True, parents=True)
+    node = "request" if case == "act1" else "archive"
+    phone = case == "phone"
+    with room(at=node, phone=phone) as page:
+        errors, receipts = [], []
+        page.on(
+            "response",
+            lambda res: (
+                receipts.append((res.url.rsplit("/", 1)[-1], res.status))
+                if res.url.endswith(("/controls", "/return", "/shots"))
+                else None
+            ),
+        )
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        setup(page, node)
+        if node == "archive":
+            page.evaluate("WW.director.st.shots = WW.director.st.said['meta:shotStep'] = 2")
+        before = page.evaluate("shotState()")
+        try:
+            if case in ("desktop","act1"):
+                mixed(page, case == "act1")
+            if case != "act1":
+                trigger(page, folder, phone, case == "safe")
+            assert before == page.evaluate("shotState()")
+            assert receipts == ([] if case == "act1" else [("controls", 200), ("return", 200)]), receipts
+            assert not errors, errors
+        finally:
+            (folder / "trace.json").write_text(json.dumps(page.evaluate("trace"), ensure_ascii=False))
+        print(case, "ok", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("cases", nargs="*", default=["act1", "desktop", "phone", "safe"])
+    args = parser.parse_args()
+    out = args.out or Path(tempfile.mkdtemp(prefix="controls-rage-"))
+    print(out, flush=True)
+    for case in args.cases:
+        if case not in ("act1", "desktop", "phone", "safe"):
+            parser.error("unknown case " + case)
+        check(case, out / case)
