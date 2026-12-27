@@ -432,7 +432,7 @@
     const away = Math.round(Math.max(mono() - H.hiddenAt, now() - H.lastHiddenAt));
     H.hiddenAt = 0;
     const pip = !!(WW.meta && WW.meta.pipAway);          // 你开着小窗走的：你一直看着她
-    const live = !WW.climax?.running && !D.hold && !st.ended;
+    const live = !WW.ui.live.controls.state().paused && !WW.climax?.running && !D.hold && !st.ended;
     const haunt = live && !calm() && st.stage >= 3;
     const game = !!((WW.games && WW.games.running) || D.gameOn);   // 小游戏自己管你走开这件事（比如笔仙松手）
     // 第一帧画出来之前就定好她在不在椅子上、在看哪儿

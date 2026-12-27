@@ -906,7 +906,7 @@ export async function createStage(host, opts = {}) {
   }
   function step(dt) {
     // 画中画、抓图也会绕过主循环单独步进。
-    if (loop.freeze) return;
+    if (loop.freeze || (paused && perf.controlsPending && document.hidden)) return;
     if (loop.resizePending && !frameHeld()) resized();
     if (perf.bodyFrozen === 'room') { perf.update(dt); return; }
     syncPaused();
@@ -1141,7 +1141,7 @@ export async function createStage(host, opts = {}) {
     for (let i = 0; i < 20; i++) perf.update(1 / 60);
     render();
   }
-  function onBack() { backAt.t = performance.now(); if (perf.gazeOv?.cam) gazeSnap(); }
+  function onBack() { backAt.t = performance.now(); if (!paused && perf.gazeOv?.cam) gazeSnap(); }
   const onVis = () => {
     const hidden = document.hidden;
     if (loop.hidden && !hidden && !pip.active) {

@@ -239,7 +239,24 @@
   }
 
   // 只有玩家亲自按暂停键才会安排这次演出。暂停期间只让这一个动作动。
-  let pauseTimer = 0;
+  let pendingResume = null;
+  function clearResume() {
+    if (!pendingResume) return;
+    clearTimeout(pendingResume.timer);
+    pendingResume = null;
+    emit('player:pause-music', false);
+  }
+  function scheduleResume(delay) {
+    const plan = pendingResume;
+    plan.timer = setTimeout(async () => {
+      if (plan !== pendingResume || doc.hidden) return;
+      try {
+        if (plan.ticket === WW.story.current?.ticket) await reach('resume');
+      } finally {
+        if (plan === pendingResume) clearResume();
+      }
+    }, delay);
+  }
   function available(control) {
     const d = D(), s = WW.story?.current, stage = WW.stage;
     if (!s || !stage || doc.hidden || s.away || s.absent || s.ending || s.act === 'V' ||
@@ -255,7 +272,7 @@
   }
 
   function cancelControl() {
-    clearTimeout(pauseTimer);
+    clearResume();
     V.pend = 0;
     if (!V.hand) return;
     V.hand.cancelled = true;
@@ -268,7 +285,8 @@
     if (!paused || by !== 'player' || doc.hidden || st().stage < 2 || st().stage > 4) return;
     const last = st().lastResumeTouch;
     if (last && (Date.now() - last < 120000 || Math.random() >= .3)) return;
-    pauseTimer = setTimeout(() => reach('resume'), 5000);
+    pendingResume = { ticket:WW.story.current.ticket };
+    scheduleResume(5000);
   }
 
   async function reach(control) {
@@ -358,8 +376,16 @@
   }
   setInterval(tick, 100);
   doc.addEventListener('visibilitychange', () => {
-    if (doc.hidden) { cancelControl(); svEnd(); }
-    else V.last = now();
+    if (doc.hidden) {
+      svEnd();
+      if (!pendingResume || !cstate().paused) return cancelControl();
+      // 玩家先暂停再离开，音乐可以往下走。手伸到一半也停在这一帧。
+      clearTimeout(pendingResume.timer);
+      emit('player:pause-music', true);
+    } else {
+      V.last = now();
+      if (pendingResume && !V.hand) scheduleResume(450);
+    }
   });
 
   // ------------------------------------------------------------ wiring

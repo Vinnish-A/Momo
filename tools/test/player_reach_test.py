@@ -79,7 +79,7 @@ def frozen_clock(page):
     )
 
 
-def negative(page, case):
+def check_pause(page, case):
     if case == "system":
         page.evaluate("WW.ui.live.paused(true)")
     else:
@@ -97,18 +97,34 @@ def negative(page, case):
     if case == "manual":
         button(page, PLAY, False)
     if case == "hidden":
-        # Playwright 将所有页面保持前台。只模拟切屏信号，计时、暂停、取消都由正式代码处理。
+        # 先暂停再切走，音乐先响。伸手一半再次切走，回到原来的动作帧。
         page.evaluate("""() => {
-            Object.defineProperty(document, 'hidden',{value:true,configurable:true});
-            document.dispatchEvent(new Event('visibilitychange'));
+            window.tab = hidden => {
+                Object.defineProperty(document, 'hidden', {value:hidden, configurable:true});
+                document.dispatchEvent(new Event('visibilitychange'));
+            };
+            window.songTime = () => WW.audio.music.position().t;
+            tab(true);
         }""")
+        page.wait_for_function("WW.audio._debug().songOnly && WW.audio.state().music.playing", polling=100)
+        first = page.evaluate("[songTime(), clockState()]")
+        page.wait_for_timeout(8900)
+        assert page.evaluate("WW.audio.meter().peak > 0 && !events.some(e=>e.key==='pause:hand')")
+        assert page.evaluate("songTime()") > first[0] + 2
+        page.evaluate("tab(false)")
+        page.wait_for_function("WW.stage.performer.layers.body?.name==='player_controls' && WW.stage.performer.layers.body.t>.8")
+        stamp = page.evaluate("tab(true); WW.stage.performer.layers.body.t")
+        page.wait_for_timeout(2100)
+        assert page.evaluate("WW.stage.performer.layers.body.t") == stamp
+        assert page.evaluate("WW.audio._debug().songOnly && WW.ui.live.isPaused() && WW.story.current.player_paused")
+        assert page.evaluate("clockState()") == first[1]
+        page.evaluate("tab(false)")
+        page.wait_for_function("!WW.story.current.player_paused && !WW.action.busy()")
+        assert page.evaluate("!WW.audio._debug().songOnly && WW.audio.state().music.playing")
+        assert page.evaluate("events.filter(e=>e.key==='pause:hand').map(e=>e.phase)") == ["start","grip","end"]
+        print("hidden ok", flush=True)
+        return
     page.wait_for_timeout(4400)
-    if case == "hidden":
-        page.evaluate("""() => {
-            delete document.hidden;
-            document.dispatchEvent(new Event('visibilitychange'));
-        }""")
-        page.wait_for_timeout(1000)
     log = page.evaluate("events")
     assert not any(e["key"] == "pause:hand" or e.get("by") == "momo" for e in log), log
     assert page.evaluate("WW.ui.live.isPaused()") == (case != "manual")
@@ -130,6 +146,7 @@ TRACK = """control => {
   function sample(phase) {
     const ctrl = WW.ui.live.controls.state(), rect = target.getBoundingClientRect();
     const canvas = stage.renderer.domElement.getBoundingClientRect();
+    const wrist = stage.rig.nb('rightHand').getWorldPosition(bone.position.clone()).project(stage.camera);
     const tip = bone.localToWorld(bone.position.clone().set(-.022,-.003,0)).project(stage.camera);
     const tx = canvas.left + (tip.x+1)*canvas.width/2, ty = canvas.top + (1-tip.y)*canvas.height/2;
     const x = rect.left + (slider ? 8 + knob.valueAsNumber*(rect.width - 16) : rect.width/2);
@@ -141,6 +158,7 @@ TRACK = """control => {
         const r=el.getBoundingClientRect();
         return +getComputedStyle(el).opacity > .1 && x>r.left && x<r.right && y>r.top && y<r.bottom;
       }),
+      wristY:wrist.y*360, clipTime:stage.performer.layers.body?.t,
       clip:stage.performer.layers.body?.name, visible:!!rect.width && !!rect.height,
       joints:stage.rig.jointMetrics(),
       node:WW.story.current.node,pen:stage.rig._penW});
@@ -187,6 +205,10 @@ def check(frames, events, phone, control):
         resume = [e for e in events if e["key"] == "player:pause" and not e["paused"]]
         assert len(resume) == 1 and resume[0]["by"] == "momo" and resume[0]["t"] >= grip["t"]
         assert not frames[-1]["paused"]
+        # 统一折算到 720p。接近按钮后，旧版手腕会先停下，再往上弹约 44 像素。
+        wrist = [f["wristY"] for f in frames if f["clip"] == "player_controls" and 1.87 <= f["clipTime"] <= 2.38]
+        assert len(wrist) >= 3 and max(wrist) - min(wrist) < 20, wrist
+        print("wrist travel at play button", round(max(wrist) - min(wrist), 2), "px", flush=True)
     bends = [f["joints"]["R"]["wristBendDeg"] for f in contact]
     print("right wrist flexion", min(bends), max(bends), flush=True)
     print(
@@ -244,7 +266,7 @@ def main():
             if case in ("desktop", "phone"):
                 positive(page, args.out / case, phone)
             else:
-                negative(page, case)
+                check_pause(page, case)
 
 
 if __name__ == "__main__":

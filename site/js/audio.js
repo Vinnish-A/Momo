@@ -272,10 +272,13 @@
   function buildGraph() {
     const G = {};
     G.master = gainNode(want.volume, ctx.destination);
-    G.gate = gainNode(1, G.master);
+    // 暂停期间只放原来的歌，播放器音量仍管得住它。
+    G.sceneOut = gainNode(1, G.master);
+    G.speechOut = gainNode(1, ctx.destination);
+    G.gate = gainNode(1, G.sceneOut);
     G.testBed = gainNode(1, G.gate);
-    G.testVoice = gainNode(1, ctx.destination);
-    G.testFx = gainNode(1, G.master);
+    G.testVoice = gainNode(1, G.speechOut);
+    G.testFx = gainNode(1, G.sceneOut);
     G.closePen = gainNode(0, G.gate);
     // 人声与房间分开混音，播放器静音时两个通道一起关。
     G.vox = gainNode(want.vox, G.testVoice);
@@ -295,6 +298,8 @@
     G.rainFar.connect(G.rainOn);
     G.rain = gainNode(1, G.rainFar);
     G.music = gainNode(want.musicOn ? 1 : 0, G.live);
+    G.pauseSong = gainNode(0, G.master);
+    G.music.connect(G.pauseSong);
     G.room = gainNode(1, G.live);
     G.actions = gainNode(1, G.live);
     G.ui = gainNode(1, G.live);
@@ -310,11 +315,29 @@
   let held = false, parked = [];
   const made = new Set();
   const media = (el) => { made.add(el); el.addEventListener('ended', () => { if (el !== music.el) made.delete(el); }); return el; };
+  let songOnly = false;
+  function pauseSong(on) {
+    if (!held || songOnly === on || !started) return;
+    const el = music.el;
+    if (on && (!parked.includes(el) || !music.playing || !want.musicOn || !want.volume)) return;
+    songOnly = on;
+    graph.sceneOut.gain.value = graph.speechOut.gain.value = on ? 0 : 1;
+    graph.pauseSong.gain.value = on ? db(MIX.bedDb) : 0;
+    if (on) {
+      ctx.resume();
+      el.play().catch(e => { if (e.name !== 'AbortError') warn('music play blocked:', e.message); });
+    } else if (WW.ui.live.controls.state().paused) {
+      el.pause();
+      if (!WW.ui.vodPlayer?.isOpen()) ctx.suspend();
+    }
+  }
+  WW.bus.on('player:pause-music', pauseSong);
   function hold(on) {
     if (on === held) return;
+    if (!on) pauseSong(false);
     held = on;
     if (on) { parked = [...made].filter((el) => !el.paused); parked.forEach((el) => el.pause()); if (ctx) ctx.suspend(); }
-    else { if (ctx && started) ctx.resume(); parked.forEach((el) => el.play()); parked = []; }
+    else { if (ctx && started) ctx.resume(); parked.forEach((el) => { if (el.paused) el.play(); }); parked = []; }
   }
   // 换标签页会停剧情钟，歌和后台的 @ 提醒继续响。只有手动暂停才挂起声音。
   WW.bus.on('player:pause', ({paused}) => hold(paused));
@@ -3479,7 +3502,7 @@
     music: {},
     // debug: what is sounding right now
     _debug() {
-      return { layers: ambi.layers.map((L) => L.key), realroom: !!realroomSrc, bed: !!bedSrc, vod: !!vodState,
+      return { songOnly, layers: ambi.layers.map((L) => L.key), realroom: !!realroomSrc, bed: !!bedSrc, vod: !!vodState,
         pen: !!pen.sess, typing: !!typing.sess, musicEl: music.el ? { paused: music.el.paused, src: music.el.currentSrc } : null,
         gate: graph ? graph.gate.gain.value : null };
     },

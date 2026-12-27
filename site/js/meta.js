@@ -1063,7 +1063,7 @@
   // 她盯着你；第一次（离开 8 秒以上）一句估出来的时长（「你走了快一分钟」，不报秒数），之后回来什么都不说；离开 20 秒以上，27 说一句
   function onReturned(p = {}) {
     const ms = +p.awayMs || 0, sec = Math.round(ms / 1000);
-    if (!react('returned') || ms < 4000 || stageN() < 3 || stageN() >= 5 || climax() || held() || st().ended) return;
+    if (WW.ui.live.controls.state().paused || !react('returned') || ms < 4000 || stageN() < 3 || stageN() >= 5 || climax() || held() || st().ended) return;
     if (p.pip) return;          // 你一直在小窗里看着她：回来时她接着写，像什么都没发生过
     // haunt.js 回来时做了大的那一下（她冻住盯着你 / 她站在空椅子后面）：她从不承认，这边什么都不加
     if (p.beat) { mark('away27'); return; }
