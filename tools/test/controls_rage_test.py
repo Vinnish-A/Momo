@@ -52,6 +52,7 @@ def setup(page, node):
             trace.phases.push([phase,at]);
             if(phase==='hit') {
                 const {rig,camera}=WW.stage, hand=rig.effectorWorld('R','palm');
+                trace.camera.slamTime=WW.stage.performer.layers.body.t;
                 trace.slam = [hand.y-rig.cfg.desk.top,hand.project(camera).y,!!el,WW.controlHorror.frozen];
             }
             if(phase==='haunt') trace.impact = r ? [r.x,r.y,r.width,r.height] : null;
@@ -65,7 +66,7 @@ def setup(page, node):
             }
         });
         // 屏幕内容在 WebGL 里，边框和台灯画在房间底图上。检查两边每帧是否用了同一个裁切。
-        trace.camera = {samples:0, drift:0, peak:1};
+        trace.camera = {samples:0, drift:0, peak:1, shots:[]};
         const checkLens = () => {
             const S = WW.stage, gl = S.renderer.domElement, view = S.camera.view;
             if (S.performer.layers.body?.name === 'player_control_rebuke') {
@@ -73,6 +74,11 @@ def setup(page, node):
                 const m = new DOMMatrix(getComputedStyle(room).transform);
                 const z = view.fullWidth/S.frameInfo().vw;
                 const rec = trace.camera;
+                // 定格到落掌只有两个景别，记录每次变焦的首帧。
+                if (WW.controlHorror.frozen && !trace.slam) {
+                    const zoom = Math.round(z*100)/100;
+                    if (zoom!==rec.shots.at(-1)?.[0]) rec.shots.push([zoom,S.performer.layers.body.t]);
+                }
                 rec.samples++;
                 rec.peak = Math.max(z,rec.peak);
                 rec.drift = Math.max(rec.drift, Math.abs(m.e+view.offsetX), Math.abs(m.f+view.offsetY),
@@ -222,6 +228,8 @@ def trigger(page, folder, phone, safe=False):
     assert .012 < height < .04 and -.94 < screen_y < 0 and not overlay and frozen, result["slam"]
     lens = result["camera"]
     assert lens["samples"] > 10 and lens["peak"] > 1.5 and lens["drift"] < 1.5 and not lens.get("canvasMoved"), lens
+    assert [zoom for zoom, _ in lens["shots"]] == [1.66, 1.1], lens
+    assert .10 <= lens["slamTime"] - lens["shots"][1][1] <= .30, lens
     times = dict(result["phases"])
     speech, audio, frozen = result["speech"]
     assert audio == "running" and not frozen
