@@ -217,16 +217,21 @@
       form.addEventListener('submit', (e) => {
         e.preventDefault(); e.stopPropagation();
         const val = (inp.value || '').trim();
-        if (!val) return;
+        if (!val || gone || replied) return;
         if ([...val].length > 2000) { ui.toast('私聊最多能发2000个字，请删短一些'); return; }
+        // 回放中已故账号的回信仍在原卡上抹掉。普通私聊先把自己的话记到线程里。
+        if (!o.onReply) {
+          if (!dmObj.send(from, val)) return;
+          inp.value = '';
+          replied = true;
+          close('replied');
+          dmObj.openThread(from);
+          return;
+        }
         inp.value = '';
         replied = true;
         txBox.append(el('p', { class: 'dm-me', text: '我：' + val }));
-        if (typeof dmObj.send === 'function') dmObj.send(from, val);
-        else {
-          emit('ui:dm:reply', { id, to: from, text: val });
-          try { if (typeof o.onReply === 'function') o.onReply(val); } catch (err) { /* ignore */ }
-        }
+        dmObj.send(from, val);
         clearTimeout(timer);
         timer = setTimeout(() => close('replied'), Number(o.repliedMs) > 0 ? Number(o.repliedMs) : 3600);
       });
@@ -256,7 +261,7 @@
     card.addEventListener('click', () => {
       if (!o.reply) {
         close('click');
-        if (typeof dmObj.openThread === 'function') { location.hash = '#/'; dmObj.openThread(from); }
+        dmObj.openThread(from);
       }
     });
     const stay = (p) => { clearTimeout(timer); timer = setTimeout(() => close('timeout'), p.ms || (p.img ? 11000 : p.reply ? 14000 : 6000)); };

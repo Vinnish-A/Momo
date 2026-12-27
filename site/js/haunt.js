@@ -20,7 +20,7 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ensureMeta); else ensureMeta();
 
-  const H = { D: null, after: false, wired: false, timers: [], hiddenAt: 0, lastHiddenAt: 0, zaimaAt: 0, posted: { self: 0, crowd: 0 }, voices: [], mechOn: false, prevTitle: null, favOn: false, favEye: false, rotT: 0, favT: 0, W: null, penOff: false };
+  const H = { awayGrace: 30000, D: null, after: false, wired: false, timers: [], hiddenAt: 0, lastHiddenAt: 0, zaimaAt: 0, posted: { self: 0, crowd: 0 }, voices: [], mechOn: false, prevTitle: null, favOn: false, favEye: false, rotT: 0, favT: 0, W: null, penOff: false };
 
   function clear() { for (const t of H.timers) clearTimeout(t); H.timers = []; }
   // 定时器到点时如果晚了 5 秒以上，说明页面被冻住过（手机切后台、锁屏）：错过的就不补，免得你一回来全部一起响
@@ -146,7 +146,7 @@
   // 人在 Word 里也要被叫回来。http 站点发不了系统通知：只有声音和标签页（标题「【有人@你】」，图标右上角的红点数字一直涨）。
   // 故事照样暂停（导演只数看得见的时间），这些只是后台的动静；你一回来全部停下。开着小窗算在看，不做。不拦你走，关掉页面全停。
   // 手机冻住期间错过的不补（at() 晚了 5 秒以上就跳过）；合成的声音只在 AudioContext 真的在跑时出。
-  //   头一分钟（PLAN）：从轻到重，每一下的时间抖 ±0.7 秒。
+  //   前半分钟没有反应。之后一分钟（PLAN）：从轻到重，每一下的时间抖 ±0.7 秒。
   //     第一幕自习和休息都不催人回来，歌照常放。
   //     第二幕开始有人 @ 你，40 秒三下敲门。
   //     第三段：加歌慢慢变调；房间突然死寂几秒，然后很近的一口气；通知卡、标题轮换
@@ -155,7 +155,7 @@
   //   五分钟以后每 40–120 秒一下（多数偏短，偶尔很长），直到你回来。没有次数上限。
   //   她不出声。机械声（平台的「弹幕朗读」）只念你自己打过的字。
   //   常驻观众 @ 你是怕：你一移开视线，她就离你近一点。不开玩笑。这些弹幕真的发出来，回来时都在。
-  //   回来：她已经在盯着镜头（离开 8 秒以上）；房间变了一步是 atmos 自己做的（切走算没在看）；常驻问一句「你去哪了」（以后是「?」）；标题、图标还原。
+  //   回来：她已经在盯着镜头（离开半分钟以上）；房间变了一步是 atmos 自己做的（切走算没在看）；常驻问一句「你去哪了」（以后是「?」）；标题、图标还原。
   //   安静段、高潮、小游戏、暂停、下播以后、开着小窗：都不做。
   function ownLines() {
     const D = H.D;
@@ -326,7 +326,7 @@
     notify() {
       const name = H.D.st.name || '';
       tabLook([AT + saveTitle(), '在吗', name ? `${name}？` : null, '回来']);
-      if (name) WW.meta.notify(`${name}，你走了，那刚才是谁在叫我？`, {title:'寞寞'});
+      if (name) WW.meta.notify(`${name}，回来吧。`, {title:'寞寞'});
       return true;
     },
     // 第二段（一局一次）：叮一声，机械声「{名字}说：{你最后一句}」，同一刻这句以你的名字出现在弹幕里
@@ -397,7 +397,7 @@
     const S = Math.max(1, Math.min(4, +st.stage || 1));
     const W = (H.W = { t0: mono(), S, n: 0, log: [], recent: [], later: (LATER[S] || []).map((x) => x.slice()), hush: 0, musicOff: false, rate0: null });
     let last = 0;
-    for (const [ms, k, arg] of PLAN[S]) { const t = Math.max(2500, ms + rand(-700, 700)); last = Math.max(last, t); at(t, () => fire(W, k, arg)); }
+    for (const [ms, k, arg] of PLAN[S]) { const t = H.awayGrace + ms + rand(-700, 700); last = Math.max(last, t); at(t, () => fire(W, k, arg)); }
     later(last, () => { if (H.W === W) loop(W); });
     penGuard();
   }
@@ -406,7 +406,7 @@
   function whereLine(st, away) {
     const C = WW.chat; if (!C || !C.show) return;
     const said = st.said || (st.said = {});
-    if (+st.stage === 3 && away >= 20000 && !said['meta:away27']) return;     // meta.js 让 27 说那句，不叠
+    if (+st.stage === 3 && away >= H.awayGrace && !said['meta:away27']) return;     // meta.js 让 27 说那句，不叠
     const first = !said['meta:where1'];
     if (!first && Math.random() < 0.35) return;
     const regs = ((C.regulars) || []).filter(alive);
@@ -432,7 +432,9 @@
     const away = Math.round(Math.max(mono() - H.hiddenAt, now() - H.lastHiddenAt));
     H.hiddenAt = 0;
     const pip = !!(WW.meta && WW.meta.pipAway);          // 你开着小窗走的：你一直看着她
-    const live = st.stage >= 2 && !WW.ui.live.controls.state().paused && !WW.climax?.running && !D.hold && !st.ended;
+    // 手机可能挂起后台计时器。先补记这一次，免得第八次回来先演一遍空椅子。
+    WW.controlHorror?.finishAway(away,pip);
+    const live = away >= H.awayGrace && st.stage >= 2 && !WW.controlHorror?.due() && !WW.ui.live.controls.state().paused && !WW.climax?.running && !D.hold && !st.ended;
     const haunt = live && !calm() && st.stage >= 3;
     const game = !!((WW.games && WW.games.running) || D.gameOn);   // 小游戏自己管你走开这件事（比如笔仙松手）
     // 第一帧画出来之前就定好她在不在椅子上、在看哪儿
@@ -440,24 +442,24 @@
     const n = H.posted || { self: 0, crowd: 0 };
     emit('meta:returned', { awayMs: away, secs: Math.round(away / 1000), stage: st.stage, pip, posted: n.self, backlog: n.crowd, empty: beat.empty, stare: beat.stare, after: beat.after, beat: beat.beat, aftermath: H.after, cues: W ? W.log.length : 0 });
     if (!live) return;
-    if (W?.S >= 2 && W.log.length && away >= 8000 && !pip && !game && !beat.beat && st.stage >= 2 && st.stage < 5) whereLine(st, away);
+    if (W?.S >= 2 && W.log.length && away >= H.awayGrace && !pip && !game && !beat.beat && st.stage >= 2 && st.stage < 5) whereLine(st, away);
     // meta.js 没接上的话：她至少看你两秒
-    if (!(WW.meta && WW.meta.inited) && haunt && !pip && !beat.stare && away >= 8000) {
+    if (!(WW.meta && WW.meta.inited) && haunt && !pip && !beat.stare && away >= H.awayGrace) {
       snapLook(8000); setTimeout(() => settle(), 8000);
     }
   }
 
   // 回来时她的样子。可怕的是她在哪儿、只有你看见了，不是她不在。弹幕不大惊小怪，歌照放，什么都不宣布。
   // 导演的拍子优先：安静段、高潮、小游戏、暂停、下播以后、开着小窗、弹窗挡着直播、她正在盯人时都不做。
-  //   第二段，走开 8 秒以上：第一帧她已经在直勾勾地看着屏幕，盯 8 秒，再慢慢低回去写。
+  //   第二段，走开半分钟以上：第一帧她已经在直勾勾地看着屏幕，盯 8 秒，再慢慢低回去写。
   //   第二段，走开 45 秒以上（一局一次）：第一帧她就已经整个转过来对着镜头，一动不动、不眨眼、嘴微微张着，像你走了以后一直这样；
   //     8 秒后硬切回写字（没有过渡），她从不承认。没人提；大约 20 秒后 27 打「你走的时候她就这样了」，没人接。
-  //   第三段起，走开 20 秒以上（一局一次）：第一帧椅子是空的，她的身形就站在椅子正后面，一动不动；8 秒后硬切：她坐在那儿写字，不看你。
+  //   第三段起，走开半分钟以上（一局一次）：第一帧椅子是空的，她的身形就站在椅子正后面，一动不动；8 秒后硬切：她坐在那儿写字，不看你。
   //     最多一个老观众打一个「？」。
   // 返回 {empty: 空椅子的毫秒数, stare: 她是不是已经在看你（meta 就不再盯一次）, after: 这一套多久做完, beat: 做了大的那一下}
   function returnBeat(away, st, pip) {
     const D = H.D, S = WW.stage, none = { empty: 0, stare: false, after: 0, beat: false };
-    if (!S || !S.gaze || pip || away < 8000 || st.ended || st.stage >= 5 || calm() || D.hold || WW.climax?.running || gameOn() || D.clipOpen || D.modalOpen || D.herStaring) return none;
+    if (!S || !S.gaze || pip || away < H.awayGrace || st.ended || st.stage >= 5 || calm() || D.hold || WW.climax?.running || gameOn() || D.clipOpen || D.modalOpen || D.herStaring) return none;
     const said = st.said || (st.said = {});
     const mark = (k) => { said['meta:' + k] = true; try { D.save?.(); } catch (e) { /* ignore */ } };
     const lock = (ms) => { D.herStaring = true; setTimeout(() => { D.herStaring = false; }, ms); };   // 这期间导演的拍子先等等
@@ -480,7 +482,7 @@
       emit('meta:returnbeat', { stage: 2, kind: 'frozen', ms: 8000 });
       return { empty: 0, stare: true, after: 8000, beat: true };
     }
-    if (st.stage >= 3 && away >= 20000 && !said['meta:empty3'] && S.hideHer && S.figures) {
+    if (st.stage >= 3 && away >= H.awayGrace && !said['meta:empty3'] && S.hideHer && S.figures) {
       mark('empty3');
       S.figures(1, { preset: 'behind' });
       S.hideHer(true, { ms: 0 });

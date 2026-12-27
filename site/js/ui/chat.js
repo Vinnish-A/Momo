@@ -127,6 +127,9 @@
   _.renderMsg = function (m, opts = {}) {
     m = chatMessage(m);
     if (!m) return null;
+    // 自习君只给操作提示署名。公屏记录、@ 名单和角色听见的对话里都没有这个观众。
+    if (m.kind === 'notice') Object.assign(m, {kind:'assistant', user:'自习君',
+      avatar:_.asset('img/mascot/normal.png'), color:'#457597'});
     const kind = m.kind || (m.self ? 'self' : 'viewer');
     const row = el('div', { class: 'msg k-' + kind });
     const rawUser = m.user ? m.user : '';
@@ -139,10 +142,6 @@
     if (kind === 'system' || kind === 'recall') {
       const text = m.text != null && kind === 'system' ? m.text : kind === 'recall' ? (m.text || t('recall', { user: rawUser })) : '';
       row.append(el('div', { class: 'm-body', text }));
-      return row;
-    }
-    if (kind === 'notice') {
-      row.append(el('div', { class: 'm-body', html: icon('qmark') + `<span>${esc(m.text)}</span>` }));
       return row;
     }
     const isSelf = !!m.self || kind === 'self';
@@ -739,11 +738,7 @@
       el('span', { class: 'dmb-cta', text: '查看' }));
     const xBtn = el('button', { type: 'button', class: 'icon-btn dmb-x', 'aria-label': t('close'), html: icon('close') });
     openBtn.addEventListener('click', () => {
-      hideDmBanner();
-      if (ui.mobileTabs && root.matchMedia('(max-width: 760px)').matches && doc.body.classList.contains('route-live')) {
-        ui.mobileTabs.set('dm');
-      }
-      chat.setTab('dm', { contact: from });
+      dmApi.openThread(from);
     });
     xBtn.addEventListener('click', (e) => { e.stopPropagation(); hideDmBanner(); });
     dmBanner.append(openBtn, xBtn);
@@ -895,6 +890,14 @@
     for (const name of DM_REGULARS) {
       const th=ensureThread(name);
       const history=lines.filter(l=>l.channel==='dm:'+name);
+      // 旧版把游客重连时的固定私聊也存在浏览器里。以迁移后的对话为准。
+      if (!replace && name==='夜航' && !history.some(l=>l.actor===name && l.text==='少在公屏问这些')) {
+        const index=th.msgs.findIndex(m=>!m.self && m.text==='少在公屏问这些');
+        if (index>=0) {
+          if (index>=th.msgs.length-th.unread) th.unread--;
+          th.msgs.splice(index,1);
+        }
+      }
       if (!history.length || (!replace && th.msgs.length)) continue;
       th.msgs=history.map((l,i)=>chatMessage({id:'dms'+(++dmState.seq),kind:'text',
         from:l.actor||self.name,self:!l.actor,text:l.text,time:Date.now()-(history.length-i)*3000}, name)).filter(m => m?.text);
@@ -908,7 +911,13 @@
   };
   dmApi.push = (who, msg) => appendDmMessage(who, msg || {});
   dmApi.openThread = function (who) {
-    chat.setTab('dm', { contact: who });
+    function open() {
+      if (root.matchMedia('(max-width: 760px)').matches) ui.mobileTabs.set('dm');
+      chat.setTab('dm', {contact:who});
+    }
+    if (!ui.route()) return open();
+    WW.bus.once('ui:route', open);
+    ui.go('/');
   };
   dmApi.setStatus = function (who, status) {
     const th = ensureThread(who);
@@ -1505,10 +1514,10 @@
     return node;
   };
   chat.clear = function () { spoken.clear(); list.innerHTML = ''; byId.clear(); hist.cursor = undefined; hist.done = false; empty.hidden = false; setUnseen(0); stick = true; };
-  chat.notice = (text) => chat.push({ kind: 'notice', text: text });
+  chat.notice = text => chat.push({kind:'notice', text}, {noLog:true});
   chat.system = function (text, o = {}) {
     const k = o.kind || 'system';
-    if (k === 'notice') return chat.push({ kind: 'notice', text: text, time: o.time });
+    if (k === 'notice') return chat.notice(text);
     const id = chat.push({ kind: 'system', text: text, time: o.time });
     const cur = byId.get(id);
     if (cur) cur.el.classList.add('sys-' + k);

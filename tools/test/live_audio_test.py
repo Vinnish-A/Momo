@@ -42,7 +42,7 @@ for node in ['archive', 'heart_plea']:
                 print('PASS',clip,'未写字时没有笔声',flush=True)
         page.evaluate("tab(true)")
         page.wait_for_function('WW.story.current.player_paused',polling=100)
-        page.wait_for_timeout(37000 if node=='archive' else 11000)
+        page.wait_for_timeout(67000 if node=='archive' else 11000)
         info=page.evaluate("""()=>[WW.audio.state().ctx,WW.audio.state().music.playing,WW.audio.meter().peak,
             calls,bells,mentions,WW.story.current.player_paused]""")
         print(node,info,flush=True)

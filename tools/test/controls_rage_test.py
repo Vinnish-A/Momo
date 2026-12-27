@@ -1,6 +1,6 @@
 """播放器第八次操作。真实按钮、模拟切屏、全屏惊吓和重连，用独立试玩服务。
 
-python3 -B tools/test/controls_rage_test.py [--out /tmp/controls-rage] [act1 desktop phone safe]
+python3 -B tools/test/controls_rage_test.py [--out /tmp/controls-rage] [act1 desktop phone safe away]
 """
 
 import argparse
@@ -124,7 +124,7 @@ def mixed(page, first_act):
     if first_act:
         page.keyboard.press("PrintScreen")
         page.wait_for_timeout(2500)
-        assert page.evaluate("""() => WW.ui.live.controls.state().muted && !WW.director.st.volMutes &&
+        assert page.evaluate("""() => WW.ui.live.controls.state().muted && !WW.director.st.controlCounts.mute &&
             !WW.volume.state().hand && !WW.volume.state().sv && !trace.shots.length""")
     page.locator(MUTE).click()
     assert not page.evaluate("WW.ui.live.controls.state().muted")
@@ -139,21 +139,24 @@ def mixed(page, first_act):
     pause_resume(page)
     counts = page.evaluate("trace.counts")
     print("first act" if first_act else "mixed", counts, flush=True)
-    assert counts == ([] if first_act else [[1, "mute"], [2, "away"], [3, "pause"]])
+    assert counts == ([] if first_act else [[1, "mute"], [1, "pause"]])
     assert page.evaluate("!trace.phases.length && !trace.hands.length")
     if first_act:
-        assert page.evaluate("""() => WW.story.current.act==='I' && WW.director.st.controlCount===0 &&
-            !WW.director.st.volMutes && !trace.shots.length && !WW.director.st.volHandSeen""")
+        assert page.evaluate("""() => WW.story.current.act==='I' && Object.values(WW.director.st.controlCounts).every(n=>n===0) &&
+            !WW.director.st.controlCounts.mute && !trace.shots.length && !WW.director.st.volHandSeen""")
 
 
-def trigger(page, folder, phone, safe=False):
-    if phone or safe:
+def trigger(page, folder, phone, safe=False, away=False):
+    if phone or safe or away:
         # 桌面完整触发八次，手机只补到第七次，用真实静音按钮验证另一条触发路径。
-        page.evaluate("WW.director.st.controlCount = 7")
+        page.evaluate("k=>WW.director.st.controlCounts[k]=7", "away" if away else "mute" if phone else "pause")
     else:
-        for n in range(4, 8):
+        for n in range(2, 8):
             page.wait_for_timeout(2350)
-            switch(page, 1300)
+            button(page, PAUSE, False)
+            page.wait_for_function("WW.story.current.player_paused")
+            button(page, PLAY, False)
+            page.wait_for_function("!WW.story.current.player_paused")
             page.wait_for_function("n=>trace.counts.at(-1)?.[0]===n", arg=n, timeout=4000)
         page.wait_for_function("trace.warnings===1", timeout=20000)
         assert page.evaluate("trace.captions.includes('avoid') && !trace.phases.length")
@@ -162,7 +165,13 @@ def trigger(page, folder, phone, safe=False):
         # 正在按圆珠笔时突然暂停，旧版会等着已经停住的手，永远轮不到拍桌。
         page.evaluate("WW.ui.live.safeMode(true); WW.ui.live.setCam('hand'); void WW.action.perform('click_pen')")
         page.wait_for_function("WW.action.current()?.id==='click_pen'")
-    button(page, MUTE if phone else PAUSE, phone)
+    if away:
+        # 模拟手机挂起后台定时器，只在回到前台时补记一次。
+        page.evaluate("WW.director.st.controlCounts.mute=5; WW.director.st.controlCounts.pause=6; hide(true)")
+        page.evaluate("WW.haunt.lastHiddenAt-=61000; hide(false)")
+        assert page.evaluate("!WW.director.st.said['meta:empty2'] && WW.director.st.controlCounts.away===8")
+    else:
+        button(page, MUTE if phone else PAUSE, phone)
     page.wait_for_function("trace.phases.length", timeout=35000)
     until = time.monotonic() + 50
     previous = ""
@@ -227,10 +236,12 @@ def trigger(page, folder, phone, safe=False):
     )
     page.wait_for_timeout(800)
     page.screenshot(path=folder / "back.png")
-    assert page.evaluate("WW.director.st.controlCount===0 && !WW.stage.buffering")
+    assert page.evaluate("WW.director.st.controlCounts") == dict(
+        pause=6 if away else 0, away=0, mute=5 if away else 0 if phone or safe else 1)
+    assert page.evaluate("!WW.stage.buffering")
     result = page.evaluate("trace")
     print(result["counts"], result["phases"], "peak", result["peak"], flush=True)
-    assert result["counts"][-1] == [8, "mute" if phone else "pause"]
+    assert result["counts"][-1] == [8, "away" if away else "mute" if phone else "pause"]
     assert sum(n == 8 for n, _ in result["counts"]) == 1
     assert [k for k, _ in result["phases"]] == ["start", "speak", "freeze", "hit", "haunt", "black"]
     assert result["impact"] == [0, 0, page.viewport_size["width"], page.viewport_size["height"]]
@@ -250,7 +261,7 @@ def trigger(page, folder, phone, safe=False):
         assert times["black"] - times["haunt"] > 1100, times
         assert .02 < result["hauntPeak"] < 1, result
     assert len(result["slams"]) == 1 and abs(result["slams"][0] - times["hit"]) < 50
-    assert result["captions"] == (["button"] if phone or safe else ["avoid", "button"])
+    assert result["captions"] == (["button"] if phone or safe or away else ["avoid", "button"])
     if phone:
         assert [phase for event, phase in result["hands"] if event == "volume:hand"] == [
             "start",
@@ -258,8 +269,8 @@ def trigger(page, folder, phone, safe=False):
             "release",
             "end",
         ]
-    elif not safe:
-        assert [n for n, _ in result["counts"]] == list(range(1, 9))
+    elif not safe and not away:
+        assert result["counts"] == [[1,"mute"]] + [[n,"pause"] for n in range(1,9)]
     assert result["peak"] > 0.02, "冲击时音频输出太低"
     assert not result["shots"]
     assert page.evaluate("!WW.ui.live.controls.state().muted && WW.ui.live.controls.state().volume > 0")
@@ -289,7 +300,7 @@ def check(case, folder):
             if case in ("desktop","act1"):
                 mixed(page, case == "act1")
             if case != "act1":
-                trigger(page, folder, phone, case == "safe")
+                trigger(page, folder, phone, case == "safe", case == "away")
             assert before == page.evaluate("shotState()")
             assert receipts == ([] if case == "act1" else [("controls", 200), ("return", 200)]), receipts
             assert not errors, errors
@@ -301,11 +312,11 @@ def check(case, folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("cases", nargs="*", default=["act1", "desktop", "phone", "safe"])
+    parser.add_argument("cases", nargs="*", default=["act1", "desktop", "phone", "safe", "away"])
     args = parser.parse_args()
     out = args.out or Path(tempfile.mkdtemp(prefix="controls-rage-"))
     print(out, flush=True)
     for case in args.cases:
-        if case not in ("act1", "desktop", "phone", "safe"):
+        if case not in ("act1", "desktop", "phone", "safe", "away"):
             parser.error("unknown case " + case)
         check(case, out / case)

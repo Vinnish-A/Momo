@@ -67,9 +67,13 @@ with room(at="archive") as page:
         Notification.permission='granted';
         return early || denied || notices.length;
     }""")
+    page.wait_for_timeout(26000)
+    assert page.evaluate("!notices.length && WW.director.st.controlCounts.away===0")
     page.wait_for_function("notices.length===1")
-    assert page.evaluate("notices[0][1].includes(WW.director.st.name) && WW.meta.state().notified===1")
+    assert page.evaluate("notices[0][1]===WW.director.st.name+'，回来吧。' && WW.meta.state().notified===1")
+    assert page.evaluate("WW.director.st.controlCounts.away===1")
     page.evaluate("away(false);away(true)")
+    assert page.evaluate("WW.director.st.controlCounts.away===1")
     assert not page.evaluate("WW.meta.notify('第二条')")
     assert page.evaluate("notices.length===1")
     print("PASS 切后台暂停剧情仍收到叫名通知，前台、第一幕、拒绝和再次切走都不发")

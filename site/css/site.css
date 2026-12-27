@@ -427,6 +427,8 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .msg .m-time { flex: none; width: 33px; padding-top: 1px; color: var(--ink-4); font-size: 11px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .msg .m-av { flex: none; position: relative; width: 20px; height: 20px; }
 .msg .m-av img { width: 20px; height: 20px; border-radius: 50%; display: block; background: var(--paper-3); }
+.msg.k-assistant .m-av, .msg.k-assistant .m-name { pointer-events: none; }
+.msg.k-assistant .m-av img { background: #e8f4fb; object-fit: contain; }
 .msg .m-av .mark { position: absolute; left: 6px; bottom: -5px; width: 11px; height: 8px; background: url("../img/ui/mark-dried.svg") center / contain no-repeat; pointer-events: none; }
 .msg .m-body { flex: 1; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .msg .m-name { font-weight: 600; cursor: pointer; }

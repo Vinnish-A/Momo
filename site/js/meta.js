@@ -1014,9 +1014,9 @@
   }
   M.stareArt = () => stareArt;
 
-  // 锁屏 / 通知栏 / 电脑上全局媒体控件里的那张卡片：你走开 20 秒，曲名变成「{名字}？」，艺人「寞寞」，封面是她看着你的脸；
-  // 50 秒「回来」，90 秒「我在你后面」（第四段 10 / 30 / 50 秒）。回来就变回去。只在第三段起、页面还开着、歌在放、没开小窗的时候；关了页面什么都不留。
-  // iOS 会很快冻住后台页面，定时器不走：一切出去就换。
+  // 锁屏 / 通知栏 / 电脑上全局媒体控件里的那张卡片：你走开 40 秒，曲名变成「{名字}？」，艺人「寞寞」，封面是她看着你的脸；
+  // 60 秒「回来」，90 秒「我在你后面」。回来就变回去。只在第三段起、页面还开着、歌在放、没开小窗的时候；关了页面什么都不留。
+  // 后台定时器被系统挂起时，回来不补发。
   let cardT = [], cardOn = false;
   const musicOn = () => { try { const c = WW.audio?.music?.current?.(); return !!(c && c.playing); } catch (e) { return false; } };
   function sigilArt() {
@@ -1030,15 +1030,15 @@
   }
   function onAwayCard() {
     clearCard();
-    if (stageN() < 3 || st().ended || climax() || held() || !musicOn() || M.pip) return;
-    // 「{名字}？」→「回来」→「我在你后面」（第四段更快）
+    if (stageN() < 3 || st().ended || climax() || held() || WW.ui.live.controls.state().paused || !musicOn() || M.pip) return;
+    // 「{名字}？」→「回来」→「我到你后面了」
     const titles = [nameOf() ? `${nameOf()}？` : '在吗', '回来', '我到你后面了'];
-    const due = stageN() >= 4 ? [10000, 30000, 50000] : [20000, 50000, 90000];
+    const due = [10000, 30000, 60000].map(t=>WW.haunt.awayGrace+t);
     const swap = (i) => {
       if (!doc.hidden || held() || climax() || !musicOn()) return;
       if (setCard(titles[i], '寞寞', stareArt ? [{ src: stareArt, sizes: '512x512', type: 'image/jpeg' }] : sigilArt())) { cardOn = true; emit('meta:card', { title: titles[i] }); }
     };
-    if (isIOS) swap(0); else cardT.push(setTimeout(() => swap(0), due[0]));
+    cardT.push(setTimeout(() => swap(0), due[0]));
     cardT.push(setTimeout(() => swap(1), due[1]));
     cardT.push(setTimeout(() => swap(2), due[2]));
   }
@@ -1060,19 +1060,19 @@
   }
 
   // ---------------------------------------------------------------- 离开标签页回来（haunt.js 发 meta:returned）
-  // 她盯着你；第一次（离开 8 秒以上）一句估出来的时长（「你走了快一分钟」，不报秒数），之后回来什么都不说；离开 20 秒以上，27 说一句
+  // 离开半分钟以上，她盯着你。第一次说个大概的时长，第三幕 27 也会说一句。
   function onReturned(p = {}) {
     const ms = +p.awayMs || 0, sec = Math.round(ms / 1000);
-    if (WW.ui.live.controls.state().paused || !react('returned') || ms < 4000 || stageN() < 3 || stageN() >= 5 || climax() || held() || st().ended) return;
+    if (WW.controlHorror?.due() || WW.ui.live.controls.state().paused || !react('returned') || ms < WW.haunt.awayGrace || stageN() < 3 || stageN() >= 5 || climax() || held() || st().ended) return;
     if (p.pip) return;          // 你一直在小窗里看着她：回来时她接着写，像什么都没发生过
     // haunt.js 回来时做了大的那一下（她冻住盯着你 / 她站在空椅子后面）：她从不承认，这边什么都不加
     if (p.beat) { mark('away27'); return; }
-    // 走开 8 秒以上（你不在时一直有动静）：第一帧她已经在直勾勾地看着屏幕，盯 8 秒；短的不看（不做转头看一眼）
-    const stared = !p.stare && ms >= 8000;
+    // 走开半分钟以上（你不在时一直有动静）：第一帧她已经在直勾勾地看着屏幕，盯 8 秒；短的不看（不做转头看一眼）
+    const stared = !p.stare;
     if (stared) snapStare(8000);
     const wait = stared ? 8400 : 0;
-    // 只有第一次（走开 8 秒以上）她打一句估出来的「你走了快一分钟」，不加解释；之后回来一个字都不说，只是看着你。
-    if (!said('away1') && ms >= 8000) {
+    // 只有第一次（走开半分钟以上）她打一句估出来的「你走了快一分钟」，不加解释；之后回来一个字都不说，只是看着你。
+    if (!said('away1')) {
       mark('away1');
       const text = approxAway(sec);
       M.awayLineAt = now();
@@ -1082,7 +1082,7 @@
         emit('meta:retline', { text });
       }, wait + (stared ? rand(900, 1400) : notice()));
     }
-    if (ms >= 20000 && stageN() === 3 && !said('away27')) {
+    if (stageN() === 3 && !said('away27')) {
       const t27 = line('away27', '你走的时候她一直看着你的位置');
       setTimeout(() => { if (!climax() && viewerSay('27', t27) != null) mark('away27'); }, rand(4800, 6800));
     }

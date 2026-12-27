@@ -445,7 +445,7 @@
         const sp = String(xl.speaker || '27');
         if (ch.startsWith('dm:')) {
           const dmWho = ch.slice(3) || sp;
-          schedule(450 + idx * 420, () => { try { WW.ui?.dm?.show?.(dmWho, xl.text); } catch (_) { /* ignore */ } });
+          schedule((xl.delay_ms ?? 450) + idx * 420, () => WW.ui.dm.show(dmWho, xl.text, {reply:true}));
         } else if (ch === 'public') {
           schedule(650 + idx * 550, () => { try { WW.chat?.viewerSays?.(sp, xl.text); } catch (_) { /* ignore */ } });
         }

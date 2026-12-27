@@ -71,6 +71,7 @@ python3 tools/test/background_clock_test.py
 python3 tools/test/replay_access_test.py
 python3 tools/test/ghost_agent_test.py
 python3 tools/test/notification_test.py
+python3 -B tools/test/quick_reply_test.py
 python3 tools/test/voice_room_test.py
 python3 -B tools/test/playback_control_test.py
 python3 -B tools/test/player_reach_test.py

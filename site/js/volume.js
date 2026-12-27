@@ -2,7 +2,7 @@
 // 从第二幕起，第一次静音她会伸手去够音量条。往后四成概率，不连着两次。
 // 可选的短视频层（?vsv=1）：静音期间房间里有人在刷短视频，静音开始时响，调回来的同一帧停。
 // 高潮、小游戏、下播以后、安全暂停的时候都不做。标签页藏起来就停，回来还静音就接着来。没有闪烁。
-// 只记一个数：本局静音了几次（st.volMutes），和上一次有没有出手（st.volHandLast）。
+// 静音次数归播放器统一记录。这里只记她上一次有没有出手。
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -180,12 +180,14 @@
       V.n = 0;
       return;
     }
-    s.volMutes = (s.volMutes || 0) + 1; V.n = s.volMutes;
-    const prev = !!s.volHandLast;
-    s.volHandLast = false; save();
+    V.n = 0;
     const w = why();
     if (w) { note('mute', { n: V.n, blocked: w }); return; }
     V.response = WW.controlHorror.note('mute');
+    V.n = s.controlCounts.mute;
+    if (!V.n) return;
+    const prev = !!s.volHandLast;
+    s.volHandLast = false; save();
     svStart();
     const roll = Math.random(), hand = !!V.response || (!prev && (!s.volHandSeen || roll < HAND_P || V.force === true));
     V.force = false;

@@ -346,24 +346,23 @@
     render(s);
   }
 
-  // 只有剧本允许切屏反应的节点才留回执，等玩家回来再演。
+  // 只在玩家真正离开满半分钟再回来时上报，和后台计数共用同一段离开时间。
   let screenTicket;
-  function reportScreen() {
-    if (!screenTicket || document.hidden || WW.ui.live.isPaused()) return;
+  WW.bus.on('meta:away',({pip})=>{
+    screenTicket = !pip && !leaving && running && current?.screen_available &&
+      !WW.ui.live.controls.state().paused && !WW.director.ladder.includes(current.node) &&
+      !WW.crossPen?.portalArmed ? current.ticket : null;
+  });
+  WW.bus.on('meta:returned',({awayMs,pip})=>{
     const ticket=screenTicket;
     screenTicket=null;
+    if(!ticket || pip || awayMs < WW.haunt.awayGrace || WW.ui.live.controls.state().paused) return;
     queue(async()=>{
-      if (ticket!==current?.ticket || leaving) return;
+      if (ticket!==current?.ticket || leaving || WW.controlHorror.due()) return;
       const s=await api.story('/screen',{ticket});
       if(s.ticket!==current.ticket)render(await api.story());
     });
-  }
-  document.addEventListener('visibilitychange',()=>{
-    if (!document.hidden) return reportScreen();
-    if (!leaving && running && current?.screen_available && !current.ending && !current.away &&
-        !WW.director.ladder.includes(current.node) && !WW.crossPen?.portalArmed) screenTicket=current.ticket;
   });
-  WW.bus.on('player:resumed',reportScreen);
   let disconnected=false;
   window.addEventListener('offline',()=>{
     if(!running || current?.ending) return;

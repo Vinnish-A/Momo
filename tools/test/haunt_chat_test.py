@@ -18,7 +18,8 @@ def main():
             window.events = [];
             window.rows = [];
             window.WW = {
-              meta: {inited: true}, watching: {title: () => false},
+              ui:{live:{controls:{state:()=>({paused:false})}}},
+              meta: {inited: true, notify:t=>events.push({notice:t})}, watching: {title: () => false},
               director: {st: {name:'阿青', stage:1, said:{}}},
               chat: {regulars:['芝士焗饭','小满','27','夜航'], show: (u,t) => rows.push([u,t])},
               bus: {emit: (key, value) => events.push({key,...value})},
@@ -44,10 +45,12 @@ def main():
             page.clock.run_for(6000)
             assert page.evaluate("rows") == []
             assert page.evaluate("events.find(e=>e.key==='meta:returned').backlog") == 0
-            if not paused:
-                assert page.evaluate("events.some(e=>e.line==='tap' && e.at>300)")
+            assert not page.evaluate("events.some(e=>e.key==='meta:awaycue')")
         page.evaluate("WW.director.hold=false; WW.director.st.stage=2; hide(true)")
-        page.clock.run_for(36000)
+        page.clock.run_for(29900)
+        assert not page.evaluate("events.some(e=>e.key==='meta:awaycue' || e.notice)")
+        page.clock.run_for(36100)
+        assert page.evaluate("events.some(e=>e.notice==='阿青，回来吧。')")
         page.evaluate("hide(false)")
         page.clock.run_for(6000)
         rows = page.evaluate("rows")

@@ -1,4 +1,4 @@
-// 手动暂停、静音和真正离开直播间共用一次计数。手动档随导演状态走。
+// 暂停、静音和长时间离开分别计数。每种操作只清自己的记录。
 (() => {
   'use strict';
   const { WW } = window, doc = document;
@@ -7,14 +7,18 @@
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const visible = () => !doc.hidden && doc.hasFocus();
   const signal = phase => WW.bus.emit('meta:controls-rage', {phase});
-  let last = -Infinity, frozen = false, playing = false, pending = false;
+  const kinds = ['pause','mute','away'];
+  const last = new Map();
+  let frozen = false, playing = false, pending = false;
   let stillFrame = false;
-  let prepared, retry, warned = false;
+  let prepared, retry;
   function schedule(delay) {
     clearTimeout(retry);
     retry = setTimeout(dispatch,delay);
   }
-  const due = () => WW.director.st.controlCount >= 8;
+  const finalKind = () => kinds.find(k => WW.director.st.controlCounts[k] >= 8);
+  const due = () => !!finalKind();
+  const warning = () => kinds.find(k => WW.director.st.controlCounts[k] === 7 && !WW.director.st.said['warn:'+k]);
   function inRoom() {
     const d = WW.director, s = scene();
     return !!(s?.controls_available && d.st.name && !s.away && !s.ending && !d.hold &&
@@ -33,9 +37,9 @@
 
   function note(kind) {
     const now = performance.now();
-    if (playing || due() || !inRoom() || now-last < 2000) return;
-    last = now;
-    const d = WW.director, n = ++d.st.controlCount;
+    if (playing || due() || !inRoom() || now-(last.get(kind) ?? -Infinity) < 2000) return;
+    last.set(kind,now);
+    const d = WW.director, n = ++d.st.controlCounts[kind];
     d.save();
     const row = scene().control_reactions[n];
     const response = typeof row === 'string' ? row : row?.[kind];
@@ -51,7 +55,8 @@
   async function dispatch() {
     if (pending || playing) return;
     const st = WW.director.st;
-    if (st.controlCount < 7 || (!due() && warned)) return;
+    const kind = finalKind() || warning();
+    if (!kind) return;
     if (inRoom() && visible() && !scene().active) {
       if (due() && WW.stage.frameInfo().shot === 'hand') WW.ui.live.setCam('main');
       if (due() && controls().paused && WW.action.busy()) await WW.stage.freeForPlayer();
@@ -68,16 +73,19 @@
       if (due()) {
         await WW.story.controls();
       } else {
-        warned = true;
-        const valid = () => scene()?.control_lines && !WW.director.kicking && !controls().paused;
+        const valid = () => !due() && scene()?.control_lines && !WW.director.kicking && !controls().paused;
         const warn = WW.voice.prepareControl(scene().control_lines.avoid);
         WW.stage.gaze('camera',{hold:4800,blink:false});
         await warn({close:true,valid,waitMs:2300});
-        if (valid()) WW.bus.emit('meta:control-warning', {});
+        if (valid()) {
+          st.said['warn:'+kind] = true;
+          WW.director.save();
+          WW.bus.emit('meta:control-warning', {kind});
+        }
       }
     } finally {
       pending = false;
-      if (due() && !playing && !scene()?.kick.cause) schedule(500);
+      if ((due() || warning()) && !playing && !scene()?.kick.cause) schedule(500);
     }
   }
 
@@ -92,19 +100,19 @@
     clearTimeout(trip?.timer);
     trip = null;
     if (pip || controls().paused || !inRoom()) return;
-    trip = {timer:setTimeout(() => { if (doc.hidden) recordAway(); },1000)};
+    trip = {timer:setTimeout(() => { if (doc.hidden) recordAway(); },WW.haunt.awayGrace)};
   });
-  WW.bus.on('meta:returned', ({awayMs,pip}) => {
+  function finishAway(awayMs,pip) {
     if (!trip) return;
     clearTimeout(trip.timer);
-    if (!pip && !controls().paused && awayMs >= 1000) {
+    if (!pip && !controls().paused && awayMs >= WW.haunt.awayGrace) {
       if (!trip.recorded) recordAway();
       if (trip.response === 'stare') WW.stage.gaze('camera',{hold:6200,blink:false,snap:true});
     }
     trip = null;
-  });
+  }
   WW.bus.on('story:node', () => {
-    if (due() && !scene()?.kick.cause && !playing) schedule(900);
+    if ((due() || warning()) && !scene()?.kick.cause && !playing) schedule(900);
   });
 
   async function before(response,valid,tap) {
@@ -248,6 +256,7 @@
   async function play(s) {
     playing = true;
     const d = WW.director, ui = WW.ui.live;
+    const kind = finalKind();
     d.kicking = true;
     warm();
     const say = WW.voice.prepareControl(s.control_lines.button);
@@ -304,11 +313,14 @@
       mark.remove();
       doc.documentElement.classList.remove('controls-locked','controls-frozen');
       ui.setMic(false);
-      frozen = playing = warned = false;
-      d.st.controlCount = 0;
+      frozen = playing = false;
+      if (kind) {
+        d.st.controlCounts[kind] = 0;
+        delete d.st.said['warn:'+kind];
+      }
       d.save();
     }
     signal('black');
   }
-  WW.controlHorror = {note,before,whisper,play,due,get frozen(){return frozen;},get still(){return stillFrame;}};
+  WW.controlHorror = {note,finishAway,before,whisper,play,due,get frozen(){return frozen;},get still(){return stillFrame;}};
 })();

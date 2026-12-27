@@ -53,7 +53,7 @@ def check(catch):
         assert not page.locator('#chat .m-photo, #chat .dmm-img, #chat img[alt^="主播名场面"]').count()
         assert page.evaluate("""() => WW.ui.chat.savedLog().filter(x=>x.text?.startsWith('主播名场面'))
             .every(x=>x.kind==='viewer' && !x.src && !x.img)""")
-        assert page.evaluate("WW.meta.shots()===0 && WW.meta.state().shotStep===0 && WW.director.st.controlCount===0")
+        assert page.evaluate("WW.meta.shots()===0 && WW.meta.state().shotStep===0 && Object.values(WW.director.st.controlCounts).every(n=>n===0)")
         if catch:
             page.wait_for_function("WW.stage.cupCatchClientRect()?.right > 0")
             page.wait_for_timeout(1800)

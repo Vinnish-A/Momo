@@ -58,7 +58,7 @@ def test_pause():
         pause()
         page.wait_for_function("log.some(e=>e.id==='glance_camera' && e.k==='action:end' && e.done)")
         page.wait_for_function("!WW.story.current.player_paused && !WW.action.busy()")
-        assert page.evaluate("WW.director.st.controlCount===3 && log.filter(e=>e.by==='momo').length===1")
+        assert page.evaluate("WW.director.st.controlCounts.pause===3 && log.filter(e=>e.by==='momo').length===1")
         page.evaluate("log.length=0")
         pause()
         page.wait_for_timeout(5400)

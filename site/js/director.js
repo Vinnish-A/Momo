@@ -57,7 +57,7 @@
     nickDrafts: [], sameName: false, sameNameVod: '', vodsOpened: [],
     stares: 0, peeks: { banner: 0, scroll: 0, modal: 0 }, glances: { zaima: 0, exit: 0 },
     extra: null, extraOpened: false, s5: false, ended: false, left: false, endedAt: 0,
-    voiceHeard: false, devtools: false, insults: 0, controlCount: 0,
+    voiceHeard: false, devtools: false, insults: 0, controlCounts: {pause:0, mute:0, away:0},
     follow: false, unfollowed: false, gifts: 0, lastLeave: 0, awayLines: [],
     lastSeenDay: 0, revisitShown: 0, watched: 0,
     beat5_completed: false, penCaughtAct1: false, cheeseAlive: false, agreedActors: [], convictionMargin: {}, exitedActors: [],
@@ -432,9 +432,6 @@
     await sleep(12500);
     if (!ctx.valid()) return;
     showAnonymous('刚才那个人死了吗','没有呀，他留下来了');
-    for (const line of ctx.s.lines) {
-      if (line.channel.startsWith('dm:')) ui().dm.show(line.speaker,line.text,{reply:true});
-    }
   }
 
   async function scriptLines(ctx) {
@@ -1673,7 +1670,7 @@
   D.camTo = camTo;
   // 你什么时候走开、走了多久（日记里用估的说法）
   function noteAway({ awayMs, secs } = {}) {
-    if (!awayMs || st.stage < 2 || st.stage >= 5 || st.ended) return;
+    if (awayMs < WW.haunt.awayGrace || st.stage < 2 || st.stage >= 5 || st.ended) return;
     st.aways = [...(st.aways || []), { at: now() - awayMs, s: secs || Math.round(awayMs / 1000) }].slice(-6); save();
   }
   // 第四段的猎奇人群（议论你、起哄）：真名只用真被踢过的人（被移出的人才是被缠上的）；其余匿名或编的
@@ -3099,10 +3096,8 @@
   let tooEarlyAt = 0;
   D.tooEarly = () => {
     if (now() - tooEarlyAt < 5000) return;
-    const who = ['小满', '芝士焗饭', '夜航'].filter((n) => !chat().silent.has(n));
-    if (!who.length) return;
     tooEarlyAt = now();
-    chat().show(pick(who), '还没到休息时间呢', { now: true });
+    ui().chat.notice('还没到休息时间呢');
   };
   // 第四幕喊早了暗号（E11）：她先替他听有没有人应，笑他没人理；约好的人偏偏当真退了；
   // 过一会儿远处一声惨叫；大约一分钟，号又自己亮了，人再也不说话。一个人都没约过，就只有她这一下
