@@ -929,6 +929,7 @@ export async function createStage(host, opts = {}) {
   function step(dt) {
     // 画中画、抓图也会绕过主循环单独步进。
     if (loop.freeze || (perf.controlsPending && document.hidden)) return;
+    if (perf.controlsPending?.name === 'player_control_rebuke' && !document.hasFocus()) return;
     if (loop.resizePending && !frameHeld()) resized();
     if (perf.bodyFrozen === 'room') { perf.update(dt); return; }
     syncPaused();
@@ -941,7 +942,7 @@ export async function createStage(host, opts = {}) {
       voice.v += (target - voice.v) * (1 - Math.exp(-dt * (target > voice.v ? 28 : 11)));
       perf.voiceAA = voice.v;
     } else if (perf.voiceAA) { perf.voiceAA = Math.max(0, perf.voiceAA - dt * 2); }
-    // 她按住网页时，房间和摄像机不再走，仍要让嘴型跟上她的声音。
+    // 她按停网页后，房间里的时间停住。只让她收手拍桌，镜头跟着手下移。
     if (window.WW?.controlHorror?.frozen) {
       if (perf.controlsPending && !window.WW.controlHorror.still && !document.hidden && document.hasFocus()) perf.update(dt);
       return;

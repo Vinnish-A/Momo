@@ -9,7 +9,6 @@
   const signal = phase => WW.bus.emit('meta:controls-rage', {phase});
   let last = -Infinity, frozen = false, playing = false, pending = false;
   let stillFrame = false;
-  const cracks = {};
   let prepared, retry, warned = false;
   function schedule(delay) {
     clearTimeout(retry);
@@ -25,17 +24,10 @@
   }
 
   function warm() {
-    WW.bus.emit('meta:rageready', {});
-    WW.audio.preload(['scream']);
-    for (const side of ['L','R']) {
-      if (cracks[side]) continue;
-      const crack = cracks[side] = new Image();
-      crack.src = '/img/rage/'+(side==='L'?'web_2':'crack_web')+'.webp';
-      crack.className = 'control-crack control-crack-'+side;
-    }
+    WW.audio.preload(['scream','knock_hit','thump_low']);
     if (!WW.safeMode && !prepared) {
       prepared = import('./eighth.js').then(async film => ({film, blob:await film.prepare()}))
-        .catch(e => { console.warn('近景载入失败，保留拍玻璃演出', e); prepared = null; return null; });
+        .catch(e => { console.warn('近景载入失败，保留拍桌演出', e); prepared = null; return null; });
     }
   }
 
@@ -55,7 +47,7 @@
     return response;
   }
 
-  // 让静音时拉回音量、暂停时按播放的动作先收手。第八次由她直接按住画面。
+  // 让静音时拉回音量、暂停时按播放的动作先收手。第八次由她按停画面。
   async function dispatch() {
     if (pending || playing) return;
     const st = WW.director.st;
@@ -165,33 +157,25 @@
     el.style.left = r.left+x*r.width+'px';
     el.style.top = r.top+y*r.height+'px';
   }
-  function fracture(layer, palms) {
-    for (const [side,point] of Object.entries(palms)) {
-      const crack = cracks[side];
-      position(crack,...point);
-      layer.append(crack);
-    }
-  }
-  async function impact(palms,take) {
+  async function impact(take) {
+    const safe = !!WW.safeMode;
+    // 掌根拍在她那边的木桌上。留出一拍看她低头，再让脸冲出直播框。
+    WW.audio.deskSlam();
+    signal('hit');
+    await holdView(780);
     const layer = doc.createElement('div');
     layer.className = 'controls-impact';
     const abort = new AbortController();
     let stop;
     try {
       doc.body.append(layer);
-      fracture(layer,palms);
-      const safe = !!WW.safeMode;
-      WW.audio.pound(3,{n:4,last:true,safe});
-      signal('hit');
+      signal('haunt');
       if (!take || safe) {
-        if (!safe) WW.audio.scream({ms:1200});
-        await WW.ui.live.sleep(490);
-        WW.audio.pound(2,{n:4,last:false,safe});
-        await WW.ui.live.sleep(390);
+        if (safe) WW.audio.sfx('thump_low',{bus:'fx',gain:-4});
+        else WW.audio.scream({ms:1200,gain:2});
+        await holdView(safe ? 600 : 1200);
         return;
       }
-      // 裂纹先沿掌根爬开。看清她还站在玻璃后面，下一拍才换成冲出网页的近脸。
-      await holdView(740);
       const {video} = take;
       layer.prepend(video);
       const grain = doc.createElement('div');
@@ -266,20 +250,21 @@
     const d = WW.director, ui = WW.ui.live;
     d.kicking = true;
     warm();
-    const line = s.control_lines;
-    const first = WW.voice.prepareControl(line.button), second = WW.voice.prepareControl(line.trapped);
+    const say = WW.voice.prepareControl(s.control_lines.button);
     const player = doc.getElementById('player');
     const mark = doc.createElement('div');
     mark.className = 'control-contact';
-    const still = () => playing && visible();
     const lock = new AbortController();
     const stopInput = e => { if (!e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); };
     const options = {capture:true,signal:lock.signal};
     let hit, take, pauseView;
     const resume = () => { if (controls().paused) ui.paused(false,'momo'); };
+    const speak = async () => {
+      signal('speak');
+      await say({close:true,waitMs:1800});
+    };
     const touch = async ({x,y}) => {
       frozen = stillFrame = true;
-      resume();
       doc.documentElement.classList.add('controls-frozen');
       ui.danmaku.freeze();
       position(mark,x,y);
@@ -293,18 +278,9 @@
       await holdView(450,k=>{ pauseView.overlay.style.opacity=String(1-k); });
       pauseView.overlay.remove();
       stillFrame = false;
-      await first({close:true, valid:still});
-      await holdView(850);
-      await second({close:true, valid:still});
-      await holdView(360);
-      stillFrame = true;
-      await holdView(2050);
-      stillFrame = false;
-    };
-    const slam = ({palms}) => {
       mark.remove();
-      hit = impact(palms,take);
     };
+    const slam = () => { hit = impact(take); };
     try {
       signal('start');
       take = await closeUp();
@@ -313,9 +289,10 @@
       player.scrollIntoView({block:'nearest',behavior:'instant'});
       doc.documentElement.classList.add('controls-locked');
       for (const event of ['keydown','keyup','pointerdown','click','beforeinput']) window.addEventListener(event,stopInput,options);
+      resume();
       await WW.action.settled();
-      const result = await WW.action.perform({id:'player_control_rebuke',args:{touch,slam}},{source:'controls'});
-      if (!hit) throw Error(result.error || '双掌没有接触玻璃');
+      const result = await WW.action.perform({id:'player_control_rebuke',args:{speak,touch,slam}},{source:'controls'});
+      if (!hit) throw Error(result.error || '手掌没有落到桌面');
       await hit;
     } finally {
       resume();

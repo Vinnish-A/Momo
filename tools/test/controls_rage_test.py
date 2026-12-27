@@ -21,7 +21,7 @@ def setup(page, node):
     )
     page.evaluate("""() => {
         const s=WW.director.st;
-        window.trace={counts:[],phases:[],hands:[],shots:[],pounds:[],peak:0,warnings:0,captions:[]};
+        window.trace={counts:[],phases:[],hands:[],shots:[],slams:[],peak:0,hauntPeak:0,warnings:0,captions:[]};
         window.hide=hidden=>{
             // Playwright 强制前台焦点，模拟 document.hidden，不代替游戏计数。
             if(hidden) Object.defineProperty(document,'hidden',{configurable:true,value:true});
@@ -35,12 +35,15 @@ def setup(page, node):
         for (const key of ['volume:hand','pause:hand'])
             WW.bus.on(key, e=>{ if(e.phase!=='drag') trace.hands.push([key,e.phase]); });
         WW.bus.on('meta:control-warning',()=>trace.warnings++);
-        const pound=WW.audio.pound, caption=WW.ui.live.caption;
-        WW.audio.pound=(...args)=>{trace.pounds.push(now()); return pound(...args);};
+        const slam=WW.audio.deskSlam, caption=WW.ui.live.caption;
+        WW.audio.deskSlam=()=>{trace.slams.push(now()); return slam();};
         WW.ui.live.caption=(text,...args)=>{
             const lines=WW.story.current.control_lines||{};
             const key=Object.keys(lines).find(k=>lines[k]===text);
             if(key) trace.captions.push(key);
+            if(key==='button') {
+                trace.speech = [now(), WW.audio.ctx.state, WW.controlHorror.frozen];
+            } else if (!text && trace.speech && !trace.spoken) trace.spoken=now();
             return caption(text,...args);
         };
         WW.bus.on('meta:controls-rage', e=>{
@@ -48,10 +51,14 @@ def setup(page, node):
             const r=el?.getBoundingClientRect();
             trace.phases.push([phase,at]);
             if(phase==='hit') {
-                trace.cracks = el?.querySelectorAll('.control-crack').length;
-                trace.impact = r ? [r.x,r.y,r.width,r.height] : null;
+                const {rig,camera}=WW.stage, hand=rig.effectorWorld('R','palm');
+                trace.slam = [hand.y-rig.cfg.desk.top,hand.project(camera).y,!!el,WW.controlHorror.frozen];
+            }
+            if(phase==='haunt') trace.impact = r ? [r.x,r.y,r.width,r.height] : null;
+            if(phase==='hit'||phase==='haunt') {
+                const key=phase==='hit'?'peak':'hauntPeak';
                 const listen=()=>{
-                    trace.peak=Math.max(trace.peak,WW.audio.meter().peak);
+                    trace[key]=Math.max(trace[key],WW.audio.meter().peak);
                     if(now()-at<700) requestAnimationFrame(listen);
                 };
                 listen();
@@ -136,7 +143,7 @@ def trigger(page, folder, phone, safe=False):
         assert page.evaluate("trace.captions.includes('avoid') && !trace.phases.length")
     page.wait_for_timeout(2300)
     if safe:
-        # 正在按圆珠笔时突然暂停，旧版会等着已经停住的手，永远轮不到拍屏。
+        # 正在按圆珠笔时突然暂停，旧版会等着已经停住的手，永远轮不到拍桌。
         page.evaluate("WW.ui.live.safeMode(true); WW.ui.live.setCam('hand'); void WW.action.perform('click_pen')")
         page.wait_for_function("WW.action.current()?.id==='click_pen'")
     button(page, MUTE if phone else PAUSE, phone)
@@ -146,11 +153,16 @@ def trigger(page, folder, phone, safe=False):
     while time.monotonic() < until:
         phase = page.evaluate("trace.phases.at(-1)[0]")
         if phase != previous:
-            page.screenshot(path=folder / f"{phase}.png")
+            if phase != "freeze":
+                page.screenshot(path=folder / f"{phase}.png")
             print(phase, flush=True)
             previous = phase
             if phase == "freeze":
-                page.wait_for_timeout(490)
+                # 翻转按前台渲染帧计时，低帧率下不能按墙钟猜它何时停稳。
+                page.wait_for_function("""() => {
+                    const el=document.querySelector('.control-reverse-pause');
+                    return el && new DOMMatrix(getComputedStyle(el).transform).m11 < -.9999;
+                }""", timeout=4500)
                 key = page.locator(".control-reverse-pause")
                 rect = key.bounding_box()
                 size = page.viewport_size
@@ -204,17 +216,23 @@ def trigger(page, folder, phone, safe=False):
     print(result["counts"], result["phases"], "peak", result["peak"], flush=True)
     assert result["counts"][-1] == [8, "mute" if phone else "pause"]
     assert sum(n == 8 for n, _ in result["counts"]) == 1
-    assert [k for k, _ in result["phases"]] == ["start", "freeze", "hit", "black"]
+    assert [k for k, _ in result["phases"]] == ["start", "speak", "freeze", "hit", "haunt", "black"]
     assert result["impact"] == [0, 0, page.viewport_size["width"], page.viewport_size["height"]]
-    assert result["cracks"] == 2
+    height, screen_y, overlay, frozen = result["slam"]
+    assert .012 < height < .04 and -.94 < screen_y < 0 and not overlay and frozen, result["slam"]
     lens = result["camera"]
     assert lens["samples"] > 10 and lens["peak"] > 1.5 and lens["drift"] < 1.5 and not lens.get("canvasMoved"), lens
     times = dict(result["phases"])
-    assert times["hit"] - times["freeze"] > 9800, times
+    speech, audio, frozen = result["speech"]
+    assert audio == "running" and not frozen
+    assert times["speak"] <= speech < result["spoken"] <= times["freeze"] - 350, result
+    assert times["hit"] - times["freeze"] >= 4200, times
+    assert times["haunt"] - times["hit"] >= 760, times
     if not safe:
-        assert times["black"] - times["hit"] > 1800, times
-    assert any(abs(at - result["phases"][2][1]) < 50 for at in result["pounds"])
-    assert result["captions"][-2:] == ["button", "trapped"]
+        assert times["black"] - times["haunt"] > 1100, times
+        assert .02 < result["hauntPeak"] < 1, result
+    assert len(result["slams"]) == 1 and abs(result["slams"][0] - times["hit"]) < 50
+    assert result["captions"] == (["button"] if phone or safe else ["avoid", "button"])
     if phone:
         assert [phase for event, phase in result["hands"] if event == "volume:hand"] == [
             "start",

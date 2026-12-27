@@ -3401,8 +3401,17 @@
     // 带原声的演出和其他音效共用音量。切掉房间底噪时，演出的声音仍在。
     mediaFx(el, {impact=false} = {}) {
       const source = ctx.createMediaElementSource(el);
-      // 同一片玻璃上，掌击和近景的尖叫共用限幅器。
-      source.connect(impact ? rageBus() : graph.fx);
+      // 只推高反复操作后冲出直播框的近景，截图惩罚仍按原声播放。
+      if (impact) {
+        // 小信号抬 5 dB，超过 0.54 的尖峰平滑压到 0.88 以内，避免首个冲击穿过压缩器。
+        const boost = ctx.createWaveShaper();
+        boost.oversample = '4x';
+        boost.curve = Float32Array.from({length:4097}, (_,i) => {
+          const x = (i/2048-1)*db(5);
+          return Math.abs(x)<=.54 ? x : Math.sign(x)*(.54+.34*Math.tanh((Math.abs(x)-.54)/.34));
+        });
+        source.connect(boost).connect(graph.fx);
+      } else source.connect(graph.fx);
       return source;
     },
     state() {
@@ -3452,6 +3461,11 @@
     behind: safe(behind, 'behind'),
     steps: safe(steps, 'steps'),
     chicken: safe(chicken, 'chicken'),
+    deskSlam() {
+      const gain = WW.safeMode ? -7 : 0;
+      sfx('knock_hit',{bus:'fx',variant:3,gain,room:true});
+      sfx('thump_low',{bus:'fx',gain:gain-2});
+    },
     pat: safe(pat, 'pat'),
     clothDrop: safe(clothDrop, 'clothDrop'),
     whisper: safe(whisper, 'whisper'),

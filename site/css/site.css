@@ -3052,7 +3052,7 @@ video.eighth-take[data-hit] + .eighth-grain > * { display: none; }
   video.eighth-take[data-hit="3"] { object-position: 45% center; }
 }
 
-/* 她先按住网页，指腹下出现一圈雾，双掌落下才裂开。 */
+/* 指尖按停整张网页。她拍桌之后，近景才盖住网页。 */
 html.controls-locked { overflow:hidden; scrollbar-gutter:auto; }
 .controls-locked #player :is(.chip-paused, .big-play, .ctl) { visibility:hidden; }
 .controls-locked .ov-cap { bottom:10%; }
@@ -3067,11 +3067,6 @@ html.controls-locked { overflow:hidden; scrollbar-gutter:auto; }
 @keyframes control-fog { from{opacity:.95} to{opacity:.12} }
 .controls-impact { inset:0; width:100vw; height:100vh; height:100dvh; overflow:hidden; background:#11000533; }
 .controls-impact video { filter:contrast(1.18) saturate(1.25); }
-.controls-impact video ~ .control-crack { opacity:.21; }
-.controls-impact video[data-hit="3"] ~ .control-crack { opacity:.11; }
-.control-crack { position:absolute; z-index:1002; width:115vmax; max-width:none; opacity:.56; mix-blend-mode:screen; }
-.control-crack-L { transform:translate(-66.8%,-57.62%); }
-.control-crack-R { transform:translate(-32.88%,-48.34%); }
 
 /* 这是寞寞按向观众的那一面，位于整张网页上方。 */
 .control-pause-view {
