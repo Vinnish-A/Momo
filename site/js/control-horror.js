@@ -8,6 +8,7 @@
   const visible = () => !doc.hidden && doc.hasFocus();
   const signal = phase => WW.bus.emit('meta:controls-rage', {phase});
   let last = -Infinity, frozen = false, playing = false, pending = false;
+  let stillFrame = false;
   const cracks = {};
   let prepared, retry, warned = false;
   function schedule(delay) {
@@ -60,6 +61,7 @@
     const st = WW.director.st;
     if (st.controlCount < 7 || (!due() && warned)) return;
     if (inRoom() && visible() && !scene().active) {
+      if (due() && WW.stage.frameInfo().shot === 'hand') WW.ui.live.setCam('main');
       if (due() && controls().paused && WW.action.busy()) await WW.stage.freeForPlayer();
       if (controls().muted) WW.volume.restoreForControl(due() ? 'freeze' : 'warn');
     }
@@ -188,8 +190,8 @@
         await WW.ui.live.sleep(390);
         return;
       }
-      // 第一拍让双掌和裂口留在玩家眼前。紧接着她冲过玻璃，压住整张网页。
-      await WW.ui.live.sleep(105);
+      // 裂纹先沿掌根爬开。看清她还站在玻璃后面，下一拍才换成冲出网页的近脸。
+      await holdView(740);
       const {video} = take;
       layer.prepend(video);
       const grain = doc.createElement('div');
@@ -220,6 +222,45 @@
     }
   }
 
+  // 只数前台真正看得到的时间。标签页切走或失焦，回来的第一帧不补进度。
+  function holdView(ms, update) {
+    return new Promise(resolve => {
+      let last, elapsed = 0;
+      function frame(t) {
+        if (visible()) {
+          if (last !== undefined) elapsed += Math.min(100,t-last);
+          last = t;
+          update?.(Math.min(1,elapsed/ms));
+        } else last=undefined;
+        if (elapsed < ms) requestAnimationFrame(frame);
+        else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  // 暂停标志朝向屏幕里面。她从背面按下，玻璃边沿翻过来，落在整个浏览器的中央。
+  function reversePause(x,y) {
+    const overlay = doc.createElement('div');
+    overlay.className = 'control-pause-view';
+    overlay.setAttribute('aria-hidden','true');
+    const key = doc.createElement('div');
+    key.className = 'control-reverse-pause';
+    key.append(doc.createElement('i'),doc.createElement('i'));
+    overlay.append(key);
+    doc.body.append(overlay);
+    const r=doc.getElementById('player').getBoundingClientRect();
+    const dx=r.left+r.width*x-innerWidth/2, dy=r.top+r.height*y-innerHeight/2;
+    const reduced=WW.safeMode;
+    const animate = k => {
+      const h=reduced ? 0 : Math.pow(1-Math.min(1,k*6),3);
+      key.style.transform='translate('+dx*h+'px,'+dy*h+'px) perspective(950px) rotateY('+(180-64*h)+'deg) scale('+(1-.76*h)+')';
+      overlay.style.opacity=String(Math.min(1,k*25));
+    };
+    animate(0);
+    return {overlay,animate};
+  }
+
   async function play(s) {
     playing = true;
     const d = WW.director, ui = WW.ui.live;
@@ -234,10 +275,10 @@
     const lock = new AbortController();
     const stopInput = e => { if (!e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); };
     const options = {capture:true,signal:lock.signal};
-    let hit, take;
+    let hit, take, pauseView;
     const resume = () => { if (controls().paused) ui.paused(false,'momo'); };
     const touch = async ({x,y}) => {
-      frozen = true;
+      frozen = stillFrame = true;
       resume();
       doc.documentElement.classList.add('controls-frozen');
       ui.danmaku.freeze();
@@ -246,11 +287,19 @@
       WW.fx.hushForget();
       WW.audio.glitch('freeze',780);
       WW.audio.cut('silence');
+      pauseView = reversePause(x,y);
       signal('freeze');
-      await ui.sleep(750);
+      await holdView(2350,pauseView.animate);
+      await holdView(450,k=>{ pauseView.overlay.style.opacity=String(1-k); });
+      pauseView.overlay.remove();
+      stillFrame = false;
       await first({close:true, valid:still});
-      await ui.sleep(430);
+      await holdView(850);
       await second({close:true, valid:still});
+      await holdView(360);
+      stillFrame = true;
+      await holdView(2050);
+      stillFrame = false;
     };
     const slam = ({palms}) => {
       mark.remove();
@@ -273,6 +322,8 @@
       lock.abort();
       if (frozen) ui.danmaku.clear(0);
       take?.release();
+      stillFrame = false;
+      pauseView?.overlay.remove();
       mark.remove();
       doc.documentElement.classList.remove('controls-locked','controls-frozen');
       ui.setMic(false);
@@ -282,5 +333,5 @@
     }
     signal('black');
   }
-  WW.controlHorror = {note,before,whisper,play,due,get frozen(){return frozen;}};
+  WW.controlHorror = {note,before,whisper,play,due,get frozen(){return frozen;},get still(){return stillFrame;}};
 })();

@@ -57,6 +57,27 @@ def setup(page, node):
                 listen();
             }
         });
+        // 屏幕内容在 WebGL 里，边框和台灯画在房间底图上。检查两边每帧是否用了同一个裁切。
+        trace.camera = {samples:0, drift:0, peak:1};
+        const checkLens = () => {
+            const S = WW.stage, gl = S.renderer.domElement, view = S.camera.view;
+            if (S.performer.layers.body?.name === 'player_control_rebuke') {
+                const room = gl.parentNode.firstElementChild;
+                const m = new DOMMatrix(getComputedStyle(room).transform);
+                const z = view.fullWidth/S.frameInfo().vw;
+                const rec = trace.camera;
+                rec.samples++;
+                rec.peak = Math.max(z,rec.peak);
+                rec.drift = Math.max(rec.drift, Math.abs(m.e+view.offsetX), Math.abs(m.f+view.offsetY),
+                    Math.abs(m.a-z)*view.width, Math.abs(m.d-z)*view.height);
+                if (gl.style.transform) rec.canvasMoved=true;
+            }
+            if (!trace.impact) requestAnimationFrame(checkLens);
+        };
+        checkLens();
+        window.stillState=()=>[WW.stage.performer.layers.body?.t,WW.stage.camera.projectionMatrix.elements,
+             document.querySelector('.ov-pomo')?.textContent,document.querySelector('.g-ring-fg')?.style.strokeDashoffset,
+             document.querySelector('#chat .chat-list')?.textContent,WW.controlHorror.still];
         window.shotState=()=>[WW.meta.shots(),s.said['meta:shotStep']||0,WW.story.current.kick.counts.shots||0];
     }""")
     page.wait_for_timeout(500)
@@ -116,7 +137,7 @@ def trigger(page, folder, phone, safe=False):
     page.wait_for_timeout(2300)
     if safe:
         # 正在按圆珠笔时突然暂停，旧版会等着已经停住的手，永远轮不到拍屏。
-        page.evaluate("WW.ui.live.safeMode(true); void WW.action.perform('click_pen')")
+        page.evaluate("WW.ui.live.safeMode(true); WW.ui.live.setCam('hand'); void WW.action.perform('click_pen')")
         page.wait_for_function("WW.action.current()?.id==='click_pen'")
     button(page, MUTE if phone else PAUSE, phone)
     page.wait_for_function("trace.phases.length", timeout=35000)
@@ -128,10 +149,27 @@ def trigger(page, folder, phone, safe=False):
             page.screenshot(path=folder / f"{phase}.png")
             print(phase, flush=True)
             previous = phase
+            if phase == "freeze":
+                page.wait_for_timeout(490)
+                key = page.locator(".control-reverse-pause")
+                rect = key.bounding_box()
+                size = page.viewport_size
+                assert rect and rect["width"] >= .24 * min(size.values()), rect
+                assert abs(rect["x"] + rect["width"]/2 - size["width"]/2) < 3
+                assert key.evaluate("e=>new DOMMatrix(getComputedStyle(e).transform).m11<0")
+                stamp = page.evaluate("stillState()")
+                assert stamp[-1]
+                page.screenshot(path=folder / "pause.png")
+                page.wait_for_timeout(650)
+                assert stamp == page.evaluate("stillState()")
             if phase == "hit":
-                page.wait_for_timeout(280)
-                assert page.locator(".controls-impact video").count() == (0 if safe else 1)
-                page.screenshot(path=folder / "close.png")
+                assert not page.locator(".control-pause-view").count()
+                if not safe:
+                    page.locator(".controls-impact video").wait_for(timeout=4000)
+                    page.wait_for_timeout(150)
+                    page.screenshot(path=folder / "close.png")
+                else:
+                    assert not page.locator(".controls-impact video").count()
         if phase == "black":
             break
         page.wait_for_timeout(35)
@@ -169,6 +207,12 @@ def trigger(page, folder, phone, safe=False):
     assert [k for k, _ in result["phases"]] == ["start", "freeze", "hit", "black"]
     assert result["impact"] == [0, 0, page.viewport_size["width"], page.viewport_size["height"]]
     assert result["cracks"] == 2
+    lens = result["camera"]
+    assert lens["samples"] > 10 and lens["peak"] > 1.5 and lens["drift"] < 1.5 and not lens.get("canvasMoved"), lens
+    times = dict(result["phases"])
+    assert times["hit"] - times["freeze"] > 9800, times
+    if not safe:
+        assert times["black"] - times["hit"] > 1800, times
     assert any(abs(at - result["phases"][2][1]) < 50 for at in result["pounds"])
     assert result["captions"][-2:] == ["button", "trapped"]
     if phone:

@@ -209,7 +209,7 @@ export async function createStage(host, opts = {}) {
   };
   const fxState = { phone: 0, mon: 0, monPulse: 0, steamPush: 0, steam: [], steam2: [], steamOn: true, steam2On: false, lightning: 0, flashLight: 0 };
   const phN = new V3();
-  let restChair;
+  let restChair, controlCrop = null;
   function turnRestChair(yaw, back = 0) {
     if (!yaw && !back) {
       restChair?.el.remove();
@@ -225,6 +225,23 @@ export async function createStage(host, opts = {}) {
   }
   const env = {
     camera, renderer,
+    // 用同一台直播镜头裁切房间底图、三维道具、人物和杯口热气。
+    controlShot(zoom,anchorY) {
+      if (zoom != null && zoom <= 1.001) zoom = 1;
+      controlCrop = zoom == null ? null : {zoom,anchorY};
+      if (camState.shot !== 'stream' || dolly.anim) return;
+      if (zoom == null) {
+        camState.zoomAt = null;
+        updateFaceKeep();
+        camState.zoom = faceKeep.z;
+      } else {
+        if (camState.zoom === zoom && camState.zoomAt?.[1] === anchorY) return;
+        camState.zoom = zoom;
+        camState.zoomAt = [.5,anchorY];
+      }
+      applyCamera();
+      if (paused || window.WW?.controlHorror?.frozen) drawFx(0);
+    },
     controlPoint({x,y}, depth) {
       const b = gl.getBoundingClientRect(), eye = camera.position;
       const ray = new V3((x-b.left)*2/b.width-1,1-(y-b.top)*2/b.height,.5).unproject(camera).sub(eye);
@@ -628,7 +645,11 @@ export async function createStage(host, opts = {}) {
     fx.width = Math.round(hw * frame.dpr); fx.height = Math.round(hh * frame.dpr);
     Object.assign(room.style, { width: vw + 'px', height: vh + 'px' });
     rain.layout(vw, vh);
-    updateFaceKeep(); if (camState.shot === 'stream') camState.zoom = faceKeep.z;
+    updateFaceKeep();
+    if (camState.shot === 'stream') {
+      camState.zoom = controlCrop?.zoom ?? faceKeep.z;
+      if (controlCrop) camState.zoomAt = [.5,controlCrop.anchorY];
+    }
     applyCamera();
     if (paused) { rain.draw(0); drawFx(0); }
   }
@@ -869,7 +890,7 @@ export async function createStage(host, opts = {}) {
     if (outside) loop.outAt = now; // pip.js is driving: rAF stops resetting loop.last, so its next call steps by real time
     if (!outside && (loop.hidden || !loop.inView || loop.manual)) { if (now - (loop.outAt || 0) > 250) loop.last = now; return false; } // (not while pip.js drives frames: its renderOnce steps by real elapsed time)
     if (scr.on) { loop.last = now; return false; } // scream: its own frames; everything else holds where it was
-    if (loop.freeze) { loop.last = now; return false; } // bufferFreeze(): the picture stops dead
+    if (loop.freeze || window.WW?.controlHorror?.still) { loop.last = now; return false; }
     const minDt = 1000 / loop.cap;
     const el = now - loop.last;
     if (el < minDt - 1.5) return false;
@@ -911,10 +932,6 @@ export async function createStage(host, opts = {}) {
     if (loop.resizePending && !frameHeld()) resized();
     if (perf.bodyFrozen === 'room') { perf.update(dt); return; }
     syncPaused();
-    if (window.WW?.controlHorror?.frozen) {
-      if (perf.controlsPending && !document.hidden && document.hasFocus()) perf.update(dt);
-      return;
-    }
     if (paused && !bo.on && !apr.on && !ib.on) { if (stir || perf.controlsPending) perf.update(dt); return; }   // 暂停：热气、雨、显示器、光全停在这一帧
     if (voice.an) {
       // mouth from the voice: RMS of the analyser's waveform, fast attack, slower release, capped
@@ -924,6 +941,11 @@ export async function createStage(host, opts = {}) {
       voice.v += (target - voice.v) * (1 - Math.exp(-dt * (target > voice.v ? 28 : 11)));
       perf.voiceAA = voice.v;
     } else if (perf.voiceAA) { perf.voiceAA = Math.max(0, perf.voiceAA - dt * 2); }
+    // 她按住网页时，房间和摄像机不再走，仍要让嘴型跟上她的声音。
+    if (window.WW?.controlHorror?.frozen) {
+      if (perf.controlsPending && !window.WW.controlHorror.still && !document.hidden && document.hasFocus()) perf.update(dt);
+      return;
+    }
     const tgt = ib.on && !ib.lit ? 1 : 0;
     if (Math.abs(tgt - ib.mix) > 0.001) {
       ib.mix += (tgt - ib.mix) * (1 - Math.exp(-dt / (ib.on ? 0.22 : 0.35)));

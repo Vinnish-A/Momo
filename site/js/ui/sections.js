@@ -250,7 +250,7 @@
   });
   let visSec = 0;
   setInterval(() => {
-    if (!points.auto || doc.visibilityState !== 'visible' || ui.live.isPaused() || !_.named()) return;
+    if (!points.auto || doc.visibilityState !== 'visible' || WW.controlHorror?.frozen || ui.live.isPaused() || !_.named()) return;
     if (++visSec % 60 === 0) points.add(WW.director?.st?.beat5_completed ? 5 : 10, { silent: true });   // 第一幕之后减半（perks.js 头注释）
   }, 1000);
   renderPts();
@@ -697,6 +697,7 @@
     return x != null ? t('watchedFor', { dur: presence(x) }) : '';
   }
   setInterval(() => {
+    if (WW.controlHorror?.frozen) return;
     for (const n of doc.querySelectorAll('[data-watch]')) {
       const m = members.get(n.dataset.watch);
       if (m) { const tx = watchedText(m); if (n.textContent !== tx) n.textContent = tx; }

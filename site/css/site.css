@@ -3072,3 +3072,20 @@ html.controls-locked { overflow:hidden; scrollbar-gutter:auto; }
 .control-crack { position:absolute; z-index:1002; width:115vmax; max-width:none; opacity:.56; mix-blend-mode:screen; }
 .control-crack-L { transform:translate(-66.8%,-57.62%); }
 .control-crack-R { transform:translate(-32.88%,-48.34%); }
+
+/* 这是寞寞按向观众的那一面，位于整张网页上方。 */
+.control-pause-view {
+  position:fixed; inset:0; z-index:2147483603; display:grid; place-items:center; pointer-events:none;
+  background:radial-gradient(ellipse at center,#090b110b 0%,#0b0d1729 53%,#04061080 100%);
+}
+.control-reverse-pause {
+  width:clamp(132px,27vmin,280px); aspect-ratio:1; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; gap:11%;
+  background:linear-gradient(138deg,#f3f7ff24,#24283275 38%,#080c178a);
+  border:1px solid #ffffff85; box-shadow:inset 2px 3px 3px #fff4,inset -2px -3px 7px #0004,0 10px 48px #0004;
+  backdrop-filter:blur(3px) saturate(.64);
+}
+.control-reverse-pause i {
+  height:45%; width:12%; border-radius:1.1vmin; background:linear-gradient(110deg,#fff,#e6eaf0c9);
+  box-shadow:1px 2px 1px #ffffff80 inset,-2px -2px 2px #151c2838 inset,0 3px 11px #0004;
+}

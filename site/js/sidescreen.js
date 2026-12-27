@@ -274,7 +274,7 @@
 
   // ---------------------------------------------------------------- 主循环
   function draw() {
-    if (!WW.stage || WW.stage.buffering || WW.ui.live.isPaused()) return;
+    if (!WW.stage || WW.stage.buffering || WW.ui.live.isPaused() || WW.controlHorror?.frozen) return;
     if (!S.bound) { WW.stage.monitorScreen(cv, { fps: 12 }); S.bound = true; }
     if (doc.hidden) return;
     const now = performance.now();

@@ -393,6 +393,7 @@
   _.on('story:stage',withdraw);
   _.on('modal:open',withdraw);
   setInterval(()=>{
+    if (WW.controlHorror?.frozen) return;
     const words=signalWords();
     const free=words.length && activeTab==='public' && !composing && !input.disabled && !input.value &&
       !document.hidden && input.offsetWidth && !WW.director.modalOpen && !WW.games?.running && ghost.enabled;
@@ -2063,7 +2064,7 @@
     else if (!giftPop.hidden) paintGiftPop();
   }
   setInterval(() => {
-    if (doc.visibilityState !== 'visible' || gift.steamStopped || !_.named()) return;
+    if (doc.visibilityState !== 'visible' || WW.controlHorror?.frozen || gift.steamStopped || !_.named()) return;
     gift.watch++;
     if (gift.watch % 10 === 0) _.set('watchSec', gift.watch);
     updGift();
@@ -2180,10 +2181,11 @@
       vwBtn.title = headText(v);
       if (ui.live && ui.live.setCount) ui.live.setCount(v);
     };
-    if (!ms) { put(n); renderViewers(); emit('viewers:count', { n }); return n; }
+    if (!ms && !WW.controlHorror?.frozen) { put(n); renderViewers(); emit('viewers:count', { n }); return n; }
     const t0 = performance.now();
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / ms);
+      if (WW.controlHorror?.frozen) { cntRaf = requestAnimationFrame(step); return; }
+      const k = ms ? Math.min(1, (now - t0) / ms) : 1;
       const e = 1 - Math.pow(1 - k, 3);
       put(Math.round(from + diff * e));
       if (k < 1) cntRaf = requestAnimationFrame(step); else { renderViewers(); emit('viewers:count', { n }); }
