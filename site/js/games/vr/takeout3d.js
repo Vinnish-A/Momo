@@ -2,9 +2,9 @@
 // 场景：六层的老居民楼（不是筒子楼）。楼梯一跑九级，转角有窗，每半层一盏声控灯。
 //   up 是 +y，上楼先朝 +x 走一跑（z<0 那边），在窗边右转，再朝 -x 走一跑（z>0 那边）到上一层的门口。
 //   一共搭七层：下楼从第 6 个平台走到底，上楼走到第 7 个，多出来的那层门牌也写 3 楼。
-import { mount, loadVRM, THREE } from './engine.js';
+import { mount, THREE } from './engine.js';
 import { createAnatomicalFpvSystem } from './tongzilou-fpv-hand.js';
-import { MOMO_WRAITH_MODEL_URL } from '../../character-model.js';
+import { towerWraith } from './tongzilou-wraith.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 const ART = 'img/games/takeout/', SND = 'audio/games/takeout/';
@@ -472,52 +472,6 @@ async function building(W, T) {
   return { M, levels, lamps, crumple, skin, R };
 }
 
-// ------------------------------------------------------------------ driveWraith 认的骨架接口（和 behind.js 里那份一样）
-function skeleton(vrm) {
-  const names = {};
-  for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head']) names[n] = n;
-  const limbs = { shoulder: 'Shoulder', upperArm: 'UpperArm', lowerArm: 'LowerArm', hand: 'Hand', upperLeg: 'UpperLeg', lowerLeg: 'LowerLeg', foot: 'Foot', thumb1: 'ThumbMetacarpal', thumb2: 'ThumbProximal', thumb3: 'ThumbDistal' };
-  for (const [short, long] of [['index', 'Index'], ['mid', 'Middle'], ['ring', 'Ring'], ['little', 'Little']]) [['1', 'Proximal'], ['2', 'Intermediate'], ['3', 'Distal']].forEach(([n, part]) => { limbs[short + n] = long + part; });
-  for (const [short, long] of Object.entries(limbs)) { names[short + 'L'] = 'left' + long; names[short + 'R'] = 'right' + long; }
-  vrm.scene.updateMatrixWorld(true);
-  const boneIndexByName = {}, bones = [], rest = [], restPos = [], worldRestQuats = [], turn = new THREE.Quaternion(), euler = new THREE.Euler();
-  for (const [short, long] of Object.entries(names)) {
-    const bone = vrm.humanoid.getRawBoneNode(long); boneIndexByName[short] = bones.length;
-    bones.push(bone); rest.push(bone.quaternion.clone()); restPos.push(bone.position.clone()); worldRestQuats.push(bone.getWorldQuaternion(new THREE.Quaternion()));
-  }
-  const back = worldRestQuats.map((q) => q.clone().invert());
-  return {
-    modelPivot: vrm.scene, bones, boneIndexByName, restPos, worldRestQuats,
-    setBoneCharEuler(name, x, y, z) { const i = boneIndexByName[name]; if (i === undefined) return; turn.setFromEuler(euler.set(x, y, z)); bones[i].quaternion.copy(rest[i]).multiply(back[i]).multiply(turn).multiply(worldRestQuats[i]); },      // 头发由模型自己的弹簧骨带
-    setFacialHorrorMorph(whisper, jaw) { vrm.expressionManager.setValue('wraithWhisper', whisper); vrm.expressionManager.setValue('wraithRattle', jaw); },
-  };
-}
-
-// ------------------------------------------------------------------ 她那条旧白裙子：只改这一局里的材质，模型不动
-// 破成锯齿的裙边和袖口补齐，加上往下坠的褶子，布比皮肤亮，黑里头也看得出是裙子
-function dress(m) {
-  const mat = m.material, im = mat.map.image, w = 1024, h = 1024, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h;
-  // 褶子：下摆是竖着坠的长褶，身上和袖子是皱巴巴的碎褶（两层弯过的波叠起来，别成了条纹）
-  const wave = (a) => 1 - Math.abs(Math.sin(a)), soft = (a) => 0.5 + 0.5 * Math.sin(a), H = (u, v) => {
-    const q = u + 0.02 * Math.sin(v * 31 + Math.sin(u * 19) * 2), r = v + 0.025 * Math.sin(u * 27 + Math.sin(v * 23) * 2.4), long = clamp((v - 0.2) * 3, 0, 1) * (v < 0.785 ? 1 : 0);
-    const pleat = wave(q * 44 + Math.sin(v * 6) * 0.9) * 0.6 + wave(q * 71 + 1.3 + Math.sin(v * 4) * 1.4) * 0.4, crush = wave(q * 58 + r * 7) * 0.5 + wave(q * 91 - r * 12 + 2) * 0.24 + soft(q * 21 + r * 52) * 0.2; return lerp(crush, pleat, long);
-  };
-  x.fillStyle = '#474a42'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h); const d = x.getImageData(0, 0, w, h), D = d.data, S = 512, hs = new Float32Array(S * S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) hs[j * S + i] = H(i / S, j / S);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (j * w + i) * 4, f = hs[(j >> 1) * S + (i >> 1)], k = (0.5 + 0.62 * f) * (0.9 + 0.1 * Math.sin(i * 1.9) * Math.sin(j * 1.9)); D[q] *= k * 1.0; D[q + 1] *= k * 0.95; D[q + 2] *= k * 0.8; D[q + 3] = 255; } x.putImageData(d, 0, 0);
-  const map = new THREE.CanvasTexture(c); map.flipY = mat.map.flipY; map.colorSpace = mat.map.colorSpace; map.wrapS = mat.map.wrapS; map.wrapT = mat.map.wrapT; map.anisotropy = 4;
-  const n = document.createElement('canvas'), y = n.getContext('2d', { willReadFrequently: true }); n.width = n.height = S; const e = y.createImageData(S, S), G = (i, j) => hs[((j + S) % S) * S + (i + S) % S];
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const dx = (G(i + 1, j) - G(i - 1, j)) * 3.4, dy = (G(i, j + 1) - G(i, j - 1)) * 3.4, l = Math.hypot(dx, dy, 1), q = (j * S + i) * 4; e.data[q] = (-dx / l * 0.5 + 0.5) * 255; e.data[q + 1] = (dy / l * 0.5 + 0.5) * 255; e.data[q + 2] = (1 / l * 0.5 + 0.5) * 255; e.data[q + 3] = 255; } y.putImageData(e, 0, 0);
-  const nor = new THREE.CanvasTexture(n); nor.flipY = map.flipY; nor.wrapS = nor.wrapT = THREE.RepeatWrapping;
-  Object.assign(mat, { map, normalMap: nor, alphaTest: 0, transparent: false, roughness: 0.95 }); mat.normalScale.set(0.8, 0.8); mat.color.setScalar(1.7); mat.needsUpdate = true;
-}
-// 裙子底下看不见的身体不画：走路时膝盖就戳不出来
-function undress(m) {
-  const g = m.geometry, p = g.attributes.position, ix = g.index, keep = [], under = (i) => { const x = Math.abs(p.getX(i)), y = p.getY(i); return y > 0.24 && x < 0.49 && (x > 0.1 || y < 1.27); };
-  for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (!(under(a) && under(b) && under(c))) keep.push(a, b, c); }
-  g.setIndex(keep); m.material.color.multiplyScalar(0.42);
-}
-
-// ------------------------------------------------------------------ 灯、镜头、手、袋子、架子、门、它
 function stageUp(W, X, T) {
   const { M, levels, lamps, crumple, skin } = X.B, { scene, camera } = W;
   // ---- 灯
@@ -687,7 +641,7 @@ function stageUp(W, X, T) {
     fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ vec4 c = texture2D(t, u); vec3 k = clamp(c.rgb / max(c.a, 0.001), 0.0, 1.0); gl_FragColor = vec4(mix(k * 12.92, 1.055 * pow(k, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, k)) * c.a, c.a); }' });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), overM); over.add(quad); W.disposers.push(() => { big?.dispose(); quad.geometry.dispose(); overM.dispose(); });
   const plain = W.render, rd = W.renderer, headAt = V();
-  const layer = (n) => X.her.vrm.scene.traverse((q) => { if (q.isMesh) q.layers.set(n); });
+  const layer = (n) => X.her.rig.root.traverse((q) => { if (q.isMesh) q.layers.set(n); });
   // 借灯：主灯从下往上打脸，另一盏勾头发的边
   const lent = (fn) => {
     const was = lampsAll.map((l) => [l, l.intensity]), s = spot, a = [s.color.getHex(), s.decay, s.distance, s.angle, s.penumbra, s.shadow.autoUpdate], p0 = s.position.clone(), t0 = s.target.position.clone(), b = [fillB.color.getHex(), fillB.decay, fillB.distance], b0 = fillB.position.clone(), bg = scene.background, fog = scene.fog.density;
@@ -728,27 +682,31 @@ function stageUp(W, X, T) {
   X.warm = async () => {
     const all = []; scene.traverse((o) => { if ((o.isMesh || o.isPoints) && !Array.isArray(o.material)) all.push(o); }); await X.brew(all);
   };
-  // 她的表情有六十多个变形目标，显卡驱动会把那个循环整个摊开编，一套要一两秒：次数改成从贴图里读，就摊不开了
-  const LOOPS = ['morphnormal_vertex', 'morphtarget_vertex'].map((k) => [`#include <${k}>`, THREE.ShaderChunk[k].replace('i < MORPHTARGETS_COUNT', 'i < textureSize( morphTargetsTexture, 0 ).z')]);
-  const lighten = (m) => { const own = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); sh.vertexShader = LOOPS.reduce((a, [k, to]) => a.replace(k, to), sh.vertexShader); }; m.customProgramCacheKey = () => key + '|loop'; };
-  X.loadHer = async (coming) => {
-    const nap = () => new Promise((r) => setTimeout(r, 0)), vrm = await coming;
-    if (!vrm || W.dead) return; const mine = []; vrm.scene.traverse((m) => { if (m.isMesh) mine.push(m); });
-    for (const m of mine) {
-      if (/EyeIris/.test(m.material.name)) { m.material = new THREE.MeshPhysicalMaterial({ map: m.material.map, roughness: 0.32, specularIntensity: 0.09 }); W.ps1ify(m); }      // 眼珠死黑，只有角膜上一点很弱的湿光
-      if (/^Gown/.test(m.material.name)) { await nap(); dress(m); await nap(); } else if (/^Body/.test(m.material.name)) undress(m);
-      m.material.dithering = true; if (/HAIR/.test(m.material.name)) { m.material.roughness = 0.6; m.material.color.setScalar(0.85); }
-      if (m.geometry.morphAttributes.position) { m.castShadow = false; lighten(m.material); }      // 五官不投影子：头的影子有头发撑着
-    }
-    const root = new THREE.Group(); root.add(vrm.scene); root.visible = false; scene.add(root);
-    // 头发跟着她整个人走，只有她自己低头、晃，才甩：转身、挪地方不甩，不然长发横着飞出去
-    // 模型里的头发没有重量，低头的时候会硬邦邦撅成一个壳：给它重量，往下垂
-    for (const j of vrm.springBoneManager.joints) { j.center = vrm.scene; if (/Hair/.test(j.bone.name)) j.settings.gravityPower = 3.2; }
-    const ch = skeleton(vrm), monster = { x: 0, y: 0, z: 0, speed: 0, mode: 'away', gaze: 0 }, state = { monster, px: 0, py: 0, pz: 0 }, act = window.WW.action;
-    const h = { root, vrm, bone: { head: vrm.humanoid.getRawBoneNode('head'), chest: vrm.humanoid.getRawBoneNode('chest') }, rig: { root: vrm.scene, ch, freezeStareTimer: 0, blinkCooldown: 0 }, face: false, push: 1, ft: 0, from: { roll: 0, x: 0, y: 0 }, t: 0, act: '', gaze: 0, speed: 0 };
-    const pose = (dt, dist) => { h.t += dt; driveWraith(act, h.rig, state, dt, h.t, dist); vrm.expressionManager.update(); vrm.scene.updateMatrixWorld(true); const n = Math.max(1, Math.ceil(dt * 60)); for (let i = 0; i < n; i++) vrm.springBoneManager.update(dt / n); };
+  X.loadHer = async (actor) => {
+    await actor.ready();
+    if (W.dead) return;
+    const {rig}=actor, {ch}=rig, figure=rig.root, mine=[];
+    figure.traverse(m=>{
+      if(!m.isMesh)return;
+      mine.push(m);
+      m.material.dithering=true;
+      const shaderKey=m.material.customProgramCacheKey();
+      m.material.customProgramCacheKey=()=>shaderKey;
+    });
+    W.ps1ify(figure);
+    const root=new THREE.Group();
+    root.add(figure); root.visible=false; scene.add(root);
+    const monster={x:0,y:0,z:0,speed:0,mode:'away',gaze:0};
+    const state={monster,px:0,py:0,pz:0};
+    const h={root,rig,bone:{head:ch.bones[ch.boneIndexByName.head]},face:false,push:1,ft:0,
+      from:{roll:0,x:0,y:0},t:0,act:'',gaze:0,speed:0};
+    const pose=(dt,dist)=>{
+      h.t+=dt;
+      driveWraith(window.WW.action,rig,state,dt,h.t,dist);
+      figure.updateMatrixWorld(true);
+    };
     // 摸黑往前走：低着头，两只手垂着晃；脚落地和脚步声是同一下，踩在真的那一级上。站住的时候也不是死的：身子慢慢晃，头一点点歪
-    const eyeAt = V(), sole = V(), floor = (x, z) => { sole.set(x, 0, z); vrm.scene.localToWorld(sole); return clamp(groundAt(sole.x, root.position.y, sole.z) - root.position.y, -0.24, 0.24); };
+    const eyeAt = V(), sole = V(), floor = (x, z) => { sole.set(x, 0, z); figure.localToWorld(sole); return clamp(groundAt(sole.x, root.position.y, sole.z) - root.position.y, -0.24, 0.24); };
     h.walk = (dt) => {
       const p = root.position, a = h.act, f = V(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)), crawl = a === 'crawl'; camera.getWorldPosition(eyeAt);
       const face = a === 'look' || a === 'breath' || a === 'lunge' || a === 'snap' || crawl; h.gaze = a === 'snap' ? 1 : clamp(h.gaze + dt * (face ? 0.85 : -2), 0, 1);
@@ -756,13 +714,22 @@ function stageUp(W, X, T) {
       if (crawl) monster.y += dt * 0.95 * 0.57; monster.groundAt = h.flip || crawl ? null : floor;
       Object.assign(monster, { mode: a === 'lunge' ? 'chase' : 'away', gaze: a === 'look' || a === 'snap' ? Math.max(0.01, h.gaze) : 0, whisper: a === 'breath' || a === 'look' && h.gaze >= 1, speed: crawl ? 0.95 : h.speed, onStairs: crawl }); root.updateMatrixWorld(true);
       if (h.rig.motion && h.dist != null) h.rig.motion.dist = h.dist - monster.speed * dt; pose(dt, a === 'lunge' ? 1 : 9);
-      if (!h.speed && a !== 'lunge' && !crawl) { const t = h.t; vrm.scene.rotation.z = Math.sin(t * 0.9) * 0.018; vrm.scene.rotation.x = Math.sin(t * 0.63 + 1) * 0.012; h.bone.head.rotateZ(Math.sin(t * 0.55) * 0.1); h.bone.chest.rotateX(Math.sin(t * 1.7) * 0.025); } else vrm.scene.rotation.set(0, 0, 0);
     };
-    h.lunge = (dt) => { monster.groundAt = null; vrm.scene.rotation.set(0, 0, 0); Object.assign(state, { px: 0, py: closeCam.position.y - 1.6, pz: NEAR }); Object.assign(monster, { mode: 'chase', gaze: 0.65, speed: 0, whisper: false, onStairs: false }); pose(dt, NEAR); };
-    // 换姿势：长头发别甩出去，趁没人看见垂好
-    h.settle = (go, n = 12) => { h.rig.initialized = false; h.gaze = 0; go(0); vrm.springBoneManager.reset(); for (let i = 0; i < 24; i++) vrm.springBoneManager.update(1 / 60); for (let i = 0; i < n; i++) go(1 / 30); };
-    X.her = h; h.settle(h.lunge); await nap(); await X.brew(mine); if (W.dead) return;
-    faceRoot.add(vrm.scene); layer(FACE); drawClose(); layer(0); root.add(vrm.scene); X.ready = true;
+    h.lunge = (dt) => { monster.groundAt = null; Object.assign(state, { px: 0, py: closeCam.position.y - 1.6, pz: NEAR }); Object.assign(monster, { mode: 'chase', gaze: 0.65, speed: 0, whisper: false, onStairs: false }); pose(dt, NEAR); };
+    h.settle=(go,n=12)=>{
+      rig.initialized=false;
+      h.gaze=0;
+      rig.deferSurface=true;
+      go(0);
+      for(let i=1;i<n;i++)go(1/30);
+      rig.deferSurface=false;
+      go(1/30);
+    };
+    X.her=h;
+    h.settle(h.lunge);
+    await X.brew(mine);
+    if(W.dead)return;
+    faceRoot.add(figure); layer(FACE); drawClose(); layer(0); root.add(figure); X.ready = true;
   };
   // 她站在 p，脸朝 yaw。act：''走路、stand 站着、look 慢慢抬头看你、snap 猛地扭过头、breath 凑到耳边、lunge 扑过来、crawl 手脚并用爬上来；flip 倒吊着
   X.herAt = (p, yaw, { act = '', speed = 0, dist = null, k = 1, flip = false, n = 12 } = {}) => {
@@ -770,9 +737,9 @@ function stageUp(W, X, T) {
     let d = yaw - h.root.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); h.root.rotation.set(0, first ? yaw : h.root.rotation.y + clamp(d, -turn, turn), flip ? Math.PI : 0); h.flip = flip;
     h.act = act; h.speed = speed; h.dist = dist; h.root.visible = X.herOn = true; if (first) h.settle(h.walk, n); W.dark(h.root, k);
   };
-  X.herOff = () => { const h = X.her; X.herOn = false; X.glare = 0; if (h) { h.root.visible = false; if (h.face) { h.face = false; h.root.add(h.vrm.scene); layer(0); crisp(false); } window.WW.action.endTrack('wraith'); } X.flash = 0; };
+  X.herOff = () => { const h = X.her; X.herOn = false; X.glare = 0; if (h) { h.root.visible = false; if (h.face) { h.face = false; h.root.add(h.rig.root); layer(0); crisp(false); } window.WW.action.endTrack('wraith'); } X.flash = 0; };
   // 脸对着脸，嘴已经张着
-  X.herFace = (from = {}) => { const h = X.her; if (!h || !X.ready) return false; h.from = Object.assign({ roll: 0, x: 0, y: 0 }, from); h.ft = 0; h.root.visible = false; faceRoot.add(h.vrm.scene); layer(FACE); W.dark(h.vrm.scene, 1); h.settle(h.lunge, X.settleN || 30); h.face = X.herOn = true; h.push = 1; X.flash = 1; crisp(true); return true; };
+  X.herFace = (from = {}) => { const h = X.her; if (!h || !X.ready) return false; h.from = Object.assign({ roll: 0, x: 0, y: 0 }, from); h.ft = 0; h.root.visible = false; faceRoot.add(h.rig.root); layer(FACE); W.dark(h.rig.root, 1); h.settle(h.lunge, X.settleN || 30); h.face = X.herOn = true; h.push = 1; X.flash = 1; crisp(true); return true; };
   // 眼前正对着她的脸：头一帧就看着，不是慢慢转过去
   X.herHead = (v = V()) => X.her && X.ready ? X.her.bone.head.getWorldPosition(v) : null;
   function herTick(dt) { const h = X.her; if (!h || !X.herOn || !dt) return; if (h.face) { h.push += dt * 0.5; h.ft += dt; h.lunge(dt); } else h.walk(dt); }
@@ -1101,7 +1068,9 @@ export async function open(g, T, o) {
   P.root.classList.add('wwg-takeout'); P.root.style.animation = 'none'; P.body.append(o.cover);      // 面板不淡入：淡入那一下会露出后面的直播间
   const S = sound(g, W), A = WW.audio, H = hud(g, W, (k) => X.press?.(k)); mark('open');
   const load = async () => {
-    const snd = S.load(), coming = loadVRM(W, MOMO_WRAITH_MODEL_URL, { pbr: true }).catch((e) => { console.error('[takeout] 它没来', e); return null; }); [X.B, X.denim] = await Promise.all([building(W, T), W.tex('img/games/pbr/denim_fabric_diff.jpg', { repeat: [2, 3], max: 512 })]); if (W.dead) return;
+    const snd=S.load(), coming=towerWraith();
+    W.disposers.push(()=>coming.dispose());
+    [X.B, X.denim] = await Promise.all([building(W, T), W.tex('img/games/pbr/denim_fabric_diff.jpg', { repeat: [2, 3], max: 512 })]); if (W.dead) return;
     mark('built'); stageUp(W, X, T); X.up = route(T, true); X.down = route(T, false); await document.fonts?.ready; X.place(); await X.warm(); mark('stairs'); if (W.dead) return;
     await X.loadHer(coming); mark('her'); if (W.dead) return; await snd; wire(X, { g, W, S, H, T }); pace(W, X); await X.rehearse({ again: false, home: false, name: g.opts.name || window.WW.games.myName(), seed: g.opts.seed }); if (W.dead) return; await W.gauge(); mark('ready');
     if (g.opts.dbg !== undefined) window.__tk = { X, W, S, H, g };

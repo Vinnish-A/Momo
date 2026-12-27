@@ -178,8 +178,19 @@
     const priv = privateBits();
     return C.recent.filter(r => r.self || !priv.some(x => String(r.text || '').includes(x))).slice(-n);
   }
-  function recentForApi(n = 12) {
-    return publicRows(n).map(r => ({id:String(r.id ?? ''), user:r.user, text:r.text, self:r.self}));
+  // 发出请求时再取一次，等打字、演出或排队期间公屏和动作都可能变。
+  function roomView(rows = publicRows(40)) {
+    const live = WW.director.liveState(), t = now();
+    const completed = WW.action.log().filter(a => a.done && !a.interrupted && t-a.startedAt-a.ms <= 30000);
+    return {
+      recent: rows.map(r => ({ user:r.user, text:r.text, self:r.self, her:r.her })),
+      public_posts: WW.ui.qbox.history().filter(row => row.posted)
+        .map(row => ({ q: row.q || row.question, a: row.a || row.answer }))
+        .filter(row => row.q && row.a).slice(0, 12).reverse(),
+      activity: live.activity, study: live.xiaoman, timer: live.pomodoro,
+      completed: completed.map(a => a.clip || a.id), steam: WW.stage?.steamOn,
+      games: gameFacts().slice(-4),
+    };
   }
 
   // ---------- 她打字 ----------
@@ -521,7 +532,7 @@
         name: d?.st?.name || '', reading: d?.st?.reading || '',
         msgs: recs.map((r) => ({ id: String(r.id ?? ''), user: r.user, text: r.text, self: true, to: r.to || '' })),
         to: toViewer,
-        recent: recentForApi(), alive: aliveList(), facts: store().get('facts', []),
+        alive: aliveList(),
         must: player && !atOther, state: Object.assign({}, d?.liveState?.() || {}, sceneState()), last_openers: lastOpeners(),
         stage: d?.st?.stage || 0, uncanny_ok: kind === 'chat' && uncannyOk(),
         seen: lastRec?.seen && Object.assign({ alone: ui().chat.pushed.id === lastRec.id }, lastRec.seen),
@@ -1409,8 +1420,8 @@
   { let n = 0; const re = () => { try { trackScene(); trackLadder(); } catch (e) { /* ignore */ } if (!trackScene.on && ++n < 40) setTimeout(re, 500); }; setTimeout(re, 0); }   // 剧本拍子的开始要听得到
   WW.chat = Object.assign(C, {
     show, system, send, respond, herType, viewerSays, recall, silence, socialWindow, socialLine, present, rateOk, spectate, startChatter, stopChatter,
-    recentForApi, publicRows, aliveList, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
-    crowdLines, crowdNext, crowdTake, crowdSeen, quietRoom, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow, gameFacts,
+    roomView, publicRows, aliveList, later, lastOpeners, initialHistory, historyProvider, line, fill, canSpeak,
+    crowdLines, crowdNext, crowdTake, crowdSeen, quietRoom, scriptOn, scriptHeld, isSticker, callbackLine, uncannyOk, reactNow,
     clearTimers() { for (const t of timers) vClear(t); timers.clear(); },
     bumpEpoch() { C.epoch++; C.queue.length = 0; },
   });

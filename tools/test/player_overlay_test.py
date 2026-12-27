@@ -52,7 +52,7 @@ def check_replay(page):
         "WW.ui.vodPlayer && document.querySelector('.vod-ctl .scrub')?.getAttribute('aria-valuenow')>0"
     )
     page.evaluate("""()=>{
-      WW.ui.vodPlayer.seek(3*3600+47*60+15,true);
+      WW.ui.vodPlayer.seek(1*3600+53*60+34,true);
       document.querySelector('.vod-ctl > button').click();
     }""")
     eye = page.locator(".vod-video .archive-slit")

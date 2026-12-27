@@ -55,10 +55,6 @@
     const scrub = el('div', { class: 'scrub', role: 'slider', tabindex: '0', 'aria-label': (vod.title || ''), 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(st.dur)) });
     const fill = el('div', { class: 'fl' }), thumb = el('div', { class: 'th' });
     const track = el('div', { class: 'tr' }, fill);
-    for (const c of vod.comments || []) {
-      const at = parseAt(c.at);
-      if (at <= st.dur) track.append(el('span', { class: 'tick', style: { left: (at / st.dur) * 100 + '%' } }));
-    }
     scrub.append(track, thumb);
     const tip = el('div', { class: 'scrub-tip', hidden: true }, el('div', { class: 'pv' }), el('span'));
     scrub.append(tip);
@@ -99,6 +95,10 @@
 
     const infoBox = el('div', { class: 'vod-info' });
     if (vod.desc) infoBox.append(el('section', null, el('h3', { text: t('vodDesc') }), el('p', { class: 'vod-desc', text: vod.desc })));
+    const contact = (name, anchor) => {
+      if (WW.vod.DEAD_VOD_ACCOUNTS[name]?.vodId === vod.id) WW.vod.openDeadAccountDm(name);
+      else ui.memberCard.open(name, anchor);
+    };
     const cm = el('ul', { class: 'vod-cmts' });
     for (const c of vod.comments || []) {
       const uName = c.user;
@@ -108,16 +108,10 @@
       const span = el('span', { class: c.deleted ? 'vc-del' : null, text: c.text });
       const body = el('div', null, atBtn, span);
       if (c.deleted) body.append(el('small', { class: 'vc-deltag', text: ' ' + t('cmtDeleted') }));
-      const isDeadAcc = !!(WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(uName));
-      const whoEl = el('div', { class: 'who' + (isDeadAcc ? ' is-dm-clickable' : ''), text: uName });
-      if (isDeadAcc) {
-        const pill = el('button', { type: 'button', class: 'vod-dm-pill', text: '私聊', 'data-dm-user': uName });
-        pill.addEventListener('click', (ev) => { ev.stopPropagation(); WW.vod.openDeadAccountDm(uName); });
-        whoEl.addEventListener('click', () => WW.vod.openDeadAccountDm(uName));
-        whoEl.append(pill);
-      } else if (uName && ui.memberCard) {
+      const whoEl = el('div', { class: 'who', text: uName });
+      if (uName) {
         whoEl.style.cursor = 'pointer';
-        whoEl.addEventListener('click', () => ui.memberCard.open(uName, whoEl));
+        whoEl.addEventListener('click', () => contact(uName, whoEl));
       }
       li.append(el('div', null, whoEl, body));
       // 评论里贴的图：小图，点一下放大、再点收回（帖子里看图那样）；图坏了写「[图片]」
@@ -133,23 +127,18 @@
     if (!(vod.comments || []).length) cm.append(el('li', { style: { color: 'var(--ink-3)' }, text: t('vodNoComments') }));
     infoBox.append(el('section', null, el('h3', { text: t('vodComments') + ((vod.comments || []).length ? ' · ' + vod.comments.length : '') }), cm));
     const left = el('div', { class: 'vod-left' }, video, ctl, infoBox);
-    // 弹幕回放 + E19 历史回放旧观众私聊入口（d0412 橘子汽水 / d0655 阿柚 / d0868 小林）
     const list = el('div', { class: 'chat-list', role: 'log' });
     const offNote = el('div', { class: 'off-note', hidden: true, text: t('vodChatOff') });
     const waitNote = el('div', { class: 'chat-empty', text: '' });
-    const focalDead = WW.vod && WW.vod.focalDeadAccountForVod ? WW.vod.focalDeadAccountForVod(vod.id) : null;
-    let focalStrip = null;
-    if (focalDead) {
-      const dmBtn = el('button', { type: 'button', class: 'vod-dm-pill', 'data-vod-dead-dm': focalDead, text: '私聊' });
-      const nameSpan = el('span', { class: 'who is-dm-clickable', 'data-vod-dead-user': focalDead, text: focalDead, style: { fontWeight: '600', cursor: 'pointer' } });
-      const trigger = (ev) => { ev.stopPropagation(); WW.vod.openDeadAccountDm(focalDead); };
-      dmBtn.addEventListener('click', trigger);
-      nameSpan.addEventListener('click', trigger);
-      focalStrip = el('div', { class: 'vod-focal-viewer', style: { padding: '6px 12px', borderBottom: '1px solid var(--line, #e6e8ec)', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(60,110,145,0.04)' } },
-        el('span', null, el('small', { text: '本场常驻：', style: { color: 'var(--ink-3, #8a919c)' } }), nameSpan),
-        dmBtn);
-    }
-    const chatCol = el('div', { class: 'vod-chat' }, el('h3', { html: icon('chat') + `<span class="vc-htx">${esc(t('vodReplay'))}</span>` }), focalStrip, el('div', { class: 'chat-body' }, list, waitNote, offNote));
+    // 回放跳转会重建弹幕，头像和昵称只在列表上接一次点击。
+    list.addEventListener('click', e => {
+      const anchor = e.target.closest('.m-av, .m-name');
+      const row = anchor?.closest('.msg');
+      if (!row || row.classList.contains('is-self')) return;
+      const name = row.querySelector('.m-name')?.dataset.user;
+      if (name) contact(name, anchor);
+    });
+    const chatCol = el('div', { class: 'vod-chat' }, el('h3', { html: icon('chat') + `<span class="vc-htx">${esc(t('vodReplay'))}</span>` }), el('div', { class: 'chat-body' }, list, waitNote, offNote));
     chatTgl.addEventListener('change', () => {
       st.chatOn = chatTgl.checked;
       chatCol.classList.toggle('is-off', !st.chatOn);
@@ -159,7 +148,11 @@
     dlg.append(el('div', { class: 'vod-body' }, left, chatCol));
     Object.assign(st, { dlg, stageHost, playBtn, bigPlay, timeEl, scrub, fill, thumb, tip, spdBtn, spdMenu, list, waitNote, rows: 0 });
 
-    const posT = (e) => { const r = scrub.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * st.dur; };
+    const posT = e => {
+      const r = scrub.getBoundingClientRect();
+      const t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * st.dur;
+      return WW.vod.scrubTime(vod, t, r.width, e.pointerType === 'touch');
+    };
     let drag = false, tipT = 0;
     // 鼠标搁在进度条上不动，预览过一会儿就收，不挡着后面的画面
     const tipRest = () => { clearTimeout(tipT); tipT = setTimeout(() => { if (!drag) tip.hidden = true; }, 2600); };
@@ -234,6 +227,7 @@
     const now = performance.now();
     const dt = (now - st.last) / 1000;
     st.last = now;
+    if (st.scrub.classList.contains('is-drag')) return;
     if (st.playing && !st.buffering) {
       st.t = Math.min(st.dur, st.t + dt * st.rate);
       if (st.t >= st.dur) { setPlaying(false, "ended"); st.atEnd = true; emit('vod:end', { id: st.id }); }
@@ -317,13 +311,6 @@
     const row = _.renderMsg(m);
     if (!row) return null;
     row.classList.add('is-new');
-    if (m && m.user && WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(m.user)) {
-      const uEl = row.querySelector('.u') || row;
-      uEl.classList.add('is-dm-clickable');
-      uEl.dataset.vodDeadUser = m.user;
-      row.style.cursor = 'pointer';
-      row.addEventListener('click', () => WW.vod.openDeadAccountDm(m.user));
-    }
     list.append(row);
     st.waitNote.hidden = true;
     if (++st.rows > 300) { list.firstElementChild.remove(); st.rows--; }

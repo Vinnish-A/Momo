@@ -61,9 +61,7 @@
   async function turn(kind, key, data = {}, timeoutMs = REPLY_MS) {
     const sid = await session().catch(() => null);
     if (!sid) return null;
-    const body = { ...data, sid, kind, key, heard_scream: heardScream(), dark: WW.sky.dark, dates: dayDates(), visitor: visitor(), paper: paperNow(), activity: WW.momo.activity(), message_id: root.crypto?.randomUUID?.() };
-    const facts = WW.chat.gameFacts();
-    if (facts.length) body.facts = facts.concat(data.facts || []).slice(0, 10);
+    const body = { ...data, ...WW.chat.roomView(), sid, kind, key, heard_scream: heardScream(), dark: WW.sky.dark, dates: dayDates(), visitor: visitor(), paper: paperNow(), message_id: root.crypto?.randomUUID?.() };
     if (data.stage_step) body.stage_step = stageBody(sid, data.stage_step);
     const request = (data.stage_step ? deliver : postMogents)('turn', body, timeoutMs).catch(() => null);
     const result = await (data.stage_step ? WW.lag.cover(request) : request);
@@ -541,7 +539,7 @@
       dates: dayDates(),
       visitor: visitor(),
       paper: paperNow(),
-      activity: WW.momo.activity(),
+      ...WW.chat.roomView(),
       player_name: payload.player_name ?? st.name ?? '',
       day0_seen: payload.day0_seen ?? Boolean(unlocked.includes('d0001') || st.sawDay0),
       visited_underworld: payload.visited_underworld ?? Boolean(st.visitedUnderworld || st.saw1fNotice || rs.saw1fInnerNotice),

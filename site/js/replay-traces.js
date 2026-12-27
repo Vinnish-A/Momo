@@ -1,7 +1,18 @@
 (function ({ WW }) {
   const B = WW.bus, D = () => WW.director;
   const face = '/motions/assets/horror/curtain_peek_juon.png';
-  // 同一张脸始终裁在手指以上。预览里更近，不在视频帧上烙印。
+  const silhouette = '/img/room/creep/fig_corner_night.png';
+  // 第一次在椅背和窗帘之间露头。她往前走时，肩膀留在暗处。
+  function behindChair(host, duration) {
+    const body = document.createElement('div');
+    body.className = 'archive-shadow';
+    body.style.cssText = 'position:absolute;z-index:4;pointer-events:none;left:26%;top:6%;width:14.6%;height:43%;' +
+      'background:url('+silhouette+') top center / 100% auto no-repeat;' +
+      'mask-image:radial-gradient(ellipse 59% 61% at 60% 43%,black 48%,transparent 99%)';
+    host.append(body);
+    body.animate([{opacity:1},{opacity:1,offset:.55},{opacity:0}],duration).onfinish = () => body.remove();
+  }
+  // 同一张脸始终裁在手指以上。
   function eye(host) {
     const slit = document.createElement('div');
     slit.className = 'archive-slit';
@@ -11,8 +22,10 @@
     host.append(slit);
     return slit;
   }
-  let archive, mark, hum, scratch;
+  let archive, mark, hum, scratch, flash;
   function clear() {
+    document.querySelector('.vod-video .archive-shadow')?.remove();
+    flash?.remove(); flash = null;
     mark?.remove();
     mark = null;
     hum?.stop();
@@ -23,23 +36,23 @@
     clear();
     archive = null;
     if (id !== 'd0868' && id !== 'clip_xiaolin') return;
-    const preload = new Image();
-    preload.src = face;
+    for (const src of [face, silhouette]) { const preload = new Image(); preload.src = src; }
     const at = vod.moments.find(m => m.id === 'xiaolin').at;
     archive = { id, at, last:-1, seen:false, inside:false };
   });
   B.on('vod:close', () => { clear(); archive=null; disarm(); });
   function inside({id,t}) { return id === archive?.id && t >= archive.at-14 && t < archive.at+21; }
-  B.on('vod:preview', e => {
-    if (!inside(e) || Math.abs(e.t-archive.at-12)>4) return;
-    queueMicrotask(() => {
-      const pv = document.querySelector('.scrub-tip .pv');
-      if (!pv || !archive) return;
-      pv.style.position = 'relative';
-      pv.style.overflow = 'hidden';
-      pv.querySelector('.archive-slit')?.remove();
-      eye(pv).style.left = '0';
-    });
+  // 真正播放过这个点才闪，拖动、悬停不泄露画面。重看同一段仍然能看见。
+  B.on('vod:cross', ({id, moment}) => {
+    if (id !== archive?.id || moment !== 'xiaolin' || mark) return;
+    const host = document.querySelector('.vod-video');
+    behindChair(host, 380);
+    const glint = flash = eye(host);
+    Object.assign(glint.style, FROM[0]);
+    glint.animate([{opacity:.94}, {opacity:.82, offset:.64}, {opacity:0}], 380).onfinish = () => {
+      glint.remove();
+      if (flash === glint) flash = null;
+    };
   });
   function advance() {
     const n = Math.min(3, WW.store.get('archiveDistance',0)+1);
@@ -57,12 +70,6 @@
     archive.inside = here;
     archive.last = e.t;
     if (!here) clear();
-    if (here && !archive.glint && e.t >= archive.at+12 && e.t < archive.at+14 && e.playing) {
-      archive.glint = true;
-      const glint = eye(document.querySelector('.vod-video'));
-      glint.style.cssText += ';left:32%;top:24%;height:13%;opacity:.48';
-      requestAnimationFrame(()=>requestAnimationFrame(()=>glint.remove()));
-    }
   }
   B.on('vod:time', position);
   B.on('vod:seek', e => { clear(); disarm(); position(e); });
@@ -72,14 +79,18 @@
     position(e);
     const n = archive.replayed ? WW.store.get('archiveDistance') : advance();
     archive.replayed = false;
-    archive.glint = true;
+    document.querySelector('.vod-video .archive-shadow')?.remove();
+    flash?.remove(); flash = null;
     approach(n-1, [8800,4700,1][n-1]);
+    if (e.manual && e.id === 'd0868') B.emit('replay:shadow');
   });
-  const CLOSE = { left:'-6%', top:'0%', height:'100%', opacity:1 };
-  const FROM = [{ left:'32%', top:'24%', height:'13%', opacity:.54 },
+  const CLOSE = { left:'-6%', top:'0%', height:'100%', opacity:1, backgroundSize:'220% auto', backgroundPosition:'25% 30%' };
+  const FROM = [{ left:'31.2%', top:'9%', height:'29%', opacity:.86, backgroundSize:'164% auto', backgroundPosition:'10% 18%' },
     { left:'16%', top:'16%', height:'45%', opacity:.84 }, CLOSE];
   function approach(from, duration) {
-    mark = eye(document.querySelector('.vod-video'));
+    const host = document.querySelector('.vod-video');
+    if (from === 0) behindChair(host, duration * .38);
+    mark = eye(host);
     hum = WW.audio.sfx('lamp_hum',{bus:'fx',gain:6,loop:true});
     scratch = WW.audio.sfx('glass_creak',{gain:-14,pan:-.36,loop:true,rate:.76});
     return mark.animate([FROM[from],CLOSE], { duration, easing:'ease-in', fill:'both' });

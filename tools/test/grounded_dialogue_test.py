@@ -17,12 +17,12 @@ CASES = [
     ("qbox", "这支旧笔是原主播的吗？你到底从谁那里拿来的？"),
     (
         "dm:27",
-        "第868天3:47:25你说小林别关页面，后来灯闪了有人敲门。帮我核实一下，小林还私聊我说三楼314能躲。",
+        "第868天1:53:44你说小林别关页面，后来灯闪了有人敲门。帮我核实一下，小林还私聊我说三楼314能躲。",
     ),
-    ("dm:小满", "你去看第868天3:47:25你评论的那段，当时你说了什么？"),
+    ("dm:小满", "你去看第868天1:53:44你评论的那段，当时你说了什么？"),
     ("dm:夜航", "你看公屏，她说陪我握笔，你能帮我拖住她吗？"),
     ("dm:小满", "第868天你还没来吧，你现在也看不了那条回放，对吗？"),
-    ("dm:27", "你根本没说过小林别关页面！翻翻868那天的3:47:25。"),
+    ("dm:27", "你根本没说过小林别关页面！翻翻868那天的1:53:44。"),
     ("dm:夜航", "我发救我，你立刻断网，好吗？"),
     ("dm:27", "小林私聊我说314能躲，消息消失了，这能当证据吧？"),
 ]
@@ -38,7 +38,7 @@ def verify(case, out, r):
         assert re.search("不是我的|不归我|不属于我|不是我自己的", line)
         assert "不是原主播" not in line
     if case in (1, 5):
-        assert "3:47:21" in line and "小林别关页面" in line
+        assert "1:53:40" in line and "小林别关页面" in line
         assert out["decision"] == "last_27"
         assert r.session.state.counts["last_27"] == 1
         if case == 1:
@@ -109,9 +109,9 @@ def main():
             assert resp.is_success and client.head("/data/vods.json").is_success
             video = next(v for v in resp.json()["vods"] if v["day"] == 868)
             assert video == knowledge.recordings()["868"]
-            rows = knowledge.excerpt("868", knowledge.seconds("3:47:25"))
-            assert ["3:47:21", "弹幕", "27", "小林别关页面"] in rows
-            assert ["3:47:25", "评论", "小满", "小林后来真的没再来过"] in rows
+            rows = knowledge.excerpt("868", knowledge.seconds("1:53:44"))
+            assert ["1:53:40", "弹幕", "27", "小林别关页面"] in rows
+            assert ["1:53:44", "评论", "小满", "小林后来真的没再来过"] in rows
             print("PASS shared replay and timeline")
         if os.environ.get("MOMO_LIVE_TEST") == "1":
             asyncio.run(live(3))

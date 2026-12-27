@@ -380,8 +380,15 @@ html.is-tablemate-clear #chat .ci-send:disabled { background: rgba(255, 255, 255
 .act .ic { width: 17px; height: 17px; }
 .act b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .act-like.is-hit .ic { color: #d65a4a; }
+.act-points b { min-width: 4ch; }
 .act-points .chev { width: 14px; height: 14px; opacity: .6; }
-.act-follow { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 0 16px; }
+/* 两个状态共用同一格。铃铛未显示时仍占位，手机折叠栏照常隐藏整项。 */
+.act-follow { display: inline-grid; place-items: center; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 0 16px; }
+.act-follow > span { grid-area: 1 / 1; display: inline-flex; gap: inherit; align-items: center; white-space: nowrap; }
+.act-follow .follow-off { font-weight: 600; }
+.act-follow .follow-on { font-weight: 500; }
+.act-follow.is-on .follow-off, .act-follow:not(.is-on) .follow-on,
+.act-follow:not(.is-on) + .act-bell { visibility: hidden; }
 .act-follow:hover { background: #7f495a; border-color: #7f495a; color: #fff; }
 .act-follow.is-on { background: var(--paper-3); border-color: var(--line); color: var(--ink-2); font-weight: 500; }
 .followers { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
@@ -761,7 +768,6 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .scrub .fl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
 .scrub .th { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transform: scale(0); transition: transform .12s; }
 .scrub:hover .th, .scrub.is-drag .th, .scrub:focus-visible .th { transform: scale(1); }
-.scrub .tick { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: #c79ba9; opacity: .8; }
 .scrub-tip { position: absolute; bottom: 30px; transform: translateX(-50%); padding: 4px; border-radius: 8px; background: rgba(20, 22, 26, .94); color: #eef1f4; font-size: 12px; text-align: center; pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); white-space: nowrap; }
 .scrub-tip .pv { width: 168px; aspect-ratio: 16 / 9; border-radius: 5px; overflow: hidden; background: #1d2025 center / cover; margin-bottom: 4px; }
 .scrub-tip .pv img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1729,7 +1735,6 @@ img[src*="mirror_ghost"] { object-position: 30% 50% !important; }
 .song-n .ic { width: 15px; height: 15px; color: var(--ink-3); }
 .act-bell { width: 36px; padding: 0; justify-content: center; color: var(--accent); }
 .act-bell.is-off { color: var(--ink-3); }
-.act-bell[hidden] { display: none; }
 .fan-badge.is-follow { background: transparent; color: #c05a3a; border: 1px solid #f0c4b4; padding: 0 4px; }
 html.night-mode .fan-badge.is-follow { border-color: #7a4a3c; color: #e39a82; }
 /* 礼物按钮：一圈进度（满了出数字，轻轻跳一下） */
@@ -1779,7 +1784,6 @@ html.night-mode .fan-badge.is-follow { border-color: #7a4a3c; color: #e39a82; }
   .mw-vod .vod-ctl { flex: none; position: sticky; top: var(--vh169); z-index: 6; margin: 0; padding: 2px 10px 4px; background: var(--card); border-bottom: 1px solid var(--line); }
   .mw-vod .vod-chat { flex: none; order: 1; height: max(190px, calc(100% - var(--vh169) - 124px)); min-height: 0; border-top: 0; }
   .mw-vod .vod-chat h3 { padding: 8px 14px; }
-  .mw-vod .vod-chat h3:has(button) + .vod-focal-viewer { display: none !important; }
   .mw-vod .vod-chat .chat-body { min-height: 0; }
   .mw-vod .vod-chat .chat-list { overscroll-behavior: auto; }
   .mw-vod .vod-info { order: 2; margin: 0; padding: 14px 14px 26px; border-top: 1px solid var(--line); background: var(--card); }
@@ -1804,7 +1808,7 @@ html.night-mode .fan-badge.is-follow { border-color: #7a4a3c; color: #e39a82; }
   .ib-actions .act { padding: 0 9px; flex: none; white-space: nowrap; }
   .ib-actions .act-points > span { display: none; }
   .ib-actions .act-follow { padding: 0 12px; }
-  .ib-actions .act-follow.is-on .ic { display: none; }
+  .ib-actions .act-follow .follow-on .ic { display: none; }
   .ib-actions .act-bell { width: 34px; padding: 0; }
   .ib-actions .followers { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; text-align: right; font-size: 12px; }
 }
@@ -2142,31 +2146,6 @@ html.ib-portal-entering body {
 /* =========================================================================
    Historical VOD Dead-Account DM Intercept & 6 Seeded Save Slots UI
    ========================================================================= */
-.vod-cmts .who.is-dm-clickable,
-.dlg-vod .chat-list .msg .u.is-dm-clickable {
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 3px;
-}
-.vod-dm-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(149, 91, 109, 0.35);
-  background: rgba(149, 91, 109, 0.08);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  vertical-align: middle;
-}
-.vod-dm-pill:hover {
-  background: rgba(149, 91, 109, 0.16);
-}
 .dm-card .dm-erased {
   color: #8b939e !important;
   font-style: italic;
@@ -2505,17 +2484,6 @@ html.ib-portal-entering body {
 }
 .d0-pen-tag { color: #f5c96b; font-size: 11px; font-weight: 700; margin-bottom: 3px; }
 
-/* Replay Dead-Account Secret DM (d0412 / d0655 / d0868) */
-.vod-dead-dm-btn, .vod-inline-dm {
-  display: inline-flex; align-items: center; gap: 4px;
-  margin-left: 6px; padding: 1px 7px; border-radius: 99px;
-  border: 1px solid #dcc4cc; background: var(--accent-soft-2);
-  color: var(--accent-ink); font-size: 11.5px; font-weight: 600; cursor: pointer;
-}
-.vod-dead-dm-btn:hover, .vod-inline-dm:hover {
-  background: var(--accent); border-color: var(--accent); color: #fff;
-}
-.vod-dead-dm-btn .ic, .vod-inline-dm .ic { width: 12px; height: 12px; }
 /* ---------- Launcher Home Screen (#launcher-home) ---------- */
 html.launcher-open { overflow: hidden; scrollbar-gutter: auto; }
 .launcher-home {
@@ -2790,6 +2758,17 @@ html.is-tablemate-clear .momo-eternal-typing { bottom: 92px; }   /* 同桌画面
     width: 100%; padding-top: 4px; gap: 6px;
   }
   body.route-live #info-bar.is-expanded .act { height: 30px; padding: 0 10px; font-size: 12px; }
+
+  @media (max-width: 460px) {
+    body.route-live #info-bar.is-expanded .ib-actions { gap: 4px; }
+    body.route-live #info-bar.is-expanded .act { padding-inline: 4px; gap: 3px; justify-content: center; }
+    body.route-live #info-bar.is-expanded .act-points .chev { display: none; }
+  }
+  @media (max-width: 369px) {
+    body.route-live #info-bar.is-expanded .ib-actions { display: grid; grid-template-columns: 1fr 1fr 34px; }
+    body.route-live #info-bar.is-expanded .act-points { width: 100%; }
+    body.route-live #info-bar.is-expanded .followers { margin: auto; }
+  }
 
   /* Mobile Segmented Workspace Bar (#mobile-tabs: 弹幕 | 私聊 | 提问箱 | 回放 | 榜单) */
   body.route-live .mobile-tabs {

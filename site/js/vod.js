@@ -1,4 +1,4 @@
-// 回放：列表、播放器里的第二个舞台、弹幕回放、进度条预览、同名观众、高能进度条、切片（openClip）、
+// 回放：列表、播放器里的第二个舞台、弹幕回放、进度条预览、同名观众、弹幕密度条、切片（openClip）、
 // 第 0 天 360p 原始试播界面（动态 0F:RR 时长 + 21:44 黄圆珠笔特写 + 仅「在吗」在线）、
 // 第 412 / 655 / 868 天已故观众回放私聊触发（4.5s 真相透露 → 寞寞顿住盯镜头 → 原地抹除为 [该消息已被删除]）、
 // 1030 天全量归档确定性合成播放，以及 momo_run_state（真门 0F:RR + 亲密度榜 1–9 名四位已故账号名次派生 1F 密码）。
@@ -292,7 +292,6 @@
 
   const REG_INFO = () => WW.director?.REG_INFO || {};
   const OLD_COLORS = { 橘子汽水: '#c87338', 阿柚: '#b88f28', 小林: '#5c7fa8', 南风: '#7d8f9e', 一颗柠檬: '#a89928', 北北: '#9a7b5f', Kiki: '#b4628c', 豆浆油条: '#a08060', 七月: '#7a6fb0', 陈同学: '#5f7f9a', 一只鹅: '#8a9aa8', 在吗: '#8d8588' };
-  const DECEASED_BY_VOD = { d0412: '橘子汽水', d0655: '阿柚', d0868: '小林' };
   const isHerUser = (u) => u === '寞寞';
 
   const dayTitle = (n) => '陪你自习 · 第' + n + '天';
@@ -304,7 +303,7 @@
   }
 
   function memberOf(name) { return (V.D?.data.members || []).find((m) => m.name === name); }
-  function lineMsg(vod, l, base) {
+  function lineMsg(l, base) {
     const her = isHerUser(l.user) || l.kind === 'her';
     const uName = her ? '寞寞' : (l.user || '');
     const info = REG_INFO()[uName] || REG_INFO()[l.user] || {};
@@ -315,7 +314,6 @@
       self: !!l.self, time: new Date(base + (l.t || 0) * 1000),
       color: info.color || OLD_COLORS[uName], avatar: her ? 'her' : (l.avatar || info.avatar || m?.avatar || 'default'),
       badge: info.level ? '寞莉 Lv.' + info.level : undefined,
-      deadTarget: DECEASED_BY_VOD[vod.id] === uName ? uName : null,
     };
   }
   function baseTime(vod) {
@@ -356,7 +354,6 @@
             id: 'day0_pen',
             at: penAt,
             heat: 0.85,
-            hook: '21:44 · 黄色圆珠笔特写',
             lines: [],
             acts: [{ dt: 0, do: 'stop' }],
           },
@@ -558,7 +555,7 @@
     for (const m of vod.moments || []) {
       for (const l of m.lines || []) ev.push({ t: m.at + l.dt, line: { t: m.at + l.dt, user: isHerUser(l.user) ? '寞寞' : l.user, text: l.text, kind: l.kind || (isHerUser(l.user) ? 'her' : 'viewer') }, m });
       for (const a of m.acts || []) if (!STATE_ACTS.has(a.do)) ev.push({ t: m.at + a.dt, act: a, m });
-      ev.push({ t: m.at + (m.emitAt || 0), found: m });
+      ev.push({ t: momentTime(m), found: m });
     }
     return ev.sort((a, b) => a.t - b.t);
   }
@@ -640,8 +637,7 @@
     clearInterval(cur.poll);
     for (const t of cur.timers || []) clearTimeout(t);
     if (cur.sawPalm) setTimeout(ui().live.curtainReturn, 900);
-    cur.layer?.remove(); cur.heat?.remove(); cur.note?.remove(); cur.slate?.remove();
-    cur.deadBtn?.remove();
+    cur.layer?.remove(); cur.heat?.remove(); cur.slate?.remove();
     // 回放里给旧号发私聊的浮卡属于这场回放，回放关掉就一起收走
     V.dmCard?.querySelector('.dm-x').click();
     V.dmCard = null;
@@ -659,7 +655,12 @@
     const out = {};
     const seg = ((V.D?.data.scrollback?.past) || []).find((p) => p.day === vod.day);
     const gone = (V.D?.data.members || []).filter((m) => m.lastDay === vod.day && !m.regular);
-    if (!seg || !gone.length || vod.clip) return out;
+    if (vod.clip) return out;
+    // 告别后的随机弹幕不能让离场的人回来聊天。
+    for (const m of vod.moments || []) {
+      if (m.after) for (const member of gone) out[member.name] = m.at;
+    }
+    if (!seg || !gone.length) return out;
     const [sh, sm] = String(vod.start || '21:00').split(':').map(Number);
     for (const m of gone) {
       const lines = (seg.lines || []).filter((l) => l.user === m.name);
@@ -668,32 +669,13 @@
       const [h, mi] = String(last.time).split(':').map(Number);
       let dt = (h * 60 + mi - (sh * 60 + sm)) * 60;
       if (dt < 0) dt += 24 * 3600;
-      out[m.name] = dt;
+      out[m.name] = Math.min(out[m.name] ?? Infinity, dt);
     }
     return out;
   }
 
-  function decorateDeadRow(cur, row, msg) {
-    if (!row || !msg || !msg.deadTarget) return;
-    row.classList.add('is-dead-dmable');
-    const nm = row.querySelector('.m-name');
-    if (nm) nm.title = '点击私聊 ' + msg.deadTarget;
-    const chip = doc.createElement('button');
-    chip.type = 'button';
-    chip.className = 'vod-inline-dm';
-    chip.textContent = '私聊';
-    chip.addEventListener('click', (e) => {
-      e.stopPropagation();
-      V.openDeadAccountDm(msg.deadTarget);
-    });
-    const body = row.querySelector('.m-body');
-    if (body) body.append(chip);
-  }
-
   function push(cur, l) {
-    const msg = lineMsg(cur.vod, l, cur.base);
-    const row = ui().vodPlayer?.pushChat?.(msg);
-    decorateDeadRow(cur, row, msg);
+    ui().vodPlayer?.pushChat?.(lineMsg(l, cur.base));
     follow(cur);
   }
   function follow(cur) {
@@ -746,7 +728,11 @@
   }
   function fire(cur, e, s) {
     if (e.line) { push(cur, e.line); return; }
-    if (e.found) { found(cur, e.found); return; }
+    if (e.found) {
+      if (s.playing) bus().emit('vod:cross', { id: cur.id, moment: e.found.id });
+      found(cur, e.found);
+      return;
+    }
     if (e.act && s.playing) runAct(cur, e.act, s.rate || 1);
   }
   function found(cur, m) {
@@ -916,44 +902,6 @@
     if (list) {
       const check = () => setTimeout(() => { cur.follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40; }, 60);
       for (const ev of ['wheel', 'touchmove', 'keydown', 'pointerup']) list.addEventListener(ev, check, { passive: true });
-      // 点击回放弹幕中已故观众（橘子汽水 / 阿柚 / 小林）的头像或昵称即可发起回放私聊
-      const deadWho = DECEASED_BY_VOD[vod.id];
-      if (deadWho) {
-        list.addEventListener('click', (e) => {
-          const row = e.target.closest && e.target.closest('.msg.is-dead-dmable');
-          if (!row) return;
-          if (e.target.closest('.m-name, .m-av')) {
-            e.preventDefault();
-            e.stopPropagation();
-            V.openDeadAccountDm(deadWho);
-          }
-        });
-      }
-    }
-    // 已故观众回放（d0412 / d0655 / d0868）：弹幕回放标题栏右侧挂「私聊 XXX」按钮
-    const deadWho = DECEASED_BY_VOD[vod.id];
-    if (deadWho) {
-      const chatHead = dlg.querySelector('.vod-chat > h3');
-      if (chatHead) {
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'vod-dead-dm-btn';
-        btn.innerHTML = (_?.icon ? _.icon('dm') : '') + `<span>私聊 ${deadWho}</span>`;
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          V.openDeadAccountDm(deadWho);
-        });
-        chatHead.append(btn);
-        cur.deadBtn = btn;
-      }
-    }
-    const tip = dlg.querySelector('.scrub-tip');
-    if (tip) {
-      cur.note = doc.createElement('div');
-      Object.assign(cur.note.style, { maxWidth: '176px', margin: '0 auto 3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '12px', color: '#f6d8b8' });
-      cur.note.className = 'pv-note';
-      cur.note.hidden = true;
-      tip.insertBefore(cur.note, tip.lastChild);
     }
     if (video) {
       const isDay0 = vod.id === 'd0001' || vod.day === 0;
@@ -1102,6 +1050,17 @@
     cur.ctlEls = [rev, dl];
   }
 
+  // 触发时刻、密度峰和拖动落点用同一条时间线。切片保留逐秒定位。
+  const momentTime = m => m.at + (m.emitAt || 0);
+  V.scrubTime = (vod, t, width, touch) => {
+    if (vod.clip || t <= 0 || t >= vod.durSec) return t;
+    let distance = Math.min(touch ? 13 : 8, width * .025), hit;
+    for (const m of vod.moments || []) {
+      const at = momentTime(m), dx = Math.abs(t - at) * width / vod.durSec;
+      if (dx < distance) { hit = at; distance = dx; }
+    }
+    return hit == null ? t : Math.max(0, hit - 10);
+  };
   function heatSvg(vod) {
     const N = 500, dur = vod.durSec || 3600;
     let seed = 0; for (const c of vod.id) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
@@ -1109,7 +1068,7 @@
     const bumps = [{ t: 25, h: 0.34, w: 70 }];
     const at = (s) => String(s).split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
     for (const c of vod.comments || []) bumps.push({ t: at(c.at), h: 0.16, w: dur * 0.004 });
-    for (const m of vod.moments || []) bumps.push({ t: m.at - 6, h: m.heat || 0.5, w: Math.max(40, dur * 0.0035) });
+    for (const m of vod.moments || []) bumps.push({ t: momentTime(m), h: m.heat || 0.5, w: dur * 0.005 });
     for (const l of vod.later || []) bumps.push({ t: l.t, h: 0.08, w: 60 });
     const ys = [];
     let walk = 0.1;
@@ -1130,7 +1089,7 @@
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('class', 'vod-heat');
-    Object.assign(svg.style, { position: 'absolute', left: '0', right: '0', top: '-14px', width: '100%', height: '26px', pointerEvents: 'none', opacity: '.62', transition: 'opacity .15s' });
+    Object.assign(svg.style, { position: 'absolute', left: '0', right: '0', top: '-14px', width: '100%', height: '26px', pointerEvents: 'auto', opacity: '.62', transition: 'opacity .15s' });
     const path = doc.createElementNS(ns, 'path');
     path.setAttribute('d', d);
     path.setAttribute('fill', 'var(--accent, #955b6d)');
@@ -1155,10 +1114,9 @@
       if (e.found && t - e.t < 60) found(cur, e.found);
     }
     for (const l of lines.slice(-280)) {
-      const msg = lineMsg(cur.vod, l, cur.base);
+      const msg = lineMsg(l, cur.base);
       const row = ui().vodPlayer?.pushChat?.(msg);
       row?.classList.remove('is-new');
-      decorateDeadRow(cur, row, msg);
     }
     cur.follow = true;
     follow(cur);
@@ -1188,14 +1146,8 @@
     const v = find(id);
     if (!v) return;
     const P = ui().vodPlayer;
-    const cur = V.cur;
     const dur = v.durSec || 3600;
-    const win = Math.max(16, dur * 0.015);
-    const m = (v.moments || []).find((x) => Math.abs(x.at - 4 - t) <= win);
-    if (cur && cur.note) {
-      cur.note.hidden = !m;
-      cur.note.textContent = m ? (m.hook || '') : '';
-    }
+    const m = (v.moments || []).find(x => Math.abs(momentTime(x) - t) <= Math.max(16, dur * .015));
     const hit = (v.preview || []).find((p) => Math.abs(p.at - t) <= Math.max(45, dur * 0.006));
     if ((hit && hit.img === 'empty') || (m && m.img === 'empty')) { P?.setPreview?.(`./img/room/room_${v.lighting || 'night'}.jpg`); return; }
     if (v.empty) { P?.setPreview?.(`./img/room/room_${v.lighting || 'night'}.jpg`); return; }
@@ -1377,7 +1329,7 @@
       desc: fill(tpl('today_desc', '')), era: 'P', music: 'piano', startAt: start, comments,
       replay, pool: {}, allowSameName: false, thumb: `./img/room/room_${light}.jpg`,
       rec: { name, avatar: S.avatar || 'default', day, plate: `./img/room/room_${light}.jpg`, typeAt, counts, seed: hashStr(name + day + start) },
-      moments: [{ id: 'typed', at: typeAt + 1, heat: 0.7, hook: fill(tpl('today_hook', '我在')), lines: [], acts: [] }],
+      moments: [{ id: 'typed', at: typeAt + 1, heat: 0.7, lines: [], acts: [] }],
     };
   }
 
@@ -1578,10 +1530,6 @@
   };
   V.DEAD_VOD_ACCOUNTS = DEAD_VOD_ACCOUNTS;
   V.isDeadVodAccount = (name) => Boolean(name && Object.prototype.hasOwnProperty.call(DEAD_VOD_ACCOUNTS, name));
-  V.focalDeadAccountForVod = (vodId) => {
-    for (const [nm, cfg] of Object.entries(DEAD_VOD_ACCOUNTS)) if (cfg.vodId === vodId) return nm;
-    return null;
-  };
 
   // 回复只出现一次。浮卡与私聊记录在同一帧被覆盖，关闭回放不取消删除。
   V.openDeadAccountDm = function (account) {
@@ -1592,6 +1540,11 @@
       location.hash = '#/';
       dm.setStatus(account, 'deleted');
       dm.openThread(account);
+      return;
+    }
+    const open = V.dmCard;
+    if (open?.isConnected && open.dataset.from === account && !open.classList.contains('is-out')) {
+      open.querySelector('.dm-inp').focus();
       return;
     }
     const id = dm.show(account, '第' + spec.day + '天回放', {

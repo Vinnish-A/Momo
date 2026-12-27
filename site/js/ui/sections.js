@@ -20,8 +20,10 @@
   const ptsBtn = el('button', { class: 'act act-points', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
   const ptsMenu = el('div', { class: 'menu', role: 'menu', hidden: true });
   const followersEl = el('span', { class: 'followers' });
-  const followBtn = el('button', { class: 'act act-follow', type: 'button' });
-  const bellBtn = el('button', { class: 'act act-bell', type: 'button', hidden: true, 'aria-pressed': 'true', title: t('liveRemind'), 'aria-label': t('liveRemind'), html: icon('bell') });
+  const followBtn = el('button', { class: 'act act-follow', type: 'button' },
+    el('span', { class: 'follow-off', html: icon('plus') + esc(t('follow')) }),
+    el('span', { class: 'follow-on', html: icon('check') + esc(t('followed')) }));
+  const bellBtn = el('button', { class: 'act act-bell', type: 'button', 'aria-pressed': 'true', title: t('liveRemind'), 'aria-label': t('liveRemind'), html: icon('bell') });
   // 手机端单行折叠/展开按钮（桌面端 CSS display:none，不改变任何桌面几何尺寸）
   const foldBtn = el('button', { class: 'ib-fold-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': '展开直播详情', html: icon('chev-d') });
   foldBtn.addEventListener('click', () => {
@@ -79,9 +81,7 @@
     followersEl.textContent = t('followers', { n: _.fmtCount(ist.followers) });
     followersEl.title = _.fmtNum(ist.followers);
     followBtn.classList.toggle('is-on', ist.following);
-    followBtn.innerHTML = ist.following ? icon('check') + `<span>${esc(t('followed'))}</span>` : icon('plus') + `<span>${esc(t('follow'))}</span>`;
     followBtn.setAttribute('aria-pressed', ist.following ? 'true' : 'false');
-    bellBtn.hidden = !ist.following;
   }
   info.setDay = (d) => { ist.day = d; renderInfo(); };
   info.setTitle = (s) => { ist.title = s ? s : null; renderInfo(); };
@@ -329,7 +329,7 @@
       };
     }
     const meta = {
-      d0868: { day: 868, title: '陪你自习 · 第868天', durSec: 11520, plays: 612 },
+      d0868: { day: 868, title: '陪你自习 · 第868天', durSec: 13660, plays: 612 },
       d0655: { day: 655, title: '陪你自习 · 第655天', durSec: 12180, plays: 504 },
       d0412: { day: 412, title: '陪你自习 · 第412天', durSec: 10940, plays: 438 },
     }[id];

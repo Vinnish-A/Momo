@@ -207,7 +207,7 @@
     const face = n === 3 ? await warm(curtainFace) : null;
     if (sv.step !== n) return;
     s.curtainPeek(n === 2 || n === 3, face);
-    roomTrace(n);
+    if (o.trace || n !== 4) roomTrace(n);
     const cup = n >= 5;
     if (cup !== applied.cup && s.prop) {
       applied.cup = cup;
@@ -228,20 +228,16 @@
   let ep = null;                        // 这一次「没在看」：{t0, applied, step}
   const laps = new Map();
   let changed = false, empty = false;
+  // 第四步记在存档里，空椅只在第一次切回来时短暂出现。
+  let emptyMs = 0, emptyTick = 0;
   function roomTrace(n) {
-    const host = doc.querySelector('#stage-host');
     const reveal = storyStage() === 2 && n === 4;
     if (empty === reveal) return;
     empty = reveal;
-    S().hideHer(empty,{ms:0});
+    emptyMs = 0;
+    emptyTick = performance.now();
+    if (!WW.meta.herHidden) S().hideHer(empty, {ms:0});
     WW.audio.pen(empty);
-    if (!empty) { host.querySelector('.edge-eye')?.remove(); return; }
-    const eye = doc.createElement('div');
-    eye.className = 'edge-eye';
-    eye.style.cssText = 'position:absolute;pointer-events:none;top:34%;left:0;width:6%;aspect-ratio:.66;'+
-      'background:url(/motions/assets/horror/curtain_peek_juon.png) 45% 34% / 255% auto;'+
-      'filter:brightness(.57);mask-image:radial-gradient(ellipse at left,#000 37%,transparent 73%)';
-    host.append(eye);
   }
   function distracted() {
     if (changed || !laps.size || !S() || storyStage()!==2 || ended() || !D().st.beat5_completed) return;
@@ -257,7 +253,7 @@
     const n = nextStep();
     sv.step = n; sv.lastStep = vclock(); save();
     A.step = n;
-    await stage(n);
+    await stage(n, { trace: true });
     warmAround();
     emit('atmos:step', { step: n, k: POSE(n), ms: 14000, why });
     return n;
@@ -281,7 +277,12 @@
     if (applied.light && lightOf() !== applied.light) stage(sv.step, { force: true });   // 换了光：同一步换成这个光的图
     if (storyStage()===2) {
       distracted();
-      if (empty) WW.audio.pen(true);
+      if (empty) {
+        if (!doc.hidden && !WW.ui.live.isPaused() && !S().buffering) emptyMs += Math.min(500, now - emptyTick);
+        emptyTick = now;
+        if (emptyMs >= 3000) roomTrace(0);
+        else WW.audio.pen(true);
+      }
       return;
     }
     const r = reasons(now);
@@ -535,7 +536,7 @@
       if (!laps.size) changed=false;
     });
     B.on('story:stage', ({stage:n}) => {
-      if (n!==2) { laps.clear(); changed=false; if (empty) roomTrace(sv.step); }
+      if (n!==2) { laps.clear(); changed=false; if (empty) roomTrace(0); }
     });
     B.on('ui:mini', onMini);
     B.on('ui:blackframe', (e) => { seen.black = Math.max(seen.black, performance.now() + (+e?.ms || 120)); });
@@ -569,7 +570,7 @@
     // 高潮：第 8 步（椅子空了）是 climax.js 演的，这里只记下来，不再往前走、不再出人
     toStep(n) { n = Math.max(0, Math.min(8, n | 0)); sv.step = n; A.step = n; save(); if (n >= 8) { S()?.curtainPeek(false); figCut('climax'); fig.plan = null; } },
     debug: {
-      async setStep(n) { n = Math.max(0, Math.min(8, n | 0)); await loadJson(); figCut('debug'); sv.step = n; A.step = n; save(); await stage(n, { debug: true }); return n; },
+      async setStep(n) { n = Math.max(0, Math.min(8, n | 0)); await loadJson(); figCut('debug'); sv.step = n; A.step = n; save(); await stage(n, { trace: true }); return n; },
       async figure(where = 'window', o = {}) { await loadJson(); return showFigure(where, Object.assign({ force: true }, o)); },
       cut() { figCut('debug'); catchCut('debug'); },
       // 回来那一下：key 'rc0' | 'rc1' | 'rc2' | 'floor'；盖上、当作你刚回来

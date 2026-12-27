@@ -2,8 +2,7 @@
 // 哪一次从哪儿演起归 outside.js；她的动作归 Motions 的 wraith.js，这里只管门声、灯光、她站在哪。
 // 筒子楼里被她抓死也是这张脸：grab。
 import * as THREE from 'three';
-import { loadVRM } from './games/vr/engine.js';
-import { MOMO_WRAITH_MODEL_URL } from './character-model.js';
+import { towerWraith } from './games/vr/tongzilou-wraith.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 const { WW } = window;
@@ -19,7 +18,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
 });
 
 // driveWraith 认的骨架接口：骨头短名、绑定姿势、按她自己的坐标转
-function skeleton(vrm) {
+export function skeleton(vrm) {
   const names = {};
   for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head']) names[n] = n;
   const limbs = { shoulder: 'Shoulder', upperArm: 'UpperArm', lowerArm: 'LowerArm', hand: 'Hand', upperLeg: 'UpperLeg',
@@ -52,27 +51,17 @@ function skeleton(vrm) {
   };
 }
 
-async function build() {
+export async function createDoorActor(audio=WW.audio) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), 2));      // 发丝比一个像素还细，低分屏上多采一点
   renderer.setClearColor(0x000000);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.05, 6);
-  const world = { hd: true, disposers: [], ps1ify() {} };
-  const vrm = await loadVRM(world, MOMO_WRAITH_MODEL_URL, { pbr: true });
-  vrm.scene.traverse((m) => {
-    if (!m.isMesh) return;
-    if (/EyeIris/.test(m.material.name)) {      // 眼珠死黑，只有角膜上一点很弱的湿光
-      m.material = new THREE.MeshPhysicalMaterial({ map: m.material.map, roughness: 0.32, specularIntensity: 0.09 });
-    }
-    for (const mat of [].concat(m.material)) {
-      mat.dithering = true;
-      if (/^(Body|Gown|Bottoms|Shoes|Tops)_/.test(mat.name)) mat.color.multiplyScalar(0.1);    // 只有脸亮：肩膀要是也亮，垂在前面的黑头发会把它切出一条直边
-      if (/HAIR/.test(mat.name)) { mat.roughness = 0.6; mat.color.setScalar(0.85); }    // 湿头发，一根根看得出明暗
-    }
-  });
-  scene.add(vrm.scene);
+  const actor=towerWraith();
+  await actor.ready();
+  const rig=actor.rig, ch=rig.ch;
+  scene.add(rig.root);
   // 屏幕黑着，只有脸上落着一点冷光：从斜下方来，眼窝和头发底下留着黑，肩膀往下就看不见了
   const LOW = new THREE.Vector3(-0.42, 0.95, 1.1), FACE = new THREE.Vector3(0, 1.5, 0.05);
   const spot = (color, angle, x, y, z) => {
@@ -82,7 +71,6 @@ async function build() {
   };
   const low = spot(0xa9bccb, 0.17, ...LOW), rim = spot(0x6f8496, 0.2, 0.8, 2.0, -0.55);
 
-  const ch = skeleton(vrm), rig = { root: vrm.scene, ch, freezeStareTimer: 0, blinkCooldown: 0 };
   const monster = { x: 0, y: 0, z: 0, speed: 0, mode: 'away', gaze: 0 };
   const state = { monster, px: 0, py: 0, pz: FAR };
   const head = new THREE.Vector3(0, 1.45, 0);     // 抬起头以后脑袋的位置，取景按它定
@@ -94,9 +82,7 @@ async function build() {
     camera.position.set(0, 1.44, z);
     Object.assign(state, { py: camera.position.y - 1.6, pz: z });
     driveWraith(WW.action, rig, state, dt, clock, monster.mode === 'chase' ? z : 9);
-    vrm.expressionManager.update();
-    vrm.scene.updateMatrixWorld(true);
-    vrm.springBoneManager.update(dt);
+    rig.root.updateMatrixWorld(true);
   }
   function draw() {
     const { z } = camera.position;
@@ -124,8 +110,12 @@ async function build() {
   }
   // 贴图和着色器现在就送进显卡，头发先垂好
   light = 1; monster.gaze = 0.65;
+  pose(1 / 30);
   await renderer.compileAsync(scene, camera);
-  for (let i = 0; i < 40; i++) pose(1 / 30);
+  rig.deferSurface=true;
+  for (let i = 0; i < 12; i++) pose(1 / 30);
+  rig.deferSurface=false;
+  pose(1 / 30);
   draw();
   ch.bones[ch.boneIndexByName.head].getWorldPosition(head);
 
@@ -148,12 +138,20 @@ async function build() {
   });
   const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = loom = rush = jolt = 0; push = 1; armed = false;
     // 上一次的姿势会把长头发甩出去：回到原位，趁黑垂好
-    pose(0); vrm.springBoneManager.reset(); for (let i = 0; i < 12; i++) vrm.springBoneManager.update(1 / 30);
+    pose(0);
     draw();
   };
   // 张着嘴等在黑里，要扑的那一帧直接画
   let armed = false;
-  const arm = () => { start(); monster.mode = 'chase'; for (let i = 0; i < 12; i++) pose(1 / 30); armed = true; };
+  const arm = () => {
+    start();
+    monster.mode = 'chase';
+    rig.deferSurface=true;
+    for (let i=0;i<11;i++) pose(1/30);
+    rig.deferSurface=false;
+    pose(1/30);
+    armed=true;
+  };
   arm();
   const leave = () => { canvas.remove(); WW.action.endTrack('wraith'); };
   return {
@@ -162,7 +160,7 @@ async function build() {
       start();
       root.prepend(canvas);
       try {
-        await run(signal, seconds - at, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** 1.7; loom = ease(k, 0.55, 1); monster.gaze = 0.2 + 0.45 * ease(k, 0.3, 1); });
+        await run(signal, seconds - at, (t) => { const k = Math.min(1, (at + t) / seconds); light = k ** 1.7; loom = ease(k, 0.55, 1); monster.gaze = 0.2 + 0.8 * ease(k, 0.3, .96); });
       } catch (error) { if (signal.reason !== 'lunge') leave(); throw error; }
     },
     // 扑到满屏的那一帧和尖啸同时到，还在往前冲就断。她已经在角上就从角上来，不然直接从黑里来
@@ -170,8 +168,8 @@ async function build() {
       const there = canvas.isConnected, full = there || door ? 0.2 : 0.1;
       monster.mode = 'chase';
       if (!there) { if (!armed) arm(); root.prepend(canvas); }
-      const shriek = WW.audio.sfx('kick_shriek', { delay: full - WW.audio.lag(), gain: WW.safeMode ? -8 : 0 });
-      if (door) for (const [name, gain] of [['door_burst', 4], ['pound_heavy', 5]]) WW.audio.sfx(name, { delay: full - WW.audio.lag() - (name === 'door_burst' ? 0.1 : 0), gain });
+      const shriek = audio?.sfx('kick_shriek', { delay: full - audio.lag(), gain: WW.safeMode ? -8 : 0 });
+      if (audio && door) for (const [name, gain] of [['door_burst', 4], ['pound_heavy', 5]]) audio.sfx(name, { delay: full - audio.lag() - (name === 'door_burst' ? 0.1 : 0), gain });
       try {
         await run(signal, 1.05, (t) => {
           jolt = t < full ? 0 : door ? 0.012 + 0.03 * Math.max(0, 1 - t / 0.5) : 0.012;
@@ -192,12 +190,12 @@ async function build() {
       try { await run(signal, seconds, (t) => { push = 1 + t * 0.35; jolt = 0.022; }, 0.1); }
       finally { leave(); }
     },
-    dispose() { for (const f of world.disposers) f(); renderer.dispose(); renderer.forceContextLoss(); },
+    dispose() { actor.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }
 
 let ready;
-export const prepare = () => (ready ||= build());
+export const prepare = () => (ready ||= createDoorActor());
 
 export async function release() {
   const her = ready;

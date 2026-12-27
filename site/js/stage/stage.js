@@ -1372,9 +1372,8 @@ export async function createStage(host, opts = {}) {
   // until peekAround(null) / the panel goes (hold: ms to end it by itself), then a hard cut back to writing.
   // A strip narrower than her face: her face is centred on it all the same and the panel's edge cuts it. Never fails
   // for want of room; only when she is busy (another special, the hand shot, ...).
-  // ---- teye: a photographic eye laid over her drawn one while the tilt peek holds (desktop: the one that shows past
-  // the panel; the top band: both). Lids wide, white all round, a small near-black iris, no catch-light, a sunken grey
-  // socket, ~115% of her eye. img/eye/eye_stare.png (art) if it is there; until then built from eye_open.jpg. ----
+  // 回放露出一只眼时下眼睑挂一道血，手机从上沿露出的双眼不流血。
+  // 眼角和眼睑跟着脸投影，只取照片里的虹膜，瞳孔始终盯住镜头。
   const teye = { cv: null, c: null, on: false, eyes: [], plate: null, loading: null, drawn: false };
   function teyeFallback(b) {
     // eye_open.jpg (1200x500): the iris painted out to sclera, a small dark iris in its place, no reflection; veins; the
@@ -1617,7 +1616,7 @@ export async function createStage(host, opts = {}) {
     const want = (st || camHold) && !safe() && !pka.tilt && !hang.on && pe.auto !== false;
     if (want !== pe.req.has('stare')) peSet('stare', want);
   }
-  // photoEyes' grade of a plate (the tilt keeps the approved one): the white a cold off-white with its red veins kept
+  // photoEyes' grade of a plate: the white a cold off-white with its red veins kept
   // (a filter's desaturate left it tan and the veins gone), the amber iris taken down to near-black: a small dark
   // disc ~21% of the eye in the white
   function peGrade(P) {
@@ -1641,21 +1640,19 @@ export async function createStage(host, opts = {}) {
     } catch (e) { P.pe = null; return P; }
   }
   function teyeDraw() {
-    const act = teye.on ? { eyes: teye.eyes } : peActive();
+    const act = teye.on ? { eyes: teye.eyes, horror: 'stare', lockGaze: true, blood: teye.eyes.length === 1 ? 1 : 0 } : peActive();
     const hasPlateOrProcedural = !!(teye.plate || act?.horror === 'juon' || act?.horror === 'stare' || act?.horror === 'ib_photo');
     const off = ib.boOn || !act || act.hide || !hasPlateOrProcedural || !rig.vrm.scene.visible || camState.shot !== 'stream';
     if (!off !== !!pe.vis) peVisEmit(!off);
     const shut = (!off && !!(teye.plate?.composed || act?.horror === 'juon' || act?.horror === 'stare' || act?.horror === 'ib_photo')) || ((bo.on || ib.boOn) && bo.pe && !!(teye.plate?.composed || bo.pe.horror === 'juon' || bo.pe.horror === 'stare' || bo.pe.horror === 'ib_photo'));
     if (!shut && teye.closed) { teye.closed = false; rig.setMorph('Fcl_EYE_Close', 0); rig._applyMorphs(); }
-    peLidMats(shut && !teye.on);
+    peLidMats(shut);
     if (shut) { const was = teye.closed; teye.closed = true; rig.setMorph('Fcl_EYE_Close', 1); rig.setMorph('Fcl_EYE_Spread', 0); rig.setMorph('Fcl_EYE_Surprised', 0); if (!was) rig._applyMorphs(); }
     if (off) { if (teye.drawn) { teye.c.setTransform(1, 0, 0, 1, 0, 0); teye.c.clearRect(0, 0, teye.cv.width, teye.cv.height); teye.drawn = false; } return; }
     if (!teye.cv) { teye.cv = document.createElement('canvas'); Object.assign(teye.cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' }); root.insertBefore(teye.cv, cur.cv || fx); teye.c = teye.cv.getContext('2d'); }
     const W = gl.width, H = gl.height; if (teye.cv.width !== W || teye.cv.height !== H) { teye.cv.width = W; teye.cv.height = H; }
     const c = teye.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    const pL = curProj(rig.eyeWorld('left')), pR = curProj(rig.eyeWorld('right'));
-    if (teye.on) peDrawEyes(c, pL, pR, act); // (the replay tilt: the approved plate)
-    else if (act.horror === 'ib_photo' && teye.ibRaw) peDrawIbPhotoEyes(c, curProj, camera.position, act, frame.dpr || 1);
+    if (act.horror === 'ib_photo' && teye.ibRaw) peDrawIbPhotoEyes(c, curProj, camera.position, act, frame.dpr || 1);
     else if (hang.on) { // upside down: drawn the right way up, then the sheet turned over
       const X = hang.sheet ||= document.createElement('canvas'); if (X.width !== W || X.height !== H) { X.width = W; X.height = H; }
       const x = X.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
@@ -1722,7 +1719,7 @@ export async function createStage(host, opts = {}) {
       const x0 = Math.floor(Math.min(...xs) - pad), y0 = Math.floor(Math.min(...ys) - pad), bw = Math.ceil(Math.max(...xs) + pad) - x0, bh = Math.ceil(Math.max(...ys) + pad + W * (isJuon ? 1.15 : 0.7)) - y0;
       if (bw > 2400 || bh > 2400) return;
       const E = peCv(0, bw, bh), M = peCv(1, bw, bh), t = (p) => [p[0] - x0, p[1] - y0];
-      const I = t(g.I), O = t(g.O), U = t(g.U), L = t(g.L), ir = t(g.iris), C1 = t(g.C1), Cu = t(g.Cu), C2 = t(g.C2), so = t(g.sock);
+      const I = t(g.I), O = t(g.O), U = t(g.U), L = t(g.L), ir = t(act.lockGaze ? g.sock : g.iris), C1 = t(g.C1), Cu = t(g.Cu), C2 = t(g.C2), so = t(g.sock);
       const q = (A, B, X) => [2 * X[0] - (A[0] + B[0]) / 2, 2 * X[1] - (A[1] + B[1]) / 2], qU = q(I, O, U), qL = q(I, O, L), qC = q(C1, C2, Cu);
       const upper = (x) => { x.beginPath(); x.moveTo(I[0], I[1]); x.quadraticCurveTo(qU[0], qU[1], O[0], O[1]); };
       const lower = (x) => { x.beginPath(); x.moveTo(I[0], I[1]); x.quadraticCurveTo(qL[0], qL[1], O[0], O[1]); };
@@ -2174,24 +2171,6 @@ export async function createStage(host, opts = {}) {
   }
   function tearSeed(eIdx, imgLeft) { return 77 + eIdx * 31 + (imgLeft ? 0 : 13); }
 
-  function peDrawEyes(c, pL, pR, act) {
-    const A = pL[0] <= pR[0] ? pL : pR, Bq = A === pL ? pR : pL, iod = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]), ang = Math.atan2(Bq[1] - A[1], Bq[0] - A[0]);
-    const PL = teye.plates || {}, plain = PL.eye_stare || teye.plate, tear = PL.eye_stare_tear || plain;
-    const pick = (i) => { // the tilt: one eye = the red line, two = plain; photoEyes: as asked, blood on one eye only
-      if (teye.on) return act.eyes.length === 1 ? tear : plain;
-      if (act.plate) return act.plate === 'tear' ? tear : plain;
-      return act.blood > 0 && i === act.eyes.length - 1 ? tear : plain;
-    };
-    const sc = (iod * 0.74 * (teye.size ?? 1)) / (plain.boxW || 620), scy = act.cosY ? sc / act.cosY : sc; // (a turned head narrows the gap, not the eye's height)
-    act.eyes.forEach((which, i) => {
-      const P = teye.on ? pick(i) : peGrade(pick(i)), k = (plain.boxW || 620) / P.boxW, p = which === 'left' ? pL : pR, imgLeft = p === A; // the eye on the image's left has its inner corner on its right
-      const mir = (imgLeft ? P.noseLeft : !P.noseLeft) ? -1 : 1;
-      c.filter = act.filter || (P.composed ? (teye.on ? `brightness(${(teye.bright ?? 1).toFixed(2)})` : 'brightness(0.96)') : 'brightness(1.08) contrast(1.2) saturate(0.62)');
-      c.setTransform(1, 0, 0, 1, 0, 0); c.translate(p[0], p[1]); c.rotate(ang); c.scale(sc * k * mir, (act.cosY ? scy : sc) * k);
-      c.drawImage(P.im, -P.ic[0], -P.ic[1]);
-    });
-    c.filter = 'none'; c.setTransform(1, 0, 0, 1, 0, 0);
-  }
   function pkaTiltSolve(C, o) {
     const pe = document.getElementById('player') || host, prr = pe.getBoundingClientRect(), hr = hostRect();
     const P0 = { l: Math.max(prr.left, hr.left), t: Math.max(prr.top, hr.top), r: Math.min(prr.right, hr.right), b: Math.min(prr.bottom, hr.bottom) };
@@ -2276,7 +2255,7 @@ export async function createStage(host, opts = {}) {
     Object.assign(pka, { on: true, rect: C, side, pan0: camState.panX, src: o.source || o.src || null, occ: !!o._occ, tilt: true, snapPose: { hip: from.hip.clone() } });
     const ms = o.animate === false ? 0 : clamp(+(o.animate ?? 0) || 0, 0, 4000); // default: no lean at all, she is just there
     // the face of the 木头人 reveal at the lens: the close stare (no catch-light, lids wide, flat brows, mouth slack)
-    // with the real eyes, pinpoint pupils in white, one eye a hair off; lit by the cold screen light from below, the lamp
+    // with real eyes, pinpoint pupils facing the lens; lit by the cold screen light from below, the lamp
     // off her, a few locks across her face. The room keeps its light (only hers changes).
     const vert = side === 'top' || side === 'bottom';
     peekFace(true, sx, { fall: 0.15, front: 0, bangs: 0, exact: true, face: TILT_FACE }); // the fringe off the eye: the real eye shows whole // (from the top: the bangs pulled back off both eyes, whatever they were) // (from the side the other eye is behind the panel: no locks over the one that shows)
@@ -2407,7 +2386,12 @@ export async function createStage(host, opts = {}) {
       const hg = c.createRadialGradient(x0, y0 + g2 * 0.5, 0, x0, y0 + g2 * 0.5, g2 * 2.1); hg.addColorStop(0, 'rgba(4,5,8,0.5)'); hg.addColorStop(1, 'rgba(4,5,8,0)');
       c.fillStyle = hg; c.fillRect(x0 - g2 * 2.2, y0 - g2 * 1.7, g2 * 4.4, g2 * 4.4);
       c.save(); c.globalAlpha = o.alpha ?? 0.8;
-      peDrawEyes(c, [x0 - g2 / 2, y0], [x0 + g2 / 2, y0], { eyes: ['left', 'right'], plate: 'plain', cosY: 0, filter: `brightness(${(o.bright ?? 0.5).toFixed(2)}) contrast(1.15)` });
+      const scale = g2 * 0.74 * (teye.size ?? 1) / P.boxW;
+      c.filter = `brightness(${(o.bright ?? 0.5).toFixed(2)}) contrast(1.15)`;
+      for (const side of [-1, 1]) {
+        c.setTransform(scale * side * (P.noseLeft ? 1 : -1), 0, 0, scale, x0 + side * g2 / 2, y0);
+        c.drawImage(P.im, -P.ic[0], -P.ic[1]);
+      }
       c.restore();
       for (const dx of [-g2 / 2, g2 / 2]) { const x = x0 + dx + g2 * 0.05, y = y0 - g2 * 0.04, gg = c.createRadialGradient(x, y, 0, x, y, r * 1.6); gg.addColorStop(0, 'rgba(226,234,214,0.85)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gg; c.beginPath(); c.arc(x, y, r * 1.6, 0, Math.PI * 2); c.fill(); }
     } else for (const dx of [-gap / 2, gap / 2]) {
@@ -5224,47 +5208,37 @@ vec3 wwBangs(vec3 p) {
     const g = cv.getContext('2d');
     g.scale(2,2);
     g.translate(-slit.x,0);
-    // 挂点和下摆没动，只有贴脸的这一段布被顶开，最宽不到二十像素。
-    const edge = new Path2D('M531 0 C538 120 558 162 557 247 C556 331 548 385 550 505');
+    // 挂点和下摆不动。手指抓住的高度拉得最开。
+    const edge = new Path2D('M531 0 C538 125 578 225 576 325 C575 393 550 434 550 505');
     const crack = new Path2D(edge);
     crack.lineTo(531,0); crack.closePath();
     g.fillStyle='#070811'; g.fill(crack);
     if (face) {
       g.save();
       const hair = new Path2D(edge);
-      // 发尾被窗台挡住，靠外的几绺在肩膀前散开。
-      hair.lineTo(511,505);
-      hair.bezierCurveTo(513,445,489,420,481,373);
-      hair.bezierCurveTo(486,406,479,430,490,459);
-      hair.bezierCurveTo(472,421,477,390,469,339);
-      hair.bezierCurveTo(453,246,447,142,541,105);
-      hair.lineTo(531,0);
+      // 眼睛靠近布边，下方轮廓收进帘后，手指另沿布边定位。
+      hair.lineTo(546,505);
+      hair.bezierCurveTo(548,421,514,374,514,283);
+      hair.bezierCurveTo(514,225,531,191,567,181);
       g.clip(hair);
-      g.filter='brightness(.88) saturate(.52) contrast(1.1)';
-      g.drawImage(face,440,58,205,474);
+      g.filter='blur(2.6px) brightness(.61) saturate(.44)';
+      g.drawImage(face,504,148,122,282);
       g.filter='none';
-      const shadow = g.createRadialGradient(523,252,12,523,252,158);
-      shadow.addColorStop(0,'#01030c00'); shadow.addColorStop(.6,'#02051166'); shadow.addColorStop(1,'#02030bee');
-      g.fillStyle=shadow; g.fillRect(425,0,150,510);
+      const shadow = g.createRadialGradient(553,264,6,553,264,112);
+      shadow.addColorStop(0,'#06091a11'); shadow.addColorStop(1,'#060819f5');
+      g.fillStyle=shadow; g.fillRect(500,0,90,505);
       g.restore();
-      g.strokeStyle='#080811ad';
-      for (let i=0;i<10;i++) {
-        g.lineWidth=.45+(i%4)*.34;
-        g.beginPath(); g.moveTo(534,108+i);
-        g.bezierCurveTo(405+i*6,160, 479-i*3,309, 475+i*2,368+Math.sin(i)*72);
-        g.stroke();
-      }
     }
     g.lineWidth=2.4; g.strokeStyle='#030410ba'; g.stroke(edge);
     g.translate(2,0); g.strokeStyle='rgba(135,153,173,.15)'; g.stroke(edge);
     if (face) {
       // 指节绕到布前面，布边从手指下穿过去。路径沿原图的手指轮廓。
-      g.translate(438,58); g.scale(205/320,474/740);
+      g.translate(514,178); g.scale(100/320,231/740);
       const fingers = new Path2D('M165 448 Q174 415 200 414 C232 411 268 422 254 443 Q249 459 199 451 L183 479 Q211 467 292 495 C327 509 306 542 283 534 L200 517 L185 542 Q273 534 282 563 Q294 589 257 586 L182 581 L174 594 Q240 589 254 611 Q264 641 209 642 Q171 649 155 631 C136 613 150 582 153 562 C142 544 154 518 158 504 Q155 482 165 448 Z');
-      g.shadowColor='#02010a'; g.shadowBlur=12; g.shadowOffsetY=6;
+      g.shadowColor='#02010a'; g.shadowBlur=6; g.shadowOffsetY=3;
       g.fillStyle='#080712'; g.fill(fingers);
       g.clip(fingers);
-      g.filter='brightness(.48) saturate(.6)';
+      g.filter='blur(2.4px) brightness(.36) saturate(.5)';
       g.drawImage(face,0,0);
     }
     room.append(cv);

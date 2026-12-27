@@ -763,7 +763,7 @@
             if(!U.live.isPaused()&&!D.kicking&&watching()&&!D.sideBeatOn&&!WW.action.busy()&&!C.busy) return WW.action.perform(id);
           });
         });
-        on('vod:pause',({id,manual})=>{if(manual && id==='d0868' && s.choices.includes('pause'))choose('pause');});
+        on('replay:shadow',()=>{if(s.choices.includes('pause'))choose('pause');});
         // 没按过暂停、一直看到底的：撞完回到直播间，缓一口气 27 才来问
         on('replay:slammed',()=>later(6000,()=>{if(s.choices.includes('pause'))choose('pause');}));
         break;

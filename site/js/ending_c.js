@@ -76,9 +76,9 @@
   let pending = null;
   function card() {
     const rows = chat().publicRows(), tail = chat().recent.at(-1), t = now();
-    const completed = (WW.action?.log?.() || []).filter(a => a.done && !a.interrupted && t-a.startedAt-a.ms <= 30000);
-    return {activity:WW.momo.activity(), steam:stage()?.steamOn, completed:completed.map(a=>a.clip || a.id), lines: rows.map(r => ({
-      user:r.user, text:String(r.text || ''), self:r.self, her:r.her,
+    const {recent, ...view} = chat().roomView(rows);
+    return {...view, lines: rows.map((r,i) => ({
+      ...recent[i],
       ago:Math.max(0, Math.round((t - r.at) / 1000)),
       new:r === tail && !!r.invite && r.ticket === WW.story.current?.ticket
     }))};

@@ -104,7 +104,6 @@
     D.st.gifted = Object.assign({}, D.st.gifted, { [type]: 1 }); D.save();
     const j = await WW.api.turn('gift', 'gift', {
       name: D.st.name, reading: D.st.reading, gift: type, msgs: [{ id: 'g', user: D.st.name, text: rec.text, self: true }],
-      recent: C.recentForApi(), alive: C.aliveList(), facts: WW.store.get('facts', []), state: D.liveState(),
     }, 9000);
     let line = '给你', gift = { type, params: {} };
     if (j && j.ok && j.beat) { line = (j.beat.reply || [])[0] || line; if (j.beat.gift && j.beat.gift.type === type) gift = j.beat.gift; }

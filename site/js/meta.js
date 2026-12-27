@@ -88,11 +88,6 @@
     if (!C || !C.viewerSays || !text || (C.silent && C.silent.has && C.silent.has(user))) return null;
     return C.viewerSays(user, text);
   }
-  // 几个老观众里还在说话的第一个
-  function regular(users, text) {
-    const C = WW.chat, u = users.find((x) => !(C && C.silent && C.silent.has && C.silent.has(x)));
-    return u ? viewerSay(u, text) : null;
-  }
   const setN = (k, v) => { const s = st(); if (!s.said) return; s.said['meta:' + k] = v; try { M.D.save?.(); } catch (e) { /* ignore */ } };
   // 她这几秒在盯人：导演的拍子先等等
   function lockStare(ms) {
@@ -352,7 +347,7 @@
   //   4 抢在系统截图之前：Win+Shift / ⌘+Shift 一按下，一张倒挂的脸从画面顶上垂下来（S.hangFace，硬切进来；没有就是凑到镜头前），
   //     截下来的就是这一帧；同一帧房间死寂。你回来以后它还挂一下，硬切回她在写字，像什么都没发生；过一会儿她打「好看吗」
   //     （PrintScreen 松开时已经截完了：等你切回页面的那一刻再挂下来一下）
-  //   5 画面被盖住，「主播暂时隐藏了画面」12 秒，只剩她贴着你的呼吸；揭开是空椅子，弹幕「她不让拍了」
+  //   5 画面被盖住，「主播暂时隐藏了画面」12 秒，只剩她贴着你的呼吸；揭开是空椅子，夜航和27先后劝删截图
   //   6 她打「删掉。」
   //   7 最后一次警告：她已经在盯着你，打「……」
   //   8 五次快门，她越来越近，椅子空了。最后三下冲出直播框，黑屏，移出直播间。
@@ -634,6 +629,7 @@
     if (offAir()) return;
     const P = doc.getElementById('player'), S = WW.stage, A = WW.audio;
     if (!P) { herSay('删掉。', { glance: false, anyway: true }); return; }
+    const warnings = WW.story.current.shot_warnings;
     hcStyle();
     lockStare(26000);
     const el = doc.createElement('div');
@@ -655,7 +651,12 @@
       if (silenced) { try { const c = A.state?.()?.cut; if (!c || c === 'silence') A.cut('restore'); } catch (e) { /* ignore */ } }
       el.remove(); hcOn = false;                    // 硬切揭开：椅子是空的，房间同一帧回来
       emit('meta:hidecard', { on: false });
-      setTimeout(() => regular(['小满', '芝士焗饭'], line('shot5crowd', '她不让拍了')), rand(2200, 3000));
+      const delay = rand(2200, 3000);
+      warnings.forEach(([user, text], i) => {
+        setTimeout(() => {
+          if (!offAir() && !climax() && !WW.chat.silent.has(user)) WW.chat.show(user, text, { now:true, raw2:true });
+        }, delay + i * 1400);
+      });
       setTimeout(() => { gaze('desk'); try { S?.hideHer?.(false, { ms: 1500 }); } catch (e) { /* ignore */ } setTimeout(() => { M.herHidden = false; }, 1500); }, 6000);
     }, 12000);
   }

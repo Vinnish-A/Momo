@@ -104,12 +104,12 @@
   const volume = document.querySelector('#volume');
 
   // A local snapshot of the preceding warnings. No live chat or game session.
-  const messages = ['别拍', '说了别拍', '你拍了三张了', '好看吗', '她不让拍了', '删掉。', '……'];
+  const messages = ['别拍', '说了别拍', '你拍了三张了', '好看吗', '谁在截屏，不要再截了', '快删掉', '删掉。', '……'];
   document.querySelector('#history').innerHTML = messages.map((line, i) => {
-    const her = i !== 4;
+    const her = i !== 4 && i !== 5;
     return `<div class="msg${her ? ' is-her' : ''}">
-      <span class="m-av"><img src="/img/ui/av-${her ? 'her' : 'xiaoman'}.svg" alt=""></span>
-      <div class="m-body">${her ? '<span class="tag-host">主播</span>' : ''}<span class="m-name">${her ? '寞寞' : '小满'}</span>${line}</div>
+      <span class="m-av"><img src="/img/ui/av-${her ? 'her.svg' : i === 4 ? 'yehang.jpg' : 'default.svg'}" alt=""></span>
+      <div class="m-body">${her ? '<span class="tag-host">主播</span>' : ''}<span class="m-name">${her ? '寞寞' : i === 4 ? '夜航' : '27'}</span>${line}</div>
     </div>`;
   }).join('');
 

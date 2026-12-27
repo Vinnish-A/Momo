@@ -106,6 +106,24 @@ def main():
                 page.screenshot(path=str(shots / f"desk-{clip}.png"))
         back = page.evaluate(settle)["tips"]   # she writes further along the line, so her arm moves a lock a few centimetres
         drift = max(sum((a - b) ** 2 for a, b in zip(p, q)) ** .5 for p, q in zip(home, back))
+        # Freeze on the first frame looking up. Neither a spring reset nor a silhouette
+        # bake may leave the seated avatar with the standing model's unposed hair.
+        cut = page.evaluate("""() => {
+            const s = WW.stage, r = s.rig;
+            s.gaze('camera', {hold:-1, blink:false, square:true, follow:.95});
+            s.performer.gazeOv.snap = 8;
+            show();
+            const distance = () => Math.max(...r._locks.L.map(l => l.x.at(-1).distanceTo(l.t.at(-1))));
+            const lag = distance(), before = locks().tips;
+            r.resetPhysics();
+            const reset = locks().tips;
+            r.bakeStanding({tilt:.34}).dispose();
+            return {lag, before, reset, baked:locks().tips};
+        }""")
+        assert cut["lag"] < .001, cut["lag"]
+        for key in ("reset", "baked"):
+            assert max(abs(a-b) for p,q in zip(cut["before"],cut[key]) for a,b in zip(p,q)) < .001, key
+        page.evaluate("WW.stage.gaze(null)")
         # the gate itself must be able to fail: without the cut her belly is in the desk
         page.evaluate("""WW.stage.rig.vrm.scene.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) m.clippingPlanes = null; })""")
         page.evaluate("WW.stage.play('write', {force: true})")

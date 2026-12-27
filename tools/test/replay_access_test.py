@@ -62,7 +62,30 @@ with room(at="archive") as page:
     card=search('868').locator('.vod-card[data-id="d0868"]')
     card.click()
     page.wait_for_function("WW.ui.vodPlayer.isOpen()")
+    # 跳转重建回放弹幕。和普通公屏一样，头像、昵称可以点，正文不能打开私聊。
+    page.wait_for_function("WW.vod.cur?.id==='d0868' && !WW.ui.vodPlayer.state().buffering")
+    page.evaluate("""() => {
+        const t=WW.vod.cur.ev.find(e=>e.line?.user==='小林').t;
+        WW.ui.vodPlayer.seek(t+1,true);
+    }""")
+    row = page.locator('.vod-chat .msg:has(.m-name[data-user="小林"])').first
+    row.wait_for()
+    assert not page.locator('.vod-chat h3 button, .vod-chat .m-body button, .vod-cmts .who button').count()
+    assert '本场常驻' not in page.locator('.vod-chat').inner_text()
+    assert not row.locator('.m-name').get_attribute('title')
+    cards = page.locator('.dm-card[data-from="小林"]')
+    row.locator('.m-text').click()
+    assert not cards.count()
+    row.locator('.m-av img').click()
+    assert cards.count() == 1
+    cards.locator('.dm-inp').fill('你在吗')
+    # 桌面上的私聊卡会盖到昵称，直接向昵称派发第二次点击。
+    row.locator('.m-name').dispatch_event('click')
+    assert cards.count() == 1 and cards.locator('.dm-inp').input_value() == '你在吗'
+    assert page.evaluate("WW.ui.dm.threads().find(t=>t.name==='小林').messages.length") == 1
+    print("PASS 回放头像和昵称共用一张卡，不重复写入私聊，没有额外提示")
     page.evaluate("WW.ui.vodPlayer.close(); WW.ui.go('/')")
+    cards.wait_for(state='detached')
     print("PASS 缺失场次只显示找不到，问到 868 后可从列表打开")
     assert page.evaluate("WW.ui.launcher.saveSlot(0,{silent:true}).then(Boolean)")
     with page.expect_navigation(wait_until="domcontentloaded"):

@@ -82,8 +82,8 @@
 | 用在哪里 | 人物模型 | 场景 |
 |---|---|---|
 | 直播间（主页面） | `Motions/site/models/momo-aloof.vrm`（访问地址 `/models/momo-aloof.vrm`，来自 `character-model.js`） | 房间底图 `Motions/assets/momo-games/img/room/`（服务端挂在 `/img/room`） |
-| 3D 小游戏（木头人、专注力、丢手绢） | 同上；丢手绢里的鬼用 `momo-wraith.vrm` | 程序生成的场景，加上 `img/games/pbr/` 下的贴图 |
-| 第五幕筒子楼（`dev/tongzilou.html`） | 女鬼和在 314 跳舞的寞寞，用的都是**内嵌在 HTML 里的烘焙副本**（`MOMO_WRAITH_BUNDLE`、`MOMO_VRM_BUNDLE`）。314 会先尝试加载真正的 `momo-aloof.vrm`，地址已经改成从 `character-model.js` 取 | 程序生成的筒子楼，加上内嵌贴图 |
+| 3D 小游戏（木头人、专注力、丢手绢） | 同上；丢手绢里的鬼用裂口版 | 程序生成的场景，加上 `img/games/pbr/` 下的贴图 |
+| 第五幕筒子楼（`dev/tongzilou.html`） | 女鬼由 `tongzilou-wraith.js` 加载 Motions 的 `wraith-v2/model.js`。314 会先尝试加载真正的 `momo-aloof.vrm`，地址已经改成从 `character-model.js` 取 | 程序生成的筒子楼，加上内嵌贴图 |
 
 下表逐个列出小游戏。“人物”指画面里出现的寞寞。
 
@@ -92,7 +92,7 @@
 | 木头人 `muto`（第二段） | 实时渲染的 `momo-aloof.vrm` | 程序生成的她的房间，窗外贴 `room/room_night.jpg`，桌上放 `photo/draft17.jpg` | 没有专用的人物图 | 已用新模型 |
 | 专注力 `focus`（第三段，主线里唯一固定出现的小游戏） | 实时渲染的 `momo-aloof.vrm`；加载失败时退回 `room/creep/fig_corner_night.png` | 程序生成的夜间走廊，加上 `vr/focus/*.jpg` | 探头用的 `games/peek_*`、`scare/peek_*` 已经是新模型；**最后吓人的那张 `scare/jump_focus.jpg` 还是 12-09 的旧图，黑长发，没有发卡** | 有一张旧图 |
 | 找不同 `diff`（第三段；白天 06–18 点代替笔仙） | 没有 3D 版 | 底图是现在的房间底图 | **`games/diff_A_*`、`diff_Bher_*` 是把旧模型合成到现在的底图上，穿白 T 恤，没有发卡**；吓人的脸先用 `scare/real*`（新），再用实时渲染，最后用 `games/face_*`（新） | 底图里的人还是旧模型 |
-| 丢手绢 `hanky`（第四段） | 实时渲染的 `momo-wraith.vrm` 和 `momo-aloof.vrm` | 程序生成的夜间教室，加上 PBR 贴图 | 2D 底图 `games/hanky_room*.jpg` 是空教室；闪图 `collage/chairface.jpg` 是夜视镜头里椅子上的一团黑影，看不出用的哪个模型 | 没有问题 |
+| 丢手绢 `hanky`（第四段） | 实时渲染的裂口女鬼和 `momo-aloof.vrm` | 程序生成的夜间教室，加上 PBR 贴图 | 2D 底图 `games/hanky_room*.jpg` 是空教室；闪图 `collage/chairface.jpg` 是夜视镜头里椅子上的一团黑影，看不出用的哪个模型 | 没有问题 |
 | 笔仙 `bixian`（第三段；深夜 18–06 点） | 不出现人物 | 木桌贴图，加上手部覆盖层 | — | 没有问题 |
 
 下面这些图里的人不是寞寞，不需要对模型：
@@ -107,7 +107,7 @@
 
 ### 容易用混的地方
 
-- **两份内嵌副本。** `MOMO_WRAITH_BUNDLE` 和用现有 `momo-wraith.vrm` 重新导出的结果逐字节一致，导出命令见本节末尾的代码块。`MOMO_VRM_BUNDLE` 来自现在的精修模型，有纽扣和发卡，但去掉了衣服下面的身体顶点和眼睛高光。**仓库里没有能重新导出它的工具**，所以精修模型一改，它就会落后。
+- 晾衣处白脸替身用 `watcher-data.js`，与裂口女鬼共享骨架和手脚。314 的 `MOMO_VRM_BUNDLE` 来自现在的精修模型，有纽扣和发卡，但去掉了衣服下面的身体顶点和眼睛高光。**仓库里没有能重新导出它的工具**，所以精修模型一改，它就会落后。
 - **舞台代码只有一份，在 Motions 里。** Momo 的直播舞台直接加载 `Motions/site/stage/{rig,actions,ink}.js`、全部 Motions 动作套件，以及唯一的笔筒 `Motions/site/fixtures/pen-holder-prop.js`（服务器把 `Motions/site` 挂在 `/motions`）。Momo 自己不保留任何动作或道具的副本，`momo-clips.js` 已经删除。33 个剧情片段的目录、别名和 Ib 定格钩子在 `Motions/site/motions/live-room-suite.js`。改动作只改 Motions，Momo 不用跟着改。
 - **片段发给页面的事件。** 这些事件由 Motions 的片段发出，Momo 的 `stage.js` 监听。改名时两边要一起改。
   - 片段事件：`chair`、`cupslide`、`desk_bump_jolt {amp}`、`foley {sfx, opts}`、`tablemate_forced_send {tier}`、`ib_crawl_mode`、`ib_blackout_state`、`ib_occ_drop {k}`、`ib_frame_overflow {on}`、`ib_glass_press {on}`、`ib_bezel_grip {on, side, anchor}`、`ib_walkout_complete {stayOffscreen}`。
@@ -115,7 +115,7 @@
   - 笔筒通过 rig 事件发出 `hero_pen_offscreen {worldX, worldZ}`，每次笔洒落只发一次。
   - Ib 的阶段名：D09 依次是 `blackout_1 → rising_stand_brace → tableau_1_stand_brace → blackout_2 → tableau_2_sill_reach → blackout_3 → crawl_demand`；D10 依次是 `escape_spotted → blackout_cut_a → looking_back_player → walking_out → offscreen_aftermath`。
 
-重新导出女鬼副本的命令：
+从筒子楼读取骨架，生成原版 VRM 和白脸替身数据。
 
 ```bash
 python3 Motions/tools/build_momo_wraith.py --tower site/dev/tongzilou.html

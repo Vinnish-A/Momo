@@ -159,9 +159,12 @@ def act(p, line):
             else:
                 tab(p, "回放", "a[data-nav=vods]")
     elif cmd == "回放私聊":
-        p.locator(".vod-dm-pill").first.click()
-        p.fill(".dm-card .dm-inp", arg)
-        p.press(".dm-card .dm-inp", "Enter")
+        title = p.locator("#vod-h").inner_text()
+        who = next(user for day, user in [(412, "橘子汽水"), (655, "阿柚"), (868, "小林")] if f"第{day}天" in title)
+        p.locator(f'.vod-chat .msg:has(.m-name[data-user="{who}"]) .m-av').last.click()
+        field = p.locator(f'.dm-card[data-from="{who}"]:not(.is-out) .dm-inp')
+        field.fill(arg)
+        field.press("Enter")
     elif cmd == "暂停回放" or cmd == "播放回放":
         click(".vod-ctl > button:first-child")
     elif cmd == "跳到":
