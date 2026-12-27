@@ -430,7 +430,7 @@
   G.shield = Object.assign({ tonight, chanted: () => chanted() }, API);
 
   // 今晚公屏上真的说过的话。只认公屏那份记录和公屏列表里摆着的，私聊、提问箱、系统提示、被删掉的、她自己的都不要
-  const NOT = new Set(['her', 'system', 'notice', 'deleted', 'recall', 'gift', 'qbox', 'photo', 'clip', 'fu', 'pat', 'typing', 'gap']);
+  const NOT = new Set(['her', 'system', 'notice', 'deleted', 'recall', 'gift', 'qbox', 'clip', 'fu', 'pat', 'typing', 'gap']);
   function tonight() {
     const C = WW.ui.chat, st = G.st(), me = G.myName(), out = [], key = new Set();
     const add = (user, text, self, avatar) => {

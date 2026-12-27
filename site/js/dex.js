@@ -151,7 +151,7 @@
     on('meta:rage', (p) => { if (p.phase === 'hit') unlock('rage_hand'); });
     on('meta:hangface', (p) => { if (p.on) unlock('hang'); });
     on('fx:eye', (p) => { if (p.phase === 'eye') unlock('eye'); });
-    on('volume:hand', (p) => { if (p.phase === 'grip' || p.phase === 'start') unlock('vol_hand'); });
+    on('volume:hand', (p) => { if (p.phase === 'grip') unlock('vol_hand'); });
     on('stage:corrupt', (p) => { if (p.kind === 'breach' && p.phase === 'start') unlock(p.what === 'fingers' ? 'hand_edge' : 'hair'); });
     on('atmos:figure', (p) => {
       if (p.where === 'realcam') unlock({ rc0: 'rc_one', rc1: 'rc_near', rc2: 'rc_crowd', floor: 'floor' }[p.key] || '');

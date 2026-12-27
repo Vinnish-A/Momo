@@ -29,6 +29,13 @@ def check():
             page.wait_for_function("window.WW?.stage && WW.story?.current && WW.audio?.started")
             page.evaluate("""()=>{
                 window.sounds=[];window.captions=[];window.mouths=0;
+                const rig=WW.stage.rig;
+                window.touches=[];
+                WW.bus.on('volume:hand',p=>touches.push({...p,
+                    sameRig:rig===WW.stage.rig,id:WW.action.current()?.id,
+                    muted:WW.ui.live.controls.state().muted,
+                    volume:WW.ui.live.controls.state().volume
+                }));
                 const original=WW.stage.mouth;
                 WW.stage.mouth=function(an){
                   if(an instanceof AnalyserNode)mouths++;
@@ -54,8 +61,8 @@ def check():
                 if node=='rest':
                     assert page.evaluate("sounds[0][0].includes('别回头')")
                     page.evaluate("document.querySelector('#player .vol button').click()")
-                    page.wait_for_function("WW.volume.state().hand")
-                    assert page.evaluate("WW.volume.log().some(e=>e.phase==='start' && !e.slider)")
+                    page.wait_for_function("touches.some(e=>e.phase==='grip')")
+                    assert page.evaluate("touches.some(e=>e.phase==='grip'&&!e.slider&&e.muted)")
                     page.wait_for_function("WW.ui.live.controls.state().volume===1 && !WW.volume.busy()")
                 if node=='archive':
                     page.evaluate("""()=>{
@@ -65,8 +72,10 @@ def check():
                     }""")
                     assert page.evaluate('WW.audio.state().vox===0 && WW.audio.state().volume===0')
                     assert not page.evaluate('WW.voice.name()')
-                    page.wait_for_function("WW.volume.state().hand")
-                    page.wait_for_function("document.querySelectorAll('.ww-vhand img').length===2 && [...document.querySelectorAll('.ww-vhand img')].every(im=>im.naturalWidth>0)",timeout=3500)
+                    page.wait_for_function("touches.some(e=>e.phase==='grip')")
+                    assert page.evaluate("touches.some(e=>e.phase==='grip'&&e.slider&&e.muted)")
+                    page.wait_for_function("touches.some(e=>e.phase==='release')")
+                    assert page.evaluate("touches.some(e=>e.phase==='drag'&&e.volume>0&&e.volume<1)")
                     page.wait_for_function("sounds.some(([t])=>t?.includes('听清'))")
                     page.wait_for_function("!WW.voice.busy && !WW.volume.busy()")
                     page.evaluate("mute()")
@@ -76,6 +85,10 @@ def check():
                     page.evaluate("mute()")
                     page.wait_for_function("sounds.some(([t])=>t?.includes('恨死'))")
                     assert requests[-1]['reading'].startswith('qing1 zao3 ')
+                if node in ('archive','rest'):
+                    assert page.evaluate("touches.filter(e=>e.phase==='grip').every(e=>e.sameRig&&e.id==='player_controls')")
+                    assert page.evaluate("touches.some(e=>e.phase==='end'&&e.completed)")
+                    assert page.evaluate("WW.action.log().some(e=>e.id==='player_controls'&&e.done)")
                 assert page.evaluate('mouths>0')
                 assert not errors,errors
                 print('PASS',node,len(requests),'次合成',page.evaluate('sounds'),flush=True)

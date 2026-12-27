@@ -352,20 +352,6 @@
       "他答应了",
       "答应了答应了"
     ],
-    "images": [
-      {
-        "src": "./img/collage/mirror.jpg",
-        "caption": "寞寞真容（慎）"
-      },
-      {
-        "src": "./img/collage/chairface.jpg",
-        "caption": "放大看椅子"
-      },
-      {
-        "src": "./img/collage/peekshot.jpg",
-        "caption": "p了一张"
-      }
-    ],
     "silent_join": [
       "小林",
       "橘子汽水"
@@ -437,10 +423,10 @@
   },
   "false_alarm": {
     "fake": {
-      "post": "刚截的 放大看椅子",
+      "post": "你们看她椅背后面，是不是有张脸",
       "del": "删了",
       "q": "别拿她开玩笑",
-      "reveal": "我p的 至于吗"
+      "reveal": "我瞎说的，你们还真信了啊"
     },
     "she": {
       "her": "困死了刚才差点睡着",

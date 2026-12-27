@@ -280,7 +280,7 @@
   vp.close = function (reason) { const st = V; if (!st) return; teardown(reason || 'close'); _.modal.close(st.modal, reason); };
 
   // 小游戏一弹出来，回放和看大图都收掉：直播里只剩她和这个弹窗
-  _.on('games:start', () => { vp.close('game'); _.modal.close('photo'); });
+  _.on('games:start', () => { vp.close('game'); });
 
   vp.isOpen = () => !!V;
   vp.state = () => (V ? { id: V.id, t: V.t, rate: V.rate, playing: V.playing, dur: V.dur, chatOn: V.chatOn, buffering: !!V.buffering } : null);
@@ -315,6 +315,7 @@
     const list = st.list;
     const stick = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
     const row = _.renderMsg(m);
+    if (!row) return null;
     row.classList.add('is-new');
     if (m && m.user && WW.vod && WW.vod.isDeadVodAccount && WW.vod.isDeadVodAccount(m.user)) {
       const uEl = row.querySelector('.u') || row;
@@ -778,32 +779,4 @@
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', ensureOrb, { once: true });
   else ensureOrb();
-
-  // ================================================================ 看大图（弹幕与私聊截图共用灯箱）
-  let lbId = null, lbImg = null;
-  ui.lightbox = {
-    open({ src, caption, user, time, id } = {}) {
-      if (!src) return;
-      _.modal.close('photo');
-      lbId = id || null;
-      const dlg = el('div', { class: 'dlg-photo', 'aria-label': (caption || t('photoOpen')) });
-      const x = el('button', { class: 'icon-btn ph-x', type: 'button', 'aria-label': t('close'), title: t('close'), html: icon('close') });
-      const img = el('img', { class: 'ph-img', src, alt: (caption || '') });
-      const cap = el('div', { class: 'ph-cap' });
-      if (user) cap.append(el('b', { text: user }));
-      if (caption) cap.append(el('span', { text: caption }));
-      if (time) cap.append(el('time', { text: _.timeLabel(time) }));
-      dlg.append(img, cap, x);
-      lbImg = img;
-      const wide = root.innerWidth >= 760;
-      const m = _.modal.open('photo', dlg, { gap: false, full: wide, backdropClose: true, focus: x, payload: { src, id: id || null }, onClose: () => { lbId = null; lbImg = null; } });
-      x.addEventListener('click', () => _.modal.close(m, 'button'));
-      dlg.addEventListener('click', (e) => { if (e.target === dlg) _.modal.close(m, 'backdrop'); });
-      emit('chat:photo', { src, user: (user || ''), caption: (caption || '') });
-      return m;
-    },
-    close() { _.modal.close('photo'); },
-    current: () => lbId,
-    swap(src) { if (lbImg && src) lbImg.src = src; },
-  };
 })(window);

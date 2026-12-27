@@ -334,7 +334,7 @@
   const ctl = el('div', { class: 'ctl', role: 'toolbar', 'aria-label': t('ctl.settings') });
   const cb = (name, label, onclick) => el('button', { class: 'cb', type: 'button', 'aria-label': label, title: label, html: icon(name), onclick });
   const cs = { paused: false, volume: 0.8, muted: false, quality: 0, webfull: false, fs: false, music: _.get('music', true), rain: _.get('rain', true), latencyAuto: true };
-  const bPlay = cb('pause', t('ctl.pause'), () => live.paused(!cs.paused));
+  const bPlay = cb('pause', t('ctl.pause'), () => live.paused(!cs.paused, 'player'));
   const bVol = cb('volume', t('ctl.mute'), () => setVol(cs.volume, !cs.muted, true));
   const volIn = el('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(cs.volume), 'aria-label': t('ctl.volume') });
   volIn.addEventListener('input', () => setVol(+volIn.value, +volIn.value === 0, true));
@@ -398,7 +398,7 @@
 
   const chipPaused = el('div', { class: 'ui-chip chip-paused', hidden: true, html: icon('pause') + esc(t('paused')) });
   const bigPlay = el('button', { class: 'big-play', type: 'button', hidden: true, 'aria-label': t('ctl.play'), html: icon('play') });
-  bigPlay.addEventListener('click', (e) => { e.stopPropagation(); live.paused(false); });
+  bigPlay.addEventListener('click', (e) => { e.stopPropagation(); live.paused(false, 'player'); });
   const chipSound = el('button', { class: 'ui-chip chip-sound', type: 'button', hidden: true, html: icon('volume-x') + esc(t('soundChip')) });
   chipSound.addEventListener('click', (e) => { e.stopPropagation(); chipSound.hidden = true; emit('player:sound', { on: true }); });
   const spinner = el('div', { class: 'spinner', hidden: true });
@@ -509,12 +509,26 @@
   }
   P.addEventListener('pointermove', showCtl);
   P.addEventListener('pointerdown', showCtl);
-  P.addEventListener('pointerleave', () => { clearTimeout(idleT); idleT = setTimeout(() => { if (qMenu.hidden && sMenu.hidden) P.classList.remove('ctl-show', 'ctl-idle'); }, 300); });
+  P.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; clearTimeout(idleT); idleT = setTimeout(() => { if (qMenu.hidden && sMenu.hidden) P.classList.remove('ctl-show', 'ctl-idle'); }, 300); });
   live.controls = {
     el: ctl,
     show: showCtl,
     hide() { clearTimeout(idleT); P.classList.remove('ctl-show'); closeMenus(); },
     state: () => Object.assign({}, cs),
+    // 模型和鼠标都按画面上的真实按钮。坐标以视口为准，拖动时随布局重算。
+    reach(control) {
+      if (control) P.dataset.reaching = control;
+      else delete P.dataset.reaching;
+    },
+    target(control, k = volIn.valueAsNumber) {
+      const slider = control === 'volume' && getComputedStyle(volIn).display !== 'none';
+      const button = control === 'resume' ? bigPlay : slider ? volIn : bVol;
+      const r = button.getBoundingClientRect();
+      const x = r.left + (slider ? 8 + k * (r.width - 16) : r.width / 2);
+      const y = r.top + r.height / 2;
+      if (!r.width || !r.height || !button.contains(doc.elementFromPoint(x, y))) return null;
+      return { x, y, slider };
+    },
     setVolume: (v, muted) => setVol(v, muted, false),
     setQuality: (q) => setQuality(typeof q === 'number' ? q : Math.max(0, t('quality').indexOf(q)), false),
     setToggle(name, on) { const l = name === 'rain' ? tRain : name === 'music' ? tMusic : null; if (l) { l.inp.checked = !!on; cs[name] = !!on; } },
@@ -592,11 +606,11 @@
   }
   doc.addEventListener('visibilitychange', syncPlayback);
   WW.bus.on('story:node', syncPlayback);
-  live.paused = function (on) {
+  live.paused = function (on, by = 'system') {
     on = !!on;
     const was = cs.paused;
     cs.paused = on;
-    if (was !== on) emit('player:pause', { on, paused: on });
+    if (was !== on) emit('player:pause', { on, paused: on, by });
     P.classList.toggle('is-paused', on);
     syncPlayback();
     setIcon(bPlay, on ? 'play' : 'pause', on ? t('ctl.play') : t('ctl.pause'));
@@ -1080,32 +1094,6 @@
     return p;
   };
 
-  // ---------------------------------------------------------------- 图片飘屏
-  dm.pushImage = function (src, o = {}) {
-    if (DM.frozen || !src) return null;
-    if (dmHushed() && !o.force && !o.peak) return null;
-    const W = $.dm.clientWidth || P.clientWidth || 640, H = $.dm.clientHeight || P.clientHeight || 360;
-    const k = typeof o.size === 'number' ? o.size : { small: 0.16, normal: 0.24, big: 0.34 }[o.size || 'big'] || 0.34;
-    const h = Math.round(H * k);
-    const node = el('img', { class: 'dm dm-img', src: /^(https?:|data:|\/|\.)/.test(src) ? src : _.asset(src), alt: '' });
-    node.style.height = h + 'px';
-    node.style.top = Math.round(Math.random() * Math.max(0, H - h)) + 'px';
-    if (o.force) $.dm.classList.add('is-forced');
-    $.dm.append(node);
-    const go = () => {
-      const w = node.naturalWidth ? Math.round(h * node.naturalWidth / node.naturalHeight) : h;
-      const D = (o.dur || 7000) / (o.speed || 1);
-      const anim = node.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w - 8}px)` }], { duration: D, easing: 'linear', fill: 'forwards' });
-      const item = { node, anim };
-      DM.items.add(item);
-      anim.onfinish = () => { node.remove(); DM.items.delete(item); };
-      if (DM.frozen) anim.pause();
-    };
-    node.style.transform = `translateX(${W}px)`;
-    if (node.complete && node.naturalWidth) go(); else { node.onload = go; node.onerror = () => node.remove(); }
-    return node;
-  };
-
   // ---------------------------------------------------------------- 缓冲画面
   const bufEl = el('div', { class: 'ov-buffer', hidden: true, 'aria-hidden': 'true' });
   $.dm.before(bufEl);
@@ -1216,7 +1204,7 @@
   }
   function chatLines() {
     const rows = (ui.chat && ui.chat.recent ? ui.chat.recent(8) : []).filter((m) => m.kind !== 'notice' && m.kind !== 'recall');
-    const all = rows.map((m) => ({ user: (m.user || (m.kind === 'her' ? t('host') : m.self ? (ui.chat.self().name || '') : '')), text: m.kind === 'photo' ? '[图片]' : m.kind === 'clip' ? '[切片] ' + (m.title || '') : m.kind === 'deleted' ? t('deleted') : String(m.text || ''), her: m.kind === 'her' || m.her, sys: m.kind === 'system', self: !!m.self || m.kind === 'self', color: m.color }));
+    const all = rows.map((m) => ({ user: (m.user || (m.kind === 'her' ? t('host') : m.self ? (ui.chat.self().name || '') : '')), text: m.kind === 'clip' ? '[切片] ' + (m.title || '') : m.kind === 'deleted' ? t('deleted') : String(m.text || ''), her: m.kind === 'her' || m.her, sys: m.kind === 'system', self: !!m.self || m.kind === 'self', color: m.color }));
     return all.concat(MR.extra).slice(-6);
   }
   function drawChatList(c, x, y, w, h, fs, gap) {

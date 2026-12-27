@@ -1,6 +1,6 @@
 // 右侧 340px 互动栏：顶栏切换（公屏 / 亲密度榜 / 聊过的人各一个窗口）+ 在线观众按钮、
 // 公屏弹幕列表（置顶、醒目留言、自动滚动、历史回翻、拍一拍、@提及）、
-// 私聊工作区（27 / 芝士焗饭 / 小满 / 夜航 + 回放已故账号会话、截图附件灯箱、信号约定系统提示、100% 兼容 WW.ui.dm.show）、
+// 私聊工作区（27 / 芝士焗饭 / 小满 / 夜航 + 回放已故账号会话、信号约定系统提示、100% 兼容 WW.ui.dm.show）、
 // 亲密度榜 1–8 名（4 个 24h 在线已故老账号 × 出事时间线 = 1F 密码，Act 5「救我」0.4–2.2s 错落熄灯）、
 // 以及五幕叙事态轻盈输入框（保留 WW.ui.chat.inputEl 原生节点 + 行内灰色幽灵补全 + Tab 键帽补全）。
 (function (root) {
@@ -88,7 +88,7 @@
   function mentionsMe(m) {
     if (!m || m.self || NO_AT.includes(m.kind)) return false;
     if (m.mention === true || (m.to && (m.to === 'me' || m.to === self.name))) return true;
-    const tx = String(m.text || m.caption || '');
+    const tx = String(m.text || '');
     if (!/[@＠]/.test(tx)) return false;
     if (/[@＠]新来的/.test(tx)) return true;
     return !!(self.name && (tx.includes('@' + self.name) || tx.includes('＠' + self.name)));
@@ -108,7 +108,25 @@
     return el('span', { class: 'm-fu' + (mini ? ' is-mini' : ''), role: 'img', 'aria-label': '转发此符 保你平安' },
       el('span', { class: 'fu-paper' }, el('span', { class: 'fu-t', text: '转发此符' }), fu, el('span', { class: 'fu-t', text: '保你平安' }), el('span', { class: 'fu-s', text: '不转的人今晚别关灯' })));
   }
+  // 旧记录只留下能单独读懂的文字。回放卡的 cover 和头像照常保留。
+  function chatMessage(message, dmFrom) {
+    const { img, src, thumb, fallbackImg, resolvedImg, caption, ...m } = message;
+    const photo = m.kind === 'photo';
+    const mine = m.self || m.kind === 'self';
+    if (photo || img || src || thumb || caption) {
+      const parts = photo ? [caption, m.text] : [m.text, caption];
+      m.text = parts.find(v => v?.trim() && !['[图片]', '[截图]', '[发来一张画面截图]'].includes(v.trim()));
+      if (!m.text) return null;
+      if (photo) m.kind = dmFrom ? 'text' : mine ? 'self' : (m.her || m.user === t('host')) ? 'her' : 'viewer';
+    }
+    if (!mine && (dmFrom || m.user) === '27' && m.text === '我这边是这样的') {
+      m.text = '我这边她端着杯子，半天没放下';
+    }
+    return m;
+  }
   _.renderMsg = function (m, opts = {}) {
+    m = chatMessage(m);
+    if (!m) return null;
     const kind = m.kind || (m.self ? 'self' : 'viewer');
     const row = el('div', { class: 'msg k-' + kind });
     const rawUser = m.user ? m.user : '';
@@ -128,7 +146,7 @@
       return row;
     }
     const isSelf = !!m.self || kind === 'self';
-    const isHer = kind === 'her' || ((kind === 'qbox' || kind === 'photo' || kind === 'clip' || kind === 'fu') && (rawUser === t('host') || m.her));
+    const isHer = kind === 'her' || ((kind === 'qbox' || kind === 'clip' || kind === 'fu') && (rawUser === t('host') || m.her));
     if (isSelf) row.classList.add('is-self');
     if (isHer) row.classList.add('is-her');
     row.append(el('span', { class: 'm-time', text: _.timeLabel(m.time) }));
@@ -144,18 +162,13 @@
     else if (badge) head += _.badgeHtml(badge);
     const stag = isSelf ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
     if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
-    const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'photo', 'clip', 'deleted', 'fu'].includes(kind);
+    const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'clip', 'deleted', 'fu'].includes(kind);
     if (kind === 'qbox') {
       const q = String(m.text || '').replace(/^（提问箱）问：/, '');
       body.innerHTML = (name ? head : '') + `<span class="m-qbox">${icon('mail')}<em>${esc(t('qboxAsk'))}</em>${esc(q)}</span>`;
     } else if (kind === 'gift') {
       const txt = (m.text || t('giftLine', { user: name, gift: m.gift || t('cocoa'), n: m.count || 1 })).replace(/\s+×/, '×');
       body.innerHTML = (badge ? _.badgeHtml(badge) : '') + icon('cocoa') + `<span class="m-text">${esc(txt)}</span>`;
-    } else if (kind === 'photo') {
-      body.innerHTML = head + (m.caption || m.text ? `<span class="m-text">${_.richText(m.caption || m.text, opts)}</span>` : '');
-      const btn = el('button', { class: 'm-photo', type: 'button', 'aria-label': t('photoOpen') }, el('img', { src: m.thumb || m.src, alt: m.caption || '', decoding: 'async' }));
-      btn.addEventListener('click', (e) => { e.stopPropagation(); const r = btn.closest('.msg'); if (ui.lightbox) ui.lightbox.open({ src: m.src, caption: (m.caption || m.text || ''), user: name, time: m.time, id: r ? r.dataset.id : null }); });
-      body.append(btn);
     } else if (kind === 'clip') {
       body.innerHTML = head + (m.text ? `<span class="m-text">${_.richText(m.text, opts)}</span>` : '');
       const cv = el('span', { class: 'cl-cv' });
@@ -606,8 +619,13 @@
       const row = saved?.threads?.[name];
       if (!row && DM_OLD.includes(name)) continue;
       const th = ensureThread(name);
-      if (Array.isArray(row?.msgs)) Object.assign(th, row, {name, msgs: row.msgs.slice(-80)});
+      if (Array.isArray(row?.msgs)) {
+        const rows = row.msgs.slice(-80).map(m => chatMessage(m, name));
+        const unread = row.unread ? rows.slice(-row.unread).filter(Boolean).length : 0;
+        Object.assign(th, row, {name, msgs: rows.filter(Boolean), unread});
+      }
     }
+    if (saved) saveDm();
   }
   function saveDm() {
     const threads = Object.fromEntries(DM_REGULARS.map((name) => [name, ensureThread(name)]));
@@ -673,16 +691,6 @@
     if (m.text) {
       bubble.append(el('p', { class: 'dmm-text' + (m.kind === 'deleted' ? ' is-wiped' : ''), text: m.text }));
     }
-    if (m.img && m.kind !== 'deleted') {
-      const pic = el('img', { src: m.img, alt: m.caption || '截图附件', loading: 'eager', decoding: 'async' });
-      const fb = m.fallbackImg || _.asset('img/thumbs/d1029.jpg');
-      pic.addEventListener('error', () => { if (pic.src !== fb) { pic.src = fb; m.resolvedImg = fb; } }, { once: true });
-      const att = el('button', { type: 'button', class: 'dmm-img', 'aria-label': '查看私聊截图' }, pic);
-      att.addEventListener('click', () => {
-        if (ui.lightbox) ui.lightbox.open({ src: m.resolvedImg || m.img, caption: m.caption || m.text || (m.from + ' 发来的画面截图'), user: m.from, time: m.time });
-      });
-      bubble.append(att);
-    }
     if (mine) meta.append(el('small', { class: 'dmm-read' + (m.read ? ' is-read' : ''), text: m.read ? '已读' : '未读' }));
     if (mine) row.append(bubble, av);
     else row.append(av, bubble);
@@ -726,7 +734,7 @@
       el('img', { src: _.avatarUrl(o.avatar, from), alt: '' }),
       el('div', { class: 'dmb-tx' },
         el('div', { class: 'dmb-top' }, el('span', { class: 'dmb-tag', text: '新私聊' }), el('b', { text: from })),
-        el('p', { text: text || (o.img ? '[发来一张画面截图]' : '') })),
+        el('p', { text })),
       el('span', { class: 'dmb-cta', text: '查看' }));
     const xBtn = el('button', { type: 'button', class: 'icon-btn dmb-x', 'aria-label': t('close'), html: icon('close') });
     openBtn.addEventListener('click', () => {
@@ -739,7 +747,7 @@
     xBtn.addEventListener('click', (e) => { e.stopPropagation(); hideDmBanner(); });
     dmBanner.append(openBtn, xBtn);
     dmBanner.hidden = false;
-    dmState.bannerTimer = setTimeout(hideDmBanner, o.ms || (o.img ? 9500 : 6500));
+    dmState.bannerTimer = setTimeout(hideDmBanner, o.ms || 6500);
   }
 
   const taken = who => who === '芝士焗饭' && WW.director?.st?.said?.cheeseTakenAt;
@@ -751,16 +759,14 @@
     if (label) { label.textContent = read ? '已读' : '未读'; label.classList.toggle('is-read', read); }
   }
   function appendDmMessage(who, msg) {
-    if (!msg.self && taken(who)) return null;
+    msg = chatMessage(msg, who);
+    if (!msg || (!msg.self && taken(who))) return null;
     const th = ensureThread(who);
     const entry = Object.assign({
       id: msg.id || ('dmm' + (++dmState.seq)),
       from: msg.self ? (self.name || '我') : th.name,
       self: !!msg.self,
       text: msg.text != null ? String(msg.text) : '',
-      img: msg.img || null,
-      fallbackImg: msg.fallbackImg || null,
-      caption: msg.caption ? msg.caption : '',
       kind: msg.kind || 'text',
       time: msg.time || Date.now(),
       avatar: msg.avatar || null,
@@ -863,14 +869,12 @@
   dmApi._workspaceShow = function (from, text, o = {}) {
     if (taken(from)) return;
     from = String(from || '27');
-    const cleanText = String(text || '');
+    const cleanText = chatMessage({ text: String(text || '') }, from).text;
+    if (!cleanText.trim()) return;
     const id = 'dm' + (++dmState.seq);
     appendDmMessage(from, {
       id,
       text: cleanText,
-      img: o.img || null,
-      fallbackImg: o.fallbackImg || './img/thumbs/d1029.jpg',
-      caption: o.caption || '',
       avatar: o.avatar || null,
       time: Date.now(),
     });
@@ -881,8 +885,6 @@
     emit('ui:dm', { id, from, text: cleanText, action: 'show' });
     return id;
   };
-  // 随这句话一起发来的截图。现场演出和刷新、读档都从这里取，证据图不能丢
-  dmApi.pictures = { '我这边是这样的': './img/thumbs/desync_27_sip.jpg' };
   dmApi.restoreDialogue = (lines, replace) => {
     if (replace) {
       dmState.threads.clear();
@@ -893,8 +895,8 @@
       const th=ensureThread(name);
       const history=lines.filter(l=>l.channel==='dm:'+name);
       if (!history.length || (!replace && th.msgs.length)) continue;
-      th.msgs=history.map((l,i)=>({id:'dms'+(++dmState.seq),kind:'text',
-        from:l.actor||self.name,self:!l.actor,text:l.text,img:(l.actor && dmApi.pictures[l.text]) || null,time:Date.now()-(history.length-i)*3000}));
+      th.msgs=history.map((l,i)=>chatMessage({id:'dms'+(++dmState.seq),kind:'text',
+        from:l.actor||self.name,self:!l.actor,text:l.text,time:Date.now()-(history.length-i)*3000}, name)).filter(m => m?.text);
     }
     saveDm();
     paintDmTabs();
@@ -1240,7 +1242,7 @@
     atLast = performance.now();
     const { id, m } = b[b.length - 1];
     const name = (m.user || (m.kind === 'her' ? t('host') : ''));
-    if (ui.inpageNotify) ui.inpageNotify({ from: name, avatar: m.avatar || (m.kind === 'her' ? 'her' : null), text: stripAt((m.text || m.caption)), kind: 'mention', at: Date.now(), more: b.length - 1, onClick: () => chat.jumpTo(id) });
+    if (ui.inpageNotify) ui.inpageNotify({ from: name, avatar: m.avatar || (m.kind === 'her' ? 'her' : null), text: stripAt(m.text), kind: 'mention', at: Date.now(), more: b.length - 1, onClick: () => chat.jumpTo(id) });
     emit('chat:mention', { id, user: name, text: (m.text || '') });
   }
   chat.jumpTo = function (id) {
@@ -1278,8 +1280,8 @@
     if (!who) return;
     const lines = spoken.get(who) || [];
     const index = lines.findIndex(x=>x.id===id);
-    const text = msg.kind === 'photo' ? msg.caption || msg.text : msg.text;
-    if (text && (!msg.kind || ['viewer','her','self','photo'].includes(msg.kind))) {
+    const text = msg.text;
+    if (text && (!msg.kind || ['viewer','her','self'].includes(msg.kind))) {
       const entry = {id, last:text, lastAt:+new Date(msg.time || Date.now())};
       if (index >= 0) lines[index]=entry;
       else lines.push(entry);
@@ -1317,10 +1319,10 @@
     if (!ui.mini || !ui.mini.isOn || !ui.mini.isOn()) return;
     const m = cur.msg, kind = m.kind || 'viewer';
     const her = kind === 'her' || m.her || m.user === t('host');
-    if (her && !['photo', 'qbox', 'clip'].includes(kind)) { if (ui.mini.say && m.text) ui.mini.say(String(m.text)); return; }
-    if ((kind === 'photo' || kind === 'qbox') && !cur.mention && ui.inpageNotify) {
+    if (her && !['qbox', 'clip'].includes(kind)) { if (ui.mini.say && m.text) ui.mini.say(String(m.text)); return; }
+    if (kind === 'qbox' && !cur.mention && ui.inpageNotify) {
       const name = (m.user || (her ? t('host') : ''));
-      const text = kind === 'photo' ? (t('ipnPhoto') + ' ' + (m.caption || m.text || '')).trim() : t('ipnQbox') + ' ' + String(m.text || '').replace(/^（提问箱）问：/, '');
+      const text = t('ipnQbox') + ' ' + String(m.text || '').replace(/^（提问箱）问：/, '');
       ui.inpageNotify({ from: name, avatar: m.avatar || (her ? 'her' : null), text, kind: 'system', at: Date.now(), onClick: () => chat.jumpTo(id) });
     }
   }
@@ -1340,6 +1342,10 @@
     try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { items = []; }
     const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? v : v; return o; };
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } };
+    if (items.length) {
+      items = items.map(item => ({ ...item, m: chatMessage(item.m) })).filter(item => item.m);
+      save();
+    }
     const ended = () => { try { return !!(root.WW && WW.director && WW.director.st && WW.director.st.ended); } catch (e) { return false; } };
     return {
       reset() { items=[]; save(); },
@@ -1364,7 +1370,7 @@
   const floorQ = [];
   let floorT = 0;
   const anonAt = [];
-  const STIM_KINDS = ['her', 'photo', 'clip', 'qbox'];
+  const STIM_KINDS = ['her', 'clip', 'qbox'];
   function floorDue(m, opts2) {
     if (opts2.urgent || opts2.now || opts2.peak || opts2.quiet || (WW.climax && WW.climax.running)) return 0;
     if ((m.kind || 'viewer') !== 'viewer' || m.self) return 0;
@@ -1394,9 +1400,8 @@
     if (enteredRow) { if (enteredRow.isConnected) list.append(enteredRow); enteredRow = null; }
   }
   chat.push = function (m, opts2 = {}) {
+    m = m && chatMessage(m);
     if (!m) return null;
-    if (m.user) m = Object.assign({}, m, { user: m.user });
-    if (typeof m.text === 'string') m = Object.assign({}, m, { text: m.text });
     if (opts2.quiet && opts2.noLog) {
       if (!restoredDay) {
         const last = lastRow();
@@ -1461,8 +1466,8 @@
     if (scById.has(id)) return scReplace(id, m);
     const cur = byId.get(id);
     if (!cur) return false;
-    const merged = Object.assign({}, cur.msg, m);
-    if (typeof merged.text === 'string') merged.text = merged.text;
+    const merged = chatMessage({ ...cur.msg, ...m });
+    if (!merged) return false;
     if ('kind' in m && (m.kind === 'recall' || m.kind === 'deleted') && !('text' in m)) delete merged.text;
     const row = _.renderMsg(merged);
     row.dataset.id = id; row.dataset.day = cur.el.dataset.day;
@@ -1589,7 +1594,7 @@
     const cur = byId.get(id);
     if (!cur || !cur.el.isConnected) return Promise.resolve(false);
     try { if (!o.silent && WW.audio && WW.audio.glitch) WW.audio.glitch('tear', o.ms || 600, { gain: -14 }); } catch (e) { /* ignore */ }
-    const host = cur.el.querySelector('.m-photo') || cur.el;
+    const host = cur.el;
     const r = host.getBoundingClientRect();
     const W = Math.max(8, Math.round(r.width)), H = Math.max(8, Math.round(r.height));
     const cv = el('canvas', { class: 'm-tear', 'aria-hidden': 'true' });
@@ -1642,7 +1647,8 @@
     const ids = [];
     let prevDk = null;
     for (const rawM of msgs) {
-      const m = Object.assign({}, rawM, rawM.user ? { user: rawM.user } : null, typeof rawM.text === 'string' ? { text: rawM.text } : null);
+      const m = chatMessage(rawM);
+      if (!m) continue;
       const day = msgDay(m), dk = _.dayKey(day);
       if (dk !== prevDk || m.label) { frag.append(sepEl(day, m.label)); prevDk = dk; }
       const id = 'm' + (++seq);
@@ -1652,6 +1658,7 @@
       byId.set(id, { el: row, msg: m });
       ids.push(id);
     }
+    if (!ids.length) return [];
     const h0 = list.scrollHeight, s0 = list.scrollTop;
     let top = firstRow();
     if (top && top.classList.contains('chat-sep') && top.dataset.day === prevDk && !top.dataset.label) { const nx = top.nextElementSibling; top.remove(); top = nx; }

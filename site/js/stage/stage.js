@@ -224,6 +224,15 @@ export async function createStage(host, opts = {}) {
     drawChair(restChair.g, bg, yaw, 0, api.dark, back);
   }
   const env = {
+    controlPoint({x,y}, depth) {
+      const b = gl.getBoundingClientRect(), eye = camera.position;
+      const ray = new V3((x-b.left)*2/b.width-1,1-(y-b.top)*2/b.height,.5).unproject(camera).sub(eye);
+      return ray.multiplyScalar((depth-eye.z)/ray.z).add(eye);
+    },
+    controlDistance(tip,{x,y}) {
+      const b=gl.getBoundingClientRect(), p=tip.clone().project(camera);
+      return Math.hypot(b.left+(1+p.x)*b.width/2-x,b.top+(1-p.y)*b.height/2-y);
+    },
     turnRestChair,
     resetChairAndDesk: () => turnRestChair(0),
     cfg, points, camPos: () => camera.position.clone(),
@@ -847,7 +856,7 @@ export async function createStage(host, opts = {}) {
   // a scripted move (a clip someone asked for, a queued one, the phone, a special pose, typing) always wins over the two
   // silent holds (penR, ef): they freeze perf's clock, and a beat awaiting that move would never get its answer
   const directed = () => !!(perf.special || perf.ph || perf.typingOn || perf.queue.length || (perf.layers.body && !perf.layers.body.fromIdle) || (perf.layers.head && !perf.layers.head.fromIdle));
-  const syncPaused = () => { perf.paused = paused || ((penR.on || (ef.on && ef.lift)) && !directed()) || (bst.on && bst.still !== false); };
+  const syncPaused = () => { perf.paused = !perf.controlsPending && (paused || ((penR.on || (ef.on && ef.lift)) && !directed()) || (bst.on && bst.still !== false)); };
   const voice = { an: null, buf: null, v: 0 };
   function frameTick(now) {
     loop.raf = requestAnimationFrame(frameTick);
@@ -901,7 +910,7 @@ export async function createStage(host, opts = {}) {
     if (loop.resizePending && !frameHeld()) resized();
     if (perf.bodyFrozen === 'room') { perf.update(dt); return; }
     syncPaused();
-    if (paused && !bo.on && !apr.on && !ib.on) { if (stir) perf.update(dt); return; }   // 暂停：热气、雨、显示器、光全停在这一帧
+    if (paused && !bo.on && !apr.on && !ib.on) { if (stir || perf.controlsPending) perf.update(dt); return; }   // 暂停：热气、雨、显示器、光全停在这一帧
     if (voice.an) {
       // mouth from the voice: RMS of the analyser's waveform, fast attack, slower release, capped
       const an = voice.an; if (!voice.buf || voice.buf.length !== an.fftSize) voice.buf = new Float32Array(an.fftSize);
@@ -1084,9 +1093,12 @@ export async function createStage(host, opts = {}) {
     for (const [obj, list, on] of [[rig.mug, fxState.steam, fxState.steamOn], [rig.cup2, fxState.steam2, fxState.steam2On && rig.cup2?.visible]]) {
       // 双手撑在玻璃上时她整个人挡在杯子前面，热气画在最上层，会飘到她手心上
       if (!loop.visible || !obj || !on || perf.layers.body?.name === 'act5_glass_hold') { list.length = 0; continue; }
+      // 手指已经伸到杯子前面，杯口的热气不能叠到手背上。
+      const hand = perf.controlsPending && obj === rig.mug && rig.nb('rightHand').getWorldPosition(new V3());
       const top = obj.localToWorld(new V3(0, cfg.mug.h * 0.85, 0));
       const tilt = new V3(0, 1, 0).applyQuaternion(obj.quaternion).y;
       const [sx, sy, sz] = projHost(top);
+      if (hand && hand.z > top.z && Math.abs(projHost(hand)[0] - sx) < frame.vh * frame.dpr * .15) continue;
       if (sz < 1 && tilt > 0.7) {
         const scale = (frame.vh / 864) * frame.dpr * (camState.shot === 'close' ? 2.5 : 1);
         if (list.length < 7 && rng() < dt * 2.2) list.push({ t: 0, life: 2.6 + rng() * 1.6, x: (rng() - 0.5) * 10, ph: rng() * 6.28, w: 0.6 + rng() * 0.6 });
@@ -5338,6 +5350,26 @@ vec3 wwBangs(vec3 p) {
     return warmSt;
   }
 
+  async function reachPlayer(opts) {
+    const name='player_controls';
+    if (perf.controlsPending || perf.bodyFrozen || perf.special || rig.frozen || orch.run) return {name,done:false,error:'busy'};
+    const task=perf.controlsPending={cancel:false};
+    const valid=()=>!task.cancel && opts.valid?.()!==false;
+    const pen=perf.penInHand;
+    syncPaused();
+    try {
+      await perf.freeHandsForControls();
+      if(!valid()) return {name,done:false};
+      perf.gaze(null);
+      const out=await perf.play(name,{...opts,valid});
+      if (pen && out.done && !perf.penInHand && !perf.layers.body) await perf.play('pen_take',{now:true});
+      return out;
+    } finally {
+      perf.controlsPending=null;
+      syncPaused();
+    }
+  }
+
   // ---------- Motions plans: the catalogued actions (M01–M109, A01–D10, W01) run by the shared Motions executor.
   // World and executor are built on first use. Between runs the stage is as before: Momo's own pose hook,
   // the desk fixture and the performer's drive hook are put back when a run settles.
@@ -5447,9 +5479,13 @@ vec3 wwBangs(vec3 p) {
       if (perf.mode === 'break' || perf.layers.body?.params.leave) return;
       perf.play('write',{now:true,force:true,ms:6000});
     },
-    cancelClip(name) { return perf.cancelClip(name); },
+    cancelClip(name) {
+      if (name==='player_controls' && perf.controlsPending) { perf.controlsPending.cancel=true; return true; }
+      return perf.cancelClip(name);
+    },
     play(name, popt = {}) {
       name = ALIASES[name] || name;
+      if (name === 'player_controls') return reachPlayer(popt);
       if (popt.cup === 'cup2' && ['sip', 'blow_cocoa', 'check_cup', 'hold_mug'].includes(name)) {
         if (!rig.cup2?.visible) return Promise.resolve({ name, done: false, error: 'no cup2' });
         return perf.play('cup2_sip', { force: true, ...popt });

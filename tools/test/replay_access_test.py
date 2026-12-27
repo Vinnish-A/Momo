@@ -5,6 +5,42 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "playtest/real"))
 from room import room
 
+with room(at="compare") as page:
+    page.set_default_timeout(60000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    opening = ["别在公屏回", "你那边看到她喝水了吗", "我这边她端着杯子，半天没放下", "我不是疯了吧"]
+    reply = "我这边她一直在写字，没喝水"
+
+    def read_27():
+        rows = page.evaluate("WW.ui.dm.threads().find(t => t.name === '27').messages")
+        assert not any({"img", "src", "thumb", "fallbackImg", "resolvedImg", "caption"} & m.keys()
+                       or m.get("kind") == "photo" for m in rows), rows
+        assert not page.locator('#chat .dmm-img, #chat .dmm-bubble img').count()
+        texts = [m["text"] for m in rows]
+        assert page.locator('#chat .dmm-text').all_text_contents() == texts
+        return texts
+
+    page.wait_for_function("WW.story.current?.node==='screenshot' && WW.ui.chat.tab()==='dm'")
+    assert read_27() == opening
+    field = page.locator('#chat .chat-input textarea')
+    field.fill(reply)
+    field.press('Enter')
+    page.wait_for_function("WW.story.current?.node==='believed'")
+    page.wait_for_function("WW.story.current?.node==='archive'")
+    history = read_27()
+    assert history[:5] == opening + [reply] and any(history[5:]), history
+    assert page.evaluate("WW.ui.launcher.saveSlot(0,{silent:true}).then(Boolean)")
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        page.evaluate("void WW.ui.launcher.loadSlot(0)")
+    page.wait_for_function("window.WW?.ui?.live?.gate.isOpen() && !!WW.stage")
+    page.click('.gt-btn')
+    page.wait_for_function("WW.story.current?.node==='archive'")
+    page.evaluate("WW.ui.chat.setTab('dm','27')")
+    assert read_27() == history
+    assert not errors, errors
+    print("PASS 27 按顺序发四句纯文字，回复后进入 believed 再到 archive，读档后私聊原样保留")
+
 with room(at="archive") as page:
     page.set_default_timeout(60000)
     page.wait_for_function("WW.story.current?.node==='archive'")

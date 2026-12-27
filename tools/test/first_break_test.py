@@ -50,8 +50,9 @@ def check(catch):
         field.press("Enter")
         page.wait_for_function("WW.story.current.node==='pen_wait' && WW.crossPen.active")
         assert not page.evaluate("WW.director.st.said.chicken")
-        for n in (1, 2):
-            assert page.locator(f'img[alt="主播名场面+{n}"]').count() == 1
+        assert not page.locator('#chat .m-photo, #chat .dmm-img, #chat img[alt^="主播名场面"]').count()
+        assert page.evaluate("""() => WW.ui.chat.savedLog().filter(x=>x.text?.startsWith('主播名场面'))
+            .every(x=>x.kind==='viewer' && !x.src && !x.img)""")
         assert page.evaluate("WW.meta.shots()===0 && WW.meta.state().shotStep===0")
         if catch:
             page.wait_for_function("WW.stage.cupCatchClientRect()?.right > 0")

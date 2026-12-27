@@ -113,6 +113,59 @@ def snap(cdp, page: Page, filename: str) -> None:
     (SHOT_DIR / filename).write_bytes(base64.b64decode(res["data"]))
 
 
+def check_text_chat(browser, base: str) -> None:
+    page = browser.new_page()
+    requests = []
+    page.on("request", lambda r: requests.append(r.url) if "old-shot" in r.url else None)
+    page.add_init_script("""{
+      const img = '/old-shot.png';
+      const msgs = [
+        {kind:'photo', user:'27', src:img, thumb:img, caption:'她手上的杯子[点头]'},
+        {kind:'photo', user:'27', src:img, text:'[图片]'},
+      ];
+      localStorage.setItem('momo:chatlog', JSON.stringify(msgs.map((m,id) => ({id,at:Date.now(),m}))));
+      const dm = [
+        {from:'27', kind:'text', text:'我这边是这样的', img, fallbackImg:img},
+        {from:'27', kind:'text', text:'', img},
+      ];
+      localStorage.setItem('momo:ui.dmThreads', JSON.stringify({threads:{'27':{msgs:dm, unread:2}}}));
+    }""")
+    page.goto(base + "/?nowarm=1", wait_until="domcontentloaded")
+    page.wait_for_function("window.WW?.ui?.chat?.savedLog && WW.ui.dm?.threads")
+    result = page.evaluate("""async () => {
+      const {chat, dm} = WW.ui, expected = '我这边她端着杯子，半天没放下';
+      const thread = () => dm.threads().find(t => t.name === '27');
+      const saved = chat.savedLog();
+      const oldDm = thread();
+      const cleaned = ['momo:chatlog','momo:ui.dmThreads'].every(k => !localStorage.getItem(k).includes('old-shot'));
+      chat.setTab('dm', '27');
+      const visible = document.querySelector('#chat .dmm-text')?.textContent === expected;
+      chat.setTab('public');
+      const ids = chat.prependHistory(saved);
+      const row = document.querySelector('.msg[data-id="' + ids[0] + '"]');
+      const text = row?.querySelector('.m-text')?.textContent === '她手上的杯子' &&
+                   !!row.querySelector('.emo') && !!row.querySelector('.m-av img');
+      const card = WW.ui._.renderMsg({kind:'clip', clipId:'test', cover:'./img/thumbs/d1029.jpg'});
+      const question = WW.ui._.renderMsg({kind:'qbox', text:'你听见了吗'});
+      const id = chat.push({user:'27', text:'刚刚那是什么声音'});
+      const torn = await chat.tear(id, {ms:80, silent:true});
+      const deleted = chat.replace(id, {kind:'deleted'});
+      dm.restoreDialogue([{channel:'dm:27', actor:'27', text:'我这边是这样的'},
+                          {channel:'dm:27', text:'我这边是这样的'}], true);
+      return {
+        cleaned, visible, text, torn, deleted,
+        local: oldDm.unread === 1 && oldDm.messages.length === 1 && oldDm.messages[0].text === expected,
+        restored: thread().messages.map(m=>m.text).join('/') === expected + '/我这边是这样的',
+        public: ids.length === 1 && saved[0].kind === 'viewer',
+        cards: !!card.querySelector('.m-clip img') && !!question.querySelector('.m-qbox'),
+        noPhoto: !document.querySelector('.m-photo,.dmm-img,.dlg-photo,img[src*="old-shot"]'),
+      };
+    }""")
+    page.close()
+    assert_true(all(result.values()) and not requests, f"Text chat migration failed: {result}, requests={requests}")
+    print("  [PASS] Old public chat and DMs recover as text. Text tear, emotes and cards work.")
+
+
 def main() -> None:
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     import urllib.request
@@ -128,6 +181,7 @@ def main() -> None:
         print("  [PASS] AC-04a: Both latest VRM models (/models/momo-aloof.vrm & momo-wraith.vrm) resolve HTTP 200")
 
         browser = launch(p)
+        check_text_chat(browser, base)
 
         # =====================================================================
         # DESKTOP ACCEPTANCE (1440x900)
@@ -313,7 +367,7 @@ def main() -> None:
         dm_res = page.evaluate(
             """() => {
             if (WW.ui._ && WW.ui._.modal) WW.ui._.modal.close('nick');
-            WW.ui.dm.show('27', '你那边看到她喝水了吗', { img: './img/thumbs/desync_27_sip.jpg' });
+            WW.ui.dm.show('27', '你那边看到她喝水了吗');
             const hasUnread = WW.ui.dm.unreadCount ? WW.ui.dm.unreadCount() > 0 : true;
             WW.ui.chat.setTab('dm', '27');
             const headRect = document.querySelector('#chat .chat-head').getBoundingClientRect();

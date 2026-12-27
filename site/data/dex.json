@@ -261,12 +261,9 @@
    "bit": 22,
    "type": "image",
    "group": "live",
-   "src": "img/vol/grip.webp",
+   "src": "img/dex/volume.png",
    "title": "音量",
-   "also": [
-    "img/vol/reach.webp"
-   ],
-   "thumb": "img/dex/t_vol_hand.jpg"
+   "thumb": "img/dex/volume.png"
   },
   {
    "id": "a20",

@@ -230,8 +230,7 @@
       const nm = r.querySelector('.m-name');
       const tx = r.querySelector('.m-text') || r.querySelector('.m-qbox');
       let text = textOf(tx);
-      if (kind === 'photo') text = ('[图片] ' + text).trim();
-      else if (kind === 'clip') text = ('[切片] ' + textOf(r.querySelector('.cl-t'))).trim();
+      if (kind === 'clip') text = ('[切片] ' + textOf(r.querySelector('.cl-t'))).trim();
       else if (!tx) text = textOf(r.querySelector('.m-body'));
       const av = r.querySelector('.m-av img');
       out.push({ kind, her: r.classList.contains('is-her'), self: r.classList.contains('is-self'), name: nm ? nm.textContent : '', color: nm ? nm.style.color : '', text, src: av ? av.src : '' });

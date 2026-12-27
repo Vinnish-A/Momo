@@ -19,7 +19,7 @@ with room(at="request") as page:
         window.trace=[];
         for (const k of ['action:start','action:end','story:node','pomodoro:end'])
           WW.bus.on(k,x=>trace.push([k,x.id||x.node||x.mode,x.done]));
-        WW.bus.on('chat:arrived',x=>{if(x.text==='主播名场面+2') trace.push(['photo']);});
+        WW.bus.on('chat:arrived',x=>{if(x.text==='主播名场面+2') trace.push(['comment']);});
         if (WW.ui.points.get() !== 200) throw Error("点播开放时应有 200 积分");
     }""")
     clock = page.locator("#player .ov-pomo")
@@ -75,13 +75,13 @@ with room(at="request") as page:
     sequence = [e[:2] for e in trace if e[0] != "story:node"]
     assert sequence == [
         ["action:start","m04_flower_hands"],["action:end","m04_flower_hands"],
-        ["photo"],["action:start","act1_return_knock"],
+        ["comment"],["action:start","act1_return_knock"],
     ],trace
     assert [e[2] for e in trace if e[0]=='action:end'] == [True]
     assert page.evaluate("WW.ui.points.get()") == 0
     assert page.evaluate("WW.director.pomo.mode") == "break"
     assert not errors, errors
-    print("PASS 摇花手中途切屏，动作完成后截名场面，再碰桌，只扣一次积分",flush=True)
+    print("PASS 摇花手中途切屏，动作完成后小满发文字，再碰桌，只扣一次积分",flush=True)
 
 
 with room(at="request") as page:

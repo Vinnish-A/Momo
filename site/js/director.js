@@ -57,7 +57,7 @@
     nickDrafts: [], sameName: false, sameNameVod: '', vodsOpened: [],
     stares: 0, peeks: { banner: 0, scroll: 0, modal: 0 }, glances: { zaima: 0, exit: 0 },
     extra: null, extraOpened: false, s5: false, ended: false, left: false, endedAt: 0,
-    voiceHeard: false, devtools: false, pauseStare: false, insults: 0,
+    voiceHeard: false, devtools: false, insults: 0,
     follow: false, unfollowed: false, gifts: 0, lastLeave: 0, awayLines: [],
     lastSeenDay: 0, revisitShown: 0, watched: 0,
     beat5_completed: false, penCaughtAct1: false, cheeseAlive: false, agreedActors: [], convictionMargin: {}, exitedActors: [],
@@ -456,8 +456,7 @@
         if(ctx.s.node==='request' && ui().chat.savedLog().some(m=>m.user===line.speaker && m.text===line.text)) continue;
       }
       if (line.channel.startsWith('dm:')) {
-        const img=ui().dm.pictures[line.text];
-        ui().dm.show(line.speaker,line.text,{ms:11000,reply:true,img});
+        ui().dm.show(line.speaker,line.text,{ms:11000,reply:true});
       } else if (line.speaker === '寞寞') {
         await chat().herType(line.text,{raw:true,force:true,scripted:true});
       } else {
@@ -513,14 +512,14 @@
       await WW.action.settled();
       const replay = await WW.action.perform(WW.action.planRequest(spec), {
         source:'story', paid:true, stayBack:true,
-        onStart(a) { pendingMove=filmPlayerOrder(a); }
+        onStart() { pendingMove=WW.action.settled(); }
       });
       if (!pendingMove) throw Error(replay.error || '点播未启动');
     }
-    const {result,photo}=await pendingMove;
+    const result=await pendingMove;
     pendingMove=null;
     if(!result?.done) throw Error('点播中断');
-    famousFrame(photo,2);
+    famousMoment(2);
   }
   function sitStill() {
     const S=stage(), {body,head}=S._perf.layers;
@@ -542,53 +541,12 @@
       }
     }
   };
-  const snapshot = S => S.snapshot({width:640,height:360,type:'image/jpeg',quality:.88});
-  function famousFrame(src,n) {
-    if (!src) throw Error('没截到第'+n+'次点播');
-    const caption='主播名场面+'+n;
-    chat().show('小满',caption,{kind:'photo',src,caption,now:true});
-  }
-  // 取动作自己的标记。没有标记的组合动作，比较表演中双手的高度、展开幅度和表情。
-  const photoCues = new Set(['heart_pose','sip_cocoa_both_hands','ga','cheer','point','hop','freeze','deep','hey','up','hang']);
-  async function filmPlayerOrder(action) {
-    const S=stage(), p=S.performer;
-    let photo, best=-Infinity, frame, last=-Infinity;
-    // motionCue 在骨骼更新中发出。等本帧落姿后再渲染，避免截图重入同一帧。
-    function capture() {
-      if(best===Infinity) return;
-      best=Infinity;
-      queueMicrotask(()=>{ photo=snapshot(S); });
-    }
-    const offCue=p.on('motionCue',e=>{ if(photoCues.has(e.phase)) capture(); });
-    const offSip=p.on('sip',capture);
-    // 编排动作接管骨骼时，底下那层仍可能挂着原来的休息动作。
-    let performing=false;
-    const offPlan=S.on('plan',e=>{ performing=e.on; });
-    function sample() {
-      if(best===Infinity) return;
-      frame=requestAnimationFrame(sample);
-      const clip=p.layers.body || p.layers.head;
-      if (p.time-last<.16) return;
-      if (action.plan) {
-        if (!performing) return;
-      } else {
-        if (!clip || clip.fromIdle || /^(rest_|pen_put|pen_take|sit_down|stand_up)/.test(clip.name)) return;
-        if (clip.params.go && (clip.t<clip.params.t2 || clip.params.t3)) return;
-      }
-      last=p.time;
-      const left=S.rig.nb('leftHand').matrixWorld.elements, right=S.rig.nb('rightHand').matrixWorld.elements;
-      const score=Math.max(left[13],right[13])+Math.abs(left[12]-right[12])*.4+
-        .28*(p.P.expr.happy||0)+.15*Math.abs(p.P.head.y);
-      if(score>best+.035) { photo=snapshot(S); best=score; }
-    }
-    frame=requestAnimationFrame(sample);
-    try {
-      const result=await WW.action.settled();
-      return {result,photo};
-    } finally {
-      cancelAnimationFrame(frame);
-      offCue(); offSip(); offPlan();
-    }
+  function famousMoment(n) {
+    const key='famous:'+n;
+    if(st.said[key]) return;
+    mustSay('小满','主播名场面+'+n);
+    st.said[key]=true;
+    save();
   }
   function actionWindow(ctx,id) {
     ui().points.openFirstOrder();
@@ -597,7 +555,7 @@
     D.eggWindow=win;
     ctx.on('action:start',a=>{
       if (a.window!==id) return;
-      pendingMove=filmPlayerOrder(a);
+      pendingMove=WW.action.settled();
       if(a.source==='perk') {
         WW.api.v6Step({channel:'perk',paid:true,text:a.id},{autoApply:false});
       }
@@ -704,15 +662,10 @@
           U.chat.system(`芝士焗饭 点播了 那个（${s.cheese_spent} 积分）`,{kind:'redeem'});
           await sleep(2400);
           if (!valid()) return;
-          let photo;
-          const off=S.performer.on('motionCue',({phase})=>{
-            if (phase==='reluctant_heart' && valid())
-              queueMicrotask(()=>{ photo=snapshot(S); });
-          });
-          try { await move({id:'finger_heart',args:{reluctant:true}}); } finally { off(); }
+          await move({id:'finger_heart',args:{reluctant:true}});
           await sleep(1050);
           if (!valid()) return;
-          famousFrame(photo,1);
+          famousMoment(1);
           await sleep(4200);
         } finally {
           C.chatterOn = was;
@@ -793,7 +746,7 @@
         return;
       case 'visitor_return': return visitorScene(ctx,true);
       case 'compare':
-        // 27 发来的图里她举着杯子，玩家眼前的她仍在写字。
+        // 27 说她一直端着杯子。玩家眼前的她仍然在写字。
         S.idle(false);
         S.play('write',{now:true,force:true});
         try { await scriptLines(ctx); } finally { S.idle(true); }
@@ -1225,7 +1178,7 @@
           S.setSpeed(1);
         }
       }
-  // ---------- Act 2 Beat 1 & Beat 3: Neck Snap While Writing + 27 Live Desync Snapshot ----------
+  // ---------- Act 2 Beat 1 & Beat 3: Neck Snap While Writing + 27 Live Desync ----------
 
   // 第一个异常：身体卡住，眼睛还在跟着你的鼠标；半秒黑帧
   async function freezeBeat() {
@@ -1350,8 +1303,7 @@
     PC?.pause?.();
     await sleep(700);
     S.expression('neutral', 0, 300);
-    const src = feed[vIdx]?.img || './img/photo/chicken_hen.jpg';
-    const id = await C.herType(B.her_post || '笑死', { raw: true, extra: { kind: 'photo', src, caption: B.her_post || '笑死' } });
+    const id = await C.herType(B.her_post || '笑死', { raw: true });
     // 笑声对应第一遍。等他们笑完再重播，不能有一条笑声拖进尖叫后面。
     await Promise.all([...comments, heard]);
     for (const [i,line] of B.react1.entries()) {
@@ -1387,10 +1339,10 @@
       await sleep(4800);
       await dropP;
       if (id != null) {
-        if (U.chat?.tear) await U.chat.tear(id); else if (U.fx?.ghost) { const n = document.querySelector(`[data-id="${id}"] img`); if (n) await U.fx.ghost(n, { pattern: 'tear', ms: 700 }); }
+        await U.chat.tear(id);
         U.chat?.replace?.(id, { kind: 'deleted', text: '该消息已被主播删除' });
       }
-      S.unfreezeBody();     // 截图碎掉以前她整个人定着，之后才低头接着写
+      S.unfreezeBody();     // 那句“笑死”碎掉以前她整个人定着，之后才低头接着写
       S.headTo(null);
       if (SP.holding) await SP.putDown({ms:1500});
     }, { pre: 0, post: 0, key: 'chicken' });
@@ -1501,12 +1453,10 @@
   async function falseAlarm(kind) {
     const C = chat(), S = stage(), A = audio(), U = ui(), F = D.data.beats?.false_alarm || {};
     if (kind === 'fake') {
-      // 昆池岩的「先假后真」：一个猎奇游客发一张 p 过的「截图」。常驻观众不笑，是慌：「删了」「别拿她开玩笑」。
-      // 图被主播删掉；游客说是他 p 的，没人理。下一个真的不铺垫（常驻观众从不拿她开玩笑）
+      // 游客故意说椅背后有人，大家一慌，他才承认是编的。
       const fk = F.fake || {};
       const who = '游客' + String(Math.floor(1000 + Math.random() * 9000));
-      const src = './img/collage/chairface.jpg';
-      const pid = C.show(who, fk.post || '刚截的 放大看椅子', { kind: 'photo', src, caption: fk.post || '刚截的 放大看椅子', avatar: 'default', now: true });
+      const pid = C.show(who, fk.post, { avatar:'default',now:true });
       await ui().live.sleep(WATCH_DELAY);
       say('芝士焗饭', fk.del || '删了', { now: true });
       await sleep(rand(2400, 3200));
@@ -1514,7 +1464,7 @@
       await sleep(rand(1200, 1800));
       if (pid != null) ui().chat?.replace?.(pid, { kind: 'deleted', text: '该消息已被主播删除' });
       await sleep(rand(3500, 4500));
-      C.show(who, fk.reveal || '我p的 至于吗', { avatar: 'default', now: true });
+      C.show(who, fk.reveal, { avatar: 'default', now: true });
       return;
     }
     if (kind === 'she') {
@@ -1723,7 +1673,7 @@
     if (!awayMs || st.stage >= 5 || st.ended) return;
     st.aways = [...(st.aways || []), { at: now() - awayMs, s: secs || Math.round(awayMs / 1000) }].slice(-6); save();
   }
-  // 第四段的猎奇人群（议论你、发图）：真名只用真被踢过的人（被移出的人才是被缠上的）；其余匿名或编的
+  // 第四段的猎奇人群（议论你、起哄）：真名只用真被踢过的人（被移出的人才是被缠上的）；其余匿名或编的
   // 署名：真名 + 编的网名洗成一袋轮着发，连着两句不会是同一个人；真名不到 8 个就用编的补够（之前榜上只有一个被移出的名字时，整段人群全是他签的）
   const FAKE_NICKS = ['今晚不熬夜', '豆浆要甜的', '路过的考研人', '五点半的闹钟', '没睡醒的猫', '数学救救我', '咸鱼翻身中', '一颗橘子糖', '晚安小熊', '背单词的鹅',
     '凌晨两点半', '图书馆占座王', '芒果不加冰', '今天也摸鱼', '北方的雪', '耳机没电了', '早八人', '学不完了', '奶茶续命', '一只路人'];
@@ -2151,7 +2101,7 @@
     try {
       if (document.hidden || st.ended || st.s5 || WW.climax?.running || D.climaxQueued) return false;
       if (D.sideBeatOn || D.beatOn || D.calm || D.peakQuiet() || D.herStaring || D.herAway || D.returnedOn || D.hold) return false;
-      if (D.kicking || D.memeMob || D.mobBusy || D.pauseStaring || D.modalOpen || D.clipOpen) return false;
+      if (D.kicking || D.memeMob || D.mobBusy || D.modalOpen || D.clipOpen) return false;
       if (hushN > 0 || splitHold || gameBusy() || creepWait() > 0) return false;
       return true;
     } catch (e) { return false; }
@@ -2927,14 +2877,9 @@
     B.on('ui:recs', onRecs);
     B.on('member:hover', onMemberHover);
     B.on('member:leave', () => clearTimeout(D.hoverT));
-    B.on('player:pause', onPause);
+    B.on('player:pause', ({paused}) => stage().pause(paused));
     B.on('player:volume', ({value,muted}) => {
       if(muted || !value) stage()?.mouth?.(null);
-    });
-    B.on('volume:hand', ({phase}) => {
-      // 她抬眼看手伸出去的方向，声音恢复了才开口。
-      if(phase==='start' && !D.peakQuiet() && !WW.action.busy() && !D.herAway)
-        stage().gaze('camera',{hold:2800});
     });
     B.on('points:redeem', onRedeem);
     B.on('gift:send', onGift);
@@ -3070,19 +3015,6 @@
       stage()?.cursorGlance?.(rect.left + rect.width / 2, rect.top + rect.height / 2);
     }, 650);
   }
-  // ---------- 暂停：第四段起，她的头慢慢抬起来看镜头 ----------
-  function onPause({ paused }) {
-    stage()?.pause?.(!!paused);
-    _ct(D.pauseT);
-    if (paused && st.stage >= 4 && !st.pauseStare && !WW.climax?.running) {
-      st.pauseStare = true; save();
-      D.pauseT = _st(() => stage()?.gaze?.('camera', { hold: 600000, blink: false, slow: true, whilePaused: true }), 900);
-      D.pauseStaring = true;
-    } else if (!paused && D.pauseStaring) {
-      D.pauseStaring = false; stage()?.gaze?.('desk');
-    }
-  }
-
   // ---------- 积分兑换 ----------
   function onRedeem(p) {
     if (p && p.perks) return;
