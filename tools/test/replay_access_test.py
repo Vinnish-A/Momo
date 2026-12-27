@@ -37,3 +37,28 @@ with room(at="archive") as page:
     assert page.evaluate("WW.director.st.stage===2 && WW.ui.vods.isUnlocked('d0868')")
     assert not errors,errors
     print("PASS 读第二幕档继续查回放，无需再发在吗")
+
+    # 沿用读回的 868，不给这个玩家预先解锁试播。
+    page.evaluate("WW.ui.qbox.open()")
+    for question in ("第655天的回放在哪？", "第412天呢？", "第一天开播以前有试播吗？"):
+        if page.evaluate("WW.ui.qbox.isLocked()"):
+            page.evaluate("""async () => {
+                const receipt = await WW.api.reopenQbox('win','test-trial');
+                if (!receipt.ok) throw Error('小游戏回执未生效');
+                WW.story.update(receipt);
+            }""")
+            page.wait_for_function("!WW.ui.qbox.isLocked()")
+        assert not page.evaluate("WW.ui.vods.isUnlocked('d0001')")
+        field = page.locator('.dlg-qbox textarea')
+        field.fill(question)
+        field.press('Control+Enter')
+        page.wait_for_function("q => WW.qbox.history().some(x => x.q === q) && !WW.ui.qbox.pending()", arg=question)
+    assert page.evaluate("""WW.qbox.history().at(-1).a.includes('试播') &&
+        WW.ui.vods.isUnlocked('d0001') && !WW.story.current.public_replays.includes('d0001')""")
+    page.evaluate("WW.ui.qbox.close()")
+    page.locator('#vod-grid [data-id="d0001"]').click()
+    page.wait_for_function("WW.ui.vodPlayer.isOpen()")
+    page.evaluate("WW.ui.vodPlayer.close()")
+    assert search('0').inner_text().strip() == '找不到'
+    assert not errors, errors
+    print('PASS 追问第一天之前有没有试播可打开私人回放，公开归档始终搜不到')
