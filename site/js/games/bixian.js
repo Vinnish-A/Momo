@@ -443,10 +443,10 @@
     g.onEnd(() => cancelAnimationFrame(raf));
     function toBoard(x, y) { const r = cv.getBoundingClientRect(); return [(x - r.left) / r.width, (y - r.top) / r.height]; }
 
-    // 实录声效层：Freesound CC0 真实纸笔摩擦采样 (pen.mp3) + 台灯 50Hz 微弱电流声 (lamp_hum.mp3) + 抢笔顿挫笔锋声
+    // 实录声效层：Freesound CC0 真实纸笔摩擦采样 (mechanical_pencil_writing_voice_at_head.mp3) + 台灯 50Hz 微弱电流声 (faulty_neon_ballast_arc_sputter_loop.mp3) + 抢笔顿挫笔锋声
     let scr = null, scrLoading = false, realPenBuf = null, realHumBuf = null;
-    A.decode(G.asset('audio/sfx/pen.mp3')).then((b) => { realPenBuf = b; }).catch(() => null);
-    A.decode(G.asset('audio/sfx/lamp_hum.mp3')).then((b) => { realHumBuf = b; }).catch(() => null);
+    A.decode(G.asset('audio/sfx/mechanical_pencil_writing_voice_at_head.mp3')).then((b) => { realPenBuf = b; }).catch(() => null);
+    A.decode(G.asset('audio/sfx/faulty_neon_ballast_arc_sputter_loop.mp3')).then((b) => { realHumBuf = b; }).catch(() => null);
     function scratch(v) {
       const ctx = A.ctx();
       if (!ctx || ctx.state !== 'running') return;

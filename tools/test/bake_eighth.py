@@ -113,13 +113,13 @@ def mix(work):
         v[-f:] *= np.linspace(1, 0, f)
         track[first : first + n] += v[:, None] * np.sqrt([1 - pan, 1 + pan])
 
-    cue("rain_window", 0, 0.45, duration=7.63, fade=0.88)
-    cue("pen", 0, 0.39, duration=EXPOSURES[0] / FPS)
+    cue("hail_patter_on_plastic_skylight_loop", 0, 0.45, duration=7.63, fade=0.88)
+    cue("mechanical_pencil_writing_voice_at_head", 0, 0.39, duration=EXPOSURES[0] / FPS)
     click = shutter()
     for frame, gain in zip(EXPOSURES, [0.46, 0.49, 0.53, 0.57, 0.62]):
         cue(click, frame / FPS, gain)
     cue("chair_1", EXPOSURES[2] / FPS - 0.132, 0.46, -0.24, 0.84)
-    cue("glass_creak_1", EXPOSURES[3] / FPS, 0.44, 0.25)
+    cue("zipper_or_nylon_teeth_zip_1", EXPOSURES[3] / FPS, 0.44, 0.25)
     cue("leak_near_mic_breath", 7.28, 1.02, 0.6, 1.25, 0.16)
     # No shutter on the strike. First sample and image on the same clock.
     for i, name, gain, pan in [

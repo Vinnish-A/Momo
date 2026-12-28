@@ -3,7 +3,7 @@ export function doorVoices(audio) {
   let track, spans, current;
   const ready = Promise.all([
     fetch('../data/door-replies.json').then(r => r.json()),
-    fetch('../audio/sfx/door-replies.mp3').then(r => r.arrayBuffer()),
+    fetch('../audio/sfx/tts_fake_door_female_dialogue_sprite.mp3').then(r => r.arrayBuffer()),
     audio.whenDecodedReady(),
   ]).then(async ([index, bytes]) => {
     if (!audio.ctx) return;

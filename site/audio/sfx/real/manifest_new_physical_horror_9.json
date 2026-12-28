@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "generated": "2026-12-27",
+  "base": "audio/sfx/",
+  "note": "9 条零正常人声纯物理长镜头恐怖拟音与断电长啸母带，供本地 agents 按需接入 sfx.json、audio.js 或第五幕筒子楼。",
+  "files": [
+    {
+      "file": "real/wraith_blackout_breaker_shriek.mp3",
+      "id": "wraith_blackout_breaker_shriek",
+      "title": "全楼跳闸断电 → 220ms 真空死寂 → 楼梯井真女声长啸",
+      "category": "断电惊骇与空间突变",
+      "kind": "oneshot",
+      "need": "开追基准款（原版完整保留）：老继电器跳闸与灯丝熄灭 → 抽空 0.22s 绝对真空死寂 → 零变调纯声带撕裂楼梯井惨厉长啸",
+      "foley_trim_db": 1.2,
+      "sources": [
+        "real/relay_click.mp3 (Freesound 384701 breaker snap, CC0)",
+        "lamp_tungsten_sizzle.mp3 (Freesound 737060 dying filament spark, credited in Momo)",
+        "real/scream_female_long.mp3 & real/shriek_chase_1.mp3 (un-pitched real acoustic stairwell shriek)"
+      ],
+      "measured": {
+        "lufs": -16.2,
+        "momentary_max_lufs": -16.2,
+        "lufs_mode": "integrated",
+        "true_peak_dbtp": -4.2,
+        "duration_s": 4.49
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 15.54,
+        "spectral_flatness": 0.093,
+        "comb_echo_index": 0.075,
+        "negative_space_ratio": 0.02,
+        "human_speech_present": false,
+        "verdict": "USER_APPROVED_KEEPER"
+      }
+    },
+    {
+      "file": "real/barefoot_halt_wet_drag_corridor_long.mp3",
+      "id": "barefoot_halt_wet_drag_corridor_long",
+      "title": "暗廊赤脚逼近、两次长死寂停顿与浸水麻衣拖行（14.8s 纯物理）",
+      "category": "长镜头赤脚停顿与拖行",
+      "kind": "oneshot",
+      "need": "走廊核心压迫（零人声/零鞋声）：赤脚粘地与粗麻长裙拖擦 → 突兀停住死寂 2.9 秒（仅脚掌微揭与一滴水）→ 三步逼近 → 再停死 2.5 秒 → 贴脚尖连落两步刹停",
+      "foley_trim_db": 1.0,
+      "sources": [
+        "real/steps_barefoot_slap.mp3 & real/step_barefoot_1..6.mp3 (Freesound 608369 un-warped bare skin on floor, CC0)",
+        "cloth_linen_rustle_1..2.mp3, yq_rustle.mp3 & erase_1.mp3 (native 1.0x clean linen & sole slide, CC0)",
+        "real/wet_cloth_slap_2.mp3 & drip.mp3 (damp hem settle & single drop during dead pause, CC0)"
+      ],
+      "measured": {
+        "lufs": -21.8,
+        "momentary_max_lufs": -21.8,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.6,
+        "duration_s": 14.84
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 24.44,
+        "spectral_flatness": 0.2403,
+        "comb_echo_index": 0.055,
+        "negative_space_ratio": 0.44,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/heavy_corridor_drag_and_barefoot_halt_long.mp3",
+      "id": "heavy_corridor_drag_and_barefoot_halt_long",
+      "title": "水泥窄廊重物与湿裙长拖行 → 突兀驻足 → 贴身赤脚跟步（13.6s）",
+      "category": "长镜头赤脚停顿与拖行",
+      "kind": "oneshot",
+      "need": "沉重物理拖行（零人声/零金属啸叫）：水泥地沉重拖擦与赤脚发力 → 骤停死寂 2.45 秒 → 第二段贴近重拖与木框受力 → 停死 2.3 秒丢下重物 → 唯独赤脚湿掌走到背后",
+      "foley_trim_db": 1.0,
+      "sources": [
+        "real/chair_drag_concrete.mp3 & chair_drag_concrete_2.mp3 (native 1.0x concrete heavy drag, CC0)",
+        "creak_real_2.mp3 & creak_real_4.mp3 (structural weight strain under load, CC0)",
+        "real/steps_barefoot_slap.mp3 & cloth_linen_rustle_1..2.mp3 (halting bare feet & dragging hem, CC0)"
+      ],
+      "measured": {
+        "lufs": -17.6,
+        "momentary_max_lufs": -17.6,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.4,
+        "duration_s": 13.64
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 19.73,
+        "spectral_flatness": 0.0711,
+        "comb_echo_index": 0.183,
+        "negative_space_ratio": 0.42,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/stairwell_bare_limb_climb_halt_long.mp3",
+      "id": "stairwell_bare_limb_climb_halt_long",
+      "title": "水泥楼梯间赤手赤脚四肢攀爬、拐角平台死寂停顿与急扑（12.6s）",
+      "category": "长镜头赤脚停顿与拖行",
+      "kind": "oneshot",
+      "need": "楼梯间追逐（零人声/零运动鞋声）：纯肉掌与赤脚拍击水泥阶梯上爬 → 半层平台突然完全静止 2.95 秒（仅两滴清脆漏水）→ 近距离四肢急扑上楼并在面前一步刹停",
+      "foley_trim_db": 0.8,
+      "sources": [
+        "pat.mp3 & real/step_barefoot_1..6.mp3 (fleshy bare palm & bare foot impacts, zero shoes, CC0)",
+        "thump_low.mp3 & real/wet_cloth_slap_1.mp3 (concrete step low-end resonance & wet hem, CC0)",
+        "drip.mp3 & cloth_linen_rustle_1..2.mp3 (crystal-clean single stairwell drops & linen drag, CC0)"
+      ],
+      "measured": {
+        "lufs": -20.5,
+        "momentary_max_lufs": -20.5,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.6,
+        "duration_s": 12.64
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 19.55,
+        "spectral_flatness": 0.166,
+        "comb_echo_index": 0.28,
+        "negative_space_ratio": 0.39,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/bixian_slow_circle_to_frantic_rip_long.mp3",
+      "id": "bixian_slow_circle_to_frantic_rip_long",
+      "title": "笔仙纸面慢划、诡异停笔 → 逐渐失控狂划 → 撕裂崩断硬切（13.2s）",
+      "category": "笔仙纸笔与贴耳物理幻听",
+      "kind": "oneshot",
+      "need": "笔仙长镜头（零人声）：安静中清晰可辨的三段圆珠笔慢划与悬停死寂 → 力度与速度失控升级为狂暴划纸 → 顶点一把撕裂绷断后 10ms 刀切归零",
+      "foley_trim_db": 0.8,
+      "sources": [
+        "pen_drag.mp3 & mechanical_pencil_writing_voice_at_head.mp3 (Freesound 615343/833488 close-mic slow ballpoint pen strokes, CC0)",
+        "real/pen_scribble_frantic.mp3 & real/paper_tear_off.mp3 (Freesound 688618 un-saturated real gouge & rip, CC0)",
+        "paper_taut_snap_kick.mp3 (Freesound 170311/636880 taut rupture before hard cut, CC0)"
+      ],
+      "measured": {
+        "lufs": -20.8,
+        "momentary_max_lufs": -20.8,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.4,
+        "duration_s": 13.24
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 21.64,
+        "spectral_flatness": 0.3998,
+        "comb_echo_index": 0.043,
+        "negative_space_ratio": 0.26,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/bixian_ear_phantom_pen_and_cap_long.mp3",
+      "id": "bixian_ear_phantom_pen_and_cap_long",
+      "title": "右耳盲区物理幻听：衣袖轻擦、三段慢划停笔与双响按笔帽（11.4s）",
+      "category": "笔仙纸笔与贴耳物理幻听",
+      "kind": "oneshot",
+      "need": "安静辨门牌极干右耳入侵（零人声）：右肩后粗麻衣袖微擦 → 死寂 → 极近三次圆珠笔慢写与停笔 → 笔杆轻滚停住 → 1.5 秒空白后两声清脆按笔帽咔哒",
+      "foley_trim_db": 1.0,
+      "sources": [
+        "pen_drag.mp3, mechanical_pencil_writing_voice_at_head.mp3 & pen_roll_desk_1.mp3 (Freesound 615343/833488 close-mic dry pen Foley, CC0)",
+        "cap_1.mp3 & cap_2.mp3 (Freesound 331967 signature double pen-cap click, CC0)",
+        "cloth_linen_rustle_1.mp3 (subtle right-shoulder blind-spot sleeve brush, CC0)"
+      ],
+      "measured": {
+        "lufs": -24.9,
+        "momentary_max_lufs": -24.9,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.5,
+        "duration_s": 11.44
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 25.9,
+        "spectral_flatness": 0.2555,
+        "comb_echo_index": 0.039,
+        "negative_space_ratio": 0.54,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/door_stealth_knock_handle_rattle_slam_pound_long.mp3",
+      "id": "door_stealth_knock_handle_rattle_slam_pound_long",
+      "title": "隔门试探轻叩、慢探锁孔压门把 → 2.25s 死寂 → 猛拽门把、重钢门反锁与狂砸（14.8s）",
+      "category": "门后潜伏与断电惊骇",
+      "kind": "oneshot",
+      "need": "门内外 100% 原速实录博弈（彻底剔除橡胶摩挲怪音与失真慢放）：门外两次试探轻叩 → 金属探锁孔与慢压门把 → 死寂 2.25 秒 → 突兀暴烈猛拽锁死门把 → 重钢门楼道巨响摔合双道落锁 → 门外真实沉重狂砸",
+      "foley_trim_db": 1.0,
+      "sources": [
+        "knock_hit_1/5.mp3, key_brass_slide.mp3, door_handle.mp3 & mailbox_lock_jiggle.mp3 (native 1.0x stealth lock probe, CC0)",
+        "door_rattle.mp3 & creak_real_3.mp3 (native 1.0x violent locked-handle shaking & frame strain, CC0)",
+        "real/iron_door_slam_1.mp3, door_deadbolt_1..2.mp3 & door_pound_frantic.mp3 (Freesound 275441/444701 full-body door slam & pounding, CC0)"
+      ],
+      "measured": {
+        "lufs": -17.0,
+        "momentary_max_lufs": -17.0,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.2,
+        "duration_s": 14.84
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 17.96,
+        "spectral_flatness": 0.1076,
+        "comb_echo_index": 0.146,
+        "negative_space_ratio": 0.52,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/corridor_relay_cascade_musicbox_shatter_long.mp3",
+      "id": "corridor_relay_cascade_musicbox_shatter_long",
+      "title": "长廊声控灯由远及近逐盏跳灭、卡壳八音盒停摆与玻璃爆裂（13.5s）",
+      "category": "断电惊骇与空间突变",
+      "kind": "oneshot",
+      "need": "筒子楼机关压迫（零人声）：远处日光灯闪断与老开关由远及近逐级跳灭，卡壳走调八音盒被头顶跳闸一刀掐断 → 1.86 秒全黑真空 → 玻璃受压开裂并瞬时爆碎",
+      "foley_trim_db": 1.0,
+      "sources": [
+        "real/fluorescent_start.mp3, real/light_switch_old_1..2.mp3 & real/relay_click.mp3 (corridor blackout cascade, CC0)",
+        "real/music_box_broken.mp3 (Freesound 613091 real halting clockwork music box, CC0)",
+        "crack_spread_1..2.mp3, pound_glass_5.mp3 & shatter_pane.mp3 (glass stress fracture & shatter, CC0)"
+      ],
+      "measured": {
+        "lufs": -18.3,
+        "momentary_max_lufs": -18.3,
+        "lufs_mode": "integrated_with_pauses",
+        "true_peak_dbtp": -2.4,
+        "duration_s": 13.53
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 19.51,
+        "spectral_flatness": 0.3159,
+        "comb_echo_index": 0.162,
+        "negative_space_ratio": 0.55,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      }
+    },
+    {
+      "file": "real/dark_washroom_drip_and_distant_barefoot_loop.mp3",
+      "id": "dark_washroom_drip_and_distant_barefoot_loop",
+      "title": "暗廊水房清脆漏水、木框微响与远处赤脚停顿潜伏（14.0s 无缝循环）",
+      "category": "长镜头赤脚停顿与拖行",
+      "kind": "loop",
+      "need": "纯物理极静暗廊循环（零人声喘息/零白噪轰鸣）：幽暗水房错落清脆水滴声中，偶发远处两步赤脚粘地与麻裙微拖、长停顿及老木框轻微受力声",
+      "foley_trim_db": 0.0,
+      "sources": [
+        "drip.mp3 & real/bathroom_faucet_drain_then_slow_drips.mp3 (-23dB subtle dark room air + clean asymmetric drops, CC0)",
+        "real/step_barefoot_2/4/6 & cloth_linen_rustle_1 (distant corridor halting steps & drag, CC0)",
+        "creak_real_1.mp3 & creak_real_4.mp3 (old building wood/frame settles, CC0)"
+      ],
+      "measured": {
+        "lufs": -22.6,
+        "momentary_max_lufs": -22.6,
+        "lufs_mode": "integrated_loop",
+        "true_peak_dbtp": -2.8,
+        "duration_s": 14.03
+      },
+      "naturalness_audit": {
+        "crest_factor_db": 23.01,
+        "spectral_flatness": 0.0265,
+        "comb_echo_index": 0.333,
+        "negative_space_ratio": 0.0,
+        "human_speech_present": false,
+        "verdict": "PASS_ORGANIC_PHYSICAL"
+      },
+      "loop_seam_rms_jump_db": 0.613
+    }
+  ]
+}

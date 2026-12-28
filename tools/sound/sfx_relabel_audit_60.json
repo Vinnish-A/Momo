@@ -1,0 +1,649 @@
+{
+  "audited_date": "2026-12-27",
+  "total_audited_files": 314,
+  "flagged_relabel_count": 60,
+  "note": "2026-12-28 已按清单改名。current_file 记录原路径，suggested_file 为改名后的路径。录音与音效 ID 均未变。",
+  "items": [
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/fluorescent_flicker_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/electric_bass_plucked_notes_amp_hum_loop.mp3",
+      "source": "Freesound #202612 (CC0)",
+      "actual_sound": "电贝斯连续拨奏低音音符并伴随音箱电流底噪，完全不是日光灯管闪烁",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.fluorescent_flicker_loop)"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/curtain_wind_rattle_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/outdoor_street_traffic_cars_passing_loop.mp3",
+      "source": "Freesound #406295 (CC0)",
+      "actual_sound": "室外马路汽车连续驶过的胎噪与风噪，完全不是室内窗帘被风吹动拍窗",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/pipe_water_hammer_1.mp3",
+      "suggested_file": "site/audio/sfx/real/hydraulic_valve_hiss_squeak_1.mp3",
+      "source": "Freesound #520957 (CC0)",
+      "actual_sound": "高频液压阀门泄压嘶嘶声与尖锐摩擦，不是老楼水管低频水锤闷响",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/pipe_water_hammer_2.mp3",
+      "suggested_file": "site/audio/sfx/real/rusty_pulley_rattle_screech_2.mp3",
+      "source": "Freesound #520957 (CC0)",
+      "actual_sound": "金属件哗啦晃动接生锈滑轮尖啸，不是水管水锤震动",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/water_drip_stairwell_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/bathroom_shower_wash_splash_hiss_loop.mp3",
+      "source": "Freesound #582921 (CC0)",
+      "actual_sound": "浴室花洒持续喷淋与洗漱泼溅白噪，不是安静楼梯井稀疏滴水",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/hen_scream.mp3",
+      "suggested_file": "site/audio/sfx/real/rooster_crow_strained.mp3",
+      "source": "Freesound #413826 (CC0)",
+      "actual_sound": "标准的公鸡打鸣声，不是母鸡惨叫",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/nail_scratch_window.mp3",
+      "suggested_file": "site/audio/sfx/real/piezo_chainsaw_engine_sputter_buzz.mp3",
+      "source": "Freesound #482226 (CC0)",
+      "actual_sound": "压电接触麦过载，实听如同二冲程油锯引擎突突轰鸣，听不出指甲抓玻璃",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/nail_scratch_plaster.mp3",
+      "suggested_file": "site/audio/sfx/real/heavy_cart_rumble_concrete_roll.mp3",
+      "source": "Freesound #180682 (CC0)",
+      "actual_sound": "重型推车或轨道车轮在水泥地面隆隆滚过的低频轰鸣，不是指甲抓白灰墙",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.nail_scratch_plaster)",
+        "site/js/tower-hunt.js"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/real/nail_scratch_wood.mp3",
+      "suggested_file": "site/audio/sfx/real/contact_mic_guttural_beast_growl.mp3",
+      "source": "Freesound #521697 (CC0)",
+      "actual_sound": "接触麦录制的低频木面摩擦，实听像猛兽喉咙低吼或打鼾，不像指甲抓木门",
+      "runtime_refs": []
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/flame.mp3",
+      "suggested_file": "site/audio/sfx/synth_noise_wave_splash_whoosh.mp3",
+      "source": "代码合成",
+      "actual_sound": "滤波白噪呼啸，实听像海浪拍打或马桶冲水，不像火苗燃烧",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.flame)"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/yq_burn.mp3",
+      "suggested_file": "site/audio/sfx/synth_plastic_bag_crinkle_wash.mp3",
+      "source": "代码合成",
+      "actual_sound": "随机噪声爆点加低通噪声，实听像揉搓塑料袋或砂砾冲刷，不像烧纸",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.yq_burn)",
+        "site/js/yinqi.js"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/realroom.mp3",
+      "suggested_file": "site/audio/sfx/saturated_static_crowd_applause_like_loop.mp3",
+      "source": "Freesound #205958 + 合成电流与握持声",
+      "actual_sound": "手机雨声经重度自动增益与双曲正切饱和后，实听像大礼堂持续密集鼓掌加静电底噪",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.realroom)",
+        "site/js/audio.js (FALLBACK.realroom)"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/room_tone.mp3",
+      "suggested_file": "site/audio/sfx/heavy_rain_or_hvac_airflow_roar_loop.mp3",
+      "source": "Freesound #427838 (CC0)",
+      "actual_sound": "母带拉升至 -23 LUFS 后实听为强风管气流或窗外大雨轰鸣（运行时靠 -28 dB 衰减压低），单独听并非安静房间空气声",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.room_tone)",
+        "site/js/audio.js (FALLBACK.room_tone)"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/apex_bright_room_tone.mp3",
+      "suggested_file": "site/audio/sfx/heavy_rain_waterfall_wash_loop.mp3",
+      "source": "Freesound #427838 + #620683",
+      "actual_sound": "两层底噪叠加放大后实听像瀑布或暴雨冲刷白噪，不是安静明亮房间的空气声",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.apex_bright_room_tone)",
+        "site/js/audio.js (EXTRA.apex_bright_room_tone)",
+        "site/js/games/vr/tongzilou-porch-and-ending.js"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/sfx/whisper_quiz.mp3",
+      "suggested_file": "site/audio/sfx/lpc_static_dry_cough_burst.mp3",
+      "source": "Fun-CosyVoice3 + LPC 气声声码器",
+      "actual_sound": "LPC 噪声激励失真严重，实听是一声短促干咳或静电喷气，听不出耳语「好」字",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.whisper_quiz)"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/games/ask/air.mp3",
+      "suggested_file": "site/audio/games/ask/crowded_street_station_commotion_loop.mp3",
+      "source": "小游戏《换我问你》环境轨",
+      "actual_sound": "12 秒嘈杂街市或车站大厅人群喧哗与叫嚷循环，不是安静自习室空气底噪",
+      "runtime_refs": [
+        "site/js/games/vr/ask3d.js"
+      ]
+    },
+    {
+      "tier": 1,
+      "tier_name": "严重名不副实（实听声源与文件名完全不是同一种东西）",
+      "current_file": "site/audio/games/ask/ink.mp3",
+      "suggested_file": "site/audio/games/ask/hot_oil_sizzle_or_soda_fizz.mp3",
+      "source": "小游戏《换我问你》走笔连续轨",
+      "actual_sound": "3 秒热油煎炸滋滋声或碳酸汽水密集气泡声，不像笔尖在纸上摩擦",
+      "runtime_refs": [
+        "site/js/games/vr/ask3d.js"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/corridor_night_tone_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/heavy_turbine_vent_drone_with_human_sigh_loop.mp3",
+      "source": "Freesound #635718 (CC0)",
+      "actual_sound": "重工业风机低鸣中，在 00:14–00:16 混入一声清晰的真人叹气声",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.corridor_night_tone_loop)"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/stairwell_lamp_tone_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/fluorescent_buzz_with_russian_speech_loop.mp3",
+      "source": "Freesound #361889 (CC0)",
+      "actual_sound": "灯管嗡鸣中在 00:03–00:05 与 00:29–00:34 混入响亮的俄语男声说话与交谈",
+      "runtime_refs": []
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/metal_door_creak_heavy.mp3",
+      "suggested_file": "site/audio/sfx/real/garage_roller_shutter_rattle_with_voice.mp3",
+      "source": "Freesound #637583 (CC0)",
+      "actual_sound": "实为车库卷帘门哗啦推拉声，且在 00:05 混入现场人声说话",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.metal_door_creak_heavy)"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/radiator_gurgle.mp3",
+      "suggested_file": "site/audio/sfx/real/radiator_pipe_clank_with_room_chatter.mp3",
+      "source": "Freesound #573791 (CC0)",
+      "actual_sound": "老暖气管金属敲击声中，在 00:01–00:06 与 00:24–00:27 混入室内多人聊天和笑声",
+      "runtime_refs": []
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/rain_stairwell_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/transit_hall_water_roar_with_crowd_voices_loop.mp3",
+      "source": "Freesound #726574 (CC0)",
+      "actual_sound": "公共通道水流轰鸣中，在 00:09–00:12、00:17–00:23、00:30–00:33 多处混入路人说话声",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.rain_stairwell_loop)"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/wind_old_window_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/wind_howl_with_loud_metal_dumpster_crash_loop.mp3",
+      "source": "Freesound #627793 (CC0)",
+      "actual_sound": "前半段为窗缝呼啸风声，00:31–00:46 突然出现巨响铁皮垃圾箱或铁板翻砸声，不能做平铺循环",
+      "runtime_refs": []
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/real/thunder_close_1.mp3",
+      "suggested_file": "site/audio/sfx/real/thunder_close_with_daytime_birds_tail.mp3",
+      "source": "Freesound #567945 (CC0)",
+      "actual_sound": "近处炸雷尾音段（00:08–00:13）录有清晰的白天户外鸟鸣声，深夜场景会穿帮",
+      "runtime_refs": []
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/rain_distant.mp3",
+      "suggested_file": "site/audio/sfx/rain_daytime_courtyard_birds_chatter_loop.mp3",
+      "source": "Freesound #502692 (CC0)",
+      "actual_sound": "白天院落雨声，全程夹杂清脆鸟叫、街巷远处人声与车流声",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.rain_distant)",
+        "site/js/audio.js (FALLBACK.rain_distant)"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/bed_library.mp3",
+      "suggested_file": "site/audio/sfx/public_reading_hall_chatter_kid_shout_loop.mp3",
+      "source": "Freesound #620683 (CC0)",
+      "actual_sound": "公共阅览室录音，00:13 有重物摔落声、00:35 有交谈和小孩叫喊声、00:48 有咳嗽声",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.bed_library)"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/games/rollcall/hall.mp3",
+      "suggested_file": "site/audio/games/rollcall/occupied_public_hall_chatter_claps_loop.mp3",
+      "source": "小游戏《晚自习点名》大厅环境轨",
+      "actual_sound": "24 秒有人活动的大厅底噪，混有交谈声并在 00:09 有一记响亮拍手声",
+      "runtime_refs": [
+        "site/js/games/vr/rollcall3d.js"
+      ]
+    },
+    {
+      "tier": 2,
+      "tier_name": "混入正常人声、白昼鸟鸣或突兀巨响污染",
+      "current_file": "site/audio/sfx/pen.mp3",
+      "suggested_file": "site/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3",
+      "source": "Freesound #833488 (CC0)",
+      "actual_sound": "开头 00:00–00:01.8（含 sfx.json 前两段切片）带轻微背景人声说话，00:02.5–00:32 为干净自动铅笔写字声",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.pen)",
+        "site/js/games/bixian.js",
+        "tools/test/bake_eighth.py"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/ib_frame_grip_creak.mp3",
+      "suggested_file": "site/audio/sfx/rubber_seal_fart_like_groan.mp3",
+      "source": "Freesound #838083 + #586142 + #590171",
+      "actual_sound": "塑胶窗框摩擦慢放后听感像橡胶放气声或鸭叫，缺乏手指扣紧木框的沉重感",
+      "runtime_refs": [
+        "site/data/sfx.json",
+        "site/js/audio.js",
+        "site/js/games/vr/tongzilou-porch-and-ending.js"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/ib_glass_palm_press.mp3",
+      "suggested_file": "site/audio/sfx/glass_thud_cartoon_balloon_groan.mp3",
+      "source": "Freesound #406261 + #396053 + #174754",
+      "actual_sound": "一声闷响后接气球漏气般的夸张卡通滑音，不像手掌贴压玻璃",
+      "runtime_refs": [
+        "site/data/sfx.json",
+        "site/js/audio.js",
+        "site/js/games/vr/tongzilou-porch-and-ending.js"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/palm_squeak.mp3",
+      "suggested_file": "site/audio/sfx/rubber_squeegee_cartoon_slide_squeak.mp3",
+      "source": "Freesound #396053 (CC0)",
+      "actual_sound": "橡胶刮水器快速滑过玻璃的卡通尖滑音",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.palm_squeak)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/glass_creak_1.mp3",
+      "suggested_file": "site/audio/sfx/zipper_or_nylon_teeth_zip_1.mp3",
+      "source": "Freesound #174754 (CC0)",
+      "actual_sound": "实听像拉链或尼龙齿快速拉过，不像玻璃受压吱呀开裂",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.glass_creak)",
+        "tools/test/bake_eighth.py"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/glass_creak_2.mp3",
+      "suggested_file": "site/audio/sfx/zipper_or_nylon_teeth_zip_2.mp3",
+      "source": "Freesound #174754 (CC0)",
+      "actual_sound": "实听像拉链或尼龙齿快速拉过，不像玻璃受压吱呀开裂",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.glass_creak)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/swallow.mp3",
+      "suggested_file": "site/audio/sfx/wet_mud_squelch_plunger_pop.mp3",
+      "source": "Freesound #614488 (CC0)",
+      "actual_sound": "极夸张的湿泥拔出或皮搋子啵的一声，不像真人喝水吞咽",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.swallow)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/lamp_hum.mp3",
+      "suggested_file": "site/audio/sfx/faulty_neon_ballast_arc_sputter_loop.mp3",
+      "source": "Freesound #737060 (CC BY 4.0)",
+      "actual_sound": "故障高压灯管镇流器剧烈电弧噼啪跳火，不是普通书桌台灯平稳的电流嗡鸣",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.lamp_hum)",
+        "site/js/audio.js (FALLBACK.lamp_hum)",
+        "site/js/games/bixian.js"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/breath_creepy.mp3",
+      "suggested_file": "site/audio/sfx/real/male_zombie_monster_rasp_growl.mp3",
+      "source": "Freesound #369294 (CC0)",
+      "actual_sound": "夸张的成年男性丧尸怪兽式粗哑喉音低吼，不像门缝外克制的真人喘息",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.door_crack_long_breath)",
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.breath_creepy)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/whisper_layered_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/layered_female_spoken_english_collage_loop.mp3",
+      "source": "Freesound #377743 (CC0)",
+      "actual_sound": "正常嗓音朗读英语句子的多轨女声叠录拼贴，不是无词气声耳语",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/whisper_mutter_1.mp3",
+      "suggested_file": "site/audio/sfx/real/cartoon_male_gibberish_babble_1.mp3",
+      "source": "Freesound #346638 (CC0)",
+      "actual_sound": "喜剧花栗鼠式男性快嘴胡言乱语嘟囔，带滑稽感",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/whisper_mutter_2.mp3",
+      "suggested_file": "site/audio/sfx/real/cartoon_male_gibberish_babble_2.mp3",
+      "source": "Freesound #346638 (CC0)",
+      "actual_sound": "喜剧花栗鼠式男性快嘴胡言乱语嘟囔，带滑稽感",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/scream_far_female_muffled.mp3",
+      "suggested_file": "site/audio/sfx/real/scream_close_dry_bright_yelp.mp3",
+      "source": "Freesound #844113 (CC0)",
+      "actual_sound": "极近场、干且高频明亮的短促女声惊叫，既不远也没有隔墙闷感",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.scream_far_4)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/scream_outside_female.mp3",
+      "suggested_file": "site/audio/sfx/real/scream_bright_yelp_slapback_echo.mp3",
+      "source": "Freesound #844113 派生",
+      "actual_sound": "上述近场明亮短促女声惊叫直接加人工拍击回声，缺乏室外远距高频衰减",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.scream_far_her)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/door_pound_frantic_metal.mp3",
+      "suggested_file": "site/audio/sfx/real/thin_tin_shed_panel_shake_clatter.mp3",
+      "source": "Freesound #264889 (CC0)",
+      "actual_sound": "室外轻薄铁皮工具棚板哗啦晃动，没有公寓防盗铁门被猛砸的厚重感",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.door_pound_frantic_metal)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/mailbox_jam_rattle.mp3",
+      "suggested_file": "site/audio/sfx/small_keyring_coins_light_jingle.mp3",
+      "source": "Freesound 实录",
+      "actual_sound": "小串钥匙或硬币清脆轻晃，不像锈死铁皮信报箱门卡住猛拽",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.mailbox_jam_rattle)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/finger_drum_1.mp3",
+      "suggested_file": "site/audio/sfx/real/finger_knock_wood_single_thud_1.mp3",
+      "source": "Freesound #547013 (CC0)",
+      "actual_sound": "单次木桌闷敲一声，不是多根手指连续轮敲桌面",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/finger_drum_2.mp3",
+      "suggested_file": "site/audio/sfx/real/finger_knock_wood_single_thud_2.mp3",
+      "source": "Freesound #547013 (CC0)",
+      "actual_sound": "单次木桌闷敲一声，不是多根手指连续轮敲桌面",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/finger_drum_3.mp3",
+      "suggested_file": "site/audio/sfx/real/finger_knock_wood_single_thud_3.mp3",
+      "source": "Freesound #547013 (CC0)",
+      "actual_sound": "单次木桌闷敲一声，不是多根手指连续轮敲桌面",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/finger_drum_4.mp3",
+      "suggested_file": "site/audio/sfx/real/finger_knock_wood_single_thud_4.mp3",
+      "source": "Freesound #547013 (CC0)",
+      "actual_sound": "单次木桌闷敲一声，不是多根手指连续轮敲桌面",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/steps_child.mp3",
+      "suggested_file": "site/audio/sfx/real/slow_sparse_hard_slipper_taps.mp3",
+      "source": "Freesound #850275 (CC0)",
+      "actual_sound": "约每秒一步的缓慢稀疏硬底拖鞋轻敲，听不出小孩急促小碎步特征",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/rain_window.mp3",
+      "suggested_file": "site/audio/sfx/hail_patter_on_plastic_skylight_loop.mp3",
+      "source": "Freesound #577297 (CC0)",
+      "actual_sound": "密集冰雹或爆米花式脆点敲打塑料天窗顶棚，偏硬脆，不像普通竖直玻璃窗淋雨",
+      "runtime_refs": [
+        "site/data/sfx.json (sounds.rain_window)",
+        "site/js/audio.js",
+        "site/js/games/vr/tongzilou-porch-and-ending.js",
+        "tools/test/bake_eighth.py"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/rain_window_heavy_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/storm_rain_inside_moving_car_or_tarp_loop.mp3",
+      "source": "Freesound #681401 (CC0)",
+      "actual_sound": "像坐在行驶轿车内或帐篷篷布下听见的大雨混杂胎噪低频轰鸣",
+      "runtime_refs": []
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/real/rain_behind_door_loop.mp3",
+      "suggested_file": "site/audio/sfx/real/muffled_sub_rumble_underwater_drone_loop.mp3",
+      "source": "Freesound #726574 加 300 Hz 重度低通",
+      "actual_sound": "重度低通后只剩水下或锅炉房般的浑浊超低频轰鸣，已分辨不出雨声",
+      "runtime_refs": [
+        "site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.rain_behind_door_loop)"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/taunt_cold_chuckle_breath.mp3",
+      "suggested_file": "site/audio/sfx/female_tired_sigh_exhale.mp3",
+      "source": "Wikimedia Four_sighs.ogg + Freesound #384992",
+      "actual_sound": "正常疲惫女性长叹一口气，没有冷笑或轻嗤",
+      "runtime_refs": [
+        "site/data/sfx.json",
+        "site/js/audio.js",
+        "site/js/games/vr/tongzilou-porch-and-ending.js"
+      ]
+    },
+    {
+      "tier": 3,
+      "tier_name": "质感失真、卡通音色或力度节奏不符",
+      "current_file": "site/audio/sfx/whine_thin.mp3",
+      "suggested_file": "site/audio/sfx/theremin_like_wavering_mid_whistle.mp3",
+      "source": "Freesound #693863 降调十倍",
+      "actual_sound": "CRT 行频降调十倍后听感像特雷门琴颤动的中频电子哨音，不是高频细啸叫",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.whine_thin)"
+      ]
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/sfx/rings.mp3",
+      "suggested_file": "site/audio/sfx/curtain_rings_rod_slide.mp3",
+      "source": "Freesound #521218 (CC0)",
+      "actual_sound": "金属窗帘环在窗帘杆上哗啦拉过（原名 rings 易误解为电话铃或耳鸣）",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.rings)"
+      ]
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/sfx/door-replies.mp3",
+      "suggested_file": "site/audio/sfx/tts_fake_door_female_dialogue_sprite.mp3",
+      "source": "Fun-CosyVoice3 本地预合成",
+      "actual_sound": "53 秒假门中文女声 TTS 台词精灵（放在 sfx/ 根目录易被误认为门声拟音）",
+      "runtime_refs": [
+        "site/js/door-voices.js"
+      ]
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/sfx/ib_walkout_pan_steps.mp3",
+      "suggested_file": "site/audio/sfx/heavy_linen_coat_rustle_pan_right.mp3",
+      "source": "Freesound #369837 + #531013 + #150445",
+      "actual_sound": "主导听感是近场厚重亚麻衣物摩擦声向右声道平移，脚步声本身很弱",
+      "runtime_refs": [
+        "site/data/sfx.json",
+        "site/js/audio.js",
+        "site/js/games/vr/tongzilou-porch-and-ending.js"
+      ]
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/sfx/real/water_room_leak.mp3",
+      "suggested_file": "site/audio/sfx/real/bathroom_faucet_drain_then_slow_drips.mp3",
+      "source": "Freesound #383472 (CC0)",
+      "actual_sound": "前后分两段：00:00–00:25 是水龙头大开冲排轰鸣，00:27–00:59 才变成关水后的慢速滴水",
+      "runtime_refs": []
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/sfx/real/music_box_wind.mp3",
+      "suggested_file": "site/audio/sfx/real/music_box_ratchet_wind_with_chimes.mp3",
+      "source": "Freesound #760760 (CC0)",
+      "actual_sound": "拧八音盒发条棘轮的同时全程伴随明亮音齿叮咚响声，不是纯机械上发条声",
+      "runtime_refs": []
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/sfx/yq_hiss.mp3",
+      "suggested_file": "site/audio/sfx/synth_raw_highpass_white_noise_burst.mp3",
+      "source": "代码合成",
+      "actual_sound": "2 秒未经修饰的高通白噪声突发硬切片段",
+      "runtime_refs": [
+        "site/js/audio.js (EXTRA.yq_hiss)",
+        "site/js/yinqi.js"
+      ]
+    },
+    {
+      "tier": 4,
+      "tier_name": "裸文件名语义不明、双状态拼接或对白精灵归位提示",
+      "current_file": "site/audio/games/rollcall/air.mp3",
+      "suggested_file": "site/audio/games/rollcall/outdoor_light_rain_distant_traffic_loop.mp3",
+      "source": "小游戏《晚自习点名》环境轨",
+      "actual_sound": "19.5 秒室外小雨淅沥夹杂远处街道车流声，不是室内空教室空气声",
+      "runtime_refs": [
+        "site/js/games/vr/rollcall3d.js"
+      ]
+    }
+  ]
+}

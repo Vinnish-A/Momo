@@ -22,7 +22,7 @@ function sound(g, W) {
   const A = WW.games.audio, S = { ok: false, live: new Set() }, raw = {}, buf = {};
   let ctx = null, out = null, wet = null, air = null, airG = null, ink = null, inkG = null, inkF = null, map = null, muted = false;
   const db = (v) => Math.pow(10, v / 20), loud = () => { const v = WW.audio?.started ? WW.audio.state?.()?.volume : 1; return 0.95 * (v == null ? 1 : v); };
-  S.load = async () => { const b = WW.games.asset(SND); [map, raw.sheet, raw.air, raw.ink] = await Promise.all([fetch(b + 'sheet.json').then((r) => r.json()), ...['sheet.mp3', 'air.mp3', 'ink.mp3'].map((f) => fetch(b + f).then((r) => r.arrayBuffer()))]); const dec = new OfflineAudioContext(2, 64, 48000); await Promise.all(['sheet', 'air', 'ink'].map(async (k) => { buf[k] = await dec.decodeAudioData(raw[k]); })); };
+  S.load = async () => { const b = WW.games.asset(SND); [map, raw.sheet, raw.air, raw.ink] = await Promise.all([fetch(b + 'sheet.json').then((r) => r.json()), ...['sheet.mp3', 'crowded_street_station_commotion_loop.mp3', 'hot_oil_sizzle_or_soda_fizz.mp3'].map((f) => fetch(b + f).then((r) => r.arrayBuffer()))]); const dec = new OfflineAudioContext(2, 64, 48000); await Promise.all(['sheet', 'air', 'ink'].map(async (k) => { buf[k] = await dec.decodeAudioData(raw[k]); })); };
   // 点了「开始」才有声音可放
   S.start = () => {
     ctx = A.ctx(); if (!ctx) return; if (ctx.state !== 'running') ctx.resume().catch(() => null);

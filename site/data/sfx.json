@@ -31,7 +31,7 @@
  },
  "sounds": {
   "rain_distant": {
-   "file": "rain_distant.mp3",
+   "file": "rain_daytime_courtyard_birds_chatter_loop.mp3",
    "kind": "loop",
    "bus": "rain",
    "loop": [
@@ -65,7 +65,7 @@
    "proc": "hp70/2 lp9k/2 peq3.2k-2; loop 90.0s xfade 3.0s equal-power"
   },
   "rain_window": {
-   "file": "rain_window.mp3",
+   "file": "hail_patter_on_plastic_skylight_loop.mp3",
    "kind": "loop",
    "bus": "rain",
    "loop": [
@@ -133,7 +133,7 @@
    "proc": "hp150/2 mono lp5.2k/2 peq2.5k-2.5; loop 62.75s xfade 2.5s"
   },
   "room_tone": {
-   "file": "room_tone.mp3",
+   "file": "heavy_rain_or_hvac_airflow_roar_loop.mp3",
    "kind": "loop",
    "bus": "room",
    "loop": [
@@ -167,7 +167,7 @@
    "proc": "hp28/2; loop 40.0s xfade 3.0s"
   },
   "lamp_hum": {
-   "file": "lamp_hum.mp3",
+   "file": "faulty_neon_ballast_arc_sputter_loop.mp3",
    "kind": "loop",
    "bus": "room",
    "loop": [
@@ -196,7 +196,7 @@
    "proc": "real 192kHz Sennheiser MKH8020 field recording of faulty fluorescent ballast hum"
   },
   "realroom": {
-   "file": "realroom.mp3",
+   "file": "saturated_static_crowd_applause_like_loop.mp3",
    "kind": "loop",
    "bus": "realroom",
    "loop": [
@@ -325,7 +325,7 @@
    ]
   },
   "pen": {
-   "file": "pen.mp3",
+   "file": "mechanical_pencil_writing_voice_at_head.mp3",
    "kind": "grains",
    "bus": "actions",
    "gain_db": 0.39,
@@ -1222,7 +1222,7 @@
    "proc": "loop 50.0s xfade 2.5s"
   },
   "bed_library": {
-   "file": "bed_library.mp3",
+   "file": "public_reading_hall_chatter_kid_shout_loop.mp3",
    "kind": "loop",
    "bus": "bed",
    "loop": [
@@ -1259,7 +1259,7 @@
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -4.0,
-   "proc": "pencil stroke 0.36-0.48 s cuts of pen.mp3 (same recording), hp300, levelled to -31 dB mean, 6/90 ms fades",
+   "proc": "pencil stroke 0.36-0.48 s cuts of mechanical_pencil_writing_voice_at_head.mp3 (same recording), hp300, levelled to -31 dB mean, 6/90 ms fades",
    "variants": [
     {
      "file": "pencil_glide_1.mp3"
@@ -1465,7 +1465,7 @@
    "gain_db": -12.8,
    "variants": [
     {
-     "file": "real/breath_creepy.mp3",
+     "file": "real/male_zombie_monster_rasp_growl.mp3",
      "gain_db": -12.8,
      "mom_max": -11.2
     }
@@ -1490,25 +1490,25 @@
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -3.0,
-   "file": "ib_glass_palm_press.mp3"
+   "file": "glass_thud_cartoon_balloon_groan.mp3"
   },
   "ib_frame_grip_creak": {
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -2.5,
-   "file": "ib_frame_grip_creak.mp3"
+   "file": "rubber_seal_fart_like_groan.mp3"
   },
   "ib_walkout_pan_steps": {
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -2.0,
-   "file": "ib_walkout_pan_steps.mp3"
+   "file": "heavy_linen_coat_rustle_pan_right.mp3"
   },
   "taunt_cold_chuckle_breath": {
    "kind": "oneshot",
    "bus": "fx",
    "gain_db": -4.0,
-   "file": "taunt_cold_chuckle_breath.mp3"
+   "file": "female_tired_sigh_exhale.mp3"
   },
   "dm_tape_snap_erase": {
    "kind": "oneshot",
@@ -1565,7 +1565,7 @@
    "kind": "loop",
    "bus": "room",
    "gain_db": -13.0,
-   "file": "apex_bright_room_tone.mp3"
+   "file": "heavy_rain_waterfall_wash_loop.mp3"
   }
  }
 }

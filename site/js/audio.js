@@ -63,12 +63,12 @@
   const FALLBACK = {
     base: 'audio/sfx/',
     sounds: {
-      rain_distant: { file: 'rain_distant.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 90.25], gain_db: -7 },
-      rain_window: { file: 'rain_window.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 53.77], gain_db: -10.5 },
+      rain_distant: { file: 'rain_daytime_courtyard_birds_chatter_loop.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 90.25], gain_db: -7 },
+      rain_window: { file: 'hail_patter_on_plastic_skylight_loop.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 53.77], gain_db: -10.5 },
       rain_gutter: { file: 'rain_gutter.mp3', kind: 'loop', bus: 'rain', loop: [0.25, 63.0], gain_db: -11 },
-      room_tone: { file: 'room_tone.mp3', kind: 'loop', bus: 'room', loop: [0.25, 40.25], gain_db: -28 },
-      lamp_hum: { file: 'lamp_hum.mp3', kind: 'loop', bus: 'room', loop: [0.25, 20.25], gain_db: -34 },
-      realroom: { file: 'realroom.mp3', kind: 'loop', bus: 'realroom', loop: [0.25, 9.25], gain_db: 2.4 },
+      room_tone: { file: 'heavy_rain_or_hvac_airflow_roar_loop.mp3', kind: 'loop', bus: 'room', loop: [0.25, 40.25], gain_db: -28 },
+      lamp_hum: { file: 'faulty_neon_ballast_arc_sputter_loop.mp3', kind: 'loop', bus: 'room', loop: [0.25, 20.25], gain_db: -34 },
+      realroom: { file: 'saturated_static_crowd_applause_like_loop.mp3', kind: 'loop', bus: 'realroom', loop: [0.25, 9.25], gain_db: 2.4 },
       ping: { kind: 'oneshot', bus: 'ui', gain_db: -7.5, variants: [{ file: 'ping.mp3' }] },
     },
   };
@@ -78,14 +78,14 @@
   const EXTRA = {
     pen_landing: { kind: 'oneshot', file: 'pen_landing.mp3', gain_db: -6, bus: 'fx' },
     cap: { kind: 'oneshot', bus: 'actions', gain_db: 0, variants: [1, 2, 3].map(i => ({ file: 'cap_' + i + '.mp3' })) },
-    swallow: { file: 'swallow.mp3', bus: 'actions', gain_db: -13 },
-    rings: { file: 'rings.mp3', bus: 'actions', gain_db: -2 },
+    swallow: { file: 'wet_mud_squelch_plunger_pop.mp3', bus: 'actions', gain_db: -13 },
+    rings: { file: 'curtain_rings_rod_slide.mp3', bus: 'actions', gain_db: -2 },
     pen_drag: { file: 'pen_drag.mp3', bus: 'fx', gain_db: 28 },
     pat: { file: 'pat.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -26 },                 // 拍一拍: palm through clothes, twice
     cloth_drop: { file: 'cloth_drop.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },   // 手绢 landing on the floor
     dialup: { file: 'dialup.mp3', kind: 'oneshot', bus: 'ui', gain_db: 0, mom: -31 },           // modem dials 163, handshakes, cuts at CONNECT
     kids_count: { file: 'kids_count.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -34 },   // 「一、二、三」 far away, a courtyard (stereo)
-    whisper_quiz: { file: 'whisper_quiz.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -21 }, // whispered 「好。」 at your ear
+    whisper_quiz: { file: 'lpc_static_dry_cough_burst.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -21 }, // whispered 「好。」 at your ear
     numbers: { file: 'numbers.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -26 },         // shortwave 「二 六 〇……一 〇 三 一」
     glitch_burst: { file: 'glitch_burst.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -10 }, // digital tear + static (stereo)
     phone_drop: { file: 'phone_drop.mp3', kind: 'oneshot', bus: 'actions', gain_db: 0, mom: -25 }, // her phone onto the desk, via her mic
@@ -112,9 +112,9 @@
     pound_take: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -14, variants: [{ file: 'pound_glass_1.mp3' }, { file: 'pound_glass_2.mp3', mk: 3.8 }, { file: 'pound_glass_3.mp3', mk: 0.9 }, { file: 'pound_glass_4.mp3', mk: 1.5 }, { file: 'pound_glass_5.mp3', mk: 1.8 }, { file: 'pound_glass_6.mp3' }] },
     crack_tick: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24, variants: [{ file: 'crack_tick_1.mp3', mk: 2.8 }, { file: 'crack_tick_2.mp3', mk: 1.0 }, { file: 'crack_tick_3.mp3', mk: 7.4 }] },
     crack_spread: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -19, variants: [{ file: 'crack_spread_1.mp3' }, { file: 'crack_spread_2.mp3', mk: 10.0 }, { file: 'crack_spread_3.mp3', mk: 9.2 }] },
-    glass_creak: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -25, variants: [{ file: 'glass_creak_1.mp3' }, { file: 'glass_creak_2.mp3' }] },
+    glass_creak: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -25, variants: [{ file: 'zipper_or_nylon_teeth_zip_1.mp3' }, { file: 'zipper_or_nylon_teeth_zip_2.mp3' }] },
     shatter_pane: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -9, variants: [{ file: 'shatter_pane.mp3', mk: 8.9 }] },
-    palm_squeak: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -25, variants: [{ file: 'palm_squeak.mp3' }] },
+    palm_squeak: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -25, variants: [{ file: 'rubber_squeegee_cartoon_slide_squeak.mp3' }] },
     // the chicken-cut scream: a reversed real gasp sucking up into a real woman's scream fused with the same rooster crow
     // carried on from its burst, pitched down 7 semitones; all CC0 (art/audio/real_build/scream_rebuild.py)
     scream_hit: { file: 'scream_hit.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -9 },
@@ -138,10 +138,10 @@
     static_drop: { file: 'static_drop.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -13 },
     door_burst: { file: 'real/iron_door_slam_1.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -11 },   // 破门
     scream_far_him: { kind: 'oneshot', bus: 'fx', gain_db: -3.5, mom: -20, variants: [1, 2, 3].map((i) => ({ file: 'real/scream_outside_male_' + i + '.mp3' })) },   // 喊早了暗号，那个人（E11）
-    scream_far_her: { file: 'real/scream_outside_female.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2, mom: -20 },
+    scream_far_her: { file: 'real/scream_bright_yelp_slapback_echo.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2, mom: -20 },
     light_off: { kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -20, variants: [1, 2, 3].map((i) => ({ file: 'real/light_switch_old_' + i + '.mp3' })) },   // 老开关啪嗒一下，在线列表的绿点一个个灭
     cd_tick: { file: 'cd_tick.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -20 },
-    whine_thin: { file: 'whine_thin.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
+    whine_thin: { file: 'theremin_like_wavering_mid_whistle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
     wrong_note: { kind: 'oneshot', bus: 'music', gain_db: 0, mom: -20, variants: [{ file: 'wrong_note_1.mp3' }, { file: 'wrong_note_2.mp3' }, { file: 'wrong_note_3.mp3' }] },
     // new real one-shots / beds for the director: sfx(name, {pos})
     phone_buzz: { file: 'phone_buzz.mp3', kind: 'oneshot', bus: 'actions', gain_db: 0, mom: -24 },   // a phone buzzing 3x on a wooden desk
@@ -151,16 +151,16 @@
     whisper_bed: { file: 'whisper_bed.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -30 },      // ghostly whispers, no words, 15 s
     // 赛博阴气 (js/yinqi.js), synthesized (art/audio/audio_agent/yinqi_build.py): 纸钱 rustle, faint burning paper, a hard hiss
     yq_rustle: { file: 'yq_rustle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -27 },
-    yq_burn: { file: 'yq_burn.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
-    flame: { file: 'flame.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -25 },
+    yq_burn: { file: 'synth_plastic_bag_crinkle_wash.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
+    flame: { file: 'synth_noise_wave_splash_whoosh.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -25 },
     apex_wraith_shatter: { file: 'apex_wraith_shatter.mp3', kind: 'oneshot', bus: 'fx', gain_db: -1.5, mom: -16 },
-    apex_bright_room_tone: { file: 'apex_bright_room_tone.mp3', kind: 'loop', bus: 'room', gain_db: -13, mom: -28 },
-    yq_hiss: { file: 'yq_hiss.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
+    apex_bright_room_tone: { file: 'heavy_rain_waterfall_wash_loop.mp3', kind: 'loop', bus: 'room', gain_db: -13, mom: -28 },
+    yq_hiss: { file: 'synth_raw_highpass_white_noise_burst.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
     // Ib fourth-wall blackout crawl & frame-brace walkout + D01-D08 branch foley + Tongzilou 314 cues
-    ib_glass_palm_press: { file: 'ib_glass_palm_press.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -20 },
-    ib_frame_grip_creak: { file: 'ib_frame_grip_creak.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.5, mom: -18 },
-    ib_walkout_pan_steps: { file: 'ib_walkout_pan_steps.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.0, mom: -18 },
-    taunt_cold_chuckle_breath: { file: 'taunt_cold_chuckle_breath.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -22 },
+    ib_glass_palm_press: { file: 'glass_thud_cartoon_balloon_groan.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -20 },
+    ib_frame_grip_creak: { file: 'rubber_seal_fart_like_groan.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.5, mom: -18 },
+    ib_walkout_pan_steps: { file: 'heavy_linen_coat_rustle_pan_right.mp3', kind: 'oneshot', bus: 'fx', gain_db: -2.0, mom: -18 },
+    taunt_cold_chuckle_breath: { file: 'female_tired_sigh_exhale.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -22 },
     dm_tape_snap_erase: { file: 'dm_tape_snap_erase.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -18 },
     leak_near_mic_breath: { file: 'leak_near_mic_breath.mp3', kind: 'oneshot', bus: 'fx', gain_db: -5.0, mom: -24 },
     lamp_tungsten_sizzle: { file: 'lamp_tungsten_sizzle.mp3', kind: 'oneshot', bus: 'actions', gain_db: -6.0, mom: -25 },

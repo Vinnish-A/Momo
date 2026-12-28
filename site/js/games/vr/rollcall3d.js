@@ -32,7 +32,7 @@ function sound(g) {
   let ctx = null, out = null, wet = null, tail = null, map = null; const bed = {};
   const db = (v) => Math.pow(10, v / 20), loud = () => { const v = WW.audio?.started ? WW.audio.state?.()?.volume : 1; return 0.9 * (v == null ? 1 : v); };      // 跟着直播间的音量滑块
   let muted = false; S.level = () => { if (out && !muted) out.gain.setTargetAtTime(loud(), ctx.currentTime, 0.05); };
-  S.load = async () => { const base = WW.games.asset(SND); [map, raw.sheet, raw.air, raw.hall] = await Promise.all([fetch(base + 'sheet.json').then((r) => r.json()), ...['sheet', 'air', 'hall'].map((f) => fetch(base + f + '.mp3').then((r) => r.arrayBuffer()))]); };
+  S.load = async () => { const base = WW.games.asset(SND); [map, raw.sheet, raw.air, raw.hall] = await Promise.all([fetch(base + 'sheet.json').then((r) => r.json()), ...['sheet', 'outdoor_light_rain_distant_traffic_loop', 'occupied_public_hall_chatter_claps_loop'].map((f) => fetch(base + f + '.mp3').then((r) => r.arrayBuffer()))]); };
   S.start = async () => {                       // 点了「开始」才有声音可放
     ctx = A.ctx(); if (!ctx) return; if (ctx.state !== 'running') ctx.resume().catch(() => null);
     const dec = (b) => new Promise((res, rej) => { const p = ctx.decodeAudioData(b, res, rej); if (p && p.catch) p.catch(rej); });
