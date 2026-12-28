@@ -10,9 +10,9 @@ const v = (x,y,z) => new T.Vector3(x,y,z);
 const clamp = T.MathUtils.clamp;
 const clips = [
   ['chase','走廊追身',5],
-  ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','掠地碎步',6], ['sidle','侧身斜行',6],
-  ['rush','俯冲疾行',4], ['drag','跛脚拖行',6], ['peek','门边探头',5],
-  ['crawl','爬楼梯',5], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',2],
+  ['offer','灯下要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
+  ['rush','加速小跑',4], ['drag','寻找脚步',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
+  ['crawl','踏阶上楼',5], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',2],
 ];
 const params = new URLSearchParams(location.search);
 const models = new Map();
@@ -32,6 +32,14 @@ const grid = new T.GridHelper(16,80,0x819692,0x819692);
 grid.material.transparent=true;
 grid.material.opacity=.13;
 floor.add(grid);
+const stairs=new T.Group();
+const stepMaterial=new T.MeshStandardMaterial({color:0x354446,roughness:1});
+for(let i=-4;i<25;i++){
+  const step=new T.Mesh(new T.BoxGeometry(2,.16,.26),stepMaterial);
+  step.position.set(0,(i+.5)*.16,(i+.5)*.26);
+  stairs.add(step);
+}
+scene.add(stairs);
 const shade = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
   transparent:true,depthWrite:false,
   vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -67,7 +75,8 @@ function frame(id) {
 function choose(id) {
   [clip,,duration]=clips.find(c=>c[0]===id);
   select('clip',clip);
-  floor.rotation.x=clip==='crawl'?-Math.atan(.46):0;
+  stairs.visible=clip==='crawl';
+  floor.visible=!stairs.visible;
   $('#seek').max=duration;
   time=0;
   drawn=-1;
@@ -149,7 +158,7 @@ async function switchModel(id) {
   $('#impact').disabled=true;
   const label=$('#loading');
   label.hidden=false;
-  label.textContent=id==='new'?'正在加载裂口模型…':'正在加载原版模型 · 25 MB';
+  label.textContent=id==='new'?'正在加载追逐版模型…':'正在加载原版模型 · 25 MB';
   try {
     if(!models.has(id)) models.set(id,await create(id));
     if(actor) scene.remove(actor.rig.root);
@@ -158,8 +167,8 @@ async function switchModel(id) {
     model=id;
     select('model',id);
     let triangles=0;
-    actor.rig.root.traverse(m=>{if(m.isMesh) triangles+= (m.geometry.index||m.geometry.attributes.position).count/3;});
-    $('#info').textContent=(id==='new'?'裂口':'原版')+'　·　'+triangles.toLocaleString('en-US')+' 个三角面';
+    actor.rig.root.traverseVisible(m=>{if(m.isMesh) triangles+= (m.geometry.index||m.geometry.attributes.position).count/3;});
+    $('#info').textContent=(id==='new'?'追逐版':'原版')+'　·　'+triangles.toLocaleString('en-US')+' 个三角面';
     drawn=-1;
     label.hidden=true;
     canvas.dataset.model=id;
@@ -170,25 +179,37 @@ async function switchModel(id) {
 }
 
 // 只提供游戏里驱动姿势的外部条件。人物在画面中央，地面随走动后退。
-const speeds={glide:1.25,sidle:1.55,rush:3.65,drag:1.25,crawl:.73};
+const speeds={glide:2.6,sidle:2.6,rush:3.6,drag:1.25,crawl:1.02};
 // 一段连续的接近过程。给定距离、速度，换步依旧由楼里的调度决定。
-const advance=t=>Math.min(12.08,Math.min(t,2.6)*2.46+Math.max(0,t-2.6)*3.56);
+const advance=t=>Math.min(12.08,Math.min(t,3)*2.6+Math.max(0,t-3)*3.6);
 function pose(dt,t) {
   const crawl=clip==='crawl', lunge=clip==='lunge', whisper=clip==='whisper';
   const chase=clip==='chase';
-  const speed=chase ? (t<2.6?2.46:advance(t)<12.08?3.56:0) : speeds[clip]||0;
+  const speed=chase ? (t<3?2.6:advance(t)<12.08?3.6:0) : speeds[clip]||0;
   const dist=chase ? 13-advance(t) : lunge ? .94 : whisper ? .69 : clip==='drag' ? 8-4.5*t/duration : 4;
-  const m={mode:lunge||chase?'chase':'away',whisper,onStairs:crawl,speed,y:crawl ? .46*speed*t : 0,
+  const z=chase?advance(t):t*speed, y=crawl?z*.16/.26:0;
+  actor.rig.root.position.set(0,y,z);
+  const m={mode:lunge||chase||clip==='rush'?'chase':'away',whisper,onStairs:crawl,speed,y,z,x:0,yaw:0,
+    travel:chase?advance(t)-advance(Math.max(0,t-dt)):speed*dt,
     gaze:clip==='lift' ? clamp(Math.min(t/2.8,(duration-t)/.8),.001,1):0};
   if(['glide','sidle','rush'].includes(clip))m.gait=clip;
   if(clip==='drag')m.gait='butoh_limp_drag';
-  if(clip==='peek') {
-    m.peek={side:1,along:'x',out:-1,hand:{x:.13,y:1.23,z:.33}};
+  if(crawl){
+    m.stair={along:z,run:.26,rise:.16};
+    m.floorAt=(_,depth)=>Math.ceil(depth/.26)*.16;
+    m.groundAt=(x,d)=>m.floorAt(x,z+actor.rig.ch.modelPivot.scale.x*d)-y;
+  }
+  if(clip==='offer')m.offer=m.gaze=clamp((t-.65)/1.95,0,1);
+  if(clip==='peek'||clip==='peekRight') {
+    const side=clip==='peek'?1:-1;
+    wall.position.x=-side*.55;
+    m.peek={side,along:'x',out:-side,hand:{x:side*.2,y:1.22,z:.33}};
     m.gaze=clamp((t-1.55)/1.5,0,1);
   }
-  const state={monster:m,px:0,py:lunge||chase?-.12:whisper?-.08:crawl ? .44 : 0,pz:dist};
+  const state={monster:m,px:0,py:y+(lunge||chase?-.12:whisper?-.08:crawl ? .44 : 0),pz:z+dist};
   actor.pose(WW.action,state,camera,dt,t,dist);
-  grid.position.z=chase ? -advance(t)%.2 : -(speed*t*Math.hypot(1,crawl ? .46 : 0))%.2;
+  floor.position.z=z;
+  grid.position.z=-(z%.2);
   canvas.dataset.pose=actor.rig.poseId;
 }
 function moveTo(t) {
@@ -199,21 +220,8 @@ function moveTo(t) {
     rig.initialized=false;
     rig.motion=null;
     // 组合片段的起步相位由前一段交接，拖动时也要先算完前面的骨骼姿势。
-    const from=clip==='chase'?0:Math.max(0,t-.36);
-    const speed=speeds[clip]||0;
-    pose(1/60,from);
-    // 定位到片段中途，先落到目标姿势，再让发梢从静止开始跟随。
-    rig.motion.dist=from*speed;
-    rig.motion.walk=null;
-    rig.motion.t=from;
-    rig.motion.tick=-1;
-    if(clip==='crawl') {
-      rig.motion.slope=.46;
-      rig.motion.y=.46*speed*(from-1/60);
-    }
-    pose(1/60,from);
-    rig.blend=1;
-    pose(1/60,from);
+    const from=0;
+    pose(0,from);
     actor.reset?.();
     drawn=from;
   }
@@ -230,7 +238,7 @@ function moveTo(t) {
 }
 function track() {
   const {bones,boneIndexByName:idx}=actor.rig.ch;
-  const head=bones[idx.head], hand=bones[idx[clip==='peek'?'handL':'handR']];
+  const head=bones[idx.head], hand=bones[idx.handR];
   head.getWorldPosition(target);
   target.y+=.064;
   target.z+=.053;
@@ -239,11 +247,12 @@ function track() {
     const near=T.MathUtils.smoothstep(time,2.70,4.06);
     const strike=T.MathUtils.smoothstep(time,3.69,4.11);
     target.y-=.028;
-    target.lerp(v(0,.82,0),1-near);
+    target.lerp(v(0,.82,advance(time)),1-near);
     height=3.10-.32*Math.min(3,time)-.67*near-1.21*strike;
   } else if(view==='full') {
-    target.set(0,clip==='crawl' ? .53 : .82,clip==='crawl' ? .13 : 0);
-    height=clip==='crawl'?1.68:2.08;
+    target.copy(actor.rig.root.position);
+    target.y+=.82;
+    height=2.08;
   } else if(view==='half') {
     target.y-=clip==='lunge' ? .14 : .29;
     height=clip==='lunge' ? 1.34 : 1.19;
@@ -255,7 +264,7 @@ function track() {
   camera.position.setFromSphericalCoords(dist,Math.PI/2-pitch,yaw).add(target);
   camera.lookAt(target);
   camera.updateMatrixWorld();
-  wall.visible=clip==='peek' && view!=='hand' && Math.cos(yaw)>.55;
+  wall.visible=clip.startsWith('peek') && view!=='hand' && Math.cos(yaw)>.55;
 }
 function resize() {
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -354,7 +363,7 @@ try{
   new ResizeObserver(resize).observe(canvas);
   resize();
   illumination(option('light','clear'));
-  choose(option('clip','lift'));
+  choose(option('clip','chase'));
   frame(option('view','full'));
   switchModel(option('model','new'));
   requestAnimationFrame(tick);

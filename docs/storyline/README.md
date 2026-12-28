@@ -60,7 +60,7 @@
 
 ## 实现备注
 
-- 女鬼用 Motions 的 `site/models/wraith-v2/model.js`，追逐动作和出场顺序见第五幕。
+- 女鬼用 Motions 的 `site/models/pursuer/model.js`，追逐动作和出场顺序见第五幕。
 - 照明是声控灯，见[追逐设计](../apartment-chase-and-horror-design.md)；手的明暗由 `tongzilou-fpv-hand.js` 跟着附近的灯走。
 - 314 安全屋的配乐轮播用 `M85`、猩猩挠头、`M86–M90`、`M71–M84`、`M91–M108`。
 - 从捷径进楼的玩家上到二楼后，服务端标记 `omega_candidate`，详见第五幕阶段四。

@@ -230,11 +230,11 @@ export function towerHunt(THREE, deps) {
     } else if (state.zone === 'corridor' && Math.abs(m.x) > 17.8 && flat() > 3.5 && flat() < 15) {
       const d = Math.sign(m.x), e = Math.sign(m.z) || 1;
       cx = d * 18.17; cz = e * 1.55; x = d * 18.5;
-      z = cz + (cz - pz) * (x - cx) / (cx - px) + e * .2; along = 'z'; door = { x: d * 18.3, z: 0 };
+      z = cz + (cz - pz) * (x - cx) / (cx - px) + e * .2; along = 'z'; out = e; door = { x: d * 18.3, z: 0 };
     } else return null;
     const yaw = Math.atan2(px - x, pz - z), left = [Math.cos(yaw), -Math.sin(yaw)];
-    const open = along === 'x' ? (cx - x) * left[0] : (cz - z) * left[1];
-    return { x, z, door, out, side: Math.sign(open) || 1, hand: { x: cx + out * .07, y: (m.floor - 1) * floorHeight + 1.22, z: cz } };
+    const open = (cx - x) * left[0] + (cz - z) * left[1];
+    return { x, z, door, along, out, side: Math.sign(open) || 1, hand: { x: cx, y: (m.floor - 1) * floorHeight + 1.22, z: cz } };
   }
 
   // 不在追时每帧的去处；返回 {x,z,floor,rush,wait,patrol}
@@ -260,9 +260,8 @@ export function towerHunt(THREE, deps) {
     const spot = m.floor === state.floor && Math.abs(m.y - (m.floor - 1) * floorHeight) < .12 && peekSpot();
     if (spot) {
       // 从门板那头过来的话，不从门洞前面走过去：趁玩家看不见，直接换到露脸的那一侧
-      if (spot.out && (m.x - spot.x) * spot.out < -.3 && Math.abs(m.x - spot.door.x) < 2.6 && !sees()) m.x = spot.x + spot.out * .8;
+      if (spot.along === 'x' && (m.x - spot.x) * spot.out < -.3 && Math.abs(m.x - spot.door.x) < 2.6 && !sees()) m.x = spot.x + spot.out * .8;
       h.arrived = Math.hypot(m.x - spot.x, m.z - spot.z) < .25;
-      if (h.arrived && !m.peek) audio.playSample('nail_scratch_plaster', { gain: .6, offset: Math.random() * 5, maxDur: 1.1, pos: ear(spot.hand.x, spot.hand.y, spot.hand.z), wet: .3 });
       m.peek = h.arrived ? spot : null;
       if (h.arrived) { Object.assign(m, { x: spot.x, z: spot.z }); m.yaw = Math.atan2(state.px - m.x, state.pz - m.z); }
       return h.arrived ? { wait: true } : { ...spot, floor: m.floor, rush: true };
@@ -389,7 +388,11 @@ export function towerHunt(THREE, deps) {
     } else if (front && s.t > .22) {
       endStage(true); state.lampLock = 0;
       Object.assign(m, { x: state.px + s.dir * 1.75, z: 0, mode: 'chase', losDuration: 0, stunTimer: 2.1, screamPoseTimer: 2.1, premonitionTimer: 1.5 });
+      // Turn back into her familiar lean. No free hit during the original stun.
+      m.z = state.pz;
       m.yaw = -s.dir * Math.PI / 2;
+      monsterRig.initialized=false;
+      m.gaze=1;
       h.unseen = -3;
       dark(2.1); faceLeft = 2.1; overFace(0, now);
       state.scareFlash = .35;

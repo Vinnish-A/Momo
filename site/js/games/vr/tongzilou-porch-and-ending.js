@@ -1,4 +1,4 @@
-import { guideHostHand } from '/motions/motions/corridor.js';
+import { ritualHost, stackPen, guardPen } from '/motions/motions/ritual-seated-host.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 // ============================================================================
 // MOMO ACT 5 — REAL PBR LIBRARY, REAL RECORDED FOLEY ENGINE,
@@ -592,7 +592,8 @@ export class RealRecordedFoleyEngine {
       }
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = (key.indexOf('safe314_track_') === 0 || key.indexOf('steps_run_') === 0 || key === 'apex_bright_room_tone') ? 19000 : 2200;
+      const wideband = key.startsWith('safe314_track_') || key.startsWith('steps_run_') || key === 'apex_bright_room_tone';
+      filter.frequency.value = key === 'door_pound_frantic_metal' ? 1220 : wideband ? 19000 : 2200;
       const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
       const gainNode = this.ctx.createGain();
       gainNode.gain.setValueAtTime(0.0001, this.ctx.currentTime);
@@ -657,14 +658,12 @@ export class RealRecordedFoleyEngine {
     });
   }
 
-  // 她拖着光脚逼近：一步放在她脚下（opts.pos 见 playSample）；冲得快、离得近时 slap 换成连着拍地的一小段
+  // 每次足底接触只放一步。连续拍地素材的单次重音留给掌根。
   playGhostBarefootStep(pos, opts = {}) {
-    const key = opts.slap ? 'steps_barefoot_slap' : this.pickVariant('step_barefoot', 6);
+    const key = this.pickVariant('step_barefoot', 6);
     const h = this.playSample(key, {
       gain: opts.gain,
       rate: 0.94 + Math.random() * 0.08,
-      offset: opts.slap ? Math.random() * 3.6 : 0,
-      maxDur: opts.slap ? 0.45 : 0,
       filterFreq: opts.filterFreq || 0,
       pos,
       wet: opts.wet
@@ -2606,6 +2605,10 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     trueDoorPushProgress: 0.0,
     trueDoorPushing: false,
     trueDoorVisiblyEntered: false,
+    doorVoice: null,
+    entering: false,
+    waitingForRelease: false,
+    seatedTime: 0,
     entrySlammed: false,
     breachTimer: 23.0,
     ceremonyActive: false,
@@ -2652,6 +2655,27 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     });
   }
 
+  function stopDoorVoice() {
+    rt.doorVoice?.src.stop();
+    rt.doorVoice = null;
+  }
+
+  // Sample 24 ms of the actual playback. Releasing the door or waiting for
+  // the server must stop the jaw as soon as the audible fragment ends.
+  function doorVoiceLevel() {
+    if (!rt.doorVoice) return;
+    const {src, start} = rt.doorVoice;
+    const time = src.context.currentTime - start;
+    if (time >= 1) return 0;
+    const samples = src.buffer.getChannelData(0);
+    const rate = src.buffer.sampleRate;
+    const begin = Math.max(0, Math.floor((time - .012) * rate));
+    const end = Math.min(samples.length, begin + Math.floor(.024 * rate));
+    let power = 0;
+    for (let i = begin; i < end; i++) power += samples[i] * samples[i];
+    return clamp01(Math.sqrt(power / (end - begin)) * 5.8);
+  }
+
   function buildTrueRoomInterior(roomRec) {
     if (activeRoomGroup) {
       worldGroup.remove(activeRoomGroup);
@@ -2662,6 +2686,11 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     rt.trueDoorPushProgress = 0;
     rt.trueDoorPushing = false;
     rt.trueDoorVisiblyEntered = false;
+    stopDoorVoice();
+    rt.entering = false;
+    rt.waitingForRelease = false;
+    rt.seatedTime = 0;
+    if(activeProps)WW.action.endTrack('original-host',false);
     rt.entrySlammed = false;
     rt.breachTimer = 23.0;
     rt.ceremonyActive = false;
@@ -2834,6 +2863,10 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     }
 
     // 3) Worn Wood Study Desk (`wood_table_worn` full PBR!)
+    // Keep the same composition and rightward drag on both sides of the hall.
+    const desk = new THREE.Group();
+    if(dirZ>0)desk.rotation.y=Math.PI;
+    tg.add(desk);
     const deskMat = new THREE.MeshStandardMaterial({
       map: pbr.woodDeskDiff,
       normalMap: pbr.woodDeskNor,
@@ -2842,7 +2875,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       roughness: 0.62,
       metalness: 0.04
     });
-    const deskZ = dirZ * 2.78;
+    const deskZ = -2.78;
     const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.046, 0.66), deskMat);
     deskTop.position.set(0.10, 0.74, deskZ);
     deskTop.castShadow = true;
@@ -2851,56 +2884,56 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     deskLegL.position.set(-0.51, 0.36, deskZ);
     const deskDrawerBank = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.72, 0.60), deskMat);
     deskDrawerBank.position.set(0.52, 0.36, deskZ);
-    tg.add(deskTop, deskLegL, deskDrawerBank);
+    desk.add(deskTop, deskLegL, deskDrawerBank);
 
     // Study Chair
-    const chairZ = dirZ * 2.12;
+    const chairZ = -2.12;
     const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.42), deskMat);
     chairSeat.position.set(0.04, 0.44, chairZ);
     const chairBackPostL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.46, 0.035), deskMat);
-    chairBackPostL.position.set(-0.15, 0.68, dirZ * 1.93);
+    chairBackPostL.position.set(-0.15, 0.68, -1.93);
     const chairBackPostR = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.46, 0.035), deskMat);
-    chairBackPostR.position.set(0.23, 0.68, dirZ * 1.93);
+    chairBackPostR.position.set(0.23, 0.68, -1.93);
     const chairSlat = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.14, 0.025), deskMat);
-    chairSlat.position.set(0.04, 0.78, dirZ * 1.93);
+    chairSlat.position.set(0.04, 0.78, -1.93);
     const chairBase = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.38), winFrameMat);
     chairBase.position.set(0.04, 0.21, chairZ);
-    tg.add(chairSeat, chairBackPostL, chairBackPostR, chairSlat, chairBase);
+    desk.add(chairSeat, chairBackPostL, chairBackPostR, chairSlat, chairBase);
 
     // 4) Warm Study Desk Lamp (`暖黄台灯`)
     const lampMetalMat = new THREE.MeshStandardMaterial({
       color: 0x303b34, roughness: 0.42, metalness: 0.72
     });
     const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.022, 18), lampMetalMat);
-    lampBase.position.set(0.56, 0.774, dirZ * 2.94);
+    lampBase.position.set(0.56, 0.774, -2.94);
     const lampArm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.36, 10), lampMetalMat);
-    lampArm.position.set(0.53, 0.94, dirZ * 2.90);
+    lampArm.position.set(0.53, 0.94, -2.90);
     lampArm.rotation.z = 0.22;
     const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.13, 18, 1, true), lampMetalMat);
-    lampShade.position.set(0.46, 1.10, dirZ * 2.84);
+    lampShade.position.set(0.46, 1.10, -2.84);
     lampShade.rotation.z = 0.38;
     const lampBulb = new THREE.Mesh(
       new THREE.SphereGeometry(0.028, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xffe4ad })
     );
-    lampBulb.position.set(0.45, 1.07, dirZ * 2.84);
-    tg.add(lampBase, lampArm, lampShade, lampBulb);
+    lampBulb.position.set(0.45, 1.07, -2.84);
+    desk.add(lampBase, lampArm, lampShade, lampBulb);
 
-    const warmDeskLight = new THREE.SpotLight(0xffb464, 6.4, 4.8, Math.PI * 0.44, 0.72, 1.45);
-    warmDeskLight.position.set(0.44, 1.07, dirZ * 2.83);
-    warmDeskLight.target.position.set(0.06, 0.74, dirZ * 2.68);
+    const warmDeskLight = new THREE.SpotLight(0xffb464, 2.05, 4.8, Math.PI * 0.44, 0.72, 1.45);
+    warmDeskLight.position.set(0.44, 1.07, -2.83);
+    warmDeskLight.target.position.set(0.06, 0.74, -2.68);
     warmDeskLight.castShadow = true;
     warmDeskLight.shadow.mapSize.set(512, 512);
     warmDeskLight.shadow.camera.near = 0.08;
     warmDeskLight.shadow.camera.far = 3.6;
     warmDeskLight.shadow.bias = -0.0012;
-    const warmDeskBounce = new THREE.PointLight(0xffad5c, 2.4, 5.2, 1.6);
-    warmDeskBounce.position.set(0.32, 1.12, dirZ * 2.55);
-    tg.add(warmDeskLight, warmDeskLight.target, warmDeskBounce);
+    const warmDeskBounce = new THREE.PointLight(0xffad5c, 0.68, 5.2, 1.6);
+    warmDeskBounce.position.set(0.32, 1.12, -2.55);
+    desk.add(warmDeskLight, warmDeskLight.target, warmDeskBounce);
 
     // 5) Dried Encrusted Hot Cocoa Mug (`干涸结垢的热可可杯` — dark-brown dried cocoa ring inside, ZERO steam!)
     const mugGrp = new THREE.Group();
-    mugGrp.position.set(-0.26, 0.763, dirZ * 2.72);
+    mugGrp.position.set(-0.26, 0.763, -2.72);
     const mugCeramicMat = new THREE.MeshStandardMaterial({
       color: 0xd8cfc0, roughness: 0.34, metalness: 0.04, side: THREE.DoubleSide
     });
@@ -2937,7 +2970,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     );
     crustRing.position.y = 0.062;
     mugGrp.add(mugWall, mugHandle, crustDisc, crustRing);
-    tg.add(mugGrp);
+    desk.add(mugGrp);
 
     // Tipped empty pen holder on desk corner (`被碰倒的空笔筒` — closed bottom + dark matte hollow cavity!)
     const cupGrp = new THREE.Group();
@@ -2962,8 +2995,8 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     cupGrp.add(cupOuter, cupInner, cupBottomOuter, cupBottomInner, cupRim);
     cupGrp.rotation.z = Math.PI / 2 - 0.14;
     cupGrp.rotation.y = 0.42;
-    cupGrp.position.set(0.46, 0.796, dirZ * 2.60);
-    tg.add(cupGrp);
+    cupGrp.position.set(0.46, 0.796, -2.60);
+    desk.add(cupGrp);
 
     // 6) Heavily Circled, Ink-Scratched, Frayed Yellowed Bixian Sheet (`泛黄笔仙纸` — NOT a math test!)
     const bixianTex = makeBixianSheetTextures(THREE, pbr.maxAniso);
@@ -2977,9 +3010,9 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     const bixianSheet = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), bixianMat);
     bixianSheet.rotation.x = -Math.PI / 2;
     // Orient sheet so right edge (+X = `0.15 + 0.18 = 0.33`) leads directly onto bare wood desk (`0.33 .. 0.68`)!
-    bixianSheet.position.set(0.14, 0.7645, dirZ * 2.68);
+    bixianSheet.position.set(0.14, 0.7645, -2.68);
     bixianSheet.receiveShadow = true;
-    tg.add(bixianSheet);
+    desk.add(bixianSheet);
 
     // 3D Returned Yellow Hero Ballpoint Pen resting on bare wood desk just past the Bixian sheet edge after the 4-fold cut!
     const deskReturnedPen = new THREE.Group();
@@ -3001,16 +3034,16 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     dPenTip.rotation.z = Math.PI / 2;
     dPenTip.position.x = -0.073;
     deskReturnedPen.add(dPenBarrel, dPenGrip, dPenTip);
-    deskReturnedPen.position.set(0.39, 0.768, dirZ * 2.65);
-    deskReturnedPen.rotation.y = 0.24 * dirZ;
+    deskReturnedPen.position.set(0.39, 0.768, -2.65);
+    deskReturnedPen.rotation.y = -0.24;
     deskReturnedPen.visible = false;
-    tg.add(deskReturnedPen);
+    desk.add(deskReturnedPen);
 
     // 7) Old Black Webcam (`老旧黑色摄像头`) Mounted Facing the Chair/Host with Bright Red Recording LED (`小红灯`)!
     const webcamGrp = new THREE.Group();
     // Placed on a small stand at the back-center edge of the desk, lens & glowing red LED pointing straight back toward the chair & entering player!
-    webcamGrp.position.set(0.06, 0.763, dirZ * 3.04);
-    if (dirZ > 0) webcamGrp.rotation.y = Math.PI; // Faces -dirZ (toward chair & doorway!)
+    webcamGrp.position.set(0.06, 0.763, -3.04);
+
     const camDarkMat = new THREE.MeshStandardMaterial({ color: 0x131518, roughness: 0.42, metalness: 0.28 });
     const camLensMat = new THREE.MeshStandardMaterial({ color: 0x05080d, roughness: 0.08, metalness: 0.85 });
     const camStand = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.032, 0.24, 14), camDarkMat);
@@ -3034,13 +3067,13 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     const webcamRedGlow = new THREE.PointLight(0xff2218, 0.55, 0.95, 1.8);
     webcamRedGlow.position.set(0.028, 0.256, 0.055);
     webcamGrp.add(camStand, camBody, camBarrel, camGlass, webcamLed, webcamRedGlow);
-    tg.add(webcamGrp);
+    desk.add(webcamGrp);
 
     // 8) PC Monitor Glowing Cool Blue (`电脑显示器`) Displaying Live Dynamic Livestream Webpage!
     const monGrp = new THREE.Group();
-    monGrp.position.set(-0.34, 0.763, dirZ * 2.94);
+    monGrp.position.set(-0.34, 0.763, -2.94);
     // Angled toward the chair & clearly readable from both doorway entry and over-shoulder desk view!
-    monGrp.rotation.y = (dirZ > 0 ? Math.PI : 0) + (dirZ > 0 ? -0.34 : 0.34);
+    monGrp.rotation.y = 0.34;
 
     const bezelMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.52, metalness: 0.22 });
     const monBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.016, 0.14), bezelMat);
@@ -3063,63 +3096,31 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     const monitorBlueLight = new THREE.PointLight(0x5b92d6, 1.85, 2.8, 1.6);
     monitorBlueLight.position.set(0, 0.25, 0.22);
     monGrp.add(monBase, monNeck, monFrame, monScreen, monitorBlueLight);
-    tg.add(monGrp);
+    desk.add(monGrp);
 
     // 9) Seated Backlit Original Host (`逆光背对镜头的原主播剪影`) with Tense Raised Shoulders & Hovering Stiff Right Hand!
     const hostChar = instantiateHostCharacter();
-    hostChar.root.position.set(.14 + dirZ*.095, 0, chairZ + dirZ*.106);
-    hostChar.root.rotation.y = dirZ > 0 ? 0 : Math.PI;
-    const hi = hostChar.boneIndexByName.hips;
-    hostChar.bones[hi].position.set(hostChar.restPos[hi].x, 0.545, hostChar.restPos[hi].z - 0.04);
-    hostChar.setBoneCharEuler('upperLegL', -1.46, 0.06, 0);
-    hostChar.setBoneCharEuler('upperLegR', -1.46, -0.06, 0);
-    hostChar.setBoneCharEuler('lowerLegL', 1.48, 0, 0);
-    hostChar.setBoneCharEuler('lowerLegR', 1.48, 0, 0);
-    // Rest Original Host's left forearm & hand calmly on the left wooden desk edge (y ~ 0.78m)
-    hostChar.setBoneCharEuler('upperArmL', 0.12, -0.82, -0.78);
-    hostChar.setBoneCharEuler('lowerArmL', 0.08, -0.58, -0.18);
-    hostChar.setBoneCharEuler('handL', 0.10, -0.08, -0.12);
-    tg.add(hostChar.root);
-
-    function applyHostPose(nowSec, dragProg, relaxAmt) {
-      const r = clamp01(relaxAmt);
-      const tremor = (1.0 - r) * Math.sin(nowSec * 64.0) * 0.014;
-      const breath = Math.sin(nowSec * (r > 0.5 ? 1.6 : 3.8)) * 0.012;
-
-      // Tense raised shoulders (`+0.15 / -0.16`) -> visibly drop & relax (`-0.08 / +0.08`) on Ending C 4-fold cut!
-      hostChar.setBoneCharEuler('spine', lerp(0.20, 0.24, r) + breath, 0, 0);
-      hostChar.setBoneCharEuler('chest', lerp(0.15, 0.19, r), 0, 0);
-      hostChar.setBoneCharEuler('neck', lerp(0.16, 0.28, r), 0, 0);
-      hostChar.setBoneCharEuler('head', lerp(0.14, 0.25, r), -0.04, lerp(0.03, 0.0, r));
-
-      hostChar.setBoneCharEuler('shoulderL', 0, 0, lerp(0.15, -0.08, r));
-      hostChar.setBoneCharEuler('shoulderR', 0, 0, lerp(-0.16, 0.08, r));
-
-      // Stiff micro-trembling right hand hovering 0.5 inch (`y ~ 0.785m`) directly above the center of the yellowed Bixian sheet,
-      // dragged outward across the paper edge (`dp: 0 -> 1`) to rest gently on top of the wooden desk!
-      const dp = clamp01(dragProg);
-      hostChar.setBoneCharEuler(
-        'upperArmR',
-        -0.14 + r * 0.04,
-        0.92 - dp * 0.34,
-        0.64 + r * 0.06
-      );
-      hostChar.setBoneCharEuler(
-        'lowerArmR',
-        -0.08 + tremor,
-        0.48 - dp * 0.22,
-        0.18 + r * 0.05
-      );
-      hostChar.setBoneCharEuler(
-        'handR',
-        0.10 + r * 0.12 + tremor * 1.6,
-        -0.12 * dp,
-        0.14
-      );
-      hostChar.root.updateMatrixWorld(true);
-      guideHostHand(THREE,hostChar,dirZ,dp,tremor);
-    }
-    applyHostPose(0, 0, 0);
+    hostChar.root.name='original_host';
+    // The host is lit from the window. Keep her separate from the pursuer
+    // and let the light catch the edge of her hair and the hand on the sheet.
+    const materials=new Set();
+    hostChar.root.traverse(m=>{
+      if(!m.isSkinnedMesh || materials.has(m.material))return;
+      materials.add(m.material);
+      m.material.color.setHex(0x8b98ac);
+      m.material.roughness=.92;
+      m.material.metalness=0;
+      m.material.onBeforeCompile=sh=>{
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+          float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+          outgoingLight+=vec3(.022,.041,.063)*rim;
+          #include <opaque_fragment>
+        `);
+      };
+    });
+    desk.add(hostChar.root);
+    const applyHostPose=ritualHost.create(THREE,hostChar,chairZ);
+    applyHostPose(0,0,0,0);
 
     // 10) Volumetric Cold Mist Particles Seeping Under the Slammed Iron Door Crack (`门缝渗进冷雾`)!
     const mistGroup = new THREE.Group();
@@ -3160,7 +3161,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     interactables.push({
       type: 'original_host',
       room: roomRec,
-      x: roomRec.x + 0.10,
+      x: roomRec.x - dirZ * 0.10,
       y: fy + 0.85,
       z: roomRec.z + dirZ * 2.52,
       floor: roomRec.floor,
@@ -3173,7 +3174,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       roomRec,
       fy,
       dirZ,
-      warmDeskLight,
+      warmDeskLight, warmDeskBounce,
       webcamLedMat,
       webcamRedGlow,
       monitorScreenMat,
@@ -3245,6 +3246,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
   }
 
   function triggerDoorBreachDeadEnd(reason) {
+    WW.action.endTrack('original-host',false);
     audio.hardCutLoop('door_pound_frantic_metal', 0.04);
     audio.hardCutLoop('pen_scribble_frantic', 0.04);
     if (activeProps && activeProps.roomRec) {
@@ -3330,7 +3332,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     if (playerState.reverseSenseActive) {
       audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.2);
       if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
-    } else if (onTrueFloor && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
+    } else if (!rt.entrySlammed && onTrueFloor && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
       const prox10 = clamp01(1.0 - distToTrueDoor / 10.0);
 
       if (pZone === 'corridor') {
@@ -3355,7 +3357,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
     }
 
-    // --- C. 1.0s HEAVY VISCOUS RESISTANCE TRUE DOOR PUSH + PERIPHERAL LEFT-SHOULDER WRAITH ---
+    // --- C. One-second push, with the pursuer at the right shoulder ---
     const aimedAtTrueDoor = Boolean(
       !rt.entrySlammed &&
       pZone === 'corridor' &&
@@ -3364,14 +3366,15 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       playerState.focusedTarget.room === trueRoom
     );
 
-    if (aimedAtTrueDoor && holdInteractActive && !trueRoom.unlocked) {
+    if (!holdInteractActive) rt.waitingForRelease = false;
+    const pushing = aimedAtTrueDoor && holdInteractActive && !trueRoom.unlocked && !rt.waitingForRelease;
+    if (rt.entering || pushing) {
       if (!rt.trueDoorPushing) {
         rt.trueDoorPushing = true;
         audio.init();
         audio.playSample('metal_door_creak_heavy', { gain: 0.85, rate: 1.0, maxDur: 1.0, wet: 0.35 });
-        audio.playSample(audio.pickVariant('wet_cloth_slap', 4), { gain: 0.6, rate: 0.92, pan: -0.7, delay: 0.55, wet: 0.2 });
-        audio.playSample('croak_2', { gain: 0.54, rate: 1.05, pan: -0.78, delay: 0.15, wet: 0.22 });
-        audio.playSample('ch_door', { gain: 0.95, wet: 0.06 });
+        rt.doorVoice=audio.playSample('ch_door',{gain:.95,pan:.76,offset:rt.trueDoorPushProgress,maxDur:1-rt.trueDoorPushProgress});
+        if (rt.doorVoice) rt.doorVoice.start = rt.doorVoice.src.context.currentTime - rt.trueDoorPushProgress;
       }
       rt.trueDoorPushProgress = Math.min(1.0, rt.trueDoorPushProgress + dt * 1.0); // Exact 1.0s viscous hold!
       trueRoom.doorAngle = rt.trueDoorPushProgress * 0.46;
@@ -3380,19 +3383,31 @@ export function createLivestreamBackstageSystem(THREE, opts) {
 
       holdShoulderWraith(playerState, monsterRig, dt, nowSec, distToTrueDoor);
 
-      if (rt.trueDoorPushProgress >= 1.0) {
-        rt.trueDoorPushing = false;
-        if(rt.entering)return;
+      if (rt.trueDoorPushProgress >= 1.0 && !rt.entering) {
+        const pendingRoom=activeProps;
         rt.entering=true;
         Promise.resolve(onTryEnterTrueDoor()).then(result=>{
-          if(result==='plan_a')return;
+          if(pendingRoom!==activeProps)return;
+          rt.entering=false;
+          rt.trueDoorPushing=false;
+          if(result==='plan_a'||playerState.endingTriggered)return;
+          playerState.pitch=playerState.prevPitch=-.46;
+          playerState.yaw=playerState.prevYaw=activeProps.dirZ>0?Math.PI:0;
           trueRoom.unlocked=true;
-          playerState.px=trueRoom.x-0.18;
+          playerState.px=trueRoom.x-activeProps.dirZ*.12;
           playerState.pz=trueRoom.z+activeProps.dirZ*1.08;
           playerState.zone = 'target_room';
-        }).catch(error=>{rt.entering=false;console.error(error);});
+        }).catch(error=>{
+          console.error(error);
+          if(pendingRoom!==activeProps)return;
+          rt.entering=false;
+          rt.trueDoorPushing=false;
+          rt.waitingForRelease=true;
+          stopDoorVoice();
+        });
       }
     } else if (!trueRoom.unlocked && rt.trueDoorPushProgress > 0) {
+      if(rt.trueDoorPushing)stopDoorVoice();
       rt.trueDoorPushing = false;
       rt.trueDoorPushProgress = Math.max(0, rt.trueDoorPushProgress - dt * 2.4);
       trueRoom.doorAngle = rt.trueDoorPushProgress * 0.46;
@@ -3400,9 +3415,30 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       trueRoom.doorPivot.rotation.y = trueRoom.doorAngle;
     }
 
+    // As the door gives, warm light spills through the gap onto her face.
+    // Reuse the lamp bounce without changing the renderer light count.
+    if(rt.trueDoorPushProgress>0 || activeProps.restoreLamp){
+      const progress=rt.entrySlammed||pZone==='target_room'?0:rt.trueDoorPushProgress;
+      const lean=THREE.MathUtils.smoothstep(progress,.04,.68);
+      camera.position.z+=pushBack(playerState,progress);
+      camera.rotation.x=lerp(camera.rotation.x,-.46,lean);
+      camera.rotation.y-=Math.max(0,.66-.55*camera.aspect)*lean;
+      camera.updateMatrixWorld(true);
+      const bounce=activeProps.warmDeskBounce;
+      const forward=new THREE.Vector3(-Math.sin(playerState.yaw),0,-Math.cos(playerState.yaw));
+      const aperture=camera.position.clone().addScaledVector(forward,-.11);
+      aperture.y=playerState.py+1.54;
+      bounce.position.set(.32,1.12,-2.55).lerp(bounce.parent.worldToLocal(aperture),lean);
+      bounce.intensity=lerp(.68,.34,lean);
+      activeProps.restoreLamp=progress>0;
+    }
+
     // --- D. ENTERING TRUE ROOM: DOOR SLAMS & LOCKS + FRANTIC POUNDING + VOLUMETRIC COLD MIST + 23s BREACH ---
     if (playerState.zone === 'target_room' && !rt.entrySlammed) {
       rt.entrySlammed = true;
+      stopDoorVoice();
+      audio.hardCutLoop('pen_scribble_frantic',.06);
+      audio.hardCutLoop('fluorescent_flicker_loop',.06);
       rt.trueDoorPushProgress = 0;
       rt.trueDoorPushing = false;
       // Heavy iron door slams shut & locks behind!
@@ -3410,8 +3446,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       trueRoom.doorAngle = 0.0;
       trueRoom.targetDoorAngle = 0.0;
       trueRoom.doorPivot.rotation.y = 0.0;
-      monsterRig.root.visible = false;
-      playerState.monster.active = false;
 
       audio.playSample('iron_door_slam_lock', { gain: 0.92, rate: 1.0, wet: 0.48 });
       audio.setLoopGain('door_pound_frantic_metal', 0.72, 0, 0.22);
@@ -3450,8 +3484,8 @@ export function createLivestreamBackstageSystem(THREE, opts) {
         }
       }
 
-      // Stepping up to the desk (`dist < 1.28m`) smoothly transitions into over-shoulder desk interaction view!
-      const deskWorldX = trueRoom.x + 0.08;
+      // Stepping up to the desk brings the sheet into view over her shoulder.
+      const deskWorldX = trueRoom.x - activeProps.dirZ * 0.08;
       const deskWorldZ = trueRoom.z + activeProps.dirZ * 2.28;
       const distDesk = Math.hypot(playerState.px - deskWorldX, playerState.pz - deskWorldZ);
       if (distDesk < 0.74 && !rt.ceremonyActive) {
@@ -3491,7 +3525,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
           executeFourFoldHardCut();
         }
       }
-      activeProps.applyHostPose(nowSec, rt.dragProgress, 0.0);
     } else if (rt.fourFoldCutTriggered) {
       rt.postCutElapsed += dt;
       // ② Red webcam LED fades dark over ~0.8s
@@ -3500,34 +3533,36 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       activeProps.webcamLedMat.color.setRGB(0.12 + 0.88 * ledFade, 0.04, 0.04);
       activeProps.webcamRedGlow.intensity = 0.55 * ledFade;
 
-      // ④ Original Host's tense raised shoulders visibly drop and relax smoothly!
-      const relaxAmt = clamp01(rt.postCutElapsed / 0.85);
-      activeProps.applyHostPose(nowSec, 1.0, relaxAmt);
-
       // After 2.2s of quiet warm post-cut stillness, present the clean Ending C `《意义的荒原》` card
       if (rt.postCutElapsed >= 2.25 && !rt.endingCardShown) {
         rt.endingCardShown = true;
         onTriggerEndingC('show_ending_c_card');
       }
-    } else {
-      activeProps.applyHostPose(nowSec, 0.0, 0.0);
+    }
+    if(rt.entrySlammed && !rt.endingCardShown && !playerState.endingTriggered) {
+      rt.seatedTime+=dt;
+      WW.action.frame('original-host',ritualHost.id,()=>
+        activeProps.applyHostPose(nowSec,rt.dragProgress,rt.postCutElapsed/.85,rt.seatedTime));
+    }else if(rt.endingCardShown||playerState.endingTriggered){
+      WW.action.endTrack('original-host',rt.fourFoldCutTriggered);
     }
 
     // Smoothly blend camera into the over-shoulder desk interaction view when `ceremonyBlend > 0`
     if (rt.ceremonyBlend > 0.001) {
       const cb = rt.ceremonyBlend * rt.ceremonyBlend * (3 - 2 * rt.ceremonyBlend);
       const dZ = activeProps.dirZ;
+      const release = THREE.MathUtils.smoothstep(rt.postCutElapsed, 0, .96);
       // Approach the sheet from above the shoulder. The host's head
       // must clear the line of sight to the pen and the paper edge.
       const targetCamPos = new THREE.Vector3(
-        trueRoom.x + 0.29,
+        trueRoom.x - dZ * (.29 + .14 * release),
         activeProps.fy + 1.63,
-        trueRoom.z + dZ * 2.26
+        trueRoom.z + dZ * (2.26 - .38 * release)
       );
       const lookTarget = new THREE.Vector3(
-        trueRoom.x + 0.14 + rt.dragProgress * 0.045,
-        activeProps.fy + 0.815,
-        trueRoom.z + dZ * 2.82
+        trueRoom.x - dZ * (0.14 + rt.dragProgress * 0.045),
+        activeProps.fy + .815 + .11 * release,
+        trueRoom.z + dZ * (2.82 - .21 * release)
       );
 
       camera.position.lerp(targetCamPos, cb);
@@ -3538,24 +3573,42 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     }
   }
 
-  // 推真门的这一秒她贴在玩家左肩后，从左边余光里露出湿发和下巴，不抢鼠标视角。动作交给 Motions。
+  // 贴门时向后让出贴肩的空间。只动镜头和演员，不改玩家碰撞位置。
+  function pushBack(playerState,progress){
+    const gap=Math.abs(activeProps.roomRec.z-playerState.pz);
+    return -activeProps.dirZ*Math.max(0,.76-gap)*THREE.MathUtils.smoothstep(progress,0,.52);
+  }
+
+  // 推门时从右肩贴近。按推门进度驱动，可以随时松开。
   function holdShoulderWraith(playerState, monsterRig, dt, nowSec, distToTrueDoor) {
     const viewYaw = playerState.yaw;
     const fwdX = -Math.sin(viewYaw), fwdZ = -Math.cos(viewYaw);
-    const leftX = -Math.cos(viewYaw), leftZ = Math.sin(viewYaw);
-    const shoulderX = playerState.px + leftX * 0.35 + fwdX * 0.42;
-    const shoulderZ = playerState.pz + leftZ * 0.35 + fwdZ * 0.42;
-    monsterRig.root.visible = true;
-    monsterRig.root.position.set(shoulderX, playerState.py, shoulderZ);
-    monsterRig.root.rotation.y = Math.atan2(playerState.px + fwdX * 0.6 - shoulderX, playerState.pz + fwdZ * 0.6 - shoulderZ);
+    const rightX=Math.cos(viewYaw),rightZ=-Math.sin(viewYaw);
+    const progress=rt.trueDoorPushing ? rt.trueDoorPushProgress : 1;
+    const u=THREE.MathUtils.smoothstep(progress,.03,.72);
+    const lateral=lerp(.45,.30,u),forward=lerp(.08,.43,u);
+    const x=playerState.px+rightX*lateral+fwdX*forward;
+    const pz=playerState.pz+pushBack(playerState,progress);
+    const z=pz+rightZ*lateral+fwdZ*forward;
+    const yaw=Math.atan2(playerState.px+fwdX*.28-x,pz+fwdZ*.28-z);
+    const doorEdge=activeProps.roomRec.doorPivot.parent.localToWorld(new THREE.Vector3(.485,1.39,.06));
+    monsterRig.root.visible=true;
+    monsterRig.root.position.set(x,playerState.py,z);
+    monsterRig.root.rotation.y=yaw;
     driveWraith(WW.action, monsterRig, {
-      ...playerState, monster: { ...playerState.monster, whisper:true, x:shoulderX, z:shoulderZ,
-        yaw:monsterRig.root.rotation.y, speed:0, onStairs:false }
+      ...playerState,pz,monster:{...playerState.monster,whisper:true,x,z,yaw,doorEdge,
+        pushProgress:progress,voiceLevel:doorVoiceLevel(),speed:0,travel:0,onStairs:false,groundAt:null}
     }, dt, nowSec, distToTrueDoor);
+  }
+
+  function stackHand(camera,vmCamera,fpv){
+    if(rt.trueDoorPushProgress>0)guardPen(THREE,fpv,rt.trueDoorPushProgress);
+    if(rt.ceremonyBlend>0)stackPen(THREE,activeProps.hostChar,camera,vmCamera,fpv,rt);
   }
 
   return {
     rt,
+    stackHand,
     holdShoulderWraith,
     setupAdjacentDecoyDoors,
     buildTrueRoomInterior,

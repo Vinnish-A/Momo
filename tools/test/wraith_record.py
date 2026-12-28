@@ -1,0 +1,533 @@
+"""T2 有声直道站定。python3 -B tools/test/wraith_record.py /tmp/caught --seed 77
+保留完整页面录像、逐帧实绘及同时录制的 Web Audio 总线。--advance 复跑旧版先前行 350 ms 的站位。
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import uuid
+import wave
+
+from playwright.sync_api import sync_playwright
+
+from frontend_acceptance_test import REPO_ROOT, run_live_server
+from wraith_browser import lab_browser
+from wraith_chase_test import snapshot, verify_loaded, watch_assets
+
+
+PATCHES = {
+    "/dev/tongzilou.html?*": [
+        ("window.tongzilouLab = {", "window.sceneProbe={monsterRig,state,renderer,herFace};"),
+        (
+            "stepSimulation(dt, now * 0.001 - remaining, null);",
+            "window.live?.begin(dt,now*0.001-remaining);",
+        ),
+        ("if (state.grabbed) return;\n        while", "window.live?.tick(now);"),
+        ("triggerEnding('DEAD_END', reason, strike());", "window.live?.event('caught',{reason});"),
+        ("audio.cutToSilence(0);", "window.live?.event('cutToSilence');"),
+    ],
+    "/js/games/vr/tongzilou-porch-and-ending.js": [
+        ("this.master.connect(this.ctx.destination);", "window.live?.connect(this.master);"),
+        (
+            "src.start(t, opts.offset || 0);",
+            "window.live?.event('sample',{key,audioStart:t,gain:gainVal});",
+        ),
+    ],
+    "/js/behind.js": [
+        ("renderer.render(scene, camera);", "if(canvas.isConnected) queueMicrotask(()=>window.live?.draw('grab',rig,canvas));")
+    ],
+}
+
+
+def instrument(page, base, loaded):
+    watch_assets(page, base, loaded)
+    if os.getenv("MOMO_TEST_CHROME"):
+        page.route("**/*.mp3*", lambda route: route.fulfill(response=route.fetch()))
+
+    def patch(route, url):
+        r = route.fetch()
+        loaded[url] = hashlib.sha256(r.body()).hexdigest()
+        body = r.text()
+        for anchor, extra in PATCHES[url]:
+            assert body.count(anchor) == 1, anchor
+            if not url.startswith("/dev/"):
+                replacement = anchor + extra
+            else:
+                replacement = extra + anchor
+                if anchor.startswith("stepSimulation"):
+                    replacement += "window.live?.end();"
+            body = body.replace(anchor, replacement)
+        if url.startswith("/dev/"):
+            anchor = "renderer.render(vmScene, vmCamera);"
+            assert body.count(anchor) == 1
+            body = body.replace(
+                anchor, anchor + "window.live?.draw('corridor',monsterRig,renderer.domElement);"
+            )
+        route.fulfill(response=r, body=body)
+
+    for url in PATCHES:
+        page.route(base + url, lambda route, request, url=url: patch(route, url))
+
+
+CAPTURE = """async () => {
+  const l = tongzilouLab, {monsterRig, state, renderer, herFace} = sceneProbe;
+  const audio = l.foley.ctx;
+  await audio.resume();
+  await herFace;
+  const gl = renderer.getContext();
+  const device = {
+    renderer: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
+    viewport:[innerWidth,innerHeight], dpr:devicePixelRatio, sampleRate:audio.sampleRate,
+    timeOrigin:performance.timeOrigin, outputLatency:audio.outputLatency, baseLatency:audio.baseLatency
+  };
+  // 旁路监听，不更改游戏原来的扬声器连接。每块保留 Web Audio 原生采样编号。
+  const src = `registerProcessor('mix', class extends AudioWorkletProcessor {
+    constructor() {super(); this.block=0;}
+    process([channels]) {
+      const block=this.block++;
+      if (channels.length) {
+        const a=channels[0], b=channels[1]||a, out=new Int16Array(2*a.length);
+        for(let i=0;i<a.length;i++){
+          out[2*i]=32767*Math.max(-1,Math.min(1,a[i]));
+          out[2*i+1]=32767*Math.max(-1,Math.min(1,b[i]));
+        }
+        this.port.postMessage({at:currentFrame,block,out},[out.buffer]);
+      }
+      return true;
+    }
+  });`;
+  await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  const tap = new AudioWorkletNode(audio,'mix',{numberOfOutputs:0,channelCount:2,channelCountMode:'explicit'});
+  const blocks=[];
+  tap.port.onmessage=e=>blocks.push(e.data);
+  // 总线重建或输入全静音时仍保持采样器运行。零源只接旁路。
+  const clock=audio.createConstantSource();
+  clock.offset.value=0; clock.connect(tap); clock.start();
+  l.foley.master.connect(tap);
+
+  // 场景保持未暂停。先在四楼看向同一走廊，等实际 WebGL 与音频预热。
+  const yaw = -Math.PI/2;
+  const place = x => l.setPose({floor:4,x,y:9.6,z:0,yaw,pitch:0,zone:'corridor'});
+  const spawn = () => l.setWraith({x:13,z:0,y:9.6,yaw,floor:4,mode:'chase',active:true,
+                                  stunTimer:0,losDuration:0,onStairs:false});
+  const raf = () => new Promise(requestAnimationFrame);
+  l.applyPreset('monster_chase');
+  place(0); spawn(); l.sound(16);
+  const warmup=[];
+  for(let i=0;i<10;i++) warmup.push(await raf());
+  if (!blocks.length || state.grabbed || state.paused) throw Error('预热失败');
+  l.applyPreset('monster_chase');
+  place(0); spawn();
+  const setup = {pos:l.getState().pos,monster:l.getState().monster,lamps:l.lampStates(),yaw};
+  const start=performance.now(), rate=audio.sampleRate;
+  const now=()=>performance.now()-start;
+  const frames=[], draws=[], steps=[], events=[], ticks=[];
+  const film=document.createElement('canvas');
+  film.width=innerWidth; film.height=innerHeight;
+  const ctx=film.getContext('2d',{alpha:false});
+  const stamp=()=>({wallMs:now(),audioTime:audio.currentTime,tick:ticks.length-1,step:steps.length-1});
+  const event=(kind,data={})=>events.push({kind,...stamp(),...data});
+  const pose=chasePose;
+  // 仅在测试合成画布和录音旁路留下同帧同步标志。游戏和扬声器不受影响。
+  const click=audio.createBuffer(1,Math.round(rate*.018),rate);
+  const samples=click.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=.42*Math.sin(2*Math.PI*i*(1150+1800*i/samples.length)/rate);
+  function draw(kind,rig,canvas) {
+    if(document.querySelector('#ending-modal.open')) throw Error('死亡页后仍在向主轨提交');
+    const row={kind,...stamp(),index:draws.length, frame:null};
+    if (canvas) ctx.drawImage(canvas,0,0,film.width,film.height);
+    else {ctx.fillStyle='black';ctx.fillRect(0,0,film.width,film.height);}
+    if(!draws.length){
+      const marker=audio.createBufferSource();
+      marker.buffer=click; marker.connect(tap); marker.start(row.audioTime);
+      ctx.fillStyle='white';ctx.fillRect(0,0,24,24);
+      event('sync',{audioStart:row.audioTime,draw:row.index});
+    }
+    row.jpeg=film.toDataURL('image/jpeg',.94).split(',')[1];
+    row.captureEndMs=now();
+    if(rig) row.pose=pose(rig);
+    draws.push(row);
+    // 判死当次可能仍渲染走廊，留下原图但不让它盖住 #grabbed。
+    if(kind==='corridor' && document.getElementById('grabbed')) {
+      row.hidden='grabbed'; return;
+    }
+    row.frame=frames.length;
+    frames.push(row.index);
+  }
+  window.live={
+    connect(bus){bus.connect(tap);event('newBus');},
+    tick(t){
+      ticks.push({rafMs:t-start,wallMs:now()});
+      if(draws.at(-1)?.kind==='black' && document.getElementById('grabbed'))draw('black');
+    },
+    begin(dt,simTime){steps.push({...stamp(),step:steps.length,dt,simTime});},
+    end(){
+      const m=state.monster;
+      Object.assign(steps.at(-1),{endMs:now(),pos:[state.px,state.py,state.pz],
+        monster:[m.x,m.y,m.z],floor:state.floor,monsterFloor:m.floor,yaw:state.yaw,mode:m.mode,
+        speed:m.speed,stun:m.stunTimer,distance:Math.hypot(m.x-state.px,m.z-state.pz),
+        caught:!!state.grabbed,reason:state.endingReason||null,lamps:l.lampStates(),pose:pose(monsterRig)});
+    },
+    event,draw,frames
+  };
+  for(const k of ['keydown','keyup']) window.addEventListener(k,e=>event(k,{code:e.code}),true);
+  const monitor=new MutationObserver(records=>{
+    for (const r of records) {
+      if (r.target.id==='grabbed' && [...r.removedNodes].some(n=>n.tagName==='CANVAS')){
+        event('black');
+        // 同一回调内完成的末次绘制随即被移除，保留原图，但它没有呈现机会。
+        const last=draws.at(-1);
+        if(last?.kind==='grab' && last.tick===ticks.length-1){
+          frames.pop(); last.frame=null; last.hidden='removedBeforePaint';
+        }
+        draw('black');
+      }
+    }
+    if(document.querySelector('#ending-modal.open')){
+      event('deathPage'); monitor.disconnect(); window.live=null;
+    }
+  });
+  monitor.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  l.sound(16);
+  window.finish=()=>{
+    clock.stop(); l.foley.master.disconnect(tap);
+    // Chromium 刚启动 Worklet 或短暂抖动时会重报 currentFrame。
+    // 逐块原样串接，绝不按不稳定的时间标签覆盖样本。记录每个原生块号供复核。
+    const size=blocks[0].out.length/2;
+    const pcm=new Int16Array(blocks.length*size*2);
+    const counters=[],origins=[],gaps=[];
+    for(const [i,b] of blocks.entries()){
+      if (b.out.length!==2*size) throw Error('采样块长度改变');
+      if (b.block!==blocks[0].block+i) gaps.push([i,b.block]);
+      counters.push([b.block,b.at]);
+      origins.push(b.at-i*size);
+      pcm.set(b.out,i*size*2);
+    }
+    const first=origins.sort((a,b)=>a-b)[Math.floor(origins.length/2)];
+    const end=first+pcm.length/2;
+    const bytes=new Uint8Array(pcm.buffer);
+    let str='';
+    for(let i=0;i<bytes.length;i+=16384)str+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    const impulse=Array.from(samples);
+    const shriek=Array.from(l.foley.buffers.kick_shriek.getChannelData(0).slice(0,Math.round(rate*.16)));
+    return {device,start,warmup,setup,ticks,steps,draws,frames,events,gaps,counters,impulse,shriek,blockSize:size,audioFirstSample:first,audioEndSample:end,
+            raw:btoa(str)};
+  };
+}"""
+
+
+def save(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False) + "\n")
+
+
+def record(args, folder):
+    with run_live_server() as base, sync_playwright() as pw, lab_browser(pw) as browser:
+        page = browser.new_page(
+            viewport=dict(width=1240, height=776),
+            record_video_dir=folder,
+            record_video_size=dict(width=1240, height=776),
+        )
+        page.set_default_timeout(180000)
+        errors, loaded = [], {}
+        instrument(page, base, loaded)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{base}/dev/tongzilou.html?dev&exited=&room=0411&seed={args.seed}")
+        page.wait_for_function("!!window.tongzilouLab")
+        page.mouse.click(581, 371)
+        page.evaluate("async()=>{await tongzilouLab.whenAssetsReady()}")
+        page.evaluate("""()=>{
+          const l=tongzilouLab;
+          l.submitKeypadCode(l.getState().keypadCode);
+          l.setPose({floor:1,x:-14,y:0,z:0,yaw:-Math.PI/2,pitch:0,zone:'corridor'});
+        }""")
+        page.wait_for_function(
+            "tongzilouLab.getState().firstLight===null && tongzilouLab.getState().monster.mode==='chase'"
+        )
+        print("assets ready", flush=True)
+        page.evaluate(CAPTURE.replace("l.setWraith({x:13,", f"l.setWraith({{x:{args.distance},"))
+        print("warmed", flush=True)
+        page.wait_for_function("window.live.frames.length>=3")
+        if args.advance:
+            page.keyboard.down("w")
+            page.wait_for_timeout(350)
+            page.keyboard.up("w")
+        page.wait_for_selector("#ending-modal.open", timeout=args.seconds * 1000)
+        page.wait_for_timeout(900)
+        page.screenshot(path=folder / "death.png")
+        data = page.evaluate("finish()")
+        data.update(
+            run=uuid.uuid4().hex,
+            seed=args.seed, advance=args.advance, distance=args.distance,
+            errors=errors,
+            loaded=loaded,
+            chromium=browser.version,
+            platform=platform.platform(),
+            url=page.url,
+        )
+        page.close()
+        page.video.save_as(folder / "viewport.webm")
+        page.video.delete()
+        return data
+
+
+def make_movie(data, folder):
+    # 每幅图都取自同一个页面的实际绘制。主轨只合成走廊、特写、切黑，死亡页见 DOM 轨。
+    (folder / "draws").mkdir()
+    for draw in data["draws"]:
+        file = f"draws/{draw['index']:05d}.jpg"
+        (folder / file).write_bytes(base64.b64decode(draw.pop("jpeg")))
+        draw["file"] = file
+    frames = [data["draws"][i] for i in data["frames"]]
+    data["frames"] = []
+    sequence = ["ffconcat version 1.0"]
+    first = frames[0]
+    last_ms = -1
+    for i, draw in enumerate(frames):
+        ms = round(draw["wallMs"] - first["wallMs"])
+        assert ms > last_ms, (i, ms, last_ms)
+        if i:
+            # ffmpeg 4.4 的静图解复用固定 25 Hz。先按整刻指定间隔，滤镜再精确还原毫秒。
+            sequence.append(f"duration {(ms - last_ms) / 25:.3f}")
+        sequence.append(f"file {draw['file']}")
+        data["frames"].append(
+            dict(
+                frame=i,
+                draw=draw["index"],
+                kind=draw["kind"],
+                relativeMs=ms,
+                tick=draw["tick"],
+                step=draw["step"],
+                file=draw["file"],
+            )
+        )
+        last_ms = ms
+    (folder / "frames.ffconcat").write_text("\n".join(sequence) + "\n")
+    rate = data["device"]["sampleRate"]
+    raw = base64.b64decode(data.pop("raw"))
+    assert len(raw) == (data["audioEndSample"] - data["audioFirstSample"]) * 4
+    with wave.open(str(folder / "master.wav"), "wb") as audio:
+        audio.setparams((2, 2, rate, 0, "NONE", ""))
+        audio.writeframes(raw)
+    # 唯一一次整段剪取。所有声音沿用原始采样间隔，不按画面事件逐个移动。
+    begin = round(first["audioTime"] * rate) - data["audioFirstSample"]
+    end = round(data["events"][-1]["audioTime"] * rate) - data["audioFirstSample"]
+    assert 0 <= begin < end <= len(raw) // 4
+    assert any(raw[4 * begin : 4 * end]), "主轨静音"
+    data.update(audioTrim=[begin, end], firstDrawMs=first["wallMs"])
+    save(folder / "record.json", data)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            "frames.ffconcat",
+            "-i",
+            "master.wav",
+            "-af",
+            f"atrim=start_sample={begin}:end_sample={end},asetpts=PTS-STARTPTS",
+            "-vf",
+            "settb=1/1000,setpts=PTS/40",
+            "-vsync",
+            "0",
+            "-enc_time_base:v",
+            "1/1000",
+            "-c:v",
+            "libvpx-vp9",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "19",
+            "-b:v",
+            "0",
+            "-deadline",
+            "realtime",
+            "-cpu-used",
+            "5",
+            "-threads",
+            "4",
+            "-c:a",
+            "libopus",
+            "-b:a",
+            "160k",
+            "record.webm",
+        ],
+        cwd=folder,
+        check=True,
+    )
+    pts = subprocess.check_output(
+        [
+            "ffprobe",
+            "-loglevel",
+            "error",
+            "-show_entries",
+            "frame=best_effort_timestamp_time",
+            "-select_streams",
+            "v",
+            "-of",
+            "csv=p=0",
+            "record.webm",
+        ],
+        cwd=folder,
+        text=True,
+    )
+    stamps = [round(float(row) * 1000) for row in pts.splitlines()]
+    assert len(stamps) == len(frames), (len(stamps), len(frames))
+    data["containerOffsetMs"] = stamps[0]
+    for frame, t in zip(data["frames"], stamps):
+        assert t - stamps[0] == frame["relativeMs"], (frame, t)
+        frame["videoPtsMs"] = t
+    save(folder / "record.json", data)
+
+
+def check_audio(data, folder):
+    # 以原始 PCM 做互相关定位，不移动音轨。完整保留同步标志和尖啸参考波形。
+    import numpy as np
+
+    with wave.open(str(folder / "master.wav"), "rb") as f:
+        rate = f.getframerate()
+        signal = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").reshape(-1, 2) / 32768
+    frames = data["frames"]
+    report = {}
+    for marker in ("impulse", "shriek"):
+        sync = marker == "impulse"
+        ref = np.array(data[marker])
+        frame = next(r for r in frames if r["kind"] == ("corridor" if sync else "grab"))
+        event = next(e for e in data["events"] if (e["kind"] == "sync" if sync else e.get("key") == "kick_shriek"))
+        target = round(event["audioStart"] * rate) - data["audioFirstSample"]
+        start = max(0, target - rate // 4)
+        corr = np.correlate(signal[start:target + rate//4 + len(ref), 0], ref, mode="valid")
+        sample = int(np.argmax(corr)) + start
+        score = float(np.corrcoef(signal[sample:sample + len(ref), 0], ref)[0, 1])
+        assert score > .4, (marker, score)
+        onset = int(np.flatnonzero(abs(ref) >= np.max(abs(ref)) * .03)[0])
+        delta = (sample + onset - data["audioTrim"][0]) * 1000 / rate - frame["relativeMs"]
+        report[marker] = dict(sample=sample, correlation=score, onset=onset, tick=frame["tick"],
+                              frame=frame["frame"], relativeMs=frame["relativeMs"], deltaMs=delta)
+    first = report["shriek"]["frame"]
+    report["offsetMs"] = report["shriek"]["deltaMs"] - report["impulse"]["deltaMs"]
+    report["periodMs"] = frames[first + 1]["relativeMs"] - frames[first]["relativeMs"]
+    end = data["audioTrim"][1]
+    report["tailPeak"] = float(np.max(abs(signal[end - rate//10:end])))
+    black = next(r for r in frames if r["kind"] == "black")
+    cut = next(e for e in data["events"] if e["kind"] == "cutToSilence")
+    off = int(np.flatnonzero(signal[:end].any(axis=1))[-1]) + 1
+    report["silence"] = dict(
+        frame=black["frame"], cutTick=cut["tick"], blackTick=black["tick"], firstSilentSample=off,
+        periodMs=frames[black["frame"] + 1]["relativeMs"] - black["relativeMs"],
+        deltaMs=(off-data["audioTrim"][0])*1000/rate - black["relativeMs"] - report["impulse"]["deltaMs"],
+        audioClockDeltaMs=((off+data["audioFirstSample"])/rate - cut["audioTime"])*1000,
+    )
+    save(folder / "audio.json", report)
+    print("audio", report, flush=True)
+    assert abs(report["offsetMs"]) <= report["periodMs"], report
+    assert report["tailPeak"] == 0, report
+    assert cut["tick"] == black["tick"]
+    assert abs(report["silence"]["deltaMs"]) <= report["silence"]["periodMs"], report
+
+
+def check(data, version):
+    assert not data["gaps"], ("Worklet 处理块中断", data["gaps"])
+    size = data["blockSize"]
+    first = data["audioFirstSample"]
+    # 核对主轨首尾采样锚点和处理序号，保留偶发重复计数的原始值。
+    for endpoint in data["audioTrim"]:
+        i = endpoint // size
+        assert data["counters"][i][1] == first + i * size, ("音轨端点错位", i)
+    assert len(data["counters"]) * size == data["audioEndSample"] - first
+    assert not data["errors"], data["errors"]
+    verify_loaded(data["loaded"], PATCHES, version)
+    steps = data["steps"]
+    assert all(a["simTime"] < b["simTime"] for a, b in zip(steps, steps[1:]))
+    assert all(len(s["pose"]["bones"]) == 63 for s in steps)
+    frames = data["frames"]
+    events = data["events"]
+    assert events[-1]["kind"] == "deathPage"
+    keys = [e["kind"] for e in events if e.get("code") == "KeyW"]
+    assert keys == (["keydown", "keyup"] if data["advance"] else [])
+    assert [e["kind"] for e in events].count("caught") == 1
+    assert sum(e.get("key") == "kick_shriek" for e in events) == 1
+    kinds = [r["kind"] for r in frames]
+    assert list(dict.fromkeys(kinds)) == ["corridor", "grab", "black"]
+    assert kinds == sorted(kinds, key=["corridor", "grab", "black"].index)
+    assert kinds.count("grab") >= 7
+    assert any(s["caught"] and s["reason"] == "wraith_corridor_catch" for s in steps)
+    catch = next(e for e in events if e["kind"] == "caught")
+    grab = frames[kinds.index("grab")]
+    assert grab["tick"] >= catch["tick"]
+    if data["advance"]:
+        assert any(s["pos"][0] > 0 for s in steps)
+    else:
+        assert all(s["pos"][0] == s["pos"][2] == 0 for s in steps)
+    shriek = next(e for e in events if e.get("key") == "kick_shriek")
+    assert shriek["tick"] == grab["tick"] == catch["tick"]
+    assert [e for e in events if e["kind"] == "black"][0]["tick"] == frames[kinds.index("black")]["tick"]
+    if "/motions/models/pursuer/model.js" in data["loaded"]:
+        actions = [s["pose"]["action"] for s in steps]
+        assert {"glide", "rush", "blackout_blink_lunge"} <= set(actions), set(actions)
+        hits = [h["part"] for s in steps for h in s["pose"]["contact"]]
+        assert {"footL", "footR"} <= set(hits)
+        if data["distance"] == 17:
+            assert hits.count("palmR") == 1, hits
+            # 别处的灯闪灭不能把起身和落掌拆成两段。
+            for a,b in zip(steps,steps[1:]):
+                if a["pose"]["action"]=="rush" and b["pose"]["action"]=="rush":
+                    assert abs(b["distance"]-a["distance"])<=3.6*b["dt"]+.001, b["step"]
+            hold = [s for s in steps if s["pose"]["bracing"]]
+            assert len(hold) >= 2
+            for s in hold:
+                palm = s["pose"]["points"]["palmR"]
+                assert abs(min(v[1] for v in palm) - s["monster"][1]) <= .02
+    print(
+        "PASS",
+        data["run"],
+        len(steps),
+        "steps",
+        len(frames),
+        "frames",
+        "caught tick",
+        catch["tick"],
+        "first face",
+        grab["videoPtsMs"],
+        "ms",
+        "black",
+        frames[kinds.index("black")]["videoPtsMs"],
+        "ms",
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--source", type=Path, default=REPO_ROOT, help="保存基线 git 版本的源仓库")
+    parser.add_argument("--seed", type=int, default=77)
+    parser.add_argument("--distance", type=int, choices=[13,17], default=13)
+    parser.add_argument("--advance", action="store_true")
+    parser.add_argument("--seconds", type=int, default=130)
+    args = parser.parse_args()
+    folder = args.output.resolve()
+    folder.mkdir(parents=True, exist_ok=False)
+    os.environ.pop("MOMO_LIVE_TEST", None)
+    os.environ.pop("MOMO_AUDIT_TRACE", None)
+    before = snapshot(args.source)
+    save(folder / "before.json", before)
+    data = record(args, folder)
+    after = snapshot(args.source)
+    save(folder / "after.json", after)
+    make_movie(data, folder)
+    assert before == after, "录制期间版本发生变化"
+    check_audio(data, folder)
+    check(data, before)
+
+
+if __name__ == "__main__":
+    main()

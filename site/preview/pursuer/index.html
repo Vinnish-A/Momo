@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>寞寞 · 追逐人物试装</title>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#161619;color:#e8e4df;font:13px system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+h1,nav,footer,#status{position:fixed;margin:0;left:20px;right:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+h1{top:22px;font-size:16px;letter-spacing:2px;font-weight:500}
+h1 small{letter-spacing:.5px;font-size:12px;opacity:.65}
+nav{top:65px;flex-direction:column;align-items:start}
+footer{bottom:22px}
+button,select{pointer-events:auto;color:inherit;background:rgba(19,21,23,.88);border:1px solid #ffffff24;padding:8px 13px;cursor:pointer;font:inherit;border-radius:4px}
+button:hover,select:hover{border-color:#acada599}button[aria-pressed=true]{background:#ded4be;color:#161715}
+#status{top:46%;justify-content:center;font-size:16px}
+@media(max-width:680px){nav{top:52px;flex-direction:row}nav,footer,h1{left:10px;right:10px;gap:4px}button,select{font-size:12px;padding:7px}footer{bottom:10px}}
+</style>
+<canvas aria-label="拖拽转动，滚轮缩放"></canvas>
+<h1>寞寞 <small>第五幕 / 角色试装</small></h1>
+<nav><button data-view="body">全身</button><button data-view="face">脸部</button><button data-view="close">近看</button><button data-view="abdomen">腹部</button><button data-view="elbow">左肘</button><button id="up">仰视 63°</button></nav>
+<footer>
+<select aria-label="测试姿势" id="pose"><option value="idle">走廊站姿</option><option value="neutral">站定</option><option value="brake">突然停住</option><option value="turn">转身</option><option value="tilt">低头抬眼</option><option value="raise">抬臂</option></select>
+<select aria-label="灯光" id="light"><option value="neutral">正面光</option><option value="left">左侧光</option><option value="right">右侧光</option></select>
+<button id="reference">原版对照</button><button id="hair">头发</button><button id="gray">灰模</button><button id="gaze">视线</button><button id="pause">暂停</button><button id="home">复位</button>
+</footer>
+<div id="status">正在装配模型…</div>
+<script type="module" src="./study.js"></script>
+</html>

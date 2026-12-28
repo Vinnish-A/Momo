@@ -320,7 +320,7 @@
         <button type="button" class="dev-btn" data-preset="easter_0314">5. 0314 预留房间</button>
         <button type="button" class="dev-btn" data-preset="true_target">6. 0F:RR 真门外</button>
         <button type="button" class="dev-btn" data-preset="backstage_room">7. 直播间背面屋内</button>
-        <button type="button" class="dev-btn" data-preset="monster_chase">8. 白衣女鬼四拍追逐</button>
+        <button type="button" class="dev-btn" data-preset="monster_chase">8. 寞寞走廊追逐</button>
       </div>
       <div style="display:flex; gap:5px; flex-wrap:wrap;">
         <button type="button" class="dev-btn" id="btn-run-bench">运行参数自检</button>
@@ -471,15 +471,15 @@
     };
 
     const PHYSICS = {
-      walkSpeed: 1.80,
-      sprintCorridorSpeed: 3.60,
-      sprintStairSpeed: 2.60,
+      walkSpeed: 1.50,
+      sprintCorridorSpeed: 3.10,
+      sprintStairSpeed: 2.10,
       staminaMax: 7.0,
       staminaRegenTime: 1.5,
-      monsterSearchSpeed: 2.20,
-      monsterChaseSpeed: 3.40,
-      monsterSurgeSpeed: 4.10,
-      monsterStalkSpeed: 5.20,
+      monsterSearchSpeed: 1.25,
+      monsterChaseSpeed: 2.60,
+      monsterSurgeSpeed: 3.60,
+      monsterStalkSpeed: 3.60,
       monsterLosAccelDelay: 3.0,
       monsterTurnStun: 0.50
     };
@@ -978,7 +978,7 @@
       }
       checkVisits();
     }
-    // 在明亮的房间里刷新：回到真门前，她仍贴在左肩后，从定格重新开始
+    // 在明亮的房间里刷新：回到真门前，她仍贴在右肩旁，从定格重新开始
     async function returnToBrightRoom(){
       applyPreset('true_target');
       const tr=state.trueTargetRoom;
@@ -3226,7 +3226,14 @@
       }
     }
 
-    // 从门厅踏进长廊就照面。中点离两端都不足 25 米，选玩家转向的那一头。
+    // 等玩家转向长廊，在看得清她右手的位置亮灯。玩家始终能走动。
+    function firstLamp(){
+      const facing=-Math.sin(state.yaw+state.lookBackBlend*Math.PI);
+      const lamps=voiceLights.filter(l=>l.floor===state.floor && l.z===0 &&
+        l.zoneKind==='corridor' && Math.abs(l.x-state.px)>=4.5);
+      const score=l=>Math.abs(Math.abs(l.x-state.px)-6.5)+((l.x-state.px)*facing<0 ? 8 : 0);
+      return lamps.sort((a,b)=>score(a)-score(b))[0];
+    }
     function firstSight(dt, nowSec) {
       const sr = state.screamRuntime, shot = sr.firstLight, m = state.monster;
       if (!shot) return false;
@@ -3239,13 +3246,11 @@
       }
       if (!shot.lamp) {
         if (state.zone !== 'corridor') return hunt.doorstep(dt, nowSec, shot);
-        shot.lamp = voiceLights.find(v => v.floor === state.floor && v.z === 0 &&
-          Math.abs(v.x - state.px) >= 25 && Math.abs(v.x - state.px) <= 30);
-        if (!shot.lamp && state.floor === 1) {
-          const end = Math.sin(state.yaw) > 0 ? -19.1 : 19.1;
-          shot.lamp = voiceLights.find(v => v.floor === 1 && v.z === 0 && v.x === end);
-        }
-        if (!shot.lamp) return true;
+        // 从门厅直入时两边都看不见。先给玩家一秒转身选方向，继续直跑仍会触发追逐。
+        shot.wait=(shot.wait||0)+dt;
+        if(shot.wait<1 && Math.abs(Math.sin(state.yaw))<.52)return true;
+        shot.lamp=firstLamp();
+        if(!shot.lamp)return true;
         Object.assign(m, { x: shot.lamp.x, z: 0, floor: state.floor, y: (state.floor - 1) * BUILDING.floorHeight,
           mode: 'away', speed: 0, whisper: false, screamPoseTimer: 0, vanishing: false, safeRoomCooldown: 0 });
         m.yaw = m.x > state.px ? -Math.PI / 2 : Math.PI / 2;
@@ -3254,37 +3259,48 @@
         state.dripTimer = 2;
         audio.setLoopGain('rain_stairwell_loop', 0, 0, 0.1);
       }
-      shot.elapsed += dt;
-      for (const v of voiceLights) { v.onTimer = 0; v.pendingTimer = -1; }
-      state.lampLock = 0.1;
-      if (shot.elapsed < 0.85) return true;
-      if (shot.elapsed < 5.85) {
-        scene.fog.density = 0.019;
-        shot.lamp.onTimer = 1;
-        monsterRig.root.visible = true;
-        monsterRig.root.position.set(m.x, m.y, m.z);
-        monsterRig.root.rotation.y = m.yaw;
-        if (!shot.posed) {
-          poseMonster(m, dt, nowSec, Math.abs(m.x - state.px));
-          shot.posed = true;
-        }
-        return true;
-      }
-      if (!shot.dark) {
-        shot.dark = true;
-        scene.fog.density = 0.068;
+      shot.elapsed+=dt;
+      const distance=Math.hypot(m.x-state.px,m.z-state.pz);
+      const yaw=state.yaw+state.lookBackBlend*Math.PI;
+      const facing=(-(m.x-state.px)*Math.sin(yaw)-(m.z-state.pz)*Math.cos(yaw))/Math.max(.01,distance);
+      const visible=facing>(innerWidth<innerHeight?.935:.73)&&Math.abs(state.pitch)<.58;
+      const leaving=state.zone!=='corridor'||state.floor!==m.floor;
+      for(const v of voiceLights){v.onTimer=0;v.pendingTimer=-1;}
+      state.lampLock=.1;
+      if(shot.elapsed<.45)return true;
+      if(!shot.dark){
+        scene.fog.density=.03;
+        shot.lamp.onTimer=1;
+        m.yaw=Math.atan2(state.px-m.x,state.pz-m.z);
+        monsterRig.root.visible=true;
+        monsterRig.root.position.set(m.x,m.y,m.z);
+        monsterRig.root.rotation.y=m.yaw;
+        if(visible)shot.seen=(shot.seen||0)+dt;
+        m.offer=THREE.MathUtils.clamp(((shot.seen||0)-.65)/1.95,0,1);
+        m.gaze=m.offer;
+        poseMonster(m,dt,nowSec,distance);
+        // 玩家抢先跑开或贴近时直接转入追逐，不等她做完，不堵死出口。
+        if(!leaving && distance>2.15 && (shot.seen||0)<3.4 && shot.elapsed<5.85)return true;
+        shot.dark=shot.elapsed;
+        shot.lamp.onTimer=0;
+        monsterRig.root.visible=false;
+        scene.fog.density=.068;
         audio.playRelayClick(4);
-        audio.setLoopGain('rain_stairwell_loop', 0.26, 0, 0.35);
+        audio.setLoopGain('rain_stairwell_loop',.26,0,.35);
       }
-      if (shot.elapsed >= 6.45) {
-        sr.firstLight = null;
-        const tr = state.trueTargetRoom;
-        m.floor = tr.floor;
-        m.y = (m.floor - 1) * BUILDING.floorHeight;
-        m.x = (m.floor === state.floor ? state.px : tr.x) > 0 ? -15.5 : 15.5;
-        m.active = true;
-        m.mode = 'chase';
-        hunt.hear(40);   // 第一次追：她从真门那层一路找下来，不许半路放弃
+      if(shot.elapsed-shot.dark>=.5){
+        sr.firstLight=null;
+        if(!leaving && distance>4.6){
+          m.x+=Math.sign(state.px-m.x)*Math.min(1.7,distance-4.6);
+        }
+        Object.assign(m,{active:true,mode:'chase',gaze:0,offer:0,losDuration:0,stunTimer:0,peek:null});
+        monsterRig.initialized=false;
+        monsterRig.freezeStareTimer=.55;
+        monsterRig.blinkCooldown=3.6;
+        hunt.hear(40);
+        state.lampLock=0;
+        emitSoundWave(m.x,m.y+1.48,m.z,m.floor,7);
+        audio.playGhostScream(.91,computeStereoPanTo(m.x,m.z));
       }
       return true;
     }
@@ -3736,6 +3752,7 @@
     }
 
     let anyFlickerBlinkOffThisFrame = false;
+    let surgeLight=null;
 
     function updateVoiceLights(dt, nowSec) {
       guideEntry(dt);
@@ -3808,10 +3825,16 @@
         const sl = voiceLightPool[i];
         if (i < activeList.length) {
           const v = activeList[i];
-          sl.position.set(v.x - (state.screamRuntime.firstLight?.lamp === v ? Math.sign(v.x) * 1.15 : 0), v.y, v.z);
+          const opening=state.screamRuntime.firstLight?.lamp===v;
+          const passing=!opening && v.zoneKind==='corridor' && v.floor===state.floor &&
+            monsterRig.root.visible && state.monster.mode==='chase' &&
+            Math.abs(state.monster.x-v.x)<3.2 && Math.abs(state.monster.z)<1.5;
+          // 走廊灯从玩家一侧斜照，脚落地时让人能看清脸、肩和支撑手。
+          const offset=opening ? 1.15 : passing ? .85 : 0;
+          sl.position.set(v.x-Math.sign(v.x-state.px)*offset, v.y, v.z);
           sl.target.position.set(v.x, v.y - 3.0, v.z);
           sl.target.updateMatrixWorld();
-          sl.intensity = state.screamRuntime.firstLight?.lamp === v ? 42 : v.intensity * 3.3;
+          sl.intensity = opening ? 42 : v.intensity * (passing ? 6.4 : 3.3);
         } else {
           sl.intensity = 0;
         }
@@ -3821,6 +3844,20 @@
         l.intensity = v && state.screamRuntime.firstLight?.lamp !== v ? v.intensity * 1.0 : 0;
         if (v) l.position.set(v.x, v.y - 1.05, v.z);
       });
+      // 加速那声尖啸震亮墙面。反光固定在预计落点前方，不跟着人滑动。
+      // 借用已有的第二盏反射灯，给坏灯闪灭期间的撑地留出完整轮廓。
+      if(surgeLight){
+        const m=state.monster, t=nowSec-surgeLight.start;
+        if(t<0 || t>.87 || !monsterRig.root.visible || m.mode!=='chase' ||
+          m.floor!==state.floor || state.zone!=='corridor' || m.onStairs || m.stunTimer>0){
+          surgeLight=null;
+        }else{
+          const lamp=lampBounce[1];
+          const k=THREE.MathUtils.smoothstep(t,.035,.16)*(1-THREE.MathUtils.smoothstep(t,.62,.87));
+          lamp.position.lerp(surgeLight.at,k);
+          lamp.intensity=THREE.MathUtils.lerp(lamp.intensity,15,k);
+        }
+      }
       return litCount;
     }
 
@@ -3883,44 +3920,57 @@
       return { x: dx * c - dz * s, y: wy - (state.py + BUILDING.eyeHeight), z: dx * s + dz * c };
     }
 
-    // 碎步、斜行、疾行跟着支撑脚落声，其余按实际位移落步。
-    // 冲得快又离得近时重步换成连着拍地；隔层发闷；她停下来就收掉
-    const ghostStep = { lastX: null, lastZ: null, acc: 0, heavy: true, walk: null, step: 0 };
-    function ghostFootsteps(dist3D) {
-      const m = state.monster;
-      const moved = ghostStep.lastX == null ? 0 : Math.hypot(m.x - ghostStep.lastX, m.z - ghostStep.lastZ);
-      ghostStep.lastX = m.x; ghostStep.lastZ = m.z;
-      if (m.speed <= 0.01 || m.mode !== 'chase') { audio.stopGhostSteps(); ghostStep.acc = 0; return; }
-      if (moved > 2.0 || dist3D > 22) { ghostStep.acc = 0; return; }   // 借黑扑近、换层是瞬移，不算走
-      const walk=monsterRig.motion?.walk;
-      if(walk) {
-        ghostStep.acc=0;
-        if(ghostStep.walk!==walk) {
-          ghostStep.walk=walk;ghostStep.step=walk.step;
-          return;
+    // A sound belongs to the first frame of a real contact, including
+    // on a stair tread. Keep footsteps silent during the stalk.
+    function contactSound(m,dist){
+      if(m.mode!=='chase'||m.speed<=.01)audio.stopGhostSteps();
+      for(const hit of monsterRig.contacts){
+        const [x,y,z]=hit.point, pos=listenerSpaceOf(x,y,z);
+        WW.bus.emit('wraith:contact',hit);
+        if(dist>22||state.grabbed)continue;
+        if(hit.part==='fingerR'){
+          audio.playSample('nail_scratch_plaster',{gain:.6,offset:1,maxDur:.82,pos,wet:.3});
+        }else if(m.mode==='chase'){
+          if(hit.part.startsWith('foot')){
+            const heavy=hit.part==='footL',same=m.floor===state.floor;
+            // 只用实际落下的重脚唤醒近灯。暗处摸近、真门内和熄灯换位不触发。
+            if(heavy && same)emitSoundWave(x,y+1.1,z,m.floor,4.2);
+            const pace=Math.min(1.25,m.speed/PHYSICS.monsterChaseSpeed);
+            audio.playGhostBarefootStep(pos,{
+              gain:(heavy?.8:.49)*(.51+.49*pace)*hunt.footGain(),
+              filterFreq:same?(heavy?0:2400):900,wet:.25+Math.min(.5,dist/30)
+            });
+          }else{
+            audio.playSample('steps_barefoot_slap',{pos,gain:hit.part==='palmR'?.84:.36,
+              offset:.198,rate:hit.part==='palmR' ? .83 : .68,maxDur:.23,wet:.24});
+          }
         }
-        if(walk.step===ghostStep.step || moved<.001)return;
-        ghostStep.step=walk.step;
-        ghostStep.heavy=walk.side==='L';
-      } else {
-        ghostStep.acc += moved;
-        if (ghostStep.acc < (ghostStep.heavy ? 1.05 : 0.7)) return;   // 一重一轻、步幅不等：追她时每秒约四步
-        ghostStep.acc = 0;
       }
-      const pace = Math.min(1.2, m.speed / PHYSICS.monsterChaseSpeed);
-      const weight = walk?.id==='glide' ? .51 : walk?.id==='sidle' ? .72 : 1;
-      const sameFloor = m.floor === state.floor;
-      audio.playGhostBarefootStep(listenerSpaceOf(m.x, m.y, m.z), {
-        slap: (!walk || walk.id==='rush') && ghostStep.heavy && m.speed >= PHYSICS.monsterChaseSpeed * 0.95 && dist3D < 9,
-        gain: (ghostStep.heavy ? 0.8 : 0.42) * weight * (0.55 + 0.45 * pace) * hunt.footGain(),
-        filterFreq: sameFloor ? (ghostStep.heavy ? 0 : 2400) : 900,
-        wet: 0.25 + Math.min(0.5, dist3D / 30)
-      });
-      ghostStep.heavy = !ghostStep.heavy;
     }
 
-    // 追逐时她的碎念（docs/voice-lines.md 三）：每隔几秒一句 CH*_wet，随机不重复，从她所在的方向来，隔层发闷；
-    // 声控灯熄灭那一下接 CH05。临门那 1 秒的 CH_door 在 tongzilou-porch-and-ending.js
+    // The body follows the continuous collision ramp, while soles land on
+    // the tops of the ten visible boxes in each half-flight.
+    function onFlight(m){
+      if(!m.onStairs)return false;
+      const x=Math.abs(m.x), north=m.z<0;
+      const along=north?x-20:22.6-x;
+      // 前脚比骨盆先到首级。平台横穿两段梯间时仍按平地走。
+      return along<=2.6 && (along>=0 || (along>=-.45 && Math.abs(m.z)>=.65 &&
+        (north?1:-1)*Math.sign(m.x)*Math.sin(m.yaw)>=.8));
+    }
+    function stairSurface(m){
+      if(!onFlight(m))return;
+      const ax=Math.abs(m.x),north=m.z<0;
+      const sign=north?1:-1;
+      const along=north?ax-20:22.6-ax;
+      const base=m.y-Math.max(0,along)*1.6/2.6;
+      m.stair={along,run:.26,rise:.16};
+      // stA / stB 的混凝土踏面比级距宽 35 毫米。
+      m.floorAt=x=>base+THREE.MathUtils.clamp(Math.ceil((along+sign*(Math.abs(x)-ax)+.0175)/.26),0,10)*.16;
+      const angle=monsterRig.root.rotation.y,k=monsterRig.bodyPivot.scale.x;
+      m.groundAt=(x,z)=>m.floorAt(m.x+k*(Math.cos(angle)*x+Math.sin(angle)*z))-m.y;
+    }
+
     const chaseVoice = { next: 3, deck: [], busyUntil: 0, lampAt: -99 };
     function chaseSay(key) {
       const m = state.monster, ctx = audio.ctx;
@@ -3969,7 +4019,12 @@
     function updateMonster(dt, nowSec) {
       const m = state.monster;
 
-      // While player is actively pushing the True Door for 1.0s, backstageSystem poses Wraith right behind left shoulder!
+      if(state.zone==='target_room'){
+        if(m.active||monsterRig.root.visible)audio.stopGhostSteps();
+        m.active=false; monsterRig.root.visible=false;
+        return;
+      }
+      // While pushing, the door sequence owns her position and the ear-side pose.
       if (backstageSystem.rt.trueDoorPushing) return;
 
       if (firstSight(dt, nowSec)) return;
@@ -4080,12 +4135,6 @@
       }
       if (m.mode === 'chase') chaseMutter(dt);
 
-      const gaitCycle = (nowSec * 1.38) % 1.0;
-      // 原拖步的周期均速约为基准速度的 87%。连步段匀速滑过，不在每一步中途突然刹住。
-      const butohCadence = monsterRig.motion?.walk ? .869 : gaitCycle < 0.34
-        ? (1.02 + 0.05 * Math.sin((gaitCycle / 0.34) * Math.PI))
-        : (gaitCycle < 0.52 ? 0.28 : 0.96);
-
       let route = null;
       if (m.stunTimer > 0 || monsterRig.freezeStareTimer > 0) {
         if (m.stunTimer > 0) m.stunTimer = Math.max(0, m.stunTimer - dt);
@@ -4102,15 +4151,17 @@
         ) {
           const viewYaw = state.yaw + state.lookBackBlend * Math.PI;
           const lookDot = (-Math.sin(viewYaw) * (m.x - state.px) - Math.cos(viewYaw) * (m.z - state.pz)) / Math.max(0.1, dist3D);
-          if (anyFlickerBlinkOffThisFrame || lookDot < -0.18) {
+          // 加速尖啸已照亮走廊。别让别处一盏灯闪灭时，她当着玩家的面
+          // 瞬移并重新撑地。背对她也要等这次失衡收稳才允许再次逼近。
+          const accelerating=m.losDuration>=PHYSICS.monsterLosAccelDelay;
+          if ((!accelerating && anyFlickerBlinkOffThisFrame) || (!surgeLight && lookDot < -0.18)) {
             const bdx = state.px - m.x, bdz = state.pz - m.z, bl = Math.hypot(bdx, bdz) || 1;
             const blinkStep = Math.min(1.85, dist3D - 3.2);
             const bRes = resolveWalkablePosition(m.x, m.y, m.z, m.x + (bdx / bl) * blinkStep, m.z + (bdz / bl) * blinkStep, false, true);
             m.x = bRes.x; m.y = bRes.y; m.z = bRes.z;
             // 隔着一段黑屏换位，落脚点要从新位置算。
             if(monsterRig.motion) monsterRig.motion.walk=null;
-            ghostStep.lastX=null;
-            ghostStep.acc=0;
+            monsterRig.initialized=false;
             monsterRig.blinkCooldown = 3.6;
           }
         }
@@ -4119,13 +4170,17 @@
           const wasBelow = m.losDuration < PHYSICS.monsterLosAccelDelay;
           m.losDuration += dt;
           if (m.losDuration >= PHYSICS.monsterLosAccelDelay) {
-            m.speed = PHYSICS.monsterSurgeSpeed * (dist3D < 3.1 ? 1.12 : butohCadence);
+            m.speed = PHYSICS.monsterSurgeSpeed;
             if (wasBelow) {
               m.screamPoseTimer = 0.65;
+              if(state.zone==='corridor' && !m.onStairs && Math.abs(m.z)<1.5){
+                const dir=Math.sign(state.px-m.x);
+                surgeLight={start:nowSec,at:new THREE.Vector3(m.x+dir*2.65,m.y+1.85,-dir*.89)};
+              }
               audio.playGhostScream(0.85, pan);
             }
           } else {
-            m.speed = PHYSICS.monsterChaseSpeed * butohCadence;
+            m.speed = PHYSICS.monsterChaseSpeed;
           }
         } else {
           if (m.losDuration > 0.35) {
@@ -4134,11 +4189,11 @@
             m.speed = 0.0;
           } else {
             m.losDuration = 0.0;
-            m.speed = PHYSICS.monsterChaseSpeed * butohCadence;
+            m.speed = PHYSICS.monsterChaseSpeed;
           }
         }
       } else if (!(route = hunt.searching(dt)).patrol) {
-        m.speed = route.wait ? 0.0 : (route.rush ? PHYSICS.monsterStalkSpeed : PHYSICS.monsterSearchSpeed * 1.15 * butohCadence);
+        m.speed = route.wait ? 0.0 : (route.rush ? PHYSICS.monsterStalkSpeed : PHYSICS.monsterSearchSpeed);
       } else {
         // Beat 1: `dead_stillness` alternating with `butoh_limp_drag`
         m.losDuration = 0.0;
@@ -4148,12 +4203,15 @@
           if (monsterRig.vigilTimer <= 0.001) monsterRig.vigilMoveTimer = 2.6 + (Math.sin(nowSec * 3.7) * 0.5 + 0.5) * 1.8;
         } else {
           monsterRig.vigilMoveTimer = Math.max(0, monsterRig.vigilMoveTimer - dt);
-          m.speed = PHYSICS.monsterSearchSpeed * butohCadence;
+          m.speed = PHYSICS.monsterSearchSpeed;
           if (monsterRig.vigilMoveTimer <= 0.001) monsterRig.vigilTimer = 2.8 + (Math.cos(nowSec * 2.3) * 0.5 + 0.5) * 2.2;
         }
       }
 
-      if (m.mode === 'chase' && Math.abs(m.x) > 18.6) m.speed *= 0.72;   // 拖着一条腿，爬楼梯追不快
+      if(onFlight(m)){
+        const up=Math.cos(m.yaw-Math.sign(m.x)*Math.PI/2)*Math.sign(-m.z)>0;
+        m.speed=Math.min(m.speed,up?1.02:1.16);
+      }
 
       let tx = m.x, tz = m.z;
       const tr = state.trueTargetRoom;
@@ -4232,9 +4290,13 @@
       monsterRig.root.position.set(m.x, m.y, m.z);
       monsterRig.root.rotation.y = m.yaw;
       m.travel=Math.hypot(m.x-fromX,m.z-fromZ);
-      poseMonster(m, dt, nowSec, dist3D);
+      stairSurface(m);
+      poseMonster(m,dt,nowSec,dist3D);
+      contactSound(m,dist3D);
       delete m.travel;
-      ghostFootsteps(dist3D);
+      delete m.stair;
+      delete m.floorAt;
+      delete m.groundAt;
     }
 
     function poseMonster(m, dt, nowSec, dist3D) {
@@ -4285,9 +4347,10 @@
       const black = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'grabbed' }));
       state.grabbed = true;      // 楼里从这一帧停住
       const m = await herFace;
-      audio.playSample('kick_shriek', { gain: 0.7 });
-      await m.grab(black, new AbortController().signal);
-      audio.cutToSilence(0.02);
+      // 去掉尖啸开头约 6 毫秒的静音，交给特写在同一次绘制里起音、撤画前断音。
+      await m.grab(black,new AbortController().signal,
+        ()=>audio.playSample('kick_shriek',{gain:.7,offset:.006}),
+        ()=>{audio.cutToSilence(0);});
       await new Promise((resolve) => setTimeout(resolve, 350));
       return black;
     }
@@ -4915,6 +4978,10 @@
       wrap.classList.remove('seized');
       document.querySelectorAll('.overlay-backdrop.open').forEach((el) => el.classList.remove('open'));
 
+      monsterRig.initialized=false;
+      monsterRig.freezeStareTimer=0;
+      Object.assign(state.monster,{offer:0,gaze:0,peek:null,whisper:false,onStairs:false});
+      if(!['porch_1f','foyer_1f'].includes(name))state.screamRuntime.firstLight=null;
       if (name === 'porch_1f') {
         keypadError = 0;
         state.px = 0.34; state.py = 0.0; state.pz = 8.95; state.floor = 1; state.zone = 'porch';
@@ -5347,7 +5414,7 @@
       if (state.startled) startled(dt, nowSec);
       windowLight();
       updateMonster(dt, nowSec);
-      if (!overrideInput || overrideInput.live) hunt.tick(dt, nowSec);
+      if (state.zone!=='target_room' && (!overrideInput || overrideInput.live)) hunt.tick(dt, nowSec);
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');
       const litCount = updateVoiceLights(dt, nowSec);
 
@@ -5409,7 +5476,7 @@
       if (state.trueTargetRoom && state.floor === state.trueTargetRoom.floor && (state.zone === 'target_room' || state.trueTargetRoom.unlocked)) {
         const tr = state.trueTargetRoom;
         const dirZ = tr.side === 'even' ? 1 : -1;
-        const lx = tr.x + 0.42, ly = tr.y + 1.06, lz = tr.z + dirZ * 2.78;
+        const lx = tr.x - dirZ * 0.42, ly = tr.y + 1.06, lz = tr.z + dirZ * 2.78;
         const dx = lx - handWorldX, dy = ly - handWorldY, dz = lz - handWorldZ;
         const d = Math.max(0.25, Math.hypot(dx, dy, dz));
         if (d < 4.8) {
@@ -5467,6 +5534,7 @@
         }
       });
 
+      backstageSystem.stackHand(camera,vmCamera,dualFpv);
       pen.frame(backstageSystem.rt.ceremonyBlend);
 
       if (!overrideInput) {
@@ -5594,7 +5662,7 @@
        ========================================================================= */
     window.tongzilouLab = {
       version: 'act5-pbr-38mailboxes-voicelamps-livestream-backstage-ending-c',
-      whenAssetsReady: () => Promise.all([pbr.whenReady(), wraithActor.ready(), residentsReady, writersReady, audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready, obituaries.ready]),
+      whenAssetsReady: () => Promise.all([pbr.whenReady(), wraithActor.ready(), herFace, residentsReady, writersReady, audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready, obituaries.ready]),
       setPaused: (flag) => {
         state.paused = Boolean(flag);
         if (state.paused && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
@@ -5718,7 +5786,7 @@
         key.position.set(state.px + .4, state.py + 2.7, .5); key.target.position.set(m.x, m.y + 1, m.z);
         scene.add(key, key.target); renderFrame(); scene.remove(key, key.target);
       },
-      setWraith: (o) => Object.assign(state.monster, o),   // 试玩脚本摆站位、拍动作用
+      setWraith: (o) => { monsterRig.initialized=false; return Object.assign(state.monster, o); },   // 试玩脚本摆站位、拍动作用
       scareAt: () => hunt.at(),
       applyPreset,
       rerollSeed: (seed) => rollTargetRoomAndLandmarks(seed, false),
@@ -5786,6 +5854,8 @@
           const dt = Math.min(remaining, 0.05);
           remaining -= dt;
           stepSimulation(dt, now * 0.001 - remaining, null);
+          // 判死后特写已接管屏幕。跳过本帧多余的全楼绘制。
+          if(state.grabbed)return;
         }
         renderFrame();
       }
@@ -5796,6 +5866,7 @@
       }
     }
 
+    await Promise.all([wraithActor.ready(),herFace]);
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
       startApp();
     } else {

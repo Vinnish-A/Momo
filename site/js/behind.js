@@ -60,7 +60,7 @@ export async function createDoorActor(audio=WW.audio) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.05, 6);
   const actor=towerWraith();
   await actor.ready();
-  const rig=actor.rig, ch=rig.ch;
+  const rig=actor.rig, focus=rig.pursuer.head.focus;
   scene.add(rig.root);
   // 屏幕黑着，只有脸上落着一点冷光：从斜下方来，眼窝和头发底下留着黑，肩膀往下就看不见了
   const LOW = new THREE.Vector3(-0.42, 0.95, 1.1), FACE = new THREE.Vector3(0, 1.5, 0.05);
@@ -73,39 +73,42 @@ export async function createDoorActor(audio=WW.audio) {
 
   const monster = { x: 0, y: 0, z: 0, speed: 0, mode: 'away', gaze: 0 };
   const state = { monster, px: 0, py: 0, pz: FAR };
-  const head = new THREE.Vector3(0, 1.45, 0);     // 抬起头以后脑袋的位置，取景按它定
   const now = new THREE.Vector3();
   let clock = 0, light = 0, loom = 0, rush = 0, push = 1, jolt = 0;    // loom：越过你肩膀凑上来 0→1，更大也更亮；rush：从角上来到正中 0→1；push：到了跟前还在往前冲多少倍；jolt：抖得多厉害
   function pose(dt) {
     clock += dt;
     const z = FAR - rush * 0.24;
-    camera.position.set(0, 1.44, z);
+    camera.position.set(0, 1.44-.094*rush, z);
     Object.assign(state, { py: camera.position.y - 1.6, pz: z });
     driveWraith(WW.action, rig, state, dt, clock, monster.mode === 'chase' ? z : 9);
     rig.root.updateMatrixWorld(true);
   }
   function draw() {
     const { z } = camera.position;
-    // 头落在右上角；扑过来的时候往正中间来
+    // 取原配双眼中心的实际位置。急扑时从右上角移到画面正中，适配横屏及竖屏。
     const w = innerWidth, h = innerHeight, face = Math.min(h * 0.33, w * 0.56) * (1 + 0.45 * loom);
     const size = renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
-    const near = (1 + rush * (Math.min(h * 0.92, w * 1.2) / face - 1)) * push;     // 扑到跟前，两只眼和张开的嘴撑满屏幕
-    const px = face * FAR / 0.25 * near;     // 她站的那个距离上一米是多少像素
-    camera.aspect = w / h;
-    camera.fov = 2 * Math.atan(h / 2 / px) * 180 / Math.PI;
-    const cx = w - face * (0.62 - 0.1 * loom) - w * 0.05, cy = face * 0.62 + h * 0.03;
+    focus.getWorldPosition(now);
     const at = (from, to) => from + (to - from) * rush;
-    ch.bones[ch.boneIndexByName.head].getWorldPosition(now);
-    const k = px / at(FAR, z - now.z);
-    const shake = () => (Math.random() - 0.5) * jolt * Math.min(w, h);
-    camera.setViewOffset(w, h, w / 2 - at(cx, w / 2) + at(head.x, now.x) * k + shake(),
-      h / 2 - at(cy, h / 2) - (at(head.y + 0.06, now.y + 0.036) - 1.44) * k + shake(), w, h);
-    // 光跟着脸走，伸过来的两条胳膊留在黑里
-    low.position.copy(LOW).lerp(camera.position, rush); low.position.y -= rush * 0.12;
-    low.target.position.copy(FACE).lerp(now.setY(now.y + 0.07), rush); low.target.updateMatrixWorld();
-    low.angle = 0.17 + 0.1 * rush;
-    low.intensity = light * (2.3 + 3.4 * loom + 1.6 * rush * (1 - loom)); rim.intensity = light * (1.3 + 1.5 * loom);
+    const k = at(face/.25, Math.min(h*7.45,w*6.25)*push);
+    const px = k*(z-now.z);
+    camera.aspect = w/h;
+    camera.fov = 2*Math.atan(h/2/px)*180/Math.PI;
+    const cx=w-face*(.62-.1*loom)-w*.05, cy=face*.62+h*.03;
+    const shake=()=>(Math.random()-.5)*jolt*Math.min(w,h);
+    camera.setViewOffset(w,h,w/2-at(cx,w/2)+now.x*k+shake(),
+      h/2-at(cy,h/2)-(now.y-camera.position.y-.022*rush)*k+shake(),w,h);
+    low.position.copy(LOW).lerp(camera.position,rush);
+    low.position.y-=rush*.115;
+    low.position.x-=rush*.082;
+    low.target.position.copy(now);
+    low.target.updateMatrixWorld();
+    rim.target.position.copy(now);
+    rim.target.updateMatrixWorld();
+    low.angle=Math.atan2(.213,low.position.distanceTo(now));
+    low.intensity=light*(2.65+1.7*loom+1.2*rush*(1-loom));
+    rim.intensity=light*(1.25+.92*loom);
     renderer.render(scene, camera);
   }
   // 贴图和着色器现在就送进显卡，头发先垂好
@@ -117,21 +120,28 @@ export async function createDoorActor(audio=WW.audio) {
   rig.deferSurface=false;
   pose(1 / 30);
   draw();
-  ch.bones[ch.boneIndexByName.head].getWorldPosition(head);
 
   // 扑到跟前那几帧也先画一遍：嘴里、贴脸的贴图头一次上屏要卡一下
   monster.mode = 'chase';
   for (const k of [0.5, 1]) { rush = k; pose(1 / 30); draw(); }
 
   // hitch：卡一下最多算多少秒。扑脸不能让卡顿吃掉
-  const run = (signal, seconds, step, hitch = Infinity) => new Promise((resolve, reject) => {
+  const run = (signal, seconds, step, hitch = Infinity, impact) => new Promise((resolve, reject) => {
     signal.throwIfAborted();
     let t = 0, last = performance.now(), id;
     const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
     signal.addEventListener('abort', stop, { once: true });
     (function tick(now) {
       const dt = Math.max(0, now - last) / 1000; last = now; t += Math.min(hitch, dt);
-      step(t); pose(Math.min(0.05, dt)); draw();
+      // 终点那次动画帧直接撤画。画完就拆掉的帧不会呈现，反而拖晚了断音。
+      if (t>=seconds && rush===1 && !impact) {
+        signal.removeEventListener('abort',stop);
+        resolve();
+        return;
+      }
+      step(t);
+      if(impact && rush>=1){ impact(); impact=null; }
+      pose(Math.min(0.05, dt)); draw();
       if (t < seconds) id = requestAnimationFrame(tick);
       else { signal.removeEventListener('abort', stop); resolve(); }
     })(last);
@@ -153,7 +163,7 @@ export async function createDoorActor(audio=WW.audio) {
     armed=true;
   };
   arm();
-  const leave = () => { canvas.remove(); WW.action.endTrack('wraith'); };
+  const leave = () => { armed=false; canvas.remove(); WW.action.endTrack('wraith'); };
   return {
     // 从看不见到最清楚用 seconds 秒，at 是已经过去的
     async show(root, signal, seconds, at) {
@@ -168,27 +178,31 @@ export async function createDoorActor(audio=WW.audio) {
       const there = canvas.isConnected, full = there || door ? 0.2 : 0.1;
       monster.mode = 'chase';
       if (!there) { if (!armed) arm(); root.prepend(canvas); }
-      const shriek = audio?.sfx('kick_shriek', { delay: full - audio.lag(), gain: WW.safeMode ? -8 : 0 });
-      if (audio && door) for (const [name, gain] of [['door_burst', 4], ['pound_heavy', 5]]) audio.sfx(name, { delay: full - audio.lag() - (name === 'door_burst' ? 0.1 : 0), gain });
+      const sounds=[];
+      const hit=()=>{
+        sounds.push(audio?.sfx('kick_shriek',{gain:WW.safeMode ? -8 : 0}));
+        if(door)sounds.push(audio?.sfx('pound_heavy',{gain:5}));
+      };
+      if(door)sounds.push(audio?.sfx('door_burst',{delay:Math.max(0,full-.1-audio.lag()),gain:4}));
       try {
         await run(signal, 1.05, (t) => {
           jolt = t < full ? 0 : door ? 0.012 + 0.03 * Math.max(0, 1 - t / 0.5) : 0.012;
           rush = there ? ease(t, 0.05, full) : 0.3 + 0.7 * Math.min(1, t / full);
           push = 1 + Math.max(0, t - full) * 0.35;
           light = there ? 1 : Math.min(1, 0.25 + 0.75 * t / full);
-        }, 0.1);
+        }, 0.1, hit);
       } finally {
-        shriek?.stop();
+        for(const sound of sounds)sound?.stop();
         leave();
       }
     },
     // 被她抓到手：头一帧脸就贴满屏幕，抖着往前顶 seconds 秒，一刀断
-    async grab(root, signal, seconds) {
+    async grab(root, signal, seconds, onImpact, onBlack) {
       if (!armed) arm();
       root.prepend(canvas);
       rush = light = 1;
-      try { await run(signal, seconds, (t) => { push = 1 + t * 0.35; jolt = 0.022; }, 0.1); }
-      finally { leave(); }
+      try { await run(signal, seconds, (t) => { push = 1 + t * 0.2; jolt = 0.022; }, 0.1, onImpact); }
+      finally { onBlack?.(); leave(); }
     },
     dispose() { actor.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
@@ -242,4 +256,4 @@ export async function lunge(root, signal, door) {
   await (await prepare()).lunge(root, signal, door);
   await wait(350, signal);
 }
-export const grab = async (root, signal, seconds = 0.7) => (await prepare()).grab(root, signal, seconds);
+export const grab = async (root, signal, onImpact, onBlack) => (await prepare()).grab(root, signal, .7, onImpact, onBlack);

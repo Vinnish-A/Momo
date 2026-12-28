@@ -1,11 +1,11 @@
-"""追逐只用裂口，原版留作对照。检查动作、切换保帧和真实扑脸镜头。"""
+"""追逐只用追逐版，原版留作对照。检查动作、切换保帧和真实扑脸镜头。"""
 from playwright.sync_api import sync_playwright
 from frontend_acceptance_test import run_live_server
 from gpu import launch
 
 
 CLIPS = dict(glide="glide", sidle="sidle", rush="rush", lift="stare_head_lift", still="dead_stillness", drag="butoh_limp_drag",
-             peek="doorway_half_face", crawl="stair_crawl", whisper="gonjiam_whisper_spasm",
+             offer="stare_head_lift", peek="doorway_half_face", peekRight="doorway_half_face", crawl="stair_crawl", whisper="gonjiam_whisper_spasm",
              lunge="blackout_blink_lunge")
 
 
@@ -18,7 +18,7 @@ def check(base, pw, mobile=False):
     page.on("console", lambda m: errors.append(m.text[:140]) if m.type == "error" else None)
     page.set_default_timeout(90000)
     page.goto(base + "/preview/wraith/", wait_until="domcontentloaded")
-    assert page.locator("#models button").all_text_contents() == ["裂口", "原版"]
+    assert page.locator("#models button").all_text_contents() == ["追逐版", "原版"]
     page.wait_for_selector('#stage canvas[data-model=new]')
     for clip, pose in CLIPS.items():
         page.locator(f'button[data-clip={clip}]').click()
@@ -33,7 +33,7 @@ def check(base, pw, mobile=False):
             return document.querySelector('#time').textContent.startsWith((t.max*.6).toFixed(2));
         }""")
     page.locator("button[data-clip=chase]").click()
-    for pose in ("glide", "sidle", "rush", "blackout_blink_lunge"):
+    for pose in ("glide", "rush", "blackout_blink_lunge"):
         page.wait_for_selector(f'#stage canvas[data-pose={pose}]',timeout=14000)
     page.locator("#play").click()
     page.evaluate("""() => {
@@ -46,7 +46,7 @@ def check(base, pw, mobile=False):
     page.wait_for_selector("#screen canvas")
     page.wait_for_selector("#screen",state="hidden")
     assert page.evaluate("attackSeen && !document.querySelector('main').inert && !document.querySelector('#impact').disabled")
-    # 原版只供比较，切换回来时能继续看同一帧的裂口版。
+    # 原版只供比较，切换回来时能继续看同一帧的追逐版。
     before = page.locator("#time").text_content()
     for model in ("vrm", "new"):
         page.locator(f'button[data-model={model}]').click()

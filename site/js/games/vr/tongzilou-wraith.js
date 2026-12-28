@@ -1,11 +1,11 @@
-// 筒子楼、门外和预览共用裂口女鬼。白脸替身只在走廊晾衣处出现。
+// 筒子楼、门外和预览共用寞寞的追逐装配。白脸替身只在走廊晾衣处出现。
 import * as THREE from 'three';
-import { rebuild } from '/motions/models/wraith-v2/model.js';
+import { rebuild } from '/motions/models/pursuer/model.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 import watcher from '/motions/models/wraith-v2/watcher-data.js';
 
-export function towerWraith() {
+export function towerWraith(assemble = rebuild) {
   const maps = [];
   const MOMO_WRAITH_RUNTIME = (function () {
     const bStr = atob(watcher.binB64);
@@ -202,9 +202,6 @@ export function towerWraith() {
 
   function createMomoWraithMonster() {
     const ch = MOMO_WRAITH_RUNTIME.instantiateWraith(false);
-    // Act 5 Canonical ~1.62m Chinese white-robed wraith stature
-    const BASE_SCALE = 1.005;
-    ch.modelPivot.scale.set(BASE_SCALE, BASE_SCALE, BASE_SCALE);
     return {
       root: ch.root,
       bodyPivot: ch.modelPivot,
@@ -218,7 +215,7 @@ export function towerWraith() {
   }
 
   const monsterRig = createMomoWraithMonster();
-  const skin=rebuild(monsterRig);
+  const skin=assemble(monsterRig);
   return {
     rig: monsterRig,
     pose(action,state,camera,dt,nowSec,dist3D) {
@@ -227,14 +224,20 @@ export function towerWraith() {
     decoy: () => MOMO_WRAITH_RUNTIME.instantiateWraith(true),
     ready: () => Promise.all([skin,...maps.map(img => img.decode())]),
     dispose() {
+      // 头发有额外骨架，其余网格共用追逐骨架和若干贴图。
+      const resources=new Set([monsterRig.ch.skeleton]);
       monsterRig.root.traverse(m=>{
         if(!m.isMesh)return;
-        m.geometry.dispose();
-        for(const key of ['map','normalMap','bumpMap','roughnessMap']) m.material[key]?.dispose();
-        m.material.dispose();
+        for(const key of ['map','normalMap','bumpMap','roughnessMap']){
+          if(m.material[key])resources.add(m.material[key]);
+        }
+        if(m.parent!==monsterRig.pursuer?.locks.group){
+          resources.add(m.geometry);
+          resources.add(m.material);
+        }
       });
-      monsterRig.ch.skeleton.dispose();
-      monsterRig.stains?.dispose();
+      monsterRig.pursuer?.locks.dispose();
+      for(const item of resources)item.dispose();
     },
   };
 }

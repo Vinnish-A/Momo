@@ -75,7 +75,7 @@ with run_live_server() as base, sync_playwright() as pw:
       const k=l.getState().keySlotIndex;
       for(let i=0;i<3&&!l.getPorchMailboxes()[k].isOpened;i++)l.interactMailboxByIndex(k);
       l.interactMailboxByIndex(k);l.usePorchKeyOn1FDoor();l.step(45,null,true);
-      at(0,8,0,0);return l.step(230,{forceFwd:true,yaw:0},true);
+      at(0,8,0,0);return l.step(300,{forceFwd:true,yaw:0},true);
     }""")
     assert s['unlock1FMethod'] == 'brass_key' and s['zone'] == 'corridor'
     assert s['screamQueueRemaining'] == ['27'] and not s['monster']['active'] and s['firstLight'] is None

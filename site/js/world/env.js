@@ -3,7 +3,7 @@
 // 给寞寞自己（WW.momo）、后端的感知帧和以后的模块用同一份。变化时发 env:change {key, value, prev}。
 //
 // 场景与模型（docs/architecture-env-action-momo.md §5）：直播间 = Motions/site/models/momo-aloof.vrm + 房间底图（Motions
-// assets/momo-games/img/room）；第五幕筒子楼 = 裂口女鬼+ momo-aloof.vrm（314 里跳舞的那个）。
+// assets/momo-games/img/room）；第五幕筒子楼 = 追逐中的寞寞+ momo-aloof.vrm（314 里跳舞的那个）。
 // 模型地址只从 js/character-model.js 取，别处不要再写路径。
 (function (root) {
   'use strict';
@@ -15,7 +15,7 @@
   };
   const MODELS = {
     host: 'models/momo-aloof.vrm',
-    wraith: 'motions/models/wraith-v2/model.js',
+    wraith: 'motions/models/pursuer/model.js',
   };
 
   const s = {
