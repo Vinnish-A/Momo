@@ -2,13 +2,13 @@
 
 我们对仓库内 `site/audio/sfx/`（含 `real/`）的 294 个音效文件和 `site/audio/games/` 的 20 个小游戏音频文件（合计 314 个 `.mp3`）逐一做了全长试听核对。其余 254 个文件听感与现有命名相符；下面列出 60 个听感与文件名不符、混入正常人说话或白天鸟鸣、音色严重失真或命名语义不明的文件。
 
-这份清单只提供原始路径、建议改名、实听内容和当前代码引用位置，没有在仓库里直接改名或替换现有游戏引用，交由本地 agents 结合剧情和混音自行决定是重命名、二次裁剪（例如切掉开头人声和尾音鸟鸣），还是直接用本次新增的纯净实录替换。
+2026-12-28 已按清单改名并同步原引用。60 条录音内容、播放参数和音效 ID 均保持不变。
 
 机器可读版本见 `tools/sound/sfx_relabel_audit_60.json`。
 
 ## 一、严重名不副实（17 个文件）
 
-| 现有文件路径 | 建议重命名路径 | 实听内容与问题 | 当前运行时引用 |
+| 原文件路径 | 改名后路径 | 实听内容与问题 | 当前运行时引用 |
 |---|---|---|---|
 | `site/audio/sfx/real/fluorescent_flicker_loop.mp3` | `site/audio/sfx/real/electric_bass_plucked_notes_amp_hum_loop.mp3` | 电贝斯连续拨奏低音音符并伴随音箱电流底噪，完全不是日光灯管闪烁（Freesound #202612 (CC0)） | `site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.fluorescent_flicker_loop)` |
 | `site/audio/sfx/real/curtain_wind_rattle_loop.mp3` | `site/audio/sfx/real/outdoor_street_traffic_cars_passing_loop.mp3` | 室外马路汽车连续驶过的胎噪与风噪，完全不是室内窗帘被风吹动拍窗（Freesound #406295 (CC0)） | 未接入运行时 |
@@ -30,7 +30,7 @@
 
 ## 二、混入正常人声、白昼鸟鸣或突兀巨响（11 个文件）
 
-| 现有文件路径 | 建议重命名路径 | 实听内容与问题 | 当前运行时引用 |
+| 原文件路径 | 改名后路径 | 实听内容与问题 | 当前运行时引用 |
 |---|---|---|---|
 | `site/audio/sfx/real/corridor_night_tone_loop.mp3` | `site/audio/sfx/real/heavy_turbine_vent_drone_with_human_sigh_loop.mp3` | 重工业风机低鸣中，在 00:14–00:16 混入一声清晰的真人叹气声（Freesound #635718 (CC0)） | `site/js/games/vr/tongzilou-porch-and-ending.js (FOLEY_FILES.corridor_night_tone_loop)` |
 | `site/audio/sfx/real/stairwell_lamp_tone_loop.mp3` | `site/audio/sfx/real/fluorescent_buzz_with_russian_speech_loop.mp3` | 灯管嗡鸣中在 00:03–00:05 与 00:29–00:34 混入响亮的俄语男声说话与交谈（Freesound #361889 (CC0)） | 未接入运行时 |
@@ -46,7 +46,7 @@
 
 ## 三、音色失真、卡通滑音或节奏力度不符（25 个文件）
 
-| 现有文件路径 | 建议重命名路径 | 实听内容与问题 | 当前运行时引用 |
+| 原文件路径 | 改名后路径 | 实听内容与问题 | 当前运行时引用 |
 |---|---|---|---|
 | `site/audio/sfx/ib_frame_grip_creak.mp3` | `site/audio/sfx/rubber_seal_fart_like_groan.mp3` | 塑胶窗框摩擦慢放后听感像橡胶放气声或鸭叫，缺乏手指扣紧木框的沉重感（Freesound #838083 + #586142 + #590171） | `site/data/sfx.json`、`site/js/audio.js`、`site/js/games/vr/tongzilou-porch-and-ending.js` |
 | `site/audio/sfx/ib_glass_palm_press.mp3` | `site/audio/sfx/glass_thud_cartoon_balloon_groan.mp3` | 一声闷响后接气球漏气般的夸张卡通滑音，不像手掌贴压玻璃（Freesound #406261 + #396053 + #174754） | `site/data/sfx.json`、`site/js/audio.js`、`site/js/games/vr/tongzilou-porch-and-ending.js` |
@@ -76,7 +76,7 @@
 
 ## 四、裸文件名语义不明、双状态拼接或对白精灵归位（7 个文件）
 
-| 现有文件路径 | 建议重命名路径 | 实听内容与问题 | 当前运行时引用 |
+| 原文件路径 | 改名后路径 | 实听内容与问题 | 当前运行时引用 |
 |---|---|---|---|
 | `site/audio/sfx/rings.mp3` | `site/audio/sfx/curtain_rings_rod_slide.mp3` | 金属窗帘环在窗帘杆上哗啦拉过（原名 rings 易误解为电话铃或耳鸣）（Freesound #521218 (CC0)） | `site/js/audio.js (EXTRA.rings)` |
 | `site/audio/sfx/door-replies.mp3` | `site/audio/sfx/tts_fake_door_female_dialogue_sprite.mp3` | 53 秒假门中文女声 TTS 台词精灵（放在 sfx/ 根目录易被误认为门声拟音）（Fun-CosyVoice3 本地预合成） | `site/js/door-voices.js` |

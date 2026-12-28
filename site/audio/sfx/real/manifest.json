@@ -9,10 +9,10 @@
     "rule": "时长 >= 2.5 秒按积分响度（BS.1770，带门限）；更短的按最大瞬时响度（400 ms）。要冲过峰值上限时最多用 6 dB 前瞻限幅，再不够就宁可比目标轻，也不压扁瞬态；所以脚步、敲击这类点状声音的 measured.lufs 会低于 -16。注意：现有 data/sfx.json 的参考电平是循环 -23 LUFS、单发 -20 LUFS（瞬时），切换时要按这里的 measured.lufs 重算 gain_db。"
   },
   "sources": "全部是 Freesound 上的真实录音（CC0 1.0，只有 scream_female_long 是 CC BY 4.0，必须署名）。下载的是 Freesound 公开的高质量试听版（hq ogg，约 192 kbps，无需账号），不是原始文件。候选原件、元数据和没选上的候选在 art/audio/candidates/real/<需求>/，制作脚本在 art/audio/real_build/。",
-  "no_synthesis": "没有任何振荡器或合成噪声；只做了剪切、高/低通、轻度频谱降噪、限幅、响度统一、首尾淡入淡出和循环交叉淡化。带 lowpass 的 door_pound_muffled、rain_behind_door_loop 是同一段真实录音加低通，模拟隔门。",
+  "no_synthesis": "没有任何振荡器或合成噪声；只做了剪切、高/低通、轻度频谱降噪、限幅、响度统一、首尾淡入淡出和循环交叉淡化。带 lowpass 的 door_pound_muffled、muffled_sub_rumble_underwater_drone_loop 是同一段真实录音加低通，模拟隔门。",
   "files": [
     {
-      "file": "real/breath_creepy.mp3",
+      "file": "real/male_zombie_monster_rasp_growl.mp3",
       "kind": "oneshot",
       "need": "门缝外长长的、吃力的呼吸（约 20 秒，可以从中间任意切一段）",
       "replaces": [
@@ -167,7 +167,7 @@
       }
     },
     {
-      "file": "real/corridor_night_tone_loop.mp3",
+      "file": "real/heavy_turbine_vent_drone_with_human_sigh_loop.mp3",
       "kind": "loop",
       "need": "夜里公寓楼道的底噪，有很轻的日光灯嗡声，40 秒循环：筒子楼的空气声，新需求",
       "replaces": [],
@@ -196,7 +196,7 @@
       }
     },
     {
-      "file": "real/curtain_wind_rattle_loop.mp3",
+      "file": "real/outdoor_street_traffic_cars_passing_loop.mp3",
       "kind": "loop",
       "need": "大风吹得旅馆房间的窗帘拍打窗框，60 秒循环：风吹窗帘，新需求",
       "replaces": [],
@@ -677,7 +677,7 @@
       }
     },
     {
-      "file": "real/door_pound_frantic_metal.mp3",
+      "file": "real/thin_tin_shed_panel_shake_clatter.mp3",
       "kind": "oneshot",
       "need": "狂砸铁门的一整段（约 4 秒，铁皮门连砸带晃）",
       "replaces": [
@@ -976,7 +976,7 @@
       }
     },
     {
-      "file": "real/finger_drum_1.mp3",
+      "file": "real/finger_knock_wood_single_thud_1.mp3",
       "kind": "oneshot",
       "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
       "replaces": [
@@ -1009,7 +1009,7 @@
       }
     },
     {
-      "file": "real/finger_drum_2.mp3",
+      "file": "real/finger_knock_wood_single_thud_2.mp3",
       "kind": "oneshot",
       "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
       "replaces": [
@@ -1042,7 +1042,7 @@
       }
     },
     {
-      "file": "real/finger_drum_3.mp3",
+      "file": "real/finger_knock_wood_single_thud_3.mp3",
       "kind": "oneshot",
       "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
       "replaces": [
@@ -1075,7 +1075,7 @@
       }
     },
     {
-      "file": "real/finger_drum_4.mp3",
+      "file": "real/finger_knock_wood_single_thud_4.mp3",
       "kind": "oneshot",
       "need": "三根手指在木桌上滚着敲一下（嗒啦嗒，不耐烦时）",
       "replaces": [
@@ -1366,7 +1366,7 @@
       }
     },
     {
-      "file": "real/fluorescent_flicker_loop.mp3",
+      "file": "real/electric_bass_plucked_notes_amp_hum_loop.mp3",
       "kind": "loop",
       "need": "小卫生间里偶尔闪一下的日光灯，30 秒循环（声控灯将坏时）",
       "replaces": [
@@ -1430,7 +1430,7 @@
       }
     },
     {
-      "file": "real/hen_scream.mp3",
+      "file": "real/rooster_crow_strained.mp3",
       "kind": "oneshot",
       "need": "母鸡又尖又炸的一声长叫，最接近\"鸡在树上尖叫\"的感觉",
       "replaces": [],
@@ -1682,7 +1682,7 @@
       }
     },
     {
-      "file": "real/metal_door_creak_heavy.mp3",
+      "file": "real/garage_roller_shutter_rattle_with_voice.mp3",
       "kind": "oneshot",
       "need": "又大又锈的铁门被推开，长长的吱嘎带晃动（推真门时那 1 秒发黏的阻力可截前段）",
       "replaces": [
@@ -1805,7 +1805,7 @@
       }
     },
     {
-      "file": "real/music_box_wind.mp3",
+      "file": "real/music_box_ratchet_wind_with_chimes.mp3",
       "kind": "oneshot",
       "need": "给八音盒上发条（咔啦咔啦，带几个漏出的音），新需求",
       "replaces": [],
@@ -1834,7 +1834,7 @@
       }
     },
     {
-      "file": "real/nail_scratch_plaster.mp3",
+      "file": "real/heavy_cart_rumble_concrete_roll.mp3",
       "kind": "oneshot",
       "need": "指甲在楼梯间的灰墙上一直刮（自带回声），新需求",
       "replaces": [],
@@ -1864,12 +1864,12 @@
       }
     },
     {
-      "file": "real/nail_scratch_window.mp3",
+      "file": "real/piezo_chainsaw_engine_sputter_buzz.mp3",
       "kind": "oneshot",
       "need": "指甲刮窗（有机玻璃）：第二幕耳机里指甲划玻璃的细响",
       "replaces": [
-        "glass_creak_1.mp3",
-        "glass_creak_2.mp3"
+        "zipper_or_nylon_teeth_zip_1.mp3",
+        "zipper_or_nylon_teeth_zip_2.mp3"
       ],
       "source": {
         "site": "Freesound",
@@ -1897,7 +1897,7 @@
       }
     },
     {
-      "file": "real/nail_scratch_wood.mp3",
+      "file": "real/contact_mic_guttural_beast_growl.mp3",
       "kind": "oneshot",
       "need": "指甲沿着木板慢慢刮过去（接触话筒，近、干）",
       "replaces": [],
@@ -1992,7 +1992,7 @@
       }
     },
     {
-      "file": "real/pipe_water_hammer_1.mp3",
+      "file": "real/hydraulic_valve_hiss_squeak_1.mp3",
       "kind": "oneshot",
       "need": "热水管里的水锤，砰地一下带管道余震：老楼的水管，新需求",
       "replaces": [],
@@ -2022,7 +2022,7 @@
       }
     },
     {
-      "file": "real/pipe_water_hammer_2.mp3",
+      "file": "real/rusty_pulley_rattle_screech_2.mp3",
       "kind": "oneshot",
       "need": "水锤连响两下，第二条",
       "replaces": [],
@@ -2052,7 +2052,7 @@
       }
     },
     {
-      "file": "real/radiator_gurgle.mp3",
+      "file": "real/radiator_pipe_clank_with_room_chatter.mp3",
       "kind": "oneshot",
       "need": "老暖气片里咕噜咕噜、偶尔咔一下（约 27 秒）：老楼管道",
       "replaces": [],
@@ -2081,7 +2081,7 @@
       }
     },
     {
-      "file": "real/rain_behind_door_loop.mp3",
+      "file": "real/muffled_sub_rumble_underwater_drone_loop.mp3",
       "kind": "loop",
       "need": "假门里传出的、闷闷的雨声",
       "replaces": [
@@ -2145,11 +2145,11 @@
       }
     },
     {
-      "file": "real/rain_stairwell_loop.mp3",
+      "file": "real/transit_hall_water_roar_with_crowd_voices_loop.mp3",
       "kind": "loop",
       "need": "从地下室楼梯间听到的雨和檐槽流水，34 秒循环：筒子楼楼道里的雨",
       "replaces": [
-        "rain_distant.mp3"
+        "rain_daytime_courtyard_birds_chatter_loop.mp3"
       ],
       "source": {
         "site": "Freesound",
@@ -2176,11 +2176,11 @@
       }
     },
     {
-      "file": "real/rain_window_heavy_loop.mp3",
+      "file": "real/storm_rain_inside_moving_car_or_tarp_loop.mp3",
       "kind": "loop",
       "need": "关着的窗外下大雨（窗上的细雨点 + 远处路面 + 旁边的落水管），60 秒循环，备选",
       "replaces": [
-        "rain_window.mp3"
+        "hail_patter_on_plastic_skylight_loop.mp3"
       ],
       "source": {
         "site": "Freesound",
@@ -2299,7 +2299,7 @@
       }
     },
     {
-      "file": "real/scream_far_female_muffled.mp3",
+      "file": "real/scream_close_dry_bright_yelp.mp3",
       "kind": "oneshot",
       "need": "被捂住、隔得很远的女声尖叫：楼道深处传来的惨叫，新需求",
       "replaces": [],
@@ -2539,7 +2539,7 @@
       }
     },
     {
-      "file": "real/stairwell_lamp_tone_loop.mp3",
+      "file": "real/fluorescent_buzz_with_russian_speech_loop.mp3",
       "kind": "loop",
       "need": "九层居民楼楼梯间、贴着日光灯录的底噪，40 秒循环（老楼楼道）",
       "replaces": [
@@ -3206,7 +3206,7 @@
       }
     },
     {
-      "file": "real/steps_child.mp3",
+      "file": "real/slow_sparse_hard_slipper_taps.mp3",
       "kind": "oneshot",
       "need": "小孩兴奋的小碎步（约 9 秒，新需求：楼里小孩的脚步）",
       "replaces": [],
@@ -3240,7 +3240,7 @@
       "kind": "oneshot",
       "need": "楼道里一段走近的脚步（约 5 秒，立体声）",
       "replaces": [
-        "ib_walkout_pan_steps.mp3"
+        "heavy_linen_coat_rustle_pan_right.mp3"
       ],
       "source": {
         "site": "Freesound",
@@ -3328,7 +3328,7 @@
       }
     },
     {
-      "file": "real/thunder_close_1.mp3",
+      "file": "real/thunder_close_with_daytime_birds_tail.mp3",
       "kind": "oneshot",
       "need": "很近的一声炸雷，干、没有雨声（她怕打雷的那一下），新需求",
       "replaces": [],
@@ -3444,7 +3444,7 @@
       }
     },
     {
-      "file": "real/water_drip_stairwell_loop.mp3",
+      "file": "real/bathroom_shower_wash_splash_hiss_loop.mp3",
       "kind": "loop",
       "need": "雨天水泥楼梯间里的滴水，52 秒循环：水房 / 楼道漏水，新需求",
       "replaces": [],
@@ -3473,7 +3473,7 @@
       }
     },
     {
-      "file": "real/water_room_leak.mp3",
+      "file": "real/bathroom_faucet_drain_then_slow_drips.mp3",
       "kind": "oneshot",
       "need": "大浴室里水一直漏、滴，最后停住（混响大）：双门水房，新需求",
       "replaces": [],
@@ -3622,7 +3622,7 @@
       }
     },
     {
-      "file": "real/whisper_layered_loop.mp3",
+      "file": "real/layered_female_spoken_english_collage_loop.mp3",
       "kind": "loop",
       "need": "多层叠在一起、听不清内容的低语，无缝循环",
       "replaces": [
@@ -3653,7 +3653,7 @@
       }
     },
     {
-      "file": "real/whisper_mutter_1.mp3",
+      "file": "real/cartoon_male_gibberish_babble_1.mp3",
       "kind": "oneshot",
       "need": "贴耳的含混碎念（自编的无意义音节，听不出任何语言）：临门一秒的湿冷碎念，新需求",
       "replaces": [],
@@ -3683,7 +3683,7 @@
       }
     },
     {
-      "file": "real/whisper_mutter_2.mp3",
+      "file": "real/cartoon_male_gibberish_babble_2.mp3",
       "kind": "oneshot",
       "need": "贴耳的含混碎念，第二段",
       "replaces": [],
@@ -3713,7 +3713,7 @@
       }
     },
     {
-      "file": "real/wind_old_window_loop.mp3",
+      "file": "real/wind_howl_with_loud_metal_dumpster_crash_loop.mp3",
       "kind": "loop",
       "need": "老窗户外的阵风，60 秒循环：风吹窗帘时的风声，新需求",
       "replaces": [],

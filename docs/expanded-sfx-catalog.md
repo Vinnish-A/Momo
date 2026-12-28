@@ -95,7 +95,7 @@
   - 处理建议：highpass 140 Hz, 右耳或侧后方近场定位
   - 源站链接：https://freesound.org/people/SocializedArtist45/sounds/266593/
 - **`fingernails_scratch_wood_door`** (Freesound `786915`, `CC0 1.0`, 30.09s, 作者 `adaws05`, 设备: Air Condenser Mic (Non-Piezo))
-  - 场景用途：彻底替代原仓库电锯味压电麦 nail_scratch_wood：真实空气麦录制的指甲在木门板上缓慢抓挠
+  - 场景用途：彻底替代原仓库电锯味压电麦 contact_mic_guttural_beast_growl：真实空气麦录制的指甲在木门板上缓慢抓挠
   - 处理建议：highpass 110 Hz, 切取缓慢不规则抓门片段
   - 源站链接：https://freesound.org/people/adaws05/sounds/786915/
 - **`fingernails_scratch_dry_skin`** (Freesound `862070`, `CC BY 4.0`, 6.49s, 作者 `Valerie-Vivegnis`, 设备: Zoom H1essential 32-bit float)
@@ -103,7 +103,7 @@
   - 处理建议：highpass 150 Hz, 零混响干声近耳播放
   - 源站链接：https://freesound.org/people/Valerie-Vivegnis/sounds/862070/
 - **`rough_wall_hand_fabric_drag`** (Freesound `223790`, `CC0 1.0`, 42.5s, 作者 `tedlundwall`, 设备: Sennheiser MKH 416 Shotgun Mic)
-  - 场景用途：替代原火车轰鸣感 nail_scratch_plaster：黑暗中扶着粗糙水泥砖灰墙一路摸索拖行
+  - 场景用途：替代原火车轰鸣感 heavy_cart_rumble_concrete_roll：黑暗中扶着粗糙水泥砖灰墙一路摸索拖行
   - 处理建议：highpass 120 Hz, 随走廊声像移动
   - 源站链接：https://freesound.org/people/tedlundwall/sounds/223790/
 - **`finger_slow_squeak_glass`** (Freesound `320912`, `CC0 1.0`, 46.94s, 作者 `mickdow`, 设备: 48kHz / 24-bit Condenser)
@@ -193,7 +193,7 @@
 ## 水管漏水与暗廊空间（12 条）
 
 - **`pipe_apartment_water_hammer_distant`** (Freesound `193765`, `CC BY 4.0`, 16.95s, 作者 `dheming`, 设备: CAD E100S -> Marantz PMD661)
-  - 场景用途：彻底替代原仓库刹车嘶声假素材 pipe_water_hammer_1：真实老楼隔墙传来的水管水锤咚咚震颤
+  - 场景用途：彻底替代原仓库刹车嘶声假素材 hydraulic_valve_hiss_squeak_1：真实老楼隔墙传来的水管水锤咚咚震颤
   - 处理建议：highpass 35 Hz, 极度贴合老筒子楼深夜冷场异响
   - 源站链接：https://freesound.org/people/dheming/sounds/193765/
 - **`pipe_metal_hit_contact_resonance`** (Freesound `199641`, `CC BY 3.0`, 39.16s, 作者 `qubodup`, 设备: Contact Mic -> Zoom H2 (FLAC))
@@ -209,7 +209,7 @@
   - 处理建议：送入楼道混响远端定位
   - 源站链接：https://freesound.org/people/Anthousai/sounds/406555/
 - **`water_drip_ceramic_sink_sparse`** (Freesound `847083`, `CC BY 4.0`, 86.95s, 作者 `Funkelfang`, 设备: Tascam DR-05 Stereo)
-  - 场景用途：替代原淋浴白噪假素材 water_drip_stairwell_loop：安静瓷砖公共水房水槽里极干净的慢速滴水（87 秒）
+  - 场景用途：替代原淋浴白噪假素材 bathroom_shower_wash_splash_hiss_loop：安静瓷砖公共水房水槽里极干净的慢速滴水（87 秒）
   - 处理建议：highpass 120 Hz, 2.0s 等功率交叉淡化做无缝循环
   - 源站链接：https://freesound.org/people/Funkelfang/sounds/847083/
 - **`water_drip_bucket_echo`** (Freesound `199515`, `CC BY 4.0`, 87.75s, 作者 `everythingsounds`, 设备: Zoom H4n Bucket Foley)
@@ -217,7 +217,7 @@
   - 处理建议：仅切单滴与其他环境混用 ⚠️ **评论区提示某第三方爵士曲曾采样该录音注册 YouTube ContentID，主播实况向项目优先用 #847083**
   - 源站链接：https://freesound.org/people/everythingsounds/sounds/199515/
 - **`amb_apartment_deep_vent_tone`** (Freesound `503255`, `CC0 1.0`, 185.41s, 作者 `Kinoton`, 设备: Neumann TLM 103 MS -> Sound Devices MixPre-6)
-  - 场景用途：彻底替代原飞机轰鸣+叹气假底噪 corridor_night_tone_loop：Neumann TLM103 录制的深沉公寓楼道空气声
+  - 场景用途：彻底替代原飞机轰鸣+叹气假底噪 heavy_turbine_vent_drone_with_human_sigh_loop：Neumann TLM103 录制的深沉公寓楼道空气声
   - 处理建议：切 30s 做 2.5s 无缝循环，游戏内按 -26 LUFS 轻铺
   - 源站链接：https://freesound.org/people/Kinoton/sounds/503255/
 - **`amb_corridor_hollow_wind_loop`** (Freesound `558840`, `CC0 1.0`, 140.0s, 作者 `Kinoton`, 设备: Professional Stereo Field Rig)
@@ -243,7 +243,7 @@
 ## 电路开关与日光灯（5 条）
 
 - **`elec_mains_60hz_transformer_hum`** (Freesound `733738`, `CC0 1.0`, 5.45s, 作者 `chungus43A`, 设备: 48kHz / 16-bit Stereo Recording)
-  - 场景用途：替代原电贝斯假素材 fluorescent_flicker_loop：真实老镇流器/配电箱电网低频嗡鸣
+  - 场景用途：替代原电贝斯假素材 electric_bass_plucked_notes_amp_hum_loop：真实老镇流器/配电箱电网低频嗡鸣
   - 处理建议：1.2s 等功率交叉淡化循环，按距离衰减挂在 4楼/6楼故障灯下
   - 源站链接：https://freesound.org/people/chungus43A/sounds/733738/
 - **`elec_fluorescent_tube_turnon_buzz`** (Freesound `253978`, `CC BY 3.0`, 1.34s, 作者 `kwahmah_02`, 设备: 44.1kHz / 16-bit Mono)
@@ -265,7 +265,7 @@
 ## 纸笔仪式与老物件（20 条）
 
 - **`ritual_pen_writing_closeup_crisp`** (Freesound `565206`, `CC0 1.0`, 32.78s, 作者 `khenshom`, 设备: Sennheiser MKE600 -> Zoom H5 (48k/24b))
-  - 场景用途：超近场枪麦实录：完全无房间人声污染的 33 秒纯净写字声（替代开头混入人声的旧 pen.mp3）
+  - 场景用途：超近场枪麦实录：完全无房间人声污染的 33 秒纯净写字声（替代开头混入人声的旧 mechanical_pencil_writing_voice_at_head.mp3）
   - 处理建议：highpass 160 Hz, 可切长短写字与声画错位停笔切片
   - 源站链接：https://freesound.org/people/khenshom/sounds/565206/
 - **`ritual_pen_fast_scribble`** (Freesound `365893`, `CC0 1.0`, 11.63s, 作者 `rui_aires`, 设备: Rode NT1000 Studio Condenser (48k/24b))
@@ -342,7 +342,7 @@
   - 源站链接：https://freesound.org/people/scalywhale/sounds/423809/
 - **`prop_match_ignite_and_sputter_burn`** (Freesound `193301`, `CC BY 4.0`, 7.41s, 作者 `tim.kahn`, 设备: Sennheiser MKH 8060 -> Marantz PMD661 (48k/24b))
   - 场景用途：顶级影视录音师 tim.kahn 录制：极静暗室里火柴划燃、硫磺嘶嘶作响直至火苗熄灭（7.4 秒）
-  - 处理建议：highpass 90 Hz, 替代代码白噪合成的旧 flame.mp3 / yq_burn.mp3
+  - 处理建议：highpass 90 Hz, 替代代码白噪合成的旧 synth_noise_wave_splash_whoosh.mp3 / synth_plastic_bag_crinkle_wash.mp3
   - 源站链接：https://freesound.org/s/193301/
 
 ## 附：整包拉取扩展音源包（3 套共 20 条）

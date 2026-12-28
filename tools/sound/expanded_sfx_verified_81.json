@@ -411,7 +411,7 @@
       "duration_s": 30.09,
       "kind": "oneshot",
       "gear": "Air Condenser Mic (Non-Piezo)",
-      "momo_scene": "彻底替代原仓库电锯味压电麦 nail_scratch_wood：真实空气麦录制的指甲在木门板上缓慢抓挠",
+      "momo_scene": "彻底替代原仓库电锯味压电麦 contact_mic_guttural_beast_growl：真实空气麦录制的指甲在木门板上缓慢抓挠",
       "processing": "highpass 110 Hz, 切取缓慢不规则抓门片段",
       "trap": ""
     },
@@ -447,7 +447,7 @@
       "duration_s": 42.5,
       "kind": "oneshot",
       "gear": "Sennheiser MKH 416 Shotgun Mic",
-      "momo_scene": "替代原火车轰鸣感 nail_scratch_plaster：黑暗中扶着粗糙水泥砖灰墙一路摸索拖行",
+      "momo_scene": "替代原火车轰鸣感 heavy_cart_rumble_concrete_roll：黑暗中扶着粗糙水泥砖灰墙一路摸索拖行",
       "processing": "highpass 120 Hz, 随走廊声像移动",
       "trap": ""
     },
@@ -825,7 +825,7 @@
       "duration_s": 16.95,
       "kind": "oneshot",
       "gear": "CAD E100S -> Marantz PMD661",
-      "momo_scene": "彻底替代原仓库刹车嘶声假素材 pipe_water_hammer_1：真实老楼隔墙传来的水管水锤咚咚震颤",
+      "momo_scene": "彻底替代原仓库刹车嘶声假素材 hydraulic_valve_hiss_squeak_1：真实老楼隔墙传来的水管水锤咚咚震颤",
       "processing": "highpass 35 Hz, 极度贴合老筒子楼深夜冷场异响",
       "trap": ""
     },
@@ -897,7 +897,7 @@
       "duration_s": 86.95,
       "kind": "loop",
       "gear": "Tascam DR-05 Stereo",
-      "momo_scene": "替代原淋浴白噪假素材 water_drip_stairwell_loop：安静瓷砖公共水房水槽里极干净的慢速滴水（87 秒）",
+      "momo_scene": "替代原淋浴白噪假素材 bathroom_shower_wash_splash_hiss_loop：安静瓷砖公共水房水槽里极干净的慢速滴水（87 秒）",
       "processing": "highpass 120 Hz, 2.0s 等功率交叉淡化做无缝循环",
       "trap": ""
     },
@@ -933,7 +933,7 @@
       "duration_s": 185.41,
       "kind": "loop",
       "gear": "Neumann TLM 103 MS -> Sound Devices MixPre-6",
-      "momo_scene": "彻底替代原飞机轰鸣+叹气假底噪 corridor_night_tone_loop：Neumann TLM103 录制的深沉公寓楼道空气声",
+      "momo_scene": "彻底替代原飞机轰鸣+叹气假底噪 heavy_turbine_vent_drone_with_human_sigh_loop：Neumann TLM103 录制的深沉公寓楼道空气声",
       "processing": "切 30s 做 2.5s 无缝循环，游戏内按 -26 LUFS 轻铺",
       "trap": ""
     },
@@ -1041,7 +1041,7 @@
       "duration_s": 5.45,
       "kind": "loop",
       "gear": "48kHz / 16-bit Stereo Recording",
-      "momo_scene": "替代原电贝斯假素材 fluorescent_flicker_loop：真实老镇流器/配电箱电网低频嗡鸣",
+      "momo_scene": "替代原电贝斯假素材 electric_bass_plucked_notes_amp_hum_loop：真实老镇流器/配电箱电网低频嗡鸣",
       "processing": "1.2s 等功率交叉淡化循环，按距离衰减挂在 4楼/6楼故障灯下",
       "trap": ""
     },
@@ -1131,7 +1131,7 @@
       "duration_s": 32.78,
       "kind": "oneshot",
       "gear": "Sennheiser MKE600 -> Zoom H5 (48k/24b)",
-      "momo_scene": "超近场枪麦实录：完全无房间人声污染的 33 秒纯净写字声（替代开头混入人声的旧 pen.mp3）",
+      "momo_scene": "超近场枪麦实录：完全无房间人声污染的 33 秒纯净写字声（替代开头混入人声的旧 mechanical_pencil_writing_voice_at_head.mp3）",
       "processing": "highpass 160 Hz, 可切长短写字与声画错位停笔切片",
       "trap": ""
     },
@@ -1474,7 +1474,7 @@
       "kind": "oneshot",
       "gear": "Sennheiser MKH 8060 -> Marantz PMD661 (48k/24b)",
       "momo_scene": "顶级影视录音师 tim.kahn 录制：极静暗室里火柴划燃、硫磺嘶嘶作响直至火苗熄灭（7.4 秒）",
-      "processing": "highpass 90 Hz, 替代代码白噪合成的旧 flame.mp3 / yq_burn.mp3",
+      "processing": "highpass 90 Hz, 替代代码白噪合成的旧 synth_noise_wave_splash_whoosh.mp3 / synth_plastic_bag_crinkle_wash.mp3",
       "trap": ""
     }
   ],

@@ -129,7 +129,7 @@
       "need": "笔仙长镜头（零人声）：安静中清晰可辨的三段圆珠笔慢划与悬停死寂 → 力度与速度失控升级为狂暴划纸 → 顶点一把撕裂绷断后 10ms 刀切归零",
       "foley_trim_db": 0.8,
       "sources": [
-        "pen_drag.mp3 & pen.mp3 (Freesound 615343/833488 close-mic slow ballpoint pen strokes, CC0)",
+        "pen_drag.mp3 & mechanical_pencil_writing_voice_at_head.mp3 (Freesound 615343/833488 close-mic slow ballpoint pen strokes, CC0)",
         "real/pen_scribble_frantic.mp3 & real/paper_tear_off.mp3 (Freesound 688618 un-saturated real gouge & rip, CC0)",
         "paper_taut_snap_kick.mp3 (Freesound 170311/636880 taut rupture before hard cut, CC0)"
       ],
@@ -158,7 +158,7 @@
       "need": "安静辨门牌极干右耳入侵（零人声）：右肩后粗麻衣袖微擦 → 死寂 → 极近三次圆珠笔慢写与停笔 → 笔杆轻滚停住 → 1.5 秒空白后两声清脆按笔帽咔哒",
       "foley_trim_db": 1.0,
       "sources": [
-        "pen_drag.mp3, pen.mp3 & pen_roll_desk_1.mp3 (Freesound 615343/833488 close-mic dry pen Foley, CC0)",
+        "pen_drag.mp3, mechanical_pencil_writing_voice_at_head.mp3 & pen_roll_desk_1.mp3 (Freesound 615343/833488 close-mic dry pen Foley, CC0)",
         "cap_1.mp3 & cap_2.mp3 (Freesound 331967 signature double pen-cap click, CC0)",
         "cloth_linen_rustle_1.mp3 (subtle right-shoulder blind-spot sleeve brush, CC0)"
       ],
@@ -245,7 +245,7 @@
       "need": "纯物理极静暗廊循环（零人声喘息/零白噪轰鸣）：幽暗水房错落清脆水滴声中，偶发远处两步赤脚粘地与麻裙微拖、长停顿及老木框轻微受力声",
       "foley_trim_db": 0.0,
       "sources": [
-        "drip.mp3 & real/water_room_leak.mp3 (-23dB subtle dark room air + clean asymmetric drops, CC0)",
+        "drip.mp3 & real/bathroom_faucet_drain_then_slow_drips.mp3 (-23dB subtle dark room air + clean asymmetric drops, CC0)",
         "real/step_barefoot_2/4/6 & cloth_linen_rustle_1 (distant corridor halting steps & drag, CC0)",
         "creak_real_1.mp3 & creak_real_4.mp3 (old building wood/frame settles, CC0)"
       ],

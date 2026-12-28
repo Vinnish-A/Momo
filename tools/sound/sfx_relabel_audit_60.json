@@ -2,7 +2,7 @@
   "audited_date": "2026-12-27",
   "total_audited_files": 314,
   "flagged_relabel_count": 60,
-  "note": "供本地 agents 评估重命名、裁剪或替换使用；本 PR 未改动任何现有音频文件或运行时 JS / sfx.json 引用。",
+  "note": "2026-12-28 已按清单改名。current_file 记录原路径，suggested_file 为改名后的路径。录音与音效 ID 均未变。",
   "items": [
     {
       "tier": 1,
