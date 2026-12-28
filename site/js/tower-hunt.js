@@ -55,14 +55,15 @@ export function towerHunt(THREE, deps) {
   }
 
   // ---------------------------------------------------------------- 一楼铁门外
-  // 没人替玩家拖着她：一落地就开始追。她从院子那头贴着外墙过来，走一段，停下来刮一阵墙，越来越近；
-  // 到了身后先没声音，等玩家回头，那一帧才尖叫着扑。开了门跑进走廊，换成走廊里的第一次照面。
-  const ARRIVE = 150, BOUT = 18;   // 走到门廊的秒数；每一段多久
+  // 从尖啸算起。留两次停步，最后一趟一直走到身后。门闩一响就交给长廊。
+  const ARRIVE = 30, WAIT_BEHIND = 5;
   function doorstep(dt, now, shot) {
-    if (!shot.shriek || (state.zone !== 'porch' && state.zone !== 'foyer')) return true;
-    const w = shot.walk ||= { t: 0, foot: 0, heavy: true, bout: -1, side: state.seed & 1 ? 1 : -1 };
-    w.t += dt;
+    if (doorOpen() || state.zone !== 'porch') return true;
+    if (state.unlockPending) dt = 0;
+    const w = shot.walk ||= { t: 0, foot: 0, heavy: true, side: state.seed & 1 ? 1 : -1 };
     if (w.here != null) return !lunge(dt, now, w);
+    const prev = w.t;
+    w.t += dt;
     if (w.t >= ARRIVE) {
       w.here = 0;
       audio.stopGhostSteps();
@@ -71,19 +72,19 @@ export function towerHunt(THREE, deps) {
       log('doorstep');
       return true;
     }
-    const left = 1 - w.t / ARRIVE, phase = w.t % BOUT;
-    // 隔着外墙，听得见方向；按听感压过的距离，不然二十米外什么都没有
-    const at = d => ear(state.px + w.side * d * .75, 1, state.pz + d * .66);
-    const far = 1.7 + left * 9, near = 1 - left;
-    if (phase > 7 && phase < 12.5) {
-      w.foot -= dt;
-      if (w.foot <= 0) {
-        w.heavy = !w.heavy; w.foot = w.heavy ? .52 : .82;
-        audio.playGhostBarefootStep(at(far), { gain: (w.heavy ? .95 : .5) * (.6 + near * .5), filterFreq: 900 + near * 3200, wet: .55 - near * .3 });
-      }
+    const near = w.t / ARRIVE, d = 10 - near * 8.5;
+    const pos = ear(state.px + w.side * d * .75, 1, state.pz + d * .66);
+    if (prev < 11 && w.t >= 11)
+      audio.playSample('nail_scratch_plaster', { gain: .7, offset: 1, maxDur: 2.1, pos, filterFreq: 2800, wet: .4 });
+    if (prev < 21 && w.t >= 21)
+      audio.playSample('cloth_linen_rustle_2', { gain: .72, rate: .74, pos, wet: .24 });
+    if (w.t < 5 || (w.t >= 10 && w.t < 15) || (w.t >= 20 && w.t < 24)) return true;
+    w.foot -= dt;
+    if (w.foot <= 0) {
+      w.heavy = !w.heavy;
+      w.foot = (w.heavy ? .78 : 1.12) - near * .4;
+      audio.playGhostBarefootStep(pos, { gain: (w.heavy ? .95 : .5) * (.6 + near * .5), filterFreq: 900 + near * 3200, wet: .55 - near * .25 });
     }
-    if (phase > 12.5 && w.bout !== (w.bout = Math.floor(w.t / BOUT)))
-      audio.playSample('nail_scratch_plaster', { gain: .7 + near * .3, offset: Math.random() * 5, maxDur: 2.6 + near * 1.8, pos: at(far), filterFreq: 1400 + near * 4500, wet: .5 - near * .25 });
     return true;
   }
   const facing = (x, z) => {
@@ -91,7 +92,6 @@ export function towerHunt(THREE, deps) {
     return (v.x * dx + v.z * dz) / Math.max(.1, Math.hypot(v.x, v.z) * Math.hypot(dx, dz));
   };
   function behind() {
-    if (state.zone === 'foyer') return { x: 0, z: Math.max(7, state.pz + 1.7) };   // 门开着，她站在门口
     const z = Math.min(10.3, Math.max(9, state.pz + 2.3));
     return z - state.pz > 1.6 || facing(0, 11) > .3 ? { x: state.px * .3, z } : { x: state.px > 0 ? -1.3 : 1.4, z: 9.6 };
   }
@@ -103,7 +103,8 @@ export function towerHunt(THREE, deps) {
     monsterRig.root.visible = true;
     monsterRig.root.position.set(m.x, m.y, m.z); monsterRig.root.rotation.y = m.yaw;
     pose(m, dt, now, flat());
-    if (facing(m.x, m.z) < (innerWidth < innerHeight ? .95 : .82) && w.here < 9) return false;   // 等她进了画面再扑
+    if (state.unlockPending) return false;
+    if (w.here < WAIT_BEHIND && facing(m.x, m.z) < (innerWidth < innerHeight ? .95 : .82)) return false;
     close();
     state.screamRuntime.firstLight = null;
     Object.assign(m, { active: true, mode: 'chase', losDuration: 0, stunTimer: 0, premonitionTimer: 1.5, screamPoseTimer: .9, vanishing: false });
@@ -114,7 +115,7 @@ export function towerHunt(THREE, deps) {
     audio.lastScreamAt = -9; audio.playGhostScream(1, pan(m.x, m.z));
     audio.playTrapDoorSlam();
     resumeRain();
-    if (state.zone === 'porch' && !doorOpen()) seize();   // 门没开，躲不掉了
+    seize();
     log('doorstep-lunge');
     return true;
   }

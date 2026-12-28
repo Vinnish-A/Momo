@@ -11,11 +11,11 @@ with run_live_server() as base, sync_playwright() as pw:
     g = c.new_page(); g.set_default_timeout(120000)
     errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
-    g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0411')
+    g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=27&seed=77&room=0411')
     g.wait_for_function('!!window.tongzilouLab')
     g.evaluate("""async()=>{const l=tongzilouLab;await l.whenAssetsReady();
       window.at=(x,z,yaw,pitch=0,zone='porch')=>l.setPose({x,z,yaw,pitch,zone,floor:1,y:0});
-      window.hint=()=>{l.step(130,null,true);const e=document.getElementById('diegetic-hint');return e.className.includes('visible')?e.textContent:''};
+      window.hint=()=>{l.step(3,null,true);const e=document.getElementById('diegetic-hint');return e.className.includes('visible')?e.textContent:''};
       window.boxes=()=>l.getPorchMailboxes();
       window.modal=()=>['keypad-modal','carrier-modal'].find(i=>document.getElementById(i).classList.contains('open'))||''}""")
     cdp = c.new_cdp_session(g)
@@ -69,12 +69,48 @@ with run_live_server() as base, sync_playwright() as pw:
     for yaw in (0, .3, -.3):
         g.evaluate(f"at(1.2,7.1,{yaw})"); assert '通知' not in g.evaluate("hint()")
 
-    # 不开门：她走到身后，等玩家回头才扑
-    walk = """()=>{at(-.3,7.62,Math.PI/2,-.1);const l=tongzilouLab;let s;
-      for(let t=0;t<200;t++){s=l.step(60,null,true);if(s.hunt.events.length)return [t,s.hunt.events,s.monster.mode]}return [-1]}"""
-    g.evaluate("tongzilouLab.sound(1)")
-    t, events, mode = g.evaluate(walk)
-    assert 100 < t < 180 and events == ['doorstep'], (t, events)
+    # 有人掩护时能翻到钥匙，解锁、走入长廊也不会提前开追。
+    s = g.evaluate("""()=>{const l=tongzilouLab;
+      l.step(40*60,null,true);
+      const k=l.getState().keySlotIndex;
+      for(let i=0;i<3&&!l.getPorchMailboxes()[k].isOpened;i++)l.interactMailboxByIndex(k);
+      l.interactMailboxByIndex(k);l.usePorchKeyOn1FDoor();l.step(45,null,true);
+      at(0,8,0,0);return l.step(230,{forceFwd:true,yaw:0},true);
+    }""")
+    assert s['unlock1FMethod'] == 'brass_key' and s['zone'] == 'corridor'
+    assert s['screamQueueRemaining'] == ['27'] and not s['monster']['active'] and s['firstLight'] is None
+
+    # 最后一位被找上时，停在密码盘里也听得见惨叫，随后才开始门外逼近。
+    g.evaluate("""()=>{const l=tongzilouLab;l.reset1FDoorForTest();l.rerollSeed(77);
+      at(.96,8,0,-.22);}""")
+    g.keyboard.press('e')
+    assert g.evaluate("modal()") == 'keypad-modal'
+    s = g.evaluate("""()=>{const l=tongzilouLab;let s=l.step(59*60,null,true);
+      if (!s.screamQueueRemaining.length) throw Error('援助不足 60 秒');
+      for(let t=59;t<=110&&s.screamQueueRemaining.length;t++)s=l.step(60,null,true);
+      return l.step(28*60,null,true);}""")
+    assert s['screamHarvested'] == ['27'] and s['firstLight'] == 0 and not s['hunt']['events']
+    assert g.evaluate("tongzilouLab.step(130,null,true).hunt.events.at(-1)") == 'doorstep'
+    g.keyboard.press('Escape')
+    print('PASS 钥匙开门、援助延迟和最后一声惨叫后的门外逼近', flush=True)
+    g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0411')
+    g.wait_for_function('!!window.tongzilouLab')
+    g.evaluate("""async()=>{const l=tongzilouLab;await l.whenAssetsReady();
+      window.at=(x,z,yaw,pitch=0,zone='porch')=>l.setPose({x,z,yaw,pitch,zone,floor:1,y:0});
+      window.modal=()=>document.querySelector('.overlay-backdrop.open')?.id||'';}""")
+    # 无援助，落地就听见尖啸。
+    g.evaluate("""()=>{const l=tongzilouLab;l.sound(1);
+      at(-.3,7.62,Math.PI/2,-.1);
+      window.advance=n=>l.step(n,null,true);
+      window.sounds=()=>l.foley.eventLog.map(e=>e.key);
+    }""")
+    g.evaluate("advance(4*60)")
+    assert g.evaluate("sounds().some(k=>k.startsWith('shriek_chase_')) && !sounds().some(k=>k.startsWith('step_barefoot_'))")
+    s = g.evaluate("advance(25*60)")
+    assert not s['hunt']['events'], s['hunt']['events']
+    assert g.evaluate("sounds().some(k=>k.startsWith('step_barefoot_')) && sounds().includes('nail_scratch_plaster') && sounds().includes('cloth_linen_rustle_2')")
+    s = g.evaluate("advance(100)")
+    assert s['hunt']['events'] == ['doorstep'] and g.evaluate("sounds().includes('breath_creepy')")
     s = g.evaluate("tongzilouLab.step(60,{yaw:Math.PI},true)")
     assert s['hunt']['events'][-1] == 'doorstep-lunge' and not s['endingTriggered'], s['hunt']
     shown = "['reticle','diegetic-hint','touch-controls'].filter(i=>getComputedStyle(document.getElementById(i)).display!=='none')"
@@ -88,12 +124,44 @@ with run_live_server() as base, sync_playwright() as pw:
     g.click('#ending-restart-btn')
     assert len(g.evaluate(shown)) == 3, '重来以后按键要回来'
 
-    # 开了门跑进走廊：换成走廊里的第一次照面，门外那一下不演
-    g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0411')
-    g.wait_for_function('!!window.tongzilouLab')
-    s = g.evaluate("""async()=>{const l=tongzilouLab;await l.whenAssetsReady();l.sound(1);l.step(600,null,true);
-      l.submitKeypadCode(l.getState().keypadCode);l.setPose({x:-14,z:0,y:0,floor:1,yaw:-Math.PI/2,zone:'corridor'});return l.step(600,{live:true},true)}""")
-    assert 'doorstep' not in s['hunt']['events'] and s['monster']['active'], s['hunt']
+    # 重试时一直盯着密码盘也会被抓。最后一秒输对则能逃走。
+    def keypad():
+        g.evaluate("at(.96,8,0,-.22)")
+        g.keyboard.press('e')
+        assert g.evaluate("modal()") == 'keypad-modal'
+
+    keypad()
+    g.evaluate("advance(34*60)")
+    assert g.evaluate("modal()") == 'keypad-modal'
+    s = g.evaluate("advance(2*60)")
+    assert s['hunt']['events'][-1] == 'doorstep-lunge' and not g.evaluate("modal()")
+    g.evaluate("advance(360)")
+    g.wait_for_selector('#ending-modal.open')
+    g.click('#ending-restart-btn')
+
+    keypad()
+    g.evaluate("advance(15*60)")
+    g.keyboard.type('0000')
+    assert g.inner_text('#kp-lcd-readout') == 'ERR'
+    g.keyboard.press('Escape')
+    keypad()
+    g.evaluate("advance(4*60)")
+    g.keyboard.type(code)
+    assert g.inner_text('#kp-lcd-readout') == 'ERR'
+    g.evaluate("advance(15*60)")
+    assert g.inner_text('#kp-lcd-readout') == '----'
+    code = g.evaluate("tongzilouLab.getState().keypadCode")
+    for digit in code:
+        g.locator(f'[data-kp="{digit}"]').tap()
+    assert not g.evaluate('modal()')
+    count = g.evaluate("tongzilouLab.getState().hunt.events.length")
+    s = g.evaluate("advance(4*60)")
+    assert s['ironDoorUnlocked'] and len(s['hunt']['events']) == count and not s['endingTriggered']
+    # 门厅正对长廊中点，能直接看到第一盏灯下的她。
+    g.evaluate("at(0,0,-Math.PI/2,0,'corridor')")
+    s = g.evaluate("advance(90)")
+    assert s['wraithPose'] and s['monster']['x'] > 0 and not s['monster']['active']
+    assert g.evaluate("advance(360).monster.active")
     assert not errors, errors
     b.close()
-print('PASS 拖动、准星、信报箱、磨损键、门外压力')
+print('PASS 信报箱、门外逼近、回头扑杀、密码盘超时、输错重试和长廊照面')
