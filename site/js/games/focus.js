@@ -7,7 +7,7 @@
 //   同一帧：闷闷的一下 + 一口气。你停下或者碰到边，她一下缩回去（同一帧短短一下卡顿声）；碰边的话小字「她看见你了」，这一关重来。
 // 跳脸（2026-12-08 用户：时间到才吓人早就有预期了）：第二关走到八成（她探出来至少 2.5 秒以后），她的脸一下冲满整个屏幕，尖的一声（探头是它的引子）。
 //   整局只来一次。第二关吓过了，第三关就不再吓（2026-12-08 用户：第三关粗细全都像开始一样粗就行）。
-// 然后面板正常关掉，直播里她坐在那儿看着你，很久。
+// 主线结束直接回到空椅，写字声继续。
 (function (root) {
   'use strict';
   const WW = root.WW, G = WW.games, el = G._el, A = G.audio;
@@ -272,15 +272,23 @@
       let face = null;
       // 窄屏（和 ui.scare 同一个判断）：有 _sq 的换 _sq；所有图整张放在黑里（contain），不裁眼睛
       for (const u of JUMP) { face = await G.loadImg(G.asset(narrowScr() ? sqOf(u) : u)); if (face) break; }
-      return { face, eye: await G.loadImg(G.asset('img/eye/eye_stare_small_tear.png')) };
+      const eye = await G.loadImg(G.asset('img/eye/eye_stare_small_tear.png'));
+      await Promise.all([face?.decode(), eye?.decode()]);
+      return { face, eye };
     })();
     function jumpDue() {
-      if (o.storyFocus || jumped || state !== 'trace' || !path) return false;
+      if (jumped || state !== 'trace' || !path) return false;
       const s = path.s[at] || 0;
       if (lv === 1) return s > 0.8 && ((peekDone && g.now() - peekDone > 2500) || s > 0.93);   // 探头是引子：她出来至少 2.5 秒以后
       if (lv === 2) return s > 0.85;     // 只在第二关没吓到的时候（jumped 还是 false）
       return false;
     }
+    let jumpTask, jumpQuiet = false;
+    function restoreJumpAudio() {
+      if (jumpQuiet && WW.audio.state().cut === 'silence') WW.audio.cut('restore');
+      jumpQuiet = false;
+    }
+    g.onEnd(restoreJumpAudio);
     async function jumpScare() {
       jumped = true; g.detail.jumped = lv + 1;
       fcLog.push(['jump', lv, Math.round((path.s[at] || 0) * 100)]);
@@ -288,22 +296,25 @@
       const art = await jumpImgs;
       if (!art.face || !g.alive || done) return;
       // 屋里的声音先掉没 0.28 秒，再一下砸进来
-      let cut = false;
-      if (!safe && AU?.cut) { try { AU.cut('silence'); cut = true; } catch (e) { /* ignore */ } }
-      await g.sleep(safe ? 0 : 280);
-      if (!g.alive) { if (cut) try { AU.cut('restore'); } catch (e) { /* ignore */ } return; }
-      const box = el('div', { class: 'wwg-fc-jump' + (safe ? ' is-safe' : '') + (narrowScr() ? ' is-narrow' : ''), 'aria-hidden': 'true' }, el('img', { src: art.face.src, alt: '' }));
-      document.body.append(box);
+      if (!safe) {
+        if (AU.state().cut !== 'silence') {
+          AU.cut('silence');
+          jumpQuiet = true;
+        }
+        await g.sleep(280);
+      } else await g.sleep(0);
+      const box = el('div', { class: 'wwg-fc-jump' + (safe ? ' is-safe' : '') + (narrowScr() ? ' is-narrow' : ''), 'aria-hidden': 'true' }, art.face);
+      (document.fullscreenElement || document.body).append(box);
       WW.ui?.stimulus?.mark?.('scare');
       if (!safe) {
-        if (AU?.jump) AU.jump({ gain: -1 });
-        else { AU?.sting?.({ gain: -1, dur: 1.1 }); A.synth.thumpBreath().then((b) => A.play(b, { gain: 0, close: true })); }
+        AU.sting({ pre: 0, gain: -1, dur: 1.1 });
+        A.synth.thumpBreath().then((b) => A.play(b, { gain: 0, close: true }));
         WW.meta?.buzz?.(450);
       }
       await g.sleep(safe ? 500 : 820);
       if (!safe && art.eye) { box.firstChild.src = art.eye.src; await g.sleep(150); box.firstChild.remove(); await g.sleep(70); }
       box.remove();
-      if (cut) g.later(900, () => { try { const c = AU.state?.()?.cut; if (!c || c === 'silence') AU.cut('restore'); } catch (e) { /* ignore */ } });
+      if (jumpQuiet) g.later(900, restoreJumpAudio);
     }
     g.onEnd(() => { document.querySelectorAll('.wwg-fc-jump').forEach((x) => x.remove()); });
     g.onEnd(() => { if (peek) { const p = peek; peek = null; if (p.mode === 'around') { WW.stage?.peekAround?.(null, { ms: 0 }); } else if (p.mode === 'stage') { WW.stage?.scareFace?.(null); WW.stage?.breakout?.('none', { ms: 0 }); } else p.box?.remove(); } });
@@ -351,7 +362,10 @@
       // 第二关专心走了一会儿（在线里 ≥2 秒、动得慢、走过三成）：她从面板边后面探出来
       if (L.peekAt && !peekDone && path.s[at] > L.peekAt[0] && path.s[at] < L.peekAt[1] && now - insideSince > 2000 && (speed < 420 || path.s[at] > 0.55)) peekIn(e.clientX, e.clientY);
       // 快到终点了：跳脸（在线里专心走了一会儿才算）。她还探着头：先一下缩回去，同一刻脸冲上来
-      if (now - insideSince > 1200 && jumpDue()) { if (peek) peekOut('jump'); jumpScare(); }
+      if (now - insideSince > 1200 && jumpDue()) {
+        if (peek) peekOut('jump');
+        jumpTask = jumpScare().catch(e => { if (g.alive) throw e; });
+      }
       const end = path.p[path.p.length - 1];
       if (Math.hypot(vx - end[0], vy - end[1]) < 30 && at > path.p.length - 8) win();
     }
@@ -410,6 +424,8 @@
       g.toast(i < 2 ? `第${i + 1}关完成` : '完成', 'ok', 900);
       await g.sleep(1000);
     }
+    // 第三关冲线和跳脸可能落在同一帧。等最后一帧收完再交给空椅。
+    if (jumpTask) await jumpTask;
     done = true;
     g.detail.peeked = !!peekDone; g.detail.jumped = jumped ? g.detail.jumped : 0;
     g.detail.level = lv + 1;
