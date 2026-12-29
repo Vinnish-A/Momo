@@ -140,7 +140,6 @@ def check_elbow(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dst", nargs="?", type=Path)
-    parser.add_argument("--elbow-study", action="store_true", help="在装入右肘试装的隔离副本中，检查上臂和屈肘回摆")
     args = parser.parse_args()
     dst = args.dst
     if dst:
@@ -174,7 +173,7 @@ def main():
                         (dst / f"{clip}-{side}-{i:03}.jpg").write_bytes(
                             base64.b64decode(jpg)
                         )
-                if args.elbow_study and clip == "rush":
+                if clip == "rush":
                     check_elbow(rows)
                 report[clip, hz] = measure(rows)
                 print(clip, hz, report[clip, hz], flush=True)
@@ -189,7 +188,7 @@ def main():
             elif clip == "glide":
                 assert (
                     not m["flight"]
-                    and (115 < m["upperLeft"] < 175 if args.elbow_study else m["elbow"] < 100)
+                    and 115 < m["upperLeft"] < 175
                     and m["arm"] < 50
                     and m["head"] < 50
                 ), (hz, m)
@@ -200,10 +199,7 @@ def main():
                 if hz == 60:
                     assert m["hipChange"] < 9, m
                 # 动捕的前摆会抬腕。肘仍要弯曲，不能伸直抓人，后脚须收起。
-                if args.elbow_study:
-                    assert 175 < m["upperLeft"] < 260, (hz, m)
-                else:
-                    assert m["back"] < -100, (hz, m)
+                assert 175 < m["upperLeft"] < 260, (hz, m)
                 assert 120 < m["front"] < 210, (hz, m)
                 assert -240 < m["height"] < -140 and 0 < m["frontAngle"] < 110, (hz, m)
                 assert min(m["heelLift"]) > 210, (hz, m)
