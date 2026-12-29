@@ -34,7 +34,7 @@ window.measure=(clipName,hz,shots)=>{
     const upper=bone('upperArmR').sub(bone('lowerArmR'));
     const lower=bone('handR').sub(bone('lowerArmR'));
     rows.push({i,time,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
-      other:bone('handR').toArray(),neck:bone('neck').toArray(),
+      other:bone('handR').toArray(),neck:bone('neck').toArray(),elbowR:bone('lowerArmR').toArray(),
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
       upperLeft:elbow.clone().sub(bone('upperArmL')).toArray(),
       rightAboveHip:bone('handR').y-bone('hips').y,
@@ -117,10 +117,13 @@ def check_gesture(clip, rows):
             starts.append(next(r['time'] for r in rows if r[key][2] > z+.10*travel))
         assert abs(starts[0]-starts[1]) < .12, starts
         assert all(r['arm'][1] < -.16 for r in rows)
+        # 左肘只随肩往前带，留在肋侧。整段都不能把断肘抬到胸前。
+        assert max(r['elbow'][1] for r in rows) - rows[0]['elbow'][1] < .06
         for r in rows:
             if r['time'] >= 1.8:
-                assert r['elbow'][2] - rows[0]['elbow'][2] > .19
-                assert r['elbow'][1] - rows[0]['elbow'][1] > .09
+                assert .10 < r['elbow'][2] - rows[0]['elbow'][2] < .20
+                assert r['elbow'][1] < r['elbowR'][1] - .015
+                assert r['upperLeft'][1] < -.17
                 assert .015 < r['neck'][1]-r['other'][1] < .15
         out = max(rows, key=lambda r:r['other'][2])
         lift = max(rows[:out['i']], key=lambda r:r['other'][1])

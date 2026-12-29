@@ -60,7 +60,7 @@ def main():
             if([42,128,205,282].includes(i))shot('first-'+i);
             if(i%6===0 && rig.root.visible && state.screamRuntime.firstLight){
               first.push({t:i/60,offer:state.monster.offer,x:state.monster.x,
-                hand:point('handR'),bad:point('handL'),elbow:point('lowerArmL'),
+                hand:point('handR'),bad:point('handL'),elbow:point('lowerArmL'),elbowR:point('lowerArmR'),
                 neck:point('neck')});
             }
           }
@@ -131,11 +131,12 @@ def main():
         assert first and 4.5 <= first[0]["x"] <= 9 and first[-1]["offer"] == 1
         assert first[-1]["hand"][1] - first[0]["hand"][1] > 0.18
         assert all(r["bad"][1] < r["elbow"][1] - .16 for r in first)
-        # 从走廊看，她朝玩家抬起左大臂；只有右手捧到下巴前。
+        # 从走廊看左肘留在肋侧，前送时也低于右肘。
         for r in first:
+            assert r["elbow"][1] - first[0]["elbow"][1] < .06
             if r["offer"] >= .72:
-                assert r["elbow"][1] - first[0]["elbow"][1] > .09
-                assert abs(r["elbow"][0] - first[0]["elbow"][0]) > .19
+                assert r["elbow"][1] < r["elbowR"][1] - .015
+                assert .10 < abs(r["elbow"][0] - first[0]["elbow"][0]) < .20
                 assert 0 < r["neck"][1] - r["hand"][1] < .15
         assert any(r[0] == "sidle" for r in corner), corner
         assert [name for name, _, _ in stages] == [
