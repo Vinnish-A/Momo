@@ -4,7 +4,7 @@ from pathlib import Path
 from math import dist
 import base64
 import json
-import sys
+import argparse
 
 from playwright.sync_api import sync_playwright
 from frontend_acceptance_test import run_live_server
@@ -35,6 +35,8 @@ window.measure=(clipName,hz,shots)=>{
     const lower=bone('handR').sub(bone('lowerArmR'));
     rows.push({i,time,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
+      upperLeft:elbow.clone().sub(bone('upperArmL')).toArray(),
+      rightAboveHip:bone('handR').y-bone('hips').y,
       head:bone('head').toArray(),hipY:bone('hips').y,
       flex:upper.angleTo(lower)*180/Math.PI,
       heels:[bone('footL').y,bone('footR').y],
@@ -74,6 +76,7 @@ def measure(rows):
         travel=round(maxTravel * 1000, 1),
         wrist=[span("wrist", k) for k in range(3)],
         elbow=span("elbow", 2),
+        upperLeft=span("upperLeft", 2),
         arm=span("arm", 2),
         head=span("head", 1),
         elbowR=round(1000 * (max(r["rightElbow"] for r in settled)
@@ -126,8 +129,20 @@ def check_gesture(clip, rows):
     print(clip, "gesture OK")
 
 
+def check_elbow(rows):
+    settled = [r for r in rows if 1 <= r["time"] < 3.9]
+    rear = [r for r in settled if r["rightElbow"] < -.125]
+    assert rear and all(80 < r["flex"] < 105 for r in rear)
+    assert min(r["rightAboveHip"] for r in settled) > .045
+    assert min(r["right"][2] for r in settled) > -.06
+
+
 def main():
-    dst = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dst", nargs="?", type=Path)
+    parser.add_argument("--elbow-study", action="store_true", help="在装入右肘试装的隔离副本中，检查上臂和屈肘回摆")
+    args = parser.parse_args()
+    dst = args.dst
     if dst:
         dst.mkdir(parents=True, exist_ok=True)
     with run_live_server() as base, sync_playwright() as pw:
@@ -159,6 +174,8 @@ def main():
                         (dst / f"{clip}-{side}-{i:03}.jpg").write_bytes(
                             base64.b64decode(jpg)
                         )
+                if args.elbow_study and clip == "rush":
+                    check_elbow(rows)
                 report[clip, hz] = measure(rows)
                 print(clip, hz, report[clip, hz], flush=True)
         for clip in ("offer", "peek", "peekRight", "whisper", "rush"):
@@ -172,7 +189,7 @@ def main():
             elif clip == "glide":
                 assert (
                     not m["flight"]
-                    and m["elbow"] < 100
+                    and (115 < m["upperLeft"] < 175 if args.elbow_study else m["elbow"] < 100)
                     and m["arm"] < 50
                     and m["head"] < 50
                 ), (hz, m)
@@ -183,7 +200,11 @@ def main():
                 if hz == 60:
                     assert m["hipChange"] < 9, m
                 # 动捕的前摆会抬腕。肘仍要弯曲，不能伸直抓人，后脚须收起。
-                assert m["back"] < -100 and 120 < m["front"] < 210, (hz, m)
+                if args.elbow_study:
+                    assert 175 < m["upperLeft"] < 260, (hz, m)
+                else:
+                    assert m["back"] < -100, (hz, m)
+                assert 120 < m["front"] < 210, (hz, m)
                 assert -240 < m["height"] < -140 and 0 < m["frontAngle"] < 110, (hz, m)
                 assert min(m["heelLift"]) > 210, (hz, m)
             elif clip == "chase":

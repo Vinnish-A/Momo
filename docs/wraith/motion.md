@@ -6,6 +6,12 @@
 
 她看见玩家手里的笔，想像直播时一样托住下巴。左肘抬起来，底下的小臂却垂着。她把脸靠过去，低头看一眼垂着的手，才把右掌摊向玩家。等不到笔，右手略微收回。等玩家再回头，她仍盯着他，脚下已经快得出奇。左右均按她本人看，左小臂只能被带动和碰撞。
 
+## 快跑右肘对照 · 12 月 29 日
+
+[17 秒三栏视频](https://momo.3q.hair/preview/wraith/elbow/compare.mp4)从左至右是 [Poly Molly 女高中生](https://polymolly.dev/characters/student-jp-f)的 Run、寞寞右肩版 `6aa44bc` 和屈肘版 `8a0281b`。参考角色按左脚着地对齐步相，随寞寞的步频重放。前 11 秒看右侧近景、全身、斜前和正面，最后 6 秒看半速侧面。[交互页](https://momo.3q.hair/preview/wraith/elbow/)保留两版寞寞，源 GLB 只用于本地取样和渲染。运行 `python3 -B tools/build_wraith_steps.py elbow` 从 `art/MomoElbow` 重建。
+
+肩到肘与腕到肘的两向量夹角在参考原片中约 95°。对比稳定快跑中肘落到肩后 12.5 厘米以外的帧，上一版平均约 123°，本版约 93°。前摆时寞寞的大臂抬得较少，额外折起前臂。20、30、60 Hz 三档快跑的肩、肘关节中心与原版一致。近扑沿当时手位过渡，起势约 0.1 秒的肘点有变化。试装证据在 `tools/playtest/runs/20261229-elbow`。正式游戏指针未动。
+
 ## 右肩摆臂试装 · 12 月 29 日
 
 [右肩预览](https://momo.3q.hair/preview/wraith/shoulder/)可在同一帧切换 Motions 的 `8547533` 和 `6aa44bc`。[原速对照](https://momo.3q.hair/preview/wraith/shoulder/compare.mp4)左旧右新。开头六秒从斜前、侧面和斜后看小跑，接着六秒看快走，后面是折返、急停和上楼。用 `python3 -B tools/build_wraith_steps.py shoulder` 从 `art/MomoShoulder` 生成预览。正式游戏指针不变。
