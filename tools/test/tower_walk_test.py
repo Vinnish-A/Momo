@@ -1,6 +1,5 @@
 """把玩家放在走廊中间，分别从 13 米、17 米外追上来，检查自动换步和脚步声。"""
 
-from math import dist
 import base64
 import sys
 from pathlib import Path
@@ -62,7 +61,7 @@ def main():
             if(i%6===0 && rig.root.visible && state.screamRuntime.firstLight){
               first.push({t:i/60,offer:state.monster.offer,x:state.monster.x,
                 hand:point('handR'),bad:point('handL'),elbow:point('lowerArmL'),
-                fingertips:[point('little3L'),point('little3R')],neck:point('neck')});
+                neck:point('neck')});
             }
           }
           const transitions=[],steps=[],hits=[],corner=[];
@@ -131,17 +130,13 @@ def main():
         )
         assert first and 4.5 <= first[0]["x"] <= 9 and first[-1]["offer"] == 1
         assert first[-1]["hand"][1] - first[0]["hand"][1] > 0.18
-        assert first[0]["bad"][1] < first[0]["elbow"][1]
-        assert first[-1]["bad"][1] - first[0]["bad"][1] > .32
-        # 量掌缘是否合拢。腕距取决于手掌宽度和朝向，捧起时比两小指间距大。
+        assert all(r["bad"][1] < r["elbow"][1] - .16 for r in first)
+        # 从走廊看，她朝玩家抬起左大臂；只有右手捧到下巴前。
         for r in first:
             if r["offer"] >= .72:
-                assert .13 < dist(r["bad"], r["hand"]) < .155, r
-                assert dist(*r["fingertips"]) < .045, r
-                assert all(0 < r["neck"][1]-r[hand][1] < .15 for hand in ("hand","bad"))
-        starts = [next(r["t"] for r in first if r[hand][1] > first[0][hand][1]+.16)
-                  for hand in ("hand","bad")]
-        assert abs(starts[1]-starts[0]) < .11, starts
+                assert r["elbow"][1] - first[0]["elbow"][1] > .09
+                assert abs(r["elbow"][0] - first[0]["elbow"][0]) > .19
+                assert 0 < r["neck"][1] - r["hand"][1] < .15
         assert any(r[0] == "sidle" for r in corner), corner
         assert [name for name, _, _ in stages] == [
             "glide",

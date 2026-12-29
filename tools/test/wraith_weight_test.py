@@ -109,22 +109,25 @@ def check_gesture(clip, rows):
     # 以同一预览实例顺序播放，检查上一个动作的表情、门框接触是否残留。
     hits = [r["time"] for r in rows if "fingerR" in r["contacts"]]
     if clip == "offer":
-        # 两手同一拍前送，捧到脸下，不先试抬一侧。左掌略高，两掌持续相邻。
-        starts = [next(r['time'] for r in rows if r[key][2] > .105) for key in ('wrist','other')]
-        assert abs(starts[0]-starts[1]) < .065, starts
-        ready = [r for r in rows if r['time'] >= 1.8]
-        for r in ready:
-            assert .12 < dist(r['wrist'],r['other']) < .16
-            assert 0 < r['wrist'][1]-r['other'][1] < .026
-            assert all(.015 < r['neck'][1]-r[k][1] < .15 for k in ('wrist','other'))
-        assert max(r['elbow'][1] for r in rows)-rows[0]['elbow'][1] > .07
+        # 同一拍起手。左侧只追踪肘点，腕必须在每一帧都垂在肘下。
+        starts = []
+        for key in ('elbow', 'other'):
+            z = rows[0][key][2]
+            travel = max(r[key][2] for r in rows) - z
+            starts.append(next(r['time'] for r in rows if r[key][2] > z+.10*travel))
+        assert abs(starts[0]-starts[1]) < .12, starts
+        assert all(r['arm'][1] < -.16 for r in rows)
+        for r in rows:
+            if r['time'] >= 1.8:
+                assert r['elbow'][2] - rows[0]['elbow'][2] > .19
+                assert r['elbow'][1] - rows[0]['elbow'][1] > .09
+                assert .015 < r['neck'][1]-r['other'][1] < .15
         out = max(rows, key=lambda r:r['other'][2])
         lift = max(rows[:out['i']], key=lambda r:r['other'][1])
         assert .10 < out['time']-lift['time'] < .50
         assert lift['flex'] < 105 and out['flex'] < 165
         assert out['heels'][0]-rows[0]['heels'][0] > .035
         assert out['other'][2]-rows[-1]['other'][2] > .025
-        assert rows[-1]['arm'][1] > 0 and rows[0]['arm'][1] < -.13
     elif clip in ("peek", "peekRight"):
         side = 1 if clip == "peek" else -1
         before, shy, after = [side * rows[i]["head"][0] for i in (106, 121, 156)]

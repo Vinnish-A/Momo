@@ -11,7 +11,7 @@ const v = (x,y,z) => new T.Vector3(x,y,z);
 const clamp = T.MathUtils.clamp;
 const clips = [
   ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3], ['skip','退开时轻跳跟上',2.35], ['heel','背手踮脚',4],
-  ['offer','双手捧高要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
+  ['offer','灯下伸手要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
   ['turn','转身折返',4], ['startStop','急停再起步',5],
   ['rush','加速小跑',4], ['drag','缓步搜寻',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
   ['crawl','踏阶上楼',4], ['descend','收步下楼',4], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',1.5], ['miss','扑空回追',2.35],
