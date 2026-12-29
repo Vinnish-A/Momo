@@ -6,11 +6,11 @@
 
 ## 造型依据
 
-12 月 29 日的[局部腐化试装](https://momo.3q.hair/preview/wraith/decay/)只用于评图。[旋转和播放动作](https://momo.3q.hair/preview/wraith/decay/model.html?clip=still&view=face)共用短步版预览控制器。Motions 分支 `wraith/decay-study` 从 `914f060` 起，试装提交 `4be15ce`。只动追逐装配，正式游戏、直播间、真门内人物和身高保持原样。
+12 月 29 日的[发量对照](https://momo.3q.hair/preview/wraith/decay/#back)只用于评图。左边是局部腐化版 `4be15ce`，右边是整体减薄版 `93b76f3`。[旋转和播放动作](https://momo.3q.hair/preview/wraith/decay/model.html?clip=still&view=face)展示右边的模型。两版都在 Motions 的 `wraith/decay-study` 分支，沿用 `914f060` 的短步动作。正式游戏、直播间、真门内人物和身高保持原样。
 
-沿人物左侧的浊眼和受损手臂往上做局部脱发。露出的部分沿用原头皮，保留发卡、斜刘海和两侧长束。颈侧的深色区域从衣领向耳后延伸。右腿集中在膝盖，左腿沿小腿前侧延伸。对照先看同光照的正面、头顶、颈侧和双腿，再看走廊远景。两米图仅做渲染比例试拍。
+上一版沿人物左侧的浊眼和受损手臂向上做局部脱发，颈侧的深色区域从衣领延伸到耳后。右腿的腐化集中在膝盖，左腿沿小腿前侧延伸。这次只减发量。正后方看肩背间透出的衣服，斜后方和仰视检查贴头的长发有没有露缝，正面看斜刘海、发卡和两绺长发是否仍能认出。走廊远景相距 4.93 米，两米图仅做渲染比例试拍。
 
-本地用 `python3 -B tools/build_wraith_decay.py 4be15ce tools/playtest/runs/20261229-decay/shots` 重建。原始取景脚本和日志放在同目录的 `evidence`。中性姿势 62 对头颈接缝点最大间距约 0.001 毫米。发片横截面有意收窄，头顶发片相对原版的最大顶点偏移约 21.39 毫米。该偏移与头颈接缝分开记录，原 G1 和 G2 未重签。
+本地用 `python3 -B tools/build_wraith_decay.py 93b76f3 tools/playtest/runs/20261229-hair-density/shots` 重建。取景脚本和日志放在同目录的 `evidence`。上一轮原图保存在 `tools/playtest/runs/20261229-decay/shots`。两次试装中性姿势均检查了 62 对头颈接缝点，最大间距约 0.001 毫米。发片横截面有意收窄，相对原版的最大顶点偏移约 21.39 毫米。该偏移与头颈接缝分开记录，原 G1 和 G2 未重签。
 
 12 月 28 日的讨论确定了长发和原版寞寞的辨识度，受损范围收窄到肘和悬挂的小臂。衣着可以有别于直播间。真门内是原主播的鬼魂，保持第五幕已有的逆光背影。不要把追逐模型放上椅子，也不要给背影加一段露脸的戏。
 

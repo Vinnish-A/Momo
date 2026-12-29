@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>寞寞 · 腐化试装</title>
+<title>寞寞 · 发量试装</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
@@ -41,7 +41,7 @@ footer a{flex-shrink:0}
 </head>
 <body>
 <main>
-<header><h1>寞寞 · 腐化试装</h1><a href="./model.html?clip=still&amp;view=face">旋转查看 3D ↗</a></header>
+<header><h1>寞寞 · 发量试装</h1><a href="./model.html?clip=still&amp;view=face">旋转查看 3D ↗</a></header>
 <nav aria-label="部位和机位"></nav>
 <section id="compare">
   <div class="labels"><span>上一版</span><span>本次试装</span></div>
@@ -54,8 +54,8 @@ footer a{flex-shrink:0}
 </main>
 <script>
 const views = {
-  crown:'鬓角与头皮', front:'正面', throat:'颈侧', legs:'双腿', idle:'全身',
-  nape:'背面发束', rear:'腿后侧', hall:'走廊远景', tall:'两米试拍'
+  back:'正后方', front:'正面', nape:'斜后方', right:'发卡一侧', crown:'鬓角与头皮',
+  low:'仰视', idle:'全身', hall:'走廊远景', tall:'两米试拍'
 };
 const captions = {
   hall:'距离 4.93 米，原比例，走廊原灯光。',
@@ -63,7 +63,7 @@ const captions = {
 };
 const nav=document.querySelector('nav');
 function show(){
-  const key=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'crown';
+  const key=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'back';
   document.querySelector('#compare').classList.toggle('wide',Object.hasOwn(captions,key));
   document.querySelectorAll('.images a').forEach((a,i)=>{
     const img=a.querySelector('img');

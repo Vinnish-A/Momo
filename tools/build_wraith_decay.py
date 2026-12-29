@@ -9,7 +9,7 @@ import subprocess
 from build_wraith_trial import ROOT, PREVIEW, SCRIPTS
 
 OUT = PREVIEW / "decay"
-VIEWS = ("crown", "front", "throat", "legs", "idle", "nape", "rear", "hall", "tall")
+VIEWS = ("back", "front", "nape", "right", "crown", "low", "idle", "hall", "tall")
 
 
 def build(ref, shots):
@@ -33,7 +33,7 @@ def build(ref, shots):
     imports["imports"]["./wraith-run-data.js"] = "/motions/motions/wraith-run-data.js"
     html = start + '<script type="importmap">' + json.dumps(imports) + "</script>" + end
     html = html.replace('href="./style.css"', 'href="../style.css"').replace('src="./viewer.js"', 'src="../viewer.js"')
-    html = html.replace('<body>', '<body data-start="still">').replace('追逐中的寞寞', '寞寞 · 腐化试装')
+    html = html.replace('<body>', '<body data-start="still">').replace('追逐中的寞寞', '寞寞 · 发量试装')
     html = html.replace('<p class="tips">', '<p class="tips"><a href="./" style="color:#cce5df">同机位对照</a><br>')
     (OUT / "model.html").write_text(html)
     (OUT / "credits.txt").write_text(f"Motions {rev}\n\n" + source("models/pursuer/SOURCES.md").decode())
