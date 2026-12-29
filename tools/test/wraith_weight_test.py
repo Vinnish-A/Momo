@@ -117,13 +117,15 @@ def check_gesture(clip, rows):
             starts.append(next(r['time'] for r in rows if r[key][2] > z+.10*travel))
         assert abs(starts[0]-starts[1]) < .12, starts
         assert all(r['arm'][1] < -.16 for r in rows)
-        # 左肘只随肩往前带，留在肋侧。整段都不能把断肘抬到胸前。
-        assert max(r['elbow'][1] for r in rows) - rows[0]['elbow'][1] < .06
+        # 左臂要看得出主动抬起，送到位时两肘接近齐平，等笔时略回落。
+        peak = max(r['elbow'][1] for r in rows)
+        assert .085 < peak - rows[0]['elbow'][1] < .115
+        assert .008 < peak - rows[-1]['elbow'][1] < .03
         for r in rows:
             if r['time'] >= 1.8:
-                assert .10 < r['elbow'][2] - rows[0]['elbow'][2] < .20
-                assert r['elbow'][1] < r['elbowR'][1] - .015
-                assert r['upperLeft'][1] < -.17
+                assert .19 < r['elbow'][2] - rows[0]['elbow'][2] < .265
+                assert abs(r['elbow'][1] - r['elbowR'][1]) < .035
+                assert r['upperLeft'][1] < -.12
                 assert .015 < r['neck'][1]-r['other'][1] < .15
         out = max(rows, key=lambda r:r['other'][2])
         lift = max(rows[:out['i']], key=lambda r:r['other'][1])

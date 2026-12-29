@@ -4,9 +4,9 @@
 
 [13 秒双机位原速片](https://momo.3q.hair/preview/wraith/cupped.mp4)沿用原追逐模型。开头看[右掌与左大臂一起前送](https://momo.3q.hair/preview/wraith/?clip=offer)，第 4 秒看[普通快步](https://momo.3q.hair/preview/wraith/?clip=glide)，第 6.6 秒看[退开时轻跳跟上](https://momo.3q.hair/preview/wraith/?clip=skip)，最后看[保留的背手踮脚](https://momo.3q.hair/preview/wraith/?clip=heel)。
 
-[5.5 米原灯实录](https://momo.3q.hair/preview/wraith/offer-hall.mp4)里，她照旧想用两手接笔。左肘留在肋侧，随肩向前带一点，小臂和手一直垂着。右掌沿直播间接笔时的弧线捧到下巴前，脚跟轻抬，偏头看人。她没有先试抬左手，也没有低头看伤臂。背手踮脚保持原样。
+[5.5 米原灯实录](https://momo.3q.hair/preview/wraith/offer-hall.mp4)里，她照旧想用两手接笔。左大臂从身侧向前抬，送到两肘接近齐平，等笔时回落约 1.6 厘米。左小臂和手一直垂着。右掌沿直播间接笔时的弧线捧到下巴前，脚跟轻抬，偏头看人。她没有先试抬左手，也没有低头看伤臂。背手踮脚保持原样。
 
-[左肘修订前后对照](https://momo.3q.hair/preview/wraith/offer-elbow.mp4)前四秒正面，后四秒斜侧面。与 Motions `e8f6f4d` 同机位、同进度比较，左肘抬升从 15.4 厘米降至 4.7 厘米，向前移动从 28.3 厘米收至 18.2 厘米。60 Hz 下 240 帧左腕始终低于左肘至少 20 厘米，右腕、头和双踝轨迹不变。证据在本机 `tools/playtest/runs/20261230-low-elbow/`。
+[左肘三版对照](https://momo.3q.hair/preview/wraith/offer-elbow.mp4)前四秒正面，后四秒斜侧面。左边是抬升 4.7 厘米的低版（Motions `344f8aa`），中间是当前的 9.9 厘米，右边是抬升 15.4 厘米的高版（`e8f6f4d`）。当前左肘前送 25.0 厘米。60 Hz 下 240 帧左腕始终低于左肘至少 20 厘米，右腕、头和双踝轨迹不变。证据在本机 `tools/playtest/runs/20261230-mid-elbow/`。
 
 普通直道上，玩家站定时她一直快走到加速。只有面对她连续后退超过 34 厘米，且她还在直道快走的前 1.72 秒、距离在 4.8 到 8.6 米之间，才会挑起脚跟跳着跟两拍。一次追赶只做一次，不改变追赶速度。20 和 60 Hz 下整段都有 8 次落脚，含前后快步。原地站定、后退和中途转进水房分别测试。
 
