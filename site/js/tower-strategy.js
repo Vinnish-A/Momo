@@ -1,98 +1,18 @@
-import { gallery } from './tower-gallery.js';
+import { gallery, inGallery } from './tower-gallery.js';
+import { publicRoute, publicSight, coverSpots, publicExits } from './tower-space.js';
 
-// 她只对玩家实际听过的门感兴趣。房号用来区分同一开间两侧的住户，
-// 不查询真门标志，也不拿她的巡逻范围向玩家暗示目标的横坐标。
-export function doorVisits() {
-  const heard = new Map();
-  function listen({ code, floor, x, z }) {
-    if (floor !== 5) return;
-    const old = heard.get(code);
-    if (old && !old.left) return;
-    for (const door of heard.values()) door.remaining *= .5;
-    heard.set(code, { code, x, z, left: false, ready: !!old, remaining: 45 });
-  }
-  function observe(dt, state) {
-    for (const door of heard.values()) {
-      door.remaining -= dt;
-      if (door.remaining <= 0) { heard.delete(door.code); continue; }
-      const d = Math.hypot(state.px - door.x, state.pz - door.z);
-      if (state.floor !== 5 || d > 3) door.left = true;
-      else if (door.left && state.zone === 'corridor' && d < 1.65) {
-        door.left = false;
-        door.ready = true;
-      }
-    }
-  }
-  function target() {
-    let chosen = null;
-    for (const door of heard.values()) {
-      if (door.ready && (!chosen || door.remaining > chosen.remaining)) chosen = door;
-    }
-    return chosen;
-  }
-  return { listen, observe, target, reset: () => heard.clear() };
-}
+const unit = x => Math.min(1, Math.max(0, x));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const corners = coverSpots().filter(p => p.kind === 'hall');
+const washCorners = coverSpots().filter(p => p.kind === 'wash');
+const gates = publicExits().filter(p => p.kind === 'gallery');
 
-// 按剩余体力估计最早到达时刻。体力用完后，玩家可以一边走一边恢复，
-// 按交替走跑的平均速度给拦截留出保守估计，不要求玩家先站定休息。
+// 按当前体力估计玩家最快能到的时间。耗尽后按走跑交替的平均速度计算。
 function arrival(distance, sprintSpeed, stamina, physics) {
   const sprint = Math.min(distance / sprintSpeed, stamina);
   const share = physics.staminaMax / (physics.staminaMax + physics.staminaRegenTime);
   const pace = share * sprintSpeed + (1 - share) * physics.walkSpeed;
   return sprint + (distance - sprint * sprintSpeed) / pace;
-}
-
-const halfway = (gallery.west + gallery.middle) / 2;
-const gateAt = x => x < halfway ? gallery.west : gallery.middle;
-
-// 从一口进、另一口出，沿主廊回到原口才算一圈。进屋、换层或从原口
-// 退出都打断这段记忆。再进同一口要走过门槛才押一次，站在门口不续押。
-export function galleryLaps() {
-  let entry, lastEntry, returned, remaining;
-  function reset() {
-    entry = lastEntry = null;
-    returned = false;
-    remaining = 0;
-  }
-  reset();
-  function observe(dt, { floor, zone, px, pz }, previous) {
-    if (floor !== gallery.floor || (zone !== 'gallery' && zone !== 'corridor' &&
-        !(zone === 'stair' && px >= -20 && px < 0))) {
-      reset();
-      return null;
-    }
-    if (zone !== 'gallery') {
-      if (previous === 'gallery') {
-        lastEntry = entry !== gateAt(px) ? entry : null;
-        remaining = 20;
-        entry = null;
-        returned = false;
-      }
-      if (zone === 'corridor' && Math.abs(px - halfway) < .5) returned = true;
-    } else {
-      if (previous !== 'gallery') entry = gateAt(px);
-      if (returned && remaining > 0 && entry === lastEntry && pz >= 3) {
-        returned = false;
-        return entry;
-      }
-    }
-    remaining -= dt;
-    return null;
-  }
-  return { observe, reset };
-}
-
-export function galleryPlan(state, physics, entry, freeze) {
-  const { monster: m, pz } = state;
-  const exit = entry === gallery.west ? gallery.middle : gallery.west;
-  const gate = exit === gallery.west ? gallery.westGate : gallery.middleGate;
-  // 玩家沿内沿抄近路，从门洞边缘穿出。她要走完主廊，还得留出转身时间。
-  const rail = gallery.z - .6;
-  const distance = rail - pz + (gallery.middle - gallery.west - .9) + rail - gate;
-  const player = arrival(distance, physics.sprintCorridorSpeed, state.stamina, physics);
-  const ghost = Math.hypot(exit - m.x, m.z) / physics.monsterStalkSpeed
-    + Math.max(freeze, m.stunTimer) + physics.monsterTurnStun;
-  return { player, ghost, cut: ghost < player, spot: { x: exit, z: 0 } };
 }
 
 export function canReachLanding(state, physics, x, freeze) {
@@ -106,19 +26,111 @@ export function canReachLanding(state, physics, x, freeze) {
   return ghost < player;
 }
 
-// 玩家已经到了水槽侧面。她赌玩家从水槽后边绕，仍允许玩家中途折返。
-// 本次出口比上一次猜测更可信，尤其是她曾经押错的那一次。
-export function washPlan(state, physics, spot, lastExit, laneZ) {
-  const { monster: m, px, pz } = state;
-  const around = Math.hypot(Math.abs(px) - 1.14, Math.max(0, pz + 4.04))
-    + 2 * 1.14 + 4.04 - 1.62;
-  const player = arrival(around, physics.sprintCorridorSpeed, state.stamina, physics);
-  // 沿走廊走到加宽处，再往中柱收步。进门切断视线带来的硬直已在场景中消耗。
-  const side = Math.sign(m.x), waypoint = 2.15 * side;
+// 同一把尺子比较眼前的追赶和未来的机会。分数是偏好，不是抓获概率。
+// 近处能看见人、直道已经加速时，放弃这段追逐的代价最高。
+function pursuit(distance, visible, running, surge) {
+  return .19 + .46 * Math.exp(-distance / 4) + (visible ? .14 : 0) +
+    (running ? .08 : 0) + (visible && running ? .25 + .19 * surge : 0);
+}
 
-  const travel = Math.abs(m.x) > 2.25
-    ? Math.hypot(m.x - waypoint, m.z + laneZ - .1) + Math.hypot(spot.x - waypoint, spot.z + laneZ - .1)
-    : Math.hypot(spot.x - m.x, spot.z - m.z);
-  const ghost = travel / physics.monsterStalkSpeed + .45; // 收步、伸手到触框，实际声音仍等接触事件
-  return { player, ghost, cut: ghost < player && lastExit !== 'back' };
+function utility({confidence, player, ghost, hidden, light, exposure, saving}, backtrack) {
+  const lead = unit((player - ghost) / 2);
+  // 抄近路能省的追赶时间也有价值。余量不足一次决策周期时，优先继续跟进。
+  const benefit = .81 + lead * .22 + (hidden ? .14 : 0) + .23 * saving;
+  const lost = .13 * (1 - confidence) + .025 * ghost + .055 * Math.max(0, player - 4) +
+    .16 * exposure + .14 * backtrack + (light ? .07 : 0);
+  return confidence * benefit * unit((player - ghost) * 6) - lost;
+}
+
+// 只给已经能从当前公共区域走到的点估价。走位和估时共用同一条折线。
+// 不接收房间列表、真门、键盘或剧情分支。
+export function chooseHunt({player, m, physics, intent, freeze, visible, lamps, lit, washOpen}) {
+  const direct = publicRoute(m, player);
+  const separation = dist(player,m), running = m.mode === 'chase';
+  const chase = {kind:'chase', confidence:1, ghost:direct.distance / physics.monsterStalkSpeed,
+    score:pursuit(separation,visible,running,unit(m.losDuration / physics.monsterLosAccelDelay))};
+  const options = [chase];
+  let best = chase;
+  // 近身不能收招改守位。另一跑和住宅内沿用原先的寻路。
+  if (!Number.isFinite(direct.distance) || (visible && separation <= 2.9))
+    return {chosen:chase.kind, best, options};
+
+  function offer(kind, spot, confidence, seconds, setup, extra = {}) {
+    const route = publicRoute(m, spot);
+    if (!Number.isFinite(route.distance) || !Number.isFinite(seconds)) return;
+    const ghost = route.distance / physics.monsterStalkSpeed + Math.max(freeze,m.stunTimer) +
+      setup + route.turns * .075;
+    const hidden = !publicSight(player,spot);
+    // 守位本身就在灯下。临门的剧情闪光不参与给调查过的门打分。
+    const light = kind !== 'guard' && lit(spot);
+    const exposure = kind === 'cover' ? route.points.slice(1).filter(p => publicSight(player,p)).length /
+      Math.max(1,route.points.length - 1) : 0;
+    const saving = unit((direct.distance + (extra.detour || 0) - route.distance) / physics.monsterStalkSpeed);
+    const option = {kind, spot, route, confidence, player:seconds, ghost, hidden, light, saving,
+      exposure, late:ghost >= seconds, ...extra};
+    option.score = utility(option, intent.backtrack);
+    options.push(option);
+    if (!option.late && option.score > best.score) best = option;
+  }
+  const eta = d => arrival(d,physics.sprintCorridorSpeed,player.stamina,physics);
+  const {wash, gallery:outside, door, direction} = intent;
+  if (outside && player.z >= 3 && !inGallery(m.x,m.z) && !visible) {
+    const exit = gates.find(p=>p.x===outside.exit);
+    const mid = (outside.entry+exit.x)/2;
+    const via = (player.x-mid)*(exit.x-mid)<0 ? [{x:mid,z:gallery.z-.6}] : [];
+    const remaining = publicRoute(player,exit,{via});
+    offer('gallery',{x:exit.x,z:0},outside.confidence,eta(remaining.distance),physics.monsterTurnStun,
+      {entry:outside.entry,detour:remaining.distance});
+  }
+  if (wash && washOpen && running && player.z <= -2.76 && player.x * wash.entry > 0 &&
+      m.x * wash.entry > 0 && m.z > -1.25 && !inGallery(m.x,m.z)) {
+    const spot = washCorners.find(p=>p.watch.x===wash.exit);
+    const around = publicRoute(player,spot.watch,{via:[{x:0,z:-4.1}]});
+    offer('wash',spot,wash.confidence,eta(around.distance),.45,{entry:Math.sign(wash.entry),detour:around.distance});
+  }
+  if (player.zone === 'corridor') {
+    if (door && !running && !inGallery(m.x,m.z)) {
+      for (const lamp of lamps) {
+        if (lamp.dead || lamp.brokenFlicker || Math.abs(lamp.x-door.x)>=3) continue;
+        const spot={x:lamp.x,z:0};
+        if ((spot.x-player.x)*(m.x-player.x)<=0 || Math.abs(spot.x-player.x)<=3.2) continue;
+        const attention = door.confidence * (1 - .035 * Math.abs(lamp.x-door.x));
+        // 她在赌玩家下次回访，最多把五秒花在赶往守位上。
+        offer('guard',spot,attention,5,0,{code:door.code,lamp});
+      }
+    }
+    if (!visible && !m.peek && Math.abs(direction)>.12) {
+      for (const spot of corners) {
+        const forward = (player.x-spot.watch.x)*spot.approach;
+        if (forward <= 0 || direction * spot.approach >= 0 || publicSight(player,spot) ||
+            !publicSight(player,spot.hand)) continue;
+        const confidence = unit(Math.abs(direction)*1.95) * Math.exp(-forward/24);
+        // 走路时有时间藏得更深；来人突然冲刺时仍须能及时赶到。
+        const pace = Math.max(physics.walkSpeed,Math.abs(direction)*physics.sprintCorridorSpeed);
+        offer('cover',spot,confidence,forward/pace,1.2,{pace});
+      }
+    }
+  }
+  return {chosen:best.kind,best,options};
+}
+
+// 有了落脚点以后继续观察。已付出的路程不再计入比较，轻微摇摆不换招。
+// 已经听见/看见的近身机会逐帧处理，不必等下一次评分。
+export function reconsiderCover(plan, player, m, intent, physics, visible) {
+  const d = (player.x-plan.spot.watch.x)*plan.spot.approach;
+  const forward = -intent.direction * plan.spot.approach;
+  const approach = Math.max(forward*physics.sprintCorridorSpeed,physics.walkSpeed);
+  const seconds = Math.max(0,d) / approach;
+  const remaining = publicRoute(m,plan.spot).distance / physics.monsterStalkSpeed;
+  const confidence = unit(forward*1.95) * Math.exp(-Math.max(0,d)/24);
+  const score = utility({...plan,confidence,player:seconds,ghost:remaining},intent.backtrack);
+  const chase = pursuit(dist(m,player),visible,false,0);
+  // 刹住脚看墙角和真的退走有不同代价。已经站稳时等她露面，
+  // 中途停下来也只会让她转追。走远、速度又反向才让她扑空。
+  const reverse = d > plan.nearest + .2 && forward < -.04;
+  const losing = plan.elapsed > .55 && score + .14 < chase;
+  const exposed = visible && (!plan.arrived || dist(m,player) < 3.25);
+  return {score,chase,seconds,d,reverse,
+    pursue: exposed || d <= 0 || (!plan.arrived && (remaining >= seconds || (losing && !reverse))),
+    abandon: losing && reverse};
 }

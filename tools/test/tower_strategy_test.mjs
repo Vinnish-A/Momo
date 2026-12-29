@@ -1,122 +1,85 @@
-// 不开浏览器，先核对她能不能赶上以及她是依据什么记住一扇门。
 import assert from 'node:assert/strict';
-import { canReachLanding, doorVisits, galleryLaps, galleryPlan, washPlan } from '../../site/js/tower-strategy.js';
+import { canReachLanding, chooseHunt, reconsiderCover } from '../../site/js/tower-strategy.js';
 import { gallery } from '../../site/js/tower-gallery.js';
 
 const physics = {
-  walkSpeed: 1.5, sprintStairSpeed: 2.1, sprintCorridorSpeed: 3.1,
+  walkSpeed: 1.5, sprintStairSpeed: 2.1, sprintCorridorSpeed: 3.1, monsterLosAccelDelay:3,
   staminaMax: 7, staminaRegenTime: 1.5, monsterStalkSpeed: 3.55, monsterTurnStun: .5,
 };
 
-const visits = doorVisits();
-const p = { floor: 5, zone: 'corridor', px: 8, pz: -.5 };
-const door = { floor: 5, code: '0505', x: 8, z: -.9 };
-visits.listen({...door, floor: 4, code: '0405'});
-visits.observe(.1, {...p, floor: 4});
-visits.observe(.1, p);
-assert.equal(visits.target(), null);
-visits.listen(door);
-for (let i=0; i<20; ++i) {
-  p.px = 8 + .5 * Math.sin(i);
-  visits.observe(.1, p);
-  visits.listen(door);
+const ghost = (x,z,mode='chase') => ({x,z,mode,losDuration:0,stunTimer:0});
+const player = (x,z,zone='corridor') => ({x,z,zone,stamina:7});
+function compare(p, m, forecast, extra={}) {
+  const result = chooseHunt({player:p,m,physics,intent:{backtrack:0,direction:0,...forecast},
+    visible:false,lamps:[],freeze:0,lit:()=>false,washOpen:true,...extra});
+  assert.equal(result.options[0].kind,'chase');
+  assert(result.options.every(o=>Number.isFinite(o.score) && (o.late || o.score<=result.best.score)));
+  assert(!result.best.late);
+  return result;
 }
-assert.equal(visits.target(), null);
-visits.observe(1, {...p, px: 11.2});
-visits.observe(1, {...p, px: 8, zone: 'open_room'});
-assert.equal(visits.target(), null);
-visits.observe(1, {...p, px: 8});
-assert.equal(visits.target().code, '0505');
-visits.observe(1, {...p, px: 4.2});
-visits.listen({...door, code: '0507', x: 4.2});
-visits.observe(1, {...p, px: 8});
-visits.observe(1, {...p, px: 4.2});
-assert.equal(visits.target().code, '0507');
-// 换查一户把旧记录剩余时间减半，505 先过期。507 在原地不能重复消费。
-visits.target().ready = false;
-visits.observe(21, {...p, px: 4.2});
-visits.observe(1, p);
-assert.equal(visits.target(), null);
-visits.observe(46, p);
-assert.equal(visits.target(), null);
-visits.listen(door);
-visits.reset();
-visits.observe(1, {...p, px: 12});
-visits.observe(1, p);
-assert.equal(visits.target(), null);
 
-for (const side of [-1,1]) {
-  const player = {px: side*21.6, pz: -1.25, stamina: 7, monster:{x: side*9,z:0,stunTimer:0}};
-  const landing = freeze => canReachLanding(player, physics, side*13.15, freeze);
+for (const s of [-1,1]) {
+  const stairs = {px:s*21.6,pz:-1.25,stamina:7,monster:ghost(s*9,0)};
+  const landing = freeze => canReachLanding(stairs,physics,s*13.15,freeze);
   assert(landing(0));
   assert(!landing(.9));
-  player.monster.x = -side*10;
+  stairs.monster.x = -s*10;
   assert(!landing(0));
 
-  const crossing = {px:side*1.25,pz:-2.8,stamina:6,monster:{x:side*3,z:-.5}};
-  const plan = previous => washPlan(crossing, physics,{x:-side*.71,z:-1.24},previous,.6);
-  assert(plan('through').cut);
-  assert(!plan('back').cut);
-  crossing.monster.x=side*8;
-  assert(!plan('through').cut);
-  const full=plan('through');
-  crossing.stamina=0;
-  const empty=plan('through');
+  const p = player(s*1.34,-2.81,'washroom');
+  const wash = (confidence,x=3.26) => compare(p,ghost(s*x,-.26),
+    {wash:{entry:s*1.25,exit:-s*1.25,confidence}});
+  assert.equal(wash(.55).chosen,'wash');
+  assert.equal(wash(.2).chosen,'chase');
+  assert(wash(.95,8).options[1].late);
+  assert.equal(wash(.95,-3).chosen,'chase');
+  const full=wash(.8).best;
+  p.stamina=0;
+  const empty=wash(.8).best;
   assert(full.player<empty.player);
-  assert.equal(full.ghost, empty.ghost);
+  assert.equal(full.ghost,empty.ghost);
+
+  const from = player(s*11.2,0), m = ghost(s*1.25,-2.1,'away');
+  const toward = {direction:-s*1.5/3.1};
+  const plan = compare(from,m,toward).best;
+  assert.equal(plan.kind,'cover');
+  assert(plan.hidden && plan.spot.x*s>0 && plan.spot.z<0);
+  const bright = compare(from,m,toward,{lit:()=>true});
+  assert(bright.best.score<plan.score);
+  assert.equal(compare(from,m,{direction:s*.48}).chosen,'chase');
+  const late = compare(player(s*5.5,0),ghost(s*1.25,-4.5),{direction:-s});
+  assert.equal(late.chosen,'chase');
+  assert(late.options.some(o=>o.kind==='cover' && o.late));
+  const review = (elapsed,direction) => reconsiderCover({...plan,nearest:5,arrived:true,elapsed},
+    player(s*9,0),plan.spot,{direction,backtrack:.4},physics,false);
+  assert(!review(.3,s*.4).abandon);
+  assert(review(1,s*.4).abandon);
+  assert(!review(1,0).abandon);
+  const sprint = compare(from,m,{direction:-s});
+  assert.equal(sprint.chosen,'cover'); // 她已经在前面，来得及先躲好
+  assert(sprint.best.ghost<sprint.best.player);
+
+  const door = {code:'0505',x:s*6,z:-.9,confidence:.85};
+  const lamps = [{x:s*5.5}];
+  const guard = (x,lamps) => compare(from,ghost(s*x,0,'stalk'),{door},{visible:true,lamps});
+  assert.equal(guard(3,lamps).chosen,'guard');
+  assert.equal(guard(3,[{x:s*5.5,dead:true}]).chosen,'chase');
+  assert.equal(guard(15,lamps).chosen,'chase');
+  const race = compare(from,m,{door,...toward},{lamps});
+  assert(race.options.some(o=>o.kind==='guard') && race.options.some(o=>o.kind==='cover'));
+  const chase = compare(from,ghost(s*9,0),{door,...toward},{visible:true,lamps});
+  assert.equal(chase.chosen,'chase');
 }
 
-for (const [start, end] of [[gallery.middle, gallery.west], [gallery.west, gallery.middle]]) {
-  const laps = galleryLaps();
-  let previous = 'corridor';
-  function visit(px, pz, zone, dt = 1 / 60, floor = 5) {
-    const repeat = laps.observe(dt, { px, pz, zone, floor }, previous);
-    previous = zone;
-    return repeat;
-  }
-  const enter = x => visit(x, 3, 'gallery');
-  const leave = x => visit(x, 1, x === gallery.west ? 'stair' : 'corridor');
-  const hall = dt => visit((start + end) / 2, 0, 'corridor', dt);
-  for (let i = 0; i < 4; i++) {
-    assert.equal(enter(start), null);
-    leave(start);
-  }
-  const lap = () => {
-    assert.equal(enter(start), null);
-    leave(end);
-    hall();
-  };
-  lap();
-  assert.equal(enter(end), null); // 反向
-  leave(end);
-  lap();
-  hall(21);
-  assert.equal(enter(start), null);
-  leave(start);
-  lap();
-  visit(-19, 0, 'stair', .1, 4);
-  hall();
-  lap();
-  laps.reset();
-  hall();
-  lap();
-  assert.equal(visit(start, 2.5, 'gallery'), null);
-  assert.equal(enter(start), start);
-  assert.equal(enter(start), null);
-  leave(start); // 折返以后，原路再进不重押
-  hall();
-  assert.equal(enter(start), null);
-
-  const s = { pz: 3, stamina: 7, monster: { x: start, z: 0, stunTimer: 0 } };
-  const plan = () => galleryPlan(s, physics, start, 0);
-  assert.equal(plan().spot.x, end);
-  assert(plan().cut);
-  const full = plan().player;
-  s.stamina = 0;
-  assert(plan().player > full);
-  assert(!galleryPlan(s, physics, start, 5).cut);
-  s.monster.x = 18;
-  s.monster.stunTimer = 4;
-  assert(!plan().cut);
+for (const [entry,exit] of [[gallery.middle,gallery.west],[gallery.west,gallery.middle]]) {
+  const p = player(entry,3,'gallery');
+  const lap = (confidence,freeze=0) => compare(p,ghost(entry,0),{gallery:{entry,exit,confidence}},{freeze});
+  assert.equal(lap(.2).chosen,'chase');
+  const cut = lap(.78).best;
+  assert.equal(cut.kind,'gallery');
+  assert.equal(cut.spot.x,exit);
+  assert(lap(.99,5).options[1].late);
+  p.stamina=0;
+  assert(lap(.78).best.player>cut.player);
 }
-console.log('PASS 贴门与折返，双向楼梯与水房路程，剩余体力与上次出口，外廊双向整圈与反向、换层、过期');
+console.log('PASS 东西双向直追、上下楼、出口置信度、体力与迟到、墙角遮挡与反悔、灯位和多候选比较');

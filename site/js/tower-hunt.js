@@ -2,7 +2,9 @@
 // 她始终知道玩家在哪。碰撞和抓人仍在 tongzilou.html 里；这里决定她往哪去、什么时候现身、什么时候吓人。
 import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from '/motions/motions/tower-scares.js';
 
-import { canReachLanding, doorVisits, galleryLaps, galleryPlan, washPlan } from './tower-strategy.js';
+import { canReachLanding, chooseHunt, reconsiderCover } from './tower-strategy.js';
+import { huntMemory } from './tower-memory.js';
+import { publicSight } from './tower-space.js';
 
 // 走廊与动作预览按同一段距离计步。近起时不够她跌下再站稳。
 export const chasePace=Object.freeze({search:1.05,walk:2.1,run:3.55,delay:3,stumbleDistance:7.4});
@@ -34,10 +36,14 @@ export function towerHunt(THREE, deps) {
     monsterRig, audio, pan, ear, close, pose, doorOpen, inView, playerForward,
     physics, penLure, litAt, inGallery, galleryBlocks, acoustics } = deps;
   const m = state.monster;
-  const visits = doorVisits();
-  const laps = galleryLaps();
+  const memory = huntMemory();
+  const lamps5 = voiceLights.filter(l => l.floor === 5 && l.zoneKind === 'corridor');
+  const playerPoint = () => ({x:state.px,z:state.pz,zone:state.zone,stamina:state.stamina});
+  const lit = spot => litAt(spot.x,m.y,spot.z,5);
+  let decision, nextThink = 0, lastVisible, triedGallery = false;
+  const cadence = 1 / 6;
   const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
-    flankCooldown: 0, scareGap: 32, washCooldown: 0, entry: 0, wrongWay: 0, lastExit: null, washChoice: null };
+    flankCooldown: 0, scareGap: 32, washCooldown: 0, entry: 0, wrongWay: 0, washChoice: null };
   const events = [];
   const log = name => { events.push(name); WW.bus?.emit?.('tower:' + name, {}); };
 
@@ -249,7 +255,10 @@ export function towerHunt(THREE, deps) {
       z = e * Math.min(Math.abs(edge) + .2, walkLimit(x) - .06);
       along = 'z'; out = e;
     } else return null;
-    const yaw = Math.atan2(px - x, pz - z), left = [Math.cos(yaw), -Math.sin(yaw)];
+    return grip({x,z,along,out,hand:{x:cx,z:cz}});
+  }
+  function grip({x,z,along,out,hand:{x:cx,z:cz}}) {
+    const yaw = Math.atan2(state.px - x, state.pz - z), left = [Math.cos(yaw), -Math.sin(yaw)];
     const open = (cx - x) * left[0] + (cz - z) * left[1];
     return { x, z, along, out, side: Math.sign(open) || 1, hand: { x: cx, y: (m.floor - 1) * floorHeight + 1.22, z: cz } };
   }
@@ -259,6 +268,14 @@ export function towerHunt(THREE, deps) {
     const tr = state.trueTargetRoom;
     if (ambush) {
       if (ambush.arrived) return { wait: true };
+      // 按评分时的同一条路走。逐步贴近折点，不靠重设位置越过墙角。
+      if (ambush.route) {
+        const points = ambush.route.points;
+        while (ambush.turn < points.length-1 &&
+            Math.hypot(m.x-points[ambush.turn].x,m.z-points[ambush.turn].z) <= .021) ambush.turn++;
+        const target = points[ambush.turn] || ambush.spot;
+        return { x:target.x, z:target.z, floor:m.floor, rush:true, publicPath:true };
+      }
       return { ...ambush.spot, floor: m.floor, rush: true };
     }
     if (h.watched) return { wait: true };
@@ -313,6 +330,10 @@ export function towerHunt(THREE, deps) {
     if (m.floor === 5 && (inGallery(m.x, m.z) || inGallery(x, z))) return { x, z };
     if (m.floor === 1 && (m.z - 6.6) * (z - 6.6) < 0 && Math.abs(m.x) > .4) return { x: 0, z: 6.6 + Math.sign(m.z - 6.6) * .6 };   // 先对准铁门的门洞
     const from = area(m.x, m.z), to = area(x, z);
+    if (m.floor===5 && Math.abs(m.x)<2.3 && Math.abs(x)>2.3 && Math.abs(m.z)>laneZ && from==='hall') {
+      // 从中段拐角扑出，先沿斜边收肩再进最窄的一段。
+      return { x:Math.sign(x)*2.35, z:Math.sign(m.z)*(laneZ-.06) };
+    }
     // 从平台追进窄廊，先沿斜边收肩。直接瞄准远处玩家会被碰撞额外横推一步。
     if (Math.abs(m.x) > lastBay && Math.abs(x) <= lastBay && Math.abs(m.z) > laneZ) {
       return { x: Math.sign(m.x) * (lastBay - .05), z: Math.sign(m.z) * (laneZ - .06) };
@@ -337,6 +358,7 @@ export function towerHunt(THREE, deps) {
   // 只在玩家经过岔路时押一次方向。绕错了就留在原地收步，不能换到另一道门。
   let ambush = null, stairs = null;
   function clearAmbush() {
+    if (ambush) { decision = null; nextThink = 0; }
     ambush = null;
     h.watched = h.arrived = false;
     h.wrongWay = 0;
@@ -346,14 +368,18 @@ export function towerHunt(THREE, deps) {
   }
   function commit(kind, target) {
     clearAmbush();
-    ambush = { kind, ...target, elapsed: 0, seen: 0, wait: 0 };
+    ambush = { kind, ...target, turn:1, elapsed: 0, seen: 0, wait: 0 };
     m.losDuration = m.speed = h.stare = 0;
     audio.stopGhostSteps();
     stalk();
     log(kind + '-cut');
   }
   function anticipate(dt, previous, travelX) {
-    const repeat = laps.observe(dt, state, previous);
+    memory.observe(dt, state, previous);
+    if (state.zone !== 'gallery') triedGallery = false;
+    nextThink -= dt;
+    if (state.floor !== 5 || m.floor !== 5 || !['corridor','washroom','gallery'].includes(state.zone))
+      decision = null;
     h.flankCooldown = Math.max(0, h.flankCooldown - dt);
     h.washCooldown = Math.max(0, h.washCooldown - dt);
     const ai = state.directorAi, side = Math.sign(state.px);
@@ -363,56 +389,51 @@ export function towerHunt(THREE, deps) {
       ai.sameStairCount = ai.lastStairSide === side ? ai.sameStairCount + 1 : 1;
       ai.lastStairSide = side;
     }
-    // 她沿走廊走到另一道门，全程经过碰撞解算。身后贴得太近就照常追进来。
-    if (state.zone !== 'washroom') {
-      if (h.entry && previous === 'washroom' && state.zone === 'corridor' && state.floor === 5) {
-        h.lastExit = side === h.entry ? 'back' : 'through';
-      }
-      h.entry = 0;
-    } else if (previous === 'corridor' && state.pz > -1.6) {
+    if (state.zone !== 'washroom') h.entry = 0;
+    else if (previous === 'corridor' && state.pz > -1.6) {
       h.entry = side;
       h.washChoice = null;
     }
-    if (ambush || act || state.sheltered314 || state.lampLock > 0 || m.vanishing) return;
-    if (repeat !== null && !h.wrongWay && m.floor === 5 && !inGallery(m.x, m.z) &&
-        Math.abs(m.x) < 20 && area(m.x, m.z) === 'hall' && flat() > 2.8 && !sees()) {
-      const plan = galleryPlan(state, physics, repeat, monsterRig.freezeStareTimer);
-      if (plan.cut) {
-        commit('gallery', { floor: 5, entry: repeat, spot: plan.spot });
-        return;
-      }
-    }
-    if (h.entry && !h.washChoice && !h.washCooldown && m.mode === 'chase' && m.floor === state.floor &&
-        state.pz < (state.floor === 5 ? -2.76 : -1.65) && state.px * h.entry > .8 && !m.stunTimer) {
-      const spot = peekSpot(-h.entry, true);
-      const canCut = area(m.x, m.z) === 'hall' && flat() > 2.8 && flat() < 10 && m.x * h.entry > 0;
-      if (state.floor === 5) {
-        const plan = washPlan(state, physics, spot, h.lastExit, laneZ);
-        h.washChoice = { ...plan, cut: canCut && plan.cut };
-        if (!h.washChoice.cut) { log('wash-follow'); return; }
-      }
-      if (canCut) {
-        commit('wash', { floor: state.floor, entry: h.entry, spot });
-        h.washCooldown = 18;
-        return;
-      }
-    }
-    // 被玩家带到假门后也会守在那里。已经追上来的时候，不能靠反复听门让她停住。
-    if (state.floor === 5 && state.zone === 'corridor' && m.floor === 5 && m.mode !== 'chase' &&
-        !h.wrongWay && !m.peek && !m.onStairs && !inGallery(m.x, m.z) && area(m.x, m.z) === 'hall') {
-      const door = visits.target();
-      if (door) {
-        const lamp = voiceLights.filter(l => l.floor === 5 && l.zoneKind === 'corridor' &&
-            !l.dead && !l.brokenFlicker && Math.abs(l.x - door.x) < 3)
-          .sort((a,b) => Math.abs(a.x - door.x) - Math.abs(b.x - door.x))[0];
-        // 留出靠近的距离，不能为了去守门而从玩家身边穿过去。
-        if (lamp && (lamp.x - state.px) * (m.x - state.px) > 0 &&
-            Math.min(Math.abs(lamp.x - state.px), Math.abs(m.x - state.px)) > 3.2) {
-          door.ready = false;
-          commit('guard', { floor: 5, lamp, code: door.code, spot: { x: lamp.x, z: 0 } });
+    if (ambush || act || state.sheltered314 || state.lampLock > 0 || m.vanishing || h.wrongWay > 0) return;
+
+    if (state.floor === 5 && m.floor === 5 && Math.abs(m.y-4*floorHeight)<.12 &&
+        (state.zone==='gallery' || state.zone==='washroom' || state.zone==='corridor')) {
+      const visible = sees() && publicSight(m,playerPoint());
+      const reachedTrough = h.entry && !h.washChoice && state.pz <= -2.76 && m.mode==='chase';
+      if (nextThink<=0 || previous!==state.zone || visible!==lastVisible || reachedTrough) {
+        nextThink = cadence;
+        lastVisible = visible;
+        const intent = memory.forecast();
+        if (triedGallery) intent.gallery = null;
+        const result = chooseHunt({
+          player:playerPoint(), m, physics, intent, visible, lamps:lamps5, lit,
+          freeze:monsterRig.freezeStareTimer,
+          washOpen:!h.washCooldown && !h.washChoice && !m.stunTimer
+        });
+        const {best,chosen} = result;
+        // 调试只记候选分数和时间，不把 Three 对象、导航路径或提示送进画面。
+        decision = {chosen, options:result.options.map(({kind,score,confidence,player,ghost,late,spot}) =>
+          ({kind,score,confidence,player,ghost,late,point:spot?.id}))};
+        if (reachedTrough && !m.stunTimer) {
+          const plan = result.options.find(o=>o.kind==='wash');
+          h.washChoice = {cut:chosen==='wash',player:plan?.player,ghost:plan?.ghost};
+          if (!h.washChoice.cut) log('wash-follow');
+        }
+        if (chosen!=='chase') {
+          if (chosen==='wash') h.washCooldown = 18;
+          if (chosen==='gallery') triedGallery = true;
+          if (chosen==='guard') memory.miss('guard');
+          if (chosen==='cover') best.nearest = Math.abs(state.px-best.spot.watch.x);
+          commit(chosen,{...best,floor:5});
           return;
         }
       }
+    } else if (state.floor !== 5 && h.entry && !h.washCooldown && m.mode === 'chase' &&
+        m.floor === state.floor && state.pz < -1.65 && state.px * h.entry > .8 && !m.stunTimer &&
+        area(m.x,m.z)==='hall' && flat()>2.8 && flat()<10 && m.x*h.entry>0) {
+      commit('wash',{floor:state.floor,entry:h.entry,spot:peekSpot(-h.entry,true)});
+      h.washCooldown=18;
+      return;
     }
 
     // 楼梯截路只用已在下一层、来得及沿主廊跑到灯下的同一个人。
@@ -440,13 +461,26 @@ export function towerHunt(THREE, deps) {
     const a = ambush;
     a.elapsed += dt;
     const wash = a.kind === 'wash', guard = a.kind === 'guard', gallery = a.kind === 'gallery';
-    const doubledBack = gallery
+    const cover = a.kind === 'cover';
+    let giveUp = false;
+    if (cover && state.floor===a.floor && state.zone==='corridor') {
+      if (flat()<2.6 && publicSight(m,playerPoint())) return true;
+      if (nextThink<=0 || !a.review) {
+        nextThink = cadence;
+        a.review = reconsiderCover(a,playerPoint(),m,memory.forecast(),physics,publicSight(m,playerPoint()));
+        a.nearest = Math.min(a.nearest,a.review.d);
+        if (a.review.pursue) return true;
+        giveUp = a.review.abandon;
+      }
+    }
+    const doubledBack = cover ? giveUp || state.zone!=='corridor' || state.floor!==a.floor : gallery
       ? state.floor !== a.floor || (state.zone !== 'gallery' && Math.abs(state.px - a.entry) < 1)
       : wash
       ? state.zone !== 'washroom' && (state.px * a.entry > 0 || state.floor !== a.floor)
       : guard ? state.floor !== a.floor
       : a.lit ? Math.abs(state.py - m.y) > .85 : state.floor !== a.floor && state.zone !== 'stair';
     if (doubledBack || a.elapsed > 12) {
+      if (a.floor === 5 && (gallery || wash)) memory.miss(a.kind);
       log(a.kind + '-miss');
       hide();
       h.rest = 2.4;
@@ -460,12 +494,29 @@ export function towerHunt(THREE, deps) {
       if (Math.hypot(m.x - a.spot.x, m.z - a.spot.z) > .06) return false;
       a.arrived = true;
       if (wash) {
-        m.peek = a.spot;
+        m.peek = a.route ? grip(a.spot) : a.spot;
         log('wash-peek');
       } else {
         m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
         log(a.kind + '-wait');
       }
+    }
+    if (cover) {
+      a.wait += dt;
+      m.yaw = Math.atan2(state.px-m.x,state.pz-m.z);
+      // 让动作随来人接近展开。人还远时只贴墙，临近时让手先露出来。
+      if (!m.peek && (a.review.seconds < 3.4 || a.wait >= 3.5)) {
+        m.peek = grip(a.spot);
+        log('cover-peek');
+      }
+      if (m.peek) {
+        a.shown = (a.shown || 0) + dt;
+        if (!a.breathed && a.shown > 1.8) {
+          a.breathed = true;
+          acoustics.breath(m);
+        }
+      }
+      return a.shown >= 2.8 || a.wait >= 5;
     }
     if (gallery) {
       m.yaw = 0; // 朝南看住门洞，不隔墙跟着玩家转头
@@ -684,9 +735,11 @@ export function towerHunt(THREE, deps) {
     resetRoute() {
       clearAmbush();
       stairs = null;
-      visits.reset();
-      laps.reset();
-      h.washChoice = h.lastExit = null;
+      memory.reset();
+      decision = lastVisible = null;
+      triedGallery = false;
+      nextThink = 0;
+      h.washChoice = null;
       h.entry = h.washCooldown = h.flankCooldown = h.unseen = h.stare = 0;
       state.directorAi.sameStairCount = 0;
       state.directorAi.lastStairSide = null;
@@ -696,14 +749,13 @@ export function towerHunt(THREE, deps) {
     force(id) { act = { watcher: pickWatcher, hand: pickHand }[id](); return !!act; },
     at: () => act && (act.room ? [act.room.x, act.room.z] : [figure.root.position.x, figure.root.position.z]),
     chasing, searching, reveals, walk, hide, hear, anticipate, doorstep, dressFloors, events, dark,
-    listen: visits.listen,
+    listen(room) { memory.listen(room); nextThink = 0; },
     cutting: () => !!ambush && !ambush.arrived,
     tick(dt, now) {
       if (state.endingTriggered) return;
-      visits.observe(dt, state);
       overFace(dt, now); overhead(dt, now); scares(dt);
       lamps();
     },
-    status: () => ({ goal: h.goal, unseen: h.unseen, rest: h.rest, stare: h.stare, watched: h.watched, waited: h.waited, near: nearness(), guard: ambush?.code || null, lastExit: h.lastExit, washChoice: h.washChoice, ambush: ambush?.kind || null, act: act?.id || null, hair: { ...hair, rig: undefined }, events: events.slice() })
+    status: () => ({ goal: h.goal, unseen: h.unseen, rest: h.rest, stare: h.stare, watched: h.watched, waited: h.waited, near: nearness(), guard: ambush?.code || null, decision, lastExit:memory.forecast().lastExit, washChoice: h.washChoice, ambush: ambush?.kind || null, act: act?.id || null, hair: { ...hair, rig: undefined }, events: events.slice() })
   };
 }

@@ -3943,7 +3943,12 @@
         l.color.setHex(wash ? 0x90b0be : 0xe2a468);
         l.distance = 5.2;
         // 水槽朝门的瓷砖反光，左右两边的指尖都能沾上一点。
-        if (v) l.position.set(v.x, v.y - 1.05, v.z + (wash ? 1.05 : 0));
+        // 五楼水房两侧的走廊砖墙反光落在拐角，跟随这盏灯亮灭，位置不追着人跑。
+        if (v?.floor === 5 && v.zoneKind === 'corridor' && Math.abs(v.x) === 5.5) {
+          l.position.set(Math.sign(v.x) * 3.05, v.y - 1.42, 0);
+          l.intensity *= 2.1;
+          l.distance = 3.7;
+        } else if (v) l.position.set(v.x, v.y - 1.05, v.z + (wash ? 1.05 : 0));
       });
       // 失衡撑地时的反光固定在预计落点前方，不跟着人滑动。
       // 借用已有的第二盏反射灯，给坏灯闪灭期间的撑地留出完整轮廓。
@@ -4278,11 +4283,12 @@
         // 不露面、摸近：去处由 tower-hunt.js 给
         if (route && !route.wait) {
           if ((step = climb(m, route.floor, route.east ?? m.x >= 0, BUILDING.floorHeight))) ({ x: tx, z: tz } = step);
+          else if (route.publicPath) ({ x: tx, z: tz } = route);
           else ({ x: tx, z: tz } = hunt.walk(route.x, route.z));
         }
       }
 
-      if (m.floor === gallery.floor && m.speed > .01 && (inGallery(m.x,m.z) || inGallery(tx,tz)))
+      if (!route?.publicPath && m.floor === gallery.floor && m.speed > .01 && (inGallery(m.x,m.z) || inGallery(tx,tz)))
         ({x:tx,z:tz} = galleryStep(m,tx,tz,hunt.walk));
       const fromX=m.x,fromZ=m.z;
       if (m.speed <= .01 || Math.hypot(tx-m.x,tz-m.z) <= .02) dash.stop();
