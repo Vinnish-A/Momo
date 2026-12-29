@@ -28,7 +28,7 @@ export function climb(m, goalFloor, east, floorHeight) {
 }
 
 export function towerHunt(THREE, deps) {
-  const { WW, seize, state, scene, voiceLights, roomsList, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
+  const { WW, seize, state, scene, voiceLights, roomsList, wallAt, walkLimit, laneZ, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
     monsterRig, audio, pan, ear, close, pose, doorOpen, playerForward } = deps;
   const m = state.monster;
   const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
@@ -132,17 +132,17 @@ export function towerHunt(THREE, deps) {
     const ps = Math.abs(state.px) > 17.8, ms = Math.abs(m.x) > 17.8;
     if (ps && ms) return state.px * m.x > 0 && d < 7;
     if (dy > 1.1) return false;
-    const washP = state.pz < -1.6, washM = m.z < -1.6;
+    const washP = state.zone === 'washroom', washM = Math.abs(m.x) < 2.2 && m.z < -1.6;
     if (washP && washM) return true;
-    const inP = Math.abs(state.pz) > 1.6, inM = Math.abs(m.z) > 1.6;
+    const inP = Math.abs(state.pz) > wallAt(state.px) + .05, inM = Math.abs(m.z) > wallAt(m.x) + .05;
     if (inP && inM) return state.pz * m.z > 0 && d < 3.2;   // 同一间空房
     if (inP || inM) {   // 一个在门里一个在走廊：只有视线正好穿过门洞才看得见
       const [ix, iz, ox, oz] = inP ? [state.px, state.pz, m.x, m.z] : [m.x, m.z, state.px, state.pz];
-      const x = ix + (ox - ix) * (Math.sign(iz) * 1.5 - iz) / (oz - iz);
+      const x = ix + (ox - ix) * (Math.sign(iz) * (wallAt(ix) - .05) - iz) / (oz - iz);
       if (washP || washM) return Math.abs(Math.abs(x) - 1.25) < .44;
       const r = roomAt(ix, iz); if (!r || Math.abs(x - r.x) > .44) return false;
       // 门板往屋里开，也挡视线
-      const e = freeEdge(r), k = Math.sign(iz), hx = r.x - e * .46, hz = k * 1.55, a = Math.abs(r.doorAngle);
+      const e = freeEdge(r), k = Math.sign(iz), hx = r.x - e * .46, hz = r.z, a = Math.abs(r.doorAngle);
       const lx = e * .96 * Math.cos(a), lz = k * .96 * Math.sin(a), dx = ox - ix, dz = oz - iz, det = dx * lz - dz * lx;
       const t = ((hx - ix) * lz - (hz - iz) * lx) / det, u = ((hx - ix) * dz - (hz - iz) * dx) / det;
       return !(t > 0 && t < 1 && u > 0 && u < 1);
@@ -227,12 +227,19 @@ export function towerHunt(THREE, deps) {
       const wash = state.zone === 'washroom', r = !wash && roomAt(px, pz); if (!wash && !r) return null;
       const s = Math.sign(pz), dx = wash ? (m.x < 0 ? -1.25 : 1.25) : r.x;
       const e = wash ? Math.sign(dx) : freeEdge(r);   // 门板往里开，没门板挡着的那一边
-      cx = dx + e * .5; cz = s * 1.48; z = s * 1.12;
-      if (Math.abs(pz) < 2) return null;
-      x = cx + (cx - px) * (z - cz) / (cz - pz) + e * .2; along = 'x'; out = e; door = { x: wash ? dx : dx + e * .2, z: s * 1.2 };
+      const wall = wash ? wallAt(dx) : Math.abs(r.z);
+      cx = dx + e * .5; cz = s * (wall - .07); z = s * (wall - .43);
+      if (Math.abs(pz) < wall + .45) return null;
+      x = cx + (cx - px) * (z - cz) / (cz - pz) + e * .2;
+      // 水房外侧紧靠收窄的转角。手留在门框上，身体退回实际走得到的位置。
+      if (wash) {
+        x = e * Math.min(Math.abs(x), Math.abs(cx) + .15);
+        z = s * Math.min(Math.abs(z), walkLimit(x));
+      }
+      along = 'x'; out = e; door = { x: wash ? dx : dx + e * .2, z: s * (wall - .35) };
     } else if (state.zone === 'corridor' && Math.abs(m.x) > 17.8 && flat() > 3.5 && flat() < 15) {
       const d = Math.sign(m.x), e = Math.sign(m.z) || 1;
-      cx = d * 18.17; cz = e * 1.55; x = d * 18.5;
+      cx = d * 18.17; cz = e * wallAt(cx); x = d * 18.5;
       z = cz + (cz - pz) * (x - cx) / (cx - px) + e * .2; along = 'z'; out = e; door = { x: d * 18.3, z: 0 };
     } else return null;
     const yaw = Math.atan2(px - x, pz - z), left = [Math.cos(yaw), -Math.sin(yaw)];
@@ -278,7 +285,7 @@ export function towerHunt(THREE, deps) {
 
   // 同一层里从她站的地方走到目标：进出水房、空房间、一楼门厅都得过门
   const roomAt = (x, z) => roomsList.find(r => r.floor === m.floor && Math.sign(r.z) === Math.sign(z) && Math.abs(x - r.x) < 1.55);
-  const area = (x, z) => Math.abs(z) < 1.3 || Math.abs(x) > 17.8 ? 'hall' : Math.abs(x) < 2.2 && z < 0 ? 'wash'
+  const area = (x, z) => Math.abs(z) < wallAt(x) - .25 || Math.abs(x) > 17.8 ? 'hall' : Math.abs(x) < 2.2 && z < 0 ? 'wash'
     : Math.abs(x) < 2.2 && m.floor === 1 ? 'foyer' : roomAt(x, z) || 'hall';
   // 水房中间一排水池（|x|<1.14，z -4.04…-2.76）：挡在中间就从近的一头绕
   function aroundTrough(x, z) {
@@ -296,8 +303,9 @@ export function towerHunt(THREE, deps) {
     const here = from === 'hall' ? to : from, out = from !== 'hall';
     const door = here === 'wash' ? (m.x < 0 ? -1.25 : 1.25) : here === 'foyer' ? Math.max(-1.6, Math.min(1.6, m.x)) : here.x;
     const side = here === 'wash' ? -1 : here === 'foyer' ? 1 : Math.sign(here.z);
-    if (Math.abs(m.x - door) > .3) return { x: door, z: side * (out ? 2.2 : .95) };
-    return { x: door, z: side * (out ? .6 : 2.25) };
+    const wall = wallAt(door);
+    if (Math.abs(m.x - door) > .3) return { x: door, z: side * (out ? wall + .65 : laneZ - .15) };
+    return { x: door, z: side * (out ? laneZ : wall + .7) };
   }
 
   // 截：老走同一部楼梯，她就从走廊另一头出来
@@ -426,19 +434,29 @@ export function towerHunt(THREE, deps) {
     p.rotation.set(-Math.PI / 2, 0, 0); if (i % 2) p.scale.x = -1;
     p.visible = false; scene.add(p); return p;
   });
-  let printsLeft = 0;
-  function trail(fromX, toX) {
-    const dir = Math.sign(toX - fromX) || 1, y = (state.floor - 1) * floorHeight + .009;
-    const side = state.pz > 0 ? -1 : 1, n = Math.min(prints.length, Math.floor(Math.abs(toX - fromX) / .44));
-    prints.forEach((p, i) => {
-      p.visible = i < n; if (!p.visible) return;
-      // 一脚实一脚拖；到玩家身边时贴着他绕过去
-      const x = fromX + dir * i * .44, beside = Math.exp(-(((x - state.px) / 1.3) ** 2));
-      p.position.set(x, y, (state.pz + side * .5) * beside + (i % 2 ? .11 : -.11));
+  // 远处的旧印一直延到人跟前。灯灭后最后三步绕过玩家，声源和湿印共用落点。
+  const footTimes = [.18, .42, .62];
+  let trailTime = 0, trailFloor = 0, trailCount = 0;
+  function trail(fromX) {
+    const dir = Math.sign(state.px - fromX) || 1;
+    const side = state.pz > 0 ? -1 : 1;
+    const end = Math.max(-17.6, Math.min(17.6, state.px + dir * 1.05));
+    trailCount = Math.min(prints.length, Math.max(4, Math.round(Math.abs(end - fromX) / .55) + 1));
+    trailFloor = state.floor;
+    trailTime = 0;
+    for (let i = 0; i < trailCount; i++) {
+      const p = prints[i], x = fromX + (end - fromX) * i / (trailCount - 1);
+      const beside = Math.exp(-(((x - state.px) / 1.45) ** 2));
+      const z = (state.pz + side * .48) * beside + (i % 2 ? .095 : -.095);
+      p.position.set(x, (trailFloor - 1) * floorHeight + .009, Math.max(-laneZ, Math.min(laneZ, z)));
       p.rotation.z = -dir * Math.PI / 2 + (i % 2 ? .16 : -.05);
+      const beat = i - (trailCount - footTimes.length);
+      p.visible = beat < 0;
       p.material.opacity = .86;
-    });
-    printsLeft = 26;
+      if (beat >= 0) audio.playSample('step_barefoot_' + (beat + 1), {
+        gain: .62, delay: footTimes[beat], pos: ear(x, p.position.y, p.position.z), wet: .15
+      });
+    }
   }
 
   let act = null;
@@ -465,9 +483,16 @@ export function towerHunt(THREE, deps) {
     return { id: 'hand', room: r, t: 0 };
   }
   function scares(dt) {
-    if (printsLeft > 0) {
-      printsLeft -= dt;
-      for (const p of prints) if (p.visible) { p.material.opacity = Math.min(.86, printsLeft * .12); if (printsLeft <= 0) p.visible = false; }
+    if (trailCount) {
+      trailTime += dt;
+      const opacity = Math.min(.86, (26 - trailTime) * .12);
+      for (let i = 0; i < trailCount; i++) {
+        const beat = i - (trailCount - footTimes.length);
+        const p = prints[i];
+        p.visible = state.floor === trailFloor && opacity > 0 && (beat < 0 || trailTime >= footTimes[beat]);
+        p.material.opacity = Math.max(0, opacity);
+      }
+      if (opacity <= 0) trailCount = 0;
     }
     if (act) return play(dt);
     const calm = state.zone === 'corridor' && !staging && !state.screamRuntime.firstLight && !sees() &&
@@ -489,14 +514,11 @@ export function towerHunt(THREE, deps) {
       if (act.lamp) act.lamp.onTimer = Math.max(act.lamp.onTimer, .3);
       WW.action.frame('tower-scare', watcherId, () => watcher(figure, act.t, act.seen));
       if (act.seen > 2.1 || (look && d < 5.2) || act.t > 14 || state.floor !== Math.round(figure.root.position.y / floorHeight) + 1) {
-        const caught = act.seen > .5;
+        const caught = act.seen > .5 && state.zone === 'corridor' && Math.abs(figure.root.position.y - state.py) < .1;
         figure.root.visible = false; act = null; WW.action.endTrack('tower-scare');
         if (caught) {
           dark(.62);
-          const past = figure.root.position.x < state.px ? 1 : -1;
-          trail(figure.root.position.x, state.px + past * 2.6);
-          for (const [i, delay] of [.18, .42, .62].entries())
-            audio.playSample('step_barefoot_' + (i + 1), { gain: .62, delay, pos: { x: i < 2 ? .5 : .15, y: -1.4, z: [-1.6, -.2, 1.1][i] }, wet: .15 });
+          trail(figure.root.position.x);
           audio.playSample('breath_creepy', { gain: .5, delay: .95, offset: 3, maxDur: 1.3, pos: { x: .25, y: -.05, z: .55 }, wet: .08 });
         }
       }

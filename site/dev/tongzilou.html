@@ -463,12 +463,28 @@
       floorHeight: 3.20,
       ceilingHeight: 2.74,
       corridorHalfLen: 18.0,       // 36.0 m corridor
-      corridorVisualHalfW: 1.55,
-      corridorWalkHalfW: 1.25,     // 2.50 m clear width
+      corridorVisualHalfW: .90,
+      lobbyHalfW: 1.55,            // 门厅、水房外和楼梯转角保留会车空间
+      shoulder: .30,
+      bayWidth: 3.80,
       eyeHeight: 1.66,
       bayXs: [15.6, 11.8, 8.0, 4.2, -4.2, -8.0, -11.8, -15.6],
       reservedEasterEggs: new Set(['0314'])
     };
+
+    // 两排门之间只留两人宽，门厅和楼梯口按原开间接回去。
+    const wallZ = BUILDING.corridorVisualHalfW;
+    const laneZ = wallZ - BUILDING.shoulder;
+    const firstBay = BUILDING.bayXs[3] - BUILDING.bayWidth / 2;
+    const lastBay = BUILDING.bayXs[0] + BUILDING.bayWidth / 2;
+    function wallAt(x) {
+      return Math.abs(x) < firstBay || Math.abs(x) > lastBay ? BUILDING.lobbyHalfW : wallZ;
+    }
+    function walkLimit(x) {
+      // 贴墙横跑经过转角时逐渐收回，避免一步横移六十多厘米。
+      const distance = Math.max(firstBay - Math.abs(x), Math.abs(x) - lastBay);
+      return laneZ + Math.min(BUILDING.lobbyHalfW - wallZ, Math.max(0, distance));
+    }
 
     const PHYSICS = {
       walkSpeed: 1.50,
@@ -744,10 +760,6 @@
         map: pbr.tongFloorDiff, normalMap: pbr.concreteNor, normalScale: new THREE.Vector2(0.80, 0.80),
         roughnessMap: pbr.tongFloorRough, roughness: 0.78, metalness: 0.06
       }),
-      floorTerrazzo: new THREE.MeshStandardMaterial({
-        map: pbr.terrazzoDiff, normalMap: pbr.terrazzoNor, normalScale: new THREE.Vector2(0.75, 0.75),
-        roughnessMap: pbr.terrazzoRough, roughness: 0.38, metalness: 0.12
-      }),
       floorSquareTerrazzo: new THREE.MeshStandardMaterial({
         map: sqTerrazzoDiff, normalMap: sqTerrazzoNor, normalScale: new THREE.Vector2(0.75, 0.75),
         roughnessMap: sqTerrazzoRough, roughness: 0.42, metalness: 0.12
@@ -809,6 +821,18 @@
        ========================================================================= */
     await pbr.whenReady();   // 门漆、铁锈要拿真贴图来画
     const props = towerProps(THREE, { pbr, maxAniso });
+    const tiles = props.corridorFloor(wallZ, BUILDING.lobbyHalfW, firstBay, lastBay, BUILDING.corridorHalfLen);
+    function floorSlab(center, y, length, width) {
+      const plane = new THREE.PlaneGeometry(length, width);
+      const { position, uv } = plane.attributes;
+      for (let j = 0; j < position.count; j++)
+        uv.setXY(j, position.getX(j) + center, -position.getY(j));
+      const slab = new THREE.Mesh(plane, tiles);
+      slab.rotation.x = -Math.PI / 2;
+      slab.position.set(center, y, 0);
+      return slab;
+    }
+
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
     const floorGroups = {};
@@ -1237,9 +1261,7 @@
           // Main Floor Landing Concrete Slab + Dark Damp Skirting Curb
           const land = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.22, 4.7), MATS.stairConcrete);
           land.position.set(dir * 19.0, fy - 0.11, 0);
-          const landWear = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 4.4), MATS.floorSquareTerrazzo);
-          landWear.rotation.x = -Math.PI / 2;
-          landWear.position.set(dir * 19.0, fy + 0.003, 0);
+          const landWear = floorSlab(dir * 19, fy + .003, 2, 4.7);
           worldGroup.add(land, landWear);
 
           if (f === BUILDING.floors) {
@@ -2016,39 +2038,49 @@
 
     function build6FloorsCorridors() {
       const H = BUILDING.ceilingHeight;
+      const end = BUILDING.corridorHalfLen;
+      const sections = [-end, -lastBay, -firstBay, firstBay, lastBay, end];
       for (let f = 1; f <= BUILDING.floors; f++) {
         const fy = (f - 1) * BUILDING.floorHeight;
         const fGrp = floorGroups[f];
 
-        const fl = new THREE.Mesh(new THREE.PlaneGeometry(36.0, 3.10), MATS.floorTerrazzo);
-        fl.rotation.x = -Math.PI / 2;
-        fl.position.set(0, fy, 0);
-        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(36.0, 3.10), MATS.ceilingPlaster);
-        ceil.rotation.x = Math.PI / 2;
-        ceil.position.set(0, fy + H, 0);
-        fGrp.add(fl, ceil);
-
-        // Dark damp concrete skirting baseboards along both corridor walls (adds strong floor-wall contact AO!)
-        [-1.52, 1.52].forEach((sz) => {
-          const skirtL = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.11, 0.04), MATS.skirtingDark);
-          skirtL.position.set(-10.1, fy + 0.055, sz);
-          const skirtR = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.11, 0.04), MATS.skirtingDark);
-          skirtR.position.set(10.1, fy + 0.055, sz);
-          fGrp.add(skirtL, skirtR);
-        });
+        // 每段按实际宽度铺地，纹理坐标用米，转角处的砖缝接得上。
+        for (let i = 1; i < sections.length; i++) {
+          const left = sections[i - 1], right = sections[i], middle = (left + right) / 2;
+          const width = 2 * wallAt(middle);
+          const fl = floorSlab(middle, fy, right - left, width);
+          const ceil = new THREE.Mesh(new THREE.PlaneGeometry(right - left, width), MATS.ceilingPlaster);
+          ceil.rotation.x = Math.PI / 2;
+          ceil.position.set(middle, fy + H, 0);
+          fGrp.add(fl, ceil);
+        }
+        for (const dir of [-1, 1]) for (const side of [-1, 1]) {
+          const span = BUILDING.lobbyHalfW - wallZ;
+          for (const x of [firstBay, lastBay]) {
+            const reveal = new THREE.Mesh(new THREE.BoxGeometry(.08, H, span), MATS.shortWall);
+            reveal.position.set(dir * (x + (x === firstBay ? .04 : -.04)), fy + H / 2, side * (wallZ + span / 2));
+            fGrp.add(reveal);
+          }
+          // 水房墙宽 4.4 米，补齐到第一间房的侧墙。
+          const edge = new THREE.Mesh(new THREE.BoxGeometry(firstBay - 2.2, H, .1), MATS.shortWall);
+          edge.position.set(dir * (firstBay + 2.2) / 2, fy + H / 2, side * BUILDING.lobbyHalfW);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(end - lastBay, H, .1), MATS.shortWall);
+          cap.position.set(dir * (end + lastBay) / 2, fy + H / 2, side * BUILDING.lobbyHalfW);
+          fGrp.add(edge, cap);
+        }
 
         // Ceiling concrete beams & twin rusted conduit pipes
         for (let bx = -15.0; bx <= 15.0; bx += 5.0) {
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, 3.10), MATS.stairConcrete);
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, 2 * wallAt(bx)), MATS.stairConcrete);
           beam.position.set(bx, fy + H - 0.10, 0);
           fGrp.add(beam);
         }
         const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 36.0, 8), MATS.rustedIron);
         pipe1.rotation.z = Math.PI / 2;
-        pipe1.position.set(0, fy + H - 0.18, -1.40);
+        pipe1.position.set(0, fy + H - 0.18, -wallZ + .15);
         const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 36.0, 8), MATS.pipeMetal);
         pipe2.rotation.z = Math.PI / 2;
-        pipe2.position.set(0, fy + H - 0.26, -1.43);
+        pipe2.position.set(0, fy + H - 0.26, -wallZ + .12);
         fGrp.add(pipe1, pipe2);
 
         [-13.5, -5.5, 5.5, 13.5].forEach((lx, idx) => {
@@ -2169,7 +2201,7 @@
           const pts = [];
           for (let i = 0; i <= 10; i++) {
             const u = i / 10;
-            const wz = -1.52 + u * 3.04;
+            const wz = (2 * u - 1) * wallZ;
             const sag = -Math.sin(u * Math.PI) * 0.055;
             pts.push(new THREE.Vector3(cx, rodY + sag, wz));
           }
@@ -2177,7 +2209,7 @@
           const wire = new THREE.Mesh(wireGeo, MATS.rustedIron);
           grp.add(wire);
           return (zPos) => {
-            const u = Math.max(0, Math.min(1, (zPos + 1.52) / 3.04));
+            const u = Math.max(0, Math.min(1, (zPos / wallZ + 1) / 2));
             return rodY - Math.sin(u * Math.PI) * 0.055;
           };
         }
@@ -2255,14 +2287,14 @@
 
         BUILDING.bayXs.forEach((bx, pairIdx) => {
           [
-            { side: 'odd', z: -1.55, rotY: 0, num: pairIdx * 2 + 1 },
-            { side: 'even', z: 1.55, rotY: Math.PI, num: pairIdx * 2 + 2 }
+            { side: 'odd', z: -wallZ, rotY: 0, num: pairIdx * 2 + 1 },
+            { side: 'even', z: wallZ, rotY: Math.PI, num: pairIdx * 2 + 2 }
           ].forEach((cfg) => {
             const code = formatRoomCode(f, cfg.num);
             const isEasterEgg = BUILDING.reservedEasterEggs.has(code);
             const isEligibleTarget = (f >= 3 && f <= 6 && pairIdx >= 1 && pairIdx <= 6 && !isEasterEgg);
 
-            const bayW = 3.80, doorW = 0.98, doorH = 2.08;
+            const bayW = BUILDING.bayWidth, doorW = 0.98, doorH = 2.08;
             const sideW = (bayW - doorW) / 2;
 
             const bayGroup = new THREE.Group();
@@ -2277,6 +2309,11 @@
             const wallTop = new THREE.Mesh(new THREE.PlaneGeometry(doorW, H - doorH), MATS.shortWall);
             wallTop.position.set(0, doorH + (H - doorH) / 2, 0);
             bayGroup.add(wallL, wallR, wallTop);
+            for (const wall of [wallL, wallR]) {
+              const skirt = new THREE.Mesh(new THREE.BoxGeometry(sideW, .11, .04), MATS.skirtingDark);
+              skirt.position.set(wall.position.x, .055, .02);
+              bayGroup.add(skirt);
+            }
 
             const frame = new THREE.Group();
             const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.055, doorH + 0.04, 0.10), MATS.rustedIron);
@@ -2924,20 +2961,19 @@
     });
     function beginBrightRoom(){
       const tr=state.trueTargetRoom;
-      const side=tr.side==='odd' ? -1 : 1;
       // 定格时只留真门这一层，别的楼层本来就被楼板挡着
       showFloorsAround();
-      omega.begin({door:new THREE.Vector3(tr.x,tr.y+1.1,side*1.55), floorY:tr.y});
+      omega.begin({door:new THREE.Vector3(tr.x,tr.y+1.1,tr.z), floorY:tr.y});
       state.modalOpen=true;
       holdInteractLmb=false;
     }
 
     const obituaries = towerObituaries(THREE, {
-      image: TEXTURE_URLS.obituary308, floorGroups, floorHeight: BUILDING.floorHeight, interactables
+      image: TEXTURE_URLS.obituary308, floorGroups, wallZ, floorHeight: BUILDING.floorHeight, interactables
     });
     const viewVector = new THREE.Vector3();
     const hunt = towerHunt(THREE, {
-      WW, state, scene, voiceLights, roomsList, clothes: deformableClothes, floorGroups,
+      WW, state, scene, voiceLights, roomsList, wallAt, walkLimit, laneZ, clothes: deformableClothes, floorGroups,
       floorHeight: BUILDING.floorHeight, corridorPaper: MATS.flyerSupermarket, deadHand: dualFpv.deadHand,
       wraith: wraithActor.decoy, monsterRig, audio,
       pan: computeStereoPanTo, ear: listenerSpaceOf, close: () => { closeKeypadModal(); closeCarrierModal(); },
@@ -3489,7 +3525,7 @@
 
     function applyRoomInteriorFurnitureCollision(rm, wx, sz) {
       let lx = wx - rm.x;
-      let lsz = sz - 1.55;
+      let lsz = sz - wallZ;
       if (rm.isEasterEggReserved) {
         const back = SAFE314_DEPTH - 3.5;
         let r1 = slideOutRoomBox(lx, lsz, -0.34, 0.98, 2.44 + back, 3.25 + back);
@@ -3511,7 +3547,7 @@
         else if (v === 5) r1 = rm.side === 'even' ? slideOutRoomBox(lx, lsz, -1.66, -0.62, 2.0, 3.4) : slideOutRoomBox(lx, lsz, 0.62, 1.66, 2.0, 3.4);
         lx = r1.x; lsz = r1.sz;
       }
-      return { x: rm.x + lx, sz: 1.55 + lsz };
+      return { x: rm.x + lx, sz: wallZ + lsz };
     }
 
     function resolveWalkablePosition(oldX, oldY, oldZ, nextX, nextZ, allowRooms, isMonsterEntity) {
@@ -3523,7 +3559,8 @@
       if (x > 18.0 || x < -18.0) {
         const dir = x > 0 ? 1 : -1;
         let ax = Math.min(24.1, Math.max(18.0, Math.abs(x)));
-        z = Math.max(-2.05, Math.min(2.05, z));
+        const opening = Math.min(2.05, walkLimit(BUILDING.corridorHalfLen) + ax - BUILDING.corridorHalfLen);
+        z = Math.max(-opening, Math.min(opening, z));
         zone = 'stair';
 
         if (ax > 19.95 && ax < 22.65 && Math.abs(z) < 0.44) z = (oldZ >= 0 ? 0.44 : -0.44);
@@ -3630,14 +3667,15 @@
           if (isMonsterEntity && ((rm.isEasterEggReserved && safe314System.rt.show !== 'out') || rm.isTrueTarget)) continue;
 
           const dirZ = (rm.side === 'even') ? 1 : -1;
+          const backLimit = rm.isEasterEggReserved ? laneZ + SAFE314_DEPTH : wallZ + 3.20;
           let sz = z * dirZ;
           const oldSz = oldZ * dirZ;
-          const wasInside = (oldSz > 1.56 && Math.abs(oldX - rm.x) <= 1.52);
+          const wasInside = (oldSz > wallZ + .01 && Math.abs(oldX - rm.x) <= 1.52);
 
           const hasInterior = rm.isEasterEggReserved || (rm.isTrueTarget && (rm.unlocked || wasInside)) || rm.isUnclosedEasterRoom;
           if (!hasInterior) continue;
 
-          const wasInThreshold = (oldSz > 1.25 && oldSz <= 1.56 && Math.abs(oldX - rm.x) <= 0.45);
+          const wasInThreshold = (oldSz > laneZ && oldSz <= wallZ + .01 && Math.abs(oldX - rm.x) <= 0.45);
           const isDoorOpen = (rm.isEasterEggReserved && Math.abs(rm.doorAngle) >= 0.56) ||
                              (rm.isTrueTarget && rm.unlocked && Math.abs(rm.doorAngle) >= 0.35) ||
                              (rm.isUnclosedEasterRoom && Math.abs(rm.doorAngle) >= 0.56);
@@ -3649,26 +3687,26 @@
 
           if (wasInside) {
             x = Math.max(rm.x - 1.38, Math.min(rm.x + 1.38, x));
-            sz = Math.min(rm.isEasterEggReserved ? 1.25 + SAFE314_DEPTH : 4.75, sz);
+            sz = Math.min(backLimit, sz);
             if (!isDoorOpen || !inDoorAperture) {
               // 往外冲时肩膀蹭上门框：顺着滑进门洞，不会死死卡住
               const off = x - rm.x;
-              if (isDoorOpen && sz < 1.62 && Math.abs(off) < 0.95) x = rm.x + Math.sign(off) * Math.max(0.38, Math.abs(off) - (1.62 - sz) * (Math.abs(off) < 0.7 ? 1.5 : 0.9));
-              sz = Math.max(1.62, sz);
+              if (isDoorOpen && sz < wallZ + .07 && Math.abs(off) < 0.95) x = rm.x + Math.sign(off) * Math.max(0.38, Math.abs(off) - (wallZ + .07 - sz) * (Math.abs(off) < 0.7 ? 1.5 : 0.9));
+              sz = Math.max(wallZ + .07, sz);
               const adj = applyRoomInteriorFurnitureCollision(rm, x, sz);
-              return { x: adj.x, y, z: dirZ * Math.max(1.62, adj.sz), floor: approxFloor, zone: roomTag };
+              return { x: adj.x, y, z: dirZ * Math.max(wallZ + .07, adj.sz), floor: approxFloor, zone: roomTag };
             }
-            if (sz < 1.58) {
+            if (sz < wallZ + .03) {
               x = Math.max(rm.x - 0.39, Math.min(rm.x + 0.39, x));
-              if (sz <= 1.25) return { x, y, z: dirZ * sz, floor: approxFloor, zone: 'corridor' };
+              if (sz <= laneZ) return { x, y, z: dirZ * sz, floor: approxFloor, zone: 'corridor' };
               return { x, y, z: dirZ * sz, floor: approxFloor, zone: roomTag };
             }
             const adj = applyRoomInteriorFurnitureCollision(rm, x, sz);
             return { x: adj.x, y, z: dirZ * adj.sz, floor: approxFloor, zone: roomTag };
           }
 
-          if ((sz > 1.25 && inDoorAperture) || wasInThreshold) {
-            if (sz <= 1.25) {
+          if ((sz > laneZ && inDoorAperture) || wasInThreshold) {
+            if (sz <= laneZ) {
               x = Math.max(rm.x - 0.42, Math.min(rm.x + 0.42, x));
               return { x, y, z: dirZ * sz, floor: approxFloor, zone: 'corridor' };
             }
@@ -3677,19 +3715,20 @@
               const slot = easterEggRegistry.get(rm.code);
               if (slot) slot.isOpen = true;
             }
-            if (sz < 1.58) {
+            if (sz < wallZ + .03) {
               x = Math.max(rm.x - 0.39, Math.min(rm.x + 0.39, x));
               return { x, y, z: dirZ * sz, floor: approxFloor, zone: roomTag };
             }
             x = Math.max(rm.x - 1.38, Math.min(rm.x + 1.38, x));
-            sz = Math.min(rm.isEasterEggReserved ? 1.25 + SAFE314_DEPTH : 4.75, sz);
+            sz = Math.min(backLimit, sz);
             const adj = applyRoomInteriorFurnitureCollision(rm, x, sz);
             return { x: adj.x, y, z: dirZ * adj.sz, floor: approxFloor, zone: roomTag };
           }
         }
       }
 
-      z = Math.max(-BUILDING.corridorWalkHalfW, Math.min(BUILDING.corridorWalkHalfW, z));
+      const edge = walkLimit(x);
+      z = Math.max(-edge, Math.min(edge, z));
       x = Math.max(-24.1, Math.min(24.1, x));
       return { x, y, z, floor: approxFloor, zone: 'corridor' };
     }
@@ -3828,7 +3867,7 @@
           const opening=state.screamRuntime.firstLight?.lamp===v;
           const passing=!opening && v.zoneKind==='corridor' && v.floor===state.floor &&
             monsterRig.root.visible && state.monster.mode==='chase' &&
-            Math.abs(state.monster.x-v.x)<3.2 && Math.abs(state.monster.z)<1.5;
+            Math.abs(state.monster.x-v.x)<3.2 && Math.abs(state.monster.z)<wallAt(state.monster.x);
           // 走廊灯从玩家一侧斜照，脚落地时让人能看清脸、肩和支撑手。
           const offset=opening ? 1.15 : passing ? .85 : 0;
           sl.position.set(v.x-Math.sign(v.x-state.px)*offset, v.y, v.z);
@@ -3899,7 +3938,7 @@
     function hasClearCorridorLOS(m, px, py, pz, pFloor, pZone) {
       if (m.floor !== pFloor) return false;
       if (Math.abs(m.y - py) > 1.1) return false;
-      const mInCorr = (m.z >= -1.45 && m.z <= 1.45 && Math.abs(m.x) <= 18.6);
+      const mInCorr = Math.abs(m.z) < wallAt(m.x) - .10 && Math.abs(m.x) <= 18.6;
       return Boolean(mInCorr && pZone === 'corridor' && Math.abs(m.x - px) < 26.0);
     }
 
@@ -4175,7 +4214,7 @@
             m.speed = PHYSICS.monsterSurgeSpeed;
             if (wasBelow) {
               m.screamPoseTimer = 0.65;
-              if(state.zone==='corridor' && !m.onStairs && Math.abs(m.z)<1.5){
+              if(state.zone==='corridor' && !m.onStairs && Math.abs(m.z)<wallAt(m.x)){
                 m.stumble=!m.stumbled && dist3D>chasePace.stumbleDistance;
                 if(m.stumble)m.stumbled=true;
                 const dir=Math.sign(state.px-m.x);
@@ -4465,13 +4504,13 @@
       security_door_lock: [2.8, 0.72, 1.08], keypad_1f: [2.8, 0.11, 0.15], carrier_board: [2.25, 0.3, 0.4],
       room_door: [2.15, 0.48, 1.4], original_host: [2.15, 0.55, 0.8]
     };
-    // 隔着墙的不算。墙有两种：铁门那面（z=6.6），走廊两侧（|z|=1.55）；只有门洞能看穿
+    // 隔着墙的不算。墙有两种：铁门那面（z=6.6），走廊两侧的门墙；只有门洞能看穿
     function wallBetween(it) {
       const crossing = z => state.px + (it.x - state.px) * (z - state.pz) / (it.z - state.pz);
       const beyond = z => (state.pz - z) * (it.z - z) < 0;
       if (beyond(6.6)) return !ironDoorUnlocked || Math.abs(crossing(6.6)) > 0.56;
       for (const side of [-1, 1]) {
-        const wall = side * 1.55;
+        const wall = side * wallAt(it.x);
         if (!beyond(wall) || (it.type === 'room_door' && Math.sign(it.z) === side)) continue;
         const x = crossing(wall);
         if (side > 0 && state.floor === 1 && Math.abs(x) < 2.2) continue;
@@ -5013,7 +5052,7 @@
         const egg = easterEggRegistry.get('0314');
         if (egg) egg.isOpen = true;
         r.targetDoorAngle = SAFE314_DOOR; r.doorAngle = SAFE314_DOOR; r.doorPivot.rotation.y = SAFE314_DOOR;
-        state.px = r.x; state.py = r.y; state.pz = 0.85; state.floor = 3; state.zone = 'corridor';
+        state.px = r.x; state.py = r.y; state.pz = wallZ - .70; state.floor = 3; state.zone = 'corridor';
         state.yaw = Math.PI; state.pitch = -0.04;
         const m = state.monster;
         m.vanishing = false; m.safeRoomCooldown = 0; m.active = true; m.mode = 'chase';
@@ -5021,7 +5060,7 @@
         emitSoundWave(r.x, r.y + 1.5, 0, 3, 9.0);
       } else if (name === 'true_target') {
         const tr = state.trueTargetRoom;
-        state.px = tr.x; state.py = tr.y; state.pz = tr.side === 'odd' ? -0.42 : 0.42;
+        state.px = tr.x; state.py = tr.y; state.pz = tr.z - Math.sign(tr.z) * 1.13;
         state.floor = tr.floor; state.zone = 'corridor';
         state.yaw = tr.side === 'odd' ? 0.0 : Math.PI; state.pitch = -0.02;
         emitSoundWave(tr.x, tr.y + 1.5, 0, tr.floor, 8.0);
@@ -5461,8 +5500,8 @@
           if (dDoor > 0.18 && dDoor < hitDist) { hitDist = dDoor; }
         }
       } else if (state.zone === 'corridor' && Math.abs(flFwdZ) > 0.05) {
-        const wallZ = flFwdZ > 0 ? 1.55 : -1.55;
-        const dZ = (wallZ - state.pz) / flFwdZ;
+        const wall = Math.sign(flFwdZ) * wallAt(state.px);
+        const dZ = (wall - state.pz) / flFwdZ;
         if (dZ > 0.20 && dZ < hitDist) { hitDist = dZ; }
       }
 

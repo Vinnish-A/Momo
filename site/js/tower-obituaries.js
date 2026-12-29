@@ -42,7 +42,7 @@ function paper(img, { src, lines }) {
   return c;
 }
 
-export function towerObituaries(THREE, { image, floorGroups, floorHeight, interactables }) {
+export function towerObituaries(THREE, { image, floorGroups, wallZ, floorHeight, interactables }) {
   const img = new Image();
   const papers = [];
   const ready = new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = image; }).then(() => {
@@ -57,10 +57,10 @@ export function towerObituaries(THREE, { image, floorGroups, floorHeight, intera
       const kind = n++ % OTHERS.length;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.35, .74),
         new THREE.MeshStandardMaterial({ map: maps[kind], roughness: .92, color: 0xb9b5aa }));
-      mesh.position.set(x, (floor - 1) * floorHeight + 1.5, side * 1.53);
+      mesh.position.set(x, (floor - 1) * floorHeight + 1.5, side * (wallZ - .02));
       mesh.rotation.set(0, side > 0 ? Math.PI : 0, ((n * 7) % 5 - 2) * .018);
       floorGroups[floor].add(mesh);
-      interactables.push({ type: 'carrier_board', carrier: 'obit' + kind, x, y: mesh.position.y, z: side * 1.3, floor: +floor, hint: '[E] 讣告' });
+      interactables.push({ type: 'carrier_board', carrier: 'obit' + kind, x, y: mesh.position.y, z: side * (wallZ - .25), floor: +floor, hint: '[E] 讣告' });
     }
   });
   return { ready, url: key => papers[+key.slice(4)].toDataURL('image/jpeg', .9) };

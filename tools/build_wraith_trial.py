@@ -36,7 +36,8 @@ def build(ref, videos):
     html = html.replace('<body>', '<body data-start="crawl">').replace('追逐中的寞寞', '寞寞 · 动作试做')
     links = []
     if videos:
-        for name, label in (("height.html", "走廊身高对照"), ("knees.mp4", "腿姿修改前后")):
+        for name, label in (("corridor.html", "走廊改动前后"), ("height.html", "走廊身高对照"),
+                            ("knees.mp4", "腿姿修改前后")):
             if (videos / name).is_file():
                 copyfile(videos / name, OUT / name)
                 links.append(f'<a style="color:#d1e6e4" href="./{name}">{label}</a>')

@@ -144,7 +144,7 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   safeRoomGroup.add(floor.root);
 
   const H = 2.74;
-  // Room `0314` is on the `even` side (`z = +1.55`, interior extends toward `+Z`, doorway faces `-Z` into 3F corridor!)
+  // Room `0314` is on the `even` side (interior extends toward `+Z`, doorway faces `-Z` into 3F corridor!)
   // Permanently wide open
   roomRec.doorAngle = SAFE314_DOOR;
   roomRec.targetDoorAngle = SAFE314_DOOR;

@@ -331,5 +331,65 @@ export function towerProps(THREE, { pbr, maxAniso }) {
     return { body: new THREE.Mesh(shirtBody(seed), mat), sleeves: [-1, 1].map(s => new THREE.Mesh(sleeve(s, seed), mat)), collar: new THREE.Mesh(collarGeo, mat) };
   }
 
-  return { door, doorMouth, meter, washroom, tiled, reflect, shirt };
+  // 大面沿用楼内水磨石。用真实米数分砖，免得透视下整条走廊变成一块亮板。
+  function corridorFloor(halfWidth, lobbyWidth, firstBay, lastBay, end) {
+    const floor = new THREE.MeshStandardMaterial({
+      map: pbr.cloneRepeat(pbr.terrazzoDiff, 1, 1),
+      normalMap: pbr.cloneRepeat(pbr.concreteNor, .32, .32),
+      normalScale: new THREE.Vector2(.65, .65),
+      roughness: .62
+    });
+    floor.onBeforeCompile = shader => {
+      shader.uniforms.slab = { value: pbr.concreteDiff };
+      shader.uniforms.wear = { value: pbr.tongFloorDiff };
+      shader.uniforms.wing = { value: new THREE.Vector4(halfWidth, firstBay, lastBay, lobbyWidth) };
+      shader.uniforms.landing = { value: end };
+      shader.vertexShader = 'varying float vFloorLevel;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        vFloorLevel = modelMatrix[3].y;
+      `);
+      shader.fragmentShader = 'uniform sampler2D slab, wear; uniform vec4 wing; uniform float landing; varying float vFloorLevel;\n' + shader.fragmentShader
+        .replace('#include <map_fragment>', `
+          vec2 metres = vMapUv;
+          // 每层的裂缝、积水位置不同，分格仍和墙脚、平台对齐。
+          vec2 tile = metres / .45;
+          vec2 cell = floor(tile);
+          float shade = fract(52.982 * fract(dot(cell, vec2(.06711, .00584))));
+          vec2 edge = abs(fract(tile + .5) - .5);
+          vec2 aa = max(fwidth(tile), vec2(.0001));
+          vec2 joint = 1. - smoothstep(vec2(.003), .009 + aa, edge);
+          joint *= min(vec2(1.), .026 / aa);
+          float grout = max(joint.x, joint.y);
+          vec2 patchUV = metres + vec2(.32,-.53) * vFloorLevel;
+          vec3 stone = texture2D(map, metres * .48).rgb;
+          vec3 damage = texture2D(slab, patchUV * .32 + .34).rgb;
+          float grain = texture2D(map, metres * 1.25 + .21).g;
+          float stains = texture2D(wear, patchUV * .194 + .28).r;
+          float damp = texture2D(wear, patchUV.yx * vec2(.43,.15) - .3).r;
+          float sides = smoothstep(wing.y-.1, wing.y, abs(metres.x)) *
+                        (1.-smoothstep(wing.z, wing.z+.12, abs(metres.x)));
+          float rim = max(0., mix(abs(metres.x) > landing ? 2.35 : wing.w, wing.x, sides) - abs(metres.y));
+          float traffic = 1. - smoothstep(.10, .65, abs(metres.y + .11*sin(metres.x*1.63)));
+          float dirt = 1. - smoothstep(.015, .30 + 2.*stains, rim);
+          float cracks = (1.-smoothstep(.045, .175, damage.g)) * smoothstep(.012,.065,damp);
+          float soak = texture2D(wear, patchUV * vec2(.088,.152) + .43).r;
+          float wet = smoothstep(.069, .082, soak + damp*.61 + .012*dirt - .012*cracks);
+          float scuff = texture2D(slab, patchUV * vec2(.13,1.31)).g;
+          float grit = smoothstep(.23,.34,grain) * (1. - traffic*.65);
+          float contact = mix(.24, 1., smoothstep(.0, .16, rim));
+          vec3 body = mix(stone,damage,.19) * vec3(.118,.238,.39);
+          body *= (.60 + .54*shade) * (.27 + 14.*stains) * (.55 + 2.8*grain);
+          body *= contact * (1.-.53*dirt) * (1.-.52*cracks) * (1.-.45*wet);
+          body *= (.75 + .5*traffic) * (.67 + 2.1*scuff);
+          body += .018*grit * contact * (1.-wet);
+          diffuseColor.rgb *= body * (1. - .73*grout);
+        `)
+        .replace('#include <roughnessmap_fragment>', `
+          float roughnessFactor = clamp(.62 + .1*shade - .13*traffic - .32*wet + .27*grout + .18*cracks, .185, .95);
+        `);
+    };
+    return floor;
+  }
+
+  return { door, doorMouth, meter, washroom, tiled, reflect, shirt, corridorFloor };
 }
