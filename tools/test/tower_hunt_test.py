@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；离真门越近歇得越短；回头杀按 远处→空走廊→正面 演一次。"""
+"""筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；离真门越近歇得越短；回头观察、水房折返和楼梯口等候。"""
 import sys
 from playwright.sync_api import sync_playwright
 from gpu import launch
 from frontend_acceptance_test import run_live_server
 
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
-E, W = '-Math.PI/2', 'Math.PI/2'
 
 with run_live_server() as base, sync_playwright() as pw:
     b = launch(pw)
-    g = b.new_page(viewport={"width": 1280, "height": 720}); g.set_default_timeout(60000)
+    g = b.new_page(viewport={"width": 1280, "height": 720}); g.set_default_timeout(120000)
     errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
     g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0411')
@@ -26,20 +25,88 @@ with run_live_server() as base, sync_playwright() as pw:
       const f=s.monster.floor>3?1:5;at(-1,0,f,E);st(30,E,1);return seen;}""")
     assert seen == ['chase', 'away'], seen
 
-    def turn(yaw, frames, name):
-        s = g.evaluate(f"(()=>{{const s=st({frames},{yaw});return [s.hunt.staging,s.monster.mode,Math.abs(s.monster.x-s.pos.x),s.hunt.events.at(-1)]}})()")
+    # 来回看不改她的位置，也不会强制抓人。
+    turn = g.evaluate("""()=>[Math.PI/2,-Math.PI/2,Math.PI/2,-Math.PI/2].map(yaw=>{
+        const s=st(24,yaw);
+        return [s.monster.floor,s.monster.x,s.monster.mode,s.endingTriggered];
+    })""")
+    assert all(v == turn[0] and v[2:] == ['away', None] for v in turn), turn
+
+    g.evaluate("""()=>{
+      const l=tongzilouLab;
+      window.contacts=[];
+      WW.bus.on('wraith:contact',h=>contacts.push(h.part));
+      window.begin=(x,floor)=>{
+        l.applyPreset('monster_chase');
+        l.setWraith({x,z:0,floor,y:3.2*(floor-1),mode:'chase',active:true,
+          stunTimer:0,losDuration:0,onStairs:false,prevInWashroomDoorway:false});
+        contacts.length=0;
+      };
+      window.run=(ticks,yaw)=>l.step(ticks,{live:true,yaw,forceFwd:true,forceSprint:true},true);
+      window.wash=side=>{
+        begin(side*8,3);
+        at(side*1.34,-1,3,0);
+        const s=run(70,0);
+        if(s.zone!=='washroom'||s.hunt.ambush!=='wash')throw Error('no wash cut');
+        return st(130,side*2.4);
+      };
+    }""")
+
+    def shot(name):
         if SHOTS:
-            g.evaluate(f"tongzilouLab.step(1,{{live:true,yaw:{yaw}}},false)"); g.screenshot(path=f'{SHOTS}/{name}.png')
-        return s
-    far = turn(W, 24, 'far'); assert far[0] == 'far' and far[2] > 8, far
-    assert turn(E, 60, 'gone')[0] == 'gone'
-    assert turn(W, 20, 'empty')[0] == 'empty'
-    front = turn(E, 1, 'front')
-    assert front[1] == 'chase' and 1.2 < front[2] < 2.5 and front[3] == 'lookback-front', front
-    turn(E, 6, 'front2')
-    # 扭头就跑，不会当场被抓
-    g.evaluate("st(100,Math.PI/2,1)")
-    assert not g.evaluate("tongzilouLab.getState().endingTriggered")
+            g.evaluate("tongzilouLab.step(1,{live:true},false)")
+            g.screenshot(path=f'{SHOTS}/{name}.png')
+
+    # 两侧都要看到另一扇门的右手，原路撤出能骗过她。
+    for side in (1, -1):
+        peek = g.evaluate("side=>wash(side)", side)
+        assert peek["monster"]["x"] * side < -1.7 and peek["wraithPose"] == "doorway_half_face"
+        assert g.evaluate("contacts.filter(k=>k==='fingerR').length") == 1
+        assert "nail_scratch_plaster" in peek["recentFoley"]
+        shot(f'hand-{side}')
+        face = g.evaluate("side=>st(106,side*2.4)", side)
+        assert face["hunt"]["ambush"] == "wash" and not face["endingTriggered"]
+        shot(f'face-{side}')
+        if side == 1:
+            miss = g.evaluate("run(78,Math.PI)")
+            assert miss["zone"] == "corridor" and "wash-miss" in miss["hunt"]["events"]
+            assert miss["monster"]["mode"] == "away" and miss["monster"]["x"] < -1.7
+        else:
+            burst = g.evaluate("st(52,-2.4)")
+            assert burst["monster"]["mode"] == "chase" and not burst["monster"]["peek"]
+            assert not burst["endingTriggered"]
+
+    # 三楼西梯靠近 314，不得在这里等人。倒着上东梯时不能当面换位。
+    skipped = g.evaluate("""()=>{
+      const l=tongzilouLab;
+      return [-1,1].map(side=>{
+        const yaw=Math.PI/2;
+        begin(-10*side,2);l.rest();
+        l.setPose({x:side*19.4,z:-1.25,y:3.2,floor:2,zone:'stair',yaw,pitch:0});
+        const t=l.step(110,{live:true,yaw,forceFwd:side<0,forceBack:side>0,forceSprint:true},true);
+        return [t.hunt.ambush,t.monster.floor,t.pos.x];
+      });
+    }""")
+    assert all(plan is None and floor == 2 and abs(x) > 22.6 for plan, floor, x in skipped), skipped
+
+    # 沿实际台阶走到上一层，玩家转过平台以前她已就位。
+    landing = g.evaluate("""()=>{
+      const l=tongzilouLab;
+      begin(-10,2);l.rest();
+      l.setPose({x:19.4,z:-1.25,y:3.2,floor:2,zone:'stair',yaw:-Math.PI/2,pitch:-.1});
+      const half=run(125,-Math.PI/2);
+      run(72,Math.PI);
+      const top=run(115,Math.PI/2);
+      const offer=st(72,Math.PI/2);
+      return [half.hunt.ambush, half.monster.x, top.monster.x, offer.monster.x,
+        offer.monster.offer,offer.floor,l.lampStates().find(l=>l.x===13.5).intensity,offer.hunt.events];
+    }""")
+    assert landing[0] == 'landing' and 12 < landing[1] == landing[2] == landing[3] < 14, landing
+    assert landing[4] > .55 and landing[5] == 3 and landing[6] > 1 and 'landing-light' in landing[7], landing
+    shot('offer')
+    chasing = g.evaluate("st(110,Math.PI/2)")
+    assert chasing["monster"]["mode"] == "chase" and chasing["monster"]["x"] > landing[1]
+    assert not chasing["endingTriggered"] and not chasing["monster"]["offer"]
 
     # 站着不动：不管躲在走廊、水房还是空房间，她都会自己找来，而且先现身再抓
     hide = """(place)=>{const l=tongzilouLab,E=-Math.PI/2;l.setPose({...place,y:(place.floor-1)*3.2,yaw:E,pitch:0});
@@ -57,4 +124,4 @@ with run_live_server() as base, sync_playwright() as pw:
     assert r.get('caught') and r['caught'] > .8 and all(d > 2 for mode, _, d in r['log'] if mode == 'chase'), r
     assert not errors, errors
     b.close()
-print('PASS 不露面、摸近、现身、回头杀')
+print('PASS 不露面、摸近、现身、水房两侧探头与折返、楼梯口等候')
