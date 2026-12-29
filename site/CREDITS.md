@@ -111,7 +111,7 @@
 
 ## 真实录音（`audio/sfx/real/`，2026-12-15）
 
-这一批是给恐怖段落换上的真实录音，用来替换或补充上面那些偏粗糙的拟音。已经接进代码的：被踢出直播间以后门外的敲铁门、砸门，手指敲桌、撕纸、门缝外的长呼吸、同桌模式的贴耳呼吸（`data/sfx.json`、`js/audio.js`），笔仙和木头人的台灯开关（`light_switch_old_*`），筒子楼里的脚步和奔跑、门锁、铁门、撞门、隔门的雨和拍门、日光灯、圆珠笔划纸、楼道雨声和底噪、远处的惨叫、开追的尖啸、湿衣摆、显示器断电、女鬼追来时的光脚步声（`js/games/vr/tongzilou-porch-and-ending.js`）。其余文件还没有用到。每个文件替换哪个旧文件、对应什么需求、从原录音的哪一段剪出来、测得的响度，都写在 `audio/sfx/real/manifest.json` 里。全部来自 Freesound，用的是网站公开的高质量试听版（不需要账号）。处理只有剪切、高通或低通、轻度降噪、限幅、统一响度（-16 LUFS，真峰值不超过 -1 dBTP）、淡入淡出和循环交叉淡化，没有合成任何声音。`door_pound_muffled.mp3` 和 `muffled_sub_rumble_underwater_drone_loop.mp3` 是同一段真实录音加低通，模拟隔着门听。
+这一批是给恐怖段落换上的真实录音，用来替换或补充上面那些偏粗糙的拟音。已经接进代码的：被踢出直播间以后门外的敲铁门、砸门，手指敲桌、撕纸、门缝外的长呼吸、同桌模式的贴耳呼吸（`data/sfx.json`、`js/audio.js`），笔仙和木头人的台灯开关（`light_switch_old_*`），筒子楼里的走跑单步、檐下雨声、水槽漏水、继电器、门锁、铁门、撞门、隔门的雨和拍门、日光灯、圆珠笔划纸、楼道雨声和底噪、远处的惨叫、开追的尖啸、湿衣摆、显示器断电、女鬼追来时的光脚步声（`js/games/vr/tongzilou-porch-and-ending.js`）。其余文件还没有用到。每个文件替换哪个旧文件、对应什么需求、从原录音的哪一段剪出来、测得的响度，都写在 `audio/sfx/real/manifest.json` 里。全部来自 Freesound，用的是网站公开的高质量试听版（不需要账号）。处理只有剪切、高通或低通、轻度降噪、限幅、统一响度（-16 LUFS，真峰值不超过 -1 dBTP）、淡入淡出和循环交叉淡化，没有合成任何声音。`door_pound_muffled.mp3` 和 `muffled_sub_rumble_underwater_drone_loop.mp3` 是同一段真实录音加低通，模拟隔着门听。
 
 需要署名的（CC BY）：
 
@@ -127,7 +127,6 @@
 | `breath_ear_slow_loop.mp3` | "Breathing of a human with half open mouth, close recording inside a car in a quiet desert"，https://freesound.org/people/felix.blume/sounds/684518/ | felix.blume |
 | `chair_drag_concrete_2.mp3` `chair_drag_concrete.mp3` | "chair wood old push slide across concrete floor scrape.flac"，https://freesound.org/people/kyles/sounds/455673/ | kyles |
 | `chair_drag_metal.mp3` | "Metal Chair Scraping Concrete Basement Floor.aif"，https://freesound.org/people/RutgerMuller/sounds/104351/ | RutgerMuller |
-| `heavy_turbine_vent_drone_with_human_sigh_loop.mp3` | "room tone apartment hallway quiet night fluorescent light hum and distant noises and police siren Montreal, Canada.flac"，https://freesound.org/people/kyles/sounds/635718/ | kyles |
 | `outdoor_street_traffic_cars_passing_loop.mp3` | "heavy wind battering hotel room curtains rattle against window and ceiling beams vibrate and grains of sand on roof3 facing balcony window Gaza 2016.wav"，https://freesound.org/people/kyles/sounds/406295/ | kyles |
 | `door_bolt_light_1`–`door_bolt_light_3.mp3` | "Locking Metal Deadbolt on Wood Door"，https://freesound.org/people/steeltowngaming/sounds/537740/ | steeltowngaming |
 | `door_deadbolt_1`–`door_deadbolt_4.mp3` | "Deadbolt lock and unlock"，https://freesound.org/people/mlink2020/sounds/538617/ | mlink2020 |
@@ -158,7 +157,7 @@
 | `paper_tear_off.mp3` `pen_scribble_frantic.mp3` | "Pen Write Pad_Pen Scribble Pad.wav"，https://freesound.org/people/clgood/sounds/688618/ | clgood |
 | `hydraulic_valve_hiss_squeak_1.mp3` `rusty_pulley_rattle_screech_2.mp3` | "water_hammer.wav"，https://freesound.org/people/Engineer_815/sounds/520957/ | Engineer_815 |
 | `radiator_pipe_clank_with_room_chatter.mp3` | "Old gurgling radiator.m4a"，https://freesound.org/people/Spamanator/sounds/573791/ | Spamanator |
-| `muffled_sub_rumble_underwater_drone_loop.mp3` `transit_hall_water_roar_with_crowd_voices_loop.mp3` | "Light rain from basement stairwell"，https://freesound.org/people/dkaufman/sounds/726574/ | dkaufman |
+| `muffled_sub_rumble_underwater_drone_loop.mp3` | "Light rain from basement stairwell"，https://freesound.org/people/dkaufman/sounds/726574/ | dkaufman |
 | `rain_eaves_drips_loop.mp3` | "AMB_Ext_Rain_Courtyard_Close_002.wav"，https://freesound.org/people/conleec/sounds/149237/ | conleec |
 | `storm_rain_inside_moving_car_or_tarp_loop.mp3` | "Rain against closed window"，https://freesound.org/people/SpooksJH/sounds/681401/ | SpooksJH |
 | `relay_click.mp3` | "Relay and loud click"，https://freesound.org/people/bassmosphere/sounds/384701/ | bassmosphere |
@@ -173,8 +172,6 @@
 | `step_corridor_1`–`step_corridor_6.mp3` `steps_corridor_walk.mp3` | "Staircase echo large reverb, footsteps, doors open close, claps for IRs (2012) .wav"，https://freesound.org/people/TRP/sounds/616847/ | TRP |
 | `step_stair_1`–`step_stair_6.mp3` | "Japan_Matsudo_Hotel_Stairwell_Footsteps.wav"，https://freesound.org/people/RutgerMuller/sounds/365412/ | RutgerMuller |
 | `slow_sparse_hard_slipper_taps.mp3` | "Child walking excitedly- Foley"，https://freesound.org/people/Wigglesworth/sounds/850275/ | Wigglesworth |
-| `steps_run_concrete.mp3` | "Running Concrete"，https://freesound.org/people/LewisEmmott5/sounds/732563/ | LewisEmmott5 |
-| `steps_run_stairs.mp3` | "26.07.26- Running Down Three Flights of Stairs - Fast Footsteps and Landing Impacts"，https://freesound.org/people/Valerie-Vivegnis/sounds/865355/ | Valerie-Vivegnis |
 | `thunder_close_with_daytime_birds_tail.mp3` | "200817 Thunder, pretty close crack 4pm.flac"，https://freesound.org/people/TRP/sounds/567945/ | TRP |
 | `thunder_close_2.mp3` | "Closeup Thunder Strike 01"，https://freesound.org/people/loganzsound/sounds/840628/ | loganzsound |
 | `thunder_close_3.mp3` | "Thunderclap"，https://freesound.org/people/Fission9/sounds/534023/ | Fission9 |

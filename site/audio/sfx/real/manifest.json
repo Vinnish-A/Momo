@@ -167,35 +167,6 @@
       }
     },
     {
-      "file": "real/heavy_turbine_vent_drone_with_human_sigh_loop.mp3",
-      "kind": "loop",
-      "need": "夜里公寓楼道的底噪，有很轻的日光灯嗡声，40 秒循环：筒子楼的空气声，新需求",
-      "replaces": [],
-      "source": {
-        "site": "Freesound",
-        "id": 635718,
-        "title": "room tone apartment hallway quiet night fluorescent light hum and distant noises and police siren Montreal, Canada.flac",
-        "url": "https://freesound.org/people/kyles/sounds/635718/",
-        "author": "kyles",
-        "license": "CC0 1.0",
-        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
-        "downloaded": "635718_612689-hq.ogg",
-        "candidate": "art/audio/candidates/real/building_ambience/fs635718_room_tone_apartment_hallway_quiet_night.ogg"
-      },
-      "processing": [
-        "cut 10.000-52.000s",
-        "highpass 25 Hz",
-        "seamless loop (crossfade 2.0s)",
-        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.3 dB lookahead limiting"
-      ],
-      "measured": {
-        "lufs": -16.0,
-        "lufs_mode": "integrated",
-        "true_peak_dbtp": -1.6,
-        "duration_s": 39.94
-      }
-    },
-    {
       "file": "real/outdoor_street_traffic_cars_passing_loop.mp3",
       "kind": "loop",
       "need": "大风吹得旅馆房间的窗帘拍打窗框，60 秒循环：风吹窗帘，新需求",
@@ -2145,37 +2116,6 @@
       }
     },
     {
-      "file": "real/transit_hall_water_roar_with_crowd_voices_loop.mp3",
-      "kind": "loop",
-      "need": "从地下室楼梯间听到的雨和檐槽流水，34 秒循环：筒子楼楼道里的雨",
-      "replaces": [
-        "rain_daytime_courtyard_birds_chatter_loop.mp3"
-      ],
-      "source": {
-        "site": "Freesound",
-        "id": 726574,
-        "title": "Light rain from basement stairwell",
-        "url": "https://freesound.org/people/dkaufman/sounds/726574/",
-        "author": "dkaufman",
-        "license": "CC0 1.0",
-        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
-        "downloaded": "726574_21914-hq.ogg",
-        "candidate": "art/audio/candidates/real/rain_building/fs726574_Light_rain_from_basement_stairwell.ogg"
-      },
-      "processing": [
-        "cut 1.000-37.000s",
-        "highpass 30 Hz",
-        "seamless loop (crossfade 2.0s)",
-        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 1.8 dB lookahead limiting"
-      ],
-      "measured": {
-        "lufs": -16.0,
-        "lufs_mode": "integrated",
-        "true_peak_dbtp": -1.7,
-        "duration_s": 33.91
-      }
-    },
-    {
       "file": "real/storm_rain_inside_moving_car_or_tarp_loop.mp3",
       "kind": "loop",
       "need": "关着的窗外下大雨（窗上的细雨点 + 远处路面 + 旁边的落水管），60 秒循环，备选",
@@ -3264,67 +3204,6 @@
         "lufs_mode": "integrated",
         "true_peak_dbtp": -1.7,
         "duration_s": 5.0
-      }
-    },
-    {
-      "file": "real/steps_run_concrete.mp3",
-      "kind": "oneshot",
-      "need": "在水泥地上奔跑（追逐时自己的脚步）",
-      "replaces": [],
-      "source": {
-        "site": "Freesound",
-        "id": 732563,
-        "title": "Running Concrete",
-        "url": "https://freesound.org/people/LewisEmmott5/sounds/732563/",
-        "author": "LewisEmmott5",
-        "license": "CC0 1.0",
-        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
-        "downloaded": "732563_15889796-hq.ogg",
-        "candidate": "art/audio/candidates/real/steps_running/fs732563_Running_Concrete.ogg"
-      },
-      "processing": [
-        "cut 2.000-9.000s",
-        "mono",
-        "highpass 50 Hz",
-        "fades",
-        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
-      ],
-      "measured": {
-        "lufs": -30.7,
-        "lufs_mode": "integrated",
-        "true_peak_dbtp": -1.7,
-        "duration_s": 7.0
-      }
-    },
-    {
-      "file": "real/steps_run_stairs.mp3",
-      "kind": "oneshot",
-      "need": "快速跑下楼梯（换层逃跑）",
-      "replaces": [],
-      "source": {
-        "site": "Freesound",
-        "id": 865355,
-        "title": "26.07.26- Running Down Three Flights of Stairs - Fast Footsteps and Landing Impacts",
-        "url": "https://freesound.org/people/Valerie-Vivegnis/sounds/865355/",
-        "author": "Valerie-Vivegnis",
-        "license": "CC0 1.0",
-        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
-        "downloaded": "865355_15375955-hq.ogg",
-        "candidate": "art/audio/candidates/real/steps_running/fs865355_26_07_26_Running_Down_Three_Flights_of_S.ogg"
-      },
-      "processing": [
-        "cut 0.300-8.300s",
-        "mono",
-        "highpass 60 Hz",
-        "spectral denoise (mild)",
-        "fades",
-        "loudness integrated -> target -16.0 LUFS, true peak <= -1.5 dBTP, 6.0 dB lookahead limiting (transient-heavy: stopped below target rather than squash it)"
-      ],
-      "measured": {
-        "lufs": -23.9,
-        "lufs_mode": "integrated",
-        "true_peak_dbtp": -1.7,
-        "duration_s": 8.0
       }
     },
     {

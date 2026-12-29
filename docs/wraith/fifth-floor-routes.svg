@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1110" height="340" viewBox="0 0 1110 340" role="img" aria-labelledby="title desc">
+<title id="title">五楼公共通路与编号住宅</title>
+<desc id="desc">北面双门水房，东西两侧各有一部楼梯。南面的外廊连接西梯与水房对面的公共开间。每扇编号门只通向主廊。</desc>
+<defs>
+  <pattern id="stair" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M0 5H12" stroke="#8ba6a2" stroke-width="1.6"/></pattern>
+  <style>text{font-family:'Source Han Sans SC','Microsoft YaHei',sans-serif;font-size:19px;text-anchor:middle;fill:#e3eae7} .room{fill:#d4e0df;font-size:21px;font-family:Consolas,monospace}.new{fill:#8ee3ca}.note{font-size:16px;fill:#9cb6b5}</style>
+</defs>
+<rect width="1110" height="340" rx="12" fill="#142628"/>
+<path d="M97 157H1013" stroke="#3d5354" stroke-width="52"/>
+<path d="M97 157H1013" stroke="#b7c9c4" stroke-width="1.5" stroke-dasharray="11 7" opacity=".48"/>
+<path d="M443 131H667V90H443Z" fill="#3d5354"/>
+<rect x="456" y="23" width="198" height="94" rx="3" fill="#224a51"/>
+<path d="M473 117H456V23H654V117H637M513 117H597" fill="none" stroke="#9ad6df" stroke-width="4"/>
+<rect x="513" y="55" width="84" height="27" rx="3" fill="#4f747b"/>
+<text x="555" y="76">水槽</text>
+<text x="485" y="108" style="font-size:16px">西口</text><text x="625" y="108" style="font-size:16px">东口</text>
+<path d="M64 216V283H529V183" stroke="#294e47" fill="none" stroke-width="30"/>
+<path d="M64 216V283H529V183" stroke="#8ee3ca" fill="none" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="295" y="324" class="new">公共外廊 · 沿南侧外墙通行</text>
+<text x="555" y="164">主廊</text>
+<text x="892" y="306" class="note">上北下南　·　通路示意，未按比例绘制</text>
+<rect x="24" y="96" width="80" height="124" rx="3" fill="#243b3b" stroke="#90a8a7"/>
+<rect x="33" y="103" width="62" height="34" fill="url(#stair)"/>
+<rect x="33" y="178" width="62" height="34" fill="url(#stair)"/>
+<text x="64" y="165">西梯</text>
+<rect x="1006" y="96" width="80" height="124" rx="3" fill="#243b3b" stroke="#90a8a7"/>
+<rect x="1015" y="103" width="62" height="34" fill="url(#stair)"/>
+<rect x="1015" y="178" width="62" height="34" fill="url(#stair)"/>
+<text x="1046" y="165">东梯</text>
+<rect x="112" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M140 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="152.5" y="106">515</text>
+<rect x="112" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M140 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="152.5" y="223">516</text>
+<rect x="195" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M223 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="235.5" y="106">513</text>
+<rect x="195" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M223 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="235.5" y="223">514</text>
+<rect x="278" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M306 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="318.5" y="106">511</text>
+<rect x="278" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M306 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="318.5" y="223">512</text>
+<rect x="361" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M389 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="401.5" y="106">509</text>
+<rect x="361" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M389 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="401.5" y="223">510</text>
+<rect x="670" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M698 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="710.5" y="106">507</text>
+<rect x="670" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M698 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="710.5" y="223">508</text>
+<rect x="753" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M781 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="793.5" y="106">505</text>
+<rect x="753" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M781 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="793.5" y="223">506</text>
+<rect x="836" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M864 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="876.5" y="106">503</text>
+<rect x="836" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M864 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="876.5" y="223">504</text>
+<rect x="919" y="66" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M947 131h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="959.5" y="106">501</text>
+<rect x="919" y="183" width="81" height="65" fill="#203538" stroke="#607b7c"/>
+<path d="M947 183h25" stroke="#d3ddd6" stroke-width="4"/>
+<text class="room" x="959.5" y="223">502</text>
+<text x="369" y="44" class="note">双门水房　→</text>
+<text x="791" y="44" class="note">示例门牌　507　·　505</text>
+<text x="651" y="225" class="new" style="font-size:17px">← 公共开间</text>
+</svg>

@@ -205,8 +205,6 @@ export const FOLEY_FILES = {
   step_stair_4:       'real/step_stair_4.mp3',
   step_stair_5:       'real/step_stair_5.mp3',
   step_stair_6:       'real/step_stair_6.mp3',
-  steps_run_concrete: 'real/steps_run_concrete.mp3',
-  steps_run_stairs:   'real/steps_run_stairs.mp3',
 
   // Horror, Paper, Cloth, Lamps & Rain
   cloth_linen_rustle_1:   'cloth_linen_rustle_1.mp3',
@@ -215,8 +213,11 @@ export const FOLEY_FILES = {
   fluorescent_flicker_loop: 'real/electric_bass_plucked_notes_amp_hum_loop.mp3',
   pen_scribble_frantic:     'real/pen_scribble_frantic.mp3',
   rain_behind_door_loop:    'real/muffled_sub_rumble_underwater_drone_loop.mp3',
-  rain_stairwell_loop:      'real/transit_hall_water_roar_with_crowd_voices_loop.mp3',
-  corridor_night_tone_loop: 'real/heavy_turbine_vent_drone_with_human_sigh_loop.mp3',
+  // 外廊用檐下近雨，水房用单独的漏水录音，底噪里不带人物脚步。
+  rain_stairwell_loop:      'real/storm_rain_inside_moving_car_or_tarp_loop.mp3',
+  corridor_night_tone_loop: 'real/mains_hum_loop.mp3',
+  wash_leak_loop:           'real/bathroom_shower_wash_splash_hiss_loop.mp3',
+  gallery_rain_loop:        'real/rain_eaves_drips_loop.mp3',
   rain_window:            'hail_patter_on_plastic_skylight_loop.mp3',
   kick_shriek:               'kick_shriek.mp3',        // 她的脸贴满屏幕那一声
   shriek_chase_1:            'real/shriek_chase_1.mp3',
@@ -300,7 +301,6 @@ export const FOLEY_TRIM_DB = {
   step_corridor_4: 5.7, step_corridor_5: 6.0, step_corridor_6: 3.5,
   step_stair_1: 1.2, step_stair_2: 3.0, step_stair_3: -2.3,
   step_stair_4: -3.5, step_stair_5: -3.4, step_stair_6: -4.7,
-  steps_run_concrete: 6.0, steps_run_stairs: 1.7,
   fluorescent_start: 4.9, fluorescent_flicker_loop: 3.5, pen_scribble_frantic: 2.7,
   rain_behind_door_loop: -5.1, rain_stairwell_loop: -9.9,
   rain_window: -3, corridor_night_tone_loop: -3, apex_bright_room_tone: -3,
@@ -328,11 +328,10 @@ export class RealRecordedFoleyEngine {
     this.master = null;
     this.reverbSend = null;
     this.lastVariant = {};
-    this.runStopTimer = null;
     this.ghostStepHandles = [];
+    this.doorSounds = [];
     this.clothIdx = 0;
     this.lastScreamAt = -10;
-    this.lastCroakAt = -10;
     this.lastBreathAt = -10;
     this.eventLog = [];
     this._prefetchAllMp3s();
@@ -369,6 +368,8 @@ export class RealRecordedFoleyEngine {
           ab.slice(0),
           (buf) => {
             this.buffers[key] = buf;
+            const pending = this.activeLoops[key];
+            if (pending?.pendingGain > 0) this.setLoopGain(key, pending.pendingGain, pending.pan);
             if (key === 'rain_stairwell_loop' && !this.activeLoops.rain_stairwell_loop) {
               this.setLoopGain('rain_stairwell_loop', 0.26, 0, 0.4);
             }
@@ -471,11 +472,7 @@ export class RealRecordedFoleyEngine {
   }
 
   setListeningMuffle(isListening) {
-    if (!isListening && this.ambient) {
-      this.ambient.gain.setTargetAtTime(1, this.ctx.currentTime, 0.25);
-      this.heardBehind?.src.stop();
-      this.heardBehind = null;
-    }
+    if (!isListening) this.stopDoorCue();
     const rainLoop = this.activeLoops.rain_stairwell_loop;
     if (rainLoop && rainLoop.filter && this.ctx) {
       rainLoop.filter.frequency.setTargetAtTime(isListening ? 620 : 2100, this.ctx.currentTime, 0.08);
@@ -499,9 +496,9 @@ export class RealRecordedFoleyEngine {
     src.buffer = buf;
     src.playbackRate.value = opts.rate || 1.0;
 
-    let node = src;
+    let node = src, filter, panner;
     if (opts.filterFreq) {
-      const f = this.ctx.createBiquadFilter();
+      const f = filter = this.ctx.createBiquadFilter();
       f.type = opts.filterType || 'lowpass';
       f.frequency.setValueAtTime(opts.filterFreq, t);
       if (opts.filterQ) f.Q.value = opts.filterQ;
@@ -516,10 +513,10 @@ export class RealRecordedFoleyEngine {
     }
     // opts.pos：以玩家耳朵为原点的位置（米，+x 右、+y 上、-z 前），用 HRTF 放进空间，距离衰减交给 PannerNode
     if (opts.pos && this.ctx.createPanner) {
-      const p = this.ctx.createPanner();
+      const p = panner = this.ctx.createPanner();
       p.panningModel = 'HRTF';
       p.distanceModel = 'inverse';
-      p.refDistance = 1.2;
+      p.refDistance = opts.refDistance ?? 1.2;
       p.rolloffFactor = 1.1;
       p.maxDistance = 40;
       if (p.positionX) {
@@ -551,7 +548,7 @@ export class RealRecordedFoleyEngine {
       g.gain.setTargetAtTime(0.0001, t + Math.max(0, opts.maxDur - 0.05), 0.012);
       src.stop(t + opts.maxDur);
     }
-    return { src, gainNode: g };
+    return { src, gainNode: g, filter, panner };
   }
 
   // 同一种声音的几条实录随机轮换，不连着两次放同一条：pickVariant('door_knock_metal', 6) -> 'door_knock_metal_3'
@@ -568,12 +565,12 @@ export class RealRecordedFoleyEngine {
       this._logEvent(key, { gain: targetGain });
     }
     if (!this.initialized || !this.ctx) {
-      this.activeLoops[key] = { pendingGain: targetGain, loggedActive: targetGain > 0.002 };
+      this.activeLoops[key] = { pendingGain: targetGain, pan, loggedActive: targetGain > 0.002 };
       return;
     }
     const buf = this.buffers[key];
     if (!buf) {
-      this.activeLoops[key] = { pendingGain: targetGain, loggedActive: targetGain > 0.002 };
+      this.activeLoops[key] = { pendingGain: targetGain, pan, loggedActive: targetGain > 0.002 };
       return;
     }
     if (!rec || !rec.src) {
@@ -592,7 +589,7 @@ export class RealRecordedFoleyEngine {
       }
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      const wideband = key.startsWith('safe314_track_') || key.startsWith('steps_run_') || key === 'apex_bright_room_tone';
+      const wideband = key.startsWith('safe314_track_') || key === 'gallery_rain_loop' || key === 'apex_bright_room_tone';
       filter.frequency.value = key === 'door_pound_frantic_metal' ? 1220 : wideband ? 19000 : 2200;
       const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
       const gainNode = this.ctx.createGain();
@@ -626,7 +623,7 @@ export class RealRecordedFoleyEngine {
     this._logEvent(key + '_cut', { gain: 0 });
     const rec = this.activeLoops[key];
     if (!rec || !rec.gainNode || !this.ctx) {
-      if (rec) rec.loggedActive = false;
+      if (rec) { rec.pendingGain = 0; rec.loggedActive = false; }
       return;
     }
     const now = this.ctx.currentTime;
@@ -636,25 +633,14 @@ export class RealRecordedFoleyEngine {
     rec.loggedActive = false;
   }
 
-  // 走路是楼道、楼梯间里的单步实录；冲刺时换成一整段奔跑实录，停跑 0.45 秒内收掉
+  // 奔跑也按移动层给出的真实步点播放单步。停在水槽后不能再听见循环里多跑的半步。
   playPlayerFootstep(zone, sprinting) {
-    const isStair = (zone === 'stair');
-    const run = isStair ? 'steps_run_stairs' : 'steps_run_concrete';
-    const otherRun = isStair ? 'steps_run_concrete' : 'steps_run_stairs';
-    clearTimeout(this.runStopTimer);
-    if (sprinting) {
-      this.setLoopGain(otherRun, 0.0, 0, 0.12);
-      this.setLoopGain(run, 0.62, 0, 0.08);
-      this.runStopTimer = setTimeout(() => this.setLoopGain(run, 0.0, 0, 0.15), 450);
-      return;
-    }
-    this.setLoopGain('steps_run_concrete', 0.0, 0, 0.12);
-    this.setLoopGain('steps_run_stairs', 0.0, 0, 0.12);
-    const key = isStair ? this.pickVariant('step_stair', 6) : this.pickVariant('step_corridor', 6);
+    const stair = zone === 'stair';
+    const key = this.pickVariant(stair ? 'step_stair' : 'step_corridor', 6);
     this.playSample(key, {
-      gain: 0.36,
-      rate: (zone === 'washroom' ? 1.08 : 1.0) + (Math.random() - 0.5) * 0.07,
-      wet: isStair ? 0.62 : 0.36
+      gain: sprinting ? .41 : .36,
+      rate: (sprinting ? 1.11 : 1) * (zone === 'washroom' ? 1.08 : 1) + (Math.random() - .5) * .07,
+      wet: stair ? .62 : zone === 'gallery' ? .13 : .36
     });
   }
 
@@ -665,6 +651,7 @@ export class RealRecordedFoleyEngine {
       gain: opts.gain,
       rate: 0.94 + Math.random() * 0.08,
       filterFreq: opts.filterFreq || 0,
+      refDistance: opts.refDistance,
       pos,
       wet: opts.wet
     });
@@ -717,8 +704,8 @@ export class RealRecordedFoleyEngine {
 
   playRelayClick(dist) {
     const atten = Math.max(0.05, 1.0 - dist / 16.0);
-    this.playSample('cd_tick', {
-      gain: 0.28 * atten,
+    this.playSample('relay_click', {
+      gain: 0.52 * atten, maxDur: .16,
       rate: 0.95 + Math.random() * 0.12,
       wet: 0.34
     });
@@ -789,21 +776,6 @@ export class RealRecordedFoleyEngine {
     this.playSample(this.pickVariant('shriek_chase', 3), { gain: vol, rate: 0.98 + Math.random() * 0.05, pan: pan || 0, wet: 0.75 });
   }
 
-  playGhostProximityThroat(dist, pan) {
-    const now = this.ctx ? this.ctx.currentTime : performance.now() * 0.001;
-    if (now - this.lastCroakAt < 2.9) return;
-    this.lastCroakAt = now;
-    const atten = Math.max(0.07, 1.0 - dist / 13.5);
-    const pool = ['croak_1', 'croak_2', 'croak_3', 'croak_4'];
-    const key = pool[Math.floor(Math.random() * pool.length)];
-    this.playSample(key, {
-      gain: 0.40 * atten,
-      rate: 0.93 + Math.random() * 0.10,
-      pan: pan || 0,
-      wet: 0.56
-    });
-  }
-
   // Real Recorded Foley replacement for 0314 Safe Room recession (ZERO sine oscillator!)
   playSafeRoomGhostRecede(pan) {
     this.playSample('breath_creepy', { gain: 0.44, rate: 0.92, pan: pan || 0, offset: Math.random() * 16, maxDur: 1.6, wet: 0.72 });
@@ -815,24 +787,31 @@ export class RealRecordedFoleyEngine {
   _pressEar(level) {
     this.ambient.gain.setTargetAtTime(level, this.ctx.currentTime, 0.12);
   }
+  stopDoorCue() {
+    for (const sound of this.doorSounds) sound.src.stop();
+    this.doorSounds.length = 0;
+    if (this.ambient) this.ambient.gain.setTargetAtTime(1, this.ctx.currentTime, .25);
+  }
   playDoorListenCue(kind) {
+    this.stopDoorCue();
+    const remember = handle => { if (handle) this.doorSounds.push(handle); };
     if (kind === 'dead') {
       // 一片死寂：连外面的雨都听不见了
       this._pressEar(0);
     } else if (kind === 'breath') {
       this._pressEar(0.3);
-      this.heardBehind = this.playSample('breath_heavy', { gain: 0.75, rate: 0.8, offset: 4 + Math.random() * 14, maxDur: 7, filterFreq: 1500, wet: 0.08 });
+      remember(this.playSample('breath_heavy', { gain: 0.75, rate: 0.8, offset: 4 + Math.random() * 14, maxDur: 7, filterFreq: 1500, wet: 0.08 }));
     } else if (kind === 'name') {
       this._pressEar(0.3);
-      this.heardBehind = this.playSample('door_name', { gain: 0.9, rate: 0.93, delay: 0.9, filterFreq: 1300, filterQ: 0.6, wet: 0.22 });
+      remember(this.playSample('door_name', { gain: 0.9, rate: 0.93, delay: 0.9, filterFreq: 1300, filterQ: 0.6, wet: 0.22 }));
     } else if (kind === 'true_target') {
-      this.playPenScribble({ gain: 0.48, rate: 1.0, filterFreq: 1550, wet: 0.15 });
-      this.playSample('rain_window', { gain: 0.38, offset: 0.8, maxDur: 1.5, filterFreq: 1250 });
+      remember(this.playPenScribble({ gain: 0.48, rate: 1.0, filterFreq: 1550, wet: 0.15 }));
+      remember(this.playSample('rain_window', { gain: 0.38, offset: 0.8, maxDur: 1.5, filterFreq: 1250 }));
     } else if (kind === 'trap') {
-      this.playSample('rain_behind_door_loop', { gain: 0.46, offset: Math.random() * 30, maxDur: 1.3, wet: 0.25 });
-      this.playSample('door_pound_muffled', { gain: 0.38, rate: 0.96, delay: 0.22, offset: Math.random() * 4, maxDur: 1.9, wet: 0.28 });
+      remember(this.playSample('rain_behind_door_loop', { gain: 0.46, offset: Math.random() * 30, maxDur: 1.3, wet: 0.25 }));
+      remember(this.playSample('door_pound_muffled', { gain: 0.38, rate: 0.96, delay: 0.22, offset: Math.random() * 4, maxDur: 1.9, wet: 0.28 }));
     } else if (kind === 'cold_silent') {
-      this.playSample('fluorescent_start', { gain: 0.18, rate: 0.82, offset: Math.random() * 4.6, maxDur: 0.75, filterFreq: 1100, wet: 0.30 });
+      remember(this.playSample('fluorescent_start', { gain: 0.18, rate: 0.82, offset: Math.random() * 4.6, maxDur: 0.75, filterFreq: 1100, wet: 0.30 }));
     }
   }
 
@@ -3307,6 +3286,15 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     const pZone = playerState.zone;
     const distToTrueDoor = Math.hypot(trueRoom.x - playerState.px, trueRoom.z - playerState.pz);
     const onTrueFloor = (pFloor === trueRoom.floor);
+    // 窗外不能凭桌灯和屏幕的漏光认出真门。保持光源数量，避免跨门槛重编着色器。
+    if (pZone === 'gallery' && !activeProps.insideLights) {
+      activeProps.insideLights = [activeProps.warmDeskLight, activeProps.warmDeskBounce, activeProps.monitorBlueLight]
+        .map(light => [light, light.intensity]);
+      for (const [light] of activeProps.insideLights) light.intensity = 0;
+    } else if (pZone !== 'gallery' && activeProps.insideLights) {
+      for (const [light, intensity] of activeProps.insideLights) light.intensity = intensity;
+      activeProps.insideLights = null;
+    }
 
     // --- A. ADJACENT DECOY DOORS MUFFLED FAKE RAIN (`rain_behind_door_loop`) ---
     let closestDecoyDist = 999;
@@ -3332,7 +3320,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     if (playerState.reverseSenseActive) {
       audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.2);
       if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
-    } else if (!rt.entrySlammed && onTrueFloor && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
+    } else if (!rt.entrySlammed && onTrueFloor && pZone !== 'gallery' && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
       const prox10 = clamp01(1.0 - distToTrueDoor / 10.0);
 
       if (pZone === 'corridor') {
@@ -3343,8 +3331,9 @@ export function createLivestreamBackstageSystem(THREE, opts) {
         // Erratically flicker corridor voice-lights within 10m of True Door!
         for (let i = 0; i < voiceLights.length; i++) {
           const vl = voiceLights[i];
-          if (vl.floor === trueRoom.floor && Math.abs(vl.x - trueRoom.x) < 11.5) {
-            vl.brokenFlicker = true;
+          if (vl.zoneKind === 'corridor' && vl.floor === trueRoom.floor && Math.abs(vl.x - trueRoom.x) < 11.5) {
+            if (pFloor === 5) vl.doorFlicker = true;
+            else vl.brokenFlicker = true;
             if (vl.onTimer < 0.8) vl.onTimer = 2.4;
           }
         }

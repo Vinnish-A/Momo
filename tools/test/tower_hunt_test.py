@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；离真门越近歇得越短；回头观察、水房折返和楼梯口等候。"""
+"""筒子楼追逐：她始终知道玩家在哪；甩开后先不露面，再摸到几米外，现身以后才抓；按目标楼层控制歇息时间；回头观察、水房折返和楼梯口等候。"""
 import sys
 from playwright.sync_api import sync_playwright
 from gpu import launch
@@ -114,30 +114,50 @@ with run_live_server() as base, sync_playwright() as pw:
     # 下行第一跑已经换了楼层编号。第二跑才亮灯，原路退到平台就解除等候。
     down = g.evaluate("""()=>{
       const l=tongzilouLab, east=-Math.PI/2;
-      begin(-10,4);l.rest();
+      begin(9,3);l.rest();
       l.setPose({x:19,z:1.25,y:9.6,floor:4,zone:'stair',yaw:east,pitch:-.1});
       const half=st(156,east,true);
-      st(100,0,true);
+      const turn=st(100,0,true);
       const lit=st(92,-east,true);
       const back=st(60,east,true);
-      return [half.hunt.ambush,half.hunt.events.at(-1),lit.hunt.events.at(-1),
+      return [half.hunt.ambush,half.hunt.events.at(-1),turn.hunt.events.at(-1),lit.hunt.events.at(-1),
         back.hunt.events.slice(-2),back.monster.offer];
     }""")
-    assert down == ['landing','landing-cut','landing-light',['landing-miss','away'],0], down
+    assert down == ['landing','landing-cut','landing-wait','landing-light',['landing-miss','away'],0], down
 
-    # 沿实际台阶走到上一层，玩家转过平台以前她已就位。
+    # 她还在楼下另一端时，不能因为玩家转过平台就凭空出现在上一层。
+    far = g.evaluate("""()=>{
+      const l=tongzilouLab,east=-Math.PI/2;
+      begin(-10,2);l.rest();
+      l.setPose({x:19.4,z:-1.25,y:3.2,floor:2,zone:'stair',yaw:east,pitch:-.1});
+      const s=st(152,east,true);
+      return [s.hunt.ambush, s.monster.floor, s.monster.x];
+    }""")
+    assert far[0] is None and far[1] == 2 and far[2] < 0, far
+
+    # 她已在上一层，必须按真实步速从 9 米处跑到灯下。
     landing = g.evaluate("""()=>{
       const l=tongzilouLab;
-      begin(-10,2);l.rest();
+      begin(9,3);l.rest();
       l.setPose({x:19.4,z:-1.25,y:3.2,floor:2,zone:'stair',yaw:-Math.PI/2,pitch:-.1});
-      const half=run(125,-Math.PI/2);
-      run(72,Math.PI);
+      let half,last=9;
+      for(let i=0;i<125;i++){
+        half=run(1,-Math.PI/2);
+        if(half.monster.floor!==3||Math.abs(half.monster.x-last)>3.55/60+.001)
+          throw Error('landing position jumped');
+        last=half.monster.x;
+      }
+      for(let i=0;i<72;i++){
+        const m=run(1,Math.PI).monster;
+        if(m.x<last||m.x-last>3.55/60+.001) throw Error('landing skipped final steps');
+        last=m.x;
+      }
       const top=run(115,Math.PI/2);
       const offer=st(72,Math.PI/2);
       return [half.hunt.ambush, half.monster.x, top.monster.x, offer.monster.x,
         offer.monster.offer,offer.floor,l.lampStates().find(l=>l.x===13.5).intensity,offer.hunt.events];
     }""")
-    assert landing[0] == 'landing' and 12 < landing[1] == landing[2] == landing[3] < 14, landing
+    assert landing[0] == 'landing' and 12 < landing[1] < landing[2] == landing[3] and abs(landing[2]-13.15) <= .06, landing
     assert landing[4] > .55 and landing[5] == 3 and landing[6] > 1 and 'landing-light' in landing[7], landing
     shot('offer')
     chasing = g.evaluate("st(110,Math.PI/2)")
