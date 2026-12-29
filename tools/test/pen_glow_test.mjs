@@ -27,8 +27,8 @@ for (const side of [-1,1]) {
       for (const pz of [-.60,0,.60]) assert.equal(signal({reverseSenseActive,yaw,px,pz}),null);
     }
     assert.equal(strength(nearDoor),reverseSenseActive?0:1);
-    assert.deepEqual(signal(turned),{room:across,strength:1,trap:!reverseSenseActive});
-    assert.deepEqual(signal({...nearDoor,px:trap.x}),{room:trap,strength:1,trap:!reverseSenseActive});
+    assert.deepEqual(signal(turned),{strength:1,trap:!reverseSenseActive});
+    assert.deepEqual(signal({...nearDoor,px:trap.x}),{strength:1,trap:!reverseSenseActive});
     assert.equal(doorCue(nearDoor,real),reverseSenseActive?'cold_silent':'true_target');
     assert.equal(doorCue(nearDoor,across),reverseSenseActive?'true_target':'trap');
     assert.equal(doorCue(nearDoor,{...trap,floor:2}),'trap');
@@ -42,6 +42,8 @@ for (const side of [-1,1]) {
     const dx=i/50;
     assert(Math.abs(strength({px:real.x+dx})-strength({px:trap.x+dx}))<1e-12);
   }
+  trap.isUnclosedEasterRoom=true;
+  assert.equal(signal({px:trap.x}),null);
   real.unlocked=true;
   assert.equal(signal({}),null);
 }

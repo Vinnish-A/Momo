@@ -45,12 +45,28 @@ def main():
                       const emit=pen.children.filter(c=>c.material?.emissive?.getHex());
                       return {pose:pen.matrixWorld.toArray(),light:emit.map(c=>c.material.emissiveIntensity),
                         hue:emit[0].material.emissive.getHex(),
-                        spill:pen.children.find(c=>c.isPointLight).intensity,
-                        flicker:voiceLights.some(v=>v.doorFlicker)};
+                        spill:pen.children.find(c=>c.isPointLight).intensity};
+                    };
+                    window.checkClosed = code => {
+                      const r=roomsByCode.get(code), real=state.trueTargetRoom;
+                      if (worldGroup.getObjectByName('door-seam') || !real.voidPlane.visible ||
+                          !r.voidPlane.visible || r.peepEyeMat.opacity !== 0)
+                        throw Error('door visual cue '+code);
+                      // 门外物架按楼层和房号分布，检查门牌本身有无第二层贴片。
+                      const plate=r.doorPivot.parent.children.filter(m=>m.geometry?.type==='PlaneGeometry'
+                        && Math.abs(m.position.y-2.23)<.15 && Math.abs(m.position.x)<.2);
+                      if (plate.length!==1 || plate[0].geometry.parameters.width!==.23)
+                        throw Error('extra door overlay '+code);
+                      for (const key of ['fluorescent_flicker_loop','rain_behind_door_loop','pen_scribble_frantic'])
+                        if (audio.activeLoops[key]) throw Error('unrequested loop '+key);
+                      if (voiceLights.some(v=>v.doorFlicker)) throw Error('unrequested door lighting');
+                      updateMinimalDiegeticFocus(1/60);
+                      const text=document.getElementById('diegetic-hint').textContent;
+                      if (!text.startsWith(code) || text.includes('█')) throw Error('different hint '+text);
+                      return text.slice(code.length);
                     };
                     window.readDoor = () => {
-                      const seam = worldGroup.getObjectByName('door-seam');
-                      return [state.penGlow, seam?.visible ? seam.material.opacity : 0, lastCue];
+                      return [state.penGlow,lastCue];
                     };
                     window.tongzilouLab = {""")
                 route.fulfill(response=response, body=body)
@@ -79,13 +95,17 @@ def main():
                   if(first.pose.some((v,j)=>Math.abs(v-next.pose[j])>1e-6)) throw Error('idle wobble '+name);
                   if(first.light.some((v,j)=>v!==next.light[j])) throw Error('light pulse '+name);
                 }
-                if(name==='real'||name==='trap')l.listenFocusedDoor();
+                if(name==='real'||name==='trap'){
+                  first.hint=checkClosed(a.code);
+                  l.listenFocusedDoor();
+                  checkClosed(a.code);
+                }
                 return [l.getState().reverseSenseActive, ...readDoor(), first];
               };
             }""")
             for name in ("far", "near", "pass", "real", "trap", "far"):
-                active, pen, seam, cue, visual = page.evaluate("name=>visit(name)", name)
-                print(reverse, name, active, pen, seam, cue, flush=True)
+                active, pen, cue, visual = page.evaluate("name=>visit(name)", name)
+                print(reverse, name, active, pen, cue, flush=True)
                 if folder := os.getenv("TOWER_SHOTS"):
                     page.screenshot(path=Path(folder) / f"{int(reverse)}-{name}.jpg")
                 assert active == reverse
@@ -93,16 +113,18 @@ def main():
                 lit = name == "trap" or (name == "real" and not reverse)
                 if lit:
                     cooler = name == "trap" and not reverse
-                    assert abs(pen-(.88 if cooler else 1)) < .001 and pen == seam
+                    assert abs(pen-(.88 if cooler else 1)) < .001
                     assert visual["hue"] == (0xcf9f50 if cooler else 0xd99b38)
-                    assert 0 < visual["spill"] <= .002 and visual["flicker"]
+                    assert 0 < visual["spill"] <= .002
                     assert all(0 < value <= .22 for value in visual["light"])
                 else:
-                    assert pen == seam == visual["spill"] == 0 and not visual["flicker"]
+                    assert pen == visual["spill"] == 0
                     assert not any(visual["light"])
                 if name == "real":
+                    hint = visual["hint"]
                     assert cue == ("cold_silent" if reverse else "true_target")
                 if name == "trap":
+                    assert visual["hint"] == hint
                     assert cue == ("true_target" if reverse else "trap")
             if not reverse:
                 writer(page)

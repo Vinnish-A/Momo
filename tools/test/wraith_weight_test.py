@@ -33,7 +33,7 @@ window.measure=(clipName,hz,shots)=>{
     const walk=rig.motion.walk;
     const upper=bone('upperArmR').sub(bone('lowerArmR'));
     const lower=bone('handR').sub(bone('lowerArmR'));
-    rows.push({i,time,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
+    rows.push({i,time,heightM:rig.standingHeightM,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
       other:bone('handR').toArray(),neck:bone('neck').toArray(),elbowR:bone('lowerArmR').toArray(),
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
       upperLeft:elbow.clone().sub(bone('upperArmL')).toArray(),
@@ -119,11 +119,13 @@ def check_gesture(clip, rows):
         assert all(r['arm'][1] < -.16 for r in rows)
         # 左臂要看得出主动抬起，送到位时两肘接近齐平，等笔时略回落。
         peak = max(r['elbow'][1] for r in rows)
-        assert .085 < peak - rows[0]['elbow'][1] < .115
+        # 编舞在 1.62 米身量定稿。比较手臂动作幅度占身高的比例，落地与触框仍用实长。
+        size = rows[0]["heightM"] / 1.62
+        assert .085 < (peak - rows[0]['elbow'][1])/size < .115
         assert .008 < peak - rows[-1]['elbow'][1] < .03
         for r in rows:
             if r['time'] >= 1.8:
-                assert .19 < r['elbow'][2] - rows[0]['elbow'][2] < .265
+                assert .19 < (r['elbow'][2] - rows[0]['elbow'][2])/size < .265
                 assert abs(r['elbow'][1] - r['elbowR'][1]) < .035
                 assert r['upperLeft'][1] < -.12
                 assert .015 < r['neck'][1]-r['other'][1] < .15
@@ -185,6 +187,7 @@ def main():
                     ],
                 )
                 rows = data["rows"]
+                size = rows[0]["heightM"] / 1.62
                 if dst:
                     (dst / f"{clip}-{hz}.json").write_text(json.dumps(rows))
                     for i, side, jpg in data["pictures"]:
@@ -218,7 +221,7 @@ def main():
                     assert m["hipChange"] < 9, m
                 # 动捕的前摆会抬腕。肘仍要弯曲，不能伸直抓人，后脚须收起。
                 assert 175 < m["upperLeft"] < 260, (hz, m)
-                assert 120 < m["front"] < 210, (hz, m)
+                assert 120 < m["front"] / size < 210, (hz, m)
                 assert -240 < m["height"] < -140 and 0 < m["frontAngle"] < 110, (hz, m)
                 assert min(m["heelLift"]) > 210, (hz, m)
             elif clip == "chase":

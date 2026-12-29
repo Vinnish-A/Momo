@@ -210,7 +210,6 @@ export const FOLEY_FILES = {
   cloth_linen_rustle_1:   'cloth_linen_rustle_1.mp3',
   cloth_linen_rustle_2:   'cloth_linen_rustle_2.mp3',
   fluorescent_start:        'real/fluorescent_start.mp3',
-  fluorescent_flicker_loop: 'real/electric_bass_plucked_notes_amp_hum_loop.mp3',
   pen_scribble_frantic:     'real/pen_scribble_frantic.mp3',
   rain_behind_door_loop:    'real/muffled_sub_rumble_underwater_drone_loop.mp3',
   // 外廊用檐下近雨，水房用单独的漏水录音，底噪里不带人物脚步。
@@ -301,7 +300,7 @@ export const FOLEY_TRIM_DB = {
   step_corridor_4: 5.7, step_corridor_5: 6.0, step_corridor_6: 3.5,
   step_stair_1: 1.2, step_stair_2: 3.0, step_stair_3: -2.3,
   step_stair_4: -3.5, step_stair_5: -3.4, step_stair_6: -4.7,
-  fluorescent_start: 4.9, fluorescent_flicker_loop: 3.5, pen_scribble_frantic: 2.7,
+  fluorescent_start: 4.9, pen_scribble_frantic: 2.7,
   rain_behind_door_loop: -5.1, rain_stairwell_loop: -9.9,
   rain_window: -3, corridor_night_tone_loop: -3, apex_bright_room_tone: -3,
   shriek_chase_1: 0.9, shriek_chase_2: 1.8, shriek_chase_3: 1.3,
@@ -2444,43 +2443,6 @@ function makeBixianSheetTextures(THREE, maxAniso) {
   return { map, bump, drawDragInkTrail };
 }
 
-function makeObscuredDoorplateDecalTexture(THREE, maxAniso) {
-  const c = document.createElement('canvas');
-  c.width = 160; c.height = 180;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 160, 180);
-
-  // Dark damp water stain running over the last digit of the doorplate
-  const wg = ctx.createRadialGradient(54, 42, 6, 54, 62, 68);
-  wg.addColorStop(0.0, 'rgba(24, 28, 24, 0.88)');
-  wg.addColorStop(0.65, 'rgba(42, 38, 28, 0.65)');
-  wg.addColorStop(1.0, 'rgba(42, 38, 28, 0.0)');
-  ctx.fillStyle = wg;
-  ctx.fillRect(0, 0, 160, 130);
-
-  // Torn skewed `急修开锁 / 0.00元圆珠笔` sticker pasted right across the last digit!
-  ctx.save();
-  ctx.translate(22, 18);
-  ctx.rotate(0.11);
-  ctx.fillStyle = '#cfc6a8';
-  ctx.fillRect(0, 0, 122, 142);
-  ctx.fillStyle = '#9c221c';
-  ctx.font = 'bold 20px "Noto Sans CJK SC", sans-serif';
-  ctx.fillText('急修开锁', 10, 32);
-  ctx.fillStyle = '#18202c';
-  ctx.font = 'bold 16px monospace';
-  ctx.fillText('0.00元圆珠笔', 8, 66);
-  ctx.font = '14px sans-serif';
-  ctx.fillText('换锁 疏通', 14, 96);
-  ctx.fillText('勿撕广告', 14, 122);
-  ctx.restore();
-
-  const t = new THREE.CanvasTexture(c);
-  if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = maxAniso;
-  return t;
-}
-
 export function createLivestreamBackstageSystem(THREE, opts) {
   const {
     pbr,
@@ -2494,14 +2456,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     onTriggerEndingC,
     onTryEnterTrueDoor, onPenEvent
   } = opts;
-
-  const obscuredDecalMat = new THREE.MeshStandardMaterial({
-    map: makeObscuredDoorplateDecalTexture(THREE, pbr.maxAniso),
-    transparent: true,
-    roughness: 0.84,
-    depthWrite: false
-  });
-  const decoyOverlayMeshes = [];
 
   // Dynamic 60Hz Livestream Webpage CanvasTexture (`空椅子 + 剧烈雪花噪点闪烁 + 侧边聊天栏`)
   const monCanvas = document.createElement('canvas');
@@ -2624,13 +2578,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
   };
 
   function setupAdjacentDecoyDoors(trueRoom, roomsList) {
-    // Clear previous decoy overlays
-    while (decoyOverlayMeshes.length) {
-      const m = decoyOverlayMeshes.pop();
-      if (m.parent) m.parent.remove(m);
-    }
     rt.adjacentDecoys = [];
-
     // Pick 2–3 doors directly adjacent to True Door on the same floor
     const neighbors = roomsList
       .filter((r) => r.floor === trueRoom.floor && r !== trueRoom && !r.isEasterEggReserved)
@@ -2644,12 +2592,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     neighbors.forEach((decoyRm) => {
       decoyRm.isAdjacentTrueDecoy = true;
       decoyRm.isTrapRoom = true;
-      // Place water-stain + `开锁 / 0.00元圆珠笔` flyer right over the right side of the enamel doorplate (partially obscuring the last digit!)
-      const bayGrp = decoyRm.doorPivot.parent;
-      const sticker = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.14), obscuredDecalMat);
-      sticker.position.set(0.068, 2.08 + 0.13, 0.039);
-      bayGrp.add(sticker);
-      decoyOverlayMeshes.push(sticker);
       rt.adjacentDecoys.push(decoyRm);
     });
   }
@@ -3247,7 +3189,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
   function triggerDoorBreachDeadEnd(reason) {
     WW.action.endTrack('original-host',false);
     audio.hardCutLoop('door_pound_frantic_metal', 0.04);
-    audio.hardCutLoop('pen_scribble_frantic', 0.04);
     if (activeProps && activeProps.roomRec) {
       activeProps.roomRec.targetDoorAngle = 1.35;
       activeProps.roomRec.doorAngle = 1.35;
@@ -3278,8 +3219,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     // ② 1030-day red webcam LED begins smooth fade to dark (completed over 0.8s in update)
     // ③ Frantic outer door pounding & cold mist cut to 0 within 0.1s; only soft window rain remains!
     audio.hardCutLoop('door_pound_frantic_metal', 0.08);
-    audio.hardCutLoop('pen_scribble_frantic', 0.06);
-    audio.hardCutLoop('fluorescent_flicker_loop', 0.06);
     audio.setLoopGain('rain_window', 0.18, 0, 0.25);
     audio.setLoopGain('rain_stairwell_loop', 0.06, 0, 0.25);
 
@@ -3296,61 +3235,13 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       camera,
       trueRoom,
       monsterRig,
-      voiceLights,
       holdInteractActive
     } = ctx;
 
     if (!trueRoom || !activeProps) return;
 
-    const pFloor = playerState.floor;
     const pZone = playerState.zone;
     const distToTrueDoor = Math.hypot(trueRoom.x - playerState.px, trueRoom.z - playerState.pz);
-    const onTrueFloor = (pFloor === trueRoom.floor);
-    // 窗外不能凭桌灯和屏幕的漏光认出真门。保持光源数量，避免跨门槛重编着色器。
-    if (pZone === 'gallery' && !activeProps.insideLights) {
-      activeProps.insideLights = [activeProps.warmDeskLight, activeProps.warmDeskBounce, activeProps.monitorBlueLight]
-        .map(light => [light, light.intensity]);
-      for (const [light] of activeProps.insideLights) light.intensity = 0;
-    } else if (pZone !== 'gallery' && activeProps.insideLights) {
-      for (const [light, intensity] of activeProps.insideLights) light.intensity = intensity;
-      activeProps.insideLights = null;
-    }
-
-    // --- A. ADJACENT DECOY DOORS MUFFLED FAKE RAIN (`rain_behind_door_loop`) ---
-    let closestDecoyDist = 999;
-    let closestDecoyPan = 0;
-    if (onTrueFloor && pZone === 'corridor' && !rt.entrySlammed) {
-      for (let i = 0; i < rt.adjacentDecoys.length; i++) {
-        const dr = rt.adjacentDecoys[i];
-        const dd = Math.hypot(dr.x - playerState.px, dr.z - playerState.pz);
-        if (dd < closestDecoyDist) {
-          closestDecoyDist = dd;
-          closestDecoyPan = ctx.computeStereoPanTo(dr.x, dr.z);
-        }
-      }
-    }
-    if (closestDecoyDist < 3.6 && !rt.fourFoldCutTriggered) {
-      const decoyVol = Math.pow(1.0 - closestDecoyDist / 3.6, 1.5) * 0.34;
-      audio.setLoopGain('rain_behind_door_loop', decoyVol, closestDecoyPan, 0.18);
-    } else {
-      audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.18);
-    }
-
-    // 闪灯和划纸声也只在门前生效，不能靠沿廊跑一圈定位。
-    const nearDoor = rt.entrySlammed ? 0 : (ctx.signal?.strength ?? 0);
-    audio.setLoopGain('fluorescent_flicker_loop', nearDoor * .30, 0, .15);
-    if (!rt.entrySlammed) {
-      const pan = nearDoor ? ctx.computeStereoPanTo(ctx.signal.room.x, ctx.signal.room.z) : 0;
-      audio.setLoopGain('pen_scribble_frantic', nearDoor * .44, pan, .15);
-    }
-    if (nearDoor > 0) {
-      for (const vl of voiceLights) {
-        if (vl.zoneKind !== 'corridor' || vl.floor !== pFloor || Math.abs(vl.x-ctx.signal.room.x) >= 11.5) continue;
-        vl.doorFlicker = true;
-        if (vl.onTimer < .8) vl.onTimer = 2.4;
-      }
-    }
-
     // --- C. One-second push, with the pursuer at the right shoulder ---
     const aimedAtTrueDoor = Boolean(
       !rt.entrySlammed &&
@@ -3409,7 +3300,19 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       trueRoom.doorPivot.rotation.y = trueRoom.doorAngle;
     }
 
-    // As the door gives, warm light spills through the gap onto her face.
+    // 合门时和普通住户一样有深色背衬。关掉会穿墙的室内光源，不改变渲染器的灯数。
+    // 真正推开后才让里面的光照到她肩上。松手合门时同步恢复遮挡。
+    const closed = pZone !== 'target_room' && !trueRoom.unlocked && rt.trueDoorPushProgress === 0;
+    trueRoom.voidPlane.visible = closed;
+    if (closed && !activeProps.insideLights) {
+      activeProps.insideLights = [activeProps.warmDeskLight, activeProps.warmDeskBounce,
+        activeProps.monitorBlueLight, activeProps.webcamRedGlow].map(l => [l, l.intensity]);
+      for (const [light] of activeProps.insideLights) light.intensity = 0;
+    } else if (!closed && activeProps.insideLights) {
+      for (const [light, intensity] of activeProps.insideLights) light.intensity = intensity;
+      activeProps.insideLights = null;
+    }
+
     // Reuse the lamp bounce without changing the renderer light count.
     if(rt.trueDoorPushProgress>0 || activeProps.restoreLamp){
       const progress=rt.entrySlammed||pZone==='target_room'?0:rt.trueDoorPushProgress;
@@ -3423,7 +3326,7 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       const aperture=camera.position.clone().addScaledVector(forward,-.11);
       aperture.y=playerState.py+1.54;
       bounce.position.set(.32,1.12,-2.55).lerp(bounce.parent.worldToLocal(aperture),lean);
-      bounce.intensity=lerp(.68,.34,lean);
+      bounce.intensity=closed ? 0 : lerp(.68,.34,lean);
       activeProps.restoreLamp=progress>0;
     }
 
@@ -3431,8 +3334,6 @@ export function createLivestreamBackstageSystem(THREE, opts) {
     if (playerState.zone === 'target_room' && !rt.entrySlammed) {
       rt.entrySlammed = true;
       stopDoorVoice();
-      audio.hardCutLoop('pen_scribble_frantic',.06);
-      audio.hardCutLoop('fluorescent_flicker_loop',.06);
       rt.trueDoorPushProgress = 0;
       rt.trueDoorPushing = false;
       // Heavy iron door slams shut & locks behind!

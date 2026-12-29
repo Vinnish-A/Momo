@@ -416,10 +416,6 @@ export function createLuxurySafeRoom314System(THREE, opts) {
   function syncAudioMix(playerState, computeStereoPanTo) {
     if (!rt.activeTrack) return;
     if (rt.inSafeRoom) {
-      // Inside 0314: duck chase noise, bring up the song full-range
-      audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.15);
-      audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.15);
-      audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.15);
       // 登场放到最响，开跳以后慢慢收回来
       const entering = rt.show === 'enter';
       box.mix(entering ? 1.0 : 0.8, 0, entering ? 0.02 : rt.totalDanceTime < 3 ? 2.5 : 0.5, false);

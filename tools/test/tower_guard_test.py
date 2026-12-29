@@ -21,7 +21,7 @@ ROUTE = """async pen=>{
   l.setWraith({active:true, x:14,z:0, floor:5,y:12.8, mode:'away',stunTimer:0,losDuration:0,onStairs:false});
   l.rest();
   l.setPose({x:8,z:-.32,y:12.8,floor:5,yaw:0,zone:'corridor',pitch:-.14});
-  const doors=[], path=[];
+  const doors=[], path=[], poses=[];
   function listen(){
     l.listenFocusedDoor();
     doors.push(heardDoor());
@@ -31,6 +31,7 @@ ROUTE = """async pen=>{
     for(let i=0;i<n;i++){
       s=l.step(1,{live:true,yaw,forceFwd:dir===1,forceBack:dir===-1,forceSprint:!!dir},true);
       const m=s.monster;
+      if(s.hunt.guard && poses.at(-1)!==s.wraithPose)poses.push(s.wraithPose);
       path.push([m.mode,+m.x.toFixed(4),+m.z.toFixed(4),s.hunt.near,s.hunt.guard]);
       if(s.endingTriggered)throw Error('unexpected catch');
     }
@@ -44,10 +45,10 @@ ROUTE = """async pen=>{
   walk(134,west,1);
   const arrived=walk(125,west);
   const face=walk(57,east);
-  const after=walk(125,east);
+  const after=walk(pen?125:155,east);
   // 取笔组已经起追了，原地等她走到跟前后转身往水房跑。
   const end=walk(47,pen?west:east,1);
-  return {room:idle.trueTargetCode,doors,path,idle:idle.hunt.ambush,
+  return {room:idle.trueTargetCode,doors,path,poses,ask:after.monster.offer,release:end.monster.offer,idle:idle.hunt.ambush,
     wait:arrived.hunt.guard,back:arrived.monster.offer,raised:face.monster.offer,mode:after.monster.mode,
     result:end.monster.mode,events:end.hunt.events,from:arrived.monster.x,to:after.monster.x};
 }"""
@@ -97,6 +98,8 @@ def main():
             else:
                 assert report["raised"] == 0 and report["mode"] == "stalk"
                 assert "guard-pen" not in report["events"]
+                assert report["poses"][-2:] == ["heel_peek", "stare_head_lift"], report
+                assert report["ask"] > .95 and report["release"] == 0, report
                 if baseline is not None:
                     assert path == baseline, room
                 baseline = path

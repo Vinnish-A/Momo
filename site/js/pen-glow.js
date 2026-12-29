@@ -1,13 +1,13 @@
-// 旧笔、门缝、声控灯和划纸声认同一扇门。捷径的反向误导沿用贴门听声的判定。
+// 只有握在手里的笔和贴门细听会区分门类，二者共用捷径的反向判定。
 const smooth = x => {
   const u = Math.min(1, Math.max(0, x));
   return u*u*(3-2*u);
 };
 
 export function doorCue(state, door) {
-  if (door.isEasterEggReserved) return 'empty';
+  if (door.isEasterEggReserved || door.isUnclosedEasterRoom) return 'empty';
   if (door === state.trueTargetRoom) return state.reverseSenseActive ? 'cold_silent' : 'true_target';
-  if (door.isTrapRoom || door.isAdjacentTrueDecoy || door.isDecoyAjar)
+  if (door.isTrapRoom || door.isAdjacentTrueDecoy)
     return state.reverseSenseActive && door.floor >= 3 ? 'true_target' : 'trap';
   return 'empty';
 }
@@ -30,7 +30,7 @@ export function penSignal(state, rooms) {
     const strength = atDoor(state, room);
     if (!strength) continue;
     const cue = doorCue(state, room);
-    if (cue === 'true_target' || cue === 'trap') return {room, strength, trap:cue === 'trap'};
+    if (cue === 'true_target' || cue === 'trap') return {strength, trap:cue === 'trap'};
   }
   return null;
 }
@@ -52,32 +52,13 @@ export function penLight(THREE, rig, camera) {
       `);
     };
   });
-  // 窄缝压在门闩一侧，光晕向木板内侧衰减，不在屏幕上叠标记。
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 1;
-  const ctx = canvas.getContext('2d');
-  const falloff = ctx.createLinearGradient(0,0,128,0);
-  for (const [at, alpha] of [[0,0],[.6,.07],[.9,.3],[.96,1],[1,.8]])
-    falloff.addColorStop(at, 'rgba(255,255,255,' + alpha + ')');
-  ctx.fillStyle = falloff;
-  ctx.fillRect(0,0,128,1);
-  const seam = new THREE.Mesh(new THREE.PlaneGeometry(.13,2.05),
-    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas), color:0xffb354,
-      transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false}));
-  seam.position.set(.883, 1.04, .027);
-  seam.name = 'door-seam';
   function update(state, signal, localIllum) {
     const strength = signal?.strength ?? 0;
     const trap = signal?.trap ?? false;
     const warmth = strength * (trap ? .88 : 1);
-    if (signal && signal.room.doorPivot !== seam.parent) signal.room.doorPivot.add(seam);
-    seam.visible = strength > 0;
-    seam.material.opacity = warmth;
-    seam.material.color.setHex(trap ? 0xf5bb70 : 0xffb354);
     state.penGlow = warmth;
     rig.updatePbrEnvCoupling(localIllum, warmth, trap);
-    spill.color.copy(seam.material.color);
+    spill.color.setHex(trap ? 0xf5bb70 : 0xffb354);
     spill.intensity = .002 * warmth;
   }
   function frame(blend) {

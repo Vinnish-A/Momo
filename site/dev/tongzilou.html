@@ -2869,7 +2869,6 @@
       nonTrueRoomsEntered: Number(runConfig.initialNonTrueRoomsEntered || 0),
       qboxSolutionNotAsked: Boolean(runConfig.qboxSolutionNotAsked),
       reverseSenseActive: false,
-      decoyPoundCooldown: 4.5,
       directorAi: {
         lastRelocationTag: null,
         lastRelocationDistM: 0,
@@ -2911,7 +2910,6 @@
       openRoomsCount: 0,
       doorTrait: 'basin',
       penGlow: 0.0,
-      penScratchTimer: 0.0,
       focusedTarget: null,
       listeningHeld: false,
       listeningAt: null,
@@ -3006,7 +3004,7 @@
     }
     function litAt(x, y, z, floor, steady = false) {
       return voiceLights.some(l => l.floor === floor && l.intensity > 1 &&
-        (!steady || !(l.dead || l.brokenFlicker || l.doorFlicker || state.screamVoltageFlickerTimer > 0)) &&
+        (!steady || !(l.dead || l.brokenFlicker || state.screamVoltageFlickerTimer > 0)) &&
         Math.abs(l.y - y - 2.6) < 1 && Math.hypot(l.x-x,l.z-z) < 3.2 &&
         (floor !== gallery.floor || !galleryBlocks(x,z,l.x,l.z)));
     }
@@ -3430,7 +3428,6 @@
       }
 
       chosen.isTrueTarget = true;
-      chosen.voidPlane.visible = false;
       state.trueTargetRoom = chosen;
 
       // Seeded 1..8 Intimacy-Rank 4-Digit Keypad PIN
@@ -3449,7 +3446,7 @@
       updateKeypadWornHighlights(state.keypadCode);
       rebuildPorchMailboxes();
 
-      // Build Back-of-Livestream Stage & 2–3 Adjacent Obscured-Plate Decoy Doors!
+      // 真假门沿用同一份门板、门牌和背衬。
       backstageSystem.buildTrueRoomInterior(chosen);
       backstageSystem.setupAdjacentDecoyDoors(chosen, roomsList);
 
@@ -3459,7 +3456,6 @@
       const decoy = decoyCandidates[Math.floor(rng() * decoyCandidates.length)];
       if (decoy) {
         decoy.isDecoyAjar = true;
-        decoy.isTrapRoom = true;
         state.decoyRoom = decoy;
       }
 
@@ -3509,10 +3505,12 @@
       }
       state.openRoomsCount = totalUnclosed;
 
+      // 盆、积水和传单在抽门之前就能由房号和种子确定，换真门不改变陈设。
+      const propsRoll = mulberry32(state.seed ^ 0xabc712);
       roomsList.forEach((r) => {
-        if (r.isEasterEggReserved || r.isUnclosedEasterRoom || r.isDecoyAjar) return;
-        const matchTrait = (r === chosen) || (rng() < 0.12);
-        if (matchTrait) {
+        const decorated = propsRoll() < .12;
+        if (r.isEasterEggReserved || r.isUnclosedEasterRoom) return;
+        if (decorated) {
           if (state.doorTrait === 'basin') { r.redBasin.visible = true; r.wetSpot.visible = true; }
           else { r.examFlyer.visible = true; }
         }
@@ -3521,7 +3519,7 @@
 
       hunt.dressFloors();
 
-      shadowSilhouette.position.set(10.4, (chosen.floor - 1) * BUILDING.floorHeight, -0.35);
+      shadowSilhouette.position.set(10.4, (1 + state.seed % 5) * BUILDING.floorHeight, -0.35);
       shadowSilhouette.visible = true;
 
       initBlindScreamSchedule();
@@ -3867,7 +3865,7 @@
             if (vl.floor === state.floor && Math.hypot(vl.x - state.px, vl.z - state.pz) < 9) chaseLampOut();
           }
           let targetInt = 3.8; // Three r172 physical candela for 15W tungsten corridor bulb
-          if (vl.brokenFlicker || vl.doorFlicker || screamFlicker) {
+          if (vl.brokenFlicker || screamFlicker) {
             const wave = Math.sin(nowSec * 25.0) * Math.cos(nowSec * 39.0);
             if (wave < -0.10) {
               targetInt = 0.18;
@@ -5105,7 +5103,7 @@
       out.style.display = 'block';
       out.textContent =
         `[PASS] 门廊信报箱: ${report.porchMailboxesTotal}格 | 钥匙格:#${report.keySlotIndex} | 密码:${report.keypadPin0468}\n` +
-        `[PASS] 真门:${report.trueTargetRoom} | 邻门水渍遮挡假门:${report.adjacentDecoyCount}扇 | 双手FPV:${report.dualHandsActive}`;
+        `[PASS] 真门:${report.trueTargetRoom} | 相邻陷阱门:${report.adjacentDecoyCount}扇 | 双手FPV:${report.dualHandsActive}`;
       return report;
     }
     document.getElementById('btn-run-bench').addEventListener('click', runMotionVerificationSuite);
@@ -5237,7 +5235,7 @@
         updateBlindCountingScreams(dt);
       }
 
-      if (shadowSilhouette.visible && state.trueTargetRoom && state.floor === state.trueTargetRoom.floor) {
+      if (shadowSilhouette.visible && (state.floor - 1) * BUILDING.floorHeight === shadowSilhouette.position.y) {
         if (Math.abs(state.px - shadowSilhouette.position.x) < 5.4) {
           shadowSilhouette.visible = false;
           if (!overrideInput) audio.playSample('creak_real_1', { gain: 0.32, rate: 0.9, wet: 0.5 });
@@ -5404,34 +5402,6 @@
       state.reverseSenseActive = state.floor >= 2 &&
         previewShortcut;
 
-      // Corridor trap-door psychological interference (`door_pound_muffled`)
-      if (!overrideInput && !state.screamRuntime.firstLight && state.zone === 'corridor') {
-        state.decoyPoundCooldown -= dt;
-        if (state.decoyPoundCooldown <= 0) {
-          let nearTrap = null, nearTrapD = 4.2;
-          for (let i = 0; i < roomsList.length; i++) {
-            const rm = roomsList[i];
-            if (rm.floor === state.floor && rm.isTrapRoom && !rm.isDecoyAjar) {
-              const d = Math.hypot(rm.x - state.px, rm.z - state.pz);
-              if (d < nearTrapD) { nearTrapD = d; nearTrap = rm; }
-            }
-          }
-          if (nearTrap) {
-            audio.playSample('door_pound_muffled', {
-              offset: Math.random() * 3.6,
-              maxDur: 2.2,
-              gain: 0.36 * (1.0 - nearTrapD / 4.8),
-              pan: computeStereoPanTo(nearTrap.x, nearTrap.z),
-              wet: 0.45
-            });
-            doorSpeech.play(runConfig.initialExited, computeStereoPanTo(nearTrap.x, nearTrap.z), nearTrapD);
-            state.decoyPoundCooldown = 14.0 + Math.random() * 9.0;
-          } else {
-            state.decoyPoundCooldown = 2.5;
-          }
-        }
-      }
-
       // Update `0314` Luxury Safe Room (3D Momo mechanical dance carousel, stage lights & crossfaded multi-genre tracks)
       if (safe314System) {
         safe314System.updateSafeRoom314(dt, nowSec, state, computeStereoPanTo);
@@ -5447,17 +5417,12 @@
 
       // Update True Door Triple Defense, Back-of-Livestream Stage & Ending C 4-Fold Hard Cut
       const holdTrueDoorActive = Boolean(holdInteractLmb || keys.has('KeyE'));
-      for (const vl of voiceLights) vl.doorFlicker = false;
-      const signal = backstageSystem.rt.fourFoldCutTriggered ? null : penSignal(state, roomsList);
       backstageSystem.updateBackstageAndDefense(dt, nowSec, {
-        signal,
         playerState: state,
         camera,
         trueRoom: state.trueTargetRoom,
         monsterRig,
-        voiceLights,
-        holdInteractActive: holdTrueDoorActive,
-        computeStereoPanTo
+        holdInteractActive: holdTrueDoorActive
       });
 
       openThirdFloor(state,roomsList,dt);
@@ -5554,7 +5519,7 @@
 
       const localIllum = Math.min(1.0, 0.06 + Math.min(1.8, sumWeight) * 0.45);
       vmHemi.intensity = 0.16 + localIllum * 0.22;
-      pen.update(state, signal, localIllum);
+      pen.update(state, backstageSystem.rt.fourFoldCutTriggered ? null : penSignal(state, roomsList), localIllum);
 
       // Mouse-look wrist inertia sway
       const targetSwayX = Math.max(-0.028, Math.min(0.028, yawRate * 0.0075));
@@ -5649,7 +5614,10 @@
             // 假房间：死寂、喘息、有人叫名字。没有退网的人就没人可学；开着门的屋子里什么都没有
             const named = audio.buffers.door_name && runConfig.initialExited.length;
             audio.playDoorListenCue(cue !== 'empty' ? cue : r.isUnclosedEasterRoom ? 'dead' : r.behind === 'name' && !named ? 'breath' : r.behind);
-            if (cue === 'trap') r.peepEyeMat.opacity = 0.88;
+            if (cue === 'trap') {
+              const reply = doorSpeech.play(runConfig.initialExited, computeStereoPanTo(r.x, r.z), Math.hypot(r.x-state.px,r.z-state.pz));
+              if (reply) audio.doorSounds.push(reply);
+            }
           }
         } else {
           state.listenRevealedFor = null;
@@ -5657,8 +5625,6 @@
             hintEl.textContent = r.code + ' · 门内死寂，从里面反锁了';
           } else if (r.isEasterEggReserved) {
             hintEl.textContent = keyHint('0314 · [E] 推掩房门');
-          } else if (r.isAdjacentTrueDecoy) {
-            hintEl.textContent = keyHint(r.code.slice(0, 3) + '█ · 按住 [E] 推门  [F] 贴门听');
           } else {
             hintEl.textContent = keyHint(r.code + ' · 按住 [E] 推门  [F] 贴门听');
           }

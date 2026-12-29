@@ -108,7 +108,10 @@ PLAY = """async ({dir, retreat}) => {
         }
       }
       count = events.length;
-      if (ambush==='cover' && times.wait) check(atCorner(m), 'moved while waiting');
+      if (ambush==='cover' && times.wait) {
+        check(atCorner(m), 'moved while waiting');
+        check(s.wraithPose!=='heel_peek', 'rose above cover before peeking');
+      }
       if (times.miss && tick-times.miss<=60) check(atCorner(m) && m.speed===0, 'skipped recovery');
       if (tick===120) check(times.cut<times.wait && ambush==='cover' && !times.peek,
         'did not reach cover before fork');

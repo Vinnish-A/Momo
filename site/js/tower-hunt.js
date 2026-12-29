@@ -358,7 +358,11 @@ export function towerHunt(THREE, deps) {
   // 只在玩家经过岔路时押一次方向。绕错了就留在原地收步，不能换到另一道门。
   let ambush = null, stairs = null;
   function clearAmbush() {
-    if (ambush) { decision = null; nextThink = 0; }
+    if (ambush) {
+      decision = null;
+      nextThink = 0;
+      delete m.gait;
+    }
     ambush = null;
     h.watched = h.arrived = false;
     h.wrongWay = 0;
@@ -493,6 +497,8 @@ export function towerHunt(THREE, deps) {
       if (guard && sees() && flat() < 2.9) return true;
       if (Math.hypot(m.x - a.spot.x, m.z - a.spot.z) > .06) return false;
       a.arrived = true;
+      // 藏在墙后时不能先踮脚探出身体。等门口露指，再交给探头动作。
+      if (cover || gallery) m.gait = 'dead_stillness';
       if (wash) {
         m.peek = a.route ? grip(a.spot) : a.spot;
         log('wash-peek');
@@ -538,6 +544,16 @@ export function towerHunt(THREE, deps) {
           litAt(m.x, m.y, m.z, m.floor)) {
         a.taking = true;
         log('guard-pen');
+      }
+      // 正式守位先背手踮脚。玩家看住她一秒才开始捧手，转追照原时限打断。
+      // 不读真门、笔光或房号，也不触发试验组的引离。
+      if (!penLure) {
+        if (!a.asking) {
+          if (a.wait >= .35) m.gait = 'heel_peek';
+          a.seen = h.watched ? a.seen + dt : 0;
+          if (a.seen >= 1 && a.wait >= 1.55 && a.wait <= 3.05) a.asking = true;
+        }
+        if (a.asking) m.offer = Math.min(1, m.offer + dt / 1.95);
       }
       if (a.taking) {
         m.offer = Math.min(1, m.offer + dt / 1.45);

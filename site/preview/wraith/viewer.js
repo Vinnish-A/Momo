@@ -302,6 +302,7 @@ function moveTo(t) {
   $('#time').textContent=t.toFixed(2)+' / '+duration.toFixed(2);
 }
 function track() {
+  const standing = actor.rig.standingHeightM ?? 1.62;
   const {bones,boneIndexByName:idx}=actor.rig.ch;
   const head=bones[idx.head], hand=bones[idx.handR];
   head.getWorldPosition(target);
@@ -313,11 +314,11 @@ function track() {
     const near=1-T.MathUtils.smoothstep(remaining,1.8,4.1);
     const strike=1-T.MathUtils.smoothstep(remaining,1,2.35);
     target.y-=.028;
-    target.lerp(v(0,.82,advance(time)),1-near);
+    target.lerp(v(0,standing/2,advance(time)),1-near);
     height=3.10-.32*Math.min(3,time)-.67*near-1.21*strike;
   } else if(view==='full') {
     target.copy(actor.rig.root.position);
-    target.y+=.82;
+    target.y+=standing/2;
     height=2.08;
     if(clip==='lunge'){
       target.z+=.21;

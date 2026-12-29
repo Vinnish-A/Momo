@@ -29,6 +29,7 @@ export function doorVoices(audio) {
     if (current) {
       used.add(line.text);
       current.src.addEventListener('ended', () => { current = null; }, { once: true });
+      return current;
     }
   }
   // 门后有人叫玩家的名字。这句直播间里她早就合成过，存着；文字和读音得一模一样，才拿得到那一份
