@@ -10,7 +10,7 @@ const canvas = $('canvas'), scene = new T.Scene(), camera = new T.PerspectiveCam
 const v = (x,y,z) => new T.Vector3(x,y,z);
 const clamp = T.MathUtils.clamp;
 const clips = [
-  ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3],
+  ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3], ['skip','轻跳换步',5.6], ['heel','背手踮脚',4],
   ['offer','灯下要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
   ['turn','转身折返',4], ['startStop','急停再起步',5],
   ['rush','加速小跑',4], ['drag','缓步搜寻',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
@@ -97,7 +97,7 @@ function frame(id) {
   select('view',id);
   scale=1;
   pitch=id!=='full' ? 0 : clip==='crawl' ? .27 : clip==='descend' ? .20 : routes[clip] ? .19 : .045;
-  yaw=id==='full' ? ({rush:1.53,glide:-1.53,crawl:-1.32,descend:-1.3,lunge:-.36,miss:-.81,sidle:-.22,turn:-.53,startStop:-.91}[clip]??0) : 0;
+  yaw=id==='full' ? ({skip:-.84,rush:1.53,glide:-1.53,crawl:-1.32,descend:-1.3,lunge:-.36,miss:-.81,sidle:-.22,turn:-.53,startStop:-.91}[clip]??0) : 0;
 }
 function choose(id) {
   [clip,,duration]=clips.find(c=>c[0]===id);
@@ -211,7 +211,7 @@ async function switchModel(id) {
 
 // 只提供游戏里的位置、方向、速度和玩家位置，换步和转身都由动作层处理。
 const {walk,run,search,delay,stumbleDistance}=chasePace;
-const speeds={glide:walk,rush:run,drag:search,crawl:1.02,descend:1.16,miss:walk};
+const speeds={skip:walk,glide:walk,rush:run,drag:search,crawl:1.02,descend:1.16,miss:walk};
 const routes={
   sidle(t){
     // 两段直角弯之间横穿镜头。按路程算圆弧，拖动时间轴也能复现同一条路。
@@ -254,6 +254,9 @@ function pose(dt,t) {
     m.travel=Math.hypot(m.x-last.x,m.z-last.z);
   }
   if(clip==='glide'||clip==='rush')m.gait=clip;
+  if(clip==='still')m.gait='dead_stillness';
+  if(clip==='heel')m.gait='heel_peek';
+  if(clip==='skip')m.gait='step_hop';
   if(clip==='drag')m.gait='butoh_limp_drag';
   if(crawl){
     m.stair={along:sign*z,run:.26,rise:.16};

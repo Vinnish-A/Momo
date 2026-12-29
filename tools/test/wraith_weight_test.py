@@ -113,6 +113,11 @@ def check_gesture(clip, rows):
         assert high["elbow"][1] - rows[0]["elbow"][1] > .10
         assert max(r["arm"][1] for r in rows) < -.13
         assert high["right"][2] < .1 and high["lids"] > .08
+        # 递手前先收肘，手腕先起再送远。递出时左脚提跟，左手仍在肘下。
+        lift = max(rows[:open_hand["i"]], key=lambda r: r["right"][1])
+        assert .10 < open_hand["time"]-lift["time"] < .50
+        assert lift["flex"] < 105 and open_hand["flex"] < 165
+        assert open_hand["heels"][0] - rows[0]["heels"][0] > .035
         assert open_hand["time"] > high["time"] + .45
         assert open_hand["right"][2] - rows[-1]["right"][2] > .045
     elif clip in ("peek", "peekRight"):

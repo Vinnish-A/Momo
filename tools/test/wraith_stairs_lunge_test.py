@@ -35,6 +35,9 @@ window.measureTrial=(key,hz)=>{
     else pose(1/hz,time);
     rig.root.updateMatrixWorld(true);
     rows.push({id:rig.poseId,age:rig.motion.t,
+      hits:rig.contacts.map(e=>e.part),
+      wristL:bone('handL').y-bone('lowerArmL').y,
+      ankle:bone('footL').y,hand:bone('handR').z-bone('hips').z,
       hips:bone('hips').sub(rig.root.position).toArray(),
       shoulder:bone('upperArmR').z-bone('upperArmL').z,
       wrist:bone('handR').z-bone('upperArmR').z,

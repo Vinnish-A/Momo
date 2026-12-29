@@ -1,4 +1,4 @@
-"""撑地中途转进水房。检查同一步里掌根松开、双脚收回、没有补响或提前死亡。"""
+"""跳步或撑地中途转进水房。检查同一步里掌根松开、双脚收回、没有补响或提前死亡。"""
 
 import argparse
 import json
@@ -25,7 +25,28 @@ def verify(rows, hz):
     for side in ("footL", "footR"):
         gaps = [min(v[1] for v in r["points"][side]) - r["monster"][1] for r in rest]
         assert min(gaps) >= -0.002 and abs(gaps[-1]) <= 0.02, (stop, side, gaps)
+        if side == "footR":
+            # 右脚曾经向侧面擦地六厘米，收步后也没有第二次接触。
+            peak = max(range(len(gaps)), key=gaps.__getitem__)
+            assert gaps[peak] > .028
+            assert sum(h["part"] == side for r in rest[peak:] for h in r["contact"]) == 1
         print(hz, stop, side, "minimum gap mm", round(min(gaps) * 1000, 2))
+
+
+def verify_skip(rows, hz):
+    stop = next(i for i, r in enumerate(rows) if r["stun"] > 0)
+    assert rows[stop-1]["action"] == "step_hop"
+    restart = next(i for i in range(stop, len(rows)) if rows[i]["action"] != "dead_stillness")
+    assert not any(r["caught"] for r in rows)
+    floor = [min(p[1] for foot in ("footL", "footR") for p in r["points"][foot])
+             - r["monster"][1] for r in rows[stop-1:restart]]
+    # 空中刹住仍须落地。不能等另一脚先落下，自己悬在空中好几帧。
+    assert min(floor) >= -.002
+    assert max(floor[1+round(.1*hz):]) <= .02
+    for a, b in zip(floor, floor[1:]):
+        assert a <= .02 or b < a-.001, (stop, floor)
+    assert not any(h["part"].startswith("foot") for h in rows[restart]["contact"])
+    print(hz, "跳步刹停", stop, "再起步", restart)
 
 
 if __name__ == "__main__":
@@ -50,4 +71,10 @@ if __name__ == "__main__":
             dest = args.out / f"{hz}-{wait}.json"
             replay(browser, base, spec, dest, before)
             verify(json.loads(dest.read_text())["frames"], hz)
+        for hz, wait in [(60, 37), (60, 41), (20, 11), (20, 12)]:
+            spec = dict(g0=False, rc10=False, distance=13, seed=77, direction=1,
+                        render=False, hz=hz, wait=wait)
+            dest = args.out / f"skip-{hz}-{wait}.json"
+            replay(browser, base, spec, dest, before)
+            verify_skip(json.loads(dest.read_text())["frames"], hz)
     assert before == snapshot(args.source)

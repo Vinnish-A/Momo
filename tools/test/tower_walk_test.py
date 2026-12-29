@@ -133,17 +133,19 @@ def main():
         assert any(r[0] == "sidle" for r in corner), corner
         assert [name for name, _, _ in stages] == [
             "glide",
+            "step_hop",
+            "glide",
             "rush",
             "blackout_blink_lunge",
         ], stages
-        assert stages[-1][1] < 2.6 and 179 <= stages[1][2] <= 181, stages
+        assert stages[-1][1] < 2.6 and 179 <= stages[3][2] <= 181, stages
         path = [17] + result["path"]
         for i in range(stages[-1][2]):
             assert (
-                abs(60 * (path[i] - path[i + 1]) - (2.1 if i < stages[1][2] else 3.55))
+                abs(60 * (path[i] - path[i + 1]) - (2.1 if i < stages[3][2] else 3.55))
                 < 0.001
             ), i
-        for name in ("glide", "sidle", "rush"):
+        for name in ("glide", "sidle", "step_hop", "rush"):
             assert any(pose == name and gain > 0 for pose, gain in result["steps"]), (
                 result["steps"]
             )
