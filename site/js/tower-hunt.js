@@ -29,7 +29,7 @@ export function climb(m, goalFloor, east, floorHeight) {
 
 export function towerHunt(THREE, deps) {
   const { WW, seize, state, scene, voiceLights, roomsList, wallAt, walkLimit, laneZ, lastBay, clothes, floorGroups, floorHeight, corridorPaper, deadHand, wraith,
-    monsterRig, audio, pan, ear, close, pose, doorOpen, playerForward } = deps;
+    monsterRig, audio, pan, ear, close, pose, doorOpen, inView, playerForward } = deps;
   const m = state.monster;
   const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
     flankCooldown: 0, scareGap: 32, washCooldown: 0, entry: 0, wrongWay: 0, water: -1 };
@@ -165,8 +165,8 @@ export function towerHunt(THREE, deps) {
   // 玩家正看着她：太远、太黑的不算
   function watched() {
     const d = flat(); if (d > 15 || !(m.peek || sees())) return false;
-    const v = playerForward();
-    return (v.x * (m.x - state.px) + v.z * (m.z - state.pz)) / Math.max(.1, d * Math.hypot(v.x, v.z)) > .62;
+    const point = m.peek?.hand || m;
+    return inView(point.x, m.y + 1.42, point.z);
   }
   function mark() {   // 楼梯上的人记到楼梯口，她站不到台阶中间去
     const stairs = Math.abs(state.px) > 18.6;
@@ -228,19 +228,22 @@ export function towerHunt(THREE, deps) {
   // 探头的位置：从玩家的眼睛过墙角拉一条线，她的脸正好卡在线上，露半张。
   // side 是墙洞在她的哪一边，hand 是她扒着的墙边
   const freeEdge = r => Math.sign(r.doorPivot.parent.localToWorld(new THREE.Vector3(1, 0, 0)).x - r.x);
-  function peekSpot(washSide = Math.sign(m.x) || 1) {
+  function peekSpot(washSide = Math.sign(m.x) || 1, middle = false) {
     const px = state.px, pz = state.pz;
     let cx, cz, x, z, along, door, out = 0;
     if (state.zone === 'washroom' || state.zone === 'open_room') {
       const wash = state.zone === 'washroom', r = !wash && roomAt(px, pz); if (!wash && !r) return null;
       const s = Math.sign(pz), dx = wash ? washSide * 1.25 : r.x;
-      const e = wash ? Math.sign(dx) : freeEdge(r);   // 门板往里开，没门板挡着的那一边
+      const e = wash ? Math.sign(dx) * (middle ? -1 : 1) : freeEdge(r);   // 门板往里开，没门板挡着的那一边
       const wall = wash ? wallAt(dx) : Math.abs(r.z);
       cx = dx + e * .5; cz = s * (wall - .07); z = s * (wall - .43);
       if (!wash && Math.abs(pz) < wall + .45) return null;
       x = wash ? cx + e * .15 : cx + (cx - px) * (z - cz) / (cz - pz) + e * .2;
-      // 水房外侧紧靠收窄的转角。手留在门框上，身体退回实际走得到的位置。
-      if (wash) {
+      // 从另一道门截路时停在中柱后面，避免从玩家正看着的门洞横穿过去。
+      if (middle) {
+        x = cx + e * .04;
+        z = -1.24;
+      } else if (wash) {
         z = s * Math.min(Math.abs(z), walkLimit(x));
       }
       along = 'x'; out = e; door = { x: wash ? dx : dx + e * .2, z: s * (wall - .35) };
@@ -308,6 +311,12 @@ export function towerHunt(THREE, deps) {
   function walk(x, z) {
     if (m.floor === 1 && (m.z - 6.6) * (z - 6.6) < 0 && Math.abs(m.x) > .4) return { x: 0, z: 6.6 + Math.sign(m.z - 6.6) * .6 };   // 先对准铁门的门洞
     const from = area(m.x, m.z), to = area(x, z);
+    // 先沿走廊走到水房外的宽处，提前斜切会拐进旁边开着的宿舍门。
+    if (from === 'hall' && Math.abs(m.x) > 2.25 && Math.abs(x) < 2.2 && z < -laneZ)
+      return { x: Math.sign(m.x) * 2.15, z: .1 - laneZ };
+    // 还在门洞里横着追，会被中柱挤回走廊。先穿过这侧门框，再绕水槽。
+    if (from === 'wash' && to === 'wash' && m.z > -1.68 && Math.abs(m.x - x) > .4)
+      return { x: Math.sign(m.x) * 1.25, z: -1.86 };
     if (from === to) return from === 'wash' ? aroundTrough(x, z) : { x, z };
     const here = from === 'hall' ? to : from, out = from !== 'hall';
     const door = here === 'wash' ? (m.x < 0 ? -1.25 : 1.25) : here === 'foyer' ? Math.max(-1.6, Math.min(1.6, m.x)) : here.x;
@@ -335,7 +344,7 @@ export function towerHunt(THREE, deps) {
     stalk();
     log(kind + '-cut');
   }
-  function anticipate(dt, previous) {
+  function anticipate(dt, previous, travelX) {
     h.flankCooldown = Math.max(0, h.flankCooldown - dt);
     h.washCooldown = Math.max(0, h.washCooldown - dt);
     const ai = state.directorAi, side = Math.sign(state.px);
@@ -352,14 +361,14 @@ export function towerHunt(THREE, deps) {
     if (h.entry && state.pz < -1.65 && !h.washCooldown && !m.stunTimer &&
         m.mode === 'chase' && m.floor === state.floor && state.px * h.entry > .8 &&
         area(m.x, m.z) === 'hall' && flat() > 2.8 && flat() < 10 && m.x * h.entry > 0) {
-      const spot = peekSpot(-h.entry);
+      const spot = peekSpot(-h.entry, true);
       commit('wash', { floor: state.floor, entry: h.entry, spot });
       h.washCooldown = 18;
       return;
     }
 
     // 只在往半层平台走、背对新楼层时调度。两端都不能在视野里。
-    if (!stairs || h.flankCooldown || Math.abs(state.px) < 21.6 || Math.abs(state.px) > 22.6 ||
+    if (!stairs || h.flankCooldown || travelX * side <= 0 || Math.abs(state.px) < 21.6 || Math.abs(state.px) > 22.6 ||
         (m.mode !== 'away' && ai.sameStairCount < 2) || sees() || facing(m.x, m.z) > 0 ||
         Math.hypot(flat(), m.y - state.py) < 10 || playerForward().x * side < .35) return;
     const up = Math.sign(state.py - (stairs.floor - 1) * floorHeight);
@@ -385,7 +394,7 @@ export function towerHunt(THREE, deps) {
     const wash = a.kind === 'wash';
     const doubledBack = wash
       ? state.zone !== 'washroom' && (state.px * a.entry > 0 || state.floor !== a.floor)
-      : state.floor !== a.floor && (a.lit || state.zone !== 'stair');
+      : a.lit ? Math.abs(state.py - m.y) > .85 : state.floor !== a.floor && state.zone !== 'stair';
     if (doubledBack || a.elapsed > 12) {
       log(a.kind + '-miss');
       hide();
@@ -401,7 +410,8 @@ export function towerHunt(THREE, deps) {
         log('wash-peek');
       }
     } else {
-      if (state.floor !== a.floor) return false;
+      // 下行时楼层编号在第一跑就改变。过了半层平台，走到第二跑才等她现身。
+      if (state.floor !== a.floor || Math.abs(state.py - m.y) > .85) return false;
       if (!a.lit) {
         a.lit = true;
         if (a.lamp.onTimer <= 0 && a.lamp.pendingTimer < 0) a.lamp.pendingTimer = .08;
@@ -412,7 +422,7 @@ export function towerHunt(THREE, deps) {
     m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
     h.watched = watched();
     a.wait += dt;
-    if (h.watched && Math.abs(state.pitch) < .65) a.seen += dt;
+    if (h.watched) a.seen += dt;
     if (!wash) m.offer = Math.min(1, a.seen / 2.1);
     if (!a.breathed && a.wait > (wash ? 2.45 : 1.5)) {
       a.breathed = true;

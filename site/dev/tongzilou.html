@@ -2971,6 +2971,7 @@
       image: TEXTURE_URLS.obituary308, floorGroups, wallZ, floorHeight: BUILDING.floorHeight, interactables
     });
     const viewVector = new THREE.Vector3();
+    const sightPoint = new THREE.Vector3();
     const hunt = towerHunt(THREE, {
       WW, state, scene, voiceLights, roomsList, wallAt, walkLimit, laneZ, lastBay, clothes: deformableClothes, floorGroups,
       floorHeight: BUILDING.floorHeight, corridorPaper: MATS.flyerSupermarket, deadHand: dualFpv.deadHand,
@@ -2978,6 +2979,11 @@
       pan: computeStereoPanTo, ear: listenerSpaceOf, close: () => { closeKeypadModal(); closeCarrierModal(); },
       seize, doorOpen: () => ironDoorUnlocked,
       pose: (...a) => poseMonster(...a),
+      inView(x, y, z) {
+        camera.updateMatrixWorld();
+        const point = sightPoint.set(x, y, z).project(camera);
+        return Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1;
+      },
       playerForward: () => {
         const yaw = state.yaw + state.lookBackBlend * Math.PI, c = Math.cos(state.pitch);
         return viewVector.set(-Math.sin(yaw) * c, Math.sin(state.pitch), -Math.cos(yaw) * c);
@@ -4060,7 +4066,7 @@
       });
     }
 
-    function updateMonster(dt, nowSec) {
+    function updateMonster(dt, nowSec, travelX) {
       const m = state.monster;
       m.stumble=false;
       if(!m.active||m.mode!=='chase')m.stumbled=false;
@@ -4074,7 +4080,7 @@
       if (backstageSystem.rt.trueDoorPushing) return;
 
       if (firstSight(dt, nowSec)) return;
-      if (m.active) hunt.anticipate(dt, prevPlayerZone);
+      if (m.active) hunt.anticipate(dt, prevPlayerZone, travelX);
       if (state.zone !== prevPlayerZone) {
         if (state.zone === 'open_room' && prevPlayerZone !== 'open_room') {
           const room=[...roomsByCode.values()].find(r=>r.floor===state.floor &&
@@ -5431,7 +5437,7 @@
       writers.update(dt, nowSec);
       if (state.startled) startled(dt, nowSec);
       windowLight();
-      updateMonster(dt, nowSec);
+      updateMonster(dt, nowSec, state.px - oldX);
       if (state.zone!=='target_room' && (!overrideInput || overrideInput.live)) hunt.tick(dt, nowSec);
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');
       const litCount = updateVoiceLights(dt, nowSec);

@@ -176,6 +176,8 @@ python3 -B tools/test/wraith_room_receipts_test.py
 python3 -B tools/test/wraith_games_test.py "$MOMO_ACCEPTANCE_SHOTS/games"
 python3 -B tools/test/wraith_record.py "$MOMO_ACCEPTANCE_SHOTS/record" --distance 17
 python3 -B tools/test/tower_hunt_test.py "$MOMO_ACCEPTANCE_SHOTS"
+python3 -B tools/test/tower_peek_test.py "$MOMO_ACCEPTANCE_SHOTS/peek" --seed 77
+python3 -B tools/test/tower_peek_test.py "$MOMO_ACCEPTANCE_SHOTS/peek" --seed 133
 python3 -B tools/test/tower_senses_test.py
 python3 -B tools/test/tower_porch_test.py
 python3 -B tools/test/tower_314_test.py

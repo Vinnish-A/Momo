@@ -48,33 +48,53 @@ with run_live_server() as base, sync_playwright() as pw:
         at(side*1.34,-1,3,0);
         const s=run(70,0);
         if(s.zone!=='washroom'||s.hunt.ambush!=='wash')throw Error('no wash cut');
-        return st(130,side*2.4);
+        for(let i=0;i<180;i++){
+          const t=st(1,side*2.4);
+          if(contacts.includes('fingerR'))return t;
+        }
+        throw Error('missing finger contact');
       };
     }""")
 
     def shot(name):
         if SHOTS:
-            g.evaluate("tongzilouLab.step(1,{live:true},false)")
+            g.evaluate("tongzilouLab.step(0,{},false)")
             g.screenshot(path=f'{SHOTS}/{name}.png')
 
     # 两侧都要看到另一扇门的右手，原路撤出能骗过她。
     for side in (1, -1):
         peek = g.evaluate("side=>wash(side)", side)
-        assert peek["monster"]["x"] * side < -1.7 and peek["wraithPose"] == "doorway_half_face"
+        assert peek["monster"]["peek"]["hand"]["x"] == -.75 * side and peek["wraithPose"] == "doorway_half_face"
         assert g.evaluate("contacts.filter(k=>k==='fingerR').length") == 1
         assert "nail_scratch_plaster" in peek["recentFoley"]
         shot(f'hand-{side}')
-        face = g.evaluate("side=>st(106,side*2.4)", side)
+        face = g.evaluate("side=>st(86,side*2.4)", side)
         assert face["hunt"]["ambush"] == "wash" and not face["endingTriggered"]
         shot(f'face-{side}')
         if side == 1:
             miss = g.evaluate("run(78,Math.PI)")
             assert miss["zone"] == "corridor" and "wash-miss" in miss["hunt"]["events"]
-            assert miss["monster"]["mode"] == "away" and miss["monster"]["x"] < -1.7
+            assert miss["monster"]["mode"] == "away" and miss["monster"]["x"] < -.6
         else:
-            burst = g.evaluate("st(52,-2.4)")
+            burst = g.evaluate("st(82,-2.4)")
             assert burst["monster"]["mode"] == "chase" and not burst["monster"]["peek"]
             assert not burst["endingTriggered"]
+
+    # 停在入口内侧。她必须从猜的另一扇门走进来，不能在门槛上重复硬直。
+    for side in (1, -1):
+        entered = g.evaluate("""side=>{
+          begin(side*8,3);
+          at(side*1.25,-.3,3,0);
+          st(80,0,true);
+          let crossing;
+          for(let i=0;i<730;i++){
+            const t=st(1,Math.PI), m=t.monster;
+            if(m.z < -1.55)crossing ??= m.x * side;
+            if(m.z < -1.85 && Math.hypot(t.pos.x-m.x,t.pos.z-m.z)<1.25)return crossing;
+          }
+          return null;
+        }""", side)
+        assert entered is not None and -1.68 <= entered <= -.82, (side, entered)
 
     # 三楼西梯靠近 314，不得在这里等人。倒着上东梯时不能当面换位。
     skipped = g.evaluate("""()=>{
@@ -83,11 +103,27 @@ with run_live_server() as base, sync_playwright() as pw:
         const yaw=Math.PI/2;
         begin(-10*side,2);l.rest();
         l.setPose({x:side*19.4,z:-1.25,y:3.2,floor:2,zone:'stair',yaw,pitch:0});
-        const t=l.step(110,{live:true,yaw,forceFwd:side<0,forceBack:side>0,forceSprint:true},true);
+        l.step(112,{live:true,yaw,forceFwd:side<0,forceBack:side>0},true);
+        st(5,yaw);
+        const t=st(8,-side*Math.PI/2);
         return [t.hunt.ambush,t.monster.floor,t.pos.x];
       });
     }""")
-    assert all(plan is None and floor == 2 and abs(x) > 22.6 for plan, floor, x in skipped), skipped
+    assert all(plan is None and floor == 2 and 21.6 < abs(x) < 22.6 for plan, floor, x in skipped), skipped
+
+    # 下行第一跑已经换了楼层编号。第二跑才亮灯，原路退到平台就解除等候。
+    down = g.evaluate("""()=>{
+      const l=tongzilouLab, east=-Math.PI/2;
+      begin(-10,4);l.rest();
+      l.setPose({x:19,z:1.25,y:9.6,floor:4,zone:'stair',yaw:east,pitch:-.1});
+      const half=st(156,east,true);
+      st(100,0,true);
+      const lit=st(92,-east,true);
+      const back=st(60,east,true);
+      return [half.hunt.ambush,half.hunt.events.at(-1),lit.hunt.events.at(-1),
+        back.hunt.events.slice(-2),back.monster.offer];
+    }""")
+    assert down == ['landing','landing-cut','landing-light',['landing-miss','away'],0], down
 
     # 沿实际台阶走到上一层，玩家转过平台以前她已就位。
     landing = g.evaluate("""()=>{
