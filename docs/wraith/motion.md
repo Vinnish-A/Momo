@@ -6,6 +6,12 @@
 
 她看见玩家手里的笔，想像直播时一样托住下巴。左肘抬起来，底下的小臂却垂着。她把脸靠过去，低头看一眼垂着的手，才把右掌摊向玩家。等不到笔，右手略微收回。等玩家再回头，她仍盯着他，脚下已经快得出奇。左右均按她本人看，左小臂只能被带动和碰撞。
 
+## 走跑肩臂、急停和转身 · 12 月 29 日
+
+[双版本预览](https://momo.3q.hair/preview/wraith/steps/)可暂停在同一帧切换 `503914d` 和 `8547533`，默认显示后者。[26 秒原速对照](https://momo.3q.hair/preview/wraith/steps/compare.mp4)左旧右新。0 秒急停，5 秒右臂，12 秒眼睛，18 秒转身，22 秒左臂。试装使用 [Poly Molly 高中生角色](https://polymolly.dev/characters/student-jp-f)的走跑肩臂数据，按[许可](https://polymolly.dev/license)改绑后嵌入预览。源文件不发布，正式游戏指针不变。
+
+用 `python3 -B tools/build_wraith_steps.py` 从本地 `art/MomoMotion` 生成。构建时核对内嵌 VRM 与公网共用模型。动作证据在 `tools/playtest/runs/20261229-student-step`。旧版快走左肘行程上限与主动摆臂冲突，试装单独测上臂相对肩的行程和小臂相对肘的晃动，未重签整关。
+
 ## 少女步态试装 · 12 月 29 日
 
 [原速对照](https://momo.3q.hair/preview/wraith/light/compare.mp4)左侧为发量试装 `93b76f3`，右侧为 Motions 分支 `wraith/light-step` 的 `503914d`。两版用同一模型、速度和机位。依次看快走、小跑侧面、迎面、追近出手、上楼和静立抬头。可单独播放[追近](https://momo.3q.hair/preview/wraith/light/?clip=chase)、[小跑](https://momo.3q.hair/preview/wraith/light/?clip=rush)、[折返](https://momo.3q.hair/preview/wraith/light/?clip=turn)。正式游戏仍用原指针。

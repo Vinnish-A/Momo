@@ -1,0 +1,32 @@
+"""Publish the two-version Momo viewer and movie without shipping the source motion pack."""
+
+from base64 import b64decode
+from pathlib import Path
+from shutil import copyfile
+
+from build_wraith_trial import ROOT, PREVIEW
+
+
+def build():
+    source = ROOT / "art/MomoMotion"
+    out = PREVIEW / "steps"
+    page = (source / "Momo.html").read_text()
+    head, module = page.split('<script type="module">window.momoSource=', 1)
+    init, script = module.split("\n", 1)
+    encoded = init.split("atob('", 1)[1].split("')", 1)[0]
+    model = ROOT / "Motions/site/models/momo-aloof.vrm"
+    if b64decode(encoded, validate=True) != model.read_bytes():
+        raise ValueError("The offline viewer and the hosted VRM differ")
+    script, end = script.rsplit("</script>", 1)
+    head = head.replace('</head>', '<link rel="preload" as="fetch" href="/models/momo-aloof.vrm" crossorigin></head>')
+    head = head.replace('<p id="info"></p>', '<p id="info"></p>'
+                        '<a style="display:block;color:#c5e4d6;margin-bottom:12px" '
+                        'href="./compare.mp4">原速对照 · 左旧右新 · 26 秒 ↗</a>')
+    out.mkdir(exist_ok=True)
+    copyfile(source / "Compare.mp4", out / "compare.mp4")
+    (out / "viewer.js").write_text("window.momoSource='/models/momo-aloof.vrm';\n" + script)
+    (out / "index.html").write_text(head + '<script type="module" src="./viewer.js"></script>' + end)
+
+
+if __name__ == "__main__":
+    build()
