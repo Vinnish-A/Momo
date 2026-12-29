@@ -26,7 +26,7 @@ window.measure=(clipName,hz,shots)=>{
     return arm;
   };
   const times=clipName==='stumble'?[3.1,3.25,3.4,3.55,3.72,3.98]:[1.2,1.31,1.42,1.53,1.64,1.75];
-  for(let i=0;i<hz*Math.min(duration,4.3);i++){
+  for(let i=0;i<hz*Math.min(duration,4.7);i++){
     time=i/hz;moveTo(time);
     const wrist=bone('handL'), elbow=bone('lowerArmL');
     const arm=wrist.clone().sub(elbow);
@@ -71,7 +71,16 @@ def measure(rows):
         arm=span("arm", 2),
         head=span("head", 1),
         angle=round(max(r["angle"] for r in settled), 1),
-        reach=round(min(r["right"][2] for r in settled) * 1000),
+        back=round(min(r["right"][2] for r in settled) * 1000),
+        front=round(max(r["right"][2] for r in settled) * 1000),
+        height=round(max(r["right"][1] for r in settled) * 1000),
+        grab=round(
+            max(
+                (r["right"][2] for r in rows if r["action"] == "blackout_blink_lunge"),
+                default=0,
+            )
+            * 1000
+        ),
         flight=sum(r["feet"] == 0 for r in settled),
         touch=sum(r["contacts"].count("palmR") for r in rows),
         brace=sum(r["brace"] for r in rows),
@@ -126,7 +135,12 @@ def main():
                     and m["head"] < 50
                 ), (hz, m)
             elif clip == "rush":
-                assert m["flight"] and m["reach"] > 180 and m["arm"] < 60, (hz, m)
+                assert m["flight"] and m["arm"] < 60, (hz, m)
+                assert (
+                    m["back"] < -100 and 0 < m["front"] < 100 and m["height"] < -280
+                ), (hz, m)
+            elif clip == "chase":
+                assert m["grab"] > 350, (hz, m)
             if clip == "stumble":
                 assert m["touch"] == 1 and m["brace"] >= 2, (hz, m)
             else:
