@@ -218,6 +218,9 @@ export const FOLEY_FILES = {
   wash_leak_loop:           'real/bathroom_shower_wash_splash_hiss_loop.mp3',
   gallery_rain_loop:        'real/rain_eaves_drips_loop.mp3',
   rain_window:            'hail_patter_on_plastic_skylight_loop.mp3',
+  crack_tick_2:              'crack_tick_2.mp3',
+  thump_low:                 'thump_low.mp3',
+  ear_ring:                  'theremin_like_wavering_mid_whistle.mp3',
   kick_shriek:               'kick_shriek.mp3',        // 她的脸贴满屏幕那一声
   shriek_chase_1:            'real/shriek_chase_1.mp3',
   shriek_chase_2:            'real/shriek_chase_2.mp3',
@@ -484,24 +487,40 @@ export class RealRecordedFoleyEngine {
     this.setLoopGain('rain_window', inSafeRoom ? 0.22 : 0.0, 0, 0.35);
   }
 
-  // 判死才收掉楼里的声场。袖口扑到耳边，尖啸跟着她收嘴、再贴近，一口气到底。
-  playWraithGrab() {
+  // 每拍由抓获镜头当帧调用，尖啸只跟最后的扑脸。翻身时保留一段无声的坠落。
+  playWraithGrab(cue) {
     if (!this.enabled || !this.initialized) return;
-    this.cutToSilence(.008);
-    this.playSample('wet_cloth_slap_1', { gain:.32, offset:.043, rate:.76, maxDur:.15 });
-    const shriek = this.playSample('kick_shriek', { gain:.7, offset:.006 });
-    if (!shriek) { console.error('抓获时尖啸尚未解码'); return; }
-    const {src,gainNode} = shriek;
-    const t = this.ctx.currentTime;
-    const gain = gainNode.gain;
-    gain.setValueAtTime(gain.value, t+.16);
-    gain.linearRampToValueAtTime(.16, t+.30);
-    gain.setValueAtTime(.16, t+.395);
-    gain.linearRampToValueAtTime(.72, t+.475);
-    src.playbackRate.setValueAtTime(1, t+.16);
-    src.playbackRate.linearRampToValueAtTime(.78, t+.36);
-    src.playbackRate.linearRampToValueAtTime(.91, t+.49);
-    src.playbackRate.linearRampToValueAtTime(.61, t+.70);
+    switch (cue) {
+      case 'embrace':
+        this.cutToSilence(.008);
+        this.playSample('wet_cloth_slap_2', { gain:.40, offset:.032, rate:.79, pan:.5 });
+        this.playSample('ib_walkout_pan_steps', { gain:.62, rate:.84, maxDur:.32 });
+        this.playSample('breath_heavy', { gain:.39, rate:1.12, pan:.68, maxDur:.86 });
+        return;
+      case 'crack':
+        // 同一声里先是两下干脆的断响，稍后才听见衣料和低频的重量。
+        this.playSample('crack_tick_2', { gain:1.12, rate:.68, maxDur:.205 });
+        this.playSample('wet_cloth_slap_3', { gain:.26, offset:.015, rate:.63, maxDur:.14 });
+        this.playSample('thump_low', { gain:.90, rate:1.47, maxDur:.14 });
+        return;
+      case 'fall':
+        this.playSample('door_pound_muffled', { gain:.74, offset:.06, rate:.83, maxDur:.31 });
+        this.playSample('wet_cloth_slap_1', { gain:.34, offset:.043, rate:.61, maxDur:.23 });
+        this.playSample('ear_ring', { gain:.94, rate:1.65, maxDur:.81 });
+        return;
+      case 'impact':
+        this.cutToSilence(.008);
+        this.playSample('wet_cloth_slap_1', { gain:.55, offset:.043, rate:.76, maxDur:.19 });
+        this.playSample('ib_walkout_pan_steps', { gain:1, rate:1.2, maxDur:.39 });
+        this.playSample('breath_in_2', { gain:1.55, rate:.69, pan:.35 });
+        return;
+      case 'slam':
+      case 'reveal':
+        this.playSample('thump_low', { gain:.47, rate:cue==='slam' ? 1.35 : .85, maxDur:.2 });
+        this.playSample('kick_shriek', { gain:.78, offset:.006 });
+        return;
+      default: throw new Error('未知抓获声效 ' + cue);
+    }
   }
 
   playSample(key, opts = {}) {

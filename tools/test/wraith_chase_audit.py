@@ -97,7 +97,15 @@ def verify_run(data, version):
         for event in ("kick_shriek", "faceDraw", "black", "deathPage")
     }
     if rows[-1]["caught"]:
-        assert events["kick_shriek"] == events["faceDraw"]
+        # 分拍版先抓住人，最后扑近时重击和尖啸一起到。旧取证的尖啸在特写首帧。
+        start = events["faceDraw"]
+        samples = [(e["raf"], e["key"]) for e in data["events"] if e["type"] == "sampleScheduled"]
+        if (start, "ib_walkout_pan_steps") in samples:
+            assert start < events["kick_shriek"] < events["black"]
+            assert (events["kick_shriek"], "thump_low") in samples
+            assert any(e["type"] == "faceDraw" and e["raf"] == events["kick_shriek"] for e in data["events"])
+        else:
+            assert events["kick_shriek"] == start
         if spec["render"]:
             assert events["faceDraw"] == rows[-1]["raf"]
         assert events["faceDraw"] < events["black"] < events["deathPage"]

@@ -111,22 +111,27 @@ def check(base, pw, mobile=False):
         page.wait_for_selector(f'#stage canvas[data-pose={pose}]',timeout=14000)
     page.locator("#play").click()
     page.evaluate("""() => {
-      window.attackSeen=false;
+      window.captures=0;
       WW.bus.on('action:start', ({id})=>{
-        if(id==='wraith_grab' && document.querySelector('#screen canvas')) attackSeen=true;
+        if(id==='wraith_grab' && document.querySelector('#screen canvas')) captures++;
       });
     }""")
-    page.locator("#impact").click()
-    page.wait_for_selector("#screen canvas")
-    page.wait_for_selector("#screen",state="hidden")
-    assert page.evaluate("attackSeen && !document.querySelector('main').inert && !document.querySelector('#impact').disabled")
+    for i, button in enumerate(("#impact", "#impact-rear"), 1):
+        page.locator(button).click()
+        page.wait_for_selector("#screen canvas")
+        page.wait_for_selector("#screen",state="hidden")
+        assert page.evaluate("captures") == i
+        assert not page.evaluate("document.querySelector('main').inert")
+        assert page.locator(button).is_enabled()
+        assert not page.locator("#screen canvas").count()
     # 原版只供比较，切换回来时能继续看同一帧的追逐版。
     before = page.locator("#time").text_content()
     for model in ("vrm", "new"):
         page.locator(f'button[data-model={model}]').click()
         page.wait_for_selector(f'#stage canvas[data-model={model}]')
         assert page.locator("#time").text_content() == before
-        assert page.locator("#impact").is_disabled() == (model == "vrm")
+        for button in ("#impact", "#impact-rear"):
+            assert page.locator(button).is_disabled() == (model == "vrm")
     assert not errors,errors
     print("mobile" if mobile else "desktop", "OK", flush=True)
     browser.close()

@@ -6,7 +6,7 @@
 
 ## 12 月 30 日 · 楼内抓获
 
-[13 米追身至抓获，有声实录](https://momo.3q.hair/preview/wraith/grab.mp4)和[前后两版对照，先旧后新](https://momo.3q.hair/preview/wraith/grab-compare.mp4)。[动作预览](https://momo.3q.hair/preview/wraith/?clip=lunge)点「看游戏里的扑杀」可无声重放。实录按 1.80 米身高拍摄，第 138 帧抓获、满屏特写与尖啸同时出现，第 160 帧一起切断。对照视频两边都用原身高，方便单看演出变化。实录与独立审查在本机 `tools/playtest/runs/20261230-grab/`。
+1.80 米追逐版的两条有声实录来自同一段走廊，起步相距 13 米。[迎面扣住拿笔的手](https://momo.3q.hair/preview/wraith/grab-front.mp4) · [背后抱住、颈响、仰视和扑脸](https://momo.3q.hair/preview/wraith/grab-rear.mp4)。[动作预览](https://momo.3q.hair/preview/wraith/?clip=lunge)可分别无声重放两种抓获。预览用黑底，实机保留身边的楼道。验收证据在本机 `tools/playtest/runs/20261230-grip/`。
 
 ## 12 月 30 日 · 灯下要笔
 

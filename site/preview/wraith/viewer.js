@@ -186,7 +186,7 @@ async function create(id) {
 async function switchModel(id) {
   if (loading || id===model) return;
   loading=true;
-  $('#impact').disabled=true;
+  $('#impact-rear').disabled=$('#impact').disabled=true;
   const label=$('#loading');
   label.hidden=false;
   label.textContent=id==='new'?'正在加载追逐版模型…':'正在加载原版模型 · 25 MB';
@@ -206,7 +206,7 @@ async function switchModel(id) {
   } catch(e) {
     label.textContent='模型加载失败，请重试';
     console.error(e);
-  } finally { loading=false; $('#impact').disabled=model!=='new'; }
+  } finally { loading=false; $('#impact-rear').disabled=$('#impact').disabled=model!=='new'; }
 }
 
 // 只提供游戏里的位置、方向、速度和玩家位置，换步和转身都由动作层处理。
@@ -346,10 +346,13 @@ function resize() {
 }
 // 无声重放楼内抓获特写。此页不创建存档或向剧情引擎上报。
 let testing=false;
-$('#impact').onclick=async()=>{
+let hands;
+$('#impact').onclick=()=>capture(false);
+$('#impact-rear').onclick=()=>capture(true);
+async function capture(rear){
   if(testing||loading)return;
   testing=true;
-  const screen=$('#screen'),btn=$('#impact'),cancel=new AbortController();
+  const screen=$('#screen'),btn=$(rear?'#impact-rear':'#impact'),label=btn.textContent,cancel=new AbortController();
   let door;
   btn.disabled=true;
   btn.textContent='正在准备…';
@@ -357,11 +360,14 @@ $('#impact').onclick=async()=>{
   const leave=()=>cancel.abort('close');
   const escape=e=>{if(e.key==='Escape')leave();};
   try {
-    door=await createDoorActor(null);
+    const {createDualHandFpvRig}=await import('/js/games/vr/tongzilou-fpv-hand.js');
+    hands ||= createDualHandFpvRig(T,renderer,2);
+    hands.updateDualHands({});
+    door=await createDoorActor(null,hands.rightArmGroup);
     screen.hidden=false;
     $('#close').onclick=leave;
     window.addEventListener('keydown',escape);
-    await door.grab(screen,cancel.signal);
+    await door.grab(screen,cancel.signal,{rear});
   } catch(error) {
     if(!cancel.signal.aborted){
       console.error(error);
@@ -373,10 +379,10 @@ $('#impact').onclick=async()=>{
     screen.hidden=true;
     door?.dispose();
     $('main').inert=false;
-    btn.textContent='看游戏里的扑杀';
+    btn.textContent=label;
     testing=btn.disabled=false;
   }
-};
+}
 function tick(now) {
   const dt=Math.min(.09,(now-last)/1000);
   last=now;

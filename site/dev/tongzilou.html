@@ -4365,8 +4365,8 @@
       state.pitch += (Math.atan2(seizedLook.y + 0.04 - state.py - BUILDING.eyeHeight, Math.hypot(dx, dz)) - state.pitch) * k;
     }
 
-    // 被她抓死：这一帧脸就贴满屏幕，尖叫同一帧响，她偏头再扑近，一刀黑，声音一起断，再出死亡页
-    const herFace = import('../js/behind.js').then((m) => m.prepare().then(() => m));
+    // 共用追逐模型和玩家实际拿笔的手。抓获前就把近景准备好。
+    const herFace = import('../js/behind.js').then((m) => m.prepare(dualFpv.rightArmGroup).then(() => m));
     function caught(reason) {
       if (state.endingPending || state.endingTriggered) return;
       closeKeypadModal(); closeCarrierModal();
@@ -4376,11 +4376,33 @@
     async function strike() {
       const black = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'grabbed' }));
       state.grabbed = true;      // 楼里从这一帧停住
-      const m = await herFace;
-      // 抓获首帧起音，撤画前断音。
-      await m.grab(black,new AbortController().signal,
-        ()=>audio.playWraithGrab(),
-        ()=>{audio.cutToSilence(0);});
+      // seize 已将回头角并入 yaw。按屏幕朝向取一次，扭头和倒地不再触发第二次判定。
+      const {yaw,px,py,pz,monster}=state;
+      const rear=(monster.x-px)*Math.sin(yaw)+(monster.z-pz)*Math.cos(yaw)>0;
+      const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-(rear?Math.PI:0));
+      const view=camera.clone(false), start=new THREE.Vector3();
+      const m=await herFace;
+      const visible=monsterRig.root.visible;
+      monsterRig.root.visible=false;
+      black.style.background='transparent';
+      try {
+        await m.grab(black,new AbortController().signal,{
+          rear,
+          room(shot,g){
+            if(!g.t)start.copy(shot.position);
+            const d=view.position.copy(shot.position).sub(start).applyQuaternion(rotation);
+            d.set(px+d.x,py+Math.max(.07,BUILDING.eyeHeight+d.y),pz+d.z);
+            view.quaternion.copy(rotation).multiply(shot.quaternion);
+            view.fov=shot.fov;
+            view.aspect=shot.aspect;
+            view.updateProjectionMatrix();
+            renderer.clear();
+            renderer.render(scene,view);
+          },
+          cue:name=>audio.playWraithGrab(name),
+          black(){black.style.background='#000';audio.cutToSilence(0);}
+        });
+      } finally { monsterRig.root.visible=visible; }
       await new Promise((resolve) => setTimeout(resolve, 350));
       return black;
     }

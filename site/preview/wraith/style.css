@@ -51,12 +51,15 @@ nav{display:grid;grid-template-columns:repeat(2,1fr);gap:0 7px}nav button{paddin
 @media(max-height:600px) and (orientation:landscape){main{min-height:310px;grid-template-columns:1fr 215px}aside{padding:12px}nav button{padding:8px}#info{margin:4px 0 10px}footer{height:46px}header{top:12px;left:12px}h1{font-size:17px}.views,#rotate{bottom:8px}#lights{top:9px}}
 
 #info{margin-bottom:8px}
-#impact{background:#442020;border:1px solid #784341;color:#ffd5ce;width:100%;margin-bottom:24px;letter-spacing:.12em}
-#impact:hover{background:#5a2523}#impact:disabled{opacity:.4;cursor:default}
+.captures button{background:#442020;border:1px solid #784341;color:#ffd5ce;width:100%;margin-bottom:24px;letter-spacing:.12em}
+.captures button:hover{background:#5a2523}.captures button:disabled{opacity:.4;cursor:default}
 #screen{position:fixed;inset:0;z-index:10;background:black}
 #screen canvas{cursor:auto}
 #close{position:absolute;right:12px;top:10px;color:#fff9;font-size:23px}
 @media(max-width:760px) and (orientation:portrait){
-#impact{margin:0 0 6px;padding:6px}
+.captures button{margin:0 0 6px;padding:6px}
 nav button{padding:8px 6px}
 }
+
+.captures{display:flex;gap:6px}
+.captures button{font-size:12px;padding:10px 2px;letter-spacing:0}

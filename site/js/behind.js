@@ -3,7 +3,7 @@
 // 筒子楼里被她抓死也是这张脸：grab。
 import * as THREE from 'three';
 import { towerWraith } from './games/vr/tongzilou-wraith.js';
-import { grabBeats } from '/motions/motions/wraith-v2-hunt.js';
+import { grabBeats, frontGrab, rearGrab, caughtHand } from '/motions/motions/wraith-grab.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 const { WW } = window;
@@ -52,10 +52,10 @@ export function skeleton(vrm) {
   };
 }
 
-export async function createDoorActor(audio=WW.audio) {
+export async function createDoorActor(audio=WW.audio,penArm) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), 2));      // 发丝比一个像素还细，低分屏上多采一点
   renderer.setClearColor(0x000000);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.05, 6);
@@ -72,6 +72,8 @@ export async function createDoorActor(audio=WW.audio) {
   };
   const low = spot(0xa9bccb, 0.17, ...LOW), rim = spot(0x6f8496, 0.2, 0.8, 2.0, -0.55);
 
+  const fill=new THREE.PointLight(0xb8ced9,0,1.1,0);
+  scene.add(fill);
   const monster = { x: 0, y: 0, z: 0, speed: 0, mode: 'away', gaze: 0 };
   const state = { monster, px: 0, py: 0, pz: FAR };
   const now = new THREE.Vector3();
@@ -84,25 +86,63 @@ export async function createDoorActor(audio=WW.audio) {
     driveWraith(WW.action, rig, state, dt, clock, monster.mode === 'chase' ? z : 9);
     rig.root.updateMatrixWorld(true);
   }
+  let backdrop;
+  const aim=new THREE.Vector3(), origin=new THREE.Vector3(), target=new THREE.Vector3();
+  const turn=new THREE.Quaternion(), axis=new THREE.Euler(0,0,0,'YXZ');
+  function frameFace(distance,roll,up,blend,x=0,y=-.025){
+    const s=rig.ch.modelPivot.scale.y;
+    target.copy(now).addScaledVector(aim.set(x,y,0),s);
+    camera.position.lerp(origin.set(target.x,target.y-Math.sin(up)*distance*s,target.z+Math.cos(up)*distance*s),blend);
+    camera.quaternion.slerp(turn.setFromEuler(axis.set(up,0,roll,'YXZ')),blend);
+  }
   function drawGrab(w,h){
-    const {t,hit,recoil,still,snap,close}=monster.grip;
-    const kick=Math.exp(-t*16)*Math.sin(t*62);
-    // 刚碰到时镜头被拽偏，回稳后留出一瞬，最后直撞到仍看着人的那只眼。
-    const scale=rig.ch.modelPivot.scale.y;
-    const distance=scale*(.247-.064*hit+.066*recoil-.072*snap-.082*close);
-    const span=Math.max(.142,.158*h/w)*(1-.52*close**4);
+    const g=monster.grip;
+    const {t,rear,wrap,tilt,slam,close}=g;
+    const s=rig.ch.modelPivot.scale.y;
+    const mix=THREE.MathUtils.lerp;
+    const fit=Math.max(1,.94*h/w);
+    const kick=Math.exp(-t*13)*Math.sin(t*46);
+    if(rear){
+      const {lean,hold,twist,fall,rebound,bend}=g;
+      const lift=ease(t,1.14,1.56);
+      const settle=ease(t,1.44,1.88);
+      camera.position.set(.025+.022*wrap+.018*twist+.10*fall,
+        1.46-.036*wrap-.016*hold-1.298*fall+.046*rebound,
+        .224+.057*hold+.026*twist+.485*fall).multiplyScalar(s);
+      camera.rotation.set(-.314-.085*wrap+.006*lean+.812*twist+.53*lift-.12*rebound,
+        Math.PI-.07*wrap-1.78*lean-1.78*twist+.65*lift,
+        -.14*wrap+.21*hold+1.47*twist-.61*lift+.12*rebound,'YXZ');
+      frameFace(1.31-.342*bend,.85-.47*bend,1.06-.018*bend,settle,.012,-.086);
+      frameFace(.214-.091*close,-.12-.18*close,1.135,slam,-.022*close,-.028);
+      camera.fov=mix(68-21*settle-21*bend,39-5*close,slam);
+    }else{
+      const {pull,raise}=g;
+      camera.position.set(.028-.021*wrap-.073*pull,1.417-.15*pull,.826-.182*pull).multiplyScalar(s);
+      camera.rotation.set(-.60-.074*pull-.124*kick,-.184+.183*pull,-.07+.24*pull+.084*kick,'YXZ');
+      frameFace(.35-.042*tilt,-.05+.023*tilt,.107,raise);
+      frameFace(.192-.091*close,-.19-.106*close,-.052,slam,-.033*close,-.028+.031*close);
+      camera.fov=51-17*raise-2*tilt+6*slam-7*close;
+    }
+    camera.fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*fit)*180/Math.PI;
     camera.aspect=w/h;
-    camera.fov=2*Math.atan(span/.46)*180/Math.PI;
-    const x=.014-.026*hit+.014*recoil-.014*snap-.032*close+.005*kick;
-    const y=-.026-.002*hit+.002*recoil+.014*snap+.031*close-.008*kick;
-    camera.position.set(now.x+scale*x,now.y+scale*y,now.z+distance);
+    camera.near=.012;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
-    low.position.set(now.x-scale*(.103+.031*still),now.y+scale*(-.136+.042*hit+.041*still),now.z+.283*scale);
-    low.intensity=5.5+.31*hit-3.95*recoil+2.05*snap-1.2*close;
-    rim.color.setHex(0xbca397);
-    rim.position.set(now.x+.23*scale,now.y+.28*scale,now.z-.55*scale);
-    rim.intensity=3-2*hit+1.5*recoil-2*snap;
+    caughtHand(penArm,rig,g);
+    backdrop?.(camera,g);
+    const lit=rear?1-g.lean:1-g.raise;
+    fill.position.set(.036*s,1.58*s,.27*s);
+    fill.intensity=lit*1.47;
+    const near=rear ? g.bend : g.raise;
+    low.position.set(now.x-s*.157,now.y+s*(-.245+.105*near-(rear?.22*slam:0)),now.z+s*(.448-(rear?.195*slam:0)));
+    low.intensity=4.2-.85*near-1.15*tilt+5.06*slam-1.94*close;
+    if(rear)low.intensity+=1.45*g.lean*(1-g.twist);
+    rim.color.setHex(0xd8ab83);
+    rim.position.set(now.x+.37*s,now.y+.44*s,now.z-.49*s);
+    rim.intensity=3.42-1.64*near-1.45*slam;
+    low.target.position.copy(now);
+    low.target.position.y-=s*(1-near)*.24;
+    low.angle=1.22-.57*near;
   }
   function draw() {
     const { z } = camera.position;
@@ -112,15 +152,20 @@ export async function createDoorActor(audio=WW.audio) {
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
     focus.getWorldPosition(now);
     if(monster.grip)drawGrab(w,h);
-    else drawDoor(w,h,z,face);
-    low.target.position.copy(now);
+    else {
+      fill.intensity=0;
+      drawDoor(w,h,z,face);
+      low.target.position.copy(now);
+      low.angle=Math.atan2(.213,low.position.distanceTo(now));
+    }
     low.target.updateMatrixWorld();
     rim.target.position.copy(now);
     rim.target.updateMatrixWorld();
-    low.angle=Math.atan2(.213,low.position.distanceTo(now));
     renderer.render(scene, camera);
   }
   function drawDoor(w,h,z,face){
+    camera.quaternion.identity();
+    camera.near=.05;
     rim.color.setHex(0x6f8496);
     rim.position.set(.8,2,-.55);
     const at = (from, to) => from + (to - from) * rush;
@@ -141,6 +186,17 @@ export async function createDoorActor(audio=WW.audio) {
   // 贴图和着色器现在就送进显卡，头发先垂好
   light = 1; monster.gaze = 0.65;
   pose(1 / 30);
+  const handParent=penArm?.parent;
+  function mountHand(){
+    const saved=[penArm.position.clone(),penArm.quaternion.clone(),penArm.visible];
+    scene.add(penArm);
+    return ()=>{
+      handParent.add(penArm);
+      penArm.position.copy(saved[0]);
+      penArm.quaternion.copy(saved[1]);
+      penArm.visible=saved[2];
+    };
+  }
   await renderer.compileAsync(scene, camera);
   rig.deferSurface=true;
   for (let i = 0; i < 12; i++) pose(1 / 30);
@@ -152,8 +208,25 @@ export async function createDoorActor(audio=WW.audio) {
   monster.mode = 'chase';
   for (const k of [0.5, 1]) { rush = k; pose(1 / 30); draw(); }
 
+  // 真正绘出持笔手和衣袖。只编译材质不会上传首次用到的贴图和骨架。
+  // 在未挂载的画布里取样，不启动抓获动作或声音。
+  if(penArm){
+    const restore=mountHand();
+    try {
+      renderer.setClearAlpha(0);
+      for(const rear of [true,false]){
+        monster.grip=grabBeats(0,rear);
+        draw();
+      }
+    } finally {
+      monster.grip=null;
+      renderer.setClearAlpha(1);
+      restore();
+    }
+  }
+
   // hitch：卡一下最多算多少秒。扑脸不能让卡顿吃掉
-  const run = (signal, seconds, step, hitch = Infinity, impact) => new Promise((resolve, reject) => {
+  const run = (signal, seconds, step, hitch = Infinity, impact, presented) => new Promise((resolve, reject) => {
     signal.throwIfAborted();
     let t = 0, last = performance.now(), id;
     const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
@@ -169,6 +242,7 @@ export async function createDoorActor(audio=WW.audio) {
       step(t);
       if(impact && rush>=1){ impact(); impact=null; }
       pose(Math.min(0.05, dt)); draw();
+      presented?.(t);
       if (t < seconds) id = requestAnimationFrame(tick);
       else { signal.removeEventListener('abort', stop); resolve(); }
     })(last);
@@ -223,22 +297,41 @@ export async function createDoorActor(audio=WW.audio) {
         leave();
       }
     },
-    // 抓获从接触那一帧起算，不继承门外扑近的计时和混合。
-    async grab(root, signal, onImpact, onBlack) {
+    // 楼内的手和笔仍由同一套第一人称骨架绘制，和她的手放在同一个深度缓冲里。
+    async grab(root, signal, {rear=false, room, cue, black}={}) {
       signal.throwIfAborted();
+      const clip=rear?rearGrab:frontGrab;
+      const restore=mountHand();
+      let next=0;
       rig.initialized=false;
+      backdrop=room;
+      renderer.setClearAlpha(0);
       root.prepend(canvas);
-      rush = light = 1;
+      rush=light=1;
       try {
-        await run(signal, .7, t=>{ monster.grip=grabBeats(t); }, .08, onImpact);
-      } finally { monster.grip=null; onBlack?.(); leave(); }
+        await run(signal,clip.duration,t=>{
+          monster.grip=grabBeats(t,rear);
+        },.057,null,t=>{
+          while(next<clip.cues.length && t>=clip.cues[next][0]){
+            cue?.(clip.cues[next][1]);
+            next++;
+          }
+        });
+      } finally {
+        restore();
+        monster.grip=null;
+        backdrop=null;
+        renderer.setClearAlpha(1);
+        black?.();
+        leave();
+      }
     },
     dispose() { actor.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }
 
 let ready;
-export const prepare = () => (ready ||= createDoorActor());
+export const prepare = penArm => (ready ||= createDoorActor(WW.audio,penArm));
 
 export async function release() {
   const her = ready;
@@ -285,4 +378,4 @@ export async function lunge(root, signal, door) {
   await (await prepare()).lunge(root, signal, door);
   await wait(350, signal);
 }
-export const grab = async (root, signal, onImpact, onBlack) => (await prepare()).grab(root, signal, onImpact, onBlack);
+export const grab = async (root, signal, options) => (await prepare()).grab(root, signal, options);

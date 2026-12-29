@@ -1,11 +1,12 @@
 """T2 有声直道站定。python3 -B tools/test/wraith_record.py /tmp/caught --seed 77
-保留完整页面录像、逐帧实绘及同时录制的 Web Audio 总线。--advance 复跑旧版先前行 350 ms 的站位。
+保留完整页面录像、逐帧实绘及同时录制的 Web Audio 总线。--rear 背对她，--advance 先前行 350 ms。
 """
 
 import argparse
 import base64
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -33,13 +34,23 @@ PATCHES = {
     ],
     "/js/games/vr/tongzilou-porch-and-ending.js": [
         ("this.master.connect(this.ctx.destination);", "window.live?.connect(this.master);"),
+        ("playWraithGrab(cue) {", "window.live?.event('cue',{cue});"),
         (
             "src.start(t, opts.offset || 0);",
-            "window.live?.event('sample',{key,audioStart:t,gain:gainVal});",
+            "window.live?.event('sample',{key,audioStart:t,gain:gainVal,rate:src.playbackRate.value,offset:opts.offset||0});",
         ),
     ],
     "/js/behind.js": [
-        ("renderer.render(scene, camera);", "if(canvas.isConnected) queueMicrotask(()=>window.live?.draw('grab',rig,canvas));")
+        ("renderer.render(scene, camera);", """if(canvas.isConnected) queueMicrotask(()=>{
+          const eye=rig.pursuer.head.focus.getWorldPosition(new THREE.Vector3());
+          window.live?.draw('grab',rig,canvas,{
+            t:monster.grip.t, rear:monster.grip.rear,
+            position:camera.getWorldPosition(new THREE.Vector3()).toArray(),
+            forward:camera.getWorldDirection(new THREE.Vector3()).toArray(),
+            up:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1).toArray(),
+            eye:eye.toArray(), ndc:eye.project(camera).toArray()
+          });
+        });""")
     ],
 }
 
@@ -74,7 +85,7 @@ def instrument(page, base, loaded):
         page.route(base + url, lambda route, request, url=url: patch(route, url))
 
 
-CAPTURE = """async () => {
+CAPTURE = """async (rear=false) => {
   const l = tongzilouLab, {monsterRig, state, renderer, herFace} = sceneProbe;
   const audio = l.foley.ctx;
   await audio.resume();
@@ -111,9 +122,9 @@ CAPTURE = """async () => {
   l.foley.master.connect(tap);
 
   // 场景保持未暂停。先在四楼看向同一走廊，等实际 WebGL 与音频预热。
-  const yaw = -Math.PI/2;
+  const yaw = rear ? Math.PI/2 : -Math.PI/2;
   const place = x => l.setPose({floor:4,x,y:9.6,z:0,yaw,pitch:0,zone:'corridor'});
-  const spawn = () => l.setWraith({x:13,z:0,y:9.6,yaw,floor:4,mode:'chase',active:true,
+  const spawn = () => l.setWraith({x:13,z:0,y:9.6,yaw:-Math.PI/2,floor:4,mode:'chase',active:true,
                                   stunTimer:0,losDuration:0,onStairs:false});
   const raf = () => new Promise(requestAnimationFrame);
   l.applyPreset('monster_chase');
@@ -137,9 +148,11 @@ CAPTURE = """async () => {
   const click=audio.createBuffer(1,Math.round(rate*.018),rate);
   const samples=click.getChannelData(0);
   for(let i=0;i<samples.length;i++)samples[i]=.42*Math.sin(2*Math.PI*i*(1150+1800*i/samples.length)/rate);
-  function draw(kind,rig,canvas) {
+  function draw(kind,rig,canvas,shot) {
     if(document.querySelector('#ending-modal.open')) throw Error('死亡页后仍在向主轨提交');
-    const row={kind,...stamp(),index:draws.length, frame:null};
+    const row={kind,...stamp(),index:draws.length,frame:null,shot};
+    // 玩家视野中的楼道仍在透明角色画布后面。每帧先取楼道，再叠这一次实际绘制的角色。
+    if(kind==='grab') ctx.drawImage(renderer.domElement,0,0,film.width,film.height);
     if (canvas) ctx.drawImage(canvas,0,0,film.width,film.height);
     else {ctx.fillStyle='black';ctx.fillRect(0,0,film.width,film.height);}
     if(!draws.length){
@@ -215,7 +228,8 @@ CAPTURE = """async () => {
     for(let i=0;i<bytes.length;i+=16384)str+=String.fromCharCode(...bytes.subarray(i,i+16384));
     const impulse=Array.from(samples);
     const shriek=Array.from(l.foley.buffers.kick_shriek.getChannelData(0).slice(0,Math.round(rate*.16)));
-    return {device,start,warmup,setup,ticks,steps,draws,frames,events,gaps,counters,impulse,shriek,blockSize:size,audioFirstSample:first,audioEndSample:end,
+    const crack=rear ? Array.from(l.foley.buffers.crack_tick_2.getChannelData(0).slice(0,Math.round(rate*.09))) : null;
+    return {device,start,warmup,setup,ticks,steps,draws,frames,events,gaps,counters,impulse,shriek,rear,crack,blockSize:size,audioFirstSample:first,audioEndSample:end,
             raw:btoa(str)};
   };
 }"""
@@ -249,7 +263,7 @@ def record(args, folder):
             "tongzilouLab.getState().firstLight===null && tongzilouLab.getState().monster.mode==='chase'"
         )
         print("assets ready", flush=True)
-        page.evaluate(CAPTURE.replace("l.setWraith({x:13,", f"l.setWraith({{x:{args.distance},"))
+        page.evaluate(CAPTURE.replace("l.setWraith({x:13,", f"l.setWraith({{x:{args.distance},"), args.rear)
         print("warmed", flush=True)
         page.wait_for_function("window.live.frames.length>=3")
         if args.advance:
@@ -398,11 +412,18 @@ def check_audio(data, folder):
         signal = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").reshape(-1, 2) / 32768
     frames = data["frames"]
     report = {}
-    for marker in ("impulse", "shriek"):
-        sync = marker == "impulse"
+    markers = {"impulse": "sync", "shriek": "kick_shriek"}
+    if data["rear"]:
+        markers["crack"] = "crack_tick_2"
+    for marker, key in markers.items():
         ref = np.array(data[marker])
-        frame = next(r for r in frames if r["kind"] == ("corridor" if sync else "grab"))
-        event = next(e for e in data["events"] if (e["kind"] == "sync" if sync else e.get("key") == "kick_shriek"))
+        event, = [e for e in data["events"] if e.get("key", e["kind"]) == key]
+        frame = next(r for r in frames if r["tick"] == event["tick"]
+                     and r["kind"] == ("corridor" if marker == "impulse" else "grab"))
+        if marker != "impulse":
+            # 从源文件回放的实际起点和速率取参考。只重采样参考片段，不移动摄录的声画。
+            indices = np.arange(event["offset"]*rate, len(ref), event["rate"])
+            ref = np.interp(indices, np.arange(len(ref)), ref)
         target = round(event["audioStart"] * rate) - data["audioFirstSample"]
         start = max(0, target - rate // 4)
         corr = np.correlate(signal[start:target + rate//4 + len(ref), 0], ref, mode="valid")
@@ -413,9 +434,11 @@ def check_audio(data, folder):
         delta = (sample + onset - data["audioTrim"][0]) * 1000 / rate - frame["relativeMs"]
         report[marker] = dict(sample=sample, correlation=score, onset=onset, tick=frame["tick"],
                               frame=frame["frame"], relativeMs=frame["relativeMs"], deltaMs=delta)
-    first = report["shriek"]["frame"]
-    report["offsetMs"] = report["shriek"]["deltaMs"] - report["impulse"]["deltaMs"]
-    report["periodMs"] = frames[first + 1]["relativeMs"] - frames[first]["relativeMs"]
+        first = frame["frame"]
+        report[marker]["periodMs"] = frames[first + 1]["relativeMs"] - frame["relativeMs"]
+        report[marker]["offsetMs"] = delta - report["impulse"]["deltaMs"]
+    report["offsetMs"] = report["shriek"]["offsetMs"]
+    report["periodMs"] = report["shriek"]["periodMs"]
     end = data["audioTrim"][1]
     report["tailPeak"] = float(np.max(abs(signal[end - rate//10:end])))
     black = next(r for r in frames if r["kind"] == "black")
@@ -429,10 +452,46 @@ def check_audio(data, folder):
     )
     save(folder / "audio.json", report)
     print("audio", report, flush=True)
-    assert abs(report["offsetMs"]) <= report["periodMs"], report
+    for marker in markers:
+        assert abs(report[marker]["offsetMs"]) <= report[marker]["periodMs"], report
     assert report["tailPeak"] == 0, report
     assert cut["tick"] == black["tick"]
     assert abs(report["silence"]["deltaMs"]) <= report["silence"]["periodMs"], report
+
+
+def check_grab(data):
+    rear = data["rear"]
+    draws = [data["draws"][f["draw"]] for f in data["frames"] if f["kind"] == "grab"]
+    assert all(d["pose"]["action"] == "wraith_grab" and d["shot"]["rear"] == rear for d in draws)
+    shots = [d["shot"] for d in draws]
+    # 同步首绘的 performance.now() 有时比下一次 rAF 的时间戳晚，允许起点多画一次。
+    assert all(a["t"] < b["t"] or a["t"] == b["t"] == 0 for a, b in zip(shots, shots[1:]))
+    duration = 2.62 if rear else 1.52
+    assert duration - .11 <= shots[-1]["t"] < duration, shots[-1]
+    cues = [e for e in data["events"] if e["kind"] == "cue"]
+    beats = ([("embrace", 0, "wet_cloth_slap_2"), ("crack", .95, "crack_tick_2"),
+              ("fall", 1.36, "door_pound_muffled"), ("reveal", 2.35, "kick_shriek")] if rear else
+             [("impact", 0, "wet_cloth_slap_1"), ("slam", 1.12, "kick_shriek")])
+    assert [e["cue"] for e in cues] == [b[0] for b in beats], cues
+    # 每一次动作过点都必须在同一帧有真实画面和发声，不能只测一个回调。
+    for cue, (name, t, key) in zip(cues, beats):
+        draw = next(d for d in draws if d["tick"] == cue["tick"])
+        assert abs(draw["wallMs"] - cue["wallMs"]) < 50, (name, "声画相差 ms", draw["wallMs"] - cue["wallMs"])
+        assert t - .001 <= draw["shot"]["t"] < t + .11, (name, draw["shot"])
+        assert sum(e.get("key") == key and e["tick"] == cue["tick"] for e in data["events"]) == 1, name
+    # 最后一拍镜头与她的距离必须实际收短，避免只在原地推焦和配音。
+    before_slam = [s for s in shots if s["t"] < beats[-1][1]][-1]
+    assert math.dist(shots[-1]["eye"], shots[-1]["position"]) < .75 * math.dist(
+        before_slam["eye"], before_slam["position"])
+    if rear:
+        # 颈响前后视线或画面上方要有突变。落地后她的脸在视野内，镜头确实从下方仰视。
+        before = [s for s in shots if s["t"] < .95][-1]
+        turn = max(math.dist(s[axis], before[axis]) for s in shots if .95 <= s["t"] <= 1.17
+                   for axis in ("forward", "up"))
+        assert turn > .3, turn
+        assert any(s["t"] > 1.36 and s["forward"][1] > .28
+                   and s["eye"][1] > s["position"][1] + .04
+                   and max(map(abs, s["ndc"])) <= 1 for s in shots), "落地后未从下方看见她的脸"
 
 
 def check(data, version):
@@ -463,23 +522,21 @@ def check(data, version):
     assert any(s["caught"] and s["reason"] == "wraith_corridor_catch" for s in steps)
     catch = next(e for e in events if e["kind"] == "caught")
     grab = frames[kinds.index("grab")]
-    assert grab["tick"] >= catch["tick"]
+    assert grab["tick"] == catch["tick"]
+    # 同一帧也可能卡在首次上传贴图。查真实绘制时间，防止抓获声在旧画面中播完。
+    first_draw = data["draws"][grab["draw"]]["wallMs"]
+    assert 0 <= first_draw - catch["wallMs"] < 100, ("抓获首绘滞后 ms", first_draw - catch["wallMs"])
+    caught = next(s for s in steps if s["caught"])
+    toward = (caught["pos"][0] - caught["monster"][0]) * math.sin(caught["yaw"])
+    toward += (caught["pos"][2] - caught["monster"][2]) * math.cos(caught["yaw"])
+    assert (toward < 0) == data["rear"], (toward, caught["yaw"])
     if data["advance"]:
-        assert any(s["pos"][0] > 0 for s in steps)
+        assert any(s["pos"][0] * (-1 if data["rear"] else 1) > 0 for s in steps)
     else:
         assert all(s["pos"][0] == s["pos"][2] == 0 for s in steps)
-    shriek = next(e for e in events if e.get("key") == "kick_shriek")
-    assert shriek["tick"] == grab["tick"] == catch["tick"]
     assert [e for e in events if e["kind"] == "black"][0]["tick"] == frames[kinds.index("black")]["tick"]
     if "/motions/models/pursuer/model.js" in data["loaded"]:
-        # 只看判死后的画布。普通近扑会收手，不能让特写把它接着演完。
-        closeups = [data["draws"][r["draw"]]["pose"] for r in frames if r["kind"] == "grab"]
-        assert all(p["action"] == "wraith_grab" for p in closeups)
-        # 头先歪向一边，短暂反向偏头，再扑到眼前。用眼骨高差排除只摇镜头的假动作。
-        tilt = [p["bones"]["eyeL"][1] - p["bones"]["eyeR"][1] for p in closeups]
-        assert tilt[0] < -.008 and max(tilt) > .005 and tilt[-1] < -.008, tilt
-        assert sum(e.get("key") == "wet_cloth_slap_1" and e["tick"] == grab["tick"]
-                   for e in events) == 1
+        check_grab(data)
         actions = [s["pose"]["action"] for s in steps]
         assert {"glide", "rush", "blackout_blink_lunge"} <= set(actions), set(actions)
         hits = [h["part"] for s in steps for h in s["pose"]["contact"]]
@@ -504,7 +561,7 @@ def check(data, version):
         "frames",
         "caught tick",
         catch["tick"],
-        "first face",
+        "first grab",
         grab["videoPtsMs"],
         "ms",
         "black",
@@ -520,6 +577,7 @@ def main():
     parser.add_argument("--seed", type=int, default=77)
     parser.add_argument("--distance", type=int, choices=[13,17], default=13)
     parser.add_argument("--advance", action="store_true")
+    parser.add_argument("--rear", action="store_true", help="原地面向走廊另一端，让她从背后追上")
     parser.add_argument("--seconds", type=int, default=130)
     args = parser.parse_args()
     folder = args.output.resolve()
