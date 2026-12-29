@@ -1,58 +1,48 @@
 import assert from 'node:assert/strict';
-import { penSignal, doorCue, seamStrength } from '../../site/js/pen-glow.js';
+import { penSignal, doorCue } from '../../site/js/pen-glow.js';
 
-const real = { x: -8, z: -1.55, floor: 4 };
-const across = { x: -8, z: 1.55, floor: 4, isAdjacentTrueDecoy: true };
-const fake = { x: -4.2, z: -1.55, floor: 4, isTrapRoom: true };
-const remote = { x: 11.8, z: -1.55, floor: 4, isTrapRoom: true };
-const rooms = [real, across, fake, remote];
-const state = {
-  trueTargetRoom: real, zone: 'corridor', floor: 4, lookBackBlend: 0, pz: 0,
-  reverseSenseActive: false, yaw: Math.PI/2,
-};
-function signal(px, overrides = {}) {
-  return penSignal({ ...state, px, ...overrides }, rooms);
+for (const side of [-1,1]) {
+  const real = {x:-8, z:side*.90, floor:4};
+  const across = {...real, z:-real.z, isAdjacentTrueDecoy:true};
+  const trap = {...real,x:real.x+3.8,isTrapRoom:true};
+  const ordinary = {...real,x:11.8};
+  const rooms = [across,trap,ordinary,real];
+  const state = {trueTargetRoom:real, zone:'corridor', floor:4, px:real.x, pz:0,
+    lookBackBlend:0, reverseSenseActive:false, yaw:side<0?0:Math.PI};
+  const signal = patch=>penSignal({...state,...patch},rooms);
+  const strength = patch=>signal(patch)?.strength ?? 0;
+  assert.equal(strength({}),1);
+  assert.equal(strength({px:real.x+.5}),0);
+  assert(strength({px:real.x+.36})>0 && strength({px:real.x+.36})<1);
+  assert.equal(strength({pz:-side*.35}),0);
+  assert.equal(strength({floor:3}),0);
+  assert.equal(strength({px:ordinary.x}),0);
+  for(const zone of ['gallery','stair','open_room','washroom','target_room','easter_0314'])
+    assert.equal(signal({zone}),null);
+  for(const reverseSenseActive of [false,true]) {
+    const nearDoor={...state,reverseSenseActive};
+    const turned={...nearDoor,lookBackBlend:1};
+    for(const dir of [-1,1]) for(let i=-720;i<=720;i++) {
+      const px=i/40, yaw=dir*Math.PI/2;
+      for (const pz of [-.60,0,.60]) assert.equal(signal({reverseSenseActive,yaw,px,pz}),null);
+    }
+    assert.equal(strength(nearDoor),reverseSenseActive?0:1);
+    assert.deepEqual(signal(turned),{room:across,strength:1,trap:!reverseSenseActive});
+    assert.deepEqual(signal({...nearDoor,px:trap.x}),{room:trap,strength:1,trap:!reverseSenseActive});
+    assert.equal(doorCue(nearDoor,real),reverseSenseActive?'cold_silent':'true_target');
+    assert.equal(doorCue(nearDoor,across),reverseSenseActive?'true_target':'trap');
+    assert.equal(doorCue(nearDoor,{...trap,floor:2}),'trap');
+    assert.equal(doorCue(nearDoor,{...trap,isEasterEggReserved:true}),'empty');
+    across.unlocked=true;
+    assert.equal(signal(turned),null);
+    across.unlocked=false;
+  }
+  // 两扇门的起光边界完全相同，站在同一位置没有距离差可利用。
+  for(let i=-30;i<=30;i++){
+    const dx=i/50;
+    assert(Math.abs(strength({px:real.x+dx})-strength({px:trap.x+dx}))<1e-12);
+  }
+  real.unlocked=true;
+  assert.equal(signal({}),null);
 }
-const outside = real.x + Math.sqrt(100 - real.z**2);
-const near = real.x + Math.sqrt(64 - real.z**2);
-assert.equal(signal(outside + .001), 0);
-assert.equal(signal(remote.x), 0);
-assert.ok(signal(near) > .4);
-assert.equal(signal(real.x, {floor:3}), 0);
-assert.equal(signal(real.x, {zone:'easter_0314'}), 0);
-assert.ok(signal(real.x, {yaw:0}) > signal(near));
-assert.ok(signal(fake.x, {yaw:0}) < signal(near));
-assert.equal(signal(real.x, {yaw:0,lookBackBlend:1}), 0);
-
-const shortcut = { yaw:0, reverseSenseActive:true };
-assert.equal(signal(real.x, shortcut), 0);
-assert.ok(signal(real.x, {...shortcut,lookBackBlend:1}) > .95);
-assert.ok(signal(fake.x, shortcut) > .95);
-assert.ok(signal(remote.x, shortcut) > .95);
-let previous = 0;
-for (let x = outside; x >= real.x; x -= .05) {
-  const warm = signal(x);
-  assert.ok(warm >= previous, '直行接近真门时，邻门不应打断微光');
-  previous = warm;
-}
-for (const reverseSenseActive of [false, true]) {
-  const nearDoor = {...state, px:real.x, yaw:0, reverseSenseActive};
-  const turned = {...nearDoor, lookBackBlend:1};
-  assert.equal(seamStrength(nearDoor, real), reverseSenseActive ? 0 : 1);
-  assert.equal(seamStrength(nearDoor, across), 0);
-  assert.equal(seamStrength(turned, real), 0);
-  assert.equal(seamStrength(turned, across), reverseSenseActive ? 1 : 0);
-  assert.equal(doorCue(nearDoor, real), reverseSenseActive ? 'cold_silent' : 'true_target');
-  assert.equal(doorCue(nearDoor, across), reverseSenseActive ? 'true_target' : 'trap');
-  const lit = reverseSenseActive ? turned : nearDoor;
-  const door = reverseSenseActive ? across : real;
-  assert.equal(seamStrength({...lit, floor:3}, door), 0);
-  assert.equal(seamStrength({...lit, zone:'stair'}, door), 0);
-  assert.equal(seamStrength({...lit, px:real.x+3}, door), 0);
-  assert.equal(doorCue(lit, {...fake, floor:2}), 'trap');
-  assert.equal(doorCue(lit, {...fake, isEasterEggReserved:true}), 'empty');
-  door.unlocked = true;
-  assert.equal(seamStrength(lit, door), 0);
-  door.unlocked = false;
-}
-console.log('pen glow OK');
+console.log('PASS 双向全廊三条跑线、真假门同范围、捷径、对门、异层与推门后');

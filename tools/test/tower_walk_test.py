@@ -47,7 +47,9 @@ def main():
             stepSimulation(1/60,++tick/60,{live:true,yaw:angle});
             return l.getState();
           };
-          const point=name=>rig.ch.bones[rig.ch.boneIndexByName[name]].matrixWorld.elements.slice(12,15);
+          // 要笔的手肘轨迹按原 1.62 米身量比较。位移、脚步、撑地仍用关卡实长。
+          const point=name=>rig.ch.bones[rig.ch.boneIndexByName[name]].matrixWorld.elements
+            .slice(12,15).map(value=>value*1.62/rig.standingHeightM);
           place(1,0);
           const images={}, first=[];
           function shot(label){

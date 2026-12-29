@@ -1,10 +1,9 @@
-// 门的位置和反向状态都由楼层提供。笔芯、指间的反光和握笔的手共用一个强度。
+// 旧笔、门缝、声控灯和划纸声认同一扇门。捷径的反向误导沿用贴门听声的判定。
 const smooth = x => {
   const u = Math.min(1, Math.max(0, x));
   return u*u*(3-2*u);
 };
 
-// 旧笔、门缝和贴门声都指向同一类门。捷径的误导只在找房间的楼层出现。
 export function doorCue(state, door) {
   if (door.isEasterEggReserved) return 'empty';
   if (door === state.trueTargetRoom) return state.reverseSenseActive ? 'cold_silent' : 'true_target';
@@ -13,42 +12,27 @@ export function doorCue(state, door) {
   return 'empty';
 }
 
-export function seamStrength(state, door) {
-  if (state.zone !== 'corridor' || state.floor !== door.floor || door.unlocked ||
-      doorCue(state, door) !== 'true_target') return 0;
+// 站在这扇门的门宽内，并朝向门板。沿走廊直行、贴着对面墙或隔墙经过都不算。
+function atDoor(state, door) {
+  if (!door || state.zone !== 'corridor' || state.floor !== door.floor || door.unlocked) return 0;
   const dx = door.x-state.px, dz = door.z-state.pz;
-  const distance = Math.hypot(dx, dz);
-  if (distance >= 2.6) return 0;
+  const d = Math.hypot(dx,dz);
+  if (d >= 1.15 || Math.abs(dx) >= .5) return 0;
   const view = state.yaw + state.lookBackBlend * Math.PI;
-  const facing = -(dx*Math.sin(view) + dz*Math.cos(view)) / Math.max(.01, distance);
-  return smooth((2.6-distance)/1.05) * smooth((facing-.1)/.65);
+  const wall = -Math.sign(door.z)*Math.cos(view);
+  const facing = -(dx*Math.sin(view) + dz*Math.cos(view)) / Math.max(.01,d);
+  return smooth((1.15-d)/.25) * smooth((.5-Math.abs(dx))/.22) *
+    smooth((wall-.65)/.25) * smooth((facing-.55)/.3);
 }
 
 export function penSignal(state, rooms) {
-  const { px, pz, floor, yaw, reverseSenseActive: reverse, trueTargetRoom: real } = state;
-  if (!real || state.zone !== 'corridor') return 0;
-  // 走廊两边的门可能正对着。只在贴近门时区分身前、身后，远处经过时不要求对准。
-  const view = yaw + state.lookBackBlend * Math.PI;
-  const fx = -Math.sin(view), fz = -Math.cos(view);
-  // 两排门沿 X 轴排列。沿走廊直行时，不能因为路过别的门让笔忽明忽暗。
-  const towardWall = smooth((Math.abs(fz)-.45)/.45);
-  let strength = 0, other = 0;
-  for (const door of rooms) {
-    if (door.floor !== floor) continue;
-    const cue = doorCue(state, door);
-    if (cue === 'empty') continue;
-    const dx = door.x-px, dz = door.z-pz, d = Math.hypot(dx,dz);
-    if (d >= 10) continue;
-    const facing = (dx*fx + dz*fz) / Math.max(.01,d);
-    const near = towardWall * smooth((3.6-d)/2);
-    if (cue !== 'true_target') {
-      other = Math.max(other, near * smooth((facing-.42)/.55));
-      continue;
-    }
-    const warm = .45*smooth((10-d)/2) + .55*smooth((7-d)/5.5);
-    strength = Math.max(strength, warm * (1-near*smooth(-facing)));
+  for (const room of rooms) {
+    const strength = atDoor(state, room);
+    if (!strength) continue;
+    const cue = doorCue(state, room);
+    if (cue === 'true_target' || cue === 'trap') return {room, strength, trap:cue === 'trap'};
   }
-  return strength * (1 - other * (reverse ? 1 : .72));
+  return null;
 }
 
 export function penLight(THREE, rig, camera) {
@@ -56,11 +40,9 @@ export function penLight(THREE, rig, camera) {
   spill.position.y = .045;
   rig.penGroup.add(spill);
   // 只调整笔管和黄铜笔尖，保留笔夹、握胶和墨珠本来的颜色。
-  const luminous = new Set();
   rig.penGroup.traverse(part => {
     const mat = part.material;
     if (!mat?.emissive?.getHex()) return;
-    luminous.add(mat);
     // 留住管身的圆度和黄铜的暗边，亮面沿笔轴走，不给整个模型描边。
     mat.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
@@ -85,28 +67,18 @@ export function penLight(THREE, rig, camera) {
       transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false}));
   seam.position.set(.883, 1.04, .027);
   seam.name = 'door-seam';
-  let warmth = 0;
-  function update(state, rooms, dt, time, localIllum, cut) {
-    let nearest = null, light = 0;
-    if (!cut) for (const room of rooms) {
-      const k = seamStrength(state, room);
-      if (k > light) { nearest = room; light = k; }
-    }
-    if (nearest && nearest.doorPivot !== seam.parent) nearest.doorPivot.add(seam);
-    seam.visible = light > 0;
-    seam.material.opacity = light;
-    const goal = cut ? 0 : state.zone === 'target_room' ? 1 : penSignal(state, rooms);
-    warmth = cut ? 0 : THREE.MathUtils.damp(warmth, goal, 9, dt);
-    if (warmth < .001) warmth = 0;
-    state._trueDoorSteadyGlow = warmth;
-    // 竖屏下同样的手腕角度会让笔尖横跨十分之一屏。按可见宽度收小幅度。
-    state.penTremor = .62 * warmth * Math.min(1, camera.aspect / 1.22);
-    rig.inkBead.scale.setScalar(.32 + state.penTremor * 1.35);
-    rig.updatePbrEnvCoupling(localIllum, warmth);
-    // 笔始终亮着，只有一层很浅的起伏，独立于走廊的坏灯。
-    const pulse = 1 + .09*Math.sin(time*4.8);
-    for (const material of luminous) material.emissiveIntensity += warmth * .72 * pulse;
-    spill.intensity = .016 * warmth * pulse;
+  function update(state, signal, localIllum) {
+    const strength = signal?.strength ?? 0;
+    const trap = signal?.trap ?? false;
+    const warmth = strength * (trap ? .88 : 1);
+    if (signal && signal.room.doorPivot !== seam.parent) signal.room.doorPivot.add(seam);
+    seam.visible = strength > 0;
+    seam.material.opacity = warmth;
+    seam.material.color.setHex(trap ? 0xf5bb70 : 0xffb354);
+    state.penGlow = warmth;
+    rig.updatePbrEnvCoupling(localIllum, warmth, trap);
+    spill.color.copy(seam.material.color);
+    spill.intensity = .002 * warmth;
   }
   function frame(blend) {
     // 第一人称手在每帧重新定位后再收进窄屏。过场叠手按原位置对齐。

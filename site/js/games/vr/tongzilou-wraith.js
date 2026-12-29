@@ -206,7 +206,6 @@ export function towerWraith(assemble = rebuild) {
       root: ch.root,
       bodyPivot: ch.modelPivot,
       ch: ch,
-      standingHeightM: 1.62,
       vigilTimer: 3.2,
       vigilMoveTimer: 0.0,
       blinkCooldown: 0.0,

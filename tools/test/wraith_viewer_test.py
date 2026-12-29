@@ -17,6 +17,8 @@ def inspect_route(route):
     window.previewTrack=()=>{
       play(false);
       const {ch,root}=actor.rig, rows=[], facing=camera.quaternion.clone();
+      const mesh=actor.rig.pursuer.parts.Body_00_SKIN;
+      const sole=i=>mesh.getVertexPosition(i,v()).applyMatrix4(mesh.matrixWorld).y;
       const bone=k=>ch.bones[ch.boneIndexByName[k]].getWorldPosition(v());
       for(let i=0;i<=duration*30;i++){
         time=i/30;
@@ -32,6 +34,7 @@ def inspect_route(route):
         }));
         const g=grid.getWorldPosition(v()).multiplyScalar(5);
         rows.push({x:root.position.x,z:root.position.z,pose:actor.rig.poseId,axis:axis.x,
+          height:actor.rig.standingHeightM, floor:Math.min(...[4243,4182,4195,4836,4775,4788].map(sole)),
           feet:[bone('footL').toArray(),bone('footR').toArray()],
           orbit:facing.angleTo(camera.quaternion),bounds,grid:g.distanceTo(g.clone().round())});
       }
@@ -62,7 +65,10 @@ def check_routes(page):
                 steps = [dist(a, b) for a, b in zip(feet, feet[1:])]
                 assert min(p[1] for p in feet) > .08 and max(steps) < .22, (leg, feet)
             pause = rows[42:50]
-            assert all(min(f[1] for f in row["feet"]) < .094 for row in pause)
+            # 足踝骨的高度随身量变化，直接检查停步时的足底蒙皮。
+            assert all(min(f[1] for f in row["feet"])*1.62/row["height"] < .094 for row in pause)
+            # 与 pursuer-contacts 的赤脚接触阈值一致，首个转身帧也算在内。
+            assert all(abs(row["floor"]) <= .016 for row in pause), [r["floor"] for r in pause]
             assert any(dist(a["feet"][leg], b["feet"][leg]) < .005
                        for a, b in zip(pause, pause[1:]) for leg in (0, 1))
         else:

@@ -4,7 +4,7 @@ import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from
 
 import { canReachLanding, chooseHunt, reconsiderCover } from './tower-strategy.js';
 import { huntMemory } from './tower-memory.js';
-import { publicSight } from './tower-space.js';
+import { publicSight, washStandZ } from './tower-space.js';
 
 // 走廊与动作预览按同一段距离计步。近起时不够她跌下再站稳。
 export const chasePace=Object.freeze({search:1.05,walk:2.1,run:3.55,delay:3,stumbleDistance:7.4});
@@ -242,7 +242,7 @@ export function towerHunt(THREE, deps) {
       // 从另一道门截路时停在中柱后面，避免从玩家正看着的门洞横穿过去。
       if (middle) {
         x = cx + e * .04;
-        z = -1.24;
+        z = washStandZ;
       } else if (wash) {
         z = s * Math.min(Math.abs(z), walkLimit(x));
       }

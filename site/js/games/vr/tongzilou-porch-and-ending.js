@@ -3336,34 +3336,19 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       audio.setLoopGain('rain_behind_door_loop', 0.0, 0, 0.18);
     }
 
-    // 这里只控制灯管和划纸声。笔与门缝共用 pen-glow.js 的距离、朝向和门类判定。
-    if (playerState.reverseSenseActive) {
-      audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.2);
-      if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
-    } else if (!rt.entrySlammed && onTrueFloor && pZone !== 'gallery' && distToTrueDoor < 10.0 && !rt.fourFoldCutTriggered) {
-      const prox10 = clamp01(1.0 - distToTrueDoor / 10.0);
-
-      if (pZone === 'corridor') {
-        const panTD = ctx.computeStereoPanTo(trueRoom.x, trueRoom.z);
-        audio.setLoopGain('fluorescent_flicker_loop', prox10 * 0.30, 0, 0.2);
-        audio.setLoopGain('pen_scribble_frantic', Math.pow(prox10, 1.3) * 0.44, panTD, 0.2);
-
-        // Erratically flicker corridor voice-lights within 10m of True Door!
-        for (let i = 0; i < voiceLights.length; i++) {
-          const vl = voiceLights[i];
-          if (vl.zoneKind === 'corridor' && vl.floor === trueRoom.floor && Math.abs(vl.x - trueRoom.x) < 11.5) {
-            if (pFloor === 5) vl.doorFlicker = true;
-            else vl.brokenFlicker = true;
-            if (vl.onTimer < 0.8) vl.onTimer = 2.4;
-          }
-        }
-      } else {
-        audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.15);
-        audio.setLoopGain('pen_scribble_frantic', 0.18, 0, 0.2);
+    // 闪灯和划纸声也只在门前生效，不能靠沿廊跑一圈定位。
+    const nearDoor = rt.entrySlammed ? 0 : (ctx.signal?.strength ?? 0);
+    audio.setLoopGain('fluorescent_flicker_loop', nearDoor * .30, 0, .15);
+    if (!rt.entrySlammed) {
+      const pan = nearDoor ? ctx.computeStereoPanTo(ctx.signal.room.x, ctx.signal.room.z) : 0;
+      audio.setLoopGain('pen_scribble_frantic', nearDoor * .44, pan, .15);
+    }
+    if (nearDoor > 0) {
+      for (const vl of voiceLights) {
+        if (vl.zoneKind !== 'corridor' || vl.floor !== pFloor || Math.abs(vl.x-ctx.signal.room.x) >= 11.5) continue;
+        vl.doorFlicker = true;
+        if (vl.onTimer < .8) vl.onTimer = 2.4;
       }
-    } else {
-      audio.setLoopGain('fluorescent_flicker_loop', 0.0, 0, 0.2);
-      if (!rt.entrySlammed) audio.setLoopGain('pen_scribble_frantic', 0.0, 0, 0.2);
     }
 
     // --- C. One-second push, with the pursuer at the right shoulder ---

@@ -33,7 +33,7 @@
 
 ## A0 · 先把能用的东西找全
 
-对照[起身和转身](../../tools/playtest/reports/20261226-room/frames/seat.jpg)与[低头和抬头](../../tools/playtest/reports/20261226-room/frames/stretch-pen.jpg)。再用本次锁定的原版模型拍同角度正面、左右侧面和背面，记录眼距、眉眼到下巴的比例、刘海分缝、发束落点、肩宽和头顶到脚底的高度。写实化时用这些位置检查人物有没有换样。中性站姿以约 1.62 米真人尺度为参照，屈膝和低头会改变头顶高度。
+对照[起身和转身](../../tools/playtest/reports/20261226-room/frames/seat.jpg)与[低头和抬头](../../tools/playtest/reports/20261226-room/frames/stretch-pen.jpg)。再用本次锁定的原版模型拍同角度正面、左右侧面和背面，记录眼距、眉眼到下巴的比例、刘海分缝、发束落点、肩宽和头顶到脚底的高度。写实化时用这些位置检查人物有没有换样。追逐版中性站姿从裸足底到发顶为 1.80 米，屈膝和低头会改变头顶高度。
 
 下表来自 Motions 提交 `4523e5e` 的 [momo-aloof.vrm](../../Motions/site/models/momo-aloof.vrm)。数字用于核对拿到的源模型。面数不计入美术得分。
 

@@ -31,7 +31,7 @@ scene.add(floor);
 const actor=towerWraith(rebuild),rig=actor.rig;
 scene.add(rig.root);
 const materials=new Map(),gray=new T.MeshStandardMaterial({color:0x999792,roughness:.7,side:T.DoubleSide});
-const distances={face:.74,abdomen:.72,body:3.48,elbow:.94,close:.26};
+const distances={face:.74,abdomen:.72,body:3.86,elbow:.94,close:.26};
 const defaults={view:'face',light:'neutral',pose:'neutral',reference:false,gray:false,hair:true,yaw:0,pitch:0,target:0,x:0,time:0,dt:0,direction:1};
 let manual=false,started=false;
 function point(name){
@@ -111,7 +111,7 @@ function draw(params) {
   }
   const eye=rig.pursuer.head.focus.getWorldPosition(new T.Vector3());
   const belly=rig.pursuer.parts.abdomen;
-  const center=view==='body'?new T.Vector3(x,.81,0):
+  const center=view==='body'?new T.Vector3(x,rig.standingHeightM/2,0):
     view==='abdomen'?belly.getVertexPosition(belly.userData.center,new T.Vector3()).applyMatrix4(belly.matrixWorld):
     view==='elbow'?point('lowerArmL').lerp(point('handL'),.28):
     eye.clone().add(new T.Vector3(0,view==='face'?-.004:-.011,view==='face'?-.074:-.018));

@@ -1483,7 +1483,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     bumpScale: 0.00035,
     color: 0xf2dfa8,
     emissive: new THREE.Color(0xd99b38),
-    emissiveIntensity: 0.04,
+    emissiveIntensity: 0,
     roughness: 0.34,
     metalness: 0.02,
     envMapIntensity: 0.20
@@ -1502,7 +1502,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     normalScale: new THREE.Vector2(0.25, 0.25),
     color: 0xdcc07c,
     emissive: new THREE.Color(0xe6a640),
-    emissiveIntensity: 0.03,
+    emissiveIntensity: 0,
     roughness: 0.30,
     metalness: 0.72,
     envMapIntensity: 0.28
@@ -1524,7 +1524,6 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
   const penBasePos = penTopNibPos.clone().addScaledVector(penAxisDir, -0.100);
   penGroup.quaternion.copy(penBaseQuat);
   penGroup.position.copy(penBasePos);
-  const PEN_BASE_Z_ROT = penGroup.rotation.z;
   rWrist.add(penGroup);
 
   const barrelGeo = new THREE.CylinderGeometry(0.0044, 0.0041, 0.148, 24, 1, false);
@@ -1677,15 +1676,16 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     return { root, curl };
   }
 
-  function updatePbrEnvCoupling(localIllum, trueDoorGlowAmt) {
-    const g = clamp01(trueDoorGlowAmt || 0);
+  function updatePbrEnvCoupling(localIllum, g, trap) {
+    penBarrelMat.emissive.setHex(trap ? 0xcf9f50 : 0xd99b38);
+    penBrassMat.emissive.setHex(trap ? 0xdbaa57 : 0xe6a640);
     skinMat.envMapIntensity        = 0.015 + localIllum * 0.14;
     nailMat.envMapIntensity        = 0.030 + localIllum * 0.38;
     penBarrelMat.envMapIntensity   = 0.035 + localIllum * 0.68;
-    penBarrelMat.emissiveIntensity = 0.03 + g * 0.52;
+    penBarrelMat.emissiveIntensity = g * 0.22;
     penGripMat.envMapIntensity     = 0.020 + localIllum * 0.25;
     penBrassMat.envMapIntensity    = 0.14 + localIllum * 1.35;
-    penBrassMat.emissiveIntensity  = 0.02 + g * 0.44;
+    penBrassMat.emissiveIntensity  = g * 0.18;
     penChromeMat.envMapIntensity   = 0.14 + localIllum * 1.40;
     inkBeadMat.envMapIntensity     = 0.050 + localIllum * 1.05;
   }
@@ -1700,7 +1700,6 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     const sB = p.sprintBlend || 0;
     const phi = p.footPhase || 0;
     const stamRatio = p.stamRatio != null ? p.stamRatio : 1.0;
-    const tremor = p.penTremor || 0;
     const wallProx = clamp01(p.wallProx || 0);
     const listenBlend = p.listenBlend || 0;
     const lookSwayX = p.lookSwayX || 0;
@@ -1733,18 +1732,16 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     const rSprintY =  0.011 * sB + rPump * 0.024 + impactWave * 0.010 * sB;
     const rSprintZ =  0.026 * sB - rPump * 0.022;
 
-    const jx = (Math.sin(nowSec * 57.0) + Math.cos(nowSec * 83.0)) * 0.0036 * tremor;
-    const jy = (Math.cos(nowSec * 63.0) - Math.sin(nowSec * 71.0)) * 0.0036 * tremor;
     const idleBreathY = breathWave * (0.0018 + (1.0 - stamRatio) * 0.0028);
 
-    let rPosX = R_BASE_POS.x + rWalkX + rSprintX + listenBlend * 0.018 + lookSwayX + jx;
-    let rPosY = R_BASE_POS.y + idleBreathY + rWalkY + rSprintY - listenBlend * 0.032 + lookSwayY + jy + wallRetract * 0.012;
+    let rPosX = R_BASE_POS.x + rWalkX + rSprintX + listenBlend * 0.018 + lookSwayX;
+    let rPosY = R_BASE_POS.y + rWalkY + rSprintY - listenBlend * 0.032 + lookSwayY + wallRetract * 0.012;
     let rPosZ = R_BASE_POS.z + rWalkZ + rSprintZ + wallRetract * 0.032;
 
     let rRotX = R_BASE_ROT.x + sB * 0.18 + rPump * 0.12 + impactWave * 0.035 * wB - lookSwayY * 1.2 - listenBlend * 0.14 + wallRetract * 0.10;
     let rRotY = R_BASE_ROT.y + sB * 0.16 + rPump * 0.11 - lookSwayX * 1.3;
     let rRotZ = R_BASE_ROT.z + sB * 0.08 - rPump * 0.07 + sStride * 0.028 * walkOnly;
-    let rWristFlex = 0.04 * breathWave + rPump * 0.06;
+    let rWristFlex = rPump * 0.06;
     let rWristYaw  = -lookSwayX * 0.4;
     let stackedBlend = 0.0;
 
@@ -1787,13 +1784,12 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
       penGroup.visible = true;
       penGroup.position.copy(penBasePos);
       penGroup.quaternion.copy(penBaseQuat);
-      penGroup.rotation.z = PEN_BASE_Z_ROT + Math.sin(nowSec * 74.0) * 0.055 * tremor;
     }
 
     rightArmGroup.position.set(rPosX, rPosY, rPosZ);
     rWrist.rotation.set(rRotX, rRotY, rRotZ);
     rightRig.setWristCurve(rWristFlex, rWristYaw, 0);
-    const gripTight = sB * 0.055 + tremor * (0.045 + 0.028 * Math.sin(nowSec * 31.0));
+    const gripTight = sB * 0.055;
     applyRightHandPose(gripTight, stackedBlend);
 
     // ==================== 2. LEFT HAND (空手：只在跑动和碰东西时出现) ====================

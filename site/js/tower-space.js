@@ -17,10 +17,12 @@ const exits = [
 export const publicExits = () => exits;
 
 // 手扣墙的棱边，脚站在 walkLimit 的斜边以内。朝向和手高交给探头动作。
+// 1.80 米身量收步转肩时，右手也要让过水房中柱。
+export const washStandZ = -1.215;
 const spots = [];
 for (const s of sides) {
   const end = s < 0 ? 'west' : 'east';
-  spots.push({id:'wash-' + end, kind:'wash', x:s*.71, z:-1.24, along:'x', out:-s,
+  spots.push({id:'wash-' + end, kind:'wash', x:s*.71, z:washStandZ, along:'x', out:-s,
     hand:point(s*.75, -1.48), watch:point(s*1.25, -1.55)});
   for (const out of sides) {
     const corner = end + (out < 0 ? '-north' : '-south');

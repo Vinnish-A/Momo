@@ -39,15 +39,24 @@ def main():
                     let lastCue;
                     audio.playDoorListenCue = kind => { lastCue=kind; listen(kind); };
                     window.foley = () => audio.eventLog.map(e => e.key);
+                    window.readPen = () => {
+                      const {penGroup:pen}=dualFpv;
+                      pen.updateWorldMatrix(true,false);
+                      const emit=pen.children.filter(c=>c.material?.emissive?.getHex());
+                      return {pose:pen.matrixWorld.toArray(),light:emit.map(c=>c.material.emissiveIntensity),
+                        hue:emit[0].material.emissive.getHex(),
+                        spill:pen.children.find(c=>c.isPointLight).intensity,
+                        flicker:voiceLights.some(v=>v.doorFlicker)};
+                    };
                     window.readDoor = () => {
                       const seam = worldGroup.getObjectByName('door-seam');
-                      return [state._trueDoorSteadyGlow, seam?.visible ? seam.material.opacity : 0, lastCue];
+                      return [state.penGlow, seam?.visible ? seam.material.opacity : 0, lastCue];
                     };
                     window.tongzilouLab = {""")
                 route.fulfill(response=response, body=body)
 
             page.route("**/dev/tongzilou.html?*", observe)
-            page.goto(base + f"/dev/tongzilou.html?dev&paused=1&exited=&shortcut={int(reverse)}")
+            page.goto(base + f"/dev/tongzilou.html?dev&paused=1&seed=77&room=0505&exited=27&shortcut={int(reverse)}")
             page.wait_for_function("!!window.tongzilouLab")
             page.evaluate("""async () => {
               const l=window.tongzilouLab;
@@ -59,27 +68,42 @@ def main():
                 .find(r=>r.isAdjacentTrueDecoy && r.side===room.side);
               window.visit = name => {
                 const a=name==='trap'?trap:room, far=name==='far';
-                const x=far?a.x-Math.sign(a.x)*12:a.x;
-                l.setPose({x,z:0,y:a.y,floor:a.floor,yaw:a.z<0?0:Math.PI,pitch:-.09,zone:'corridor'});
-                l.step(55,{});
-                if(!far)l.listenFocusedDoor();
-                return [l.getState().reverseSenseActive, ...readDoor()];
+                const x=far?a.x-Math.sign(a.x)*12:name==='near'?a.x-Math.sign(a.x)*2:a.x;
+                const yaw=name==='pass'?Math.PI/2:a.z<0?0:Math.PI;
+                l.setPose({x,z:0,y:a.y,floor:a.floor,yaw,pitch:-.09,zone:'corridor'});
+                l.step(120,{},true);
+                const first=readPen();
+                for(let i=0;i<36;i++){
+                  l.step(1,{},i<35);
+                  const next=readPen();
+                  if(first.pose.some((v,j)=>Math.abs(v-next.pose[j])>1e-6)) throw Error('idle wobble '+name);
+                  if(first.light.some((v,j)=>v!==next.light[j])) throw Error('light pulse '+name);
+                }
+                if(name==='real'||name==='trap')l.listenFocusedDoor();
+                return [l.getState().reverseSenseActive, ...readDoor(), first];
               };
             }""")
-            for name in ("far", "real", "trap", "far"):
-                active, pen, seam, cue = page.evaluate("name=>visit(name)", name)
+            for name in ("far", "near", "pass", "real", "trap", "far"):
+                active, pen, seam, cue, visual = page.evaluate("name=>visit(name)", name)
                 print(reverse, name, active, pen, seam, cue, flush=True)
                 if folder := os.getenv("TOWER_SHOTS"):
                     page.screenshot(path=Path(folder) / f"{int(reverse)}-{name}.jpg")
                 assert active == reverse
-                if name == "far":
-                    assert seam == 0
-                    if not reverse:
-                        assert pen < .01
-                elif (name == "real") != reverse:
-                    assert pen > .90 and seam > .90 and cue == "true_target"
+                assert visual["light"]
+                lit = name == "trap" or (name == "real" and not reverse)
+                if lit:
+                    cooler = name == "trap" and not reverse
+                    assert abs(pen-(.88 if cooler else 1)) < .001 and pen == seam
+                    assert visual["hue"] == (0xcf9f50 if cooler else 0xd99b38)
+                    assert 0 < visual["spill"] <= .002 and visual["flicker"]
+                    assert all(0 < value <= .22 for value in visual["light"])
                 else:
-                    assert pen < .3 and seam == 0 and cue == ("cold_silent" if reverse else "trap")
+                    assert pen == seam == visual["spill"] == 0 and not visual["flicker"]
+                    assert not any(visual["light"])
+                if name == "real":
+                    assert cue == ("cold_silent" if reverse else "true_target")
+                if name == "trap":
+                    assert cue == ("true_target" if reverse else "trap")
             if not reverse:
                 writer(page)
             assert not errors, errors

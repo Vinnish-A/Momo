@@ -308,7 +308,7 @@
         <div class="tel-item"><span>位置</span><span id="tel-zone">1F</span></div>
         <div class="tel-item"><span>移速</span><span id="tel-speed">0.00</span></div>
         <div class="tel-item"><span>耐力</span><span id="tel-stamina">7.0s</span></div>
-        <div class="tel-item"><span>笔温</span><span id="tel-tremor">0%</span></div>
+        <div class="tel-item"><span>笔光</span><span id="tel-pen-glow">0%</span></div>
         <div class="tel-item"><span>尖啸余</span><span id="tel-lights">0</span></div>
         <div class="tel-item"><span>女鬼</span><span id="tel-monster">静默</span></div>
       </div>
@@ -417,7 +417,7 @@
     import { towerAcoustics } from '../js/tower-acoustics.js';
     import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
     import { towerObituaries } from '../js/tower-obituaries.js';
-    import { penLight, doorCue } from '../js/pen-glow.js';
+    import { penLight, penSignal, doorCue } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
     import { towerWraith } from '../js/games/vr/tongzilou-wraith.js';
     import * as THREE from 'three';
@@ -2909,10 +2909,8 @@
       keypadCode: runConfig.pin,
       unlockPending: false,
       openRoomsCount: 0,
-      flickerFloor: 4,
       doorTrait: 'basin',
-      penTremor: 0.0,
-      _trueDoorSteadyGlow: 0.0,
+      penGlow: 0.0,
       penScratchTimer: 0.0,
       focusedTarget: null,
       listeningHeld: false,
@@ -3455,13 +3453,7 @@
       backstageSystem.buildTrueRoomInterior(chosen);
       backstageSystem.setupAdjacentDecoyDoors(chosen, roomsList);
 
-      state.flickerFloor = chosen.floor;
       state.doorTrait = rng() < 0.5 ? 'basin' : 'flyer';
-
-      voiceLights.forEach((vl) => {
-        vl.brokenFlicker = vl.zoneKind === 'corridor' && vl.floor !== gallery.floor &&
-          vl.floor === state.flickerFloor && Math.abs(vl.x - chosen.x) < 10.5;
-      });
 
       const decoyCandidates = pool.filter((r) => r !== chosen && !r.isAdjacentTrueDecoy && Math.abs(r.floor - chosen.floor) <= 1);
       const decoy = decoyCandidates[Math.floor(rng() * decoyCandidates.length)];
@@ -5456,7 +5448,9 @@
       // Update True Door Triple Defense, Back-of-Livestream Stage & Ending C 4-Fold Hard Cut
       const holdTrueDoorActive = Boolean(holdInteractLmb || keys.has('KeyE'));
       for (const vl of voiceLights) vl.doorFlicker = false;
+      const signal = backstageSystem.rt.fourFoldCutTriggered ? null : penSignal(state, roomsList);
       backstageSystem.updateBackstageAndDefense(dt, nowSec, {
+        signal,
         playerState: state,
         camera,
         trueRoom: state.trueTargetRoom,
@@ -5560,7 +5554,7 @@
 
       const localIllum = Math.min(1.0, 0.06 + Math.min(1.8, sumWeight) * 0.45);
       vmHemi.intensity = 0.16 + localIllum * 0.22;
-      pen.update(state, roomsList, dt, nowSec, localIllum, backstageSystem.rt.fourFoldCutTriggered);
+      pen.update(state, signal, localIllum);
 
       // Mouse-look wrist inertia sway
       const targetSwayX = Math.max(-0.028, Math.min(0.028, yawRate * 0.0075));
@@ -5577,7 +5571,6 @@
         sprintBlend: sB,
         footPhase: phi,
         stamRatio,
-        penTremor: state.penTremor,
         wallProx,
         listenBlend: state.listenBlend,
         lookSwayX: state.lookSwayX,
@@ -5682,7 +5675,7 @@
       document.getElementById('tel-zone').textContent = state.floor + 'F·' + state.zone;
       document.getElementById('tel-speed').textContent = state.measuredSpeed.toFixed(2) + 'm/s';
       document.getElementById('tel-stamina').textContent = state.stamina.toFixed(1) + 's';
-      document.getElementById('tel-tremor').textContent = Math.round(state._trueDoorSteadyGlow * 100) + '%';
+      document.getElementById('tel-pen-glow').textContent = Math.round(state.penGlow * 100) + '%';
       document.getElementById('tel-lights').textContent = state.screamRuntime.queue.length + '人(' + litCount + '灯)';
       const m = state.monster;
       document.getElementById('tel-monster').textContent =
