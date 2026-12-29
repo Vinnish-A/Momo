@@ -20,6 +20,12 @@ window.measureTrial=(key,hz)=>{
   frame("full");
   const rig=actor.rig,ch=rig.ch,mesh=rig.pursuer.parts.Body_00_SKIN;
   const bone=k=>ch.bones[ch.boneIndexByName[k]].getWorldPosition(v());
+  const flexion=side=>{
+    const knee=bone('lowerLeg'+side);
+    const thigh=knee.clone().sub(bone('upperLeg'+side));
+    const shin=bone('foot'+side).sub(knee);
+    return thigh.angleTo(shin)*180/Math.PI;
+  };
   const point=i=>mesh.getVertexPosition(i,v()).applyMatrix4(mesh.matrixWorld).toArray();
   const rows=[];
   for(let i=0;i<Math.min(duration,6)*hz;i++){
@@ -34,6 +40,7 @@ window.measureTrial=(key,hz)=>{
       wrist:bone('handR').z-bone('upperArmR').z,
       chest:bone('neck').z-bone('hips').z,
       grip:bone('mid3R').distanceTo(bone('mid1R')),
+      bend:{L:flexion('L'),R:flexion('R')},
       support:['L','R'].filter(k=>rig.motion.walk?.feet[k].planted),
       L:[4243,4182,4195].map(point),R:[4836,4775,4788].map(point)});
   }
@@ -63,10 +70,22 @@ def check_feet(key, rows):
     distances = []
     for side in "LR":
         count = 0
+        if direction:
+            # 膝伸直为 0°。只看承重腿，不能用摆动腿的正常抬膝代替蹬伸。
+            bends = [r["bend"][side] for r in rows if side in r["support"]]
+            assert bends, (key, side)
+            mean = sum(bends) / len(bends)
+            deep = sum(degrees > 60 for degrees in bends) / len(bends)
+            assert mean <= 50 and deep <= .35, (key, side, mean, deep)
+            assert min(bends) >= 10, (key, side, min(bends))
+            print(key, side, "mean knee flexion", round(mean, 1), "over 60", round(deep, 2))
         for planted, group in itertools.groupby(rows, lambda r: side in r["support"]):
             segment = list(group)
             if not planted or len(segment) < 2:
                 continue
+            if direction and segment[0] is not rows[0] and segment[-1] is not rows[-1]:
+                extension = min(r["bend"][side] for r in segment)
+                assert extension <= 35, (key, side, segment[0]["age"], extension)
             # 足跟着地和脚尖离地时支点会换。短段保留全部采样。
             stable = segment[1:-1] if len(segment) >= 4 else segment
             for r in stable:
@@ -79,6 +98,17 @@ def check_feet(key, rows):
             assert count >= 2, (key, side, count)
     assert distances, key
     return max(distances)
+
+
+def check_stride(key, rows):
+    # 以同一骨架直走和小跑的侧面原速片为参照。转角、扑抓、失衡另看。
+    for side in "LR":
+        bends = [r["bend"][side] for r in rows if side in r["support"]]
+        assert bends and min(bends) >= 10, (key, side)
+        mean = sum(bends) / len(bends)
+        limit, peak = (45, 55) if key == "rush" else (36, 45)
+        assert mean <= limit and max(bends) <= peak, (key, side, mean, max(bends))
+        print(key, side, "mean / max knee flexion", round(mean, 1), round(max(bends), 1))
 
 
 def check_attack(key, rows):
@@ -155,6 +185,9 @@ def main():
         url = base + "/preview/wraith/stride/"
         assert page.goto(url).ok, "请先运行 tools/build_wraith_trial.py"
         page.wait_for_function("window.measureTrial && document.querySelector('#stage canvas[data-model=new]')")
+        for key in ("drag", "glide", "rush"):
+            for hz in (20, 60):
+                check_stride(key, page.evaluate("a=>measureTrial(...a)", [key, hz]))
         for key in ("crawl", "descend", "lunge", "miss", "chase", "stumble"):
             check = check_feet if key in ("crawl", "descend") else check_attack
             for hz in (20, 60):

@@ -36,6 +36,10 @@ def build(ref, videos):
     html = html.replace('<body>', '<body data-start="crawl">').replace('追逐中的寞寞', '寞寞 · 动作试做')
     links = []
     if videos:
+        for name, label in (("height.html", "走廊身高对照"), ("knees.mp4", "腿姿修改前后")):
+            if (videos / name).is_file():
+                copyfile(videos / name, OUT / name)
+                links.append(f'<a style="color:#d1e6e4" href="./{name}">{label}</a>')
         for key, label in (("steps-grab", "三机位对照"), ("chase13", "13 米实录"), ("chase17", "17 米实录")):
             copyfile(videos / f"{key}.mp4", OUT / f"{key}.mp4")
             links.append(f'<a style="color:#d1e6e4" href="./{key}.mp4">{label}</a>')
