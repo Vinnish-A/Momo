@@ -33,9 +33,12 @@ def verify(rows, hz):
         print(hz, stop, side, "minimum gap mm", round(min(gaps) * 1000, 2))
 
 
-def verify_skip(rows, hz):
+def verify_skip(rows, hz, retreat=True):
     stop = next(i for i, r in enumerate(rows) if r["stun"] > 0)
-    assert rows[stop-1]["action"] == "step_hop"
+    if retreat:
+        assert rows[stop-1]["action"] == "step_hop"
+    else:
+        assert all(r["action"] != "step_hop" for r in rows)
     restart = next(i for i in range(stop, len(rows)) if rows[i]["action"] != "dead_stillness")
     assert not any(r["caught"] for r in rows)
     floor = [min(p[1] for foot in ("footL", "footR") for p in r["points"][foot])
@@ -46,7 +49,7 @@ def verify_skip(rows, hz):
     for a, b in zip(floor, floor[1:]):
         assert a <= .02 or b < a-.001, (stop, floor)
     assert not any(h["part"].startswith("foot") for h in rows[restart]["contact"])
-    print(hz, "跳步刹停", stop, "再起步", restart)
+    print(hz, "跳步刹停" if retreat else "快走刹停", stop, "再起步", restart)
 
 
 if __name__ == "__main__":
@@ -75,6 +78,10 @@ if __name__ == "__main__":
             spec = dict(g0=False, rc10=False, distance=13, seed=77, direction=1,
                         render=False, hz=hz, wait=wait)
             dest = args.out / f"skip-{hz}-{wait}.json"
+            replay(browser, base, spec, dest, before)
+            verify_skip(json.loads(dest.read_text())["frames"], hz, False)
+            spec.update(distance=8, retreat=True)
+            dest = args.out / f"retreat-{hz}-{wait}.json"
             replay(browser, base, spec, dest, before)
             verify_skip(json.loads(dest.read_text())["frames"], hz)
     assert before == snapshot(args.source)

@@ -1,5 +1,5 @@
 // 只在 Playwright 截获的筒子楼页面执行。模拟输入和时钟与真实 rAF / Web Audio 时钟分开保存。
-async ({hz, wait, direction, render, distance}) => {
+async ({hz, wait, direction, render, distance, retreat=false}) => {
   const lab = window.tongzilouLab;
   const {state, renderer, renderFrame, monsterRig, herFace} = window.chaseProbe;
   await lab.whenAssetsReady();
@@ -51,7 +51,7 @@ async ({hz, wait, direction, render, distance}) => {
   place(1, -14, -Math.PI/2);
   for (let i=0; i<420; ++i) advance(1/60, {live:true, yaw:-Math.PI/2});
   lab.applyPreset('monster_chase');
-  const x = wait === null ? 0 : -1.25 * direction;
+  const x = wait === null ? 0 : -(1.25 - (retreat ? .75 : 0)) * direction;
   place(4, x, yaw);
   lab.setWraith({x:x+distance*direction, z:0, y:9.6, floor:4, yaw, mode:'chase',
     active:true, stunTimer:0, losDuration:0, onStairs:false});
@@ -74,7 +74,7 @@ async ({hz, wait, direction, render, distance}) => {
       last = stamp;
     }
     const input = wait !== null && frame >= wait ?
-      {live:true, yaw:0, forceFwd:true, forceSprint:true} : {live:true, yaw};
+      {live:true, yaw:0, forceFwd:true, forceSprint:true} : {live:true, yaw, forceBack:retreat && frame<hz*.5};
     const updateMs = advance(1/hz, input);
     const m = state.monster;
     const row = {

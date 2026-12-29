@@ -16,6 +16,11 @@ def check(clip, rows, hz):
         assert front[2]-back[2] > .36
         assert max(front[1], back[1]) < .02
         return
+    if clip == 'chase':
+        assert [key for key, _ in groupby(r['id'] for r in rows)] == [
+            'glide', 'rush', 'blackout_blink_lunge']
+        check_feet(clip, rows)
+        return
     assert max(r['wristL'] for r in rows if r['id'] in ('step_hop', 'heel_peek')) < -.12
     if clip == 'heel':
         assert {r['id'] for r in rows} == {'heel_peek'}
@@ -28,20 +33,21 @@ def check(clip, rows, hz):
         assert abs(rows[-1]['ankle'] - rows[0]['ankle']) < .002
         return
     drift = check_feet(clip, rows)
-    if clip == 'chase':
-        assert [key for key, _ in groupby(r['id'] for r in rows)] == [
-            'glide', 'step_hop', 'glide', 'rush', 'blackout_blink_lunge']
-    hops = [r for r in rows if r['id'] == 'step_hop']
-    # 一拍两个落点，同脚第二下之后才换脚。跨两拍的循环不能多响。
-    hits = [(i, part) for i, r in enumerate(hops) for part in r['hits']]
-    assert len(hits) >= 7
+    assert [key for key, _ in groupby(r['id'] for r in rows)] == ['glide','step_hop','glide']
+    hops = [r for r in rows if r['id']=='step_hop']
+    assert .85 < len(hops)/hz < 1.05
+    # 第一个落点借自快步，最后一个落点交回快步。两端不能丢步或多响。
+    hits = [(i, part) for i, r in enumerate(rows) for part in r['hits']]
     lead = hops[0]['support'][0]
     other = 'R' if lead == 'L' else 'L'
-    for j, (i, part) in enumerate(hits):
-        assert part == 'foot' + (lead, other, other, lead)[j % 4], hits
-        assert min(p[1] for p in hops[i][part[-1]]) <= .016
-    for a, b, c in zip(hits[::2], hits[1::2], hits[2::2]):
-        assert b[0]-a[0] < c[0]-b[0], hits
+    assert len(hits) >= 7
+    for (i, part), side in zip(hits, lead*2+other*2+(lead+other)*len(hits)):
+        assert part == 'foot'+side, hits
+        assert min(p[1] for p in rows[i][side]) <= .016
+    for a, b, c in (hits[:3], hits[2:5]):
+        assert b[0]-a[0] > c[0]-b[0], hits
+    assert min(r['ankle'] for r in hops) < .11
+    assert max(r['ankle'] for r in hops) > .34
     air = [min(p[1] for foot in 'LR' for p in r[foot]) for r in hops]
     assert max(air) > .035 and min(air) >= -.002
     assert max(r['hips'][1] for r in hops)-min(r['hips'][1] for r in hops) > .09

@@ -10,8 +10,8 @@ const canvas = $('canvas'), scene = new T.Scene(), camera = new T.PerspectiveCam
 const v = (x,y,z) => new T.Vector3(x,y,z);
 const clamp = T.MathUtils.clamp;
 const clips = [
-  ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3], ['skip','轻跳换步',5.6], ['heel','背手踮脚',4],
-  ['offer','灯下要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
+  ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3], ['skip','退开时轻跳跟上',2.35], ['heel','背手踮脚',4],
+  ['offer','双手捧高要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
   ['turn','转身折返',4], ['startStop','急停再起步',5],
   ['rush','加速小跑',4], ['drag','缓步搜寻',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
   ['crawl','踏阶上楼',4], ['descend','收步下楼',4], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',1.5], ['miss','扑空回追',2.35],
@@ -238,10 +238,11 @@ function pose(dt,t) {
   const crawl=stairs.visible, sign=clip==='descend'?-1:1;
   const miss=clip==='miss', lunge=clip==='lunge', whisper=clip==='whisper';
   const chase=approaching(),route=routes[clip];
-  const dist=chase ? startDistance()-advance(t) : miss ? 2.92-walk*t+3.1*Math.max(0,t-.54) : lunge ? .94 : whisper ? .69 : clip==='drag' ? 8-4.5*t/duration : 4;
+  const dist=chase ? startDistance()-advance(t) : miss ? 2.92-walk*t+3.1*Math.max(0,t-.54) : lunge ? .94 : whisper ? .69 :
+    clip==='skip' ? 6.65+1.5*Math.min(t,.64)-walk*t : clip==='drag' ? 8-4.5*t/duration : 4;
   const speed=chase ? (t<delay?walk:dist>.921?run:0) : speeds[clip]||0;
   const z=chase?advance(t):t*speed, y=crawl?sign*z*.16/.26:0;
-  const m={mode:lunge||miss||chase||clip==='rush'||route?'chase':'away',whisper,onStairs:crawl,speed,y,z,x:0,yaw:0,
+  const m={mode:lunge||miss||chase||clip==='rush'||clip==='skip'||route?'chase':'away',whisper,onStairs:crawl,speed,y,z,x:0,yaw:0,
     travel:chase?advance(t)-advance(Math.max(0,t-dt)):speed*dt,
     gaze:clip==='lift' ? clamp(Math.min(t/2.8,(duration-t)/.8),.001,1):0};
   if(chase){
@@ -256,7 +257,7 @@ function pose(dt,t) {
   if(clip==='glide'||clip==='rush')m.gait=clip;
   if(clip==='still')m.gait='dead_stillness';
   if(clip==='heel')m.gait='heel_peek';
-  if(clip==='skip')m.gait='step_hop';
+  if(clip==='skip')m.losDuration=t;
   if(clip==='drag')m.gait='butoh_limp_drag';
   if(crawl){
     m.stair={along:sign*z,run:.26,rise:.16};

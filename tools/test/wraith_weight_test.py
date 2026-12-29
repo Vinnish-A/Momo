@@ -34,6 +34,7 @@ window.measure=(clipName,hz,shots)=>{
     const upper=bone('upperArmR').sub(bone('lowerArmR'));
     const lower=bone('handR').sub(bone('lowerArmR'));
     rows.push({i,time,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
+      other:bone('handR').toArray(),neck:bone('neck').toArray(),
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
       upperLeft:elbow.clone().sub(bone('upperArmL')).toArray(),
       rightAboveHip:bone('handR').y-bone('hips').y,
@@ -108,18 +109,22 @@ def check_gesture(clip, rows):
     # 以同一预览实例顺序播放，检查上一个动作的表情、门框接触是否残留。
     hits = [r["time"] for r in rows if "fingerR" in r["contacts"]]
     if clip == "offer":
-        high = max(rows, key=lambda r: r["elbow"][1])
-        open_hand = max(rows, key=lambda r: r["right"][2])
-        assert high["elbow"][1] - rows[0]["elbow"][1] > .10
-        assert max(r["arm"][1] for r in rows) < -.13
-        assert high["right"][2] < .1 and high["lids"] > .08
-        # 递手前先收肘，手腕先起再送远。递出时左脚提跟，左手仍在肘下。
-        lift = max(rows[:open_hand["i"]], key=lambda r: r["right"][1])
-        assert .10 < open_hand["time"]-lift["time"] < .50
-        assert lift["flex"] < 105 and open_hand["flex"] < 165
-        assert open_hand["heels"][0] - rows[0]["heels"][0] > .035
-        assert open_hand["time"] > high["time"] + .45
-        assert open_hand["right"][2] - rows[-1]["right"][2] > .045
+        # 两手同一拍前送，捧到脸下，不先试抬一侧。左掌略高，两掌持续相邻。
+        starts = [next(r['time'] for r in rows if r[key][2] > .105) for key in ('wrist','other')]
+        assert abs(starts[0]-starts[1]) < .065, starts
+        ready = [r for r in rows if r['time'] >= 1.8]
+        for r in ready:
+            assert .12 < dist(r['wrist'],r['other']) < .16
+            assert 0 < r['wrist'][1]-r['other'][1] < .026
+            assert all(.015 < r['neck'][1]-r[k][1] < .15 for k in ('wrist','other'))
+        assert max(r['elbow'][1] for r in rows)-rows[0]['elbow'][1] > .07
+        out = max(rows, key=lambda r:r['other'][2])
+        lift = max(rows[:out['i']], key=lambda r:r['other'][1])
+        assert .10 < out['time']-lift['time'] < .50
+        assert lift['flex'] < 105 and out['flex'] < 165
+        assert out['heels'][0]-rows[0]['heels'][0] > .035
+        assert out['other'][2]-rows[-1]['other'][2] > .025
+        assert rows[-1]['arm'][1] > 0 and rows[0]['arm'][1] < -.13
     elif clip in ("peek", "peekRight"):
         side = 1 if clip == "peek" else -1
         before, shy, after = [side * rows[i]["head"][0] for i in (106, 121, 156)]

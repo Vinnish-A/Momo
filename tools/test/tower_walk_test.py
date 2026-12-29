@@ -1,5 +1,6 @@
 """把玩家放在走廊中间，分别从 13 米、17 米外追上来，检查自动换步和脚步声。"""
 
+from math import dist
 import base64
 import sys
 from pathlib import Path
@@ -60,7 +61,8 @@ def main():
             if([42,128,205,282].includes(i))shot('first-'+i);
             if(i%6===0 && rig.root.visible && state.screamRuntime.firstLight){
               first.push({t:i/60,offer:state.monster.offer,x:state.monster.x,
-                hand:point('handR'),bad:point('handL'),elbow:point('lowerArmL')});
+                hand:point('handR'),bad:point('handL'),elbow:point('lowerArmL'),
+                fingertips:[point('little3L'),point('little3R')],neck:point('neck')});
             }
           }
           const transitions=[],steps=[],hits=[],corner=[];
@@ -129,23 +131,31 @@ def main():
         )
         assert first and 4.5 <= first[0]["x"] <= 9 and first[-1]["offer"] == 1
         assert first[-1]["hand"][1] - first[0]["hand"][1] > 0.18
-        assert all(f["bad"][1] < f["elbow"][1] for f in first)
+        assert first[0]["bad"][1] < first[0]["elbow"][1]
+        assert first[-1]["bad"][1] - first[0]["bad"][1] > .32
+        # 量掌缘是否合拢。腕距取决于手掌宽度和朝向，捧起时比两小指间距大。
+        for r in first:
+            if r["offer"] >= .72:
+                assert .13 < dist(r["bad"], r["hand"]) < .155, r
+                assert dist(*r["fingertips"]) < .045, r
+                assert all(0 < r["neck"][1]-r[hand][1] < .15 for hand in ("hand","bad"))
+        starts = [next(r["t"] for r in first if r[hand][1] > first[0][hand][1]+.16)
+                  for hand in ("hand","bad")]
+        assert abs(starts[1]-starts[0]) < .11, starts
         assert any(r[0] == "sidle" for r in corner), corner
         assert [name for name, _, _ in stages] == [
-            "glide",
-            "step_hop",
             "glide",
             "rush",
             "blackout_blink_lunge",
         ], stages
-        assert stages[-1][1] < 2.6 and 179 <= stages[3][2] <= 181, stages
+        assert stages[-1][1] < 2.6 and 179 <= stages[1][2] <= 181, stages
         path = [17] + result["path"]
         for i in range(stages[-1][2]):
             assert (
-                abs(60 * (path[i] - path[i + 1]) - (2.1 if i < stages[3][2] else 3.55))
+                abs(60 * (path[i] - path[i + 1]) - (2.1 if i < stages[1][2] else 3.55))
                 < 0.001
             ), i
-        for name in ("glide", "sidle", "step_hop", "rush"):
+        for name in ("glide", "sidle", "rush"):
             assert any(pose == name and gain > 0 for pose, gain in result["steps"]), (
                 result["steps"]
             )
