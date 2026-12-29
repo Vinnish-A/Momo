@@ -6,6 +6,12 @@
 
 她看见玩家手里的笔，想像直播时一样托住下巴。左肘抬起来，底下的小臂却垂着。她把脸靠过去，低头看一眼垂着的手，才把右掌摊向玩家。等不到笔，右手略微收回。等玩家再回头，她仍盯着他，脚下已经快得出奇。左右均按她本人看，左小臂只能被带动和碰撞。
 
+## 右肩摆臂试装 · 12 月 29 日
+
+[右肩预览](https://momo.3q.hair/preview/wraith/shoulder/)可在同一帧切换 Motions 的 `8547533` 和 `6aa44bc`。[原速对照](https://momo.3q.hair/preview/wraith/shoulder/compare.mp4)左旧右新。开头六秒从斜前、侧面和斜后看小跑，接着六秒看快走，后面是折返、急停和上楼。用 `python3 -B tools/build_wraith_steps.py shoulder` 从 `art/MomoShoulder` 生成预览。正式游戏指针不变。
+
+右腕避开衣服时由前臂侧摆，右肘随上臂绕肩走。胸廓已经转动时，锁骨减少前送。急停、转身、上下楼共用这一套自由摆臂，抓人、撑地仍按掌根目标解算。左侧沿用上次试装。直道小跑 60 Hz 下，右肩相对颈部前后行程从约 87 毫米减到 68 毫米。右肘相对肩的前端从肩后 23 毫米移到肩前 4 毫米，后端从肩后 179 毫米收至 152 毫米。三档步进、实绘和脚本见 `tools/playtest/runs/20261229-shoulder`。沿用上轮左臂专项，未重签整关。
+
 ## 走跑肩臂、急停和转身 · 12 月 29 日
 
 [双版本预览](https://momo.3q.hair/preview/wraith/steps/)可暂停在同一帧切换 `503914d` 和 `8547533`，默认显示后者。[26 秒原速对照](https://momo.3q.hair/preview/wraith/steps/compare.mp4)左旧右新。0 秒急停，5 秒右臂，12 秒眼睛，18 秒转身，22 秒左臂。试装使用 [Poly Molly 高中生角色](https://polymolly.dev/characters/student-jp-f)的走跑肩臂数据，按[许可](https://polymolly.dev/license)改绑后嵌入预览。源文件不发布，正式游戏指针不变。
