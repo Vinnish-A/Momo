@@ -6,6 +6,16 @@
 
 她看见玩家手里的笔，想像直播时一样托住下巴。左肘抬起来，底下的小臂却垂着。她把脸靠过去，低头看一眼垂着的手，才把右掌摊向玩家。等不到笔，右手略微收回。等玩家再回头，她仍盯着他，脚下已经快得出奇。左右均按她本人看，左小臂只能被带动和碰撞。
 
+## 少女步态试装 · 12 月 29 日
+
+[原速对照](https://momo.3q.hair/preview/wraith/light/compare.mp4)左侧为发量试装 `93b76f3`，右侧为 Motions 分支 `wraith/light-step` 的 `503914d`。两版用同一模型、速度和机位。依次看快走、小跑侧面、迎面、追近出手、上楼和静立抬头。可单独播放[追近](https://momo.3q.hair/preview/wraith/light/?clip=chase)、[小跑](https://momo.3q.hair/preview/wraith/light/?clip=rush)、[折返](https://momo.3q.hair/preview/wraith/light/?clip=turn)。正式游戏仍用原指针。
+
+参考吉邉尚希的[少女跑姿分解](https://www.clipstudio.net/oekaki/archives/151955)，按落地和蓄力两刻检查双脚。保留已缩短的前后步幅，直道两脚各走一条更窄的线。右手松握，前摆时屈肘，左臂只有上臂跟步。她等人时垂眼，快走与小跑时抬起肩背，失衡和近扑才大幅伏身。仍使用 ACCAD C05 的步相和肢体轨迹，演员年龄不详。备选的 [Satomi](https://www.gameassetstudio.com/ja/asset/asset_0009) 和 [Honoka](https://www.gameassetstudio.com/ja/asset/asset_0007) 均为付费高中生角色包，未引入两包的文件。
+
+同一预览按 60 Hz 取第 45 至 149 帧，取骨盆指向左右上臂根部中点的连线，在侧面量相对竖直方向的平均前倾角。静立从 8.5° 降到 3.0°，快走从 4.2° 降到 1.5°，小跑从 8.7° 降到 3.5°，上楼从 17.0° 降到 8.8°。慢走两版均约 0.9°。这是造型对照，未重签整关。
+
+本地运行 `python3 -B tools/build_wraith_light.py 503914d tools/playtest/runs/20261229-light-step/compare.mp4` 可重建。动作补丁、原速无声对照和测量记录放在同一轮目录。
+
 ## 玩家从哪里看见她
 
 | 视角 | 先读到的动作 | 不能牺牲的操作 |
