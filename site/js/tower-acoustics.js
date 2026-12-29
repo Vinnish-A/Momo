@@ -20,7 +20,11 @@ function area(p, rooms) {
 
 function throughDoor(a, b, door, half) {
   const t = (door.z - a.z) / (b.z - a.z);
-  return t >= 0 && t <= 1 && Math.abs(a.x + (b.x - a.x) * t - door.x) < half;
+  if (!(t >= 0 && t <= 1)) return false;
+  const x = a.x + (b.x - a.x) * t;
+  // 从屋内到门槛不检查自家外墙，穿过门槛后仍要经过主廊、对面住户和外廊的遮挡判定。
+  return Math.abs(x - door.x) < half &&
+    (b.floor !== gallery.floor || gallerySight(x, door.z, b.x, b.z));
 }
 
 // 五楼只在墙角绕射。主廊、两道实体门洞和横廊上的折点共用视线裁剪，
@@ -70,8 +74,9 @@ function sameFloorPath(l, s, a, b) {
   if (a === b) return a === 'hall' && l.floor === gallery.floor ? hallPath(l,s) : [];
   if (a === 'hall' || b === 'hall') {
     const z = a === 'hall' ? b : a;
-    if (z === 'washroom' && wash.some(q => throughDoor(l, s, q, .5))) return [];
-    if (typeof z === 'object' && Math.abs(z.doorAngle) > .56 && throughDoor(l, s, z, .42)) return [];
+    const [inside, outside] = a === 'hall' ? [s, l] : [l, s];
+    if (z === 'washroom' && wash.some(q => throughDoor(inside, outside, q, .5))) return [];
+    if (typeof z === 'object' && Math.abs(z.doorAngle) > .56 && throughDoor(inside, outside, z, .42)) return [];
   }
   return null;
 }

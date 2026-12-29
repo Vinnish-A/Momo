@@ -45,6 +45,18 @@ SCENE = """async()=>{
   need(closed.filterFreq<1000 && path(inside,pt(room.x,0)).via.length===0, 'room door');
   need(path(inside,pt(16,0)).via[0].x===room.x,'sound missed doorway');
   room.doorAngle=before;
+  // 声线穿过第一道门时，还要查对面的墙。交换听者和声源后必须走同一段路。
+  const north=roomsList.find(q=>q.floor===5 && q.x===-8 && q.z<0);
+  const saved=north.doorAngle;
+  north.doorAngle=1.32;
+  for (const [a,b] of [[pt(-8,-3),pt(-8,5.85)],[pt(-1.25,-4.45),pt(-2.7,5.85)]]) {
+    const fwd=path(a,b), rev=path(b,a);
+    need(fwd.via.length>=2 && fwd.filterFreq<18000 && fwd.horizontal>Math.hypot(a.x-b.x,a.z-b.z),
+      'leak beyond open door');
+    need(Math.abs(fwd.horizontal-rev.horizontal)<1e-6 && rev.filterFreq===fwd.filterFreq,'one-way wall');
+  }
+  need(!path(pt(-1.25,-4.45),pt(-1.25,5.85)).via.length,'clear line across two entrances');
+  north.doorAngle=saved;
   const traces=[];
   let tick, samples=[],hits=[];
   const play=audio.playSample.bind(audio);
