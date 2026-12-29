@@ -33,7 +33,9 @@ window.measure=(clipName,hz,shots)=>{
     const walk=rig.motion.walk;
     rows.push({i,time,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
-      head:bone('head').toArray(),right:bone('handR').sub(bone('upperArmR')).toArray(),
+      head:bone('head').toArray(),hipY:bone('hips').y,
+      rightElbow:bone('lowerArmR').z-bone('upperArmR').z,
+      brow:rig.motion.brow,lids:rig.motion.lids,right:bone('handR').sub(bone('upperArmR')).toArray(),
       feet:walk?Object.values(walk.feet).filter(f=>f.planted).length:null,
       brace:!!rig.motion.bracing,action:rig.poseId,contacts:contacts.splice(0)});
     if(shots && times.some(t=>Math.round(t*hz)===i)){
@@ -70,6 +72,12 @@ def measure(rows):
         elbow=span("elbow", 2),
         arm=span("arm", 2),
         head=span("head", 1),
+        elbowR=round(1000 * (max(r["rightElbow"] for r in settled)
+                            - min(r["rightElbow"] for r in settled)), 1),
+        hipChange=round(1000 * max(
+            abs(c["hipY"] - 2 * b["hipY"] + a["hipY"])
+            for a, b, c in zip(settled, settled[1:], settled[2:])
+        ), 1),
         angle=round(max(r["angle"] for r in settled), 1),
         back=round(min(r["right"][2] for r in settled) * 1000),
         front=round(max(r["right"][2] for r in settled) * 1000),
@@ -85,6 +93,31 @@ def measure(rows):
         touch=sum(r["contacts"].count("palmR") for r in rows),
         brace=sum(r["brace"] for r in rows),
     )
+
+
+def check_gesture(clip, rows):
+    # 以同一预览实例顺序播放，检查上一个动作的表情、门框接触是否残留。
+    hits = [r["time"] for r in rows if "fingerR" in r["contacts"]]
+    if clip == "offer":
+        high = max(rows, key=lambda r: r["elbow"][1])
+        open_hand = max(rows, key=lambda r: r["right"][2])
+        assert high["elbow"][1] - rows[0]["elbow"][1] > .10
+        assert max(r["arm"][1] for r in rows) < -.13
+        assert high["right"][2] < .1 and high["lids"] > .08
+        assert open_hand["time"] > high["time"] + .45
+        assert open_hand["right"][2] - rows[-1]["right"][2] > .045
+    elif clip in ("peek", "peekRight"):
+        side = 1 if clip == "peek" else -1
+        before, shy, after = [side * rows[i]["head"][0] for i in (106, 121, 156)]
+        assert len(hits) == 1 and hits[0] < .5
+        assert shy < before - .01 and after > before + .03
+    elif clip == "whisper":
+        assert rows[32]["lids"] > .28 and rows[56]["lids"] < .08
+    elif clip == "rush":
+        assert all(r["brow"] == r["lids"] == 0 for r in rows)
+    if not clip.startswith("peek"):
+        assert not hits
+    print(clip, "gesture OK")
 
 
 def main():
@@ -122,6 +155,9 @@ def main():
                         )
                 report[clip, hz] = measure(rows)
                 print(clip, hz, report[clip, hz], flush=True)
+        for clip in ("offer", "peek", "peekRight", "whisper", "rush"):
+            rows = page.evaluate("name=>measure(name,60,false).rows", clip)
+            check_gesture(clip, rows)
         browser.close()
         assert not errors, errors
         for (clip, hz), m in report.items():
@@ -135,7 +171,11 @@ def main():
                     and m["head"] < 50
                 ), (hz, m)
             elif clip == "rush":
-                assert m["flight"] and m["arm"] < 60, (hz, m)
+                assert 0 < m["flight"] < hz * 2 and m["arm"] < 60, (hz, m)
+                assert 35 < m["head"] < 80 and m["elbowR"] > 85, (hz, m)
+                # 蹬离时长腿反向拽低骨盆，会在正常起伏中多出一次顿挫。
+                if hz == 60:
+                    assert m["hipChange"] < 9, m
                 assert (
                     m["back"] < -100 and 0 < m["front"] < 100 and m["height"] < -280
                 ), (hz, m)
