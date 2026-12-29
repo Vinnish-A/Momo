@@ -22,6 +22,10 @@ def verify(rows, hz):
     assert len(palms) == 1 and palms[0] < stop, palms
     rest = rows[stop : stop + hz // 2]
     assert len(rest) == hz // 2
+    # 掌根松开后不能两只脚都停在空中。
+    for r in rest:
+        gap = min(p[1] for side in ("footL", "footR") for p in r["points"][side]) - r["monster"][1]
+        assert gap <= .02, (r["frame"], gap)
     for side in ("footL", "footR"):
         gaps = [min(v[1] for v in r["points"][side]) - r["monster"][1] for r in rest]
         assert min(gaps) >= -0.002 and abs(gaps[-1]) <= 0.02, (stop, side, gaps)
