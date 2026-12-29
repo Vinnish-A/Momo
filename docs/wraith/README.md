@@ -4,6 +4,10 @@
 
 [五楼试做 · 把她从门口引开](door-and-chase.md)记录公共绕行、听声选路和守门。正式流程用接近引追，灯下见笔取笔只在开发试验里出现。
 
+## 12 月 30 日 · 楼内抓获
+
+[13 米追身至抓获，有声实录](https://momo.3q.hair/preview/wraith/grab.mp4)和[前后两版对照，先旧后新](https://momo.3q.hair/preview/wraith/grab-compare.mp4)。[动作预览](https://momo.3q.hair/preview/wraith/?clip=lunge)点「看游戏里的扑杀」可无声重放。实录按 1.80 米身高拍摄，第 138 帧抓获、满屏特写与尖啸同时出现，第 160 帧一起切断。对照视频两边都用原身高，方便单看演出变化。实录与独立审查在本机 `tools/playtest/runs/20261230-grab/`。
+
 ## 12 月 30 日 · 灯下要笔
 
 [双机位原速预览](https://momo.3q.hair/preview/wraith/cupped.mp4)和[动作记录](lightness-20261230.md)。初见时她还想像直播间那样捧出双手。两肩一起向前，左边只有大臂抬得起来。平常走近，玩家面对她往后退时才有机会轻跳两下。保留原来的背手踮脚。

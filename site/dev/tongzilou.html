@@ -4375,7 +4375,7 @@
       state.pitch += (Math.atan2(seizedLook.y + 0.04 - state.py - BUILDING.eyeHeight, Math.hypot(dx, dz)) - state.pitch) * k;
     }
 
-    // 被她抓死：这一帧脸就贴满屏幕，尖叫同一帧响，抖不到一秒一刀黑，声音一起断，再出死亡页
+    // 被她抓死：这一帧脸就贴满屏幕，尖叫同一帧响，她偏头再扑近，一刀黑，声音一起断，再出死亡页
     const herFace = import('../js/behind.js').then((m) => m.prepare().then(() => m));
     function caught(reason) {
       if (state.endingPending || state.endingTriggered) return;
@@ -4387,9 +4387,9 @@
       const black = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'grabbed' }));
       state.grabbed = true;      // 楼里从这一帧停住
       const m = await herFace;
-      // 去掉尖啸开头约 6 毫秒的静音，交给特写在同一次绘制里起音、撤画前断音。
+      // 抓获首帧起音，撤画前断音。
       await m.grab(black,new AbortController().signal,
-        ()=>audio.playSample('kick_shriek',{gain:.7,offset:.006}),
+        ()=>audio.playWraithGrab(),
         ()=>{audio.cutToSilence(0);});
       await new Promise((resolve) => setTimeout(resolve, 350));
       return black;

@@ -107,7 +107,7 @@ def check(base, pw, mobile=False):
     page.evaluate("""() => {
       window.attackSeen=false;
       WW.bus.on('action:start', ({id})=>{
-        if(id==='blackout_blink_lunge' && document.querySelector('#screen canvas')) attackSeen=true;
+        if(id==='wraith_grab' && document.querySelector('#screen canvas')) attackSeen=true;
       });
     }""")
     page.locator("#impact").click()

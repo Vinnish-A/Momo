@@ -343,7 +343,7 @@ function resize() {
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
 }
-// 播一次被踢出后的实际镜头。此页不创建存档或向剧情引擎上报。
+// 无声重放楼内抓获特写。此页不创建存档或向剧情引擎上报。
 let testing=false;
 $('#impact').onclick=async()=>{
   if(testing||loading)return;
@@ -360,8 +360,7 @@ $('#impact').onclick=async()=>{
     screen.hidden=false;
     $('#close').onclick=leave;
     window.addEventListener('keydown',escape);
-    await door.show(screen,cancel.signal,3,1);
-    if(!cancel.signal.aborted)await door.lunge(screen,cancel.signal,false);
+    await door.grab(screen,cancel.signal);
   } catch(error) {
     if(!cancel.signal.aborted){
       console.error(error);

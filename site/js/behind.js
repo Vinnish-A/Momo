@@ -3,6 +3,7 @@
 // 筒子楼里被她抓死也是这张脸：grab。
 import * as THREE from 'three';
 import { towerWraith } from './games/vr/tongzilou-wraith.js';
+import { grabBeats } from '/motions/motions/wraith-v2-hunt.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 const { WW } = window;
@@ -83,6 +84,26 @@ export async function createDoorActor(audio=WW.audio) {
     driveWraith(WW.action, rig, state, dt, clock, monster.mode === 'chase' ? z : 9);
     rig.root.updateMatrixWorld(true);
   }
+  function drawGrab(w,h){
+    const {t,hit,recoil,still,snap,close}=monster.grip;
+    const kick=Math.exp(-t*16)*Math.sin(t*62);
+    // 刚碰到时镜头被拽偏，回稳后留出一瞬，最后直撞到仍看着人的那只眼。
+    const scale=rig.ch.modelPivot.scale.y;
+    const distance=scale*(.247-.064*hit+.066*recoil-.072*snap-.082*close);
+    const span=Math.max(.142,.158*h/w)*(1-.52*close**4);
+    camera.aspect=w/h;
+    camera.fov=2*Math.atan(span/.46)*180/Math.PI;
+    const x=.014-.026*hit+.014*recoil-.014*snap-.032*close+.005*kick;
+    const y=-.026-.002*hit+.002*recoil+.014*snap+.031*close-.008*kick;
+    camera.position.set(now.x+scale*x,now.y+scale*y,now.z+distance);
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    low.position.set(now.x-scale*(.103+.031*still),now.y+scale*(-.136+.042*hit+.041*still),now.z+.283*scale);
+    low.intensity=5.5+.31*hit-3.95*recoil+2.05*snap-1.2*close;
+    rim.color.setHex(0xbca397);
+    rim.position.set(now.x+.23*scale,now.y+.28*scale,now.z-.55*scale);
+    rim.intensity=3-2*hit+1.5*recoil-2*snap;
+  }
   function draw() {
     const { z } = camera.position;
     // 取原配双眼中心的实际位置。急扑时从右上角移到画面正中，适配横屏及竖屏。
@@ -90,6 +111,18 @@ export async function createDoorActor(audio=WW.audio) {
     const size = renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
     focus.getWorldPosition(now);
+    if(monster.grip)drawGrab(w,h);
+    else drawDoor(w,h,z,face);
+    low.target.position.copy(now);
+    low.target.updateMatrixWorld();
+    rim.target.position.copy(now);
+    rim.target.updateMatrixWorld();
+    low.angle=Math.atan2(.213,low.position.distanceTo(now));
+    renderer.render(scene, camera);
+  }
+  function drawDoor(w,h,z,face){
+    rim.color.setHex(0x6f8496);
+    rim.position.set(.8,2,-.55);
     const at = (from, to) => from + (to - from) * rush;
     const k = at(face/.25, Math.min(h*7.45,w*6.25)*push);
     const px = k*(z-now.z);
@@ -102,14 +135,8 @@ export async function createDoorActor(audio=WW.audio) {
     low.position.copy(LOW).lerp(camera.position,rush);
     low.position.y-=rush*.115;
     low.position.x-=rush*.082;
-    low.target.position.copy(now);
-    low.target.updateMatrixWorld();
-    rim.target.position.copy(now);
-    rim.target.updateMatrixWorld();
-    low.angle=Math.atan2(.213,low.position.distanceTo(now));
     low.intensity=light*(2.65+1.7*loom+1.2*rush*(1-loom));
     rim.intensity=light*(1.25+.92*loom);
-    renderer.render(scene, camera);
   }
   // 贴图和着色器现在就送进显卡，头发先垂好
   light = 1; monster.gaze = 0.65;
@@ -196,13 +223,15 @@ export async function createDoorActor(audio=WW.audio) {
         leave();
       }
     },
-    // 被她抓到手：头一帧脸就贴满屏幕，抖着往前顶 seconds 秒，一刀断
-    async grab(root, signal, seconds, onImpact, onBlack) {
-      if (!armed) arm();
+    // 抓获从接触那一帧起算，不继承门外扑近的计时和混合。
+    async grab(root, signal, onImpact, onBlack) {
+      signal.throwIfAborted();
+      rig.initialized=false;
       root.prepend(canvas);
       rush = light = 1;
-      try { await run(signal, seconds, (t) => { push = 1 + t * 0.2; jolt = 0.022; }, 0.1, onImpact); }
-      finally { onBlack?.(); leave(); }
+      try {
+        await run(signal, .7, t=>{ monster.grip=grabBeats(t); }, .08, onImpact);
+      } finally { monster.grip=null; onBlack?.(); leave(); }
     },
     dispose() { actor.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
@@ -256,4 +285,4 @@ export async function lunge(root, signal, door) {
   await (await prepare()).lunge(root, signal, door);
   await wait(350, signal);
 }
-export const grab = async (root, signal, onImpact, onBlack) => (await prepare()).grab(root, signal, .7, onImpact, onBlack);
+export const grab = async (root, signal, onImpact, onBlack) => (await prepare()).grab(root, signal, onImpact, onBlack);

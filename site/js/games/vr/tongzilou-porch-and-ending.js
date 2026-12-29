@@ -485,6 +485,26 @@ export class RealRecordedFoleyEngine {
     this.setLoopGain('rain_window', inSafeRoom ? 0.22 : 0.0, 0, 0.35);
   }
 
+  // 判死才收掉楼里的声场。袖口扑到耳边，尖啸跟着她收嘴、再贴近，一口气到底。
+  playWraithGrab() {
+    if (!this.enabled || !this.initialized) return;
+    this.cutToSilence(.008);
+    this.playSample('wet_cloth_slap_1', { gain:.32, offset:.043, rate:.76, maxDur:.15 });
+    const shriek = this.playSample('kick_shriek', { gain:.7, offset:.006 });
+    if (!shriek) { console.error('抓获时尖啸尚未解码'); return; }
+    const {src,gainNode} = shriek;
+    const t = this.ctx.currentTime;
+    const gain = gainNode.gain;
+    gain.setValueAtTime(gain.value, t+.16);
+    gain.linearRampToValueAtTime(.16, t+.30);
+    gain.setValueAtTime(.16, t+.395);
+    gain.linearRampToValueAtTime(.72, t+.475);
+    src.playbackRate.setValueAtTime(1, t+.16);
+    src.playbackRate.linearRampToValueAtTime(.78, t+.36);
+    src.playbackRate.linearRampToValueAtTime(.91, t+.49);
+    src.playbackRate.linearRampToValueAtTime(.61, t+.70);
+  }
+
   playSample(key, opts = {}) {
     this._logEvent(key, opts);
     if (!this.initialized || !this.enabled || !this.ctx) return null;

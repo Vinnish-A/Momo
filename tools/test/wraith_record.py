@@ -472,6 +472,14 @@ def check(data, version):
     assert shriek["tick"] == grab["tick"] == catch["tick"]
     assert [e for e in events if e["kind"] == "black"][0]["tick"] == frames[kinds.index("black")]["tick"]
     if "/motions/models/pursuer/model.js" in data["loaded"]:
+        # 只看判死后的画布。普通近扑会收手，不能让特写把它接着演完。
+        closeups = [data["draws"][r["draw"]]["pose"] for r in frames if r["kind"] == "grab"]
+        assert all(p["action"] == "wraith_grab" for p in closeups)
+        # 头先歪向一边，短暂反向偏头，再扑到眼前。用眼骨高差排除只摇镜头的假动作。
+        tilt = [p["bones"]["eyeL"][1] - p["bones"]["eyeR"][1] for p in closeups]
+        assert tilt[0] < -.008 and max(tilt) > .005 and tilt[-1] < -.008, tilt
+        assert sum(e.get("key") == "wet_cloth_slap_1" and e["tick"] == grab["tick"]
+                   for e in events) == 1
         actions = [s["pose"]["action"] for s in steps]
         assert {"glide", "rush", "blackout_blink_lunge"} <= set(actions), set(actions)
         hits = [h["part"] for s in steps for h in s["pose"]["contact"]]
