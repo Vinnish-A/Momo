@@ -411,7 +411,8 @@
     import { thirdFloor, residentsReady } from '../js/third-floor.js';
     import { fakeRooms, writersReady } from '../js/fake-rooms.js';
     import { towerProps } from '../js/tower-props.js';
-    import { buildGallery, gallery, inGallery, resolveGallery } from '../js/tower-gallery.js';
+    import { buildGallery, buildCourtyardFacade, gallery, inGallery, resolveGallery } from '../js/tower-gallery.js';
+    import { galleryRain } from '../js/tower-rain.js';
     import { galleryBlocks, galleryStep, darkRun } from '../js/tower-pursuit.js';
     import { towerAcoustics } from '../js/tower-acoustics.js';
     import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
@@ -485,8 +486,9 @@
     }
     function walkLimit(x) {
       // 贴墙横跑经过转角时逐渐收回，避免一步横移六十多厘米。
-      const distance = Math.max(firstBay - Math.abs(x), Math.abs(x) - lastBay);
-      return laneZ + Math.min(BUILDING.lobbyHalfW - wallZ, Math.max(0, distance));
+      const ax = Math.abs(x);
+      if (ax > lastBay) return Math.min(2.35 - BUILDING.shoulder, laneZ + ax - lastBay);
+      return laneZ + Math.min(BUILDING.lobbyHalfW - wallZ, Math.max(0, firstBay - ax));
     }
 
     const PHYSICS = {
@@ -875,6 +877,17 @@
     const stairWindowLight = new THREE.PointLight(0x557b9e, 1.35, 5.1, 1.6);
     stairWindowLight.position.set(23.8, 2.95, 0);
     scene.add(stairWindowLight);
+
+    // 两道门外的天光固定在雨棚外。冷光只擦亮转角和栏杆，不参与声控灯的追逐判定。
+    const galleryY = (gallery.floor - 1) * BUILDING.floorHeight;
+    const rainAtEaves = galleryRain(THREE, floorGroups[gallery.floor], gallery, galleryY);
+    const skylight = new THREE.Color(0x88bbd7), reflection = new THREE.Color(0xffad5f);
+    const skySpill = [gallery.west, gallery.middle].map(x => {
+      const l = new THREE.PointLight(skylight, 0, 5.35, 1.55);
+      l.position.set(x, galleryY + 1.95, gallery.z + 1.26);
+      scene.add(l);
+      return { x, light: l };
+    });
 
     function inferZoneFromTag(tag) {
       if (tag.includes('_gallery_')) return 'gallery';
@@ -1993,6 +2006,7 @@
         const cornice = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.5, 0.35, b.d + 0.5), roofSlabMat);
         cornice.position.set(b.x, b.h - 1.5, b.z);
         extGroup.add(blk, cornice);
+        if (b.faceZ < 0) buildCourtyardFacade(THREE, extGroup, MATS, b);
 
         // Sparse eerie lit windows across the rain mist (98% pitch dark, a few faint warm/cold study windows)
         if (b.faceZ !== 0) {
@@ -2103,6 +2117,10 @@
           if (f === gallery.floor) {
             buildGallery(THREE, fGrp, MATS, floorSlab, fy, H, BUILDING.floorHeight);
             gallery.lamps.forEach(({x,z}, i) => registerVoiceLight(x, fy+H-.09, z, f, '5F_gallery_'+i, false));
+            // 从主廊转进短过道，两人的落脚都能震亮这里的灯。
+            skySpill.forEach((gate,i) => {
+              gate.lamp = registerVoiceLight(gate.x, fy+H-.09, 3.26, f, '5F_gallery_gate_'+i, false);
+            });
           } else {
             const midSouth = new THREE.Mesh(new THREE.PlaneGeometry(4.4, H), MATS.shortWall);
             midSouth.rotation.y = Math.PI;
@@ -3588,7 +3606,7 @@
       if (x > 18.0 || x < -18.0) {
         const dir = x > 0 ? 1 : -1;
         let ax = Math.min(24.1, Math.max(18.0, Math.abs(x)));
-        const opening = Math.min(2.05, walkLimit(BUILDING.corridorHalfLen) + ax - BUILDING.corridorHalfLen);
+        const opening = walkLimit(ax);
         z = Math.max(-opening, Math.min(opening, z));
         zone = 'stair';
 
@@ -3832,6 +3850,8 @@
       const nearOddFloor = Math.max(1, Math.min(5, Math.floor((Math.max(0, state.py) + 0.8) / BUILDING.floorHeight) | 1));
       const winHalfY = (nearOddFloor - 1) * BUILDING.floorHeight + BUILDING.floorHeight * 0.5;
       stairWindowLight.position.set(winDir * 23.85, winHalfY + 1.35, 0);
+      const atGallery = state.floor === gallery.floor && (state.zone === 'corridor' ||
+        state.zone === 'stair' || state.zone === 'gallery');
 
       const screamFlicker = state.screamVoltageFlickerTimer > 0;
       if (screamFlicker) state.screamVoltageFlickerTimer = Math.max(0, state.screamVoltageFlickerTimer - dt);
@@ -3881,6 +3901,11 @@
         vl.halo.material.opacity = vl.intensity * .22;
       });
 
+      // 从横廊看不见过道里的灯泡，却能看见栏杆和湿砖的暖反光。
+      for (const { lamp, light } of skySpill) {
+        light.intensity = atGallery ? 5.8 : 0;
+        light.color.copy(reflection).multiplyScalar(lamp.intensity * .34).add(skylight);
+      }
       const activeList = voiceLights
         .filter((v) => v.intensity > 0.01 && (state.floor !== gallery.floor ||
           !galleryBlocks(state.px, state.pz, v.x, v.z)))
@@ -5194,6 +5219,7 @@
       });
 
       // 3) Exterior 3D Falling Rain
+      if (state.floor === gallery.floor) rainAtEaves(dt);
       if (exteriorRainLines && exteriorRainPositions && !overrideInput) {
         const fall = dt * 11.5;
         for (let i = 0; i < exteriorRainPositions.length; i += 6) {
@@ -5245,18 +5271,26 @@
       }
 
       const moving = (moveF !== 0 || moveR !== 0);
-      if (wantSprint && moving && state.stamina > 0.05 && !state.exhaustedLock) {
-        state.stamina = Math.max(0, state.stamina - dt);
-        if (state.stamina <= 0.02) state.exhaustedLock = true;
-      } else {
-        state.stamina = Math.min(PHYSICS.staminaMax, state.stamina + (PHYSICS.staminaMax / PHYSICS.staminaRegenTime) * dt);
-        if (state.stamina > 1.2) state.exhaustedLock = false;
+      const regen = PHYSICS.staminaMax / PHYSICS.staminaRegenTime;
+      const unlock = 1.2;
+      // 每步最多 50ms。跨过解锁或耗尽的那一步，跑和走各按实际秒数计距。
+      let available = dt, sprintTime = 0;
+      if (!moving || !wantSprint || state.exhaustedLock) {
+        const rest = moving && wantSprint ? Math.min(dt, (unlock - state.stamina) / regen) : dt;
+        state.stamina = Math.min(PHYSICS.staminaMax, state.stamina + rest * regen);
+        if (state.stamina >= unlock - 1e-9) state.exhaustedLock = false;
+        available -= rest;
+      }
+      if (available > 0) {
+        sprintTime = Math.min(available, state.stamina);
+        state.stamina -= sprintTime;
+        if (state.stamina < 1e-9) {
+          state.exhaustedLock = true;
+          state.stamina = (available - sprintTime) * regen;
+        }
       }
 
-      const isSprinting = wantSprint && moving && !state.exhaustedLock && state.stamina > 0.02;
-      const targetSpeed = moving
-        ? (isSprinting ? ((state.zone === 'stair') ? PHYSICS.sprintStairSpeed : PHYSICS.sprintCorridorSpeed) : PHYSICS.walkSpeed)
-        : 0.0;
+      const isSprinting = sprintTime > 1e-9;
 
       const oldX = state.px, oldZ = state.pz;
       if (moving) {
@@ -5264,10 +5298,12 @@
         const nf = moveF / mag, nr = moveR / mag;
         const fwdX = -Math.sin(state.yaw), fwdZ = -Math.cos(state.yaw);
         const rightX = Math.cos(state.yaw), rightZ = -Math.sin(state.yaw);
-        const vx = (fwdX * nf + rightX * nr) * targetSpeed;
-        const vz = (fwdZ * nf + rightZ * nr) * targetSpeed;
+        const sprintSpeed = state.zone === 'stair' ? PHYSICS.sprintStairSpeed : PHYSICS.sprintCorridorSpeed;
+        const distance = sprintTime * sprintSpeed + (dt - sprintTime) * PHYSICS.walkSpeed;
+        const dx = (fwdX * nf + rightX * nr) * distance;
+        const dz = (fwdZ * nf + rightZ * nr) * distance;
 
-        const res = resolveWalkablePosition(state.px, state.py, state.pz, state.px + vx * dt, state.pz + vz * dt, true);
+        const res = resolveWalkablePosition(state.px, state.py, state.pz, state.px + dx, state.pz + dz, true);
         state.px = res.x; state.py = res.y; state.pz = res.z;
         state.floor = res.floor; state.zone = res.zone;
         if (state.zone === 'corridor' && state.floor === 1) hasEnteredCorridorOnce = true;

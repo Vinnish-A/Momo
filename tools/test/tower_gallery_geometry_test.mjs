@@ -1,15 +1,24 @@
 // 以真实楼层坐标检查外廊行走、视线和实际建出的墙体。独立于房号和剧情状态。
 import assert from 'node:assert/strict';
 import * as THREE from '../../site/vendor/three/three.module.js';
-import { gallery as g, buildGallery, resolveGallery, inGallery, gallerySight } from '../../site/js/tower-gallery.js';
+import { gallery as g, buildGallery, buildCourtyardFacade, resolveGallery, inGallery, gallerySight } from '../../site/js/tower-gallery.js';
 
 const material = new THREE.MeshBasicMaterial();
-const M = Object.fromEntries(['stairConcrete','stairDadoWall','shortWall','skirtingDark',
-  'stairRainWindow','pipeMetal','rustedIron'].map(key => [key, material]));
+function surface(x,y) {
+  const map = new THREE.Texture();
+  map.repeat.set(x,y);
+  return new THREE.MeshStandardMaterial({ map });
+}
+const M = {
+  cardboard: surface(3,2), stairConcrete: surface(2.5,2.5), stairDadoWall: surface(2.4,1), shortWall: surface(1.6,1),
+  skirtingDark: surface(2.5,2.5), stairRainWindow: surface(1,1), pipeMetal: surface(2,2), rustedIron: surface(2,2)
+};
 const fy = 12.8;
 const root = new THREE.Group();
 buildGallery(THREE, root, M, (x,y,w,d) => {
   const slab = new THREE.Mesh(new THREE.PlaneGeometry(w,d),material);
+  const { position, uv } = slab.geometry.attributes;
+  for (let i=0; i<uv.count; i++) uv.setXY(i, x+position.getX(i), -position.getY(i));
   slab.rotation.x = -Math.PI/2;
   slab.position.set(x,y,0);
   return slab;
@@ -79,4 +88,50 @@ for (const x of [-15.6,-11.8,-8,-4.2]) {
   assert.equal(resolveGallery(x,4.1,x,4.2,fy),null,'no entrance through a dwelling');
 }
 assert(Math.abs(resolveGallery(-8,6.44,-8,6.6,fy).z-6.45)<1e-6,'railing');
-console.log('PASS 两端通行、门柱、栏杆、住户后墙、屏蔽视线与实景网格');
+// 从相同视点检查实际建出的网格。纵、横两向砖缝都应落在世界坐标的 45 cm 网格上。
+function hit(x,y,z,dx,dy,dz) {
+  const ray = new THREE.Raycaster(new THREE.Vector3(x, fy+y, z), new THREE.Vector3(dx,dy,dz));
+  return ray.intersectObject(root)[0];
+}
+function close(actual,expected) {
+  assert(Math.abs(actual-expected)<1e-5, actual+' ≠ '+expected);
+}
+const joint = n => n - Math.round(n/.45)*.45;
+for (const x of [g.west,g.middle]) {
+  for (const z of [3.15,4.93,4.97,5.85]) {
+    const slab = hit(x,.5,z,0,-1,0);
+    assert.equal(slab.object.material,material);
+    const {x:u,y:v} = slab.uv;
+    close(joint(z<4.95 ? v : u),joint(x));
+    close(joint(z<4.95 ? -u : v),joint(z));
+  }
+}
+// 不通过物体命名猜测材质，取射线命中点实际的贴图坐标，计入材质的 repeat。
+function sample(...args) {
+  const {object,uv} = hit(...args);
+  return uv.multiply(object.material.map.repeat);
+}
+const roof = (x,z) => sample(x,1.5,z,0,1,0);
+close(roof(-3,g.z).x-roof(-16,g.z).x,5);
+close(roof(-10,5.2).y-roof(-10,6.5).y,-.5);
+close(sample(-3,.5,g.z,0,0,-1).x-sample(-16.5,.5,g.z,0,0,-1).x,5);
+close(sample(-10,.62,g.z,0,0,1).x-sample(-11,.62,g.z,0,0,1).x,-1);
+const rail = hit(-10,1.12,g.z,0,0,1);
+assert(rail.object.material.roughness<M.rustedIron.roughness);
+close(sample(-10,1.12,g.z,0,0,1).y-sample(-11,1.12,g.z,0,0,1).y,-1);
+assert.equal(hit(-10,.08,g.z,0,0,-1).object.material,M.skirtingDark);
+
+// 从两端公共门内都能望到南楼凹窗和窗旁墙面。原有亮窗留在玻璃前面。
+buildCourtyardFacade(THREE,root,M,{ x:4, z:23.5, w:48, h:20.6, d:8.5 });
+root.updateMatrixWorld(true);
+for (const x of [g.west,g.middle]) {
+  const pane=hit(x,1.66,0,0,0,1), concrete=hit(x,1.66,0,0,-.05,1);
+  assert(pane.point.z>19.22 && pane.point.z<19.25);
+  assert(concrete.point.z<pane.point.z-.1 && concrete.point.z>18.9);
+  assert.notEqual(pane.object.material,concrete.object.material);
+}
+// 西端立面有向院子伸出的平台翼墙，不能只剩下一张正面。
+assert(hit(-18.1,1.66,8,0,0,1).point.z<18);
+const facade=root.getObjectByName('courtyard-facade');
+assert(facade.children.length<=2 && facade.children.every(m=>!m.castShadow && !m.receiveShadow));
+console.log('PASS 两端通行、遮挡、砖缝、顶板、墙脚、栏杆和两端门洞外的对楼窗景');

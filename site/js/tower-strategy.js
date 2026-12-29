@@ -1,3 +1,5 @@
+import { gallery } from './tower-gallery.js';
+
 // 她只对玩家实际听过的门感兴趣。房号用来区分同一开间两侧的住户，
 // 不查询真门标志，也不拿她的巡逻范围向玩家暗示目标的横坐标。
 export function doorVisits() {
@@ -38,6 +40,59 @@ function arrival(distance, sprintSpeed, stamina, physics) {
   const share = physics.staminaMax / (physics.staminaMax + physics.staminaRegenTime);
   const pace = share * sprintSpeed + (1 - share) * physics.walkSpeed;
   return sprint + (distance - sprint * sprintSpeed) / pace;
+}
+
+const halfway = (gallery.west + gallery.middle) / 2;
+const gateAt = x => x < halfway ? gallery.west : gallery.middle;
+
+// 从一口进、另一口出，沿主廊回到原口才算一圈。进屋、换层或从原口
+// 退出都打断这段记忆。再进同一口要走过门槛才押一次，站在门口不续押。
+export function galleryLaps() {
+  let entry, lastEntry, returned, remaining;
+  function reset() {
+    entry = lastEntry = null;
+    returned = false;
+    remaining = 0;
+  }
+  reset();
+  function observe(dt, { floor, zone, px, pz }, previous) {
+    if (floor !== gallery.floor || (zone !== 'gallery' && zone !== 'corridor' &&
+        !(zone === 'stair' && px >= -20 && px < 0))) {
+      reset();
+      return null;
+    }
+    if (zone !== 'gallery') {
+      if (previous === 'gallery') {
+        lastEntry = entry !== gateAt(px) ? entry : null;
+        remaining = 20;
+        entry = null;
+        returned = false;
+      }
+      if (zone === 'corridor' && Math.abs(px - halfway) < .5) returned = true;
+    } else {
+      if (previous !== 'gallery') entry = gateAt(px);
+      if (returned && remaining > 0 && entry === lastEntry && pz >= 3) {
+        returned = false;
+        return entry;
+      }
+    }
+    remaining -= dt;
+    return null;
+  }
+  return { observe, reset };
+}
+
+export function galleryPlan(state, physics, entry, freeze) {
+  const { monster: m, pz } = state;
+  const exit = entry === gallery.west ? gallery.middle : gallery.west;
+  const gate = exit === gallery.west ? gallery.westGate : gallery.middleGate;
+  // 玩家沿内沿抄近路，从门洞边缘穿出。她要走完主廊，还得留出转身时间。
+  const rail = gallery.z - .6;
+  const distance = rail - pz + (gallery.middle - gallery.west - .9) + rail - gate;
+  const player = arrival(distance, physics.sprintCorridorSpeed, state.stamina, physics);
+  const ghost = Math.hypot(exit - m.x, m.z) / physics.monsterStalkSpeed
+    + Math.max(freeze, m.stunTimer) + physics.monsterTurnStun;
+  return { player, ghost, cut: ghost < player, spot: { x: exit, z: 0 } };
 }
 
 export function canReachLanding(state, physics, x, freeze) {

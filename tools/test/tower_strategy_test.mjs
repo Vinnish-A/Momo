@@ -1,10 +1,11 @@
 // 不开浏览器，先核对她能不能赶上以及她是依据什么记住一扇门。
 import assert from 'node:assert/strict';
-import { canReachLanding, doorVisits, washPlan } from '../../site/js/tower-strategy.js';
+import { canReachLanding, doorVisits, galleryLaps, galleryPlan, washPlan } from '../../site/js/tower-strategy.js';
+import { gallery } from '../../site/js/tower-gallery.js';
 
 const physics = {
   walkSpeed: 1.5, sprintStairSpeed: 2.1, sprintCorridorSpeed: 3.1,
-  staminaMax: 7, staminaRegenTime: 1.5, monsterStalkSpeed: 3.55,
+  staminaMax: 7, staminaRegenTime: 1.5, monsterStalkSpeed: 3.55, monsterTurnStun: .5,
 };
 
 const visits = doorVisits();
@@ -64,4 +65,58 @@ for (const side of [-1,1]) {
   assert(full.player<empty.player);
   assert.equal(full.ghost, empty.ghost);
 }
-console.log('PASS 贴门与折返，双向楼梯与水房路程，剩余体力与上次出口');
+
+for (const [start, end] of [[gallery.middle, gallery.west], [gallery.west, gallery.middle]]) {
+  const laps = galleryLaps();
+  let previous = 'corridor';
+  function visit(px, pz, zone, dt = 1 / 60, floor = 5) {
+    const repeat = laps.observe(dt, { px, pz, zone, floor }, previous);
+    previous = zone;
+    return repeat;
+  }
+  const enter = x => visit(x, 3, 'gallery');
+  const leave = x => visit(x, 1, x === gallery.west ? 'stair' : 'corridor');
+  const hall = dt => visit((start + end) / 2, 0, 'corridor', dt);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(enter(start), null);
+    leave(start);
+  }
+  const lap = () => {
+    assert.equal(enter(start), null);
+    leave(end);
+    hall();
+  };
+  lap();
+  assert.equal(enter(end), null); // 反向
+  leave(end);
+  lap();
+  hall(21);
+  assert.equal(enter(start), null);
+  leave(start);
+  lap();
+  visit(-19, 0, 'stair', .1, 4);
+  hall();
+  lap();
+  laps.reset();
+  hall();
+  lap();
+  assert.equal(visit(start, 2.5, 'gallery'), null);
+  assert.equal(enter(start), start);
+  assert.equal(enter(start), null);
+  leave(start); // 折返以后，原路再进不重押
+  hall();
+  assert.equal(enter(start), null);
+
+  const s = { pz: 3, stamina: 7, monster: { x: start, z: 0, stunTimer: 0 } };
+  const plan = () => galleryPlan(s, physics, start, 0);
+  assert.equal(plan().spot.x, end);
+  assert(plan().cut);
+  const full = plan().player;
+  s.stamina = 0;
+  assert(plan().player > full);
+  assert(!galleryPlan(s, physics, start, 5).cut);
+  s.monster.x = 18;
+  s.monster.stunTimer = 4;
+  assert(!plan().cut);
+}
+console.log('PASS 贴门与折返，双向楼梯与水房路程，剩余体力与上次出口，外廊双向整圈与反向、换层、过期');

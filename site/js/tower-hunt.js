@@ -2,7 +2,7 @@
 // 她始终知道玩家在哪。碰撞和抓人仍在 tongzilou.html 里；这里决定她往哪去、什么时候现身、什么时候吓人。
 import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from '/motions/motions/tower-scares.js';
 
-import { canReachLanding, doorVisits, washPlan } from './tower-strategy.js';
+import { canReachLanding, doorVisits, galleryLaps, galleryPlan, washPlan } from './tower-strategy.js';
 
 // 走廊与动作预览按同一段距离计步。近起时不够她跌下再站稳。
 export const chasePace=Object.freeze({search:1.05,walk:2.1,run:3.55,delay:3,stumbleDistance:7.4});
@@ -35,6 +35,7 @@ export function towerHunt(THREE, deps) {
     physics, penLure, litAt, inGallery, galleryBlocks, acoustics } = deps;
   const m = state.monster;
   const visits = doorVisits();
+  const laps = galleryLaps();
   const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
     flankCooldown: 0, scareGap: 32, washCooldown: 0, entry: 0, wrongWay: 0, lastExit: null, washChoice: null };
   const events = [];
@@ -243,7 +244,10 @@ export function towerHunt(THREE, deps) {
     } else if (state.zone === 'corridor' && Math.abs(m.x) > 17.8 && flat() > 3.5 && flat() < 15) {
       const d = Math.sign(m.x), e = Math.sign(m.z) || 1;
       cx = d * 18.17; cz = e * wallAt(cx); x = d * 18.5;
-      z = cz + (cz - pz) * (x - cx) / (cx - px) + e * .2; along = 'z'; out = e;
+      // 落脚在平台斜边以内。给转身留出一点肩宽，手仍扣在原来的墙角。
+      const edge = cz + (cz - pz) * (x - cx) / (cx - px);
+      z = e * Math.min(Math.abs(edge) + .2, walkLimit(x) - .06);
+      along = 'z'; out = e;
     } else return null;
     const yaw = Math.atan2(px - x, pz - z), left = [Math.cos(yaw), -Math.sin(yaw)];
     const open = (cx - x) * left[0] + (cz - z) * left[1];
@@ -276,9 +280,9 @@ export function towerHunt(THREE, deps) {
     const spot = state.zone !== 'gallery' && !(m.floor === 5 && inGallery(m.x, m.z)) &&
       m.floor === state.floor && Math.abs(m.y - (m.floor - 1) * floorHeight) < .12 && peekSpot();
     if (spot) {
-      h.arrived = Math.hypot(m.x - spot.x, m.z - spot.z) < .25;
+      h.arrived = Math.hypot(m.x - spot.x, m.z - spot.z) <= .021;
       m.peek = h.arrived ? spot : null;
-      if (h.arrived) { Object.assign(m, { x: spot.x, z: spot.z }); m.yaw = Math.atan2(state.px - m.x, state.pz - m.z); }
+      if (h.arrived) m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
       return h.arrived ? { wait: true } : { ...spot, floor: m.floor, rush: true };
     }
     m.peek = null;
@@ -309,6 +313,10 @@ export function towerHunt(THREE, deps) {
     if (m.floor === 5 && (inGallery(m.x, m.z) || inGallery(x, z))) return { x, z };
     if (m.floor === 1 && (m.z - 6.6) * (z - 6.6) < 0 && Math.abs(m.x) > .4) return { x: 0, z: 6.6 + Math.sign(m.z - 6.6) * .6 };   // 先对准铁门的门洞
     const from = area(m.x, m.z), to = area(x, z);
+    // 从平台追进窄廊，先沿斜边收肩。直接瞄准远处玩家会被碰撞额外横推一步。
+    if (Math.abs(m.x) > lastBay && Math.abs(x) <= lastBay && Math.abs(m.z) > laneZ) {
+      return { x: Math.sign(m.x) * (lastBay - .05), z: Math.sign(m.z) * (laneZ - .06) };
+    }
     // 先沿走廊走到水房外的宽处，提前斜切会拐进旁边开着的宿舍门。
     if (from === 'hall' && Math.abs(m.x) > 2.25 && Math.abs(x) < 2.2 && z < -laneZ)
       return { x: Math.sign(m.x) * 2.15, z: .1 - laneZ };
@@ -345,6 +353,7 @@ export function towerHunt(THREE, deps) {
     log(kind + '-cut');
   }
   function anticipate(dt, previous, travelX) {
+    const repeat = laps.observe(dt, state, previous);
     h.flankCooldown = Math.max(0, h.flankCooldown - dt);
     h.washCooldown = Math.max(0, h.washCooldown - dt);
     const ai = state.directorAi, side = Math.sign(state.px);
@@ -365,6 +374,14 @@ export function towerHunt(THREE, deps) {
       h.washChoice = null;
     }
     if (ambush || act || state.sheltered314 || state.lampLock > 0 || m.vanishing) return;
+    if (repeat !== null && !h.wrongWay && m.floor === 5 && !inGallery(m.x, m.z) &&
+        Math.abs(m.x) < 20 && area(m.x, m.z) === 'hall' && flat() > 2.8 && !sees()) {
+      const plan = galleryPlan(state, physics, repeat, monsterRig.freezeStareTimer);
+      if (plan.cut) {
+        commit('gallery', { floor: 5, entry: repeat, spot: plan.spot });
+        return;
+      }
+    }
     if (h.entry && !h.washChoice && !h.washCooldown && m.mode === 'chase' && m.floor === state.floor &&
         state.pz < (state.floor === 5 ? -2.76 : -1.65) && state.px * h.entry > .8 && !m.stunTimer) {
       const spot = peekSpot(-h.entry, true);
@@ -422,8 +439,10 @@ export function towerHunt(THREE, deps) {
   function encounter(dt) {
     const a = ambush;
     a.elapsed += dt;
-    const wash = a.kind === 'wash', guard = a.kind === 'guard';
-    const doubledBack = wash
+    const wash = a.kind === 'wash', guard = a.kind === 'guard', gallery = a.kind === 'gallery';
+    const doubledBack = gallery
+      ? state.floor !== a.floor || (state.zone !== 'gallery' && Math.abs(state.px - a.entry) < 1)
+      : wash
       ? state.zone !== 'washroom' && (state.px * a.entry > 0 || state.floor !== a.floor)
       : guard ? state.floor !== a.floor
       : a.lit ? Math.abs(state.py - m.y) > .85 : state.floor !== a.floor && state.zone !== 'stair';
@@ -435,6 +454,7 @@ export function towerHunt(THREE, deps) {
       return false;
     }
     if (wash && (state.zone !== 'washroom' || (flat() < 1.65 && state.px * a.entry < 0))) return true;
+    if (gallery && (state.zone !== 'gallery' || (sees() && flat() < 6))) return true;
     if (!a.arrived) {
       if (guard && sees() && flat() < 2.9) return true;
       if (Math.hypot(m.x - a.spot.x, m.z - a.spot.z) > .06) return false;
@@ -446,6 +466,15 @@ export function towerHunt(THREE, deps) {
         m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
         log(a.kind + '-wait');
       }
+    }
+    if (gallery) {
+      m.yaw = 0; // 朝南看住门洞，不隔墙跟着玩家转头
+      a.wait += dt;
+      if (!a.breathed && a.wait >= 3.5) {
+        a.breathed = true;
+        acoustics.breath(m);
+      }
+      return a.wait >= 5;
     }
     if (guard) {
       a.wait += dt;
@@ -656,6 +685,7 @@ export function towerHunt(THREE, deps) {
       clearAmbush();
       stairs = null;
       visits.reset();
+      laps.reset();
       h.washChoice = h.lastExit = null;
       h.entry = h.washCooldown = h.flankCooldown = h.unseen = h.stare = 0;
       state.directorAi.sameStairCount = 0;
