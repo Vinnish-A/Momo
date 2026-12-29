@@ -12,7 +12,7 @@ window.chasePose = rig => {
   if(mesh) {
     const v=mesh.position.clone();
     for(const [name,ids] of Object.entries({
-      footL:[4243,4182,4195],footR:[4836,4775,4788],palmR:[3540,3497,3485,3480,3481,3486],forearmL:[2340,4397]
+      footL:[4243,4182,4195],footR:[4836,4775,4788],palmR:[3540,3497,3485,3480,3481,3486],forearmL:[2340,4397,4472]
     })) points[name]=ids.map(id=>mesh.getVertexPosition(id,v).applyMatrix4(mesh.matrixWorld).toArray().map(round));
   }
   return {

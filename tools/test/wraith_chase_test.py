@@ -1,7 +1,7 @@
 """G0 02、G3 直道对照。python3 -B tools/test/wraith_chase_test.py /tmp/chase --seed 77
 
 --logic 只查输入相邻性和骨骼。默认逐帧渲染。实际 rAF 间隔与模拟步长分列。
---direction -1 反向，--wait 205 指定转向前原地等待的步数，配合 --hz 60。
+--direction -1 反向，--wait 231 指定转向前原地等待的步数，配合 --hz 60。
 """
 import argparse
 import hashlib
@@ -19,8 +19,10 @@ from frontend_acceptance_test import REPO_ROOT, run_live_server
 from wraith_browser import lab_browser
 
 
-INPUTS = {60: {"direct": None, "escape": 205, "late": 206},
-          20: {"direct": None, "escape": 68, "late": 69}}
+INPUTS = {60: {"direct": None, "escape": 231, "late": 232},
+          20: {"direct": None, "escape": 77, "late": 78}}
+RC10_INPUTS = {60: {"direct": None, "escape": 205, "late": 206},
+               20: {"direct": None, "escape": 68, "late": 69}}
 G0_INPUTS = {60: {"direct": None, "escape": 184, "late": 185},
           20: {"direct": None, "escape": 61, "late": 62}}
 PATCHES = {
@@ -180,7 +182,9 @@ def main():
     p.add_argument("--distance", type=int, choices=[13,17], default=13, help="17 米只测远起站定")
     p.add_argument("--direction", type=int, choices=[-1,1], default=1)
     p.add_argument("--logic", action="store_true")
-    p.add_argument("--g0", action="store_true", help="重放旧数值的原始输入 184/185 和 61/62，另记本版结果")
+    historical = p.add_mutually_exclusive_group()
+    historical.add_argument("--g0", action="store_true", help="重放 G0 的原始输入 184/185 和 61/62")
+    historical.add_argument("--rc10", action="store_true", help="用本版重放 RC10 的输入 205/206 和 68/69")
     p.add_argument("--hz", type=int, choices=INPUTS)
     single = p.add_mutually_exclusive_group()
     single.add_argument("--wait", type=int)
@@ -190,6 +194,9 @@ def main():
         p.error("17 米远起需搭配 --case direct")
     if args.wait is not None and (not args.hz or args.wait < 0):
         p.error("--wait 需搭配 --hz 并且非负")
+    if (args.rc10 or args.g0) and (args.wait is not None or args.distance != 13):
+        p.error("历史输入只适用于 13 米原始站位，不可覆盖 --wait")
+    inputs = G0_INPUTS if args.g0 else RC10_INPUTS if args.rc10 else INPUTS
     args.out.mkdir(exist_ok=False, parents=True)
     os.environ.pop("MOMO_LIVE_TEST", None)
     os.environ.pop("MOMO_AUDIT_TRACE", None)
@@ -199,19 +206,20 @@ def main():
     failed = []
     with run_live_server() as base, sync_playwright() as pw, lab_browser(pw) as browser:
         for hz in ([args.hz] if args.hz else INPUTS):
-            cases = (G0_INPUTS if args.g0 else INPUTS)[hz] if args.wait is None else {"custom":args.wait}
+            cases = inputs[hz] if args.wait is None else {"custom":args.wait}
             for name, wait in cases.items():
                 if args.case and args.case != name:
                     continue
                 tag = f"{hz}-{name}"
-                spec = dict(g0=args.g0, distance=args.distance, seed=args.seed, direction=args.direction, render=not args.logic, hz=hz, wait=wait)
+                spec = dict(g0=args.g0, rc10=args.rc10, distance=args.distance, seed=args.seed,
+                            direction=args.direction, render=not args.logic, hz=hz, wait=wait)
                 print(tag, spec, flush=True)
                 row = replay(browser, base, spec, args.out / f"{tag}.json", before)
                 print(tag, row, flush=True)
                 summary[tag] = row
                 save(args.out/"summary.json", summary)
                 expect = name != "escape"
-                if args.g0 and row["candidate"]:
+                if (args.g0 or args.rc10) and row["candidate"]:
                     expect = name == "direct"
                 if name != "custom" and row["caught"] != expect:
                     failed.append(tag)

@@ -481,7 +481,7 @@ def check(data, version):
             # 别处的灯闪灭不能把起身和落掌拆成两段。
             for a,b in zip(steps,steps[1:]):
                 if a["pose"]["action"]=="rush" and b["pose"]["action"]=="rush":
-                    assert abs(b["distance"]-a["distance"])<=3.6*b["dt"]+.001, b["step"]
+                    assert abs(b["distance"]-a["distance"])<=3.55*b["dt"]+.001, b["step"]
             hold = [s for s in steps if s["pose"]["bracing"]]
             assert len(hold) >= 2
             for s in hold:

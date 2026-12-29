@@ -2,7 +2,7 @@
 
 2026 年 12 月 28 日立项。**用户退回首轮试装，G1、G2 专项签收已撤销。** 仰视能看到球状头顶与发根之间的空隙。第二轮整套复用直播间寞寞，修正了正面仰视的发根空隙。[独立验收](g2-handoff.md)因五官缺少体积退回 G1 第 11 项。12 月 29 日用户认可当前版本的整体造型，保留原配人物做腹部、伤臂和身体试装。G1 历史结论保留，身体局部复查不签整关。G0 的持续 60 Hz 仍未验齐，未进入 G3。
 
-[动作实测与缺项](motion-review-20261229.md) · [打开追逐动作](https://momo.3q.hair/preview/wraith/) · [打开试装](https://momo.3q.hair/preview/pursuer/) · [当前取证与历史记录](g2-handoff.md) · [已撤销的签收单](g2-acceptance.md)。开工先读[美术与模型](art.md)、[动作与声画](motion.md)和[独立验收规程](acceptance.md)。最后一份可以单独交给从未参与开发的验收代理。
+[左臂及步态复验](weight-review-20261229.md) · [前版动作实测](motion-review-20261229.md) · [打开追逐动作](https://momo.3q.hair/preview/wraith/) · [打开试装](https://momo.3q.hair/preview/pursuer/) · [当前取证与历史记录](g2-handoff.md) · [已撤销的签收单](g2-acceptance.md)。开工先读[美术与模型](art.md)、[动作与声画](motion.md)和[独立验收规程](acceptance.md)。最后一份可以单独交给从未参与开发的验收代理。
 
 玩家应该在声控灯亮起时认出陪自己自习的寞寞。她抬眼看人，左小臂还在肘下晃，伸出右手向你要笔。再回头时，她已经快追到你身后。我们要先把这几个连续的画面做出来，再决定细枝末节。
 

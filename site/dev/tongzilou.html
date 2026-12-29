@@ -411,7 +411,7 @@
     import { thirdFloor, residentsReady } from '../js/third-floor.js';
     import { fakeRooms, writersReady } from '../js/fake-rooms.js';
     import { towerProps } from '../js/tower-props.js';
-    import { towerHunt, climb } from '../js/tower-hunt.js';
+    import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
     import { towerObituaries } from '../js/tower-obituaries.js';
     import { penLight, doorCue } from '../js/pen-glow.js';
     import { doorVoices } from '../js/door-voices.js';
@@ -476,11 +476,11 @@
       sprintStairSpeed: 2.10,
       staminaMax: 7.0,
       staminaRegenTime: 1.5,
-      monsterSearchSpeed: 1.25,
-      monsterChaseSpeed: 2.60,
-      monsterSurgeSpeed: 3.60,
-      monsterStalkSpeed: 3.60,
-      monsterLosAccelDelay: 3.0,
+      monsterSearchSpeed: chasePace.search,
+      monsterChaseSpeed: chasePace.walk,
+      monsterSurgeSpeed: chasePace.run,
+      monsterStalkSpeed: chasePace.run,
+      monsterLosAccelDelay: chasePace.delay,
       monsterTurnStun: 0.50
     };
 
@@ -4018,6 +4018,8 @@
 
     function updateMonster(dt, nowSec) {
       const m = state.monster;
+      m.stumble=false;
+      if(!m.active||m.mode!=='chase')m.stumbled=false;
 
       if(state.zone==='target_room'){
         if(m.active||monsterRig.root.visible)audio.stopGhostSteps();
@@ -4174,6 +4176,8 @@
             if (wasBelow) {
               m.screamPoseTimer = 0.65;
               if(state.zone==='corridor' && !m.onStairs && Math.abs(m.z)<1.5){
+                m.stumble=!m.stumbled && dist3D>chasePace.stumbleDistance;
+                if(m.stumble)m.stumbled=true;
                 const dir=Math.sign(state.px-m.x);
                 surgeLight={start:nowSec,at:new THREE.Vector3(m.x+dir*2.65,m.y+1.85,-dir*.89)};
               }
@@ -4971,6 +4975,8 @@
        ========================================================================= */
     function applyPreset(name) {
       audio.init();
+      state.monster.stumbled=false;
+      surgeLight=null;
       state.endingTriggered = null;
       state.modalOpen = false;
       if (state.grabbed) audio.setSafeRoomShelter(false);     // 死的时候声音全断了，雨和底噪重新起
@@ -5427,6 +5433,15 @@
       // 手机屏小又常在亮处看：没灯时抬到刚好分得清墙和门的轮廓；有灯的时候和电脑一样
       nightEyes.intensity = 0.2 + (coarse ? 10 : state.zone === 'open_room' ? 4 : 1.5) * state.nightEyes;
       hemiLight.intensity = 0.3 + (coarse ? 12 : 0.7) * state.nightEyes;
+      // 走廊灯灭后留一点来自旧笔一侧的冷光，让回头时能分清伸手和奔跑。
+      // 沿用已有光源，灯灭换位和初见的黑场不受影响。
+      const runner=state.monster;
+      const pursuing=state.zone==='corridor' && monsterRig.root.visible && runner.mode==='chase' &&
+        runner.floor===state.floor && !runner.whisper && !state.lampLock && !state.screamRuntime.firstLight;
+      const range=pursuing ? Math.hypot(runner.x-state.px,runner.z-state.pz) : 0;
+      const fill=THREE.MathUtils.smoothstep(range,1.3,3.8)*(1-THREE.MathUtils.smoothstep(range,7,10));
+      nightEyes.distance=4.2+4.5*fill;
+      nightEyes.intensity+=fill*(coarse ? 1.1 : 3.4);
 
       document.getElementById('stamina-pulse-layer').style.opacity =
         stamRatio < 0.45 ? String(((0.45 - stamRatio) / 0.45) * (0.66 + 0.22 * Math.sin(nowSec * 7.5))) : '0';

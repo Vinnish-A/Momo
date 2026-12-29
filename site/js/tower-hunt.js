@@ -1,6 +1,9 @@
 // 筒子楼的追逐调度：追（chase）、不露面（away）、摸近（stalk），和不露面时的几下惊吓。
-// 她始终知道玩家在哪。速度、碰撞和抓人仍在 tongzilou.html 里；这里决定她往哪去、什么时候现身、什么时候吓人。
+// 她始终知道玩家在哪。碰撞和抓人仍在 tongzilou.html 里；这里决定她往哪去、什么时候现身、什么时候吓人。
 import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from '/motions/motions/tower-scares.js';
+
+// 走廊与动作预览按同一段距离计步。近起时不够她跌下再站稳。
+export const chasePace=Object.freeze({search:1.05,walk:2.1,run:3.55,delay:3,stumbleDistance:7.4});
 
 const LANDING = 19.3;
 const between = (a, b) => a + Math.random() * (b - a);

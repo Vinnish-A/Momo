@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {chasePace} from '/js/tower-hunt.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 import { loadVRM } from '/js/games/vr/engine.js';
 import { MOMO_WRAITH_MODEL_URL } from '/js/character-model.js';
@@ -9,9 +10,9 @@ const canvas = $('canvas'), scene = new T.Scene(), camera = new T.PerspectiveCam
 const v = (x,y,z) => new T.Vector3(x,y,z);
 const clamp = T.MathUtils.clamp;
 const clips = [
-  ['chase','走廊追身',5],
+  ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3],
   ['offer','灯下要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
-  ['rush','加速小跑',4], ['drag','寻找脚步',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
+  ['rush','加速小跑',4], ['drag','缓步搜寻',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
   ['crawl','踏阶上楼',5], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',2],
 ];
 const params = new URLSearchParams(location.search);
@@ -179,19 +180,25 @@ async function switchModel(id) {
 }
 
 // 只提供游戏里驱动姿势的外部条件。人物在画面中央，地面随走动后退。
-const speeds={glide:2.6,sidle:2.6,rush:3.6,drag:1.25,crawl:1.02};
-// 一段连续的接近过程。给定距离、速度，换步依旧由楼里的调度决定。
-const advance=t=>Math.min(12.08,Math.min(t,3)*2.6+Math.max(0,t-3)*3.6);
+const {walk,run,search,delay,stumbleDistance}=chasePace;
+const speeds={glide:walk,sidle:walk,rush:run,drag:search,crawl:1.02};
+const approaching=()=>clip==='chase'||clip==='stumble';
+const startDistance=()=>clip==='stumble'?17:13;
+const advance=t=>Math.min(startDistance()-.92,Math.min(t,delay)*walk+Math.max(0,t-delay)*run);
 function pose(dt,t) {
   const crawl=clip==='crawl', lunge=clip==='lunge', whisper=clip==='whisper';
-  const chase=clip==='chase';
-  const speed=chase ? (t<3?2.6:advance(t)<12.08?3.6:0) : speeds[clip]||0;
-  const dist=chase ? 13-advance(t) : lunge ? .94 : whisper ? .69 : clip==='drag' ? 8-4.5*t/duration : 4;
+  const chase=approaching();
+  const dist=chase ? startDistance()-advance(t) : lunge ? .94 : whisper ? .69 : clip==='drag' ? 8-4.5*t/duration : 4;
+  const speed=chase ? (t<delay?walk:dist>.921?run:0) : speeds[clip]||0;
   const z=chase?advance(t):t*speed, y=crawl?z*.16/.26:0;
   actor.rig.root.position.set(0,y,z);
   const m={mode:lunge||chase||clip==='rush'?'chase':'away',whisper,onStairs:crawl,speed,y,z,x:0,yaw:0,
     travel:chase?advance(t)-advance(Math.max(0,t-dt)):speed*dt,
     gaze:clip==='lift' ? clamp(Math.min(t/2.8,(duration-t)/.8),.001,1):0};
+  if(chase){
+    m.losDuration=t;
+    m.stumble=t>=delay && t-dt<delay && dist>stumbleDistance;
+  }
   if(['glide','sidle','rush'].includes(clip))m.gait=clip;
   if(clip==='drag')m.gait='butoh_limp_drag';
   if(crawl){
@@ -215,23 +222,18 @@ function pose(dt,t) {
 function moveTo(t) {
   const rig=actor.rig;
   if(t===drawn)return;
-  rig.deferSurface=true;
   if(drawn<0 || t<drawn || t-drawn>.2) {
     rig.initialized=false;
     rig.motion=null;
-    // 组合片段的起步相位由前一段交接，拖动时也要先算完前面的骨骼姿势。
-    const from=0;
-    pose(0,from);
+    pose(0,0);
     actor.reset?.();
-    drawn=from;
+    drawn=0;
   }
-  while(t-drawn>1/60) {
-    const dt=Math.min(1/60,t-drawn);
-    drawn+=dt;
-    pose(dt,drawn);
-  }
-  rig.deferSurface=false;
-  pose(t-drawn,t);
+  // 每段位移和惯性使用同一个时间步。等分补帧，避免浮点尾差把一帧位移
+  // 当成几乎零秒内的冲击，连静立时的小臂也会被甩出去。
+  const start=drawn, span=t-start;
+  const count=Math.ceil(span*60-1e-8);
+  for(let i=1;i<=count;i++)pose(span/count,start+span*i/count);
   drawn=t;
   $('#seek').value=t;
   $('#time').textContent=t.toFixed(2)+' / '+duration.toFixed(2);
@@ -243,9 +245,10 @@ function track() {
   target.y+=.064;
   target.z+=.053;
   let height=.48;
-  if(view==='full' && clip==='chase') {
-    const near=T.MathUtils.smoothstep(time,2.70,4.06);
-    const strike=T.MathUtils.smoothstep(time,3.69,4.11);
+  if(view==='full' && approaching()) {
+    const remaining=startDistance()-advance(time);
+    const near=1-T.MathUtils.smoothstep(remaining,1.8,4.1);
+    const strike=1-T.MathUtils.smoothstep(remaining,1,2.35);
     target.y-=.028;
     target.lerp(v(0,.82,advance(time)),1-near);
     height=3.10-.32*Math.min(3,time)-.67*near-1.21*strike;

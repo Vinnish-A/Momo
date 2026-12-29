@@ -1,4 +1,4 @@
-"""把玩家放在走廊中间，女鬼从 13 米外追上来，检查自动换步和脚步声。"""
+"""把玩家放在走廊中间，分别从 13 米、17 米外追上来，检查自动换步和脚步声。"""
 
 import base64
 import sys
@@ -82,15 +82,30 @@ def main():
           l.applyPreset('monster_chase');
           place(4,0);
           start(13,0,yaw);
-          // 本轮量连续步长。独立测熄灯换位，不把瞬移算进迈步。
-          rig.blinkCooldown=5;
+          // 近起直接跑，直到近扑也不许为了演失衡把人挪远。
+          rig.blinkCooldown=6;
+          const nearStart=hits.length;
+          let ran=false,lunged=false;
+          for(let i=0;i<300;i++){
+            const s=step();
+            if(i===204)shot('run');
+            if(s.wraithPose==='rush')ran=true;
+            if(s.wraithPose==='blackout_blink_lunge'){lunged=true;break;}
+          }
+          if(!ran||!lunged||hits.slice(nearStart).some(h=>h.part==='palmR'))
+            throw Error('13米常规追逐出现了多余的撑地或没有进入近扑');
+          // 远起才有一次短撑。量连续步长时隔离熄灯换位。
+          l.applyPreset('monster_chase');
+          place(4,0);
+          start(17,0,yaw);
+          rig.blinkCooldown=6;
           const path=[];
-          for(let i=0;i<350;i++){
+          for(let i=0;i<385;i++){
             const s=step();
             if(transitions.at(-1)?.[0]!==s.wraithPose)
               transitions.push([s.wraithPose,Math.abs(s.monster.x-s.pos.x),i]);
             path.push(s.monster.x);
-            if([60,154,203,226].includes(i))shot('chase-'+i);
+            if([60,154,203,226,262,323].includes(i))shot('chase-'+i);
             if(s.endingTriggered)break;
           }
           return {first,transitions,steps,hits,corner,path,images};
@@ -122,10 +137,10 @@ def main():
             "blackout_blink_lunge",
         ], stages
         assert stages[-1][1] < 2.6 and 179 <= stages[1][2] <= 181, stages
-        path = [13] + result["path"]
+        path = [17] + result["path"]
         for i in range(stages[-1][2]):
             assert (
-                abs(60 * (path[i] - path[i + 1]) - (2.6 if i < stages[1][2] else 3.6))
+                abs(60 * (path[i] - path[i + 1]) - (2.1 if i < stages[1][2] else 3.55))
                 < 0.001
             ), i
         for name in ("glide", "sidle", "rush"):

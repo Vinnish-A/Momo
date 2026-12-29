@@ -167,7 +167,8 @@ def main():
             assert data["spec"]["distance"] == 17
             assert [k for _, k in result["contacts"]["hits"]].count("palmR") == 1
             continue
-        older_input = data["spec"].get("g0") and "/motions/models/pursuer/model.js" in data["loaded"]
+        history = data["spec"].get("g0") or data["spec"].get("rc10")
+        older_input = history and "/motions/models/pursuer/model.js" in data["loaded"]
         verify_pair(cases["escape"], cases["late"], not older_input)
     assert len(devices) == len(seeds) == 1
     (folder / "timing.json").write_text(json.dumps(results, indent=2) + "\n")
