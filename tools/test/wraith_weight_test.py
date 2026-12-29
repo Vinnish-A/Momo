@@ -31,9 +31,13 @@ window.measure=(clipName,hz,shots)=>{
     const wrist=bone('handL'), elbow=bone('lowerArmL');
     const arm=wrist.clone().sub(elbow);
     const walk=rig.motion.walk;
+    const upper=bone('upperArmR').sub(bone('lowerArmR'));
+    const lower=bone('handR').sub(bone('lowerArmR'));
     rows.push({i,time,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
       head:bone('head').toArray(),hipY:bone('hips').y,
+      flex:upper.angleTo(lower)*180/Math.PI,
+      heels:[bone('footL').y,bone('footR').y],
       rightElbow:bone('lowerArmR').z-bone('upperArmR').z,
       brow:rig.motion.brow,lids:rig.motion.lids,right:bone('handR').sub(bone('upperArmR')).toArray(),
       feet:walk?Object.values(walk.feet).filter(f=>f.planted).length:null,
@@ -82,6 +86,8 @@ def measure(rows):
         back=round(min(r["right"][2] for r in settled) * 1000),
         front=round(max(r["right"][2] for r in settled) * 1000),
         height=round(max(r["right"][1] for r in settled) * 1000),
+        frontAngle=round(max((r["flex"] for r in settled if r["right"][2] > .12), default=0)),
+        heelLift=[span("heels", k) for k in range(2)],
         grab=round(
             max(
                 (r["right"][2] for r in rows if r["action"] == "blackout_blink_lunge"),
@@ -176,9 +182,10 @@ def main():
                 # 蹬离时长腿反向拽低骨盆，会在正常起伏中多出一次顿挫。
                 if hz == 60:
                     assert m["hipChange"] < 9, m
-                assert (
-                    m["back"] < -100 and 0 < m["front"] < 100 and m["height"] < -280
-                ), (hz, m)
+                # 动捕的前摆会抬腕。肘仍要弯曲，不能伸直抓人，后脚须收起。
+                assert m["back"] < -100 and 120 < m["front"] < 210, (hz, m)
+                assert -240 < m["height"] < -140 and 0 < m["frontAngle"] < 110, (hz, m)
+                assert min(m["heelLift"]) > 210, (hz, m)
             elif clip == "chase":
                 assert m["grab"] > 350, (hz, m)
             if clip == "stumble":

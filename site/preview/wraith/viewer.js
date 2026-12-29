@@ -12,6 +12,7 @@ const clamp = T.MathUtils.clamp;
 const clips = [
   ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3],
   ['offer','灯下要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
+  ['turn','转身折返',4], ['startStop','急停再起步',5],
   ['rush','加速小跑',4], ['drag','缓步搜寻',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
   ['crawl','踏阶上楼',5], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',2],
 ];
@@ -70,8 +71,8 @@ function frame(id) {
   view=id;
   select('view',id);
   scale=1;
-  pitch=clip==='crawl' && id==='full' ? .49 : id==='full' ? .045 : 0;
-  yaw=clip==='crawl' && id==='full' ? .86 : 0;
+  pitch=id!=='full' ? 0 : clip==='crawl' ? .49 : routes[clip] ? .19 : .045;
+  yaw=id==='full' ? ({crawl:.86,sidle:-.22,turn:-.53,startStop:-.91}[clip]??0) : 0;
 }
 function choose(id) {
   [clip,,duration]=clips.find(c=>c[0]===id);
@@ -179,27 +180,50 @@ async function switchModel(id) {
   } finally { loading=false; $('#impact').disabled=model!=='new'; }
 }
 
-// 只提供游戏里驱动姿势的外部条件。人物在画面中央，地面随走动后退。
+// 只提供游戏里的位置、方向、速度和玩家位置，换步和转身都由动作层处理。
 const {walk,run,search,delay,stumbleDistance}=chasePace;
-const speeds={glide:walk,sidle:walk,rush:run,drag:search,crawl:1.02};
+const speeds={glide:walk,rush:run,drag:search,crawl:1.02};
+const routes={
+  sidle(t){
+    // 两段直角弯之间横穿镜头。按路程算圆弧，拖动时间轴也能复现同一条路。
+    const entry=1.1,exit=3.6,bend=.62,quarter=Math.PI/2,r=walk*bend/quarter;
+    const a=quarter*clamp((t-entry)/bend,0,1),b=quarter*clamp((t-exit)/bend,0,1);
+    const x=r*(1-Math.cos(a)+Math.sin(b))+walk*clamp(t-entry-bend,0,exit-entry-bend);
+    const z=r*(Math.sin(a)+1-Math.cos(b))+walk*(Math.min(t,entry)+Math.max(0,t-exit-bend));
+    return {x,z,yaw:a-b,speed:walk};
+  },
+  turn(t){
+    // 目标突然出现在背后，原地停 .24 秒后沿原路返回。
+    return {x:0,z:walk*(Math.max(0,t-1.64)-Math.min(t,1.4)),yaw:t<1.4?-Math.PI:0,
+      speed:t>=1.4&&t<1.64?0:walk};
+  },
+  startStop(t){
+    const z=walk*(clamp(t-.5,0,1.5)+clamp(t-2.8,0,1.7));
+    return {x:0,z,yaw:0,speed:(t>=.5&&t<2)||(t>=2.8&&t<4.5)?walk:0};
+  },
+};
 const approaching=()=>clip==='chase'||clip==='stumble';
 const startDistance=()=>clip==='stumble'?17:13;
 const advance=t=>Math.min(startDistance()-.92,Math.min(t,delay)*walk+Math.max(0,t-delay)*run);
 function pose(dt,t) {
   const crawl=clip==='crawl', lunge=clip==='lunge', whisper=clip==='whisper';
-  const chase=approaching();
+  const chase=approaching(),route=routes[clip];
   const dist=chase ? startDistance()-advance(t) : lunge ? .94 : whisper ? .69 : clip==='drag' ? 8-4.5*t/duration : 4;
   const speed=chase ? (t<delay?walk:dist>.921?run:0) : speeds[clip]||0;
   const z=chase?advance(t):t*speed, y=crawl?z*.16/.26:0;
-  actor.rig.root.position.set(0,y,z);
-  const m={mode:lunge||chase||clip==='rush'?'chase':'away',whisper,onStairs:crawl,speed,y,z,x:0,yaw:0,
+  const m={mode:lunge||chase||clip==='rush'||route?'chase':'away',whisper,onStairs:crawl,speed,y,z,x:0,yaw:0,
     travel:chase?advance(t)-advance(Math.max(0,t-dt)):speed*dt,
     gaze:clip==='lift' ? clamp(Math.min(t/2.8,(duration-t)/.8),.001,1):0};
   if(chase){
     m.losDuration=t;
     m.stumble=t>=delay && t-dt<delay && dist>stumbleDistance;
   }
-  if(['glide','sidle','rush'].includes(clip))m.gait=clip;
+  if(route){
+    const last=route(Math.max(0,t-dt));
+    Object.assign(m,route(t));
+    m.travel=Math.hypot(m.x-last.x,m.z-last.z);
+  }
+  if(clip==='glide'||clip==='rush')m.gait=clip;
   if(clip==='drag')m.gait='butoh_limp_drag';
   if(crawl){
     m.stair={along:z,run:.26,rise:.16};
@@ -213,10 +237,14 @@ function pose(dt,t) {
     m.peek={side,along:'x',out:-side,hand:{x:side*.2,y:1.22,z:.33}};
     m.gaze=clamp((t-1.55)/1.5,0,1);
   }
-  const state={monster:m,px:0,py:y+(lunge||chase?-.12:whisper?-.08:crawl ? .44 : 0),pz:z+dist};
+  actor.rig.root.position.set(m.x,y,m.z);
+  actor.rig.root.rotation.y=m.yaw;
+  const look=clip==='sidle'?route(t+.18).yaw:m.yaw;
+  const state={monster:m,px:m.x+dist*Math.sin(look),py:y+(lunge||chase?-.12:whisper?-.08:crawl ? .44 : 0),
+    pz:m.z+dist*Math.cos(look)};
   actor.pose(WW.action,state,camera,dt,t,dist);
-  floor.position.z=z;
-  grid.position.z=-(z%.2);
+  floor.position.set(m.x,0,m.z);
+  grid.position.set(-(m.x%.2),0,-(m.z%.2));
   canvas.dataset.pose=actor.rig.poseId;
 }
 function moveTo(t) {
@@ -349,10 +377,11 @@ $('#seek').oninput=e=>{play(false);time=Number(e.target.value);};
 window.onkeydown=e=>{
   if(e.code==='Space' && !e.target.matches('button,select,input')){e.preventDefault();play(!playing);}
 };
+$('aside h2 span').textContent=clips.length;
 for(const [id,name,len] of clips) {
   const btn=document.createElement('button');
   btn.dataset.clip=id;
-  btn.innerHTML='<i>'+String($('nav').children.length+1).padStart(2,'0')+'</i>'+name+'<span>'+len+'.0 s</span>';
+  btn.innerHTML='<i>'+String($('nav').children.length+1).padStart(2,'0')+'</i>'+name+'<span>'+len.toFixed(1)+' s</span>';
   $('nav').append(btn);
 }
 for(const [attr,fn] of Object.entries({light:illumination,clip:choose,view:frame,model:switchModel})){

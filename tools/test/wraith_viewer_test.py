@@ -1,12 +1,78 @@
 """追逐只用追逐版，原版留作对照。检查动作、切换保帧和真实扑脸镜头。"""
+from math import dist
+
 from playwright.sync_api import sync_playwright
 from frontend_acceptance_test import run_live_server
 from gpu import launch
 
 
-CLIPS = dict(glide="glide", sidle="sidle", rush="rush", lift="stare_head_lift", still="dead_stillness", drag="butoh_limp_drag",
+CLIPS = dict(glide="glide", rush="rush", lift="stare_head_lift", still="dead_stillness", drag="butoh_limp_drag",
              offer="stare_head_lift", peek="doorway_half_face", peekRight="doorway_half_face", crawl="stair_crawl", whisper="gonjiam_whisper_spasm",
              lunge="blackout_blink_lunge")
+
+
+def inspect_route(route):
+    response = route.fetch()
+    route.fulfill(response=response, body=response.text() + """
+    window.previewTrack=()=>{
+      play(false);
+      const {ch,root}=actor.rig, rows=[], facing=camera.quaternion.clone();
+      const bone=k=>ch.bones[ch.boneIndexByName[k]].getWorldPosition(v());
+      for(let i=0;i<=duration*30;i++){
+        time=i/30;
+        moveTo(time);
+        track();
+        if(!i)facing.copy(camera.quaternion);
+        const axis=bone('upperArmL').sub(bone('upperArmR')).normalize();
+        const bounds=Math.max(...['footL','footR','head','handL','handR'].map(k=>{
+          const p=bone(k);
+          p.y+=k==='head' ? .21 : k.startsWith('foot') ? -.09 : 0;
+          p.project(camera);
+          return Math.max(Math.abs(p.x),Math.abs(p.y));
+        }));
+        const g=grid.getWorldPosition(v()).multiplyScalar(5);
+        rows.push({x:root.position.x,z:root.position.z,pose:actor.rig.poseId,axis:axis.x,
+          feet:[bone('footL').toArray(),bone('footR').toArray()],
+          orbit:facing.angleTo(camera.quaternion),bounds,grid:g.distanceTo(g.clone().round())});
+      }
+      return rows;
+    };
+    """)
+
+
+def check_routes(page):
+    for clip in ("sidle", "turn", "startStop"):
+        page.locator(f"button[data-clip={clip}]").click()
+        rows = page.evaluate("previewTrack()")
+        assert all(r["orbit"] < 1e-6 and r["grid"] < 1e-6 and r["bounds"] < 1 for r in rows), clip
+        if clip == "sidle":
+            # 左右弯之间有一段横向直线，肩线也必须随之转过去再转回来。
+            assert rows[90]["x"] - rows[60]["x"] > 2
+            assert abs(rows[90]["z"] - rows[60]["z"]) < .01
+            assert rows[20]["axis"] > .8 and abs(rows[90]["axis"]) < .3 and rows[160]["axis"] > .8
+            for bend in (rows[33:52], rows[108:127]):
+                assert any(r["pose"] == "sidle" for r in bend)
+        elif clip == "turn":
+            assert rows[0]["z"] > rows[42]["z"] == rows[49]["z"] < rows[-1]["z"]
+            assert rows[30]["axis"] < -.8 and rows[90]["axis"] > .8
+            assert any(abs(r["axis"]) < .5 for r in rows[42:80])
+            # 转到一半重新迈步时仍在同一个动作里，检查脚是否突然跳到新落点。
+            for leg in (0, 1):
+                feet = [r["feet"][leg] for r in rows[41:61]]
+                steps = [dist(a, b) for a, b in zip(feet, feet[1:])]
+                assert min(p[1] for p in feet) > .08 and max(steps) < .22, (leg, feet)
+            pause = rows[42:50]
+            assert all(min(f[1] for f in row["feet"]) < .094 for row in pause)
+            assert any(dist(a["feet"][leg], b["feet"][leg]) < .005
+                       for a, b in zip(pause, pause[1:]) for leg in (0, 1))
+        else:
+            # 末帧仍有前进位移，承重脚须留在原来的世界落点。
+            for i in (60, 135):
+                leg = min(range(2), key=lambda n: rows[i-1]["feet"][n][1])
+                assert dist(rows[i-1]["feet"][leg], rows[i]["feet"][leg]) < .02
+            assert rows[0]["z"] == rows[15]["z"] < rows[60]["z"] == rows[84]["z"] < rows[-1]["z"]
+            assert [rows[i]["pose"] for i in (10, 45, 75, 110)] == [
+                "dead_stillness", "glide", "dead_stillness", "glide"]
 
 
 def check(base, pw, mobile=False):
@@ -17,9 +83,11 @@ def check(base, pw, mobile=False):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:140]) if m.type == "error" else None)
     page.set_default_timeout(90000)
+    page.route("**/preview/wraith/viewer.js*", inspect_route)
     page.goto(base + "/preview/wraith/", wait_until="domcontentloaded")
     assert page.locator("#models button").all_text_contents() == ["追逐版", "原版"]
     page.wait_for_selector('#stage canvas[data-model=new]')
+    check_routes(page)
     for clip, pose in CLIPS.items():
         page.locator(f'button[data-clip={clip}]').click()
         page.wait_for_selector(f'#stage canvas[data-pose={pose}]')
