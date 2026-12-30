@@ -146,13 +146,18 @@ window.checkCheek = async () => {
     read('open'+n);
   }
   for(const rear of [false,true]){
-    const cut=rear?1.95:.93, end=rear?2.15:1.13;
+    const cut=rear?1.95:.93, end=rear?2.10:1.08;
     const monster={x:0,y:0,z:0,speed:0,mode:'chase'};
     for(const t of [cut-.03,cut,(cut+end)/2,end]){
       monster.grip=grabBeats(t,rear);
       actor.pose(WW.action,{monster,px:0,py:0,pz:1},camera,1/30,t,1);
       read((rear?'rear':'front')+t.toFixed(3));
     }
+  }
+  // 普通张嘴不启用特写形态。另扫一遍变脸后的整个下颌行程，检查中途穿出口角的牙。
+  for(let n=12;n<=60;n++){
+    head.update({eye:v(0,1.4,1),S:{},m:{grip:{slam:1}},t:0,grabFace:{open:n/100,panic:1,smile:0,wide:1}});
+    read('slam'+n);
   }
   renderer.setRenderTarget(null);
   target.dispose();
@@ -195,7 +200,7 @@ def check():
     # 同一套头模从小到大张十档，牙弓向下后方走，颊缘也要受到牵拉。
     for a, b in zip([closed] + rows[4:13], rows[4:14]):
         assert b["bottom"][1] < a["bottom"][1] and b["bottom"][2] < a["bottom"][2], b
-    for before, cut, mid, end in (rows[14:18], rows[18:]):
+    for before, cut, mid, end in (rows[14:18], rows[18:22]):
         assert before["grimace"] == 0 and before["iris"] > 19
         assert all(r["grimace"] == 1 and 7 < r["iris"] < 12 for r in (cut, mid, end))
         assert before["smile"] > .5 and before["eye"] < .2
@@ -204,6 +209,7 @@ def check():
         assert before["views"][0]["edge"] > end["views"][0]["edge"] + 6
         assert cut["open"] < mid["open"] < end["open"]
         assert end["views"][0]["teeth"] > 100, end
+    assert all(r["grimace"] == 1 for r in rows[22:])
     gap = min(view["gap"] for r in rows for view in r["views"])
     bone_areas = [v["lit"] / 16 for v in closed["views"]]
     print(f"闭口骨面投影（平方毫米） {bone_areas}")

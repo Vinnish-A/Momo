@@ -136,6 +136,18 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     resistance.x=THREE.MathUtils.clamp(resistance.x-event.movementX*.002,-.17,.17);
     resistance.y=THREE.MathUtils.clamp(resistance.y-event.movementY*.002,-.095,.095);
   }
+  // 只在硬切那一帧以头骨正面定镜。之后镜头不再追着眼睛走，保留真实的撞近和颈侧抽动。
+  const fixedEye=new THREE.Vector3(),fixedLook=new THREE.Quaternion();
+  function stare(shot){
+    if(shot.first){
+      focus.getWorldQuaternion(fixedLook);
+      fixedEye.set(0,-.024,.14).multiplyScalar(rig.ch.modelPivot.scale.y)
+        .applyQuaternion(fixedLook).add(now);
+    }
+    camera.position.copy(fixedEye);
+    camera.quaternion.copy(fixedLook);
+    camera.fov=37.5;
+  }
   function drawGrab(w,h){
     const g=monster.grip;
     const {t,rear,wrap,tilt,slam,close}=g;
@@ -143,7 +155,8 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     const mix=THREE.MathUtils.lerp;
     const fit=Math.max(1,.94*h/w);
     const kick=Math.exp(-t*13)*Math.sin(t*46);
-    if(rear){
+    if(slam)stare(g);
+    else if(rear){
       const {lean,hold,twist,slump,bend}=g;
       // 视线沿肩头被扳向她，颈响后仰在她怀里。机位不脱离胸前，也没有落地反弹。
       camera.position.set(.025+.022*wrap+.018*twist-.072*slump,
@@ -153,15 +166,13 @@ export async function createDoorActor(audio=WW.audio,penArm) {
         Math.PI-.07*wrap-1.78*lean-1.11*twist,
         -.14*wrap+.21*hold+1.17*twist,'YXZ');
       frameFace(.282-.032*bend,1.06-.51*bend,.636+.105*bend,slump,-.005,-.026);
-      frameFace(.168-.044*close,.44-.19*close,.59,slam,-.016-.014*close,-.026+.009*close);
-      camera.fov=mix(68-9*slump-12*bend,43-6*close,slam);
+      camera.fov=68-9*slump-12*bend;
     }else{
       const {pull,raise}=g;
       camera.position.set(.028-.021*wrap-.073*pull,1.417-.15*pull,.826-.182*pull).multiplyScalar(s);
       camera.rotation.set(-.60-.074*pull-.124*kick,-.184+.183*pull,-.07+.24*pull+.084*kick,'YXZ');
       frameFace(.35-.042*tilt,-.05+.023*tilt,.107,raise);
-      frameFace(.166-.051*close,.065-.15*close,.085,slam,-.012-.022*close,-.028+.013*close);
-      camera.fov=51-17*raise-2*tilt+10*slam-5*close;
+      camera.fov=51-17*raise-2*tilt;
     }
     camera.fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*fit)*180/Math.PI;
     if(g.dive)impactView(g);
@@ -188,12 +199,14 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     low.target.position.y-=s*(1-near)*.24;
     low.angle=1.22-.57*near;
     if(slam){
-      low.position.set(now.x-.29,now.y-.178,now.z+.164);
-      low.intensity=6.9-2.5*close;
-      rim.position.set(now.x+.18,now.y+.18,now.z-.1);
-      fill.position.set(now.x+.119,now.y-.038,now.z+.21);
-      fill.intensity=.078;
-      rim.intensity=.14;
+      // 狭窄的近轴冷光让两眼都露出来，侧后方不再给头发和肩膀勾边。
+      low.position.set(-.04,-.143,.083).applyQuaternion(fixedLook).add(fixedEye);
+      low.target.position.set(0,.012,-.14).applyQuaternion(fixedLook).add(fixedEye);
+      low.angle=.50;
+      low.intensity=4.93-.67*close;
+      rim.intensity=0;
+      fill.position.set(.045,.03,.06).applyQuaternion(fixedLook).add(fixedEye);
+      fill.intensity=.41;
     }
     if(g.dive){
       const lightUp=ease(g.elapsed,0,.21);
@@ -284,13 +297,16 @@ export async function createDoorActor(audio=WW.audio,penArm) {
   }
 
   // hitch：卡一下最多算多少秒。扑脸不能让卡顿吃掉
-  const run = (signal, seconds, step, hitch = Infinity, impact, presented) => new Promise((resolve, reject) => {
+  const run = (signal, seconds, step, hitch = Infinity, impact, presented, cut=Infinity) => new Promise((resolve, reject) => {
     signal.throwIfAborted();
     let t = 0, last = performance.now(), id;
     const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
     signal.addEventListener('abort', stop, { once: true });
     (function tick(now) {
-      const dt = Math.max(0, now - last) / 1000; last = now; t += Math.min(hitch, dt);
+      const dt = Math.max(0, now - last) / 1000; last = now;
+      const next=t+Math.min(hitch,dt);
+      // 低帧率跨过硬切点时，仍把对视的首帧完整画出来，重音也在这一帧落下。
+      t=t<cut && next>=cut ? cut : next;
       // 终点那次动画帧直接撤画。画完就拆掉的帧不会呈现，反而拖晚了断音。
       if (t>=seconds && rush===1 && !impact) {
         signal.removeEventListener('abort',stop);
@@ -381,7 +397,7 @@ export async function createDoorActor(audio=WW.audio,penArm) {
             cue?.(clip.cues[next][1]);
             next++;
           }
-        });
+        },clip.cues.at(-1)[0]);
       } finally {
         restore();
         if(dive){

@@ -53,6 +53,10 @@ PATCHES = {
             position:camera.getWorldPosition(new THREE.Vector3()).toArray(),
             forward:camera.getWorldDirection(new THREE.Vector3()).toArray(),
             up:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1).toArray(),
+            fov:camera.fov,
+            eyes:rig.pursuer.head.read().map(i=>new THREE.Vector3().fromArray(i.position).project(camera).toArray()),
+            faceAxis:new THREE.Vector3(0,0,1).applyQuaternion(
+              rig.pursuer.head.focus.getWorldQuaternion(new THREE.Quaternion())).toArray(),
             eye:eye.toArray(), ndc:eye.project(camera).toArray()
           },camera);
         });""")
@@ -444,6 +448,10 @@ def check_audio(data, folder):
         report[marker]["offsetMs"] = delta - report["impulse"]["deltaMs"]
     report["offsetMs"] = report["shriek"]["offsetMs"]
     report["periodMs"] = report["shriek"]["periodMs"]
+    # 在总线实录里找贴耳声的末尾，不能只按预定播放时长推算空白。
+    hit = report["shriek"]["sample"]
+    last = int(np.flatnonzero(signal[:hit].any(axis=1))[-1])
+    report["pauseMs"] = (hit - last - 1) * 1000 / rate
     end = data["audioTrim"][1]
     report["tailPeak"] = float(np.max(abs(signal[end - rate//10:end])))
     black = next(r for r in frames if r["kind"] == "black")
@@ -460,6 +468,7 @@ def check_audio(data, folder):
     for marker in markers:
         assert abs(report[marker]["offsetMs"]) <= report[marker]["periodMs"], report
     assert report["tailPeak"] == 0, report
+    assert 30 < report["pauseMs"] < 200, report
     assert cut["tick"] == black["tick"]
     assert abs(report["silence"]["deltaMs"]) <= report["silence"]["periodMs"], report
 
@@ -474,12 +483,14 @@ def check_grab(data):
     assert all(s["dive"] == dive for s in shots)
     assert all(a["elapsed"] < b["elapsed"] or a["elapsed"] == b["elapsed"] == 0
                for a, b in zip(shots, shots[1:]))
-    duration = 2.15 if rear else 1.13
+    duration = 2.10 if rear else 1.08
     assert duration - .11 <= shots[-1]["t"] < duration, shots[-1]
     cues = [e for e in data["events"] if e["kind"] == "cue"]
     beats = ([("embrace", 0, "wet_cloth_slap_2"), ("crack", .95, "crack_tick_2"),
-              ("slump", 1.36, "wet_cloth_slap_1"), ("reveal", 1.95, "kick_shriek")] if rear else
-             [("impact", 0, "wet_cloth_slap_1"), ("pull", .32, "cloth_linen_rustle_1"), ("slam", .93, "kick_shriek")])
+              ("slump", 1.36, "wet_cloth_slap_1"), ("rasp", 1.64, "leak_near_mic_breath"),
+              ("reveal", 1.95, "kick_shriek")] if rear else
+             [("impact", 0, "wet_cloth_slap_1"), ("pull", .32, "cloth_linen_rustle_1"),
+              ("rasp", .62, "leak_near_mic_breath"), ("slam", .93, "kick_shriek")])
     if dive:
         bridge, resume = (.84, .29) if rear else (.68, .14)
         assert all(abs(s["t"] - (resume + max(0, s["elapsed"] - bridge))) < 1e-6 for s in shots)
@@ -499,6 +510,8 @@ def check_grab(data):
         assert t - .001 <= draw["shot"]["elapsed"] < t + .11, (name, draw["shot"])
         sounded = [e["key"] for e in data["events"] if e["kind"] == "sample" and e["tick"] == cue["tick"]]
         assert sounded.count(key) == 1, (name, sounded)
+        if name == "rasp":
+            assert sounded.count("croak_4") == 3, sounded
         if name in ("tackle", "strain"):
             cloth = "ib_walkout_pan_steps" if name == "tackle" else "cloth_linen_rustle_2"
             assert sounded.count(cloth) == 1, (name, sounded)
@@ -513,8 +526,19 @@ def check_grab(data):
     assert hit["wide"] - before["wide"] > .6 and hit["jaw"] < .16, (before, hit)
     assert all(s["grimace"] == int(i >= cut) for i, s in enumerate(shots))
     assert shots[-1]["jaw"] - hit["jaw"] > .23, shots[-1]
-    # 最后 200 毫秒先咬住再松开。按第一帧实际激活时间量到最后一帧。
-    assert .085 < shots[-1]["elapsed"] - hit["elapsed"] <= .20
+    # 首帧已经平视，之后由肩颈前冲。逐帧排除相机追眼、变焦和滚转。
+    assert abs(hit["elapsed"] - beats[-1][1]) < 1e-6
+    left, right = hit["eyes"]
+    assert abs(left[1] - right[1]) < .03 and abs(left[0] + right[0]) < .05, hit
+    assert right[0] - left[0] > 1, hit
+    assert sum(x*y for x, y in zip(hit["forward"], hit["faceAxis"])) < -.999, hit
+    for s in shots[cut:]:
+        assert s["fov"] == hit["fov"] and all(
+            math.dist(s[k], hit[k]) < 1e-6 for k in ("position", "forward", "up")), s
+        assert all(max(map(abs, eye[:2])) < 1 for eye in s["eyes"]), s
+    # 最后 150 毫秒先咬住再松开。按第一帧实际激活时间量到最后一帧。
+    assert abs(duration - hit["t"] - .15) < 1e-6
+    assert .085 < shots[-1]["elapsed"] - hit["elapsed"] <= .15
     if rear:
         if dive:
             # 第二步落地时镜头留在脸侧，不能直接穿过她的头。按实绘双眼中心测量。

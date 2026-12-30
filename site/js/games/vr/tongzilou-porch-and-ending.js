@@ -534,6 +534,13 @@ export class RealRecordedFoleyEngine {
         this.playSample('ib_walkout_pan_steps', { gain:1, rate:1.2, maxDur:.39 });
         this.playSample('breath_in_2', { gain:1.55, rate:.69, pan:.35 });
         return;
+      case 'rasp':
+        // 贴耳的一口气断成三截，最后一次收得最快。扑脸前留出短促的全静音。
+        this.playSample('leak_near_mic_breath',{gain:.39,offset:.71,pan:.75,rate:1.27,maxDur:.215});
+        this.playSample('croak_4',{gain:.83,offset:.20,rate:1.56,pan:.66,maxDur:.065});
+        this.playSample('croak_4',{gain:.72,offset:.225,rate:1.09,pan:.17,delay:.075,maxDur:.078});
+        this.playSample('croak_4',{gain:.52,offset:.26,rate:1.32,pan:-.37,delay:.15,maxDur:.066});
+        return;
       case 'slam':
       case 'reveal':
         this.playSample('thump_low', { gain:.47, rate:cue==='slam' ? 1.35 : .85, maxDur:.2 });
