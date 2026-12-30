@@ -162,11 +162,11 @@
     get busy() { return speaking; },
   };
 
-  // ---------- v2 配音（docs/voice-lines.md）：预生成的在 audio/voice/v2/<ID>.mp3，运行时的走 /api/tts ----------
+  // ---------- 预录配音（docs/voice-lines.md）：预生成的在 audio/voice/lines/<ID>.mp3，运行时的走 /api/tts ----------
   // 同步字幕走直播画面的实时字幕（ui.live.caption），说完就收；声音没开时照样等够这句的时长
-  const V2 = './audio/voice/v2/';
-  let v2P = null;
-  const v2 = () => (v2P = v2P || fetch(V2 + 'manifest.json', {signal: AbortSignal.timeout(6000)}).then((r) => r.json()).then((m) => new Map(m.lines.map((x) => [x.id, x]))));
+  const VOICE_DIR = './audio/voice/lines/';
+  let voiceManifest = null;
+  const voiceLines = () => (voiceManifest = voiceManifest || fetch(VOICE_DIR + 'manifest.json', {signal: AbortSignal.timeout(6000)}).then((r) => r.json()).then((m) => new Map(m.lines.map((x) => [x.id, x]))));
   const estMs = text => 600 + hanCount(text) * 230;
   async function sayUrl(url, text, duration, opts={}) {
     const voiced=url && audible();
@@ -178,7 +178,7 @@
   // 她开口时就合成下一句。只提前准备已经选中、一定会演的台词。
   const waitingVoices=new Map();
   function tableVoice(id) {
-    if(!waitingVoices.has(id))waitingVoices.set(id,v2().then(async lines=>{
+    if(!waitingVoices.has(id))waitingVoices.set(id,voiceLines().then(async lines=>{
       const m=lines.get(id), name=WW.director.st.name;
       const text=id==='TM20' && name ? name+'，以后每天晚上都来这儿做我的同桌，好不好？' : m.text;
       const clip=await tryVoice(text);
@@ -191,7 +191,7 @@
   }
   // 同桌现场合成。固定句断网时用同一句的预录，临时回复保留完整字幕。
   async function say(id, o={}) {
-    const m=(await v2()).get(id);
+    const m=(await voiceLines()).get(id);
     if(!m) throw Error('没有这条配音：'+id);
     const original=m.caption || m.text;
     if(id.startsWith('TM') && audible()) {
@@ -202,7 +202,7 @@
       if(next)ahead(next);
       if(clip)return sayUrl(clip.url,clip.caption,clip.duration,o);
     }
-    return sayUrl(V2+id+'.mp3',original,m.duration*1000,o);
+    return sayUrl(VOICE_DIR+id+'.mp3',original,m.duration*1000,o);
   }
   async function sayLive(text,valid) {
     if(!valid())return;

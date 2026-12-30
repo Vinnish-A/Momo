@@ -9,7 +9,7 @@ from gpu import launch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'playtest'))
 from play import service
 
-clip = Path(__file__).resolve().parents[2] / 'site/audio/voice/v2/LN01.mp3'
+clip = Path(__file__).resolve().parents[2] / 'site/audio/voice/lines/LN01.mp3'
 
 
 def check():

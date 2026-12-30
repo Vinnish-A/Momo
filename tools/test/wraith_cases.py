@@ -24,11 +24,10 @@ CASES = ("stairs", "room314", "door", "outside")
 
 def fingerprints():
     root = HERE.parents[1]
-    assets = root / "Motions/site/models/wraith-v2"
-    paths = [HERE / "wraith_cases.js", Path(__file__).resolve(), root / "site/dev/tongzilou.html",
+    assets = root / "Motions/site/models/pursuer"
+    paths = [HERE / "wraith_cases.js", Path(__file__).resolve(), root / "site/play/tongzilou.html",
              root / "site/js/behind.js", root / "site/js/outside.js", root / "site/js/tower-hunt.js",
-             root / "Motions/site/motions/wraith.js", *sorted(assets.iterdir()),
-             *sorted((assets.parent / "pursuer").glob("*.js")),
+             root / "Motions/site/motions/wraith.js", *sorted(assets.rglob("*")),
              *sorted((assets.parents[1] / "motions").glob("*.js")),
              *sorted((root / "site/js/games/vr").glob("tongzilou-*.js"))]
     return {str(p.relative_to(root)): sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}

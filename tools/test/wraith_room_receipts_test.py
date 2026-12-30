@@ -25,7 +25,7 @@ def probe(kind):
                 ),
             )
 
-        page.route("**/dev/tongzilou.html?*", pause)
+        page.route("**/play/tongzilou.html?*", pause)
         page.goto(base + "/?dev&nowarm=1&at=stairs", wait_until="domcontentloaded")
         page.wait_for_function("!!window.atNode")
         assert page.evaluate("()=>atNode()") == "stairs"

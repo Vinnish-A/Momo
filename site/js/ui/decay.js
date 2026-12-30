@@ -2,7 +2,7 @@
 //   S1：正常。追踪第一次卡住的那一下，整页跟着闪一帧、画面抖一下（全场就这一次）。
 //   S2：几乎什么都没有（噪点淡到看不见）。
 //   S3：偶尔（半分钟到一分钟一次）：一小段字闪成别的（不到一秒）、一帧闪、画面抖一下、画面撕一道；颜色开始发灰；鼠标停着会浮出眼睛（三分钟最多一次）。
-//   S4：频繁（十来秒一次），换成平台那几句（「看看身后」「别答应」…）；她的头像眼睛换成真眼睛；「观看中」的小眼睛变成真眼睛。
+//   S4：频繁（十来秒一次），换成平台那几句（「看看身后」「别答应」…）；她的头像换成黑白正面照；「观看中」的小眼睛变成真眼睛。
 //   高潮：全部让开（高潮有自己的编排）。结束后：留着，慢一点。
 // 不跳脸、不挡路、不弹窗；「减少闪烁」开着时不闪、不抖、不撕（WW.safeMode）。
 // WW.ui.decay.hold(true|false)：导演要安静的时候（最长的安静那三十秒）先按住。
@@ -209,22 +209,23 @@
   doc.addEventListener('visibilitychange', poke);
 
   // ---------------------------------------------------------------- 一直在的变化（不是闪一下的）
-  function swapHerAvatar(on) {
-    const plain = _.asset('img/ui/av-her.svg'), eye = _.asset('img/ui/av-her-eye.svg');
-    _.herAvatar = on ? eye : null;
-    for (const img of doc.querySelectorAll('img')) {
-      const s = img.getAttribute('src') || '';
-      if (on && /av-her\.svg$/.test(s)) img.setAttribute('src', eye);
-      else if (!on && /av-her-eye\.svg$/.test(s)) img.setAttribute('src', plain);
+  function swapHerAvatar(photo) {
+    if (_.herAvatar === photo) return;
+    const previous = _.herAvatar;
+    _.herAvatar = photo;
+    for (const img of doc.images) {
+      if (img.src === previous) img.src = photo;
     }
   }
   let placeholderSet = false;
   function apply() {
-    if (isC()) { de.dataset.decay = 'c'; swapHerAvatar(false); return; }
+    if (isC()) { de.dataset.decay = 'c'; swapHerAvatar(_.hostPhotos.live); return; }
     const lv = S.ended ? 'after' : S.stage >= 4 ? '4' : S.stage === 3 ? '3' : S.stage === 2 ? '2' : '1';
     de.dataset.decay = lv;
-    const late = S.stage >= 4 || S.ended;
-    swapHerAvatar(late);
+    const photos = _.hostPhotos;
+    if (S.climax || S.stage >= 5) swapHerAvatar(photos.memorial);
+    else if (S.stage >= 4 || S.ended) swapHerAvatar(photos.portrait);
+    else swapHerAvatar(photos.live);
     // 第四段：输入框的提示字变成你说过的第一句（你自己的话，灰灰地等着你）
     if (S.stage >= 4 && !S.ended && !placeholderSet && ui.chat && ui.chat.setInput) {
       const f = st().firstMsg;
@@ -258,6 +259,7 @@
     if (e && e.phase === 'after') return;
     clearTimeout(rise);delete de.dataset.stall;
     S.climax = true;
+    if (!isC()) swapHerAvatar(_.hostPhotos.memorial);
     de.classList.add('story-climax');
     showPlayer();
     clearTimeout(S.timer);

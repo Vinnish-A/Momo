@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rebuild } from '/motions/models/pursuer/model.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
-import watcher from '/motions/models/wraith-v2/watcher-data.js';
+import watcher from '/motions/models/pursuer/rig/watcher-data.js';
 
 export function towerWraith(assemble = rebuild) {
   const maps = [];

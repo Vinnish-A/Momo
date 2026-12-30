@@ -1,6 +1,6 @@
 // 《外卖凉了》批跑：不开画面，只跑规则。node tools/playtest/takeout_bots.js [每组几局]
 // 第一次：从六楼开始。重来：头一趟输了的人接着来，外卖已经到手的从一楼拎着袋子上，跟游戏里一样
-const T = require('../../site/js/games/takeout.js'), { makeBot } = require('../../site/dev/takeout-bot.js');
+const T = require('../../site/js/games/takeout.js'), { makeBot } = require('../dev/takeout-bot.js');
 const N = +process.argv[2] || 400, DT = 1 / 60, avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 let bad = 0;
 function play(kind, seed, o) {

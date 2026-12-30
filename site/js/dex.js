@@ -86,7 +86,7 @@
     const it = itemOf(src); return it ? unlock(it.id) : false;
   }
 
-  // 在 314 里把每支舞都看完，给这个称号（dev/tongzilou.html）
+  // 在 314 里把每支舞都看完，给这个称号（play/tongzilou.html）
   function award() { hasTitle = true; writeCk(); wearTitle(true); }
 
   // 称号挂到自己名字后面（聊天）；陪伴榜下次上报时带上（board.js 读 WW.dex.title()）

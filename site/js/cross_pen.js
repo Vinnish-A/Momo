@@ -1,7 +1,7 @@
 // Cross-Screen Draggable 1990s Translucent-Yellow Old Ballpoint Pen (WW.crossPen)
 // Bridges 3D `hero_old_pen` rolling off `STAGE_CONFIG.desk.front` (z=0.75) onto the bottom browser edge,
 // tracks Momo's 3D gaze in real time during drag, hands off back into her 3D cupped hands (Act 1 Beat 5 & Act 5),
-// and ignites the Day 0 VOD card (`ib_portal_glow`) -> launches `dev/tongzilou.html` in Act 5 Reconnect!
+// and ignites the Day 0 VOD card (`ib_portal_glow`) -> launches `play/tongzilou.html` in Act 5 Reconnect!
 (function (root) {
   'use strict';
   const WW = (root.WW = root.WW || {});
@@ -252,7 +252,7 @@
     params.set('slot', String(slot));
     params.set('exited', exited);
     params.set('player', player);
-    return './dev/tongzilou.html?' + params.toString();
+    return './play/tongzilou.html?' + params.toString();
   }
 
   function enterPortal() {

@@ -6,7 +6,7 @@
 
 ```sh
 export PYTHONDONTWRITEBYTECODE=1
-d=site/dev/robust-check
+d=tools/test/robust-check
 python "$d/acts.py"
 python "$d/tabs.py"
 python "$d/check.py" offline

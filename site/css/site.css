@@ -99,7 +99,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoratio
 #topbar { position: relative; z-index: 30; background: var(--card); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .topbar-in { height: 56px; display: flex; align-items: center; gap: 28px; }
 .brand { display: flex; align-items: center; gap: 7px; color: var(--ink); text-decoration: none !important; }
-.brand-mark { width: 36px; height: 36px; border: 2px solid #fff; border-radius: 50%; display: block; transform: rotate(-7deg); box-shadow: 0 1px 3px rgba(60, 30, 40, .28); }
+.brand-mark { width: 36px; height: 36px; border: 2px solid #fff; border-radius: 50%; display: block; box-shadow: 0 1px 3px rgba(60, 30, 40, .28); }
 #site-name { font-family: "WW Brand", var(--sans); font-size: 25px; font-weight: 400; line-height: 1; letter-spacing: 0; white-space: nowrap; }
 .nav { display: flex; gap: 4px; flex: 1; }
 .nav a {

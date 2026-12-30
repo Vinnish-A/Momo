@@ -324,7 +324,12 @@
     const trialChoice = new Promise(resolve => {
       const params = new URLSearchParams(location.search);
       const dialog = document.getElementById('trial');
-      if (['sid', 'slot', 'dev', 'exited'].some(key => params.has(key))) {
+      const trialPage = location.pathname.endsWith('/dev/tongzilou.html');
+      if (!trialPage && !params.get('sid')) {
+        location.replace('../');
+        return;
+      }
+      if (!trialPage || ['sid', 'slot', 'dev', 'exited'].some(key => params.has(key))) {
         dialog.remove();
         resolve(null);
         return;

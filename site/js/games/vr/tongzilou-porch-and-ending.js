@@ -278,19 +278,19 @@ export const FOLEY_FILES = {
   apex_wraith_shatter:           'apex_wraith_shatter.mp3',
   apex_bright_room_tone:         'heavy_rain_waterfall_wash_loop.mp3',
 
-  // 她在筒子楼里的碎念（docs/voice-lines.md 三；处理参数见 audio/voice/v2/manifest.json）
-  ch01: '../voice/v2/CH01_wet.mp3',
-  ch02: '../voice/v2/CH02_wet.mp3',
-  ch03: '../voice/v2/CH03_wet.mp3',
-  ch05: '../voice/v2/CH05_wet.mp3',
-  ch06: '../voice/v2/CH06_wet.mp3',
-  ch07: '../voice/v2/CH07_wet.mp3',
-  ch08: '../voice/v2/CH08_wet.mp3',
-  ch09: '../voice/v2/CH09_wet.mp3',
-  ch10: '../voice/v2/CH10_wet.mp3',
-  ch11: '../voice/v2/CH11_wet.mp3',
-  ch12: '../voice/v2/CH12_wet.mp3',
-  ch_door: '../voice/v2/CH_door.mp3'
+  // 她在筒子楼里的碎念（docs/voice-lines.md 三；处理参数见 audio/voice/lines/manifest.json）
+  ch01: '../voice/lines/CH01_wet.mp3',
+  ch02: '../voice/lines/CH02_wet.mp3',
+  ch03: '../voice/lines/CH03_wet.mp3',
+  ch05: '../voice/lines/CH05_wet.mp3',
+  ch06: '../voice/lines/CH06_wet.mp3',
+  ch07: '../voice/lines/CH07_wet.mp3',
+  ch08: '../voice/lines/CH08_wet.mp3',
+  ch09: '../voice/lines/CH09_wet.mp3',
+  ch10: '../voice/lines/CH10_wet.mp3',
+  ch11: '../voice/lines/CH11_wet.mp3',
+  ch12: '../voice/lines/CH12_wet.mp3',
+  ch_door: '../voice/lines/CH_door.mp3'
 };
 
 // real/ 下的实录统一做到约 -16 LUFS（audio/sfx/real/manifest.json）。这里按被替换的旧文件实测响度对齐（短声比最大瞬时响度，

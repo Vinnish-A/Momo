@@ -10,11 +10,11 @@ from build_wraith_trial import ROOT, PREVIEW
 
 def build(variant):
     folder, label = {
-        "steps": ("MomoMotion", "原速对照 · 左旧右新 · 26 秒"),
-        "shoulder": ("MomoShoulder", "原速对照 · 左旧右新 · 21.5 秒"),
-        "elbow": ("MomoElbow", "快跑三栏对照 · 含半速回放 · 17 秒"),
+        "steps": ("motion", "原速对照 · 左旧右新 · 26 秒"),
+        "shoulder": ("shoulder", "原速对照 · 左旧右新 · 21.5 秒"),
+        "elbow": ("elbow", "快跑三栏对照 · 含半速回放 · 17 秒"),
     }[variant]
-    source = ROOT / "art" / folder
+    source = ROOT / "art/wraith" / folder
     out = PREVIEW / variant
     page = (source / "Momo.html").read_text()
     head, module = page.split('<script type="module">window.momoSource=', 1)

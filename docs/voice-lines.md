@@ -187,7 +187,7 @@ TM07 原文是 `不过我们还是打字吧`。她全程开口以后，这一句
 
 ## 实现备注
 
-- 预生成的文件放在 `site/audio/voice/v2/`，文件名用台词 ID，另写 `manifest.json` 记录 ID、台词、分组、时长。
+- 预生成的文件放在 `site/audio/voice/lines/`，文件名用台词 ID，另写 `manifest.json` 记录 ID、台词、分组、时长。
 - 同桌模式在 `site/js/climax.js`，清场时通过 `/api/tts` 合成第一句，等她开口再准备下一句。问玩家愿不愿意留下时，她先叫他的名字。
 - 轻念昵称由 Mogents 判断"点名"以后，Momo 播对应的 NM 文件。
 - 筒子楼碎念在 `site/js/games/vr/` 的筒子楼脚本里，按女鬼的位置做空间声；临门那 1 秒三句叠放、加速。

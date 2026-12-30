@@ -1,5 +1,5 @@
 // 《换我问你》批跑：不开画面，只跑规则。node tools/playtest/ask_bots.js [每组几局]
-const T = require('../../site/js/games/ask.js'), { makeBot, FACTS } = require('../../site/dev/ask-bot.js');
+const T = require('../../site/js/games/ask.js'), { makeBot, FACTS } = require('../dev/ask-bot.js');
 const N = +process.argv[2] || 1000, DT = 1 / 60, avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 let bad = 0;
 console.log('组别                  胜率    赢的用时  最长   输的用时 | 前四道对几道  圈错  超时 | 每道题答完用几秒            | 没圈上几次  卡死');

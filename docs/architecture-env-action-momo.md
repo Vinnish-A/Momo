@@ -118,7 +118,7 @@
 从筒子楼读取骨架，生成原版 VRM 和白脸替身数据。
 
 ```bash
-python3 Motions/tools/build_momo_wraith.py --tower site/dev/tongzilou.html
+python3 Motions/tools/build_momo_wraith.py --tower site/play/tongzilou.html
 ```
 
 ## 6. 留给做动作的模型的空位

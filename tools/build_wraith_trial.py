@@ -6,7 +6,7 @@ from shutil import copyfile
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-PREVIEW = ROOT / "site/preview/wraith"
+PREVIEW = ROOT / "tools/preview/wraith"
 OUT = PREVIEW / "stride"
 SCRIPTS = ("wraith", "wraith-v2-walk", "wraith-v2-hunt", "wraith-v2-presence", "pursuer-arm")
 

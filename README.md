@@ -13,6 +13,7 @@
 | 改剧情 | [分幕剧情目录](docs/storyline/README.md) |
 | 开发第五幕追逐模型 | [任务与分工](docs/wraith/README.md)、[独立验收规程](docs/wraith/acceptance.md)、[开工前审查记录](docs/wraith/review-2026-12-28.md) |
 | 改台词和文案 | [中文写作规范](docs/chinese-writing.md)、[沉浸规则](docs/immersion-rules.md) |
+| 试包、核对正式入口和资源范围 | [桌面版资源和试包](docs/desktop.md) |
 | 改代码 | [AGENTS.md](AGENTS.md)（什么不许做）、[开发规范](docs/development.md)（改动放在哪个仓库） |
 | 查什么已经废掉、不许再用 | [糟粕目录](docs/discarded.md) |
 | 查接口、跑验收 | [后端交接](docs/backend-architecture-handoff.md) |

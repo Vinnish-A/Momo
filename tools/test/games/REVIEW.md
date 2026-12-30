@@ -56,7 +56,7 @@
 在主仓根目录执行，使用 Python Playwright 和 Chromium。试玩脚本拦截页面请求，从站点和静态素材目录只读加载，浏览器不连接真实会话。联测另起临时服务，使用随机端口和临时 MOMO_STATE。
 
 ```bash
-cd site/js/games
+cd tools/test/games
 python review.py --base 142b80619
 python review.py
 python review.py --assist muto diff hanky bixian

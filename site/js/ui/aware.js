@@ -19,7 +19,7 @@
     const m = mark(); const a = A();
     if (!m || swapped || !a || !a.may(9)) return false;
     const real = stageN() >= 3 && Math.random() < 0.5;
-    swapped = { src: m.getAttribute('src') };
+    swapped = true;
     m.setAttribute('src', real ? REAL : CLOSED);
     m.classList.add('is-other');
     a.did(9);
@@ -30,7 +30,7 @@
   function restore() {
     clearTimeout(restoreT);
     const m = mark(); if (!m || !swapped) return;
-    m.setAttribute('src', _.herAvatar || swapped.src || _.asset('img/ui/av-her.svg'));
+    m.setAttribute('src', _.herAvatar);
     m.classList.remove('is-other');
     swapped = null;
   }

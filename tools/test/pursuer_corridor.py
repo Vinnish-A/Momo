@@ -28,7 +28,7 @@ from pursuer_study import snapshot
 from wraith_browser import lab_browser
 
 
-FILES = ('tools/test/pursuer_corridor.py', 'site/dev/tongzilou.html', 'site/js/tower-hunt.js',
+FILES = ('tools/test/pursuer_corridor.py', 'site/play/tongzilou.html', 'site/js/tower-hunt.js',
          'site/js/games/vr/tongzilou-wraith.js')
 ANCHOR = 'const wraithActor = towerWraith();'
 PATCH = """import {rebuild as t1Rebuild} from '/motions/models/pursuer/model.js';

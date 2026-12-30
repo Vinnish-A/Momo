@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>寞寞 · 模型头像</title>
+<style>
+body{margin:0;background:#202024;color:#f6f1eb;font:15px system-ui,sans-serif;text-align:center}
+main{margin:5vh auto;width:min(94%,1070px)}
+h1{font-size:21px;font-weight:500;letter-spacing:.15em;margin:0 0 22px}
+fieldset{display:inline-flex;border:1px solid #555158;border-radius:10px;padding:3px;gap:2px;margin:0 0 4vh}
+button{font:inherit;font-size:14px;background:transparent;color:#dbd5d2;border:0;padding:7px 14px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:#f1d3ca;color:#302629}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:min(4vw,44px)}
+a{color:inherit;text-decoration:none;display:block}
+img,canvas{border-radius:50%}
+a img,a canvas{width:100%;height:auto;display:block;margin-bottom:18px}
+canvas{image-rendering:pixelated}
+[hidden]{display:none}
+div{display:flex;align-items:center;justify-content:center;gap:18px;margin:20px 0}
+p{color:#c6c4c5;font-size:13px;line-height:1.8;margin:0}
+@media(max-width:640px){section{grid-template-columns:1fr} article{width:min(77vw,320px);margin:auto}button{padding:7px 9px} main{margin:4vh auto}}
+</style>
+<main>
+<h1>寞寞 · 头像对照</h1>
+<fieldset aria-label="像素化预览">
+<button value="0" aria-pressed="false">原图</button>
+<button value="192" aria-pressed="false">192 px</button>
+<button value="128" aria-pressed="true">128 px</button>
+<button value="96" aria-pressed="false">96 px</button>
+</fieldset>
+<section>
+<article>
+<a href="/preview/avatar/originals/selfie.png?v=14"><img src="/preview/avatar/originals/selfie.png?v=14" alt="寞寞从斜上方比耶自拍"><canvas hidden></canvas>直播间 · 比耶自拍</a>
+<div><img src="/preview/avatar/originals/selfie.png?v=14" width="64" height="64" alt=""><img src="/preview/avatar/originals/selfie.png?v=14" width="32" height="32" alt=""></div>
+</article>
+<article>
+<a href="/preview/avatar/originals/portrait.png?v=13"><img src="/preview/avatar/originals/portrait.png?v=13" alt="寞寞的透明底黑白正面照"><canvas hidden></canvas>黑白 · 正面照</a>
+<div><img src="/preview/avatar/originals/portrait.png?v=13" width="64" height="64" alt=""><img src="/preview/avatar/originals/portrait.png?v=13" width="32" height="32" alt=""></div>
+</article>
+<article>
+<a href="/preview/avatar/originals/memorial.png?v=12"><img src="/preview/avatar/originals/memorial.png?v=12" alt="寞寞追逐版遗照"><canvas hidden></canvas>追逐 · 遗照</a>
+<div><img src="/preview/avatar/originals/memorial.png?v=12" width="64" height="64" alt=""><img src="/preview/avatar/originals/memorial.png?v=12" width="32" height="32" alt=""></div>
+</article>
+</section>
+<p>小图为 64 和 32 像素预览<br>点击大图查看 1024 × 1024 原图</p>
+</main>
+<script>
+const buttons = document.querySelectorAll('button');
+const photos = document.querySelectorAll('article a img');
+function preview(size) {
+  for (const button of buttons) button.setAttribute('aria-pressed', Number(button.value) === size);
+  for (const photo of photos) {
+    const canvas = photo.nextElementSibling;
+    if (size) {
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(photo, 0, 0, size, size);
+    }
+    photo.hidden = !!size;
+    canvas.hidden = !size;
+    for (const thumb of photo.closest('article').querySelectorAll('div img')) {
+      thumb.src = size ? canvas.toDataURL() : photo.src;
+    }
+  }
+}
+for (const button of buttons) button.disabled = true;
+Promise.all([...photos].map(photo => photo.decode())).then(() => {
+  preview(128);
+  for (const button of buttons) {
+    button.disabled = false;
+    button.onclick = () => preview(Number(button.value));
+  }
+});
+</script>
+</html>

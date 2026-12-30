@@ -1,5 +1,5 @@
 // 《弹幕护体》批跑：不开画面，只跑规则。node tools/playtest/shield_bots.js [每组几局] [只跑名字里带这几个字的组，用逗号隔开]
-const T = require('../../site/js/games/shield.js'), { makeBot } = require('../../site/dev/shield-bot.js');
+const T = require('../../site/js/games/shield.js'), { makeBot } = require('../dev/shield-bot.js');
 const N = +process.argv[2] || 1000, ONLY = process.argv[3]?.split(','), DT = 1 / 60, avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 // 今晚公屏上的话：聊天记录里那些
 const lines = require('../../site/data/chat/scrollback.json').today.filter((m) => m.kind === 'viewer').map((m) => ({ user: m.user, text: m.text, self: false })).concat(['有人吗', '你在写什么', '你怎么不理我', '这题选C吧'].map((text) => ({ user: '我', text, self: true })));

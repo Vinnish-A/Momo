@@ -43,7 +43,7 @@
 | `Hair` 和 `Body` | `Hair_00_HAIR` 16,600 三角面，`HairBack_00_HAIR` 另有 1,420 面，后者在 `Body` 下 | 原版弧线、发量和分缝。漏取后发片会露头皮 |
 | `Face` | 66 个形变目标，虹膜、眼白、高光等分材质 | 原脸、眼部、表情与头颈接缝。检查与 `Body` 共享边界的蒙皮 |
 
-以 VRM 的人体骨骼语义对接[追逐骨架](../../Motions/site/models/wraith-v2/watcher-data.js)。例如 `leftUpperArm → upperArmL`、`leftLowerArm → lowerArmL`、`leftHand → handL`、`rightEye → eyeR`。逐项记录父节点、静止朝向、逆绑定矩阵和重新分配的权重。当前追逐数据含 63 个骨骼节点，源文件中发束和衣服另有弹簧骨，不能按索引直拷。交接前分别抬左右臂、转头、转眼再复位，检查左右、轴向和接缝。
+以 VRM 的人体骨骼语义对接[追逐骨架](../../Motions/site/models/pursuer/rig/watcher-data.js)。例如 `leftUpperArm → upperArmL`、`leftLowerArm → lowerArmL`、`leftHand → handL`、`rightEye → eyeR`。逐项记录父节点、静止朝向、逆绑定矩阵和重新分配的权重。当前追逐数据含 63 个骨骼节点，源文件中发束和衣服另有弹簧骨，不能按索引直拷。交接前分别抬左右臂、转头、转眼再复位，检查左右、轴向和接缝。
 
 ## A1 和 A2 · 先看她抬眼
 

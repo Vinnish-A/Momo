@@ -40,12 +40,12 @@ def snapshot(source, extra=()):
     if data['git']:
         data.update(momo=git('.', 'rev-parse', 'HEAD'), pointer=git('.', 'ls-tree', 'HEAD', 'Motions'),
                     motions=git('Motions', 'rev-parse', 'HEAD'),
-                    changes=git('.', 'status', '--short', '--', 'site/preview/pursuer', 'tools/test/pursuer*'),
+                    changes=git('.', 'status', '--short', '--', 'tools/preview/pursuer', 'tools/test/pursuer*'),
                     motionChanges=git('Motions', 'status', '--short', '--', 'site'))
     elif source != REPO_ROOT:
         raise ValueError('--source 须指向 Git 工作树')
     for pattern in ['tools/test/pursuer_study.py', 'tools/test/wraith_browser.py',
-                    'site/preview/pursuer/**/*', 'Motions/site/**/*pursuer*', 'Motions/site/**/pursuer/**/*',
+                    'tools/preview/pursuer/**/*', 'Motions/site/**/*pursuer*', 'Motions/site/**/pursuer/**/*',
                     'Motions/site/models/momo-aloof.vrm', *extra]:
         for path in sorted(REPO_ROOT.glob(pattern)):
             if path.is_file():

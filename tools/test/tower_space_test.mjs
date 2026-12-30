@@ -4,7 +4,7 @@ import {gallery, resolveGallery} from '../../site/js/tower-gallery.js';
 import {publicRoute, publicStep, publicSight, publicExits, coverSpots} from '../../site/js/tower-space.js';
 
 // 直接运行游戏的移动解算器。把两排门都设成打开的空屋，斜切进任意一间都失败。
-const page = readFileSync(new URL('../../site/dev/tongzilou.html', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../site/play/tongzilou.html', import.meta.url), 'utf8');
 function source(start, end) {
   const a = page.indexOf(start), b = page.indexOf(end,a);
   assert(a >= 0 && b > a, start);

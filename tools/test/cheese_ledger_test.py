@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "playtest/real"))
 from room import room
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = json.loads((ROOT / "site/audio/voice/v2/manifest.json").read_text())
+MANIFEST = json.loads((ROOT / "site/audio/voice/lines/manifest.json").read_text())
 LINES = {
     m["id"]: m.get("caption") or m["text"]
     for m in MANIFEST["lines"]

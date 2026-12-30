@@ -86,7 +86,7 @@
       return;
     }
     const stop = WW.horror.pound(3.6);
-    const voice = A().voice('./audio/voice/v2/TM34.mp3', { close: true, delay: 3.7 });
+    const voice = A().voice('./audio/voice/lines/TM34.mp3', { close: true, delay: 3.7 });
     await new Promise(resolve => {
       const timer = setTimeout(resolve, 5000);
       back.onclick = () => {

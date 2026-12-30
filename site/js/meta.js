@@ -205,18 +205,12 @@
 
   // ---------------------------------------------------------------- 系统通知
   // 第二幕起，整局只在后台叫一次。结局的晚九点另算。
-  let notifIcon = './img/ui/av-her.svg';
-  function rasterIcon() {          // 有的系统通知不认 SVG 图标：先画成 PNG
-    const im = new Image();
-    im.onload = () => { try { const c = doc.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(im, 0, 0, 128, 128); notifIcon = c.toDataURL('image/png'); } catch (e) { /* ignore */ } };
-    im.src = './img/ui/av-her.svg';
-  }
   M.notifyState = () => { try { return 'Notification' in root ? root.Notification.permission : 'unsupported'; } catch (e) { return 'unsupported'; } };
   M.sysNotify = () => root.isSecureContext !== false && M.notifyState() === 'granted' && WW.ui.bell.isOn();
   async function sysNotify(body, o, allowed) {
     if (!M.sysNotify()) return false;
     try {
-      const n = new root.Notification(o.title || '寞寞自习', { body, icon: notifIcon, tag: o.tag || 'momo', silent: false });
+      const n = new root.Notification(o.title || '寞寞自习', { body, icon: WW.ui._.herAvatar, tag: o.tag || 'momo', silent: false });
       n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };
       return true;
     } catch (e) {
@@ -226,7 +220,7 @@
         await navigator.serviceWorker.register('./notify-sw.js');
         const worker = await navigator.serviceWorker.ready;
         if (!allowed() || !M.sysNotify()) return false;
-        await worker.showNotification(o.title || '寞寞自习', {body, icon:notifIcon, tag:o.tag || 'momo'});
+        await worker.showNotification(o.title || '寞寞自习', {body, icon:WW.ui._.herAvatar, tag:o.tag || 'momo'});
         return true;
       } catch (error) { console.warn('系统通知未送达', error.name); return false; }
     }
@@ -240,7 +234,7 @@
       try { card && card.close && card.close(); } catch (e) { /* ignore */ }
       emit('meta:notifyclick', { text, after: !!o.after });
     };
-    try { card = f({ from: o.from || '寞寞', avatar: o.avatar || './img/ui/av-her.svg', text, kind: o.kind || 'dm', at: Date.now(), ms: o.ms || 9000, onClick }); } catch (e) { return false; }
+    try { card = f({ from: o.from || '寞寞', avatar: o.avatar || WW.ui._.herAvatar, text, kind: o.kind || 'dm', at: Date.now(), ms: o.ms || 9000, onClick }); } catch (e) { return false; }
     return true;
   }
   let notifying = false;
@@ -1173,7 +1167,6 @@
   try { bc = new root.BroadcastChannel('momo-meta'); bc.onmessage = onBc; } catch (e) { bc = null; }
   root.addEventListener('pagehide', () => post({ type: 'bye' }));
   consoleHello();
-  rasterIcon();
 
   WW.meta = M;
 })(window);

@@ -548,12 +548,12 @@
     if (WW.meta?.notify) { WW.meta.notify(body, { after: true, tag: 'momo-21' }); return; }
     try {
       if (WW.ui.notify.enabled() && root.Notification?.permission === 'granted') {
-        const n = new root.Notification('寞寞自习', { body, icon: './img/ui/av-her.svg', tag: 'momo-21' });
+        const n = new root.Notification('寞寞自习', { body, icon: WW.ui._.herAvatar, tag: 'momo-21' });
         n.onclick = () => { root.focus(); n.close(); };
         return;
       }
     } catch (e) { /* fall through to the in-page card */ }
-    try { WW.ui?.inpageNotify?.({ from: '寞寞', avatar: './img/ui/av-her.svg', text: body, kind: 'dm', at: Date.now(), ms: 9000 }); } catch (e) { /* ignore */ }
+    try { WW.ui?.inpageNotify?.({ from: '寞寞', avatar: WW.ui._.herAvatar, text: body, kind: 'dm', at: Date.now(), ms: 9000 }); } catch (e) { /* ignore */ }
   }
 
   Object.defineProperty(H, 'lastHidden', { get: () => H.lastHiddenAt });

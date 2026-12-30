@@ -96,7 +96,12 @@
     'wind': 'star', 'nanfeng': 'star', 'grey': 'default', 'gray': 'default', 'person': 'default',
     'momo': 'her', 'host': 'her',
   };
-  _.herAvatar = null;
+  _.hostPhotos = {
+    live: _.asset('motions/assets/avatar/selfie.png'),
+    portrait: _.asset('motions/assets/avatar/portrait.png'),
+    memorial: _.asset('motions/assets/avatar/memorial.png'),
+  };
+  _.herAvatar = _.hostPhotos.live;
   _.named = () => !!WW.director?.st?.name;   // 没起名字：没有热可可和积分，也不攒
   _.avatarUrl = function (av, name) {
     let k = av;
@@ -105,7 +110,7 @@
     if (!k || !AV_KEYS.has(k)) k = AV_BY_NAME[name] || (k && AV_BY_NAME[k]) || 'default';
     // 玩家自己没挑头像：和 27、路人的灰头像分开。存档和榜单里记的还是 default
     if (k === 'default' && name && name === (ui.chat?.self?.().name || '我')) k = 'me';
-    if (k === 'her' && _.herAvatar) return _.herAvatar;
+    if (k === 'her') return _.herAvatar;
     return _.asset('img/ui/' + (AV_FILE[k] || 'av-' + k + '.svg'));
   };
 

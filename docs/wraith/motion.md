@@ -8,13 +8,13 @@
 
 ## 快跑右肘对照 · 12 月 29 日
 
-[17 秒三栏视频](https://momo.3q.hair/preview/wraith/elbow/compare.mp4)从左至右是 [Poly Molly 女高中生](https://polymolly.dev/characters/student-jp-f)的 Run、寞寞右肩版 `6aa44bc` 和屈肘版 `8a0281b`。参考角色按左脚着地对齐步相，随寞寞的步频重放。前 11 秒看右侧近景、全身、斜前和正面，最后 6 秒看半速侧面。[交互页](https://momo.3q.hair/preview/wraith/elbow/)保留两版寞寞，源 GLB 只用于本地取样和渲染。运行 `python3 -B tools/build_wraith_steps.py elbow` 从 `art/MomoElbow` 重建。
+[17 秒三栏视频](https://momo.3q.hair/preview/wraith/elbow/compare.mp4)从左至右是 [Poly Molly 女高中生](https://polymolly.dev/characters/student-jp-f)的 Run、寞寞右肩版 `6aa44bc` 和屈肘版 `8a0281b`。参考角色按左脚着地对齐步相，随寞寞的步频重放。前 11 秒看右侧近景、全身、斜前和正面，最后 6 秒看半速侧面。[交互页](https://momo.3q.hair/preview/wraith/elbow/)保留两版寞寞，源 GLB 只用于本地取样和渲染。运行 `python3 -B tools/build_wraith_steps.py elbow` 从 `art/wraith/elbow` 重建。
 
 肩到肘与腕到肘的两向量夹角在参考原片中约 95°。对比稳定快跑中肘落到肩后 12.5 厘米以外的帧，上一版平均约 123°，本版约 93°。前摆时寞寞的大臂抬得较少，额外折起前臂。20、30、60 Hz 三档快跑的肩、肘关节中心与原版一致。近扑沿当时手位过渡，起势约 0.1 秒的肘点有变化。试装证据在 `tools/playtest/runs/20261229-elbow`。此版已于 12 月 29 日接入正式游戏。以下是此前试装时的记录。
 
 ## 右肩摆臂试装 · 12 月 29 日
 
-[右肩预览](https://momo.3q.hair/preview/wraith/shoulder/)可在同一帧切换 Motions 的 `8547533` 和 `6aa44bc`。[原速对照](https://momo.3q.hair/preview/wraith/shoulder/compare.mp4)左旧右新。开头六秒从斜前、侧面和斜后看小跑，接着六秒看快走，后面是折返、急停和上楼。用 `python3 -B tools/build_wraith_steps.py shoulder` 从 `art/MomoShoulder` 生成预览。正式游戏指针不变。
+[右肩预览](https://momo.3q.hair/preview/wraith/shoulder/)可在同一帧切换 Motions 的 `8547533` 和 `6aa44bc`。[原速对照](https://momo.3q.hair/preview/wraith/shoulder/compare.mp4)左旧右新。开头六秒从斜前、侧面和斜后看小跑，接着六秒看快走，后面是折返、急停和上楼。用 `python3 -B tools/build_wraith_steps.py shoulder` 从 `art/wraith/shoulder` 生成预览。正式游戏指针不变。
 
 右腕避开衣服时由前臂侧摆，右肘随上臂绕肩走。胸廓已经转动时，锁骨减少前送。急停、转身、上下楼共用这一套自由摆臂，抓人、撑地仍按掌根目标解算。左侧沿用上次试装。直道小跑 60 Hz 下，右肩相对颈部前后行程从约 87 毫米减到 68 毫米。右肘相对肩的前端从肩后 23 毫米移到肩前 4 毫米，后端从肩后 179 毫米收至 152 毫米。三档步进、实绘和脚本见 `tools/playtest/runs/20261229-shoulder`。沿用上轮左臂专项，未重签整关。
 
@@ -22,7 +22,7 @@
 
 [双版本预览](https://momo.3q.hair/preview/wraith/steps/)可暂停在同一帧切换 `503914d` 和 `8547533`，默认显示后者。[26 秒原速对照](https://momo.3q.hair/preview/wraith/steps/compare.mp4)左旧右新。0 秒急停，5 秒右臂，12 秒眼睛，18 秒转身，22 秒左臂。试装使用 [Poly Molly 高中生角色](https://polymolly.dev/characters/student-jp-f)的走跑肩臂数据，按[许可](https://polymolly.dev/license)改绑后嵌入预览。源文件不发布，正式游戏指针不变。
 
-用 `python3 -B tools/build_wraith_steps.py` 从本地 `art/MomoMotion` 生成。构建时核对内嵌 VRM 与公网共用模型。动作证据在 `tools/playtest/runs/20261229-student-step`。旧版快走左肘行程上限与主动摆臂冲突，试装单独测上臂相对肩的行程和小臂相对肘的晃动，未重签整关。
+用 `python3 -B tools/build_wraith_steps.py` 从本地 `art/wraith/motion` 生成。构建时核对内嵌 VRM 与公网共用模型。动作证据在 `tools/playtest/runs/20261229-student-step`。旧版快走左肘行程上限与主动摆臂冲突，试装单独测上臂相对肩的行程和小臂相对肘的晃动，未重签整关。
 
 ## 少女步态试装 · 12 月 29 日
 
@@ -71,13 +71,13 @@
 
 [步态](../../Motions/site/motions/wraith-v2-walk.js)按实走距离换步。直道通常从 `glide` 进入 `rush`，过弯才用 `sidle`。玩家在近处面朝她连续退开时，她有机会插入一次 `step_hop`，两拍后恢复快走。快走时双脚各走一条线，手腕跟着肘摆过衣摆。加速时身子稍向前倾，左肩沉下去。第一步按原来的落点接重，随步幅逐渐加大侧移、收起后脚。脚掌落下，膝盖屈曲，髋压低再回弹，普通步行时始终有一脚着地。小跑由 [ACCAD 女性动捕](../../Motions/site/models/pursuer/SOURCES.md#小跑动捕) 驱动。右肘与左脚对摆，前臂向胸前折回，掌心朝内，指尖松曲。左上臂随肩走，小臂仍由重力带动。要笔时才把右掌捧高。追近后才突然伸手，手腕从当前步相绕过衣摆，向前扣抓。
 
-在[预览](../../site/preview/wraith/viewer.js)依次看 `sidle`、`turn`、`startStop`。左右渐弯时，肩先朝出口转，身体往弯心压，外侧手臂维持平衡。突转时按转角用两到三步换脚，前脚踩住，后脚收回来。停步时先收悬空脚，重新起步用现有脚位决定哪条腿先走。路径仍由关卡决定，改变模型朝向不延缓追逐或判死。进入楼梯、贴耳和近扑时退出转身，瞬移后清掉旧的落脚点。
+在[预览](../../tools/preview/wraith/viewer.js)依次看 `sidle`、`turn`、`startStop`。左右渐弯时，肩先朝出口转，身体往弯心压，外侧手臂维持平衡。突转时按转角用两到三步换脚，前脚踩住，后脚收回来。停步时先收悬空脚，重新起步用现有脚位决定哪条腿先走。路径仍由关卡决定，改变模型朝向不延缓追逐或判死。进入楼梯、贴耳和近扑时退出转身，瞬移后清掉旧的落脚点。
 
 直道加速时若还相距超过 7.4 米，允许在这段追逐里失衡一次。肩先侧倒，腿跟上，约 0.355 至 0.455 秒用右掌撑住地面，松手后腰背先直，脸晚半拍才抬。被水房转向打断时，右手立即离地，一脚承重，另一脚收回，双脚按落点重新解算。起身不延长关卡的硬直。起跑、速度和触发距离共用 [chasePace](../../site/js/tower-hunt.js)。
 
-[动作预览](../../site/preview/wraith/viewer.js)和关卡的身体与小臂用同一段时间与位移。补帧时等分步长，每步都推进肘下惯性。几束残连组织限制横摆，停步时允许一次前荡再收住。指尖接近地面时只能向外让，左手永不承重。
+[动作预览](../../tools/preview/wraith/viewer.js)和关卡的身体与小臂用同一段时间与位移。补帧时等分步长，每步都推进肘下惯性。几束残连组织限制横摆，停步时允许一次前荡再收住。指尖接近地面时只能向外让，左手永不承重。
 
-[现行扑抓](../../Motions/site/motions/wraith-v2-hunt.js)的 `blackout_blink_lunge` 由右手主动扑近。该动作在追逐距离小于 2.5 米时就可能进入，玩家还跑得掉。[筒子楼](../../site/dev/tongzilou.html)保留水平距离小于 0.86 米、高差小于 1.15 米的贴身抓获。跑动前扑时，关卡还会检查[右手指尖和掌缘扫过的范围](lightness-20261230.md)。肩膀擦过但手指没有碰到，且仍在贴身距离外，就能躲开。两条判定共用硬直、安全屋、真门、门厅和外廊的限制，命中只触发一次抓获。直接贴近、楼梯追上和熄灯移位都可能跳过部分前奏。
+[现行扑抓](../../Motions/site/motions/wraith-v2-hunt.js)的 `blackout_blink_lunge` 由右手主动扑近。该动作在追逐距离小于 2.5 米时就可能进入，玩家还跑得掉。[筒子楼](../../site/play/tongzilou.html)保留水平距离小于 0.86 米、高差小于 1.15 米的贴身抓获。跑动前扑时，关卡还会检查[右手指尖和掌缘扫过的范围](lightness-20261230.md)。肩膀擦过但手指没有碰到，且仍在贴身距离外，就能躲开。两条判定共用硬直、安全屋、真门、门厅和外廊的限制，命中只触发一次抓获。直接贴近、楼梯追上和熄灯移位都可能跳过部分前奏。
 
 **判死后才进入抓获特写。** `caught → strike → behind.grab` 在玩家回头角度并入朝向后，按她是否位于视野后半圈选一次[抓获动作](../../Motions/site/motions/wraith-grab.js)。玩家还跑得掉时，沿用近扑和扑空。抓获后停住楼内模拟，真实楼道跟着[镜头](../../site/js/behind.js)换角度。近景用同一角色装配，接过玩家原来的双手和笔。寞寞受伤的左小臂继续被动摆动。
 

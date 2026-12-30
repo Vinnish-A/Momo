@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 here = Path(__file__).resolve().parent
-site = here.parents[1]
+site = here.parents[2] / "site"
 parser = argparse.ArgumentParser()
 parser.add_argument("games", nargs="*")
 parser.add_argument("--runs", type=int, default=60)

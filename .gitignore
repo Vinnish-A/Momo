@@ -32,3 +32,18 @@ Thumbs.db
 
 # 试玩的原始产物（截图、日志、会话记录），只留 reports/ 里的报告
 tools/playtest/runs/
+
+# 本地打包产物和开发预览录制，游戏运行不依赖这些文件。
+/build/
+/tools/preview/**/*.mp4
+/tools/preview/**/*.mp3
+/tools/preview/**/*.jpg
+/tools/preview/glory/
+/tools/preview/wraith/stride/
+/tools/preview/wraith/light/
+/tools/preview/wraith/steps/
+/tools/preview/wraith/elbow/
+/tools/preview/wraith/shoulder/
+/tools/preview/wraith/doorlight/
+/tools/preview/wraith/decay/*
+!/tools/preview/wraith/decay/index.html

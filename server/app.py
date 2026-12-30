@@ -182,7 +182,21 @@ for name in MOTION_IMAGE_DIRS:
     app.mount(f'/img/{name}', StaticFiles(directory=MOTION_IMAGES / name), name=f'motions-{name}')
 if (MOTION_VIDEOS / 'phone').is_dir():
     app.mount('/video/phone', StaticFiles(directory=MOTION_VIDEOS / 'phone'), name='motions-video-phone')
-# the stage code (rig, performer, Motions action suites) is loaded straight from the Motions checkout
+
+
+# 开发工具和展示录像不随客户端分发。独立试玩和正式剧情共用楼内场景。
+@app.api_route('/dev/tongzilou.html', methods=['GET', 'HEAD'])
+def tower_trial():
+    return FileResponse(SITE / 'play/tongzilou.html')
+
+
+app.mount('/dev', StaticFiles(directory=ROOT / 'tools/dev', html=True), name='dev')
+app.mount('/preview/avatar/originals', StaticFiles(directory=MOTIONS / 'review/avatar'), name='avatar-originals')
+app.mount('/preview', StaticFiles(directory=ROOT / 'tools/preview', html=True), name='preview')
+if (ROOT / 'tools/preview/glory').is_dir():
+    app.mount('/glory', StaticFiles(directory=ROOT / 'tools/preview/glory', html=True), name='glory-preview')
+
+# 舞台和动作仍直接取自 Motions 子模块。
 app.mount('/motions', StaticFiles(directory=MOTIONS / 'site'), name='motions-site')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 

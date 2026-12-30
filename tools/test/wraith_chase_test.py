@@ -39,7 +39,7 @@ PATCHES = {
 
 def model_assets():
     files = ["Motions/site/models/momo-aloof.vrm"]
-    for pattern in ("models/pursuer/**/*", "models/wraith-v2/**/*", "motions/*wraith*", "motions/*pursuer*"):
+    for pattern in ("models/pursuer/**/*", "motions/*wraith*", "motions/*pursuer*"):
         files.extend(str(p.relative_to(REPO_ROOT)) for p in sorted((REPO_ROOT / "Motions/site").glob(pattern))
                      if p.is_file())
     return files
@@ -91,7 +91,7 @@ def snapshot(root):
     def git(path, *args):
         return subprocess.check_output(["git", "-C", path, *args], text=True).strip()
 
-    paths = ["site/dev/tongzilou.html", "site/js/behind.js", "site/js/games/vr/tongzilou-wraith.js",
+    paths = ["site/play/tongzilou.html", "site/js/behind.js", "site/js/games/vr/tongzilou-wraith.js",
              "site/js/games/vr/tongzilou-porch-and-ending.js", "site/js/tower-hunt.js",
              "site/js/tower-pursuit.js", "site/js/tower-space.js",
              "tools/test/wraith_record.py", "tools/test/wraith_browser.py"]

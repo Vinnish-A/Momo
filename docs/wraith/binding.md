@@ -27,7 +27,7 @@ python3 -B tools/test/wraith_rig_test.py "$out"
 ## 来源和复用
 
 - [直播 VRM](../../Motions/site/models/momo-aloof.vrm) 的 SHA-256 为 `ff2a55a0d57f7371f7c722162951379f2358b850ea484a38f845d15881106675`。文件内 VRMC_vrm.meta 保留 pixiv Inc. 的 VRM1_Constraint_Twist_Sample v1.0.1，[VRM 1.0](https://vrm.dev/licenses/1.0/) 许可字段允许修改再分发、企业商用，署名非必需，禁止仇恨及反社会使用。精修记录见 [Motions 说明](../../Motions/docs/momo-refinement.md)。现有成品即本次输入，历史供体与原构建脚本已移出仓库。此次仅核对文件内声明，未独立追溯历史供体授权。
-- [watcher-data.js](../../Motions/site/models/wraith-v2/watcher-data.js) 的 SHA-256 为 `77780093519bd0176055fdc3119d0f53e76104dd7fd41db3b43e15f00fc3a7ff`。这是[项目已有的骨架与白脸替身](../../Motions/site/models/wraith-v2/SOURCES.md)，直接从该提交读取，无额外建模导出。G0 不重写网格、权重或贴图。
+- [watcher-data.js](../../Motions/site/models/pursuer/rig/watcher-data.js) 的 SHA-256 为 `77780093519bd0176055fdc3119d0f53e76104dd7fd41db3b43e15f00fc3a7ff`。这是[项目已有的骨架与白脸替身](../../Motions/site/models/wraith-v2/SOURCES.md)，直接从该提交读取，无额外建模导出。G0 不重写网格、权重或贴图。
 - 直播和 314 用原版 VRM 和共享 Rig。点名、提问箱也读取这份模型，专注力和木头人按各自场景加载它。预览的“原版”按钮指向 `momo-wraith.vrm`，与本页的直播原版有别。
 - 筒子楼、门外、追逐预览、《外卖凉了》和《丢手绢》的追逐者走 `towerWraith()`。晾衣白脸替身从同一工厂取 `decoy()`。基线追逐动作走 `driveWraith`，丢手绢的坐姿与绕圈走 `handkerchiefFigure`。本测试直接取 `decoy().bones` 验证未拉伸的 watcher，另存旧裂口装配后各关节位置 `assembledWorld`。旧装配整体乘 1.005，腰背局部位移乘 1.18，头部容器另有非均匀缩放，头骨高变为 1.442535 米。
 

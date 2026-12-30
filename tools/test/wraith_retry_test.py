@@ -29,10 +29,10 @@ def run(entry):
                 ),
             )
 
-        page.route("**/dev/tongzilou.html?*", pause)
+        page.route("**/play/tongzilou.html?*", pause)
         page.goto(base + "/?dev&nowarm=1&at=" + entry, wait_until="domcontentloaded")
         page.wait_for_function(
-            "location.pathname.endsWith('/dev/tongzilou.html') && !!window.tongzilouLab"
+            "location.pathname.endsWith('/play/tongzilou.html') && !!window.tongzilouLab"
         )
         page.wait_for_function("!!window.atNode")
         node = page.evaluate("()=>atNode()")
