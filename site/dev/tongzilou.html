@@ -415,6 +415,7 @@
     import { galleryRain } from '../js/tower-rain.js';
     import { galleryBlocks, galleryStep, darkRun, approachStop, stopTolerance, handCatch } from '../js/tower-pursuit.js';
     import { towerAcoustics } from '../js/tower-acoustics.js';
+    import { captureDive, captureHands } from '/motions/motions/wraith-grab.js';
     import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
     import { towerObituaries } from '../js/tower-obituaries.js';
     import { penLight, penSignal, doorCue } from '../js/pen-glow.js';
@@ -4100,7 +4101,7 @@
     }
 
     const sweptByHand=handCatch(BUILDING.shoulder,BUILDING.eyeHeight,hunt.handPath);
-    function updateMonster(dt, nowSec, travelX) {
+    function updateMonster(dt, nowSec, travelX, travelZ) {
       const m = state.monster;
       m.stumble=false;
       if(!m.active||m.mode!=='chase')m.stumbled=false;
@@ -4321,7 +4322,9 @@
         (m.floor!==gallery.floor || !galleryBlocks(m.x,m.z,state.px,state.pz));
       const touch=sweptByHand(monsterRig.motion,state,canCatch);
       if(canCatch && (touch || Math.hypot(m.x-state.px,m.z-state.pz)<.86)){
-        caught('wraith_corridor_catch');
+        // 只有真的碰到玩家的扑抓才带着冲势进入特写。楼梯、收手之后的贴身仍走原片。
+        const dive=touch ? diveContact(dt,m.x-fromX,m.z-fromZ,travelX,travelZ) : null;
+        caught('wraith_corridor_catch',dive);
       }
       contactSound(m,dist3D);
       delete m.travel;
@@ -4369,19 +4372,33 @@
 
     // 共用追逐模型和玩家实际拿笔的手。抓获前就把近景准备好。
     const herFace = import('../js/behind.js').then((m) => m.prepare(dualFpv.rightArmGroup).then(() => m));
-    function caught(reason) {
+    function diveContact(dt,dx,dz,px,pz){
+      // 两个场景的根节点不同。把命中帧的眼位、视轴和相对速度放进她此刻的身体坐标系。
+      const root=monsterRig.root;
+      const inverse=root.quaternion.clone().invert();
+      const position=camera.position.clone().sub(root.position).applyQuaternion(inverse);
+      const velocity=new THREE.Vector3(dx-px,0,dz-pz).applyQuaternion(inverse).divideScalar(dt);
+      const power=THREE.MathUtils.clamp((velocity.z+.5)/5,0,1);
+      const side=THREE.MathUtils.clamp(position.x*2.1-.16*velocity.x,-1,1);
+      return {
+        position,quaternion:inverse.multiply(camera.quaternion),fov:camera.fov,power,side,
+        pose:captureDive(monsterRig),hands:captureHands(dualFpv,vmCamera),left:dualFpv.leftArmGroup
+      };
+    }
+    function caught(reason,dive) {
       if (state.endingPending || state.endingTriggered) return;
       closeKeypadModal(); closeCarrierModal();
       seize();
-      triggerEnding('DEAD_END', reason, strike());
+      triggerEnding('DEAD_END', reason, strike(dive));
     }
-    async function strike() {
+    async function strike(dive) {
       const black = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'grabbed' }));
       state.grabbed = true;      // 楼里从这一帧停住
       // seize 已将回头角并入 yaw。只在抓住时按屏幕朝向判定，随后的扭颈和后仰不再改变抓法。
       const {yaw,px,py,pz,monster}=state;
       const rear=(monster.x-px)*Math.sin(yaw)+(monster.z-pz)*Math.cos(yaw)>0;
-      const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-(rear?Math.PI:0));
+      const rotation=dive ? monsterRig.root.quaternion.clone()
+        : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-(rear?Math.PI:0));
       const view=camera.clone(false), start=new THREE.Vector3();
       const m=await herFace;
       const visible=monsterRig.root.visible;
@@ -4389,11 +4406,19 @@
       black.style.background='transparent';
       try {
         await m.grab(black,new AbortController().signal,{
-          rear,
+          rear,dive,
           room(shot,g){
-            if(!g.t)start.copy(shot.position);
-            const d=view.position.copy(shot.position).sub(start).applyQuaternion(rotation);
-            d.set(px+d.x,py+Math.max(.07,BUILDING.eyeHeight+d.y),pz+d.z);
+            if(dive){
+              // 她追上来时眼睛和她的间距缩短，楼道里的玩家却仍在顺着冲势移动。
+              view.position.copy(shot.position).add(dive.advance).applyQuaternion(rotation).add(monsterRig.root.position);
+              const limit=resolveWalkablePosition(px,py,pz,view.position.x,view.position.z,true);
+              view.position.x=limit.x;
+              view.position.z=limit.z;
+            }else{
+              if(!g.t)start.copy(shot.position);
+              const d=view.position.copy(shot.position).sub(start).applyQuaternion(rotation);
+              d.set(px+d.x,py+Math.max(.07,BUILDING.eyeHeight+d.y),pz+d.z);
+            }
             view.quaternion.copy(rotation).multiply(shot.quaternion);
             view.fov=shot.fov;
             view.aspect=shot.aspect;
@@ -5453,7 +5478,8 @@
       writers.update(dt, nowSec);
       if (state.startled) startled(dt, nowSec);
       windowLight();
-      updateMonster(dt, nowSec, state.px - oldX);
+      updateMonster(dt, nowSec, state.px - oldX, state.pz - oldZ);
+      if(state.grabbed)return;
       acoustics.update(hunt.cutting());
       if (state.zone!=='target_room' && (!overrideInput || overrideInput.live)) hunt.tick(dt, nowSec);
       if (!monsterRig.root.visible) WW.action.endTrack('wraith');

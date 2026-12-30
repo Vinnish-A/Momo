@@ -23,13 +23,13 @@ from wraith_chase_test import snapshot, verify_loaded, watch_assets
 
 PATCHES = {
     "/dev/tongzilou.html?*": [
-        ("window.tongzilouLab = {", "window.sceneProbe={monsterRig,state,renderer,herFace};"),
+        ("window.tongzilouLab = {", "window.sceneProbe={monsterRig,state,renderer,herFace,camera,vmCamera,dualFpv,stepSimulation};"),
         (
             "stepSimulation(dt, now * 0.001 - remaining, null);",
             "window.live?.begin(dt,now*0.001-remaining);",
         ),
         ("if (state.grabbed) return;\n        while", "window.live?.tick(now);"),
-        ("triggerEnding('DEAD_END', reason, strike());", "window.live?.event('caught',{reason});"),
+        ("triggerEnding('DEAD_END', reason, strike(dive));", "window.live?.event('caught',{reason});"),
         ("audio.cutToSilence(0);", "window.live?.event('cutToSilence');"),
     ],
     "/js/games/vr/tongzilou-porch-and-ending.js": [
@@ -46,13 +46,14 @@ PATCHES = {
           const face=rig.pursuer.head.meshes.find(m=>m.name==='Face_00_SKIN');
           const weight=key=>face.morphTargetInfluences[face.morphTargetDictionary['Face_Blendshape.'+key]];
           window.live?.draw('grab',rig,canvas,{
-            t:monster.grip.t, rear:monster.grip.rear,
+            t:monster.grip.t, rear:monster.grip.rear, elapsed:monster.grip.elapsed,
+            dive:!!monster.grip.dive, join:monster.grip.join,
             wide:weight('Momo_EYE_Wide_R'), jaw:weight('Fcl_MTH_A'),
             position:camera.getWorldPosition(new THREE.Vector3()).toArray(),
             forward:camera.getWorldDirection(new THREE.Vector3()).toArray(),
             up:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1).toArray(),
             eye:eye.toArray(), ndc:eye.project(camera).toArray()
-          });
+          },camera);
         });""")
     ],
 }
@@ -467,30 +468,53 @@ def check_grab(data):
     draws = [data["draws"][f["draw"]] for f in data["frames"] if f["kind"] == "grab"]
     assert all(d["pose"]["action"] == "wraith_grab" and d["shot"]["rear"] == rear for d in draws)
     shots = [d["shot"] for d in draws]
-    # 同步首绘的 performance.now() 有时比下一次 rAF 的时间戳晚，允许起点多画一次。
-    assert all(a["t"] < b["t"] or a["t"] == b["t"] == 0 for a, b in zip(shots, shots[1:]))
+    # 扑抓先在命中姿势上接重，再接回已扣紧的腕或肩。特写局部时钟会先停在接入点。
+    dive = shots[0]["dive"]
+    assert all(s["dive"] == dive for s in shots)
+    assert all(a["elapsed"] < b["elapsed"] or a["elapsed"] == b["elapsed"] == 0
+               for a, b in zip(shots, shots[1:]))
     duration = 2.62 if rear else 1.52
     assert duration - .11 <= shots[-1]["t"] < duration, shots[-1]
     cues = [e for e in data["events"] if e["kind"] == "cue"]
     beats = ([("embrace", 0, "wet_cloth_slap_2"), ("crack", .95, "crack_tick_2"),
               ("slump", 1.36, "wet_cloth_slap_1"), ("reveal", 2.35, "kick_shriek")] if rear else
              [("impact", 0, "wet_cloth_slap_1"), ("slam", 1.12, "kick_shriek")])
+    if dive:
+        bridge, resume = (.84, .29) if rear else (.68, .14)
+        assert all(abs(s["t"] - (resume + max(0, s["elapsed"] - bridge))) < 1e-6 for s in shots)
+        intro = [("tackle", 0, "thump_low"), ("strain", .14 if rear else .127, "breath_out_1")]
+        if rear:
+            intro += [("stumble", .21, "step_corridor_3"), ("stumble", .44, "step_corridor_5")]
+        beats = intro + [(name, t + (bridge - resume), key) for name, t, key in beats[1:]]
+    else:
+        assert all(s["elapsed"] == s["t"] for s in shots)
     assert [e["cue"] for e in cues] == [b[0] for b in beats], cues
     # 每一次动作过点都必须在同一帧有真实画面和发声，不能只测一个回调。
     for cue, (name, t, key) in zip(cues, beats):
-        draw = next(d for d in draws if d["shot"]["t"] >= t)
+        draw = next(d for d in draws if d["shot"]["elapsed"] >= t)
         assert draw["tick"] == cue["tick"], (name, draw["tick"], cue["tick"])
         assert abs(draw["wallMs"] - cue["wallMs"]) < 50, (name, "声画相差 ms", draw["wallMs"] - cue["wallMs"])
-        assert t - .001 <= draw["shot"]["t"] < t + .11, (name, draw["shot"])
-        assert sum(e.get("key") == key and e["tick"] == cue["tick"] for e in data["events"]) == 1, name
+        assert t - .001 <= draw["shot"]["elapsed"] < t + .11, (name, draw["shot"])
+        sounded = [e["key"] for e in data["events"] if e["kind"] == "sample" and e["tick"] == cue["tick"]]
+        assert sounded.count(key) == 1, (name, sounded)
+        if name in ("tackle", "strain"):
+            cloth = "ib_walkout_pan_steps" if name == "tackle" else "cloth_linen_rustle_2"
+            assert sounded.count(cloth) == 1, (name, sounded)
+        if name in ("slam", "reveal"):
+            assert sounded.count("thump_low") == 1, (name, sounded)
     # 尖啸首帧就得变脸和切近，切完继续逼近。取实绘网格上的权重，不读动作开关。
-    cut = next(i for i, s in enumerate(shots) if s["t"] >= beats[-1][1])
+    cut = next(i for i, s in enumerate(shots) if s["elapsed"] >= beats[-1][1])
     before, hit = shots[cut - 1], shots[cut]
     distances = [math.dist(s["eye"], s["position"]) for s in shots]
     assert distances[cut] < .75 * distances[cut - 1], (before, hit)
     assert distances[-1] < distances[cut] - .01, (hit, shots[-1])
     assert hit["wide"] - before["wide"] > .6 and hit["jaw"] - before["jaw"] > .3, (before, hit)
     if rear:
+        if dive:
+            # 第二步落地时镜头留在脸侧，不能直接穿过她的头。按实绘双眼中心测量。
+            entry = [(d, s["elapsed"]) for s, d in zip(shots, distances) if .16 <= s["elapsed"] <= .65]
+            assert any(abs(t - .44) <= .03 for _, t in entry), entry
+            assert min(entry)[0] >= .20, min(entry)
         slump = next(e for e in cues if e["cue"] == "slump")
         assert sum(e.get("key") == "ear_ring" and e["tick"] == slump["tick"] for e in data["events"]) == 1
         assert not any(e.get("key") == "door_pound_muffled" and e["tick"] >= cues[0]["tick"]

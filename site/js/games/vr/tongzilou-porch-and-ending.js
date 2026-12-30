@@ -491,6 +491,20 @@ export class RealRecordedFoleyEngine {
   playWraithGrab(cue) {
     if (!this.enabled || !this.initialized) return;
     switch (cue) {
+      case 'tackle':
+        this.cutToSilence(.008);
+        this.grabStep=0;
+        this.playSample('thump_low', { gain:.83, rate:1.12, maxDur:.33 });
+        this.playSample('ib_walkout_pan_steps', { gain:.83, rate:1.27, maxDur:.31 });
+        return;
+      case 'strain':
+        this.playSample('breath_out_1', { gain:1.62, offset:.086, rate:1.22, maxDur:.47 });
+        this.playSample('cloth_linen_rustle_2', { gain:.24, offset:.012, rate:1.04, pan:-.24, maxDur:.41 });
+        return;
+      case 'stumble':
+        if(this.grabStep++===0)this.playSample('step_corridor_3', {gain:.34, rate:.95, pan:-.29, maxDur:.24});
+        else this.playSample('step_corridor_5', {gain:.27, rate:1.13, pan:.32, maxDur:.23});
+        return;
       case 'embrace':
         this.cutToSilence(.008);
         this.playSample('wet_cloth_slap_2', { gain:.40, offset:.032, rate:.79, pan:.5 });

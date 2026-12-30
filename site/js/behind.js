@@ -3,7 +3,7 @@
 // 筒子楼里被她抓死也是这张脸：grab。
 import * as THREE from 'three';
 import { towerWraith } from './games/vr/tongzilou-wraith.js';
-import { grabBeats, frontGrab, rearGrab, caughtHand } from '/motions/motions/wraith-grab.js';
+import { grabBeats, grabClip, caughtHand } from '/motions/motions/wraith-grab.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 const { WW } = window;
@@ -95,6 +95,40 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     camera.position.lerp(origin.set(target.x,target.y-Math.sin(up)*distance*s,target.z+Math.cos(up)*distance*s),blend);
     camera.quaternion.slerp(turn.setFromEuler(axis.set(up,0,roll,'YXZ')),blend);
   }
+  // 在她的坐标系里收短两个人的间距。楼道相机另加她追上的路程，保留玩家被撞出去的方向。
+  function impactView({dive,rear,elapsed:t,join}){
+    const {position,quaternion,power,side}=dive;
+    const mix=THREE.MathUtils.lerp;
+    const weight=.7+.3*power;
+    const beat=(a,b)=>ease(t,a,b);
+    const pulse=(a,b,c)=>beat(a,b)*(1-beat(b,c));
+    // 背扑先让手臂从肩外绕过来，第二步后才贴到她胸前，头发留在耳侧。
+    const rush=rear ? .66*beat(0,.30)+.34*beat(.20,.78) : beat(0,.35);
+    const press=rear ? beat(.055,.43) : beat(.008,.305);
+    const advance=rear ? .31*beat(0,.21)+.23*beat(.21,.44) : .27*beat(0,.28);
+    // 保持进入原处决那一刻的位移，之后的扭颈、后仰仍由原镜头带动。
+    if(join<1 || !dive.advance){
+      dive.advance??=new THREE.Vector3();
+      dive.advance.set((position.x-camera.position.x)*join,0,
+        (position.z-camera.position.z)*rush+weight*advance);
+    }
+    if(join===1)return;
+    const first=rear ? pulse(.015,.21,.34) : pulse(0,.084,.246);
+    const second=rear ? pulse(.32,.44,.66) : pulse(.12,.29,.61);
+    camera.position.x=mix(position.x,camera.position.x,join)+weight*(.047*first-.038*second)
+      +(rear?.076*pulse(.17,.40,.75):0);
+    camera.position.y=mix(position.y,camera.position.y,press)+weight*(
+      rear ? -.106*first-.086*second : .029*first-.059*second);
+    camera.position.z=mix(position.z,camera.position.z,rush);
+    camera.quaternion.slerp(quaternion,1-press);
+    // 正面被撞得先仰头再低头看手。背面先向前栽，两次着脚分别卸力。
+    const pitch=rear ? -.31*first-.235*second : .111*first-.046*second;
+    const roll=rear ? .124*first-.108*second : -.13*first+.091*second;
+    camera.quaternion.multiply(turn.setFromEuler(axis.set(pitch*weight,
+      -.13*side*(first+second),roll*weight,'YXZ')));
+    camera.fov=mix(dive.fov,camera.fov,join)+weight*(5*first+2*second);
+  }
+
   function drawGrab(w,h){
     const g=monster.grip;
     const {t,rear,wrap,tilt,slam,close}=g;
@@ -123,11 +157,12 @@ export async function createDoorActor(audio=WW.audio,penArm) {
       camera.fov=51-17*raise-2*tilt+10*slam-5*close;
     }
     camera.fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*fit)*180/Math.PI;
+    if(g.dive)impactView(g);
     camera.aspect=w/h;
     camera.near=.012;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
-    caughtHand(penArm,rig,g);
+    caughtHand(penArm,rig,g,g.dive?.left,camera);
     backdrop?.(camera,g);
     const lit=rear?1-g.lean:1-g.raise;
     fill.position.set(.036*s,1.58*s,.27*s);
@@ -142,6 +177,12 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     low.target.position.copy(now);
     low.target.position.y-=s*(1-near)*.24;
     low.angle=1.22-.57*near;
+    if(g.dive){
+      const lightUp=ease(g.elapsed,0,.21);
+      low.intensity*=mix(.25,1,lightUp);
+      fill.intensity*=mix(.34,1,lightUp);
+      rim.intensity*=mix(.15,1,lightUp);
+    }
   }
   function draw() {
     const { z } = camera.position;
@@ -297,9 +338,11 @@ export async function createDoorActor(audio=WW.audio,penArm) {
       }
     },
     // 楼内的手和笔仍由同一套第一人称骨架绘制，和她的手放在同一个深度缓冲里。
-    async grab(root, signal, {rear=false, room, cue, black}={}) {
+    async grab(root, signal, {rear=false, dive=null, room, cue, black}={}) {
       signal.throwIfAborted();
-      const clip=rear?rearGrab:frontGrab;
+      const clip=grabClip(rear,dive);
+      const leftParent=dive?.left.parent;
+      if(dive)scene.add(dive.left);
       const restore=mountHand();
       let next=0;
       rig.initialized=false;
@@ -309,7 +352,7 @@ export async function createDoorActor(audio=WW.audio,penArm) {
       rush=light=1;
       try {
         await run(signal,clip.duration,t=>{
-          monster.grip=grabBeats(t,rear);
+          monster.grip=grabBeats(t,rear,dive);
         },.057,null,t=>{
           while(next<clip.cues.length && t>=clip.cues[next][0]){
             cue?.(clip.cues[next][1]);
@@ -318,6 +361,10 @@ export async function createDoorActor(audio=WW.audio,penArm) {
         });
       } finally {
         restore();
+        if(dive){
+          leftParent.add(dive.left);
+          dive.hands.restore();
+        }
         monster.grip=null;
         backdrop=null;
         renderer.setClearAlpha(1);

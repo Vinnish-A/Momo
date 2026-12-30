@@ -4,6 +4,12 @@
 
 [五楼试做 · 把她从门口引开](door-and-chase.md)记录公共绕行、听声选路和守门。正式流程用接近引追，灯下见笔取笔只在开发试验里出现。
 
+## 12 月 30 日 · 扑抓接处决
+
+桌面有声实录从相距 13 米的四楼走廊起跑，剪去开头 1.65 秒的录制校准。看[正面被撞退、抬手抵挡](https://momo.3q.hair/preview/wraith/tackle-front.mp4)和[背后扑中、踉跄两步](https://momo.3q.hair/preview/wraith/tackle-rear.mp4)。[命中和接回原处决的时序](motion.md)按实际接触和玩家朝向分开。下方原有两段近景仍用于普通贴身抓获。
+
+[四路测试](../../tools/test/wraith_impact_test.py)分别用 20 和 60 Hz 的楼内仿真进入特写。逐帧核对相机、骨架、手和笔的交接，检查笔杆与皮肤的相交。背扑第二步时曾经穿进头发，已改为先错肩再贴近。复测命中后 0.16 至 0.65 秒，镜头到双眼中心最近约 25 厘米。特写按浏览器的实际绘制时间运行。两条实录的原始音轨里，尖啸与画面硬切相差分别约 2 和 6 毫秒。记录在本机 `tools/playtest/runs/20261230-impact/`。
+
 ## 12 月 30 日 · 楼内抓获
 
 [右颊近景](https://momo.3q.hair/preview/wraith/jaw-study.mp4)依次看静立、捧手要笔和低语。镜头跟随头部转动，无声。[同机位对照](https://momo.3q.hair/preview/wraith/jaw-compare.mp4)左边是废弃的颊上露牙版，右边是只露少量下颌骨的新版。
