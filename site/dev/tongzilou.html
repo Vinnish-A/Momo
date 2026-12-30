@@ -469,6 +469,7 @@
     import { buildGallery, buildCourtyardFacade, gallery, inGallery, resolveGallery } from '../js/tower-gallery.js';
     import { galleryRain } from '../js/tower-rain.js';
     import { galleryBlocks, galleryStep, darkRun, approachStop, stopTolerance, handCatch } from '../js/tower-pursuit.js';
+    import { towerGrilles } from '../js/tower-grille.js';
     import { towerAcoustics } from '../js/tower-acoustics.js';
     import { captureDive, captureHands } from '/motions/motions/wraith-grab.js';
     import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
@@ -484,7 +485,7 @@
       RealRecordedFoleyEngine,
       normalizeDoorPinRanks,
       syncTongzilouBackend,
-      parseAct5RunConfig,
+      parseAct5RunConfig, roomFromSeed,
       persistAct5SessionTaint,
       persistAct5EndingC,
       buildUnitPorchAnd38Mailboxes,
@@ -576,7 +577,8 @@
     const doorSpeech = doorVoices(audio);
     const ceremony = ceremonySound(audio);
     const trialMode = await trialChoice;
-    let runConfig = parseAct5RunConfig(20261213, trialMode);
+    const runSeed = trialMode ? 1 + Math.floor(Math.random() * 0xffffffff) : 20261213;
+    let runConfig = parseAct5RunConfig(runSeed, trialMode);
 
     /* =========================================================================
        4. THREE.JS r172 SCENE, REAL POLY HAVEN PBR MAPS & DUAL-CAMERA FPV LIGHTING
@@ -2378,7 +2380,7 @@
           ].forEach((cfg) => {
             const code = formatRoomCode(f, cfg.num);
             const isEasterEgg = BUILDING.reservedEasterEggs.has(code);
-            const isEligibleTarget = (f >= 3 && f <= 6 && pairIdx >= 1 && pairIdx <= 6 && !isEasterEgg);
+            const isEligibleTarget = (f >= 4 && f <= 6 && pairIdx >= 1 && pairIdx <= 6 && !isEasterEgg);
 
             const bayW = BUILDING.bayWidth, doorW = 0.98, doorH = 2.08;
             const sideW = (bayW - doorW) / 2;
@@ -3082,6 +3084,9 @@
       }
     });
 
+    const grilles=towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action:WW.action,audio,hunt,monsterRig,
+      floorHeight:BUILDING.floorHeight});
+
     const writers = fakeRooms(THREE, {
       WW, MATS, state, audio, renderer, ear: listenerSpaceOf, light: hunt.lightFace,
       facing: (x, y, z) => {
@@ -3377,6 +3382,19 @@
         shot.shriek = true;
       }
       if (!shot.lamp) {
+        // 掩护刚好耗在半层时，从玩家这侧的走廊追上来，不能在平台等到开门才回来。
+        if(state.zone==='stair' && Math.abs(state.py-grilles.y)<.02){
+          shot.elapsed+=dt;
+          if(shot.elapsed<.5)return true;
+          const floor=state.pz<0?3:4;
+          Object.assign(m,{x:Math.sign(state.px)*12,y:(floor-1)*BUILDING.floorHeight,z:0,floor,
+            mode:'chase',active:true,onStairs:false,stunTimer:0,losDuration:0,speed:0,
+            yaw:Math.sign(state.px)*Math.PI/2,offer:0,gaze:0,peek:null,vanishing:false});
+          monsterRig.initialized=false;
+          sr.firstLight=null;
+          hunt.hear(10);
+          return false;
+        }
         if (state.zone !== 'corridor') return hunt.doorstep(dt, nowSec, shot);
         // 从门厅直入时两边都看不见。先给玩家一秒转身选方向，继续直跑仍会触发追逐。
         shot.wait=(shot.wait||0)+dt;
@@ -3474,15 +3492,9 @@
       }
 
       const pool = roomsList.filter((r) => r.isEligibleTarget && !r.isEasterEggReserved);
-      let chosen = null;
-      if (keepRunOverrides && runConfig.requestedRoom && roomsByCode.has(runConfig.requestedRoom)) {
-        const reqRm = roomsByCode.get(runConfig.requestedRoom);
-        if (reqRm && reqRm.isEligibleTarget) chosen = reqRm;
-      }
-      if (!chosen) {
-        chosen = pool[Math.floor(rng() * pool.length)];
-      }
-
+      const code=keepRunOverrides ? runConfig.requestedRoom : roomFromSeed(state.seed);
+      const chosen=roomsByCode.get(code);
+      if(!chosen?.isEligibleTarget)throw Error('真门不在楼上中段 '+code);
       chosen.isTrueTarget = true;
       state.trueTargetRoom = chosen;
 
@@ -3578,6 +3590,7 @@
       shadowSilhouette.position.set(10.4, (1 + state.seed % 5) * BUILDING.floorHeight, -0.35);
       shadowSilhouette.visible = true;
 
+      grilles.reset();
       initBlindScreamSchedule();
 
       document.getElementById('target-reveal').textContent =
@@ -3676,6 +3689,7 @@
         } else if (ax >= 22.6) {
           const fHalf = Math.max(1, Math.min(BUILDING.floors - 1, Math.round((oldY - 1.6) / BUILDING.floorHeight) + 1));
           y = (fHalf - 1) * BUILDING.floorHeight + 1.60;
+          if(fHalf===3)({x,z}=grilles.constrain(x,z,oldZ));
         } else {
           const t = (ax - 20.0) / 2.6;
           if (z < 0) {
@@ -4261,7 +4275,10 @@
         m.speed = 0.0;
         if (m.stunTimer > 0) m.losDuration = 0.0;
       } else if (m.mode === 'chase') {
-        if (clearLOS) {
+        if (grilles.rushing) {
+          m.speed=PHYSICS.monsterSurgeSpeed;
+          m.losDuration=0;
+        } else if (clearLOS) {
           const wasBelow = m.losDuration < PHYSICS.monsterLosAccelDelay;
           m.losDuration += dt;
           if (m.losDuration >= PHYSICS.monsterLosAccelDelay) {
@@ -4306,7 +4323,7 @@
 
       if(onFlight(m)){
         const up=Math.cos(m.yaw-Math.sign(m.x)*Math.PI/2)*Math.sign(-m.z)>0;
-        m.speed=Math.min(m.speed,up?1.02:1.16);
+        m.speed=Math.min(m.speed,grilles.rushing && m.mode==='chase' ? 2.25 : up?1.02:1.16);
       }
 
       let tx = m.x, tz = m.z;
@@ -4314,7 +4331,10 @@
       let step;
 
       if (m.mode === 'chase') {
-        if (m.floor === state.floor && (step = climb(m, m.floor, m.x >= 0, BUILDING.floorHeight)) && state.zone !== 'stair') {
+        const gateStep=grilles.route(m,hunt.walk,climb);
+        if(gateStep){
+          ({x:tx,z:tz}=gateStep);
+        } else if (m.floor === state.floor && (step = climb(m, m.floor, m.x >= 0, BUILDING.floorHeight)) && state.zone !== 'stair') {
           ({ x: tx, z: tz } = step);
         } else if (m.floor === state.floor) {
           if (state.zone === 'porch' && m.z < 6.6 && !ironDoorUnlocked) {
@@ -4373,7 +4393,7 @@
       // 本帧先算出真实指尖，再和贴身判定共用同一组保护条件、抓获事件和镜头。
       const canCatch=m.mode==='chase' && !state.endingTriggered && !state.sheltered314 &&
         state.zone!=='target_room' && m.stunTimer<=.001 && monsterRig.freezeStareTimer<=0 &&
-        (state.zone!=='porch' || ironDoorUnlocked || m.z>6.6) && Math.abs(m.y-state.py)<1.15 &&
+        !grilles.separated(m) && (state.zone!=='porch' || ironDoorUnlocked || m.z>6.6) && Math.abs(m.y-state.py)<1.15 &&
         (m.floor!==gallery.floor || !galleryBlocks(m.x,m.z,state.px,state.pz));
       const touch=sweptByHand(monsterRig.motion,state,canCatch);
       if(canCatch && (touch || Math.hypot(m.x-state.px,m.z-state.pz)<.86)){
@@ -4557,6 +4577,10 @@
 
     function findFocusedInteractable() {
       if (state.zone === 'gallery') return null;
+      if (state.zone === 'stair') {
+        const gate = grilles.focus();
+        if (gate) return gate;
+      }
       // 1) On 1F Porch: check precision raycast against the 38 mailbox flaps & revealed brass key first!
       if (state.floor === 1 && state.zone === 'porch' && porchSystem) {
         const mbFocus = porchSystem.getPorchFocusOverride();
@@ -4646,6 +4670,7 @@
         return;
       }
 
+      if (it.type === 'grille') { touchUntil=0; return; }
       if (it.type === 'porch_brass_key' || it.type === 'porch_mailbox') {
         touchUntil = 0;
         const page = porchSystem.beginHoldInteract(it.slot);
@@ -5471,6 +5496,7 @@
       camera.rotation.y = viewYaw;
       camera.rotation.x = state.pitch + impactWave * wB * (0.0035 + sB * 0.0065);
       camera.rotation.z = state.strafeRoll;
+      grilles.step(dt,holdInteractLmb || keys.has('KeyE'),camera);
       camera.updateMatrixWorld(true);
 
       // Update 1F Porch 38 Mailboxes & Precision Raycast
@@ -5650,6 +5676,7 @@
         }
       });
 
+      grilles.hand(dualFpv,camera,vmCamera);
       backstageSystem.stackHand(camera,vmCamera,dualFpv);
       pen.frame(backstageSystem.rt.ceremonyBlend);
 
@@ -5682,7 +5709,7 @@
       }
 
       const it = state.startled ? null : state.focusedTarget;
-      if (it?.type === 'porch_mailbox' || it?.type === 'porch_brass_key') {
+      if ((it?.type==='grille' && (keys.has('KeyE')||holdInteractLmb)) || it?.type === 'porch_mailbox' || it?.type === 'porch_brass_key') {
         touchUntil = 0;
         reticle.className = 'focus';
         hintEl.classList.remove('visible');
@@ -5821,6 +5848,7 @@
         hasPorchKey: porchSystem ? porchSystem.porchState.hasPorchKey : false,
         keySlotIndex: porchSystem ? porchSystem.porchState.keySlotIndex : -1,
         upstairsReactionCount: porchSystem ? porchSystem.porchState.upstairsReactionCount : 0,
+        seed: state.seed, grilles: grilles.status(),
         trueTargetCode: state.trueTargetRoom ? state.trueTargetRoom.code : null,
         trueDoorPushProgress: backstageSystem.rt.trueDoorPushProgress,
         ceremonyActive: backstageSystem.rt.ceremonyActive,

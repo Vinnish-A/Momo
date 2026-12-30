@@ -924,6 +924,12 @@ export function syncTongzilouBackend(sid, endpoint, payload = {}) {
   }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
 
+export function roomFromSeed(seed) {
+  const draw = mulberry32(seed);
+  const floor = 4 + Math.floor(draw()*3);
+  return '0' + floor + String(3 + Math.floor(draw()*12)).padStart(2, '0');
+}
+
 export function parseAct5RunConfig(defaultSeed = 20261213, trialMode = null) {
   let lsObj = {};
   try {
@@ -982,16 +988,10 @@ export function parseAct5RunConfig(defaultSeed = 20261213, trialMode = null) {
   const rawRanks = lsObj.doorPinRanks || lsObj.door_pin_ranks || null;
   const doorPinRanks = normalizeDoorPinRanks(rawRanks, pin);
 
-  // 2) Target `0F:RR` Room (`0303`..`0614`, excluding `0314`; supports `lsObj.trueRoom.code` object or string)
-  const lsRoomVal = (lsObj.trueRoom && typeof lsObj.trueRoom === 'object')
-    ? (lsObj.trueRoom.code || lsObj.trueRoom.label || '')
-    : (lsObj.trueRoom || '');
-  let requestedRoom = devParam('room') || lsObj.room || lsRoomVal || '';
-  requestedRoom = String(requestedRoom).trim().replace(':', '');
+  // 正式局和第 0 天回放共用这局种子的前两次抽取。读档残留的旧门牌不能盖过它。
+  let requestedRoom = (devParam('room') || '').trim().replace(':', '');
   if (/^\d{3}$/.test(requestedRoom)) requestedRoom = '0' + requestedRoom;
-  if (!/^0[3-6](0[3-9]|1[0-4])$/.test(requestedRoom) || requestedRoom === '0314') {
-    requestedRoom = (seed === defaultSeed && !devParam('seed')) ? '0411' : '';
-  }
+  if (!/^0[4-6](0[3-9]|1[0-4])$/.test(requestedRoom)) requestedRoom = roomFromSeed(seed);
 
   // 3) Exited Regulars (`0–4` names for Blind-Counting Scream Queue)
   let exited = null;

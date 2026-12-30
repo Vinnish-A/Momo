@@ -120,17 +120,19 @@
     return out;
   }
 
+  // 与 Monet.world 使用同一局的前两次抽取，后面的门禁排名不变。
+  function drawRoom(prng) {
+    const floor = 4 + Math.floor(prng() * 3);
+    const room = 3 + Math.floor(prng() * 12);
+    const rr = String(room).padStart(2, '0');
+    return { floor, room, label: floor + rr, code: '0' + floor + rr,
+      vodDurSec: floor * 60 + room, durText: '0' + floor + ':' + rr };
+  }
+
   function createFreshRunState(seedOpt, slotOpt = 1, taints = loadSessionTaints()) {
     const seed = ((seedOpt != null ? Number(seedOpt) : (now() ^ Math.floor(Math.random() * 0xFFFFFFFF))) >>> 0) || 20261213;
     const prng = mulberry32(seed);
-    const floors = [3, 4, 5, 6];
-    let F = floors[Math.floor(prng() * floors.length)];
-    let RR = 3 + Math.floor(prng() * 12); // 3..14 middle corridor rooms
-    if (F === 3 && RR === 14) RR = 11;    // 0314 is the lit safe room, never the true room!
-    const rrStr = String(RR).padStart(2, '0');
-    const label = String(F) + rrStr;
-    const code = '0' + F + rrStr;
-    const vodDurSec = F * 60 + RR;
+    const trueRoom = drawRoom(prng);
 
     // Pick 4 distinct ranks in 1..8 for Day 0 (在吗，原主播), Day 412 (橘子汽水), Day 655 (阿柚), Day 868 (小林)
     const pool1to8 = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -153,7 +155,7 @@
       activeSlot: Math.min(6, Math.max(1, +slotOpt || 1)),
       createdAt: now(),
       apexTainted: false,
-      trueRoom: { floor: F, room: RR, label, code, vodDurSec, durText: '0' + F + ':' + rrStr },
+      trueRoom,
       doorPinRanks,
       doorPin,
       intimacyBoard,
@@ -185,14 +187,10 @@
 
   function normalizeRunState(s) {
     if (!s || typeof s !== 'object') return null;
-    if (!s.trueRoom || ![3, 4, 5, 6].includes(+s.trueRoom.floor) || +s.trueRoom.room < 3 || +s.trueRoom.room > 14) return null;
     if (s.intimacyBoard?.length !== 8 || !isValidNewPin(s.doorPin, s.doorPinRanks)) return createFreshRunState(s.seed, s.activeSlot);   // 名次是种子排出来的，和后端对得上
-    let F = +s.trueRoom.floor, RR = +s.trueRoom.room;
-    if (F === 3 && RR === 14) RR = 11;
-    const rrStr = String(RR).padStart(2, '0');
     s.seed = (Number(s.seed) >>> 0) || 20261213;
     s.activeSlot = Math.min(6, Math.max(1, +s.activeSlot || 1));
-    s.trueRoom = { floor: F, room: RR, label: String(F) + rrStr, code: '0' + F + rrStr, vodDurSec: F * 60 + RR, durText: '0' + F + ':' + rrStr };
+    s.trueRoom = drawRoom(mulberry32(s.seed));
     s.intimacyRanks = s.intimacyBoard;
     s.pin1F = s.doorPin;
     if (!Array.isArray(s.agreedActors)) s.agreedActors = [];

@@ -4,6 +4,12 @@
 
 [五楼试做 · 把她从门口引开](door-and-chase.md)记录公共绕行、听声选路和守门。正式流程用接近引追，灯下见笔取笔只在开发试验里出现。
 
+## 12 月 30 日 · 三楼半层铁栅门
+
+[试玩](https://momo.3q.hair/dev/tongzilou.html) · [有声实录](https://momo.3q.hair/preview/wraith/grille.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
+
+东西梯各有一道门。左手扣住竖杆，第一下带动镜头、门框和楼梯灯。声响能打断已回楼的寞寞的埋伏。松手可以跑，开一边就能上楼。真门只在四至六楼。用临时状态运行 `python3 -B tools/test/tower_grille_test.py`，核对 1,024 局的回放时长、密码和门牌，实走双梯、碰撞、退开续摇、掩护耗尽、绕行和加速抓获。录像取自桌面浏览器的试玩场景，起点设在半层平台。
+
 ## 12 月 30 日 · 抓获后突然对视
 
 [迎面扑中，有声](https://momo.3q.hair/preview/wraith/stare-front.mp4) · [背后扑中，有声](https://momo.3q.hair/preview/wraith/stare-rear.mp4) · [新旧对照，无声](https://momo.3q.hair/preview/wraith/stare-compare.mp4)
