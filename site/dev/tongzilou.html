@@ -3085,7 +3085,7 @@
     });
 
     const grilles=towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action:WW.action,audio,hunt,monsterRig,
-      floorHeight:BUILDING.floorHeight});
+      washroom:floorGroups[2],interactables,eyeHeight:BUILDING.eyeHeight,random:mulberry32,floorHeight:BUILDING.floorHeight});
 
     const writers = fakeRooms(THREE, {
       WW, MATS, state, audio, renderer, ear: listenerSpaceOf, light: hunt.lightFace,
@@ -4595,7 +4595,8 @@
       // 准星落在谁身上就是谁：视线走到它那么远时，偏出它的边多少
       let best = null, bestScore = 999;
       for (const it of interactables) {
-        if (it.floor !== state.floor) continue;
+        if (it.floor !== state.floor || it.hidden) continue;
+        if (it.type==='grille_key' && state.zone!=='washroom')continue;
         // 门开着，准星要落在转开的门扇上才算；从门洞里看出去不算
         const leaf = it.room?.isUnclosedEasterRoom && Math.abs(it.room.doorAngle) > 0.56
           ? it.room.doorPivot.localToWorld(new THREE.Vector3(0.45, 0, 0)) : it;
@@ -4617,6 +4618,7 @@
     }
     // 种类 -> [够得着多远, 半宽, 半高]
     const AIM = {
+      grille_key: [1.12, .055, .09],
       security_door_lock: [2.8, 0.72, 1.08], keypad_1f: [2.8, 0.11, 0.15], carrier_board: [2.25, 0.3, 0.4],
       room_door: [2.15, 0.48, 1.4], original_host: [2.15, 0.55, 0.8]
     };
@@ -4671,6 +4673,11 @@
       }
 
       if (it.type === 'grille') { touchUntil=0; return; }
+      if (it.type==='grille_key') {
+        touchUntil=0;
+        grilles.takeKey();
+        return;
+      }
       if (it.type === 'porch_brass_key' || it.type === 'porch_mailbox') {
         touchUntil = 0;
         const page = porchSystem.beginHoldInteract(it.slot);
@@ -5860,7 +5867,7 @@
         hasPorchKey: porchSystem ? porchSystem.porchState.hasPorchKey : false,
         keySlotIndex: porchSystem ? porchSystem.porchState.keySlotIndex : -1,
         upstairsReactionCount: porchSystem ? porchSystem.porchState.upstairsReactionCount : 0,
-        seed: state.seed, grilles: grilles.status(),
+        seed: state.seed, grilles: grilles.status(), grilleKey:grilles.keyStatus(),
         trueTargetCode: state.trueTargetRoom ? state.trueTargetRoom.code : null,
         trueDoorPushProgress: backstageSystem.rt.trueDoorPushProgress,
         ceremonyActive: backstageSystem.rt.ceremonyActive,

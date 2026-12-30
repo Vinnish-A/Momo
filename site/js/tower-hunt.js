@@ -1,5 +1,5 @@
 // 筒子楼的追逐调度：追（chase）、不露面（away）、摸近（stalk），和不露面时的几下惊吓。
-// 她始终知道玩家在哪。碰撞和抓人仍在 tongzilou.html 里；这里决定她往哪去、什么时候现身、什么时候吓人。
+// 碰撞和抓人在 tongzilou.html 里。听到撞门声时，先找响过的那一侧楼梯，见到人才改追人。
 import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from '/motions/motions/tower-scares.js';
 
 import { canReachLanding, chooseHunt, reconsiderCover } from './tower-strategy.js';
@@ -38,6 +38,7 @@ export function towerHunt(THREE, deps) {
     physics, penLure, litAt, inGallery, galleryBlocks, acoustics } = deps;
   const m = state.monster;
   const memory = huntMemory();
+  let grilleSide = 0;
   const lamps5 = voiceLights.filter(l => l.floor === 5 && l.zoneKind === 'corridor');
   const playerPoint = () => ({x:state.px,z:state.pz,zone:state.zone,stamina:state.stamina});
   const lit = spot => litAt(spot.x,m.y,spot.z,5);
@@ -180,6 +181,7 @@ export function towerHunt(THREE, deps) {
   function resumeRain() { audio.setLoopGain('rain_stairwell_loop', state.sheltered314 ? .12 : .26, 0, 1.2); }
   // 玩家甩开了她：脚步和碎念突然全停，她先站着不动，再往真门那层回
   function hide() {
+    grilleSide = 0;
     clearAmbush();
     m.mode = 'away'; m.speed = 0; m.losDuration = 0;
     h.rest = byFloor(15, 3.5); h.still = 4; h.stare = 0; h.waited = 0; h.breathed = false;
@@ -192,13 +194,14 @@ export function towerHunt(THREE, deps) {
 
   // 在追：被挡住两秒多，算甩开。hear() 会让她多追一会儿
   function chasing(dt, dist) {
-    if (sees()) { h.unseen = 0; return; }
+    if (sees()) { grilleSide = 0; h.unseen = 0; return; }
     // 她到了水房前才会盯住这道门，隔着外廊或宿舍墙不能靠进门动作续追。
-    if (followingDoor() && dist < 10 && !inGallery(m.x, m.z) && area(m.x, m.z) === 'hall') return;
+    if (!grilleSide && followingDoor() && dist < 10 && !inGallery(m.x, m.z) && area(m.x, m.z) === 'hall') return;
     h.unseen += dt;
     if (h.unseen > 2.2 && dist > 4) hide();
   }
-  function hear(patience = 4) {
+  function hear(patience = 4, side = 0) {
+    grilleSide = side;
     h.unseen = -patience; h.stare = 0; h.waited = 0;
     clearAmbush();
     resumeRain();
@@ -418,6 +421,7 @@ export function towerHunt(THREE, deps) {
   }
   function anticipate(dt, previous, travelX) {
     memory.observe(dt, state, previous);
+    if (m.mode !== 'chase') grilleSide = 0;
     if (state.zone !== 'gallery') triedGallery = false;
     nextThink -= dt;
     if (state.floor !== 5 || m.floor !== 5 || !['corridor','washroom','gallery'].includes(state.zone))
@@ -436,7 +440,7 @@ export function towerHunt(THREE, deps) {
       h.entry = side;
       h.washChoice = null;
     }
-    if (ambush || act || state.sheltered314 || state.lampLock > 0 || m.vanishing || h.wrongWay > 0) return;
+    if (grilleSide || ambush || act || state.sheltered314 || state.lampLock > 0 || m.vanishing || h.wrongWay > 0) return;
 
     if (state.floor === 5 && m.floor === 5 && Math.abs(m.y-4*floorHeight)<.12 &&
         (state.zone==='gallery' || state.zone==='washroom' || state.zone==='corridor')) {
@@ -813,7 +817,9 @@ export function towerHunt(THREE, deps) {
   }
 
   return {
+    get grilleSide() { return grilleSide; },
     resetRoute() {
+      grilleSide = 0;
       clearAmbush();
       stairs = null;
       memory.reset();

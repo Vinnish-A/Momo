@@ -35,6 +35,8 @@ SETUP = """async()=>{
   const pool=roomsList.filter(r=>r.isEligibleTarget).map(r=>r.code);
   need(pool.length===36 && pool.every(code=>/^0[456](0[3-9]|1[0-4])$/.test(code)),'真门池');
   need(s.trueTargetRoom.floor>=4,'三楼覆盖');
+  window.aimLock=side=>l.setPose({x:23.13*side,y:8,z:-.86,floor:3,zone:'stair',yaw:Math.PI,pitch:-.74});
+  window.aimRack=()=>l.setPose({x:l.getState().grilleKey.x,y:3.2,z:-4.49,floor:2,zone:'washroom',yaw:0,pitch:-.28});
   window.pulls=0;
   WW.bus.on('action:start',({id})=>{if(id==='act5_grille_pull')window.pulls++});
 }"""
@@ -70,6 +72,53 @@ def play(base, browser, aided):
         }""")
         assert len(set(rooms)) == 36 and rooms == [r for _, r in expected]
         print('PASS 1024 局门牌、时长、密码', flush=True)
+        p.evaluate("""()=>{
+          const racks=stairTest.worldGroup.getObjectsByProperty('name','grille-key-rack');
+          const sides=new Set();
+          for(const seed of [77,23,49,65,39,81,41,77]){
+            l.rerollSeed(seed);
+            const visible=racks.filter(r=>r.getObjectByName('grille-key').visible);
+            const key=l.getState().grilleKey;
+            need(!key.carried && visible.length===1 && visible[0].position.x===key.x,'钥匙重复或不在挂架');
+            sides.add(key.x);
+          }
+          need(sides.size===2,'始终出现在同一侧');
+        }""")
+        for side in (-1, 1):
+            p.evaluate("""()=>{l.rerollSeed(77);aimRack()}""")
+            p.keyboard.press('e')
+            p.evaluate("""side=>{
+              const key=l.getState().grilleKey;
+              need(key.carried && key.hidden && !l.getState().hasPorchKey,'未取下钥匙或误用一楼钥匙');
+              advance(15);
+              need(h.leftArmGroup.visible && l.foley.eventLog.some(e=>e.key==='mailbox_jam_rattle'),'取钥匙手或声音没有到');
+              advance(18);
+              const racks=stairTest.worldGroup.getObjectsByProperty('name','grille-key-rack');
+              need(racks.every(r=>!r.getObjectByName('grille-key').visible),'取走后挂钩仍有钥匙');
+              aimLock(side);
+              l.foley.eventLog.length=0;
+              l.setHoldInteract(true);
+              advance(92);
+              need(gate(side).unlock>1.5 && !gate(side).hits && !gate(side).clear,'提前开锁或撞门');
+              l.setHoldInteract(false);
+              advance(18);
+              need(!gate(side).unlock && !gate(side).unlocked && l.getState().grilleKey.carried,'中断丢失钥匙');
+              l.setHoldInteract(true);
+              advance(107);
+              need(!gate(side).unlocked,'提前开锁');
+              advance(1);
+              need(gate(side).unlocked && !gate(side).clear && !gate(side).alarm,'锁未开或门还没转开就能穿过');
+              l.setHoldInteract(false);
+              advance(60);
+              const keys=l.foley.eventLog.map(e=>e.key);
+              need(keys.includes('key_brass_slide') && keys.includes('grille_bolt') && !keys.includes('iron_door_slam_lock'),'静开声错位');
+              need(gate(side).clear && !gate(side).hits && !gate(-side).clear && !l.getState().grilleKey.carried,'钥匙开错门');
+              need(Math.min(...chainHeights())>.1,'静开时铁链掉地');
+              advance(25,{forceFwd:true,yaw:Math.PI},.05);
+              need(s.pz>.55,'用钥匙开门后不能通过');
+              l.rerollSeed(77);
+            }""", side)
+        print('PASS 水房两侧取钥匙、开锁打断、安静开门与通行', flush=True)
         for side in (-1, 1):
             p.evaluate("""side=>{
               near(side,-1.3);
@@ -123,16 +172,28 @@ def play(base, browser, aided):
               need(!gate(side).reach && gate(side).hits===1 && s.pz<-1,'松手退路');
               near(side);
               l.setHoldInteract(true);
+              let last=chainHeights()[6], checked=1, elapsed=0;
+              need(last<restChain[6]-.03,'退开后第一击没有留下松垂');
               const attacks=['door_pound_metal_1','iron_door_slam_1','iron_door_slam_2','mailbox_rust_burst'];
               for(let n=0;n<130;n++){
                 const count=gate(side).hits;
                 advance(1,{},.05);
-                if(gate(side).hits===count)continue;
+                if(gate(side).hits===count){
+                  elapsed+=.05;
+                  if(count>checked && count<5 && elapsed>=.45){
+                    const h=chainHeights()[6];
+                    need(h<last-.03,'第 '+count+' 下铁链未继续变松 '+[h,last]);
+                    checked=count;last=h;
+                  }
+                  continue;
+                }
+                elapsed=0;
                 const keys=l.foley.eventLog.slice(-12).map(e=>e.key);
                 need(keys.includes(attacks[count-1]),'重复或缺少撞击 '+count);
                 if(count===4)need(keys.includes('grille_bolt'),'锁扣没有落地声');
               }
               l.setHoldInteract(false);
+              need(checked===4,'缺少逐次松脱检查');
               need(gate(side).hits===5 && gate(side).clear && !h.leftArmGroup.visible,'锁扣或手未释放');
               need(chainHeights().every(h=>h>=0 && h<.04),'链条没有落在地面');
               advance(21,{forceFwd:true,yaw:Math.PI},.05);
@@ -165,6 +226,54 @@ def play(base, browser, aided):
           need(s.monster.active && s.monster.floor===3 && gate(1).alarm>8,'最后一人退场后她没有回楼');
         }""")
     else:
+        p.evaluate("""()=>{l.rerollSeed(77);l.applyPreset('monster_chase');aimRack()}""")
+        p.keyboard.press('e')
+        p.evaluate("""()=>{
+          const {hunt}=stairTest;
+          const bang=side=>{near(side); l.setHoldInteract(true); advance(44); l.setHoldInteract(false)};
+
+          const m=l.setWraith({active:true,mode:'away',x:9,z:0,y:9.6,floor:4,onStairs:false,stunTimer:0});
+          bang(1);
+          need(gate(1).hits===1 && hunt.grilleSide===1,'没记住东梯的撞门声');
+          aimLock(-1);
+          l.setHoldInteract(true);
+          advance(40,{},.05);
+          l.setHoldInteract(false);
+          need(gate(-1).unlocked && gate(-1).alarm<7.1,'静开另一侧惊动寞寞');
+          need(m.x>14 && hunt.grilleSide===1,'没看见人就调头去西梯 '+[m.x,m.y,m.z]);
+          advance(155,{},.05);
+          need(!gate(1).alarm && m.x>22.6 && m.z>.5 && m.y===8 && hunt.grilleSide===1,
+               '没到东梯门前就离开 '+[m.x,m.y,m.z,hunt.grilleSide]);
+          advance(40,{},.05);
+          need(m.mode==='away' && !hunt.grilleSide && !s.grabbed,'扑空后没有结束追赶');
+
+          // 上一段让玩家直接换梯，检查两秒内静开能否打断追声。这一段实际跑过整条走廊。
+          l.rerollSeed(77);
+          l.applyPreset('monster_chase');
+          l.setWraith({active:true,mode:'away',x:9,z:0,y:9.6,floor:4,onStairs:false,stunTimer:0});
+          bang(1);
+          need(gate(1).hits===1 && hunt.grilleSide===1,'没记住东梯的撞门声');
+          // 退回三楼，从长廊跑到西梯。她在四楼，只能听见东边那一声。
+          const run=n=>advance(n,{forceFwd:true,forceSprint:true,yaw:Math.PI/2},.05);
+          run(40);
+          need(m.x>14 && hunt.grilleSide===1,'没看见人就调头 '+[m.x,m.y,m.z]);
+          run(155);
+          need(!gate(1).alarm && s.px<0 && m.x>22.6 && m.z>.5 && m.y===8 && hunt.grilleSide===1,
+               '过中线之后她跟着换梯 '+[s.px,m.x,m.y,m.z,hunt.grilleSide]);
+          run(40);
+          need(m.mode==='away' && !hunt.grilleSide && !s.grabbed,'扑空后没有结束追赶');
+          for(let i=0;i<300 && s.px>-23.3;i++)run(1);
+          need(s.px<-23.3 && s.py===8 && m.x>0 && !s.grabbed,'没能横穿到西梯 '+[s.px,s.py,s.pz,m.x,m.y,m.z]);
+          // 再次撞响另一扇门，声源应立即切换。隔层时追声，看见人后直接追人。
+          bang(-1);
+          need(hunt.grilleSide===-1 && gate(-1).hits===1,'漏掉西梯的撞门声');
+          l.setPose({x:10,y:9.6,z:0,zone:'corridor',floor:4});
+          l.setWraith({x:14,y:9.6,z:0,floor:4,onStairs:false});
+          advance(2);
+          need(!hunt.grilleSide && m.mode==='chase' && m.x<14,'看见玩家仍只追声音');
+          l.rerollSeed(77);
+        }""")
+        print('PASS 带钥匙撞东梯、静开西梯、追声扑空和重新追人', flush=True)
         p.evaluate("""()=>{
           l.applyPreset('monster_chase'); near(1);
           l.setWraith({active:true,mode:'away',x:9,z:0,y:6.4,floor:3,onStairs:false,stunTimer:0});

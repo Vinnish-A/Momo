@@ -6,9 +6,13 @@
 
 ## 12 月 30 日 · 三楼半层铁栅门
 
-[试玩](https://momo.3q.hair/dev/tongzilou.html) · [半拉松手与完整开门原声](https://momo.3q.hair/preview/wraith/chain.mp4) · [加入拉链声之前](https://momo.3q.hair/preview/wraith/forged.mp4) · [新旧画面和原声对照](https://momo.3q.hair/preview/wraith/forged-compare.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
+[试玩](https://momo.3q.hair/dev/tongzilou.html) · [水房取钥匙和静开挂锁](https://momo.3q.hair/preview/wraith/key.mp4) · [五次撞门，铁链逐次松垂](https://momo.3q.hair/preview/wraith/slack.mp4)
 
-最新实录里，第一次拽到一半就松手，可以单独听见链环刮擦、绷紧和回落。第二次一直拽到锁扣脱落。拉动时的链响不会惊动寞寞，第一下撞门才会。
+水房取钥匙和半层开锁两段之间跳过了上楼的路程。前四次撞门各让铁链垂下约五厘米，第五次才掉到地上。用钥匙开门时，链条仍挂在门扇上。桌面测试另跑了三楼东西横穿，检查寞寞在四楼听见东梯撞门声时会不会跟着玩家隔层换梯。
+
+之前的版本有[半拉松手与完整开门原声](https://momo.3q.hair/preview/wraith/chain.mp4) · [加入拉链声之前](https://momo.3q.hair/preview/wraith/forged.mp4) · [新旧画面和原声对照](https://momo.3q.hair/preview/wraith/forged-compare.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
+
+半拉松手的实录里，第一次拽到一半就松手，可以单独听见链环刮擦、绷紧和回落。第二次一直拽到锁扣脱落。拉动时的链响不会惊动寞寞，第一下撞门才会。
 
 对照片记录上一次门体改造，左边是改造前，右边是改造后。两遍依次播放左右两侧的游戏原声。
 

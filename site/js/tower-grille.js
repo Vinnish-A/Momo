@@ -1,7 +1,8 @@
 // 三楼上行第一跑和四楼下行第一跑共用这个平台。沿 z 穿过铁门才算换边。
 import * as T from 'three';
 import {stairGrille} from '/motions/models/stair-grille.js';
-import {grillePullId, pullGrille, gripGrille} from '/motions/motions/stair-grille.js';
+import {grilleKeyRack, grilleKey} from '/motions/models/grille-key.js';
+import {grillePullId, grilleUnlockId, grilleTakeId, takeGrilleKey, pullGrille, gripGrille, turnGrilleKey} from '/motions/motions/stair-grille.js';
 
 const edge=22.6, limit=.51, pulls=5;
 const recovery=[0,.61,.45,.72,.56];
@@ -120,8 +121,24 @@ function strike(audio,g){
   reflections(audio,impact,side);
 }
 
-export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,audio,hunt,monsterRig,floorHeight}){
+export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,audio,hunt,monsterRig,floorHeight,
+  washroom,interactables,eyeHeight,random}){
   const y=2.5*floorHeight;
+  const racks=[-1,1].map(side=>{
+    const rack=grilleKeyRack(pbr);
+    rack.root.position.set(1.38*side,floorHeight+1.55,-5.245);
+    washroom.add(rack.root);
+    return rack;
+  });
+  const keyTarget={type:'grille_key',floor:2,hint:'[E]',halfH:.09};
+  interactables.push(keyTarget);
+  const key=grilleKey(pbr);
+  let carried=false, holder, taking=0;
+  function takeKey(){
+    carried=true;
+    keyTarget.hidden=true;
+    taking=0;
+  }
   const gates=[-1,1].map(side=>{
     const model=stairGrille(pbr,side,y);
     worldGroup.add(model.root);
@@ -136,25 +153,64 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
   function reset(){
     action.endTrack('grille');
     arm=null;
+    hunt.resetRoute();
+    carried=key.visible=keyTarget.hidden=false;
+    key.removeFromParent();
+    action.endTrack('grille-key',false);
+    holder=racks[Number(random(state.seed^0x3ca87)()>=.5)];
+    for(const rack of racks){
+      rack.key.position.copy(rack.rest);
+      rack.key.visible=rack===holder;
+    }
+    const {x,y,z}=holder.root.position;
+    Object.assign(keyTarget,{x,y:y-.11,z:z+.05});
     alarm=lamp.intensity=landing.intensity=0;
     for(const g of gates){
-      Object.assign(g,{hits:0,reach:0,wind:0,since:3,broken:false,clear:false,direction:1});
+      Object.assign(g,{hits:0,reach:0,wind:0,since:3,broken:false,clear:false,direction:1,
+        unlock:0,withdraw:0,unlocked:false,usingKey:false,holding:false});
       g.model.cover.visible=false;
       pullGrille(g);
     }
   }
   reset();
 
+  const hole=new T.Vector3(), ray=new T.Vector3();
   function focus(){
     const {px,py,pz,yaw,pitch,lookBackBlend}=state;
     if(Math.abs(px)<edge || Math.abs(py-y)>.02 || Math.abs(pz)>.91 || state.zone!=='stair')return null;
     const g=at(px);
     const a=yaw+lookBackBlend*Math.PI;
     const depth=pz/Math.cos(a);
-    if(g.broken || depth<=0 || depth>1.02 || Math.abs(pitch)>.91)return null;
+    if(g.broken || depth<=0)return null;
+    // 瞄准挂锁才掏钥匙。即使带着钥匙，也可以抓住竖杆故意弄响另一座楼梯。
+    if(carried && pz<0){
+      g.model.lock.localToWorld(hole.set(0,-.128,-.036));
+      hole.x-=px; hole.y-=py+eyeHeight; hole.z-=pz;
+      ray.set(-Math.sin(a)*Math.cos(pitch),Math.sin(pitch),-Math.cos(a)*Math.cos(pitch));
+      const along=hole.dot(ray);
+      if(along>0 && along<1.42 && hole.addScaledVector(ray,-along).length()<(g.usingKey?.29:.19)){
+        return {type:'grille',hint:'[E]',gate:g,useKey:true};
+      }
+    }
+    if(depth>1.02 || Math.abs(pitch)>.91)return null;
     const x=(px-depth*Math.sin(a))*g.side;
     if(x<22.53 || x>24.2)return null;
     return {type:'grille',hint:'[E]',gate:g,x};
+  }
+
+  function unlock(g,dt){
+    const t=g.unlock;
+    g.unlock=Math.min(1.8,t+dt);
+    const pan=.32*g.side;
+    if(t<.42 && g.unlock>=.42)audio.playSample('key_brass_slide',{gain:.22,rate:.87,pan,maxDur:.37});
+    if(t<.94 && g.unlock>=.94)audio.playSample('mailbox_lock_jiggle',{gain:.13,rate:.79,pan,maxDur:.25});
+    if(t<1.36 && g.unlock>=1.36)audio.playSample('grille_bolt',{gain:.25,rate:.74,pan,maxDur:.26});
+    if(g.unlock<1.8-1e-8)return;
+    carried=false;
+    g.broken=g.unlocked=true;
+    g.since=0;
+    audio.playSample('door_deadbolt_2',{gain:.19,rate:.83,pan,maxDur:.27});
+    audio.playSample('grille_chain',{offset:14.94,gain:.09,rate:.76,pan,maxDur:.47,delay:.09});
   }
 
   function crash(g){
@@ -170,7 +226,7 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
     const m=state.monster;
     if(state.screamRuntime.pursuitActivated && m.active && !m.vanishing){
       alarm=9;
-      hunt.hear(alarm);
+      hunt.hear(alarm,g.side);
       monsterRig.freezeStareTimer=0;
       m.mode='chase';
       m.losDuration=0;
@@ -178,6 +234,10 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
   }
 
   function step(dt,held,camera){
+    if(carried && holder.key.visible){
+      if(taking<.21 && taking+dt>=.21)audio.playSample('mailbox_jam_rattle',{gain:.21,rate:.92,maxDur:.49,wet:.32});
+      taking+=dt;
+    }
     alarm=Math.max(0,alarm-dt);
     const target=held && !state.seized && !state.modalOpen && focus();
     lamp.intensity=landing.intensity=0;
@@ -188,17 +248,29 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
       if(g.since>=2 && !near && !g.reach)continue;
       g.since+=dt;
       const pulling=target && target.gate===g;
-      g.holding=!!pulling;
-      if(pulling && !g.reach){
+      if(pulling && !g.holding){
         g.direction=-Math.sign(state.pz);
-        const i=clamp(Math.round((target.x+.165*g.direction*g.side-24.12+1.462)/.128)-1,0,9);
-        g.bar=g.model.bars[i];
+        if(g.usingKey)key.visible=false;
+        g.withdraw=0;
+        g.usingKey=!!target.useKey;
+        if(g.usingKey)g.model.lock.add(key);
+        else{
+          const i=clamp(Math.round((target.x+.165*g.direction*g.side-24.12+1.462)/.128)-1,0,9);
+          g.bar=g.model.bars[i];
+        }
         arm=g;
       }
+      g.holding=!!pulling;
       g.reach=clamp(g.reach+dt*(pulling?3.2:-5.4),0,1);
       if(!pulling){
         if(g.wind>=.28)slacken(audio,g);
         g.wind=0;
+        if(g.unlock && !g.unlocked){
+          g.withdraw=g.unlock;
+          g.unlock=0;
+        }
+      }else if(g.usingKey){
+        unlock(g,dt);
       }else if(g.since>=recovery[g.hits]){
         const previous=g.wind;
         g.wind+=dt;
@@ -210,12 +282,23 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
         g.broken=g.hits===pulls;
         g.since=g.wind=0;
       }
-      g.clear=g.broken && g.since>=.35;
+      g.clear=g.broken && g.since>=(g.unlocked?.65:.35);
       if(near){
         lamp.position.set(22.66*g.side,y+2.06,-.95);
         landing.position.set(23.82*g.side,y+1.83,1.26);
-        landing.intensity=state.lampLock>0 ? 0 : 5.6+3.4*Math.exp(-g.since*5);
-        lamp.intensity=state.lampLock>0 ? 0 : 3.35+Math.exp(-g.since*9)*7.2;
+        const flash=g.unlocked?0:Math.exp(-g.since);
+        landing.intensity=state.lampLock>0 ? 0 : 5.6+3.4*flash**5;
+        lamp.intensity=state.lampLock>0 ? 0 : 3.35+7.2*flash**9;
+      }
+      if(g.usingKey){
+        if(!g.unlocked || g.since<=1.5){
+          action.frame('grille',grilleUnlockId,()=>turnGrilleKey(g,key));
+        }
+        if(!g.reach && !g.unlocked){
+          g.usingKey=false;
+          action.endTrack('grille',false);
+        }
+        continue;
       }
       if(!g.reach && g.since>1.5)continue;
       const {yank,shake}=action.frame('grille',grillePullId,()=>pullGrille(g));
@@ -232,8 +315,15 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
     if(!arm && gates.every(g=>g.since>1.5))action.endTrack('grille');
   }
   function hand(hands,camera,vm){
-    if(arm)gripGrille(arm,hands,camera,vm);
+    if(carried && holder.key.visible){
+      const t=state.zone==='washroom' && !state.seized?taking:1;
+      const more=action.frame('grille-key',grilleTakeId,()=>takeGrilleKey(holder,t,hands,camera,vm));
+      if(!more)action.endTrack('grille-key');
+    }
+    if(arm)gripGrille(arm,hands,camera,vm,key);
   }
+
+  function keyStatus(){return {carried,x:keyTarget.x,hidden:keyTarget.hidden};}
 
   // 玩家和追逐者共用。先夹住平台的横穿，再留出门扇打开后贴墙的厚度。
   function constrain(x,z,oldZ){
@@ -250,26 +340,34 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
   function route(m,walk,climb){
     const upper=(h,z)=>h>y || (h===y && z>0);
     const up=upper(state.py,state.pz), fromAbove=upper(m.y,m.z);
-    const platform=state.py===y && state.zone==='stair';
-    const crossing=up!==fromAbove;
+    // 声音从门扇传来，两层都能直接赶到门前。另一边即使悄悄开锁也不换梯。
+    const source=hunt.grilleSide;
+    const platform=source || (state.py===y && state.zone==='stair');
+    const crossing=!source && up!==fromAbove;
     if(!platform && !crossing && m.y!==y)return null;
-    let side=Math.sign(state.px)||1;
+    let side=source || Math.sign(state.px) || 1;
     if(crossing){
       const open=gates.find(g=>g.clear);
       if(open && !at(side).clear)side=open.side;
     }
     const floor=fromAbove?4:3;
     const ax=m.x*side;
-    if(m.y===y && ax>22.65 && platform)return {x:state.px,z:state.pz};
+    if(m.y===y && ax>=edge){
+      if(source)return {x:side*23.35,z:fromAbove?.62:-.62};
+      if(platform && state.px*side>0)return {x:state.px,z:state.pz};
+      if(crossing)return {x:side*23.4,z:fromAbove?-1.25:1.25};
+    }
     if(!crossing && !platform)return climb(m,floor,side>0,floorHeight);
+    // 从四楼下到最后几级时，楼层已算作三楼。继续向平台走，不能掉头再上四楼。
+    if(ax>20 && m.z>0 && m.y>y && m.y<3*floorHeight)return {x:side*23.4,z:1.25};
     if(m.floor!==floor || (ax<0 && Math.abs(m.y-(floor-1)*floorHeight)>.12)){
       return climb(m,floor,side>0,floorHeight);
     }
     if(ax<18.6)return walk(side*19.3,0);
     return climb(m,fromAbove?3:4,side>0,floorHeight);
   }
-  return {reset,focus,step,hand,constrain,separated,route,y,lights:[lamp,landing],
+  return {reset,focus,step,hand,takeKey,keyStatus,constrain,separated,route,y,lights:[lamp,landing],
     get rushing(){return alarm>0;},
-    status:()=>gates.map(({side,hits,clear,reach})=>({side,hits,clear,reach,alarm}))
+    status:()=>gates.map(({side,hits,clear,reach,unlock,unlocked})=>({side,hits,clear,reach,unlock,unlocked,alarm}))
   };
 }
