@@ -213,7 +213,7 @@ async function switchModel(id) {
 
 // 只提供游戏里的位置、方向、速度和玩家位置，换步和转身都由动作层处理。
 const {walk,run,search,delay,stumbleDistance}=chasePace;
-const retreatAt={miss:1.01,stagger:1.21,overreach:1.424};
+const retreatAt={miss:1.01,stagger:1.21,overreach:1.29};
 const speeds={overreach:walk,stagger:walk,skip:walk,glide:walk,rush:run,drag:search,crawl:1.02,descend:1.16,miss:walk};
 const routes={
   sidle(t){

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { galleryStep, darkRun } from '../../site/js/tower-pursuit.js';
+import { galleryStep, darkRun, handCatch } from '../../site/js/tower-pursuit.js';
 import { resolveGallery, gallery } from '../../site/js/tower-gallery.js';
 
 const {west, middle, z:rail} = gallery;
@@ -56,3 +56,36 @@ for (const hz of [20,30,60,144]) for (const dir of [-1,1]) {
   seen=false;assert.equal(stride(),normal);
 }
 console.log('PASS 外廊双向寻路，20/30/60/144 Hz 暗段距离、视线、转角、抢亮和坏灯');
+
+// 低帧率下，两次采样在肩膀外，掠过的线段仍能碰到玩家。不能跨硬直或跨次借用前一帧。
+{
+  const m={x:1.2,y:0,z:0,floor:1}, s={monster:m,px:0,py:0,pz:0,floor:1};
+  const point={x:.29,y:1.45,z:.10}, motion={grasp:[{point}],pursuitReach:{}};
+  let clear=true;
+  const test=handCatch(.30,1.66,()=>clear);
+  const touch=(z,enabled=true)=>{point.z=z;return test(motion,s,enabled);};
+  assert(!touch(.10));
+  assert(touch(-.10));
+  motion.pursuitReach={};
+  assert(!touch(.10));
+  assert(!touch(0,false));
+  assert(!touch(-.10));
+  clear=false;
+  assert(!touch(0));
+  clear=true;
+  assert(!touch(.10));
+  s.floor=2;
+  assert(!touch(0));
+  s.floor=1;
+  point.y=.3;
+  assert(!touch(0));
+  point.y=1.45;
+  point.x=.31;
+  motion.pursuitReach={};
+  assert(!touch(0));
+  point.x=.29;
+  assert(touch(0));
+  motion.grasp=null;
+  assert(!touch(0));
+}
+console.log('PASS 扑抓扫过肩缘、侧闪、隔墙、跨层、低手、收手和硬直');

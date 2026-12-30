@@ -9,6 +9,7 @@ def physics_only(route):
     marker = "function renderFrame() {"
     source = response.text()
     assert source.count(marker) == 1
+    source = source.replace("window.tongzilouLab = {", "window.captureRig=monsterRig;window.tongzilouLab = {")
     route.fulfill(response=response, body=source.replace(marker, marker + "return;"))
 
 
@@ -52,13 +53,18 @@ PLAY = """async ({dir, retreat}) => {
     const limit = m.mode==='chase' && m.losDuration<3 ? 2.1 : 3.55;
     check(m.speed<=limit && speed<=m.speed+1e-6, 'unphysical speed '+speed);
     if (s.endingTriggered) {
+      const rig=window.captureRig, skin=rig.pursuer.parts.Body_00_SKIN;
+      const reach=rig.motion.grasp?.some(({index})=>{
+        const q=skin.getVertexPosition(index,rig.root.position.clone()).applyMatrix4(skin.matrixWorld);
+        return Math.hypot(q.x-s.pos.x,q.z-s.pos.z)<.30 && q.y>13.65 && q.y<14.58;
+      });
       check(s.endingTriggered==='DEAD_END' && s.endingReason==='wraith_corridor_catch' &&
-        m.mode==='chase' && Math.hypot(s.pos.x-m.x,s.pos.z-m.z)<.86, 'invalid catch');
+        m.mode==='chase' && (reach || Math.hypot(s.pos.x-m.x,s.pos.z-m.z)<.86), 'invalid catch');
     }
     return m;
   }
 
-  // 594e7c6，初距三米。步行、站住或冲刺四秒再停，不能为抢另一头放慢直追。
+  // 初距三米。步行、站住或冲刺四秒再停，不能为抢另一头放慢直追。
   function straight(dir, pace, caught) {
     start('straight '+pace, dir, -8, -11, 0, 'chase');
     while (tick<caught && !s.endingTriggered) {
@@ -155,7 +161,7 @@ PLAY = """async ({dir, retreat}) => {
   const result = {dir, retreat, corner:corner(dir,retreat,prefix), prefix};
   if (!retreat) {
     result.late = tooLate(dir);
-    result.straight = [straight(dir,0,62),straight(dir,1.5,190),straight(dir,3.1,320)];
+    result.straight = [straight(dir,0,49),straight(dir,1.5,190),straight(dir,3.1,312)];
   }
   return result;
 }"""

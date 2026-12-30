@@ -413,7 +413,7 @@
     import { towerProps } from '../js/tower-props.js';
     import { buildGallery, buildCourtyardFacade, gallery, inGallery, resolveGallery } from '../js/tower-gallery.js';
     import { galleryRain } from '../js/tower-rain.js';
-    import { galleryBlocks, galleryStep, darkRun, approachStop, stopTolerance } from '../js/tower-pursuit.js';
+    import { galleryBlocks, galleryStep, darkRun, approachStop, stopTolerance, handCatch } from '../js/tower-pursuit.js';
     import { towerAcoustics } from '../js/tower-acoustics.js';
     import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
     import { towerObituaries } from '../js/tower-obituaries.js';
@@ -4099,6 +4099,7 @@
       });
     }
 
+    const sweptByHand=handCatch(BUILDING.shoulder,BUILDING.eyeHeight,hunt.handPath);
     function updateMonster(dt, nowSec, travelX) {
       const m = state.monster;
       m.stumble=false;
@@ -4307,27 +4308,21 @@
           m.yaw = Math.atan2(dx / len, dz / len);
         }
       }
-      // Corridor / Stairwell Catch -> Instant Minimalist Dead End (NO 40s Ending A diary cutscene!)
-      if (
-        m.mode === 'chase' &&
-        !state.endingTriggered &&
-        !state.sheltered314 &&
-        state.zone !== 'target_room' &&
-        m.stunTimer <= 0.001 && monsterRig.freezeStareTimer <= 0 &&
-        (state.zone !== 'porch' || ironDoorUnlocked || m.z > 6.6) &&
-        Math.abs(m.y - state.py) < 1.15 &&
-        Math.hypot(m.x - state.px, m.z - state.pz) < 0.86 &&
-        (m.floor !== gallery.floor || !galleryBlocks(m.x,m.z,state.px,state.pz))
-      ) {
-        caught('wraith_corridor_catch');
-      }
-
       monsterRig.root.position.set(m.x, m.y, m.z);
       monsterRig.root.rotation.y = m.yaw;
       m.travel=Math.hypot(m.x-fromX,m.z-fromZ);
       if (m.stop) m.speed=Math.min(m.speed,m.travel/dt);
       stairSurface(m);
       poseMonster(m,dt,nowSec,dist3D);
+      // 本帧先算出真实指尖，再和贴身判定共用同一组保护条件、抓获事件和镜头。
+      const canCatch=m.mode==='chase' && !state.endingTriggered && !state.sheltered314 &&
+        state.zone!=='target_room' && m.stunTimer<=.001 && monsterRig.freezeStareTimer<=0 &&
+        (state.zone!=='porch' || ironDoorUnlocked || m.z>6.6) && Math.abs(m.y-state.py)<1.15 &&
+        (m.floor!==gallery.floor || !galleryBlocks(m.x,m.z,state.px,state.pz));
+      const touch=sweptByHand(monsterRig.motion,state,canCatch);
+      if(canCatch && (touch || Math.hypot(m.x-state.px,m.z-state.pz)<.86)){
+        caught('wraith_corridor_catch');
+      }
       contactSound(m,dist3D);
       delete m.travel;
       delete m.stop;

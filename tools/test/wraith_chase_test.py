@@ -1,7 +1,7 @@
 """G0 02、G3 直道对照。python3 -B tools/test/wraith_chase_test.py /tmp/chase --seed 77
 
 --logic 只查输入相邻性和骨骼。默认逐帧渲染。实际 rAF 间隔与模拟步长分列。
---direction -1 反向，--wait 231 指定转向前原地等待的步数，配合 --hz 60。
+--direction -1 反向，--wait 252 指定转向前原地等待的步数，配合 --hz 60。
 """
 import argparse
 import hashlib
@@ -19,8 +19,8 @@ from frontend_acceptance_test import REPO_ROOT, run_live_server
 from wraith_browser import lab_browser
 
 
-INPUTS = {60: {"direct": None, "escape": 231, "late": 232},
-          20: {"direct": None, "escape": 77, "late": 78}}
+INPUTS = {60: {"direct": None, "escape": 252, "late": 253},
+          20: {"direct": None, "escape": 84, "late": 85}}
 RC10_INPUTS = {60: {"direct": None, "escape": 205, "late": 206},
                20: {"direct": None, "escape": 68, "late": 69}}
 G0_INPUTS = {60: {"direct": None, "escape": 184, "late": 185},
@@ -93,6 +93,7 @@ def snapshot(root):
 
     paths = ["site/dev/tongzilou.html", "site/js/behind.js", "site/js/games/vr/tongzilou-wraith.js",
              "site/js/games/vr/tongzilou-porch-and-ending.js", "site/js/tower-hunt.js",
+             "site/js/tower-pursuit.js", "site/js/tower-space.js",
              "tools/test/wraith_record.py", "tools/test/wraith_browser.py"]
     paths.extend(str(p.relative_to(REPO_ROOT)) for p in sorted((REPO_ROOT/"tools/test").glob("wraith_chase*")))
     paths.extend(model_assets())

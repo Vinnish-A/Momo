@@ -1,5 +1,6 @@
 """四楼直道，后撤时机决定普通抓空、踉跄或右掌撑地。以实际蒙皮和动作实例验收。"""
 
+from itertools import product
 from math import dist
 from playwright.sync_api import sync_playwright
 
@@ -10,7 +11,7 @@ def observe(route):
     response = route.fetch()
     body = response.text()
     for anchor, replacement in [
-        ("window.tongzilouLab = {", "window.attemptRig={state,monsterRig,stepSimulation,THREE};window.tongzilouLab = {"),
+        ("window.tongzilouLab = {", "window.attemptRig={state,monsterRig,stepSimulation,THREE,camera};window.tongzilouLab = {"),
         ("function renderFrame() {", "function renderFrame() {return;"),
     ]:
         assert body.count(anchor) == 1
@@ -39,7 +40,11 @@ TRACE = """async ({hz,start})=>{
     const a=rig.motion.pursuitReach;
     if(a)attempts.add(a);
     const palm=[3540,3497,3485,3480,3481,3486].map(vertex);
-    rows.push({i,t,attempts:attempts.size,active:!!a,outcome:a?.outcome,
+    const tip=bone('mid3R'),screen=tip.clone().project(attemptRig.camera);
+    const fingers=[5065,5011,5019,5068,4936,3692,5036].map(vertex);
+    rows.push({i,t,screen:screen.toArray(),strike:!!rig.motion.grasp,
+      reach:m.x-tip.x,lean:m.x-bone('head').x,reason:s.endingReason,
+      touch:Math.min(...fingers.map(q=>Math.hypot(q.x-s.px,q.z-s.pz))),attempts:attempts.size,active:!!a,outcome:a?.outcome,
       caught:s.grabbed,x:m.x,gap:m.x-s.px,hits:rig.contacts.map(c=>c.part),
       front:bone('upperArmR').x-bone('handR').x,grip:bone('mid3R').distanceTo(bone('mid1R')),
       head:bone('head').y-m.y,hip:bone('hips').y-m.y,brace:rig.motion.bracing,
@@ -50,18 +55,34 @@ TRACE = """async ({hz,start})=>{
 
 
 def check(rows, hz, expected):
-    assert not any(r["caught"] for r in rows)
+    if expected == "catch":
+        hit = rows[-1]
+        assert hit["caught"] and hit["reason"] == "wraith_corridor_catch" and hit["strike"]
+        assert 1.20 < hit["gap"] < 1.35 and hit["touch"] <= .30
+        assert all(r["touch"] > .30 for r in rows[:-1])
+        # 平视不低头。手从肩外扫入画面中心，命中前持续看得见右手。
+        strike = [r for r in rows if r["strike"]]
+        assert len(strike)/hz >= .25 and max(r["reach"] for r in strike) > .96
+        assert max(r["lean"] for r in strike) > .40
+        assert min(r["screen"][0] for r in strike) < -.10 < hit["screen"][0]
+        assert all(abs(x)<.65 and abs(y)<.90 and -1<z<1 for x,y,z in (r["screen"] for r in strike))
+        print(hz, "命中间距", round(hit["gap"], 3), "指尖距玩家中心", round(hit["touch"], 3))
+        return
+    assert not any(r["caught"] for r in rows[:-1])
+    assert not any(r["strike"] and r.get("outcome") for r in rows)
     first = [r for r in rows if r["attempts"] == 1]
     assert sum(a["front"] < .35 <= b["front"] for a, b in zip(first, first[1:])) == 1
     if expected == "repeat":
         second = [r for r in rows if r["attempts"] == 2]
         assert rows[-1]["attempts"] == 2 and second
+        assert second[-1]["caught"] and second[-1]["strike"] and second[-1]["touch"] <= .30
+        assert second[-1]["gap"] > 1.15 and second[-1]["reason"] == "wraith_corridor_catch"
         assert sum(a["gap"] >= 2.5 > b["gap"] for a, b in zip(first, first[1:])) >= 2
         assert max(r["gap"] for r in first) >= 2.95 and not first[-1]["active"]
         assert max(r["front"] for r in first) > .35 and max(r["front"] for r in second) > .35
         print(hz, "重复进出近身范围，拉开后第二次出手", second[0]["i"])
         return
-    assert rows[-1]["attempts"] == 1
+    assert rows[-1]["attempts"] == 1 and not rows[-1]["caught"]
     outcome = {r["outcome"] for r in rows if r.get("outcome")}
     assert outcome == {expected}, (expected, outcome)
     # 失衡不能给玩家额外硬直，也不能让她在原地停住。
@@ -88,7 +109,11 @@ def check(rows, hz, expected):
 def main():
     with run_live_server() as base, sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
-        for hz in (60, 20):
+        # 抓获会启动独立的死亡镜头。每条实际抓获路线单开一页。
+        for hz, cases in product((60, 20), (
+            [(1.29, "fall"), (1.21, "stagger"), (1.01, "miss"), (None, "repeat")],
+            [(1.424, "catch")],
+        )):
             page = browser.new_page(viewport={"width": 1152, "height": 648})
             page.route("**/dev/tongzilou.html?*", observe)
             errors = []
@@ -97,7 +122,7 @@ def main():
             page.goto(base + "/dev/tongzilou.html?dev&paused=1&exited=&seed=77&room=0505")
             page.wait_for_function("!!window.tongzilouLab")
             page.evaluate("async ()=>{await tongzilouLab.whenAssetsReady();tongzilouLab.submitKeypadCode(tongzilouLab.getState().keypadCode)}")
-            for start, expected in [(1.424, "fall"), (1.21, "stagger"), (1.01, "miss"), (None, "repeat")]:
+            for start, expected in cases:
                 rows = page.evaluate(TRACE, dict(hz=hz, start=start))
                 assert not errors, errors
                 check(rows, hz, expected)

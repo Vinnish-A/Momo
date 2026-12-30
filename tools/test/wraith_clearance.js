@@ -134,8 +134,8 @@ async ({scenario,hz,side})=>{
     }
     return row;
   }
-  // 相同初距，分别在约 2.1、1.7、1.2 米时撤步。由关卡和动作自行决定抓获及失衡。
-  const retreat={miss:1,stagger:1.18,fall:1.424}[scenario];
+  // 相同初距，分别在约 2.1、1.7、1.5 米时撤步。由关卡和动作自行决定抓获及失衡。
+  const retreat={miss:1,stagger:1.18,fall:1.29}[scenario];
   const rows=[];
   for(let i=0;i<hz*(scenario==='guard'?8:6)&&!s.grabbed;i++){
     const t=i/hz,d=t*60-100;

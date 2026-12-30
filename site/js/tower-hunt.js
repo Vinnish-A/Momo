@@ -4,7 +4,7 @@ import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from
 
 import { canReachLanding, chooseHunt, reconsiderCover } from './tower-strategy.js';
 import { huntMemory } from './tower-memory.js';
-import { publicSight, washStandZ } from './tower-space.js';
+import { publicSight, publicStep, washStandZ } from './tower-space.js';
 import { brakingDistance, timeToStop, stoppingDelay, stopTolerance } from './tower-pursuit.js';
 
 // 走廊与动作预览按同一段距离计步。近起时不够她跌下再站稳。
@@ -335,6 +335,21 @@ export function towerHunt(THREE, deps) {
   const roomAt = (x, z) => roomsList.find(r => r.floor === m.floor && Math.sign(r.z) === Math.sign(z) && Math.abs(x - r.x) < 1.55);
   const area = (x, z) => Math.abs(z) < wallAt(x) - .25 || Math.abs(x) > 17.8 ? 'hall' : Math.abs(x) < 2.2 && z < 0 ? 'wash'
     : Math.abs(x) < 2.2 && m.floor === 1 ? 'foyer' : roomAt(x, z) || 'hall';
+  // 看得见水槽另一侧也够不到。公共区域须能直走，空屋只认同一间的内侧。
+  function handPath(){
+    const {px:x,pz:z}=state;
+    if(m.floor===5 && (state.zone==='gallery' || inGallery(m.x,m.z)))return publicStep(m,{x,z});
+    const from=area(m.x,m.z), to=area(x,z);
+    if(typeof from==='object' || typeof to==='object'){
+      return from===to && Math.min(Math.abs(m.z),Math.abs(z))>wallAt(x);
+    }
+    if(from==='foyer' || to==='foyer'){
+      if(Math.abs(m.x)>1.95 || Math.abs(x)>1.95)return false;
+      if((m.z-6.58)*(z-6.58)>0)return true;
+      return doorOpen() && Math.max(Math.abs(m.x),Math.abs(x))<=.56;
+    }
+    return publicStep(m,{x,z});
+  }
   // 水房中间一排水池（|x|<1.14，z -4.04…-2.76）：挡在中间就从近的一头绕
   function aroundTrough(x, z) {
     const inside = t => Math.abs(m.x + (x - m.x) * t) < 1.12 && Math.abs(m.z + (z - m.z) * t + 3.4) < .62;
@@ -639,7 +654,25 @@ export function towerHunt(THREE, deps) {
   let faceLeft = 0;
   let faceAt = null;      // 照的不是她，是假房间里那个人
   function overFace(dt, now) {
-    if (faceLeft <= 0) { faceAt = null; return; }
+    if (faceLeft <= 0) {
+      faceAt = null;
+      // 近扑时借原有顶光照出手背，斜着掠过指节和脸。随距离收光，不点亮声控灯。
+      const reach=monsterRig.motion?.pursuitReach;
+      if(!reach || !m.active || m.mode!=='chase' || m.floor!==state.floor || state.sheltered314 ||
+          monsterRig.poseId!=='blackout_blink_lunge'){
+        face.intensity=0;
+        return;
+      }
+      const angle=monsterRig.root.rotation.y, dx=Math.sin(angle), dz=Math.cos(angle);
+      const fade=reach.outcome ? 1-THREE.MathUtils.smoothstep(reach.age-reach.missed,0,.38) : 1;
+      face.position.set(m.x+dx*1.42-dz*.65,m.y+2.34,m.z+dz*1.42+dx*.65);
+      face.target.position.set(m.x+dx*.54,m.y+1.42,m.z+dz*.54);
+      face.color.setHex(0x9dbacc);
+      face.intensity=2.9*fade*THREE.MathUtils.smoothstep(reach.age,0,.18)*
+        (1-THREE.MathUtils.smoothstep(flat(),1.8,2.56));
+      return;
+    }
+    face.color.setHex(0xffc284);
     faceLeft -= dt;
     face.position.set(state.px, state.py + (faceAt ? 1.9 : 2.5), state.pz);
     if (faceAt) face.target.position.copy(faceAt); else face.target.position.set(m.x, m.y + 1.45, m.z);
@@ -796,7 +829,7 @@ export function towerHunt(THREE, deps) {
     // 试玩脚本用：站好位置以后直接起一段
     force(id) { act = { watcher: pickWatcher, hand: pickHand }[id](); return !!act; },
     at: () => act && (act.room ? [act.room.x, act.room.z] : [figure.root.position.x, figure.root.position.z]),
-    chasing, searching, reveals, walk, hide, hear, anticipate, doorstep, dressFloors, events, dark,
+    chasing, searching, reveals, walk, handPath, hide, hear, anticipate, doorstep, dressFloors, events, dark,
     listen(room) { memory.listen(room); nextThink = 0; },
     cutting: () => !!ambush && !ambush.arrived,
     tick(dt, now) {

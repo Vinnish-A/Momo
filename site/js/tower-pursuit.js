@@ -31,6 +31,36 @@ export function approachStop(target, distance, pace, dt) {
     progress:1 - time / timeToStop(prepare, pace) };
 }
 
+// 掌缘和指尖在玩家身体上扫过的线段。只在同一扑的连续有效帧之间连线，
+// 收手、硬直、换位或隔墙时清空，不能把两次扑抓串成一次。
+export function handCatch(radius, eyeHeight, handPath) {
+  let strike=null;
+  const last=[];
+  return function contact(motion, state, enabled) {
+    const m=state.monster,points=motion.grasp;
+    const {px,py,pz}=state;
+    if(!enabled || !points || m.floor!==state.floor || Math.abs(m.y-py)>.2 ||
+        !handPath()){
+      strike=null;
+      return false;
+    }
+    const continuing=strike===motion.pursuitReach;
+    strike=motion.pursuitReach;
+    let hit=false;
+    for(const [i,{point}] of points.entries()){
+      const x=point.x-px,y=point.y-py,z=point.z-pz;
+      const prev=last[i]??={};
+      const dx=continuing ? prev.x-x : 0,dz=continuing ? prev.z-z : 0;
+      const d2=dx*dx+dz*dz;
+      const t=d2 ? Math.max(0,Math.min(1,-(x*dx+z*dz)/d2)) : 0;
+      const height=continuing ? y+(prev.y-y)*t : y;
+      if(height>.85 && height<eyeHeight+.12 && (x+t*dx)**2+(z+t*dz)**2<radius**2)hit=true;
+      Object.assign(prev,{x,y,z});
+    }
+    return hit;
+  };
+}
+
 export function galleryBlocks(ax, az, bx, bz) {
   return (inGallery(ax, az) || inGallery(bx, bz)) && !gallerySight(ax, az, bx, bz);
 }

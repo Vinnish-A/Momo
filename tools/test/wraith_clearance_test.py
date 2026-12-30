@@ -21,6 +21,8 @@ def observe(route):
     response = route.fetch()
     body = response.text()
     for anchor, extra in [
+        # 取到真实抓获帧后停止。特写会接管画布，单独由 wraith_chase_test 检查。
+        ("const m=await herFace;", "await new Promise(()=>{});"),
         ("window.tongzilouLab = {", "window.traceRig={state,monsterRig,stepSimulation,THREE};"),
         ("wg.add(pierCenter, pierL, pierR, lintelL, lintelR);", "(window.piers??={})[floor]=[pierCenter,pierL,pierR];"),
     ]:

@@ -93,7 +93,8 @@ async ({hz, wait, direction, render, distance, retreat=false}) => {
     frames.push(row);
     if (state.grabbed || (state.zone === 'washroom' && state.pz <= -3.5)) break;
   }
-  const deadline = now() + 15000;
+  // 逻辑档不预绘楼道，特写第一帧可能才编译场景着色器。只调整宿主等待上限。
+  const deadline = now() + (render ? 15000 : 120000);
   while (state.grabbed && !modal.classList.contains('open')) {
     if (now() > deadline) throw Error('等待死亡页超时');
     await next();
