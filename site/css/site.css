@@ -2591,7 +2591,6 @@ html.launcher-open { overflow: hidden; scrollbar-gutter: auto; }
 .lh-slot.is-active .lhs-open { box-shadow: 0 0 0 2px #fbf8f9, 0 0 0 4px var(--accent); }
 .lhs-pic { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); }
 .lhs-open:hover .lhs-pic { transform: scale(1.05); }
-.lh-slot.is-tainted .lhs-pic { filter: grayscale(.85) contrast(1.1); }
 .lhs-no { position: absolute; left: 10px; top: 8px; font-style: normal; font-size: 13px; font-weight: 700; opacity: .85; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .lhs-cap {
   position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; align-items: baseline;

@@ -381,7 +381,7 @@
   });
   window.addEventListener('pagehide',()=>{
     leaving = true;
-    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !current?.away && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing','shortcut',...WW.director.ladder].includes(current?.node))
+    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !current?.away && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing',...WW.director.ladder].includes(current?.node))
       navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
   });
   window.addEventListener('pageshow', event => {

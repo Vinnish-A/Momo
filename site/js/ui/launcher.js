@@ -94,7 +94,6 @@
       intimacyOrder: null,
       pin1F: '',
       trueRoomCode: '',
-      apexTainted: false,
       storageSnap: null,
     };
   }
@@ -116,7 +115,6 @@
           label: '存档位 ' + (i + 1),
           empty: false,
           unlockedVods: Array.isArray(s.unlockedVods) ? s.unlockedVods.slice() : [],
-          apexTainted: !!s.apexTainted,
         }));
       } else {
         out.push(emptySlotRecord(i));
@@ -144,7 +142,6 @@
     const pin1F = String(rs.pin1F || rs.doorPin || (ui.intimacy && ui.intimacy.pin1F && ui.intimacy.pin1F()) || '');
     const trueRoomCode = String((rs.trueRoom && rs.trueRoom.code) || rs.roomCode || '');
     const runSeed = String(rs.runSeed || dst.runId || randomSeedHex());
-    const apexTainted = Boolean(rs.apexTainted || rs.apex_tainted || dst.apexTainted);
     return {
       runSeed,
       day,
@@ -154,7 +151,6 @@
       intimacyOrder,
       pin1F,
       trueRoomCode,
-      apexTainted,
     };
   }
 
@@ -164,10 +160,6 @@
     const prev = slots[idx] || emptySlotRecord(idx);
     const cur = currentSessionSummary();
     try { if (WW.director && typeof WW.director.save === 'function') WW.director.save(); } catch (e) { /* ignore */ }
-    const apexTainted = Boolean(prev.apexTainted || cur.apexTainted || opts.apexTainted);
-    if (apexTainted && WW.runState && typeof WW.runState.patch === 'function') {
-      WW.runState.patch({ apexTainted: true, apex_tainted: true });
-    }
     const record = {
       sid: WW.api.getSid(),
       index: idx,
@@ -183,7 +175,6 @@
       intimacyOrder: cur.intimacyOrder,
       pin1F: cur.pin1F,
       trueRoomCode: cur.trueRoomCode,
-      apexTainted,
       ending: (WW.director && WW.director.st && WW.director.st.ending) || '',
       storageSnap: WW.store.snapshot(),
       shot: WW.stage ? WW.stage.snapshot({ width: 384, height: 216, type: 'image/jpeg', quality: .72 }) : prev.shot,
@@ -228,18 +219,6 @@
     if(!await WW.api.checkpoint('restore',idx+1,record.sid)) {
       ui.toast('没有读到这份存档，请重试');
       return null;
-    }
-    // Mid-climax or dead-end rollback marks 纯白终章 taint per E20 one-shot rule
-    const inClimaxOrDead = Boolean(
-      opts.taintApex ||
-      (WW.climax && (WW.climax.running || WW.climax.phase === 'dead_end')) ||
-      (ui.endings && ui.endings.isDeadEnd && ui.endings.isDeadEnd()) ||
-      Number(record.stage) >= 5
-    );
-    if (inClimaxOrDead && !record.apexTainted) {
-      record.apexTainted = true;
-      slots[idx] = record;
-      writeSlots(slots);
     }
     switchSlot('load', idx);
     return record;
@@ -396,7 +375,6 @@
   }
 
   function stageLabel(stage, ending) {
-    if (ending === 'APEX') return '终局 · 光荣的进化';
     if (ending === 'C') return '终局 · 意义的荒原';
     if (ending === 'B') return '终局 · 正在输入';
     if (ending === 'A') return '终局 · 一直都在';
@@ -485,7 +463,7 @@
     readSlots().forEach((s, idx) => {
       const no = el('i', { class: 'lhs-no tnum', text: String(idx + 1) });
       const tool = (name, label) => el('button', { type: 'button', class: 'lhs-tool', 'aria-label': label, title: label, html: icon(name) });
-      const card = el('div', { class: 'lh-slot' + (s.empty ? ' is-empty' : '') + (idx === activeIdx && !s.empty ? ' is-active' : '') + (s.apexTainted ? ' is-tainted' : ''), 'data-slot': String(idx + 1) });
+      const card = el('div', { class: 'lh-slot' + (s.empty ? ' is-empty' : '') + (idx === activeIdx && !s.empty ? ' is-active' : ''), 'data-slot': String(idx + 1) });
       const open = el('button', {
         type: 'button', class: 'lhs-open',
         onclick: (e) => slotAction(e.currentTarget, () => (s.empty ? startFreshSlot(idx) : loadSlot(idx))),

@@ -249,8 +249,6 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 | `safe314_waltz2.mp3` | 用户提供的 Suite for Variety Orchestra No.1 之 "Waltz No.2"（`0314` 芭蕾 → 探戈 → 新疆舞 → 反弹琵琶 → 社会摇 → 极乐净土 → Thriller），从主旋律裁起，已做响度统一 | 肖斯塔科维奇曲；Theodore Kuchar 指挥 National Symphony Orchestra of Ukraine | 商业录音，用户决定用于本项目 |
 | `safe314_spring.mp3` | 用户提供的《春节序曲》（`0314` 堡垒之夜舞蹈系列 `M91–M108`），从头放，已做响度统一 | 中国交响乐团 | 商业录音，用户决定用于本项目 |
 | `safe314_track_hiphop.mp3` | "Funky Chunk"（ISRC USUAN1500054，Wikimedia Commons: `File:Funky_Chunk_(ISRC_USUAN1500054).mp3`），28 秒无缝循环（用于 `0314` 街舞系列 `M71–M77`） | Kevin MacLeod（incompetech.com） | CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），已做无缝循环剪辑与响度统一 |
-| `apex_wraith_shatter.mp3` | "Glass breaking" & "Glass breaking 3"（Wikimedia Commons: `File:Glass_breaking_(Gravity_Sound).wav`、`File:Glass_breaking_3_(Gravity_Sound).wav`）+ 冰晶玻璃裂纹扩散实录（freesound 379008、155620）+ 空气微尘消散尾韵（freesound 384992） | Gravity Sound（https://www.gravitysound.studio/ ）、13FPanska_Cerny_Jan、samueljustice00、threadzz | CC BY 4.0（https://creativecommons.org/licenses/by/4.0/ ）/ CC0 1.0，已分层混音与混响处理 |
-| `heavy_rain_waterfall_wash_loop.mp3` | "Roomtone Bedroom Small Quiet"（freesound 427838）+ "Quiet library ambience"（freesound 620683）纯净明亮展厅空气环境声，18 秒无缝交叉淡化循环 | leonelmail、xkeril | CC0 1.0 |
 
 ### 近处的笔声和缓冲时的房间声
 

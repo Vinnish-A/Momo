@@ -25,7 +25,6 @@
     A: '《一直都在》',
     B: '《正在输入》',
     C: '《意义的荒原》',
-    APEX: '《光荣的进化》',
   };
 
   const X = {
@@ -36,7 +35,7 @@
     lastLedger: null,
   };
 
-  // ---------- Session Ledger Snapshot Helper (for Ending A/B/C/APEX & Dead End UI) ----------
+  // ---------- Session Ledger Snapshot Helper (for Ending A/B/C & Dead End UI) ----------
   async function resolveLedgerSnapshot() {
     return X.lastLedger=await WW.api.ledger();
   }
@@ -1261,12 +1260,10 @@
         return WW.outside.uncover();
       }
       case 'C':return finishEndingC(D);
-      case 'landing':case 'shortcut':
-        if(s.node==='landing'){
-          U.endings.tablemateClear({active:false});
-          S.prop('cup2',false);
-          await WW.pressure.age();
-        }
+      case 'landing':
+        U.endings.tablemateClear({active:false});
+        S.prop('cup2',false);
+        await WW.pressure.age();
         WW.crossPen.enterPortal();
         return new Promise(resolve=>cleanup(resolve));
     }

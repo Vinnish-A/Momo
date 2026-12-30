@@ -46,7 +46,6 @@ def build(model):
 
     # Leave asyncio, the HTTP client and real model deadlines on wall time.
     contract.time = stage_routes.time = session.time = Clock
-    rules.time_ns = Clock.time_ns
     if not model:
         from experiments.recog3 import offline
         from mogents import critical, jest

@@ -142,8 +142,6 @@ def check(room, previous, op, reply):
         raise Fault("false_bind")
     if w.node == "B" and w.values["signed"]:
         raise Fault("signed_B")
-    if w.node == "Ω" and "landing" not in w.visited:
-        raise Fault("omega_without_entry")
 
 
 class Run:
@@ -459,7 +457,6 @@ class Run:
                 "safe",
                 "trap",
                 "true_door",
-                "under_30",
             )
         ]
         if available:

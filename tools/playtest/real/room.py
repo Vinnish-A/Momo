@@ -96,7 +96,7 @@ def fresh_page(b, port, at, phone=False):
             p.wait_for_function(
                 """() => document.querySelector('#webgl-canvas') ||
                 (window.WW?.story?.current && !WW.story.current.scene?.checkpoint &&
-                 !['shortcut','landing'].includes(WW.story.current.node))""",
+                 WW.story.current.node!=='landing')""",
                 timeout=150000,
             )
         else:

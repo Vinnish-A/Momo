@@ -119,25 +119,12 @@ python3 -B tools/test/pursuer_study.py "$out/roots" --suite roots
 
 41 左右门框和 42 上下梯、平台都重跑 33–35 的打断、接触声画及支撑判据。两侧门框各需一次真实触框，楼梯需各一次追上被抓和拐走逃脱，检查判死与特写。手指划动段只查贴面和声画，抓稳段才查切向漂移。
 
-真门分两组，每个结果使用独立的临时新局。特别注意 [Room.jump](../../Mogents/mogents/monet_contract.py) 跳到 `stairs` 时已将进房时间回拨 2880 秒。按 [push_door](../../Monet/scripts/momo/rules.py) 的服务器计龄，直接推门就进普通送神线。只改浏览器计时、跳到终点或用调试门号不能验分支。
-
-- 42b 的 Ω 组用上面离线试玩服务。跳到 `stairs` 后 12 分钟内抵达本局真门，**仅本次推真门的验门请求**加服务端测试时间偏移 −1800 秒。同步版 Playwright 可在推门前运行下段代码，确认下一次验门就是推真门。若中途验了其他门，重开。T3 记录跳转完成到请求的时间差、偏移和有效计龄，核对 `0 ≤ 2880 + 经过秒数 − 1800 < 1800`。保留回执中的 `true_room_matched=true` 和 `stage.node=light`，不写出会话或门号。
-- 42c–42e 送神组跳到 `stairs` 后不加偏移，验门时应已满 1800 秒。确认 `true_room_matched=true`、`stage.node=ritual`。若从正常开场走，按原始服务端计龄，不能套用调试跳转的 2880 秒。
-
-```python
-# base 是这次试玩服务打印的本机回环地址，不带末尾斜线
-def omega_door(route):
-    headers = dict(route.request.headers)
-    headers["x-playtest-seconds"] = "-1800"
-    route.continue_(headers=headers)
-
-page.route(base + "/api/mogents/verify-door", omega_door, times=1)
-```
+真门用独立临时局验收。运行 `python3 -B tools/test/wraith_room_receipts_test.py`，普通组按实际时钟，快速组从验门到送神使用同一组测试时间偏移。两组都要核对 `true_room_matched=true` 和 `stage.node=ritual`。
 
 42 的真门部分须分以下五项签收，每项另附事件及画面。使用主游戏连接 Monet 的实际房间，核对[第五幕节点](../../Monet/scripts/momo/act-5.json)。独立场景的 23 秒倒计时不能代替服务端送神时限。
 
 - 42a 在门外推到一半松手，门回弹，仍在楼里，未触发送神、扣松手次数或判死。另测假门触发 `trap` 后回到 `stairs`。
-- 42b 第一组成功推门，核对 `light → Ω` 交接成功，追逐动作和接触声不再触发。按 12 月 29 日用户意见，本轮不制作或验收瓦解动作。
+- 42b 快速组成功推门，核对进入 ritual，叠手越过纸边才能进入 C。
 - 42c 第二组入屋，确认桌边鬼魂，等 `/touch` 成功回执后拖满 3 秒越界，核对 `cross → unplug → C`。背后撞门和追逐停止，无抓获特写。
 - 42d 第二组入屋后不动，等待服务端 25 秒窗口耗尽，核对 `ritual → dead` 和破门。
 - 42e 第二组入屋，三次在 `0.03 < dragProgress < 1` 时松手，逐次核对 `/choose/release`。前两次笔弹回，依次进入 `slip1`、`slip2`，第三次才破门进入 `dead`。42d 与 42e 各自重验 34、35 的同款特写、尖啸、切黑和重试，不能拿走廊被抓录像顶替。
@@ -152,7 +139,7 @@ page.route(base + "/api/mogents/verify-door", omega_door, times=1)
 | 编号 | 独立重走 | 通过条件 |
 | --- | --- | --- |
 | 41 | 从 `/?dev&at=landing` 到铁门，分别开门脱身和逗留被抓。走廊冲刺、左右转弯、水房断视线、空房和两侧探头、原路折返、楼梯口等候 | 门外等待和开门窗口与当前第五幕一致。手指先露，左右门框都由右手抓，不能镜像换伤侧。回头不能直接换位。水房两侧都能引她猜错，手指触框才响。楼梯口等候只在视野外调度，核对灯、摊手、退路和追赶。 |
-| 42 | 从 `/?dev&at=stairs` 走主副梯、上下行及平台转向。进出 314，等舞蹈结束熄灯。逐项完成 42a–42e | 双脚逐级承重，上下行都查脚底与踏面。手不撑梯，平台恢复走路。安全时追逐者退走，熄灯后能进。真门前贴耳碎念与下颌同步，入屋即止。门外留撞击声，屋里只有原主播鬼魂。两侧房间都验坐姿、左右朝向、叠手、笔尖与松肩。核对假门、判死、重试和 Ω 入口交接。 |
+| 42 | 从 `/?dev&at=stairs` 走主副梯、上下行及平台转向。进出 314，等舞蹈结束熄灯。逐项完成 42a–42e | 双脚逐级承重，上下行都查脚底与踏面。手不撑梯，平台恢复走路。安全时追逐者退走，熄灯后能进。真门前贴耳碎念与下颌同步，入屋即止。门外留撞击声，屋里只有原主播鬼魂。两侧房间都验坐姿、左右朝向、叠手、笔尖与松肩。核对假门、判死、重试和快速入屋。 |
 | 43 | `/?dev&at=removed` 和 `/?dev&at=kick`，逐项完成 43a–43d | 前三次 30、15、8 秒窗口保留。重连后脸与声音消失，第四次直接扑脸。检查复用特写的小游戏（含《弹幕护体》失败，入口 `/dev/shield.html?jump=lose&once=1`）不会冒出旧脸。 |
 | 44 | `/dev/takeout.html?seed=77&jump=face&face=front&bot=normal`，另分别用 `jump=near1`、去掉 jump 后用 `shape=crawl` 和 `shape=hang` | 手点开局，确认 `window.__tk.X.her` 和实际 3D 画面，近处、下楼、倒挂都不换脸，重力方向正确。静图降级不能通过。 |
 | 45 | `/dev/games.html` 的 `iframe#f` 内执行 `WW.games.start('hanky',{force:true,force3d:true,freeQuit:true})` | 确认 `WW.games._vr.kind==='hanky'` 和实际可见的女鬼。绕圈、拿手绢、回头蹲姿、空座逐一看。单独驱动的 `handkerchiefFigure` 也要保留伤侧。二维版不算。 |

@@ -70,7 +70,7 @@ def main():
             )
             assert client.post(base + "/settle", json=receipt).status_code == 409
             assert client.post(base + "/restore/6").json()["node"] == "welcome"
-            assert client.get(base + "/ring").json()["path"] == ["arrival", "hello", "welcome"]
+            assert client.get(base).json()["node"] == "welcome"
             assert client.post("/api/mogents/forget", json=dict(sid=sid)).json()[
                 "removed"
             ]

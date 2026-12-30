@@ -89,7 +89,7 @@ def main():
                 assert submit(sid, "今天学得怎么样呀")["reply"] == [model.answer]
                 assert clean(sid) is eligible
             print(
-                "PASS Digit probes, skipped question, closure, session isolation and separate Omega rules"
+                "PASS Digit probes, skipped question, closure, session isolation and separate question records"
             )
 
             sid = "story-test-return"

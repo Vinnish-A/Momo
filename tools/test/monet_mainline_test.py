@@ -161,13 +161,11 @@ def walk(api):
     assert not post("verify-door", entered_room="0314")["true_room_matched"]
     settle("stairs")
     assert post("verify-door", entered_room=door)["true_room_matched"]
-    if stage()["node"] == "ritual":
-        post(story + "/touch")
-        advance(3)
-        choose("cross")
-        settle("C")
-    else:
-        settle("Ω")
+    assert stage()["node"] == "ritual"
+    post(story + "/touch")
+    advance(3)
+    choose("cross")
+    settle("C")
     assert stage()["ending"]
     print("PASS", stage()["node"], "acts I–V", flush=True)
 

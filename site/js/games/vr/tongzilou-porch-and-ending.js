@@ -275,8 +275,6 @@ export const FOLEY_FILES = {
   paper_taut_snap_kick:          'paper_taut_snap_kick.mp3',
   safe314_spotlight_stinger:     'safe314_spotlight_stinger.mp3',
   safe314_track_hiphop:          'safe314_track_hiphop.mp3',
-  apex_wraith_shatter:           'apex_wraith_shatter.mp3',
-  apex_bright_room_tone:         'heavy_rain_waterfall_wash_loop.mp3',
 
   // 她在筒子楼里的碎念（docs/voice-lines.md 三；处理参数见 audio/voice/lines/manifest.json）
   ch01: '../voice/lines/CH01_wet.mp3',
@@ -310,7 +308,7 @@ export const FOLEY_TRIM_DB = {
   step_stair_4: -3.5, step_stair_5: -3.4, step_stair_6: -4.7,
   fluorescent_start: 4.9, pen_scribble_frantic: 2.7,
   rain_behind_door_loop: -5.1, rain_stairwell_loop: -9.9,
-  rain_window: -3, corridor_night_tone_loop: -3, apex_bright_room_tone: -3,
+  rain_window: -3, corridor_night_tone_loop: -3,
   shriek_chase_1: 0.9, shriek_chase_2: 1.8, shriek_chase_3: 1.3,
   scream_far_1: 1.6, scream_far_2: 1.4, scream_far_3: 0.2, scream_far_4: 3.8,
   wet_cloth_slap_1: 4.1, wet_cloth_slap_2: 2.6, wet_cloth_slap_3: 5.1, wet_cloth_slap_4: 3.0,
@@ -650,8 +648,7 @@ export class RealRecordedFoleyEngine {
       src.loop = true;
       const isSeamlessMaster = (
         key.indexOf('safe314_') === 0 ||
-        /_loop$/.test(key) ||
-        key === 'apex_bright_room_tone'
+        /_loop$/.test(key)
       );
       if (!isSeamlessMaster && buf.duration > 0.8) {
         src.loopStart = 0.08;
@@ -659,7 +656,7 @@ export class RealRecordedFoleyEngine {
       }
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      const wideband = key.startsWith('safe314_track_') || key === 'gallery_rain_loop' || key === 'apex_bright_room_tone';
+      const wideband = key.startsWith('safe314_track_') || key === 'gallery_rain_loop';
       filter.frequency.value = key === 'door_pound_frantic_metal' ? 1220 : wideband ? 19000 : 2200;
       const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
       const gainNode = this.ctx.createGain();
@@ -3293,11 +3290,11 @@ export function createLivestreamBackstageSystem(THREE, opts) {
       if (rt.trueDoorPushProgress >= 1.0 && !rt.entering) {
         const pendingRoom=activeProps;
         rt.entering=true;
-        Promise.resolve(onTryEnterTrueDoor()).then(result=>{
+        Promise.resolve(onTryEnterTrueDoor()).then(()=>{
           if(pendingRoom!==activeProps)return;
           rt.entering=false;
           rt.trueDoorPushing=false;
-          if(result==='plan_a'||playerState.endingTriggered)return;
+          if(playerState.endingTriggered)return;
           playerState.pitch=playerState.prevPitch=-.46;
           playerState.yaw=playerState.prevYaw=activeProps.dirZ>0?Math.PI:0;
           trueRoom.unlocked=true;

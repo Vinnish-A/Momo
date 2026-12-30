@@ -159,7 +159,7 @@
     const insert=WW.story.current.active?.[1];
     if(insert==='walkout')lost('27');
     if(insert==='panic_exit')lost('小满');
-    if(act!=='V'||['dead','A','B','C','Ω'].includes(node))clearPrints();
+    if(act!=='V'||['dead','A','B','C'].includes(node))clearPrints();
     else if(WW.store.get('oilPalm'))prints(WW.store.get('oilPalm'));
   });
   // 整个网页从 (x,y) 处向外鼓，x、y 是视口比例。

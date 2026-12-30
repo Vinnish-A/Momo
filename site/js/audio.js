@@ -153,8 +153,6 @@
     yq_rustle: { file: 'yq_rustle.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -27 },
     yq_burn: { file: 'synth_plastic_bag_crinkle_wash.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -29 },
     flame: { file: 'synth_noise_wave_splash_whoosh.mp3', kind: 'oneshot', bus: 'fx', gain_db: -4.0, mom: -25 },
-    apex_wraith_shatter: { file: 'apex_wraith_shatter.mp3', kind: 'oneshot', bus: 'fx', gain_db: -1.5, mom: -16 },
-    apex_bright_room_tone: { file: 'heavy_rain_waterfall_wash_loop.mp3', kind: 'loop', bus: 'room', gain_db: -13, mom: -28 },
     yq_hiss: { file: 'synth_raw_highpass_white_noise_burst.mp3', kind: 'oneshot', bus: 'fx', gain_db: 0, mom: -24 },
     // Ib fourth-wall blackout crawl & frame-brace walkout + D01-D08 branch foley + Tongzilou 314 cues
     ib_glass_palm_press: { file: 'glass_thud_cartoon_balloon_groan.mp3', kind: 'oneshot', bus: 'fx', gain_db: -3.0, mom: -20 },

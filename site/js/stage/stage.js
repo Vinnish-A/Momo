@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // the rig, the performer, every clip and the pen holder are the shared Motions stage (served at /motions)
 import { loadRig, makeRng, copyPose, makePose, ease } from '/motions/stage/rig.js';
 import { Performer, ACTIONS, ALIASES, FACES, handHang } from '/motions/stage/actions.js';
-import '/motions/motions/index.js'; // every Motions clip suite, incl. the storyline clips and their catalogue rows
+import '/motions/motions/momo.js';
 import { stopAtSeat } from '/motions/motions/seat-return.js';
 import { roomLayer, drawChair } from '/motions/motions/slow-room.js';
 import { installIbHoldHooks } from '/motions/motions/live-room-suite.js';

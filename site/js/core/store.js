@@ -28,7 +28,6 @@
     const slot = JSON.parse(ls.getItem('momo:save_slots'))[index];
     const snapshot = slot.storageSnap;
     const run = JSON.parse(snapshot.momo_run_state);
-    run.apexTainted = slot.apexTainted;
     run.activeSlot = slot.slot;
     for (const key of Object.keys(ls)) if (runKey(key)) ls.removeItem(key);
     for (const [key, value] of Object.entries(snapshot)) {

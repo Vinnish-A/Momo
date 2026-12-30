@@ -23,11 +23,13 @@ python3 -B tools/test/client_package_test.py
 | 「在吗」的个人主页 | `/homepage/` | `site/homepage/index.html`，保留剧情相册 |
 | 头像 | `/motions/assets/avatar/` | Motions 的三张 128 px PNG |
 | 模型 | `/models/` | 两个 VRM 各放一次 |
-| 舞台、动作、追逐模型、场景部件 | `/motions/` | 取自 Motions 的运行目录，含第八次踢出用的影片 |
+| 舞台、动作、追逐模型、场景部件 | `/motions/` | 动作从 `motions/momo.js` 注册。包含第八次踢出的影片，独立游戏的动作只在工作台加载 |
 | 小游戏图像、手机视频 | `/img/` 和 `/video/phone/` | 按服务挂载路径合入 Motions 资源 |
 | 回放和词表 | `/data/vods.json` 和 `/data/profanity.json` | Monet 与 Mogents 已提供给网页的两份静态数据 |
 
 `/dev/tongzilou.html` 只供独立试玩和自动化用，开发服务器把它指向同一个楼内场景。章节预览网关也要在 `/play/tongzilou.html` 注入与首页相同的隔离脚本。普通玩家从根路径进游戏。打包时不收录工具、录像、参考原件、管理后台、模型配置、真实存档和测试服务。
+
+主线只包含 A、B、C 和死亡。快速推门也要进入送神。旧版普通存档按剧情记录重放校验，已进入独立结局的旧记录不转换成主线结局。
 
 ## Windows 首次试装建议
 

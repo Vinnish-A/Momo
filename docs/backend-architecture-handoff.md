@@ -42,7 +42,6 @@ Monet 的 `replay_access(session, viewer)` 决定回放对谁可见。寞寞和�
 | POST | `/api/mogents/qbox/reopen` | 提问箱小游戏玩完后恢复当前会话的提问额度 |
 | POST | `/api/name` | 审核昵称并通知榜单 |
 | GET | `/api/mogents/story/{sid}` | 当前节点、可用选择和待演出的台词 |
-| GET | `/api/mogents/story/{sid}/ring` | 星环图、本局路径和已解锁的断点 |
 | POST | `/api/mogents/story/{sid}/jump` | 跳到指定节点，只在 `MOMO_DEBUG=1` 时开放 |
 | POST | `/api/mogents/story/{sid}/choose/{choice_id}` | 提交当前节点的选择 |
 | POST | `/api/mogents/story/{sid}/save/{slot}` | 保存到当前会话的 1 至 6 号槽 |

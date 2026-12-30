@@ -501,7 +501,6 @@
       createLuxurySafeRoom314System
     } from '../js/games/vr/tongzilou-314-and-plan-a.js';
     import { utilityBill, disinfectNotice } from '../js/games/vr/tongzilou-papers.js';
-    import { createOmegaBrightRoom } from '../js/games/vr/tongzilou-omega-bright-room.js';
 
 
     const coarse = matchMedia('(pointer: coarse)').matches;
@@ -1051,7 +1050,6 @@
       view=await requestStory('');
       state.screamRuntime.residentsDead=Object.entries(view.scene.residents)
         .filter(([,status])=>status==='dead').map(([name])=>name);
-      if(view.node==='shortcut')await settleStory('shortcut');
       if(view.node==='landing')await settleStory('landing');
       if(view.node==='hall')await unlock1FSecurityDoor('restored');
       if(view.node==='mislead')await settleStory('mislead');
@@ -1060,7 +1058,6 @@
         applyPreset(view.node==='room314'?'easter_0314':'monster_chase');
         await settleStory(view.active[1]);
       }
-      if(view.node==='light' || view.node==='Ω')return returnToBrightRoom();
       if(['ritual','slip1','slip2','unplug'].includes(view.node)){
         applyPreset('backstage_room');
         if(view.node==='unplug')return triggerEnding('C');
@@ -1083,20 +1080,6 @@
         setTimeout(checkVisits,1800);
       }
       checkVisits();
-    }
-    // 在明亮的房间里刷新：回到真门前，她仍贴在右肩旁，从定格重新开始
-    async function returnToBrightRoom(){
-      applyPreset('true_target');
-      const tr=state.trueTargetRoom;
-      tr.doorAngle=tr.targetDoorAngle=tr.doorPivot.rotation.y=0.46;
-      state.monster.active=false;
-      state.screamRuntime.frozen=true;
-      await Promise.all([pbr.whenReady(), wraithActor.ready(), residentsReady, writersReady]);
-      const now=performance.now()*0.001;
-      for(let i=0;i<45;i++)backstageSystem.holdShoulderWraith(state,monsterRig,1/60,now+i/60,0.6);
-      camera.position.set(state.px,state.py+BUILDING.eyeHeight,state.pz);
-      camera.rotation.set(state.pitch,state.yaw,0,'YXZ');
-      beginBrightRoom();
     }
     async function unlock1FSecurityDoor(method) {
       if (ironDoorUnlocked || state.seized || state.unlockPending) return;
@@ -3029,33 +3012,6 @@
       baseColor: '#3f4b52', grimeAlpha: 0.28, roughness: 0.90
     });
 
-    const omega = createOmegaBrightRoom(THREE, {
-      renderer, scene, camera, vmScene, vmCamera, worldGroup, monsterRig, hemiLight, audio,
-      hands: dualFpv,
-      handLights: [nightEyes],
-      action: WW.action,
-      story: {
-        settle: async () => view.node==='Ω' ? view : settleStory('light'),
-        ring: () => requestStory('/ring'),
-        rewind: at => requestStory('/rewind', {at}),
-      },
-      // 回到断点后由直播间按服务端的剧情重建；本地弹幕记录是后来的，不能留着
-      onRewound: () => {
-        localStorage.removeItem('momo:chatlog');
-        sessionStorage.setItem('resume-story','1');
-        window.location.href='../';
-      },
-    });
-    function beginBrightRoom(){
-      acoustics.reset();
-      const tr=state.trueTargetRoom;
-      // 定格时只留真门这一层，别的楼层本来就被楼板挡着
-      showFloorsAround();
-      omega.begin({door:new THREE.Vector3(tr.x,tr.y+1.1,tr.z), floorY:tr.y});
-      state.modalOpen=true;
-      holdInteractLmb=false;
-    }
-
     const obituaries = towerObituaries(THREE, {
       image: TEXTURE_URLS.obituary308, floorGroups, wallZ, floorHeight: BUILDING.floorHeight, interactables
     });
@@ -3281,16 +3237,10 @@
       },
       onPenEvent:runConfig.sid ? penEvent : null,
       onTryEnterTrueDoor: () => {
-        if(!runConfig.sid) return 'ending_c';
+        if(!runConfig.sid) return;
         return pushRoom(state.trueTargetRoom.code).then(view=>{
-          if(view.node==='light'){
-            state.screamRuntime.frozen=true;
-            beginBrightRoom();
-            return 'plan_a';
-          }
           if(view.node!=='ritual')throw Error('未进入真门');
           ritualTimer=setTimeout(()=>penEvent('timeout'),Math.ceil(view.remaining*1000)+80);
-          return 'ending_c';
         });
       }
     });
@@ -5246,8 +5196,6 @@
        14. MAIN 60HZ SIMULATION, ENVIRONMENT PBR COUPLING & RENDER LOOP
        ========================================================================= */
     function stepSimulation(dt, nowSec, overrideInput) {
-      // 推开真门以后时间停住：楼里的一切不再更新，只有明亮的房间在走
-      if (omega.active) return omega.update(dt);
       if (keypadError > 0) {
         keypadError = keypadError <= dt + 1e-8 ? 0 : keypadError - dt;
         if (!keypadError) updateKpScreen();
@@ -5812,7 +5760,6 @@
       }
     }
     function renderFrame() {
-      if (omega.active) return omega.render();
       showFloorsAround();
       renderer.clear();
       if (writers.near === 'black') return;
@@ -5865,7 +5812,6 @@
         nonTrueRoomsEntered: state.nonTrueRoomsEntered,
         qboxSolutionNotAsked: state.qboxSolutionNotAsked,
         reverseSenseActive: state.reverseSenseActive,
-        omega: omega.status(),
         safe314: safe314System ? { ...safe314System.getSummary(),
           rate: audio.activeLoops[safe314System.rt.activeTrack]?.src?.playbackRate.value } : null,
         directorAi: Object.assign({}, state.directorAi),
@@ -5992,13 +5938,6 @@
       openDoor: (code, angle) => { const r = roomsByCode.get(String(code)); r.targetDoorAngle = r.doorAngle = r.doorPivot.rotation.y = angle; },
       getSafe314Catalog: () => SAFE314_DANCE_CAROUSEL.slice(),
       setSafe314CarouselIndex: (idx) => safe314System ? safe314System.setCarouselIndex(idx) : null,
-      // 暂停主循环后按固定步长推进明亮的房间，截图用
-      advanceOmega: (seconds) => {
-        for (let i = 0; i < Math.round(seconds * 30); i++) omega.update(1 / 30);
-        omega.render();
-        renderer.getContext().finish();
-        return omega.status();
-      },
       listenFocusedDoor: () => {
         state.listeningHeld = true;
         state.listenRevealedFor = null;

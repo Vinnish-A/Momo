@@ -15,6 +15,7 @@ def check(page, bundle):
     files = set(bundle.namelist())
     assert not any(p.startswith(('dev/', 'config/', 'preview/', 'server/', 'tools/', 'mds/'))
                    or p.endswith(('.py', '.pem', '.toml')) for p in files)
+    assert not any('omega' in name or '/glory_' in name or '/apex_' in name for name in files)
     missing = set()
     served = set()
 

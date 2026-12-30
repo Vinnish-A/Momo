@@ -1554,18 +1554,6 @@
    "bus": "music",
    "gain_db": -5.0,
    "file": "safe314_track_hiphop.mp3"
-  },
-  "apex_wraith_shatter": {
-   "kind": "oneshot",
-   "bus": "fx",
-   "gain_db": -1.5,
-   "file": "apex_wraith_shatter.mp3"
-  },
-  "apex_bright_room_tone": {
-   "kind": "loop",
-   "bus": "room",
-   "gain_db": -13.0,
-   "file": "heavy_rain_waterfall_wash_loop.mp3"
   }
  }
 }

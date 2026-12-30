@@ -154,7 +154,6 @@
       seed,
       activeSlot: Math.min(6, Math.max(1, +slotOpt || 1)),
       createdAt: now(),
-      apexTainted: false,
       trueRoom,
       doorPinRanks,
       doorPin,

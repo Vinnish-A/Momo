@@ -1,4 +1,4 @@
-"""剧情服真门分支。用私有时钟选 Ω，正常组按真实的送神时限执行。"""
+"""剧情服真门分支。核对快速进楼、松手、送神和超时。"""
 
 from urllib.parse import urlsplit
 from wraith_retry_test import room
@@ -34,14 +34,9 @@ def probe(kind):
            l.setHoldInteract(true);tick(30);l.setHoldInteract(false);tick(21)}""")
         print(kind, "ready", flush=True)
         assert page.evaluate("()=>atNode()") == "stairs"
-        if kind == "omega":
-
-            def clock(route):
-                route.continue_(
-                    headers={**route.request.headers, "x-playtest-seconds": "-1800"}
-                )
-
-            page.route("**/api/mogents/verify-door", clock, times=1)
+        if kind == "fast":
+            # 验门、碰笔、松手与越过纸边必须用同一个时钟。
+            page.set_extra_http_headers({"x-playtest-seconds": "-1800"})
         with page.expect_response(
             lambda r: urlsplit(r.url).path.endswith("/verify-door"), timeout=30000
         ) as enter:
@@ -54,14 +49,6 @@ def probe(kind):
         )
         node = page.evaluate("()=>atNode()")
         print("door →", node, flush=True)
-        if kind == "omega":
-            assert node in ("light", "Ω")
-            page.evaluate("l.advanceOmega(12)")
-            page.wait_for_function(
-                "async()=>await atNode()==='Ω'", timeout=90000, polling=100
-            )
-            print("PASS Ω", flush=True)
-            return
         assert node == "ritual", node
         assert page.evaluate("""()=>{l.setHoldInteract(false);tick(12);tick(28,{forceFwd:true});
           const s=tick(28);return s.zone==='target_room'&&!s.monster.active&&s.ceremonyActive}""")
@@ -92,7 +79,7 @@ def probe(kind):
             print("pen →", node, flush=True)
             assert node == target
         page.evaluate("tick(245)")
-        if kind == "cross":
+        if kind in ("cross", "fast"):
             page.wait_for_function("async()=>await atNode()==='C'", timeout=10000)
         else:
             page.wait_for_selector("#ending-modal.open")
@@ -101,5 +88,5 @@ def probe(kind):
 
 
 if __name__ == "__main__":
-    for case in sys.argv[1:] or ["cross", "loose", "timeout", "omega"]:
+    for case in sys.argv[1:] or ["cross", "loose", "timeout", "fast"]:
         probe(case)

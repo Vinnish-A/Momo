@@ -44,7 +44,7 @@ def sources():
             rel = p.relative_to('site')
             if rel.parts[0] not in MOTION_DIRS and str(rel) not in ('room.js', 'eye-state.js'):
                 continue
-            if rel.as_posix() == 'fixtures/eighth/render.js':
+            if rel.as_posix() in ('fixtures/eighth/render.js', 'motions/index.js') or rel.name.startswith('glory_'):
                 continue
             # The two VRMs have dedicated /models URLs. Ship each binary once.
             target = rel if rel.suffix == '.vrm' else 'motions' / rel
