@@ -6,13 +6,13 @@
 
 ## 12 月 30 日 · 楼内抓获
 
-[右颊近景](https://momo.3q.hair/preview/wraith/cheek-study.mp4)依次看静立、捧手要笔和低语。镜头跟随头部转动，无声。
+[右颊近景](https://momo.3q.hair/preview/wraith/jaw-study.mp4)依次看静立、捧手要笔和低语。镜头跟随头部转动，无声。[同机位对照](https://momo.3q.hair/preview/wraith/jaw-compare.mp4)左边是废弃的颊上露牙版，右边是只露少量下颌骨的新版。
 
-1.80 米追逐版的两条有声实录来自同一段走廊，起步相距 13 米。[迎面扣住拿笔的手](https://momo.3q.hair/preview/wraith/cheek-front.mp4) · [扭颈后从她怀里仰视](https://momo.3q.hair/preview/wraith/cheek-rear.mp4)。[动作预览](https://momo.3q.hair/preview/wraith/?clip=lunge)可分别无声重放两种抓获。预览用黑底，实机保留身边的楼道。验收证据在本机 `tools/playtest/runs/20261230-cheek/`。
+1.80 米追逐版的两条有声实录来自同一段走廊，起步相距 13 米。[迎面扣住拿笔的手](https://momo.3q.hair/preview/wraith/jaw-front.mp4) · [扭颈后从她怀里仰视](https://momo.3q.hair/preview/wraith/jaw-rear.mp4)。[动作预览](https://momo.3q.hair/preview/wraith/?clip=lunge)可分别无声重放两种抓获。预览用黑底，实机保留身边的楼道。验收证据在本机 `tools/playtest/runs/20261230-jaw/`。
 
-本次抓获专项复核使用 Windows Chrome 和独立测试存档。两段实录里的画面硬切与尖啸事件落在同一帧。对照录制的主音轨，正面尖啸提前约 16 毫秒，背面颈响提前约 3 毫秒、尖啸滞后约 3 毫秒，均在一帧内。背抓收臂后，视点距右腕最远 16.9 厘米，最低 1.143 米。两条入口均验过死亡、重试和恢复移动。
+本次抓获专项复核使用 Windows Chrome 和独立测试存档。两段实录里的画面硬切与尖啸事件落在同一帧。对照录制的主音轨，正背两段尖啸与画面相差均小于 1 毫秒，背面颈响提前约 3 毫秒，均在一帧内。背抓收臂后，视点距右腕最远 17.9 厘米，最低 1.143 米。上次抓获专项在两条入口均验过死亡、重试和恢复移动。
 
-- [右颊检测](../../tools/test/wraith_cheek_test.py)以三种角度检查 22 组表情。缺损与嘴角间最窄的连续皮肤投影为 4.25 毫米，按模型绑定时的尺寸计。
+- [右颊检测](../../tools/test/wraith_cheek_test.py)以三种角度检查 22 组表情。右颊未见牙齿，闭口时浅色骨面投影为 21 至 29.2 平方毫米。缺损与嘴角间最窄的连续皮肤投影为 12 毫米，按模型绑定时的尺寸计。
 - [动作预览检测](../../tools/test/wraith_viewer_test.py)逐帧沿笔轴和笔杆边缘检查。首版笔尖穿过右腕，已调整持笔手的落点和角度。独立复核 12 种持笔姿势、每种 41 帧，笔杆未穿腕。握紧处被挡住的两只手仍有约 6–9 毫米网格交叠。
 - 以上为抓获和头模专项。手机只测模拟视口，整关与持续帧率另验。行动层测试曾在第 96 行的 380 毫秒断言失败，原样连续复跑三次均通过，未定位波动原因。
 

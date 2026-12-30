@@ -1,4 +1,4 @@
-"""追逐版右颊实绘。把牙、伤口和原口腔分色，按深度缓冲检查穿出及口角间隔。"""
+"""追逐版右颊实绘。把牙、颌骨、伤口和原口腔分色，按深度缓冲检查穿出及口角间隔。"""
 from math import dist
 
 from playwright.sync_api import sync_playwright
@@ -14,6 +14,7 @@ window.checkCheek = async () => {
   const skin=head.meshes.find(m=>m.name==='Face_00_SKIN');
   const mouth=head.meshes.find(m=>m.name.startsWith('FaceMouth'));
   const top=base.getObjectByName('upper-teeth'), bottom=base.getObjectByName('lower-teeth');
+  const bone=base.getObjectByName('exposed-bone');
   // 正交投影固定在头骨坐标系。每毫米四像素，绕她本人的右脸看正面、侧面和仰角。
   const W=480,H=400;
   const target=new T.WebGLRenderTarget(W,H);
@@ -24,8 +25,15 @@ window.checkCheek = async () => {
     mesh.material=new T.MeshBasicMaterial({color,side:T.DoubleSide});
   }
   // 保留几何、蒙皮和表情。两遍都画脸（红通道标记缺损）和口腔（绿）。
-  // 第二遍加入上颌（品红）和下颌（蓝）。逐像素比对露出的牙原本被什么遮住。
+  // 第二遍加入上牙（品红）、下牙（蓝）和骨面（黄），判断它们分别从哪一处露出。
   mark(mouth,0x00ff00);
+  mark(bone,0xffff00);
+  // 骨片边沿残皮也要查穿出。把顶点色的绿色分量写入蓝通道，区分浅色骨面和深色残皮。
+  bone.material.vertexColors=true;
+  bone.material.onBeforeCompile=sh=>{
+    sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',
+      'diffuseColor.rgb=vec3(1.,1.,min(.7,vColor.g));');
+  };
   mark(top,0xff00ff);
   mark(bottom,0x0000ff);
   mark(skin,0x000000);
@@ -38,7 +46,7 @@ window.checkCheek = async () => {
   renderer.setRenderTarget(target);
   renderer.setClearColor(0);
   function pixels(show){
-    top.visible=bottom.visible=show;
+    top.visible=bottom.visible=bone.visible=show;
     renderer.render(scene,cam);
     const rgba=new Uint8Array(4*W*H);
     renderer.readRenderTargetPixels(target,0,0,W,H,rgba);
@@ -53,8 +61,8 @@ window.checkCheek = async () => {
     cam.position.copy(center).addScaledVector(axis.applyQuaternion(base.getWorldQuaternion(cam.quaternion)),.4);
     cam.up.set(0,1,0).applyQuaternion(cam.quaternion);
     cam.lookAt(center);
-    const face=pixels(false), teeth=pixels(true);
-    let upper=0,lower=0,leaks=0,chin=0,gap=W,edge=H;
+    const face=pixels(false), jaw=pixels(true);
+    let teeth=0,bare=0,lit=0,leaks=0,chin=0,gap=W,edge=H;
     for(let y=0;y<H;y++){
       let rim=-1,lip=W;
       for(let x=0;x<W;x++){
@@ -72,9 +80,16 @@ window.checkCheek = async () => {
             while(lip>0 && face[4*(y*W+lip-1)+1])lip--;
           }
         }
-        if(teeth[i+2]<220 || !face[i+2])continue;
-        if(face[i]<50)leaks++;
-        if(teeth[i])upper++;else lower++;
+        if(jaw[i+2]>220){
+          // 牙只能从口腔里看到，即使腐蚀区内也不能出现。
+          teeth++;
+          if(!face[i+1])leaks++;
+        }
+        if(jaw[i+1] && jaw[i]){
+          bare++;
+          if(face[i]<128)leaks++;
+          if(jaw[i+2]>12)lit++;
+        }
       }
       if(rim>=0 && lip<W){
         // 从嘴里也能斜看到颊洞背面。量两孔之间连续的外皮，不把背壁误计为切口。
@@ -87,7 +102,7 @@ window.checkCheek = async () => {
         gap=Math.min(gap,bridge);
       }
     }
-    return {upper,lower,leaks,chin,gap,edge};
+    return {teeth,bare,lit,leaks,chin,gap,edge};
   }
   const rows=[];
   function read(name){
@@ -98,8 +113,13 @@ window.checkCheek = async () => {
     };
     const weight=key=>skin.morphTargetInfluences[skin.morphTargetDictionary['Face_Blendshape.'+key]];
     const views=[[0,0],[-.54,0],[-.34,-.55]].map(([yaw,pitch])=>measure(yaw,pitch));
-    rows.push({name,views,top:center(top),bottom:center(bottom),smile:weight('Momo_MTH_DetachedSmile_L'),
+    rows.push({name,views,top:center(top),bottom:center(bottom),bone:center(bone),smile:weight('Momo_MTH_DetachedSmile_L'),
       eye:weight('Momo_EYE_Wide_R'),open:weight('Fcl_MTH_A')});
+  }
+  // 检查门齿在原绑姿下的范围，排除被颊面遮住的整排后牙。
+  for(const teeth of [top,bottom]){
+    teeth.geometry.computeBoundingBox();
+    if(teeth.geometry.boundingBox.min.x<-.022)throw Error('牙列超出了门齿区');
   }
   choose('still');play(false);moveTo(0);
   head.update({eye:v(0,1.4,1),S:{},m:{},t:0});
@@ -147,10 +167,13 @@ def check():
     closed, offer, heel, whisper = rows[:4]
     for row in rows:
         assert dist(row["top"], closed["top"]) < .01, row
+        assert abs(dist(row["bone"], row["bottom"]) - dist(closed["bone"], closed["bottom"])) < .01, row
         for view in row["views"]:
             assert view["chin"] == view["leaks"] == 0, row
             assert 12 <= view["gap"] < 480, row  # 伤口到正常口角至少留 3 mm 皮肤
-            assert view["upper"] > 100 and view["lower"] > 100, row
+            # 每平方毫米 16 像素。限制整块投影面积和去掉暗边后浅色骨面的面积。
+            assert view["bare"] <= 64*16 and view["lit"] <= 32*16, row
+    assert min(v["lit"] for v in closed["views"]) >= 16, closed
 
     assert closed["open"] == 0 and closed["smile"] == 0
     assert min(offer["smile"], heel["smile"]) > .25
@@ -164,7 +187,10 @@ def check():
         assert before["bottom"][1] - end["bottom"][1] > 5
         assert before["views"][0]["edge"] > end["views"][0]["edge"] + 6
         assert cut["open"] < mid["open"] < end["open"]
+        assert end["views"][0]["teeth"] > 100, end
     gap = min(view["gap"] for r in rows for view in r["views"])
+    bone_areas = [v["lit"] / 16 for v in closed["views"]]
+    print(f"闭口骨面投影（平方毫米） {bone_areas}")
     print(f"PASS · {len(rows)} 种表情 × 3 个角度 · 口角最窄间隔 {gap / 4:g} mm")
 
 

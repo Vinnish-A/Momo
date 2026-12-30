@@ -23,6 +23,10 @@ def inspect_route(route):
       hands.updateDualHands({});
       const {rightArmGroup:arm,penGroup:pen}=hands;
       arm.removeFromParent();
+      // 与 behind.grab 的独立近景一致，清掉预览暂停时留下的朝向、位移和动作交接。
+      rig.initialized=false;
+      rig.root.position.set(0,0,0);
+      rig.root.rotation.set(0,0,0);
       const monster={x:0,y:0,z:0,speed:0,mode:'chase'};
       const ray=new T.Raycaster();
       let visible=0;
