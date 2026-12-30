@@ -6,9 +6,11 @@
 
 ## 12 月 30 日 · 三楼半层铁栅门
 
-[试玩](https://momo.3q.hair/dev/tongzilou.html) · [有声实录](https://momo.3q.hair/preview/wraith/forged.mp4) · [新旧画面和原声对照](https://momo.3q.hair/preview/wraith/forged-compare.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
+[试玩](https://momo.3q.hair/dev/tongzilou.html) · [半拉松手与完整开门原声](https://momo.3q.hair/preview/wraith/chain.mp4) · [加入拉链声之前](https://momo.3q.hair/preview/wraith/forged.mp4) · [新旧画面和原声对照](https://momo.3q.hair/preview/wraith/forged-compare.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
 
-对照片左边是上一版，右边是新版。第一遍播放上一版的声音，第二遍播放新版的声音。两段都保留游戏里的原始音量。
+最新实录里，第一次拽到一半就松手，可以单独听见链环刮擦、绷紧和回落。第二次一直拽到锁扣脱落。拉动时的链响不会惊动寞寞，第一下撞门才会。
+
+对照片记录上一次门体改造，左边是改造前，右边是改造后。两遍依次播放左右两侧的游戏原声。
 
 方管的漆沿焊缝剥落，外沿露出磨亮的金属。左手收紧时，锁链两头分别挂在门柱和门扇上，链腹绷直，挂锁慢半拍摆回来。五次撞击依次突出门框、锁舌、重门回弹、铁皮松动和锁扣撕脱。最后一次听得见门扇撞墙，随后是锁件落地。录音取自游戏内已有的金属、门闩和摩擦声。近墙和两处平台的反射分别延后 32、83、176 毫秒。
 

@@ -82,14 +82,32 @@ def play(base, browser, aided):
               advance(3);
               window.restChain=chainHeights();
               need(restChain.length===20,'缺链环');
-              window.sinceGrip=l.foley.eventLog.length;
+              const events=l.foley.eventLog;
+              events.length=0;
+              const chains=()=>events.filter(e=>e.key==='grille_chain').length;
+              l.setHoldInteract(true);
+              advance(12);
+              need(chains()===0,'手还没搭上门就响链');
+              advance(22);
+              const keys=events.map(e=>e.key);
+              need(chains()>=2 && keys.includes('grille_bolt') && keys.includes('key_brass_slide'),'拉紧前缺少链环碰擦');
+              need(chainHeights()[6]>restChain[6],'链响时铁链还垂着');
+              const taut=chains();
+              l.setHoldInteract(false);
+              advance(1);
+              need(chains()===taut+1,'松手没有垂链回落声');
+              advance(24);
+              need(chains()===taut+1 && !gate(side).hits && !gate(side).alarm &&
+                !events.some(e=>e.key==='iron_door_slam_lock'),'松手后重复回落或撞门');
+              events.length=0;
             }""", side)
             p.keyboard.down('e')
             p.evaluate("""side=>{
               advance(43);
               need(!gate(side).hits && h.leftArmGroup.visible,'提前响');
               need(chainHeights()[6]>restChain[6]+.07,'链条没有拉紧');
-              need(!l.foley.eventLog.slice(sinceGrip).some(e=>e.key==='iron_door_slam_lock'),'提前撞门');
+              need(l.foley.eventLog.some(e=>e.key==='grille_chain'),'再拉时撞前没响链');
+              need(!l.foley.eventLog.some(e=>e.key==='iron_door_slam_lock'),'提前撞门');
               const angle=camera.rotation.x;
               advance(1);
               need(gate(side).hits===1 && !gate(side).alarm && !s.monster.active,'抢走掩护');
@@ -151,7 +169,9 @@ def play(base, browser, aided):
           l.applyPreset('monster_chase'); near(1);
           l.setWraith({active:true,mode:'away',x:9,z:0,y:6.4,floor:3,onStairs:false,stunTimer:0});
           l.setHoldInteract(true);
-          advance(44);
+          advance(34);
+          need(!gate(1).hits && !gate(1).alarm,'链声提前触发撞门追击');
+          advance(10);
           need(s.monster.mode==='chase' && s.monster.speed>=3.55 && gate(1).alarm>8,'未立即冲刺');
           l.setHoldInteract(false);
           let speed=0;
@@ -163,7 +183,7 @@ def play(base, browser, aided):
         }""")
     assert not errors, errors
     p.close()
-    print('PASS', '双梯撞门、退开续摇、掩护到期' if aided else '惊动蛰伏、冲刺上楼、平台抓获', flush=True)
+    print('PASS', '双梯拉链、松手回落、撞门、退开续摇、掩护到期' if aided else '惊动蛰伏、冲刺上楼、平台抓获', flush=True)
 
 
 if __name__ == '__main__':

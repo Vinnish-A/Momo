@@ -23,19 +23,53 @@ function reflections(audio,impact,side){
   }
 }
 
-// 第一声只给很近的手掌触铁。越拽到后面，铰链的摩擦声越明显。松手不排下一击。
+// 握住门杆先带动最下端的松链，随后横链绷直。只在拉到相应位置时发声，松手就不再往下排。
 function strain(audio,g,previous){
-  const hand=-.25, lock=.37*g.side*g.direction;
-  if(previous<.25 && g.wind>=.25 && g.reach<1){
-    audio.playSample('cloth_linen_rustle_1',{offset:.06,rate:1.05,gain:.14,maxDur:.2,pan:hand});
-    audio.playSample('door_handle',{offset:.083,rate:.62,gain:.15,maxDur:.18,pan:hand});
+  const side=g.side*g.direction, lock=.41*side;
+  const i=g.hits;
+  const crossed=t=>previous<t && g.wind>=t;
+  if(crossed(.22)){
+    if(g.reach<1)audio.playSample('cloth_linen_rustle_1',{offset:.06,rate:1.05,gain:.14,maxDur:.2,pan:-.25});
+    const drag=audio.playSample('grille_chain',{offset:[.355,.404,.29,.462,.33][i],
+      rate:[1.1,1.26,1.47,1.21,1.10][i],gain:.48,maxDur:.44,pan:lock,wet:.81});
+    reflections(audio,drag,side);
   }
-  if(previous<.39 && g.wind>=.39){
-    const i=g.hits;
-    if(i===0)audio.playSample('door_deadbolt_2',{gain:.15,rate:.61,maxDur:.17,pan:lock});
-    else audio.playSample('grille_hinge',{offset:[0,.16,1.18,.31,1.29][i],rate:[0,.69,.44,.61,.51][i],
-      maxDur:.29,gain:[0,.116,.125,.155,.21][i],pan:-lock,wet:.22});
+  if(crossed(.267)){
+    audio.playSample('grille_hinge',{offset:[1.44,1.39,.53,1.51,1.46][i],rate:[.285,.35,.49,.31,.23][i],
+      maxDur:.397,gain:[.166,.119,.135,.155,.21][i],pan:-lock*.25,wet:.72});
   }
+  if(crossed(.308)){
+    audio.playSample('grille_chain',{offset:[14.96,15.16,14.82,15.08,15.27][i],
+      rate:[.65,.74,.58,.82,.53][i],gain:.216,filterFreq:1670,maxDur:.32,pan:.16*side,wet:.81});
+  }
+  if(crossed(.372)){
+    audio.playSample('door_pound_frantic_metal',{offset:[1.184,1.31,1.056,1.24,1.139][i],
+      rate:[1.26,1.66,1.22,1.53,1.18][i],gain:.63,maxDur:.303,pan:lock*.72,wet:.57});
+  }
+  // 碰在一起的链环大小相近，落点先疏后密，每次回摆的相位不同。
+  const beat=[.276,.357,.413,.482,.518,.586];
+  for(let n=0;n<beat.length;n++){
+    const k=(3*i+n)%beat.length;
+    if(!crossed(beat[n]+.011*Math.sin(k*4.4+i)))continue;
+    const gain=[.22,.32,.25,.29,.22,.35][k];
+    const rate=[.51,.59,.82,.38,.82,.45][k];
+    const pan=lock*(1-.115*n);
+    if(k%3===0)audio.playSample('grille_bolt',{rate,gain,maxDur:.155,pan,wet:.66});
+    if(k%3===1)audio.playSample('key_brass_slide',{offset:.022,rate,gain,maxDur:.158,pan,wet:.49});
+    if(k%3===2)audio.playSample('door_handle',{offset:.735,rate,gain,maxDur:.14,pan,wet:.62});
+  }
+}
+
+// 没撞到门框就脱手。拉得越紧，铁链垂回去的声音越重。
+function slacken(audio,g){
+  const strength=T.MathUtils.smoothstep(g.wind,.28,.72);
+  const pan=.36*g.side*g.direction;
+  const loose=audio.playSample('grille_chain',{offset:14.94,rate:1.39-.31*strength,gain:.17+.23*strength,
+    maxDur:.28+.23*strength,pan,wet:.54});
+  reflections(audio,loose,g.side*g.direction);
+  audio.playSample('key_brass_slide',{offset:.018,rate:.48,gain:.14+.17*strength,
+    delay:.092,maxDur:.42,pan:pan*.38,wet:.62});
+  audio.playSample('grille_bolt',{rate:.62,gain:.21*strength,delay:.276,maxDur:.21,wet:.61,pan});
 }
 
 // 方管受力、锁舌回击、垂链弹回、锁鼻撕开。偏移从实录起音前几毫秒取，保留冲击的尖峰。
@@ -162,8 +196,10 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
         arm=g;
       }
       g.reach=clamp(g.reach+dt*(pulling?3.2:-5.4),0,1);
-      if(!pulling)g.wind=0;
-      else if(g.since>=recovery[g.hits]){
+      if(!pulling){
+        if(g.wind>=.28)slacken(audio,g);
+        g.wind=0;
+      }else if(g.since>=recovery[g.hits]){
         const previous=g.wind;
         g.wind+=dt;
         strain(audio,g,previous);
