@@ -413,7 +413,7 @@
     import { towerProps } from '../js/tower-props.js';
     import { buildGallery, buildCourtyardFacade, gallery, inGallery, resolveGallery } from '../js/tower-gallery.js';
     import { galleryRain } from '../js/tower-rain.js';
-    import { galleryBlocks, galleryStep, darkRun } from '../js/tower-pursuit.js';
+    import { galleryBlocks, galleryStep, darkRun, approachStop, stopTolerance } from '../js/tower-pursuit.js';
     import { towerAcoustics } from '../js/tower-acoustics.js';
     import { towerHunt, climb, chasePace } from '../js/tower-hunt.js';
     import { towerObituaries } from '../js/tower-obituaries.js';
@@ -4281,12 +4281,17 @@
       if (!route?.publicPath && m.floor === gallery.floor && m.speed > .01 && (inGallery(m.x,m.z) || inGallery(tx,tz)))
         ({x:tx,z:tz} = galleryStep(m,tx,tz,hunt.walk));
       const fromX=m.x,fromZ=m.z;
-      if (m.speed <= .01 || Math.hypot(tx-m.x,tz-m.z) <= .02) dash.stop();
+      // 寻路临时换到门洞、梯段或拐点时，不能把它当成最终站位。
+      const stopping = route?.stop && !step && tx===route.x && tz===route.z;
+      const tolerance = stopping ? stopTolerance : .02;
+      if (m.speed <= .01 || Math.hypot(tx-m.x,tz-m.z) <= tolerance) dash.stop();
       if (m.speed > 0.01) {
         const dx = tx - m.x, dz = tz - m.z;
         const len = Math.hypot(dx, dz);
-        if (len > 0.02) {
-          const stride = Math.min(len, dash.stride(m,dx,dz,dt,clearLOS,monsterRig.blinkCooldown));
+        if (len > tolerance) {
+          if (stopping && dt>0) m.stop=approachStop(route,len,m.speed,dt);
+          const stride = Math.min(m.stop ? len-m.stop.remaining : len,
+            dash.stride(m,dx,dz,dt,clearLOS,monsterRig.blinkCooldown));
           const res = resolveWalkablePosition(
             m.x, m.y, m.z,
             m.x + (dx / len) * stride, m.z + (dz / len) * stride,
@@ -4320,10 +4325,12 @@
       monsterRig.root.position.set(m.x, m.y, m.z);
       monsterRig.root.rotation.y = m.yaw;
       m.travel=Math.hypot(m.x-fromX,m.z-fromZ);
+      if (m.stop) m.speed=Math.min(m.speed,m.travel/dt);
       stairSurface(m);
       poseMonster(m,dt,nowSec,dist3D);
       contactSound(m,dist3D);
       delete m.travel;
+      delete m.stop;
       delete m.stair;
       delete m.floorAt;
       delete m.groundAt;

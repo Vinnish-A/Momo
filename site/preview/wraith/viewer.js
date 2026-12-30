@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {distanceToStop, stoppingDelay} from '/js/tower-pursuit.js';
 import {chasePace} from '/js/tower-hunt.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 import { loadVRM } from '/js/games/vr/engine.js';
@@ -12,9 +13,10 @@ const clamp = T.MathUtils.clamp;
 const clips = [
   ['chase','走廊追身',5.2], ['stumble','失衡撑地',6.3], ['skip','退开时轻跳跟上',2.35], ['heel','背手踮脚',4],
   ['offer','灯下伸手要笔',4], ['lift','抬头盯人',5], ['still','垂头静立',4], ['glide','快步追来',6], ['sidle','侧身过弯',6],
-  ['turn','转身折返',4], ['startStop','急停再起步',5],
+  ['turn','转身折返',4], ['startStop','减速再起步',5],
   ['rush','加速小跑',4], ['drag','缓步搜寻',6], ['peek','左框探头',4], ['peekRight','右框探头',4],
-  ['crawl','踏阶上楼',4], ['descend','收步下楼',4], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',1.5], ['miss','扑空回追',2.35],
+  ['crawl','踏阶上楼',4], ['descend','收步下楼',4], ['whisper','贴耳低语',4], ['lunge','迎面扑抓',1.5], ['miss','扑空回追',2.9],
+  ['stagger','够空踉跄',2.9], ['overreach','近身扑倒',2.9],
 ];
 const params = new URLSearchParams(location.search);
 const models = new Map();
@@ -97,7 +99,7 @@ function frame(id) {
   select('view',id);
   scale=1;
   pitch=id!=='full' ? 0 : clip==='crawl' ? .27 : clip==='descend' ? .20 : routes[clip] ? .19 : .045;
-  yaw=id==='full' ? ({skip:-.84,rush:1.53,glide:-1.53,crawl:-1.32,descend:-1.3,lunge:-.36,miss:-.81,sidle:-.22,turn:-.53,startStop:-.91}[clip]??0) : 0;
+  yaw=id==='full' ? ({skip:-.84,rush:1.53,glide:-1.53,crawl:-1.32,descend:-1.3,lunge:-.36,miss:-.81,stagger:-1.07,overreach:-1.07,sidle:-.22,turn:-.53,startStop:-.91}[clip]??0) : 0;
 }
 function choose(id) {
   [clip,,duration]=clips.find(c=>c[0]===id);
@@ -211,7 +213,8 @@ async function switchModel(id) {
 
 // 只提供游戏里的位置、方向、速度和玩家位置，换步和转身都由动作层处理。
 const {walk,run,search,delay,stumbleDistance}=chasePace;
-const speeds={skip:walk,glide:walk,rush:run,drag:search,crawl:1.02,descend:1.16,miss:walk};
+const retreatAt={miss:1.01,stagger:1.21,overreach:1.424};
+const speeds={overreach:walk,stagger:walk,skip:walk,glide:walk,rush:run,drag:search,crawl:1.02,descend:1.16,miss:walk};
 const routes={
   sidle(t){
     // 两段直角弯之间横穿镜头。按路程算圆弧，拖动时间轴也能复现同一条路。
@@ -227,8 +230,14 @@ const routes={
       speed:t>=1.4&&t<1.64?0:walk};
   },
   startStop(t){
-    const z=walk*(clamp(t-.5,0,1.5)+clamp(t-2.8,0,1.7));
-    return {x:0,z,yaw:0,speed:(t>=.5&&t<2)||(t>=2.8&&t<4.5)?walk:0};
+    const first=walk*(1.5-stoppingDelay);
+    const last=first+walk*(1.7-stoppingDelay);
+    if(t<=.5 || (t>=2 && t<=2.8) || t>=4.5)return {x:0,z:t<=.5?0:t<=2.8?first:last,yaw:0,speed:0};
+    const z=t<2 ? first : last;
+    // 从匀速段上的已知距离求当前帧，回拖和正放用同一条减速曲线。
+    const time=(t<2 ? 2 : 4.5)-t;
+    const remaining=distanceToStop(time,walk);
+    return {x:0,z:z-remaining,yaw:0,speed:walk,stop:{x:0,z,time,remaining}};
   },
 };
 const approaching=()=>clip==='chase'||clip==='stumble';
@@ -236,9 +245,9 @@ const startDistance=()=>clip==='stumble'?17:13;
 const advance=t=>Math.min(startDistance()-.92,Math.min(t,delay)*walk+Math.max(0,t-delay)*run);
 function pose(dt,t) {
   const crawl=stairs.visible, sign=clip==='descend'?-1:1;
-  const miss=clip==='miss', lunge=clip==='lunge', whisper=clip==='whisper';
+  const miss=clip in retreatAt, lunge=clip==='lunge', whisper=clip==='whisper';
   const chase=approaching(),route=routes[clip];
-  const dist=chase ? startDistance()-advance(t) : miss ? 2.92-walk*t+3.1*Math.max(0,t-.54) : lunge ? .94 : whisper ? .69 :
+  const dist=chase ? startDistance()-advance(t) : miss ? 4.2-walk*t+3.1*Math.max(0,t-retreatAt[clip]) : lunge ? .94 : whisper ? .69 :
     clip==='skip' ? 6.65+1.5*Math.min(t,.64)-walk*t : clip==='drag' ? 8-4.5*t/duration : 4;
   const speed=chase ? (t<delay?walk:dist>.921?run:0) : speeds[clip]||0;
   const z=chase?advance(t):t*speed, y=crawl?sign*z*.16/.26:0;
@@ -253,6 +262,10 @@ function pose(dt,t) {
     const last=route(Math.max(0,t-dt));
     Object.assign(m,route(t));
     m.travel=Math.hypot(m.x-last.x,m.z-last.z);
+    if(clip==='startStop'){
+      m.mode='stalk';
+      if(m.stop && dt)m.speed=m.travel/dt;
+    }
   }
   if(clip==='glide'||clip==='rush')m.gait=clip;
   if(clip==='still')m.gait='dead_stillness';
@@ -320,6 +333,10 @@ function track() {
     target.copy(actor.rig.root.position);
     target.y+=standing/2;
     height=2.08;
+    if(clip in retreatAt){
+      target.z+=.16;
+      height=2.2;
+    }
     if(clip==='lunge'){
       target.z+=.21;
       height=2.23;

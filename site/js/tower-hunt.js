@@ -5,6 +5,7 @@ import { doorHand, doorHandId, stairHair, stairHairId, watcher, watcherId } from
 import { canReachLanding, chooseHunt, reconsiderCover } from './tower-strategy.js';
 import { huntMemory } from './tower-memory.js';
 import { publicSight, washStandZ } from './tower-space.js';
+import { brakingDistance, timeToStop, stoppingDelay, stopTolerance } from './tower-pursuit.js';
 
 // 走廊与动作预览按同一段距离计步。近起时不够她跌下再站稳。
 export const chasePace=Object.freeze({search:1.05,walk:2.1,run:3.55,delay:3,stumbleDistance:7.4});
@@ -42,7 +43,7 @@ export function towerHunt(THREE, deps) {
   const lit = spot => litAt(spot.x,m.y,spot.z,5);
   let decision, nextThink = 0, lastVisible, triedGallery = false;
   const cadence = 1 / 6;
-  const h = { goal: null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
+  const h = { goal: null, frameSpot:null, unseen: 0, rest: 0, still: 0, stare: 0, waited: 0, breathed: false,
     flankCooldown: 0, scareGap: 32, washCooldown: 0, entry: 0, wrongWay: 0, washChoice: null };
   const events = [];
   const log = name => { events.push(name); WW.bus?.emit?.('tower:' + name, {}); };
@@ -167,9 +168,9 @@ export function towerHunt(THREE, deps) {
   }
   const byFloor = (far, near) => far + (near - far) * nearness();
   // 玩家正看着她：太远、太黑的不算
-  function watched() {
-    const d = flat(); if (d > 15 || !(m.peek || sees())) return false;
-    const point = m.peek?.hand || m;
+  function watched(peek=m.peek) {
+    const d = flat(); if (d > 15 || !(peek || sees())) return false;
+    const point = peek?.hand || m;
     return inView(point.x, m.y + 1.42, point.z);
   }
   function mark() {   // 楼梯上的人记到楼梯口，她站不到台阶中间去
@@ -263,6 +264,13 @@ export function towerHunt(THREE, deps) {
     return { x, z, along, out, side: Math.sign(open) || 1, hand: { x: cx, y: (m.floor - 1) * floorHeight + 1.22, z: cz } };
   }
 
+  // 最后半步也在守人。按原本匀速进入到位区的时刻开始计时，
+  // 身体实际站稳后才触框、亮相或发出到位事件。
+  function waitingAt(distance, radius) {
+    const pace = physics.monsterStalkSpeed;
+    return timeToStop(distance, pace) <= stoppingDelay + radius / pace;
+  }
+
   // 不在追时每帧的去处；返回 {x,z,floor,rush,wait,patrol}
   function searching(dt) {
     const tr = state.trueTargetRoom;
@@ -273,10 +281,15 @@ export function towerHunt(THREE, deps) {
         const points = ambush.route.points;
         while (ambush.turn < points.length-1 &&
             Math.hypot(m.x-points[ambush.turn].x,m.z-points[ambush.turn].z) <= .021) ambush.turn++;
-        const target = points[ambush.turn] || ambush.spot;
-        return { x:target.x, z:target.z, floor:m.floor, rush:true, publicPath:true };
+        if (ambush.turn < points.length-1) {
+          const target = points[ambush.turn];
+          return { x:target.x, z:target.z, floor:m.floor, rush:true, publicPath:true };
+        }
       }
-      return { ...ambush.spot, floor: m.floor, rush: true };
+      // 只有最后一个目标要停稳。沿途拐点不收脚，藏在墙后的守位也不能提前探头。
+      const {spot, route} = ambush;
+      const peek = ambush.kind==='wash' ? (route ? grip(spot) : spot) : null;
+      return {x:spot.x, z:spot.z, floor:m.floor, rush:true, publicPath:!!route, stop:true, peek};
     }
     if (h.watched) return { wait: true };
     h.arrived = false;
@@ -294,13 +307,22 @@ export function towerHunt(THREE, deps) {
       }
     }
     // 玩家躲在门里，或者她刚从楼梯上来：贴着墙角探头，不直接站出来
-    const spot = state.zone !== 'gallery' && !(m.floor === 5 && inGallery(m.x, m.z)) &&
+    const candidate = state.zone !== 'gallery' && !(m.floor === 5 && inGallery(m.x, m.z)) &&
       m.floor === state.floor && Math.abs(m.y - (m.floor - 1) * floorHeight) < .12 && peekSpot();
-    if (spot) {
-      h.arrived = Math.hypot(m.x - spot.x, m.z - spot.z) <= .021;
+    // 探头的站位会随玩家横移变化。进入制动段后同一门框只用眼睛跟，
+    // 不用把最后一步反复挪向新的投影点。换门、换层、转追会释放落点。
+    const held = h.frameSpot?.hand;
+    if (held && (!candidate || held.x!==candidate.hand.x || held.z!==candidate.hand.z ||
+        held.y!==candidate.hand.y)) h.frameSpot=null;
+    if (candidate) {
+      const spot = h.frameSpot || candidate;
+      const distance = Math.hypot(m.x - spot.x, m.z - spot.z);
+      if (distance <= brakingDistance(physics.monsterStalkSpeed)) h.frameSpot=spot;
+      h.arrived = distance <= stopTolerance;
       m.peek = h.arrived ? spot : null;
       if (h.arrived) m.yaw = Math.atan2(state.px - m.x, state.pz - m.z);
-      return h.arrived ? { wait: true } : { ...spot, floor: m.floor, rush: true };
+      else if (waitingAt(distance,.021)) h.waited += dt;
+      return h.arrived ? { wait: true } : { x:spot.x, z:spot.z, floor:m.floor, rush:true, stop:true, peek:spot };
     }
     m.peek = null;
     mark();
@@ -364,6 +386,7 @@ export function towerHunt(THREE, deps) {
       delete m.gait;
     }
     ambush = null;
+    h.frameSpot = null;
     h.watched = h.arrived = false;
     h.wrongWay = 0;
     m.offer = 0;
@@ -495,7 +518,16 @@ export function towerHunt(THREE, deps) {
     if (gallery && (state.zone !== 'gallery' || (sees() && flat() < 6))) return true;
     if (!a.arrived) {
       if (guard && sees() && flat() < 2.9) return true;
-      if (Math.hypot(m.x - a.spot.x, m.z - a.spot.z) > .06) return false;
+      const distance = Math.hypot(m.x - a.spot.x, m.z - a.spot.z);
+      if (distance > stopTolerance) {
+        if ((wash || guard || gallery || cover) && waitingAt(distance,.06)) {
+          a.wait += dt;
+          if (guard) a.seen = watched() ? a.seen + dt : 0;
+          // 看住的是门洞。她仍在柱后收步，不能用被墙挡住的身体重算视线。
+          if (wash && watched(a.spot)) a.seen += dt;
+        }
+        return false;
+      }
       a.arrived = true;
       // 藏在墙后时不能先踮脚探出身体。等门口露指，再交给探头动作。
       if (cover || gallery) m.gait = 'dead_stillness';

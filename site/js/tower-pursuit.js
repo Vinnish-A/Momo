@@ -4,6 +4,33 @@ import { gallery, gallerySight, inGallery } from './tower-gallery.js';
 const { west, middle, z: rail } = gallery;
 const width = middle - west;
 const length = width + rail * 2;
+
+// 只给确实要停的末段。先留出选支撑脚的一步，随后速度按剩余时间的 1.25 次方
+// 衰减。用同一条路程曲线正反求值，长短帧都能跨过减速起点，最后一步恰好到位。
+const prepare = 1.25, braking = .45, power = 2.25;
+export const stoppingDelay = braking * (1 - 1 / power);
+export const brakingDistance = pace => pace * braking / power;
+export const stopTolerance = 1e-6;
+export function timeToStop(distance, pace) {
+  const radius = brakingDistance(pace);
+  return distance > radius ? distance / pace + stoppingDelay
+    : braking * (distance / radius) ** (1 / power);
+}
+
+export function distanceToStop(time, pace) {
+  return time > braking ? pace * (time - stoppingDelay)
+    : brakingDistance(pace) * (time / braking) ** power;
+}
+
+export function approachStop(target, distance, pace, dt) {
+  if (distance > prepare) return null;
+  const next = timeToStop(distance, pace) - dt;
+  const time = next < timeToStop(stopTolerance, pace) ? 0 : next;
+  const remaining = distanceToStop(time, pace);
+  return { x:target.x, z:target.z, peek:target.peek, remaining, time,
+    progress:1 - time / timeToStop(prepare, pace) };
+}
+
 export function galleryBlocks(ax, az, bx, bz) {
   return (inGallery(ax, az) || inGallery(bx, bz)) && !gallerySight(ax, az, bx, bz);
 }
