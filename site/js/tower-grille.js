@@ -6,6 +6,86 @@ import {grillePullId, pullGrille, gripGrille} from '/motions/motions/stair-grill
 const edge=22.6, limit=.51, pulls=5;
 const recovery=[0,.61,.45,.72,.56];
 const clamp=T.MathUtils.clamp;
+// 楼梯井的近墙和上下平台。用本次撞击的实际信号送入三个不同方向的早期反射，
+// 随路程衰减高频。只接当前总线，抓获切黑时和门响一起断掉。
+function reflections(audio,impact,side){
+  if(!impact)return;
+  const ctx=audio.ctx;
+  for(const [lag,amount,hz,pan] of [[.032,.21,4900,-.71],[.083,.142,3100,.67],[.176,.083,1700,-.32]]){
+    const delay=ctx.createDelay(.2),wall=ctx.createBiquadFilter();
+    const gain=ctx.createGain(),ear=ctx.createStereoPanner();
+    delay.delayTime.value=lag;
+    wall.frequency.value=hz;
+    wall.Q.value=.18;
+    gain.gain.value=amount;
+    ear.pan.value=side*pan;
+    impact.gainNode.connect(delay).connect(wall).connect(gain).connect(ear).connect(audio.master);
+  }
+}
+
+// 第一声只给很近的手掌触铁。越拽到后面，铰链的摩擦声越明显。松手不排下一击。
+function strain(audio,g,previous){
+  const hand=-.25, lock=.37*g.side*g.direction;
+  if(previous<.25 && g.wind>=.25 && g.reach<1){
+    audio.playSample('cloth_linen_rustle_1',{offset:.06,rate:1.05,gain:.14,maxDur:.2,pan:hand});
+    audio.playSample('door_handle',{offset:.083,rate:.62,gain:.15,maxDur:.18,pan:hand});
+  }
+  if(previous<.39 && g.wind>=.39){
+    const i=g.hits;
+    if(i===0)audio.playSample('door_deadbolt_2',{gain:.15,rate:.61,maxDur:.17,pan:lock});
+    else audio.playSample('grille_hinge',{offset:[0,.16,1.18,.31,1.29][i],rate:[0,.69,.44,.61,.51][i],
+      maxDur:.29,gain:[0,.116,.125,.155,.21][i],pan:-lock,wet:.22});
+  }
+}
+
+// 方管受力、锁舌回击、垂链弹回、锁鼻撕开。偏移从实录起音前几毫秒取，保留冲击的尖峰。
+function strike(audio,g){
+  const side=g.side*g.direction, lock=.43*side;
+  const play=(key,opts)=>audio.playSample(key,{wet:.36,...opts});
+  let impact;
+  switch(g.hits){
+    case 1:
+      impact=play('iron_door_slam_lock',{offset:.105,gain:.84,rate:.94,maxDur:.55});
+      play('door_pound_frantic_metal',{offset:3.14,gain:1.21,rate:.89,pan:-lock*.45,maxDur:.81,wet:.65});
+      play('grille_chain',{offset:.396,gain:.7,rate:.9,delay:.041,pan:lock,maxDur:.58});
+      play('door_rattle',{offset:1.42,gain:.47,rate:.74,delay:.094,pan:lock,maxDur:.29});
+      play('grille_bolt',{gain:.46,rate:.71,delay:.167,pan:lock});
+      play('door_deadbolt_3',{gain:.21,rate:1.1,delay:.324,pan:lock});
+      play('grille_bolt',{gain:.17,rate:1.18,delay:.443,pan:lock});
+      break;
+    case 2:
+      impact=play('door_pound_metal_1',{gain:.91,rate:.72,pan:-.12*side});
+      play('door_deadbolt_4',{offset:.054,gain:.58,rate:.78,delay:.015,pan:lock});
+      play('door_pound_frantic_metal',{offset:.61,delay:.093,rate:.81,gain:1.23,pan:lock,maxDur:.56});
+      play('grille_chain',{offset:.775,gain:.47,rate:.92,delay:.148,pan:lock,maxDur:.39});
+      break;
+    case 3:
+      impact=play('iron_door_slam_1',{offset:.101,gain:.81,rate:1.04,maxDur:.86});
+      play('door_pound_metal_3',{gain:.56,rate:.97,delay:.012,pan:lock});
+      play('grille_chain',{offset:.398,delay:.062,rate:.84,gain:.81,pan:lock,maxDur:.66});
+      play('door_handle',{offset:.71,rate:.88,gain:.49,delay:.29,pan:lock});
+      break;
+    case 4:
+      impact=play('iron_door_slam_2',{offset:.089,rate:.83,gain:1.19,pan:.11*side});
+      play('door_pound_frantic_metal',{offset:1.194,gain:.95,rate:.93,pan:lock,maxDur:.63});
+      play('door_deadbolt_1',{offset:.045,gain:.52,rate:1.13,delay:.106,pan:lock});
+      play('door_knock_metal_4',{gain:.33,rate:.7,delay:.255,pan:-lock});
+      break;
+    case 5:
+      impact=play('iron_door_slam_lock',{offset:1.902,gain:.76,rate:.9,maxDur:.65});
+      play('mailbox_rust_burst',{offset:.183,gain:.53,rate:.79,pan:lock,maxDur:.27});
+      play('metal_door_creak_heavy',{offset:1.84,delay:.027,gain:.75,rate:1.48,pan:-lock,maxDur:.85});
+      // 门撞墙在 390 ms，锁和链先后在 420–490 ms 摔落，余响留给楼梯井。
+      play('iron_door_slam_1',{offset:.103,delay:.38,rate:.94,gain:.88,wet:.74,pan:-lock});
+      play('grille_chain',{offset:.396,delay:.415,gain:.80,rate:1.03,pan:lock,maxDur:.78});
+      play('grille_bolt',{delay:.476,gain:.51,rate:.65,pan:lock});
+      play('grille_bolt',{delay:.645,gain:.33,rate:.92,pan:lock*.6});
+      play('door_deadbolt_3',{delay:.83,gain:.21,rate:.68,pan:lock*.8});
+      break;
+  }
+  reflections(audio,impact,side);
+}
+
 export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,audio,hunt,monsterRig,floorHeight}){
   const y=2.5*floorHeight;
   const gates=[-1,1].map(side=>{
@@ -15,13 +95,14 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
     return {model,side};
   });
   const at=x=>gates[Number(x>0)];
-  const lamp=new T.PointLight(0xffd59f,0,3.8,1.7);
-  worldGroup.add(lamp);
+  const lamp=new T.PointLight(0xffdeb9,0,4.1,1.7);
+  const landing=new T.PointLight(0x9ac6e0,0,4.6,1.8);
+  worldGroup.add(lamp,landing);
   let arm=null, alarm=0;
   function reset(){
     action.endTrack('grille');
     arm=null;
-    alarm=lamp.intensity=0;
+    alarm=lamp.intensity=landing.intensity=0;
     for(const g of gates){
       Object.assign(g,{hits:0,reach:0,wind:0,since:3,broken:false,clear:false,direction:1});
       g.model.cover.visible=false;
@@ -43,12 +124,7 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
   }
 
   function crash(g){
-    const final=g.broken;
-    const play=(key,opts)=>audio.playSample(key,{wet:.39,...opts});
-    play('iron_door_slam_lock',{offset:.108,gain:g.hits===1?1:.87,rate:1.08-.045*g.hits,maxDur:.84});
-    play('door_pound_frantic_metal',{offset:.05,rate:1.24,gain:.56,maxDur:.46});
-    play('door_rattle',{delay:.094,offset:1.42,rate:1.36,gain:.62,maxDur:.46});
-    if(final)play('iron_door_slam_1',{offset:.105,delay:.32,rate:.89,gain:1.08});
+    strike(audio,g);
     // 这一击直接点亮楼梯井，不抢全楼跳闸的演出。
     if(state.lampLock<=0){
       for(const light of voiceLights){
@@ -70,7 +146,7 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
   function step(dt,held,camera){
     alarm=Math.max(0,alarm-dt);
     const target=held && !state.seized && !state.modalOpen && focus();
-    lamp.intensity=0;
+    lamp.intensity=landing.intensity=0;
     for(const g of gates){
       g.model.cover.visible=false;
       const near=state.px*g.side>18 && Math.abs(state.py-y)<3.3;
@@ -87,7 +163,11 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
       }
       g.reach=clamp(g.reach+dt*(pulling?3.2:-5.4),0,1);
       if(!pulling)g.wind=0;
-      else if(g.since>=recovery[g.hits])g.wind+=dt;
+      else if(g.since>=recovery[g.hits]){
+        const previous=g.wind;
+        g.wind+=dt;
+        strain(audio,g,previous);
+      }
       const hit=g.wind>=.72;
       if(hit){
         g.hits++;
@@ -96,8 +176,10 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
       }
       g.clear=g.broken && g.since>=.35;
       if(near){
-        lamp.position.set(23.03*g.side,y+1.86,clamp(state.pz*2,-1.08,1.08));
-        lamp.intensity=state.lampLock>0 ? 0 : 3.8+Math.exp(-g.since*7)*11;
+        lamp.position.set(22.66*g.side,y+2.06,-.95);
+        landing.position.set(23.82*g.side,y+1.83,1.26);
+        landing.intensity=state.lampLock>0 ? 0 : 5.6+3.4*Math.exp(-g.since*5);
+        lamp.intensity=state.lampLock>0 ? 0 : 3.35+Math.exp(-g.since*9)*7.2;
       }
       if(!g.reach && g.since>1.5)continue;
       const {yank,shake}=action.frame('grille',grillePullId,()=>pullGrille(g));
@@ -105,7 +187,8 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
       if(near && (g.reach || g.since<.32)){
         camera.position.z+=g.direction*(.076*shake-.082*yank);
         const lean=T.MathUtils.smoothstep(g.reach,0,1);
-        camera.rotation.x+=(-.35-state.pitch)*lean*.72-.084*shake+.035*yank;
+        camera.position.z-=g.direction*.108*lean;
+        camera.rotation.x+=(-.53-state.pitch)*lean*.83-.084*shake+.025*yank;
         camera.rotation.z+=g.side*(.034*shake+.017*yank);
       }
     }
@@ -149,7 +232,7 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
     if(ax<18.6)return walk(side*19.3,0);
     return climb(m,fromAbove?3:4,side>0,floorHeight);
   }
-  return {reset,focus,step,hand,constrain,separated,route,y,
+  return {reset,focus,step,hand,constrain,separated,route,y,lights:[lamp,landing],
     get rushing(){return alarm>0;},
     status:()=>gates.map(({side,hits,clear,reach})=>({side,hits,clear,reach,alarm}))
   };

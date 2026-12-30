@@ -6,7 +6,11 @@
 
 ## 12 月 30 日 · 三楼半层铁栅门
 
-[试玩](https://momo.3q.hair/dev/tongzilou.html) · [有声实录](https://momo.3q.hair/preview/wraith/grille.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
+[试玩](https://momo.3q.hair/dev/tongzilou.html) · [有声实录](https://momo.3q.hair/preview/wraith/forged.mp4) · [新旧画面和原声对照](https://momo.3q.hair/preview/wraith/forged-compare.mp4) · [楼梯通行和追赶](../apartment-chase-and-horror-design.md)
+
+对照片左边是上一版，右边是新版。第一遍播放上一版的声音，第二遍播放新版的声音。两段都保留游戏里的原始音量。
+
+方管的漆沿焊缝剥落，外沿露出磨亮的金属。左手收紧时，锁链两头分别挂在门柱和门扇上，链腹绷直，挂锁慢半拍摆回来。五次撞击依次突出门框、锁舌、重门回弹、铁皮松动和锁扣撕脱。最后一次听得见门扇撞墙，随后是锁件落地。录音取自游戏内已有的金属、门闩和摩擦声。近墙和两处平台的反射分别延后 32、83、176 毫秒。
 
 东西梯各有一道门。左手扣住竖杆，第一下带动镜头、门框和楼梯灯。声响能打断已回楼的寞寞的埋伏。松手可以跑，开一边就能上楼。真门只在四至六楼。用临时状态运行 `python3 -B tools/test/tower_grille_test.py`，核对 1,024 局的回放时长、密码和门牌，实走双梯、碰撞、退开续摇、掩护耗尽、绕行和加速抓获。录像取自桌面浏览器的试玩场景，起点设在半层平台。
 

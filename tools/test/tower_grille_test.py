@@ -14,7 +14,7 @@ def inspect(route):
     body = response.text()
     assert body.count(marker) == 1
     route.fulfill(response=response, body=body.replace(marker,
-        "window.stairTest={state,voiceLights,dualFpv,camera,grilles,stepSimulation,roomsList,hunt};" + marker))
+        "window.stairTest={state,voiceLights,dualFpv,camera,grilles,stepSimulation,roomsList,hunt,worldGroup};" + marker))
 
 
 SETUP = """async()=>{
@@ -22,6 +22,11 @@ SETUP = """async()=>{
   await l.whenAssetsReady();
   const {state:s,voiceLights,dualFpv:h,camera,grilles,stepSimulation,roomsList}=stairTest;
   const gate=side=>grilles.status()[side>0?1:0];
+  window.chainHeights=()=>{
+    const chain=stairTest.worldGroup.getObjectsByProperty('name','grille-chain')
+      .find(mesh=>mesh.parent.parent.visible);
+    return Array.from({length:chain.count},(_,i)=>chain.instanceMatrix.array[16*i+13]);
+  };
   let t=10;
   const advance=(n,opts={},dt=1/60)=>{for(let i=0;i<n&&!s.grabbed;i++)stepSimulation(dt,t+=dt,opts)};
   const near=(side,z=-.64)=>l.setPose({x:23.35*side,y:8,z,floor:3,zone:'stair',yaw:Math.PI,pitch:-.17});
@@ -75,17 +80,22 @@ def play(base, browser, aided):
               need(s.pz>.45,'倒走穿门');
               near(side);
               advance(3);
+              window.restChain=chainHeights();
+              need(restChain.length===20,'缺链环');
+              window.sinceGrip=l.foley.eventLog.length;
             }""", side)
             p.keyboard.down('e')
             p.evaluate("""side=>{
               advance(43);
               need(!gate(side).hits && h.leftArmGroup.visible,'提前响');
+              need(chainHeights()[6]>restChain[6]+.07,'链条没有拉紧');
+              need(!l.foley.eventLog.slice(sinceGrip).some(e=>e.key==='iron_door_slam_lock'),'提前撞门');
               const angle=camera.rotation.x;
               advance(1);
               need(gate(side).hits===1 && !gate(side).alarm && !s.monster.active,'抢走掩护');
               need(Math.abs(camera.rotation.x-angle)>.04 && h.leftArmGroup.visible && h.rightArmGroup.visible,'镜头或手');
-              const keys=l.foley.eventLog.slice(-8).map(e=>e.key);
-              need(keys.includes('iron_door_slam_lock') && keys.includes('door_rattle'),'缺碰撞声');
+              const keys=l.foley.eventLog.slice(-10).map(e=>e.key);
+              need(keys.includes('iron_door_slam_lock') && keys.includes('door_rattle') && keys.includes('grille_chain'),'缺碰撞声');
               const floors=voiceLights.filter(a=>a.x*side>0 && a.zoneKind==='stair' && a.onTimer>4.8);
               need(floors.length===4,'灯未同步');
             }""", side)
@@ -95,9 +105,18 @@ def play(base, browser, aided):
               need(!gate(side).reach && gate(side).hits===1 && s.pz<-1,'松手退路');
               near(side);
               l.setHoldInteract(true);
-              advance(130,{},.05);
+              const attacks=['door_pound_metal_1','iron_door_slam_1','iron_door_slam_2','mailbox_rust_burst'];
+              for(let n=0;n<130;n++){
+                const count=gate(side).hits;
+                advance(1,{},.05);
+                if(gate(side).hits===count)continue;
+                const keys=l.foley.eventLog.slice(-12).map(e=>e.key);
+                need(keys.includes(attacks[count-1]),'重复或缺少撞击 '+count);
+                if(count===4)need(keys.includes('grille_bolt'),'锁扣没有落地声');
+              }
               l.setHoldInteract(false);
               need(gate(side).hits===5 && gate(side).clear && !h.leftArmGroup.visible,'锁扣或手未释放');
+              need(chainHeights().every(h=>h>=0 && h<.04),'链条没有落在地面');
               advance(21,{forceFwd:true,yaw:Math.PI},.05);
               need(s.pz>.55,'开门不通');
               advance(44,{forceFwd:true,yaw:side*Math.PI/2},.05);

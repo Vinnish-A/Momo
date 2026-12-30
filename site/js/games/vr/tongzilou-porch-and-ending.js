@@ -168,6 +168,11 @@ export const FOLEY_FILES = {
   door_deadbolt_3:       'real/door_deadbolt_3.mp3',
   door_deadbolt_4:       'real/door_deadbolt_4.mp3',
 
+  // 半层平台锁链、折页和落地的锁舌
+  grille_chain: 'real/radiator_pipe_clank_with_room_chatter.mp3',
+  grille_hinge: 'real/chair_drag_metal.mp3',
+  grille_bolt:  'real/door_bolt_light_2.mp3',
+
   // Heavy Iron Doors & Ending C Cut
   metal_door_creak_heavy:   'real/garage_roller_shutter_rattle_with_voice.mp3',
   iron_door_slam_1:         'real/iron_door_slam_1.mp3',

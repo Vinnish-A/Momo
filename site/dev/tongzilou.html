@@ -5616,6 +5616,18 @@
         }
       }
 
+      // 近处门灯和平台透进来的冷光也照在手背上，不能只采到身后的暖灯。
+      for (const light of grilles.lights) {
+        if (!light.intensity) continue;
+        const dx=light.position.x-handWorldX, dy=light.position.y-handWorldY, dz=light.position.z-handWorldZ;
+        const d=Math.max(.4,Math.hypot(dx,dy,dz));
+        if (d>=light.distance) continue;
+        const weight=Math.min(1.35,.36*light.intensity/(d*d))*(1-d/light.distance);
+        sumLx+=weight*dx/d; sumLy+=weight*dy/d; sumLz+=weight*dz/d;
+        sumR+=weight*light.color.r; sumG+=weight*light.color.g; sumB+=weight*light.color.b;
+        sumWeight+=weight;
+      }
+
       if (state.trueTargetRoom && state.floor === state.trueTargetRoom.floor && (state.zone === 'target_room' || state.trueTargetRoom.unlocked)) {
         const tr = state.trueTargetRoom;
         const dirZ = tr.side === 'even' ? 1 : -1;
