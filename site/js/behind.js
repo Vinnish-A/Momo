@@ -129,6 +129,13 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     camera.fov=mix(dive.fov,camera.fov,join)+weight*(5*first+2*second);
   }
 
+  // 只能在被拉近、被搂住时转一点头。手还扣着，扭颈或突脸后不再接受偏转。
+  const resistance=new THREE.Vector2();
+  function struggle(event){
+    if(event.pointerType!=='mouse')return;
+    resistance.x=THREE.MathUtils.clamp(resistance.x-event.movementX*.002,-.17,.17);
+    resistance.y=THREE.MathUtils.clamp(resistance.y-event.movementY*.002,-.095,.095);
+  }
   function drawGrab(w,h){
     const g=monster.grip;
     const {t,rear,wrap,tilt,slam,close}=g;
@@ -146,18 +153,21 @@ export async function createDoorActor(audio=WW.audio,penArm) {
         Math.PI-.07*wrap-1.78*lean-1.11*twist,
         -.14*wrap+.21*hold+1.17*twist,'YXZ');
       frameFace(.282-.032*bend,1.06-.51*bend,.636+.105*bend,slump,-.005,-.026);
-      frameFace(.173-.038*close,-.08-.07*close,.577,slam,-.013,-.03);
+      frameFace(.168-.044*close,.44-.19*close,.59,slam,-.016-.014*close,-.026+.009*close);
       camera.fov=mix(68-9*slump-12*bend,43-6*close,slam);
     }else{
       const {pull,raise}=g;
       camera.position.set(.028-.021*wrap-.073*pull,1.417-.15*pull,.826-.182*pull).multiplyScalar(s);
       camera.rotation.set(-.60-.074*pull-.124*kick,-.184+.183*pull,-.07+.24*pull+.084*kick,'YXZ');
       frameFace(.35-.042*tilt,-.05+.023*tilt,.107,raise);
-      frameFace(.179-.054*close,-.09-.12*close,.035,slam,-.017-.012*close,-.024+.009*close);
+      frameFace(.166-.051*close,.065-.15*close,.085,slam,-.012-.022*close,-.028+.013*close);
       camera.fov=51-17*raise-2*tilt+10*slam-5*close;
     }
     camera.fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*fit)*180/Math.PI;
     if(g.dive)impactView(g);
+    const freedom=ease(g.elapsed,.07,.24)*(1-(rear?g.twist:slam));
+    camera.quaternion.multiply(turn.setFromEuler(axis.set(
+      resistance.y*freedom,resistance.x*freedom,-.32*resistance.x*freedom,'YXZ')));
     camera.aspect=w/h;
     camera.near=.012;
     camera.clearViewOffset();
@@ -169,14 +179,22 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     fill.intensity=lit*1.47;
     const near=rear ? g.slump : g.raise;
     low.position.set(now.x-s*.157,now.y+s*(-.245+.105*near-(rear?.085*g.slump:0)),now.z+s*(.448-(rear?.058*g.slump:0)));
-    low.intensity=4.2-.85*near-1.15*tilt+5.06*slam-1.94*close;
+    low.intensity=4.2-.85*near-1.88*tilt;
     if(rear)low.intensity+=1.45*g.lean*(1-g.twist);
     rim.color.setHex(0xd8ab83);
     rim.position.set(now.x+.37*s,now.y+.44*s,now.z-.49*s);
-    rim.intensity=3.42-1.64*near-1.45*slam;
+    rim.intensity=3.42-1.64*near-.64*tilt;
     low.target.position.copy(now);
     low.target.position.y-=s*(1-near)*.24;
     low.angle=1.22-.57*near;
+    if(slam){
+      low.position.set(now.x-.29,now.y-.178,now.z+.164);
+      low.intensity=6.9-2.5*close;
+      rim.position.set(now.x+.18,now.y+.18,now.z-.1);
+      fill.position.set(now.x+.119,now.y-.038,now.z+.21);
+      fill.intensity=.078;
+      rim.intensity=.14;
+    }
     if(g.dive){
       const lightUp=ease(g.elapsed,0,.21);
       low.intensity*=mix(.25,1,lightUp);
@@ -347,11 +365,16 @@ export async function createDoorActor(audio=WW.audio,penArm) {
       let next=0;
       rig.initialized=false;
       backdrop=room;
+      resistance.set(0,0);
+      if(room)window.addEventListener('pointermove',struggle);
+      let previous=0;
       renderer.setClearAlpha(0);
       root.prepend(canvas);
       rush=light=1;
       try {
         await run(signal,clip.duration,t=>{
+          resistance.multiplyScalar(Math.exp(-4*(t-previous)));
+          previous=t;
           monster.grip=grabBeats(t,rear,dive);
         },.057,null,t=>{
           while(next<clip.cues.length && t>=clip.cues[next][0]){
@@ -366,6 +389,8 @@ export async function createDoorActor(audio=WW.audio,penArm) {
           dive.hands.restore();
         }
         monster.grip=null;
+        window.removeEventListener('pointermove',struggle);
+        resistance.set(0,0);
         backdrop=null;
         renderer.setClearAlpha(1);
         black?.();

@@ -501,6 +501,13 @@ export class RealRecordedFoleyEngine {
         this.playSample('breath_out_1', { gain:1.62, offset:.086, rate:1.22, maxDur:.47 });
         this.playSample('cloth_linen_rustle_2', { gain:.24, offset:.012, rate:1.04, pan:-.24, maxDur:.41 });
         return;
+      case 'pull':
+        this.playSample('cloth_linen_rustle_1',{gain:.21,maxDur:.21,rate:1.22,pan:.32});
+        this.playSample('breath_in_3',{gain:1.1,offset:.068,rate:.96,maxDur:.39});
+        return;
+      case 'breath':
+        this.playSample('breath_heavy',{gain:.27,pan:.78,rate:.96,maxDur:.49});
+        return;
       case 'stumble':
         if(this.grabStep++===0)this.playSample('step_corridor_3', {gain:.34, rate:.95, pan:-.29, maxDur:.24});
         else this.playSample('step_corridor_5', {gain:.27, rate:1.13, pan:.32, maxDur:.23});
@@ -519,7 +526,7 @@ export class RealRecordedFoleyEngine {
         return;
       case 'slump':
         this.playSample('wet_cloth_slap_1', { gain:.17, offset:.096, rate:.73, maxDur:.19 });
-        this.playSample('ear_ring', { gain:.94, rate:1.65, maxDur:.81 });
+        this.playSample('ear_ring', { gain:.94, rate:1.65, maxDur:.45 });
         return;
       case 'impact':
         this.cutToSilence(.008);

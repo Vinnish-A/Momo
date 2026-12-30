@@ -8,7 +8,12 @@ from playwright.sync_api import sync_playwright
 
 from frontend_acceptance_test import run_live_server
 from wraith_browser import lab_browser
-from wraith_record import check_grab, instrument, save
+from wraith_record import PATCHES, check_grab, instrument, save
+
+
+# 只在测试页比较同次真实绘制中，鼠标偏转前后的视轴。
+PATCHES["/js/behind.js"].append(("if(g.dive)impactView(g);",
+                                  "window.unresisted=camera.quaternion.clone();"))
 
 
 PLAY = """async ({rear,dive,hz})=>{
@@ -79,8 +84,12 @@ PLAY = """async ({rear,dive,hz})=>{
     event, connect(){},
     draw(kind,rig,canvas,shot,view){
       if(kind!=='grab')return;
+      const offset=view.quaternion.angleTo(window.unresisted);
+      if(shot.elapsed>.27 && shot.t<.92){
+        window.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',movementX:92,movementY:-42}));
+      }
       frames.push({kind,draw:draws.length});
-      draws.push({tick,wallMs:performance.now(),shot,pose:chasePose(rig),actual:snapshot(rig,view,view),hits:penetration(rig)});
+      draws.push({tick,wallMs:performance.now(),shot,offset,pose:chasePose(rig),actual:snapshot(rig,view,view),hits:penetration(rig)});
     }
   };
   for(let i=0;i<3*hz && !s.grabbed;i++)stepSimulation(1/hz,10+i/hz,{live:true,yaw});
@@ -110,6 +119,9 @@ def check(data):
     assert sum(e.get("key") == "kick_shriek" for e in events) == 1
     assert data["dive"] == hit["strike"] == draws[0]["shot"]["dive"]
     check_grab(data)
+    assert .10 < max(r["offset"] for r in draws) < .21
+    assert all(r["offset"] < 1e-5 for r in draws if r["shot"]["grimace"] or
+               (data["rear"] and r["shot"]["t"] >= 1.045))
     crossing = [(r["shot"]["elapsed"], r["hits"]) for r in draws if r["hits"]]
     assert not crossing, crossing
     if not data["dive"]:

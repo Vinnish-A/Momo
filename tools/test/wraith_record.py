@@ -49,6 +49,7 @@ PATCHES = {
             t:monster.grip.t, rear:monster.grip.rear, elapsed:monster.grip.elapsed,
             dive:!!monster.grip.dive, join:monster.grip.join,
             wide:weight('Momo_EYE_Wide_R'), jaw:weight('Fcl_MTH_A'),
+            grimace:face.morphTargetInfluences[face.morphTargetDictionary.Momo_Grimace],
             position:camera.getWorldPosition(new THREE.Vector3()).toArray(),
             forward:camera.getWorldDirection(new THREE.Vector3()).toArray(),
             up:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1).toArray(),
@@ -473,18 +474,19 @@ def check_grab(data):
     assert all(s["dive"] == dive for s in shots)
     assert all(a["elapsed"] < b["elapsed"] or a["elapsed"] == b["elapsed"] == 0
                for a, b in zip(shots, shots[1:]))
-    duration = 2.62 if rear else 1.52
+    duration = 2.15 if rear else 1.13
     assert duration - .11 <= shots[-1]["t"] < duration, shots[-1]
     cues = [e for e in data["events"] if e["kind"] == "cue"]
     beats = ([("embrace", 0, "wet_cloth_slap_2"), ("crack", .95, "crack_tick_2"),
-              ("slump", 1.36, "wet_cloth_slap_1"), ("reveal", 2.35, "kick_shriek")] if rear else
-             [("impact", 0, "wet_cloth_slap_1"), ("slam", 1.12, "kick_shriek")])
+              ("slump", 1.36, "wet_cloth_slap_1"), ("reveal", 1.95, "kick_shriek")] if rear else
+             [("impact", 0, "wet_cloth_slap_1"), ("pull", .32, "cloth_linen_rustle_1"), ("slam", .93, "kick_shriek")])
     if dive:
         bridge, resume = (.84, .29) if rear else (.68, .14)
         assert all(abs(s["t"] - (resume + max(0, s["elapsed"] - bridge))) < 1e-6 for s in shots)
         intro = [("tackle", 0, "thump_low"), ("strain", .14 if rear else .127, "breath_out_1")]
         if rear:
-            intro += [("stumble", .21, "step_corridor_3"), ("stumble", .44, "step_corridor_5")]
+            intro += [("stumble", .21, "step_corridor_3"), ("stumble", .44, "step_corridor_5"),
+                      ("breath", .855, "breath_heavy")]
         beats = intro + [(name, t + (bridge - resume), key) for name, t, key in beats[1:]]
     else:
         assert all(s["elapsed"] == s["t"] for s in shots)
@@ -508,7 +510,11 @@ def check_grab(data):
     distances = [math.dist(s["eye"], s["position"]) for s in shots]
     assert distances[cut] < .75 * distances[cut - 1], (before, hit)
     assert distances[-1] < distances[cut] - .01, (hit, shots[-1])
-    assert hit["wide"] - before["wide"] > .6 and hit["jaw"] - before["jaw"] > .3, (before, hit)
+    assert hit["wide"] - before["wide"] > .6 and hit["jaw"] < .16, (before, hit)
+    assert all(s["grimace"] == int(i >= cut) for i, s in enumerate(shots))
+    assert shots[-1]["jaw"] - hit["jaw"] > .23, shots[-1]
+    # 最后 200 毫秒先咬住再松开。按第一帧实际激活时间量到最后一帧。
+    assert .085 < shots[-1]["elapsed"] - hit["elapsed"] <= .20
     if rear:
         if dive:
             # 第二步落地时镜头留在脸侧，不能直接穿过她的头。按实绘双眼中心测量。

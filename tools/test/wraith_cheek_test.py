@@ -12,6 +12,20 @@ window.checkCheek = async () => {
   const {grabBeats} = await import('/motions/motions/wraith-grab.js');
   const {rig}=actor,head=rig.pursuer.head,base=head.focus.parent;
   const skin=head.meshes.find(m=>m.name==='Face_00_SKIN');
+  const iris=head.meshes.find(m=>m.name.startsWith('EyeIris'));
+  function irisWidth(){
+    const geo=iris.geometry;
+    const posed=new T.Vector3();
+    let min=Infinity,max=-Infinity;
+    for(const i of geo.index.array){
+      iris.getVertexPosition(i,posed);
+      base.worldToLocal(iris.localToWorld(posed));
+      if(posed.x>=0)continue;
+      min=Math.min(min,posed.x);
+      max=Math.max(max,posed.x);
+    }
+    return (max-min)*1000;
+  }
   const mouth=head.meshes.find(m=>m.name.startsWith('FaceMouth'));
   const top=base.getObjectByName('upper-teeth'), bottom=base.getObjectByName('lower-teeth');
   const bone=base.getObjectByName('exposed-bone');
@@ -113,7 +127,7 @@ window.checkCheek = async () => {
     };
     const weight=key=>skin.morphTargetInfluences[skin.morphTargetDictionary['Face_Blendshape.'+key]];
     const views=[[0,0],[-.54,0],[-.34,-.55]].map(([yaw,pitch])=>measure(yaw,pitch));
-    rows.push({name,views,top:center(top),bottom:center(bottom),bone:center(bone),smile:weight('Momo_MTH_DetachedSmile_L'),
+    rows.push({name,views,iris:irisWidth(),grimace:skin.morphTargetInfluences[skin.morphTargetDictionary.Momo_Grimace],top:center(top),bottom:center(bottom),bone:center(bone),smile:weight('Momo_MTH_DetachedSmile_L'),
       eye:weight('Momo_EYE_Wide_R'),open:weight('Fcl_MTH_A')});
   }
   // 检查门齿在原绑姿下的范围，排除被颊面遮住的整排后牙。
@@ -132,7 +146,7 @@ window.checkCheek = async () => {
     read('open'+n);
   }
   for(const rear of [false,true]){
-    const cut=rear?2.35:1.12, end=rear?2.62:1.52;
+    const cut=rear?1.95:.93, end=rear?2.15:1.13;
     const monster={x:0,y:0,z:0,speed:0,mode:'chase'};
     for(const t of [cut-.03,cut,(cut+end)/2,end]){
       monster.grip=grabBeats(t,rear);
@@ -182,9 +196,11 @@ def check():
     for a, b in zip([closed] + rows[4:13], rows[4:14]):
         assert b["bottom"][1] < a["bottom"][1] and b["bottom"][2] < a["bottom"][2], b
     for before, cut, mid, end in (rows[14:18], rows[18:]):
+        assert before["grimace"] == 0 and before["iris"] > 19
+        assert all(r["grimace"] == 1 and 7 < r["iris"] < 12 for r in (cut, mid, end))
         assert before["smile"] > .5 and before["eye"] < .2
-        assert cut["eye"] > .8 and cut["open"] > before["open"] + .25
-        assert before["bottom"][1] - end["bottom"][1] > 5
+        assert cut["eye"] > .8 and cut["open"] < .10 and cut["views"][0]["teeth"] > 900
+        assert before["bottom"][1] - end["bottom"][1] > 4
         assert before["views"][0]["edge"] > end["views"][0]["edge"] + 6
         assert cut["open"] < mid["open"] < end["open"]
         assert end["views"][0]["teeth"] > 100, end

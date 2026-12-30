@@ -4,7 +4,13 @@
 
 [五楼试做 · 把她从门口引开](door-and-chase.md)记录公共绕行、听声选路和守门。正式流程用接近引追，灯下见笔取笔只在开发试验里出现。
 
-## 12 月 30 日 · 扑抓接处决
+## 12 月 30 日 · 处决最后的 0.20 秒
+
+[正面有声实录](https://momo.3q.hair/preview/wraith/grimace-front.mp4)和[背面有声实录](https://momo.3q.hair/preview/wraith/grimace-rear.mp4)使用同一栋楼、同一个追逐模型。[无声对照](https://momo.3q.hair/preview/wraith/grimace-compare.mp4)按尖啸第一帧对齐，先原速再四分之一速。左边是上一版，右边是新版。平时要笔和微笑时保留原脸。
+
+[当前时序](motion.md)保留撞击、扣腕和错肩的衔接。抓获后，鼠标在短时间内仍能带动视角。20 和 60 Hz 两档楼内仿真各测正背扑抓、普通贴身四路，特写按浏览器实绘时钟播放。原始音轨中，尖啸与变脸相差约 5 和 2 毫秒。验收记录在本机 `tools/playtest/runs/20261230-grimace/`。
+
+## 12 月 30 日 · 扑抓接处决（上一版）
 
 桌面有声实录从相距 13 米的四楼走廊起跑，剪去开头 1.65 秒的录制校准。看[正面被撞退、抬手抵挡](https://momo.3q.hair/preview/wraith/tackle-front.mp4)和[背后扑中、踉跄两步](https://momo.3q.hair/preview/wraith/tackle-rear.mp4)。[命中和接回原处决的时序](motion.md)按实际接触和玩家朝向分开。下方原有两段近景仍用于普通贴身抓获。
 
