@@ -14,6 +14,38 @@ CLIPS = dict(skip="step_hop", heel="heel_peek", glide="glide", rush="rush", lift
 def inspect_route(route):
     response = route.fetch()
     route.fulfill(response=response, body=response.text() + """
+    window.checkPen=async()=>{
+      play(false);
+      const {caughtHand,grabBeats}=await import('/motions/motions/wraith-grab.js');
+      const {createDualHandFpvRig}=await import('/js/games/vr/tongzilou-fpv-hand.js');
+      const {rig}=actor, skin=rig.pursuer.parts.Body_00_SKIN;
+      const hands=createDualHandFpvRig(T,renderer,2);
+      hands.updateDualHands({});
+      const {rightArmGroup:arm,penGroup:pen}=hands;
+      arm.removeFromParent();
+      const monster={x:0,y:0,z:0,speed:0,mode:'chase'};
+      const ray=new T.Raycaster();
+      let visible=0;
+      for(let i=0;i<=42;i++){
+        const t=i/60;
+        monster.grip=grabBeats(t,false);
+        actor.pose(WW.action,{monster,px:0,py:0,pz:1},camera,1/60,t,1);
+        rig.root.updateMatrixWorld(true);
+        caughtHand(arm,rig,monster.grip);
+        if(!arm.visible)continue;
+        visible++;
+        // 沿笔轴和笔杆外缘测试右腕遮挡。钢笔从尾钮到笔尖长约 19 厘米。
+        skin.computeBoundingSphere();
+        for(const [x,z] of [[0,0],[.004,0],[-.004,0],[0,.004],[0,-.004]]){
+          const start=pen.localToWorld(v(x,-.091,z));
+          const axis=pen.localToWorld(v(x,.100,z)).sub(start);
+          ray.far=axis.length();
+          ray.set(start,axis.normalize());
+          if(ray.intersectObject(skin,false).length)throw Error('笔穿过她的皮肤 t='+t);
+        }
+      }
+      return visible;
+    };
     window.previewTrack=()=>{
       play(false);
       const {ch,root}=actor.rig, rows=[], facing=camera.quaternion.clone();
@@ -132,6 +164,7 @@ def check(base, pw, mobile=False):
         assert page.locator("#time").text_content() == before
         for button in ("#impact", "#impact-rear"):
             assert page.locator(button).is_disabled() == (model == "vrm")
+    assert page.evaluate("checkPen()") == 41
     assert not errors,errors
     print("mobile" if mobile else "desktop", "OK", flush=True)
     browser.close()

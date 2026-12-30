@@ -487,7 +487,7 @@ export class RealRecordedFoleyEngine {
     this.setLoopGain('rain_window', inSafeRoom ? 0.22 : 0.0, 0, 0.35);
   }
 
-  // 每拍由抓获镜头当帧调用，尖啸只跟最后的扑脸。翻身时保留一段无声的坠落。
+  // 每拍由抓获镜头当帧调用，尖啸只跟最后的扑脸。扭颈后只留衣料摩擦和耳鸣。
   playWraithGrab(cue) {
     if (!this.enabled || !this.initialized) return;
     switch (cue) {
@@ -503,9 +503,8 @@ export class RealRecordedFoleyEngine {
         this.playSample('wet_cloth_slap_3', { gain:.26, offset:.015, rate:.63, maxDur:.14 });
         this.playSample('thump_low', { gain:.90, rate:1.47, maxDur:.14 });
         return;
-      case 'fall':
-        this.playSample('door_pound_muffled', { gain:.74, offset:.06, rate:.83, maxDur:.31 });
-        this.playSample('wet_cloth_slap_1', { gain:.34, offset:.043, rate:.61, maxDur:.23 });
+      case 'slump':
+        this.playSample('wet_cloth_slap_1', { gain:.17, offset:.096, rate:.73, maxDur:.19 });
         this.playSample('ear_ring', { gain:.94, rate:1.65, maxDur:.81 });
         return;
       case 'impact':

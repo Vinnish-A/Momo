@@ -103,25 +103,24 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     const fit=Math.max(1,.94*h/w);
     const kick=Math.exp(-t*13)*Math.sin(t*46);
     if(rear){
-      const {lean,hold,twist,fall,rebound,bend}=g;
-      const lift=ease(t,1.14,1.56);
-      const settle=ease(t,1.44,1.88);
-      camera.position.set(.025+.022*wrap+.018*twist+.10*fall,
-        1.46-.036*wrap-.016*hold-1.298*fall+.046*rebound,
-        .224+.057*hold+.026*twist+.485*fall).multiplyScalar(s);
-      camera.rotation.set(-.314-.085*wrap+.006*lean+.812*twist+.53*lift-.12*rebound,
-        Math.PI-.07*wrap-1.78*lean-1.78*twist+.65*lift,
-        -.14*wrap+.21*hold+1.47*twist-.61*lift+.12*rebound,'YXZ');
-      frameFace(1.31-.342*bend,.85-.47*bend,1.06-.018*bend,settle,.012,-.086);
-      frameFace(.214-.091*close,-.12-.18*close,1.135,slam,-.022*close,-.028);
-      camera.fov=mix(68-21*settle-21*bend,39-5*close,slam);
+      const {lean,hold,twist,slump,bend}=g;
+      // 视线沿肩头被扳向她，颈响后仰在她怀里。机位不脱离胸前，也没有落地反弹。
+      camera.position.set(.025+.022*wrap+.018*twist-.072*slump,
+        1.46-.036*wrap-.016*hold-.08*twist-.15*slump,
+        .224+.057*hold+.07*twist+.024*slump).multiplyScalar(s);
+      camera.rotation.set(-.314-.085*wrap+.006*lean+.69*twist,
+        Math.PI-.07*wrap-1.78*lean-1.11*twist,
+        -.14*wrap+.21*hold+1.17*twist,'YXZ');
+      frameFace(.282-.032*bend,1.06-.51*bend,.636+.105*bend,slump,-.005,-.026);
+      frameFace(.173-.038*close,-.08-.07*close,.577,slam,-.013,-.03);
+      camera.fov=mix(68-9*slump-12*bend,43-6*close,slam);
     }else{
       const {pull,raise}=g;
       camera.position.set(.028-.021*wrap-.073*pull,1.417-.15*pull,.826-.182*pull).multiplyScalar(s);
       camera.rotation.set(-.60-.074*pull-.124*kick,-.184+.183*pull,-.07+.24*pull+.084*kick,'YXZ');
       frameFace(.35-.042*tilt,-.05+.023*tilt,.107,raise);
-      frameFace(.192-.091*close,-.19-.106*close,-.052,slam,-.033*close,-.028+.031*close);
-      camera.fov=51-17*raise-2*tilt+6*slam-7*close;
+      frameFace(.179-.054*close,-.09-.12*close,.035,slam,-.017-.012*close,-.024+.009*close);
+      camera.fov=51-17*raise-2*tilt+10*slam-5*close;
     }
     camera.fov=2*Math.atan(Math.tan(camera.fov*Math.PI/360)*fit)*180/Math.PI;
     camera.aspect=w/h;
@@ -133,8 +132,8 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     const lit=rear?1-g.lean:1-g.raise;
     fill.position.set(.036*s,1.58*s,.27*s);
     fill.intensity=lit*1.47;
-    const near=rear ? g.bend : g.raise;
-    low.position.set(now.x-s*.157,now.y+s*(-.245+.105*near-(rear?.22*slam:0)),now.z+s*(.448-(rear?.195*slam:0)));
+    const near=rear ? g.slump : g.raise;
+    low.position.set(now.x-s*.157,now.y+s*(-.245+.105*near-(rear?.085*g.slump:0)),now.z+s*(.448-(rear?.058*g.slump:0)));
     low.intensity=4.2-.85*near-1.15*tilt+5.06*slam-1.94*close;
     if(rear)low.intensity+=1.45*g.lean*(1-g.twist);
     rim.color.setHex(0xd8ab83);

@@ -43,8 +43,11 @@ PATCHES = {
     "/js/behind.js": [
         ("renderer.render(scene, camera);", """if(canvas.isConnected) queueMicrotask(()=>{
           const eye=rig.pursuer.head.focus.getWorldPosition(new THREE.Vector3());
+          const face=rig.pursuer.head.meshes.find(m=>m.name==='Face_00_SKIN');
+          const weight=key=>face.morphTargetInfluences[face.morphTargetDictionary['Face_Blendshape.'+key]];
           window.live?.draw('grab',rig,canvas,{
             t:monster.grip.t, rear:monster.grip.rear,
+            wide:weight('Momo_EYE_Wide_R'), jaw:weight('Fcl_MTH_A'),
             position:camera.getWorldPosition(new THREE.Vector3()).toArray(),
             forward:camera.getWorldDirection(new THREE.Vector3()).toArray(),
             up:new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1).toArray(),
@@ -470,28 +473,41 @@ def check_grab(data):
     assert duration - .11 <= shots[-1]["t"] < duration, shots[-1]
     cues = [e for e in data["events"] if e["kind"] == "cue"]
     beats = ([("embrace", 0, "wet_cloth_slap_2"), ("crack", .95, "crack_tick_2"),
-              ("fall", 1.36, "door_pound_muffled"), ("reveal", 2.35, "kick_shriek")] if rear else
+              ("slump", 1.36, "wet_cloth_slap_1"), ("reveal", 2.35, "kick_shriek")] if rear else
              [("impact", 0, "wet_cloth_slap_1"), ("slam", 1.12, "kick_shriek")])
     assert [e["cue"] for e in cues] == [b[0] for b in beats], cues
     # 每一次动作过点都必须在同一帧有真实画面和发声，不能只测一个回调。
     for cue, (name, t, key) in zip(cues, beats):
-        draw = next(d for d in draws if d["tick"] == cue["tick"])
+        draw = next(d for d in draws if d["shot"]["t"] >= t)
+        assert draw["tick"] == cue["tick"], (name, draw["tick"], cue["tick"])
         assert abs(draw["wallMs"] - cue["wallMs"]) < 50, (name, "声画相差 ms", draw["wallMs"] - cue["wallMs"])
         assert t - .001 <= draw["shot"]["t"] < t + .11, (name, draw["shot"])
         assert sum(e.get("key") == key and e["tick"] == cue["tick"] for e in data["events"]) == 1, name
-    # 最后一拍镜头与她的距离必须实际收短，避免只在原地推焦和配音。
-    before_slam = [s for s in shots if s["t"] < beats[-1][1]][-1]
-    assert math.dist(shots[-1]["eye"], shots[-1]["position"]) < .75 * math.dist(
-        before_slam["eye"], before_slam["position"])
+    # 尖啸首帧就得变脸和切近，切完继续逼近。取实绘网格上的权重，不读动作开关。
+    cut = next(i for i, s in enumerate(shots) if s["t"] >= beats[-1][1])
+    before, hit = shots[cut - 1], shots[cut]
+    distances = [math.dist(s["eye"], s["position"]) for s in shots]
+    assert distances[cut] < .75 * distances[cut - 1], (before, hit)
+    assert distances[-1] < distances[cut] - .01, (hit, shots[-1])
+    assert hit["wide"] - before["wide"] > .6 and hit["jaw"] - before["jaw"] > .3, (before, hit)
     if rear:
-        # 颈响前后视线或画面上方要有突变。落地后她的脸在视野内，镜头确实从下方仰视。
+        slump = next(e for e in cues if e["cue"] == "slump")
+        assert sum(e.get("key") == "ear_ring" and e["tick"] == slump["tick"] for e in data["events"]) == 1
+        assert not any(e.get("key") == "door_pound_muffled" and e["tick"] >= cues[0]["tick"]
+                       for e in data["events"]), "怀里仍有撞地声"
         before = [s for s in shots if s["t"] < .95][-1]
         turn = max(math.dist(s[axis], before[axis]) for s in shots if .95 <= s["t"] <= 1.17
                    for axis in ("forward", "up"))
         assert turn > .3, turn
-        assert any(s["t"] > 1.36 and s["forward"][1] > .28
-                   and s["eye"][1] > s["position"][1] + .04
-                   and max(map(abs, s["ndc"])) <= 1 for s in shots), "落地后未从下方看见她的脸"
+        # 收臂后直到切黑，玩家一直在右腕旁。颈响后仰进怀里，持续看见上方的脸。
+        for d in draws:
+            s = d["shot"]
+            if s["t"] >= .68:
+                wrist = d["pose"]["bones"]["handR"]
+                assert s["position"][1] > 1.08 and math.dist(s["position"], wrist) < .20, (s, wrist)
+            if s["t"] >= 1.36:
+                assert s["forward"][1] > .45 and s["eye"][1] > s["position"][1] + .09, s
+                assert max(map(abs, s["ndc"])) <= 1, s
 
 
 def check(data, version):

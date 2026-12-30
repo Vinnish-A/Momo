@@ -4383,7 +4383,7 @@
     async function strike() {
       const black = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'grabbed' }));
       state.grabbed = true;      // 楼里从这一帧停住
-      // seize 已将回头角并入 yaw。按屏幕朝向取一次，扭头和倒地不再触发第二次判定。
+      // seize 已将回头角并入 yaw。只在抓住时按屏幕朝向判定，随后的扭颈和后仰不再改变抓法。
       const {yaw,px,py,pz,monster}=state;
       const rear=(monster.x-px)*Math.sin(yaw)+(monster.z-pz)*Math.cos(yaw)>0;
       const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw-(rear?Math.PI:0));
