@@ -20,6 +20,34 @@
       background: var(--bg-void); color: var(--text-main);
       font-family: "Noto Serif CJK SC", "Songti SC", "PingFang SC", "Microsoft YaHei", serif;
     }
+    #trial {
+      margin: auto; padding: 0; border: 0; background: transparent; color: #d8d3c8;
+      text-align: center;
+    }
+    #trial::backdrop {
+      background: radial-gradient(ellipse at 50% 35%, #1d2425, #070a0b 53%, #020305);
+    }
+    #trial h1 {
+      font-size: 40px; font-weight: 400; letter-spacing: .38em; text-indent: .38em;
+      margin: 0 0 44px; text-shadow: 0 2px 8px #000;
+    }
+    #trial button {
+      display: block; width: 240px; padding: 15px; border: 0; border-top: 1px solid #baa99233;
+      background: transparent; color: #b2b7b5; font: inherit; letter-spacing: .24em;
+      text-indent: .24em; cursor: pointer;
+    }
+    #trial button:last-of-type { border-bottom: 1px solid #baa99233; }
+    #trial button:is(:hover,:focus-visible,.chosen) {
+      background: linear-gradient(90deg, transparent, #d6944a1a, transparent);
+      color: #edca94; outline: none;
+    }
+    #trial button:disabled { cursor: wait; }
+    #trial button:disabled:not(.chosen) { opacity: .32; }
+    #trial[aria-busy]::after {
+      content: ''; position: absolute; bottom: 0; inset-inline: 0; height: 1px;
+      background: #edca94; animation: waiting 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes waiting { from { transform: scaleX(.06); } to { transform: scaleX(.8); } }
     #stage-wrap {
       position: relative; width: 100%; height: 100%; overflow: hidden;
       background: #020304;
@@ -286,6 +314,33 @@
   </style>
 </head>
 <body>
+  <dialog id="trial" aria-labelledby="trial-title">
+    <h1 id="trial-title">筒子楼</h1>
+    <button type="button" value="normal">普通模式</button>
+    <button type="button" value="easy">简单模式</button>
+  </dialog>
+  <script>
+    // 在三维场景下载期间就能选择。剧情入口和指定了场景的调试链接直接走原流程。
+    const trialChoice = new Promise(resolve => {
+      const params = new URLSearchParams(location.search);
+      const dialog = document.getElementById('trial');
+      if (['sid', 'slot', 'dev', 'exited'].some(key => params.has(key))) {
+        dialog.remove();
+        resolve(null);
+        return;
+      }
+      dialog.addEventListener('cancel', e => e.preventDefault());
+      for (const button of dialog.querySelectorAll('button')) {
+        button.onclick = () => {
+          dialog.setAttribute('aria-busy', 'true');
+          button.classList.add('chosen');
+          for (const item of dialog.querySelectorAll('button')) item.disabled = true;
+          resolve(button.value);
+        };
+      }
+      dialog.showModal();
+    });
+  </script>
   <div id="stage-wrap">
     <canvas id="webgl-canvas" tabindex="0" aria-label="阴间筒子楼"></canvas>
     <div id="vignette-layer"></div>
@@ -520,7 +575,8 @@
     const audio = new RealRecordedFoleyEngine('../audio/sfx/');
     const doorSpeech = doorVoices(audio);
     const ceremony = ceremonySound(audio);
-    let runConfig = parseAct5RunConfig(20261213);
+    const trialMode = await trialChoice;
+    let runConfig = parseAct5RunConfig(20261213, trialMode);
 
     /* =========================================================================
        4. THREE.JS r172 SCENE, REAL POLY HAVEN PBR MAPS & DUAL-CAMERA FPV LIGHTING
@@ -3258,8 +3314,7 @@
           unlock1FSecurityDoor(method);
           persistAct5SessionTaint(runConfig, state);
         },
-        triggerFpvAction,
-        say: (text) => touchFeedback(text)
+        triggerFpvAction
       });
     }
 
@@ -3384,7 +3439,7 @@
     function rollTargetRoomAndLandmarks(newSeed, keepRunOverrides) {
       state.seed = newSeed >>> 0;
       if (!keepRunOverrides) {
-        runConfig = parseAct5RunConfig(state.seed);
+        runConfig = parseAct5RunConfig(state.seed, trialMode);
       }
       const rng = mulberry32(state.seed);
       clearDynamicOpenRooms();
@@ -4591,18 +4646,10 @@
         return;
       }
 
-      if (it.type === 'porch_brass_key') {
-        touchFeedback('拿到了黄铜钥匙');
-        porchSystem.pickupBrassKey(it.slot);
-        return;
-      }
-      if (it.type === 'porch_mailbox') {
-        const done = porchSystem.beginHoldInteract();
-        touchFeedback(it.slot.label + ' · ' + done.text);
-        if (done.page) {
-          touchUntil = 0;
-          openCarrierModal('mail', done.page);
-        }
+      if (it.type === 'porch_brass_key' || it.type === 'porch_mailbox') {
+        touchUntil = 0;
+        const page = porchSystem.beginHoldInteract(it.slot);
+        if (page) openCarrierModal('mail', page);
         return;
       }
       if (it.type === 'security_door_lock' || it.type === 'keypad_1f') {
@@ -4959,6 +5006,7 @@
     }
 
     window.addEventListener('keydown', function (e) {
+      if (document.getElementById('trial')) return;
       audio.init();
       if (e.code === 'Tab') {
         if (!isDevInspectorAllowed) return;
@@ -5633,12 +5681,19 @@
         return;
       }
 
+      const it = state.startled ? null : state.focusedTarget;
+      if (it?.type === 'porch_mailbox' || it?.type === 'porch_brass_key') {
+        touchUntil = 0;
+        reticle.className = 'focus';
+        hintEl.classList.remove('visible');
+        hintEl.textContent = '';
+        return;
+      }
       if (performance.now() < touchUntil) {
         hintEl.textContent = touchText;
         hintEl.classList.add('visible');
         return;
       }
-      const it = state.startled ? null : state.focusedTarget;
       if (!it) {
         state.listenRevealedFor = null;
         state.listenProgress = 0;
@@ -5904,6 +5959,7 @@
 
     let rafId = null, lastTime = 0;
     function startApp() {
+      document.getElementById('trial')?.remove();
       try {
         const qp = new URLSearchParams(window.location.search || '');
         if (qp.get('paused') === '1') state.paused = true;

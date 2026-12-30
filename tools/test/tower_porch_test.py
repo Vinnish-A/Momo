@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""筒子楼一楼铁门外：拖动只转视角；准星指着谁才提示谁；每格信报箱说的和做的一样；磨亮的键就是密码；不开门她会来，开了门就不来。"""
+"""筒子楼一楼铁门外：拖动只转视角；准星指着谁才提示谁；拉信报箱没有文字提示；磨亮的键就是密码；不开门她会来，开了门就不来。"""
 import math
 from playwright.sync_api import sync_playwright
 from gpu import launch
@@ -38,7 +38,7 @@ with run_live_server() as base, sync_playwright() as pw:
     # 拖动转视角，不动箱门
     box = g.evaluate("boxes()")
     target = next(x for x in box if x['state'] == 'smooth_ajar' and not x['hasKey'])
-    assert target['label'] in face(target)
+    assert not face(target) and g.locator('#reticle').get_attribute('class') == 'focus'
     before = g.evaluate("tongzilouLab.getState().yaw")
     touch('touchStart', 195, 380)
     for i in range(1, 9):
@@ -48,18 +48,21 @@ with run_live_server() as base, sync_playwright() as pw:
     assert [x['yankCount'] for x in g.evaluate("boxes()")] == [x['yankCount'] for x in box]
     assert not any(x['isOpened'] for x in g.evaluate("boxes()") if x['state'] != 'open_broken')
 
-    # 每种箱子点一下：字和箱门对得上
-    says = {'smooth_ajar': '拉开了', 'locked_cylinder_jiggle': '锁着', 'welded_rusted_shut': '锈死了', 'bent_false_hope_jam': '弹回去', 'rusted_swollen_multi_yank': '松了一点'}
-    for state, word in says.items():
+    # 开、合、卡住或锈死都只能看动作、听声音，箱号和状态不写到准星上。
+    sounds = {'smooth_ajar': 'mailbox_open_smooth_', 'locked_cylinder_jiggle': 'mailbox_lock_jiggle',
+              'welded_rusted_shut': 'mailbox_welded_thud', 'bent_false_hope_jam': 'mailbox_jam_rattle',
+              'rusted_swollen_multi_yank': 'mailbox_rust_tug_1'}
+    for state, sound in sounds.items():
         x = next(x for x in box if x['state'] == state and not x['hasKey'])
-        face(x); tap(); text = g.evaluate("(tongzilouLab.step(2,null,true),document.getElementById('diegetic-hint').textContent)")
+        assert not face(x)
+        tap()
+        assert not g.evaluate("hint()"), state
+        assert any(key.startswith(sound) for key in g.evaluate("tongzilouLab.getState().recentFoley")), state
         g.evaluate("tongzilouLab.step(90,null,true)")
         now = g.evaluate("boxes()")[x['index']]
-        assert word in text and '[E]' not in text, (state, text)
         assert (now['angleDeg'] > 40) == (state == 'smooth_ajar'), (state, now)
-    g.wait_for_timeout(2500)   # 上一句反馈先退掉
     x = next(x for x in box if x['state'] == 'open_broken')
-    text = face(x); assert '[点一下] 看里面的纸' in text, text
+    assert not face(x)
     tap(); assert g.evaluate("modal()") == 'carrier-modal'
     g.wait_for_timeout(400); tap(195, 838); assert not g.evaluate("modal()")
 

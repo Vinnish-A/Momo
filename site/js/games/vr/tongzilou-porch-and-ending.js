@@ -924,17 +924,17 @@ export function syncTongzilouBackend(sid, endpoint, payload = {}) {
   }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 }
 
-export function parseAct5RunConfig(defaultSeed = 20261213) {
+export function parseAct5RunConfig(defaultSeed = 20261213, trialMode = null) {
   let lsObj = {};
   try {
-    const raw = localStorage.getItem('momo_run_state');
+    const raw = !trialMode && localStorage.getItem('momo_run_state');
     if (raw) lsObj = JSON.parse(raw) || {};
   } catch (_) {}
 
   let sessTaints = {};
   let savedSid = '';
   try {
-    if (typeof sessionStorage !== 'undefined') {
+    if (!trialMode && typeof sessionStorage !== 'undefined') {
       savedSid = sessionStorage.getItem('momo_sid') || '';
       const rawSt = sessionStorage.getItem('momo_session_taints');
       if (rawSt) sessTaints = JSON.parse(rawSt) || {};
@@ -1009,7 +1009,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
   } else if (Array.isArray(lsObj.exited)) {
     exited = lsObj.exited.map((s) => String(s).trim()).filter(Boolean).slice(0, 4);
   } else {
-    exited = ['27', '小满'];
+    exited = trialMode === 'easy' ? ['27', '小满', '夜航', '芝士焗饭'] : ['27', '小满'];
   }
 
   // Shuffle harvest order & assign randomized 60–110s intervals
@@ -1075,6 +1075,7 @@ export function parseAct5RunConfig(defaultSeed = 20261213) {
   }
 
   return {
+    trialMode,
     sid,
     seed,
     pin,
@@ -1122,6 +1123,7 @@ export function persistAct5SessionTaint(runConfig, state) {
     reverse_sense_active: Boolean(state.reverseSenseActive),
     taints: mergedTaints
   });
+  if (runConfig?.trialMode) return nextState;
   if (runConfig) runConfig.rawStorage = nextState;
   try {
     localStorage.setItem('momo_run_state', JSON.stringify(nextState));
@@ -1168,6 +1170,7 @@ export function persistAct5EndingC(runConfig, screamRuntime, trueRoomCode) {
     dead_accounts_offline: ['在吗', '橘子汽水', '阿柚', '小林'],
     completed_at: '2026-12-13'
   });
+  if (runConfig.trialMode) return nextState;
   try {
     localStorage.setItem('momo_run_state', JSON.stringify(nextState));
   } catch (_) {}
@@ -1469,8 +1472,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     pin,
     onUnlock1FDoor,
     onPickupBrassKey,
-    triggerFpvAction,
-    say
+    triggerFpvAction
   } = opts;
 
   const rng = mulberry32((seed ^ 0x38B09D) >>> 0);
@@ -1880,7 +1882,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     slotRoot.add(hitBox);
 
     // 3) State-Specific Physical Details & 3D Props Inside Cavities
-    let initialAngle = 0, inside = '', page = null;   // 里面的东西；page 是能拿起来读的纸
+    let initialAngle = 0, page = null;
     if (sd.state === 'open_broken') {
       // 40°–68° ajar (`0.70 .. 1.19 rad`) hanging crookedly on one broken hinge, ZERO clicks required!
       initialAngle = 0.72 + (openBrokenCount / 5) * 0.45;
@@ -1904,7 +1906,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         flyerProp.rotation.z = 0.20;
         flyerProp.position.set(-0.038, -sd.h / 2 + 0.026, 0.015);
         slotRoot.add(flyerProp);
-        inside = '里面有张纸'; page = flyerTex.image;
+        page = flyerTex.image;
       } else if (propRoll === 1) {
         // Wet clump of tangled pitch-black hair inside compartment!
         const hairGrp = new THREE.Group();
@@ -1919,14 +1921,12 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
           hairGrp.add(strand);
         }
         slotRoot.add(hairGrp);
-        inside = '里面一绺湿头发';
       } else {
         // Flattened dusty 1990s plastic milk bag
         const milkBag = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.14), milkBagMat);
         milkBag.position.set(-0.08, -sd.h / 2 + 0.012, -0.01);
         milkBag.rotation.y = 0.22;
         slotRoot.add(milkBag);
-        inside = '里面一只压扁的奶袋';
       }
       openBrokenCount++;
     } else if (sd.state === 'welded_rusted_shut') {
@@ -1954,7 +1954,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         slip.rotation.set(-0.42, Math.PI / 2, 0.08, 'YXZ');   // 斜靠在里面，站着就看得见
         slip.position.set(-0.12, -sd.h / 2 + 0.072, 0.0);
         slotRoot.add(slip);
-        inside = '里面有张纸'; page = integralTex.image;
+        page = integralTex.image;
       }
     } else if (sd.state === 'bent_false_hope_jam') {
       // Tiny metallic glint inside (3D bent steel wire / soda pull-tab) + bent internal tongue!
@@ -1977,7 +1977,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       scrapMesh.rotation.set(-0.42, Math.PI / 2, -0.08, 'YXZ');
       scrapMesh.position.set(-0.12, -sd.h / 2 + 0.058, 0.012);
       slotRoot.add(scrapMesh);
-      inside = '里面有张纸'; page = integralTex.image;
+      page = integralTex.image;
 
       keyAssembly = new THREE.Group();
       const kBow = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.003, 20), brassLockMat);
@@ -2016,7 +2016,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       keySlideProgress: 0,
       keyBaseX: -0.056,
       keyAssembly,
-      inside, page, tried: false,
+      page,
       worldPos: new THREE.Vector3(wallFaceX, sd.y, sd.z),
       doorPivot,
       flapMesh,
@@ -2078,34 +2078,31 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     revealKeyIfPresent(slot);
   }
 
-  const openedText = (slot) => '拉开了，' + (slot.hasKey ? '里面压着把钥匙' : slot.inside || '里面是空的');
-
   function interactWithSlot(slot) {
     audio.init();
 
     // If the key inside this open slot is already revealed, clicking the slot also picks up the key!
     if (slot.hasKey && slot.keyRevealed && !slot.keyPickedUp) {
       pickupBrassKey(slot);
-      return { text: '拿到了黄铜钥匙' };
+      return;
     }
-    slot.tried = true;
     // 开着的格子：有纸就拿起来看，没有就碰一下箱门
-    const look = (empty) => {
+    const look = () => {
       slot.wobble = 0.7;
       audio.playSample('mailbox_open_smooth_2', { gain: 0.34, rate: 1.16, pan: -0.2, wet: 0.25 });
       triggerFpvAction('mailbox_smooth', 0.45);
-      return { text: slot.inside || empty, page: slot.page };
+      return slot.page;
     };
 
     switch (slot.state) {
       case 'open_broken':
-        return look('箱门已经坏了，里面是空的');
+        return look();
 
       case 'welded_rusted_shut':
         // 0° movement, 0.26s welded thud + stiff FPV left-hand jolt!
         audio.playSample('mailbox_welded_thud', { gain: 0.74, rate: 0.98 + Math.random() * 0.05, pan: -0.2, maxDur: 0.28, wet: 0.25 });
         triggerFpvAction('mailbox_welded', 0.28);
-        return { text: '锈死了，拉不动' };
+        return;
 
       case 'smooth_ajar':
         if (!slot.isOpened) {
@@ -2115,32 +2112,32 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
           audio.playSample(sfx, { gain: 0.64, rate: 1.0, pan: -0.2, wet: 0.30 });
           triggerFpvAction('mailbox_smooth', 0.75);
           revealKeyIfPresent(slot);
-          return { text: openedText(slot) };
+          return;
         }
         if (slot.page) return look();
         slot.isOpened = false;
         slot.targetAngle = 0.038;
         audio.playSample('mailbox_open_smooth_2', { gain: 0.42, rate: 1.12, pan: -0.2, wet: 0.25 });
         triggerFpvAction('mailbox_smooth', 0.45);
-        return { text: '合上了' };
+        return;
 
       case 'rusted_swollen_multi_yank':
-        if (slot.isOpened) return look('里面是空的');
+        if (slot.isOpened) return look();
         slot.yankCount++;
         if (slot.yankCount === 1) {
           slot.targetAngle = (6.0 * Math.PI) / 180;
           audio.playSample('mailbox_rust_tug_1', { gain: 0.70, rate: 1.0, pan: -0.2, wet: 0.35 });
           triggerFpvAction('mailbox_rust_tug_1', 0.44);
-          return { text: '锈住了，松了一点' };
+          return;
         }
         if (slot.yankCount === 2) {
           slot.targetAngle = (13.0 * Math.PI) / 180;
           audio.playSample('mailbox_rust_tug_2', { gain: 0.76, rate: 1.0, pan: -0.2, wet: 0.38 });
           triggerFpvAction('mailbox_rust_tug_2', 0.48);
-          return { text: '又松了一点' };
+          return;
         }
         burstOpenRustSlot(slot);
-        return { text: openedText(slot) };
+        return;
 
       case 'bent_false_hope_jam':
         // Opens 1.5cm (11°), jams against bent tongue with rattle, snaps back shut!
@@ -2148,13 +2145,13 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         slot.jamSnapTimer = 0.36;
         audio.playSample('mailbox_jam_rattle', { gain: 0.72, rate: 1.0, pan: -0.2, wet: 0.34 });
         triggerFpvAction('mailbox_jam', 0.56);
-        return { text: '开了条缝又弹回去，锁舌卡住了' };
+        return;
 
       case 'locked_cylinder_jiggle':
         slot.jiggleTimer = 0.34;
         audio.playSample('mailbox_lock_jiggle', { gain: 0.62, rate: 1.0 + (Math.random() - 0.5) * 0.06, pan: -0.2, wet: 0.22 });
         triggerFpvAction('mailbox_jiggle', 0.36);
-        return { text: '锁着，只晃了两下' };
+        return;
     }
   }
 
@@ -2183,20 +2180,12 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     return true;
   }
 
-  function beginHoldInteract() {
-    if (porchState.focusedBrassKey) {
-      pickupBrassKey(porchState.focusedBrassKey);
-      return true;
+  function beginHoldInteract(slot) {
+    if (slot.state === 'rusted_swollen_multi_yank' && !slot.isOpened) {
+      porchState.holdingSlot = slot;
+      slot.holdTugSec = 0;
     }
-    if (porchState.focusedMailbox) {
-      const sl = porchState.focusedMailbox;
-      if (sl.state === 'rusted_swollen_multi_yank' && !sl.isOpened) {
-        porchState.holdingSlot = sl;
-        sl.holdTugSec = 0;
-      }
-      return interactWithSlot(sl);
-    }
-    return false;
+    return interactWithSlot(slot);
   }
 
   function endHoldInteract() {
@@ -2242,7 +2231,6 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         }
         if (hs.holdTugSec >= 2.20) {
           burstOpenRustSlot(hs);
-          say(hs.label + ' · ' + openedText(hs));
           porchState.holdingSlot = null;
         }
       }
@@ -2306,26 +2294,9 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   }
 
   function getPorchFocusOverride() {
-    if (porchState.focusedBrassKey) {
-      return {
-        type: 'porch_brass_key',
-        slot: porchState.focusedBrassKey,
-        hint: '[E] 钥匙'
-      };
-    }
-    if (porchState.focusedMailbox) {
-      const sl = porchState.focusedMailbox;
-      const verdict = { welded_rusted_shut: '锈死了', bent_false_hope_jam: '卡住了', locked_cylinder_jiggle: '锁着' }[sl.state];
-      const open = sl.isOpened;
-      // 试过拉不开的记在箱子上，省得在三十八格里绕回来
-      const suffix = open ? (sl.page ? '[E] 看里面的纸' : sl.state === 'open_broken' ? '破损敞开' : '已拉开')
-        : sl.tried && verdict || '[E] 拉信报箱门';
-      return {
-        type: 'porch_mailbox',
-        slot: sl,
-        hint: `信报箱 ${sl.label} · ${suffix}`
-      };
-    }
+    const {focusedBrassKey, focusedMailbox} = porchState;
+    if (focusedBrassKey) return {type: 'porch_brass_key', slot: focusedBrassKey};
+    if (focusedMailbox) return {type: 'porch_mailbox', slot: focusedMailbox};
     return null;
   }
 
