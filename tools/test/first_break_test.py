@@ -1,4 +1,4 @@
-"""第一次休息，从芝士求比心到掉笔、刷手机。使用隔离的直播间和模拟对话。"""
+"""第一次休息，从芝士玩逗猫棒到掉笔、刷手机。使用隔离的直播间和模拟对话。"""
 import sys
 from pathlib import Path
 
@@ -28,7 +28,8 @@ def check(catch):
             });
             WW.stage.performer.on('motionCue',e=>{
                 if(e.phase==='reading_phone' && WW.stage.rig.phoneState==='held') trace.push('scroll_at_desk');
-                if(e.phase==='reluctant_heart') trace.push('heart_pose');
+                if(e.phase==='wand_caught') trace.push('wand_pose');
+                if(e.phase==='wand_smile') trace.push('wand_smile');
                 if(e.phase==='pen_inserted') trace.push('insert'+e.index);
             });
             for(const event of ['story:node','action:end','stage:hero_pen_offscreen'])
@@ -43,6 +44,7 @@ def check(catch):
         page.locator(".sys-redeem", has_text="芝士焗饭 点播了 那个（200 积分）").wait_for()
         page.get_by_text("主播名场面+1", exact=True).first.wait_for()
         page.wait_for_function("WW.action.window('act1_hype')?.id")
+        assert page.locator("#chat .k-wand_frame img").count() == 1
         assert page.evaluate("WW.ui.points.get()===200 && WW.story.current.node==='request'")
         assert page.evaluate("performance.now()-orderStart > 24000")
         field = page.locator(".ci-field textarea:visible").first
@@ -73,7 +75,7 @@ def check(catch):
         assert messages.index(["小满","主播名场面+1"]) < messages.index(["芝士焗饭","还真点了啊w"]) < messages.index(["小满","主播名场面+2"])
         assert all(user in ("寞寞","芝士焗饭","小满","夜航","27") and "第5题" not in text for user,text in messages), messages
         trace = iter(page.evaluate("trace"))
-        for event in ("bell","scroll_at_desk","act1_rest_phone","read_monitor","shake_head","cheese_order","heart_pose","finger_heart","request","finger_heart","drop_pen",
+        for event in ("bell","scroll_at_desk","act1_rest_phone","read_monitor","shake_head","cheese_order","wand_pose","wand_smile","cat_wand","request","finger_heart","drop_pen",
                       "stage:hero_pen_offscreen","insert1","insert2","insert3","insert4",
                       "upright_holder_pick_one_by_one","after_tidy_notice_missing_and_receive",
                       "pen_wait","catch_pen" if catch else "blackout",

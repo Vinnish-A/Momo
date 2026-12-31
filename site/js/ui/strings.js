@@ -291,12 +291,11 @@
       { title: '期末周 通宵自习室实录', thumb: 'img/real/realcam.jpg', plays: 15022, by: '夜猫子', dur: '6:12:33' },
     ],
     recsX: [
-      { t: '【慎入】第868天原片', by: '游客' },
-      { t: '寞寞真容', by: '未登录用户' },
-      { t: '空椅子4小时', by: '在吗' },
-      { t: '你们看聊天栏左边，是不是多了个人', by: '游客' },
-      { t: '一排都是她', by: '游客' },
-      { t: '【原片】寞寞转过来了', by: '未登录用户' },
+      { t: '【慎入】第868天原片', by: '游客', thumb: 'img/thumbs/d0868.jpg' },
+      { t: '空椅子4小时', by: '在吗', thumb: 'img/room/room_night.jpg' },
+      { t: '你们看聊天栏左边，是不是多了个人', by: '游客', thumb: 'img/collage/peekshot.jpg' },
+      { t: '一排都是她', by: '游客', thumb: 'img/collage/classphoto.jpg' },
+      { t: '【原片】寞寞转过来了', by: '未登录用户', thumb: 'img/collage/emote_mouth.jpg' },
     ],
   };
 

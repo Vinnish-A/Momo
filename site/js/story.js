@@ -132,7 +132,7 @@
     recovered();
     misses = 0;
     if (current?.ticket===s.ticket && !active.signal.aborted) return update({stage:s});
-    active?.abort();
+    active?.abort({nextNode:s.node});
     // 铃响了：还开着的小游戏当场收掉，不挡她后面的话
     if (current?.act === 'IV' && s.act === 'V') WW.games.stop('story');
     // The old close listener is gone, so dismissal cannot choose the same action twice.

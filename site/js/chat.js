@@ -507,10 +507,9 @@
     // @ 的人已经不说话了（小满、夜航走了以后）：她接
     if (toViewer && toViewer !== '27' && C.regulars.includes(toViewer) && C.silent.has(toViewer)) toViewer = '';
     const atOther = !!toViewer && !isHerName(toViewer) && toViewer !== '主播';   // @了别人：被@的人回（常驻、路人），她不接
-    // @ 回来的那个路人、死号：谁都不接，她也不接。死号从不说话；回来的那个隔很久回一个「在吗」，一局一次
+    // 游客的公屏只走剧本。私聊里找过新人也不会在公屏接话。
     if (atOther && isGhost(toViewer)) {
       for (const e of es) { e.done = true; why(e, '@' + toViewer + ': nobody answers'); }
-      if (!GONE.includes(toViewer)) ghostEcho(toViewer);
       return;
     }
     // 剧本正在演（或者这句是演的时候发的）：她不闲聊，表情也不接。话照样交给后端：剧情和常驻都要知道玩家说了什么
@@ -693,15 +692,6 @@
   const GONE = C.GONE = ['在吗', '橘子汽水', '阿柚', '小林'];
   function ghostNames() { const s = WW.director?.st?.said || {}; return s.precName ? [s.precName] : []; }
   function isGhost(to) { return !!to && (ghostNames().includes(to) || GONE.includes(to)); }
-  function ghostEcho(to) {
-    const d = WW.director, said = d?.st?.said;
-    if (C.ghostEchoed || (said && said.ghostEcho)) return;
-    C.ghostEchoed = true; if (said) said.ghostEcho = 1;
-    later(rand(22000, 34000), () => {
-      if (WW.climax?.running || d?.st?.ended) return;
-      try { ui()?.chat?.push?.({ user: to, text: '在吗', kind: 'viewer', avatar: 'emptydoor', time: new Date() }); } catch (e) { /* ignore */ }
-    });
-  }
   async function atAnswer(to, j, t0, ep) {
     const waited = now() - t0;
     if (waited < 1600) await sleep(1600 - waited);

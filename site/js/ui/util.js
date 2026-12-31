@@ -192,7 +192,6 @@
   const modal = (_.modal = { stack: [] });
   const html = doc.documentElement;
   function playerEl() { return doc.getElementById('player'); }
-  _.gapW = () => (root.innerWidth < 760 ? 44 : 56);
   _.phoneTop = function () {
     const s = doc.getElementById('player-slot');
     const r = s && s.offsetParent ? s.getBoundingClientRect() : null;
@@ -206,18 +205,12 @@
     if (pr.width < 40 || pr.height < 30) return null;
     const vis = _.visibleRect(p);
     if (vis.width < 32 || vis.height < 24) return null;
-    if (root.innerWidth < 760) {
-      // 屏幕够高就多露一点：她探进来时整张脸都看得见；底下至少留够标题、视频、控制条和一段弹幕
-      const s = Math.round(Math.min(pr.height * 0.6, Math.max(pr.height * 0.25, root.innerHeight - 0.5625 * root.innerWidth - 400)));
-      return { side: 'top', strip: s, pr, hole: { left: pr.left, top: pr.top, right: pr.right, bottom: pr.top + s } };
-    }
     const s = Math.round(Math.max(64, pr.width * 0.07));
     return { side: 'left', strip: s, pr, hole: { left: pr.left, top: pr.top, right: pr.left + s, bottom: pr.bottom } };
   };
 
   // 仅当桌面端打开 VOD 回放弹窗且 #player 真实可见时，左侧探头缝才有效
   ui.isVodGapVisible = function () {
-    if (root.innerWidth < 761) return false;
     const top = modal.stack[modal.stack.length - 1];
     if (!top || top.kind !== 'vod' || !top.opts.gap) return false;
     const vs = _.vodSlot();
@@ -239,13 +232,10 @@
     const d = m.dlg;
     if (!p) return;
     const pr = p.getBoundingClientRect();
-    const gap = _.gapW();
     const mini = p.closest('#mini-dock') != null || !p.offsetParent || pr.width < 40;
-    const margin = vw < 760 ? 0 : 20;
+    const margin = 20;
     let left, right, top, bottom;
-    if (!mini && vw < 760) {
-      left = Math.max(8, pr.left + gap); right = vw;
-    } else if (!mini) {
+    if (!mini) {
       const wrap = doc.querySelector('.wrap');
       const wr = wrap ? wrap.getBoundingClientRect().right - (parseFloat(root.getComputedStyle(wrap).paddingRight) || 0) : vw - margin;
       right = Math.min(vw - 12, wr);
@@ -254,19 +244,18 @@
       if (m.opts.full) right = doc.documentElement.clientWidth || vw;
     } else {
       // 当不在直播页或播放器在小窗中时（如 #/vods 页打开回放），回放弹窗优雅居中，不露空白缝
-      const w = Math.min(960, vw - (vw < 760 ? 16 : 48));
+      const w = Math.min(960, vw - 48);
       left = Math.round((vw - w) / 2);
       right = left + w;
     }
     const ptop = mini ? 24 : Math.max(0, pr.top), pbot = mini ? vh - 24 : Math.min(vh, pr.bottom);
-    top = vw < 760 ? (mini ? 12 : Math.min(ptop, 0)) : Math.min(ptop, 20);
-    bottom = Math.max(vh - (vw < 760 ? (mini ? 12 : 0) : 20), pbot);
+    top = Math.min(ptop, 20);
+    bottom = Math.max(vh - 20, pbot);
     top = Math.max(0, top); bottom = Math.min(vh, bottom);
-    if (m.opts.fit && vw >= 760 && !mini) { top = Math.max(top, Math.min(ptop, vh - 560)); bottom = Math.min(bottom, top + Math.max(pr.height, 540)); }
-    if (m.opts.full && vw >= 760) { top = 0; bottom = vh; }
+    if (m.opts.fit && !mini) { top = Math.max(top, Math.min(ptop, vh - 560)); bottom = Math.min(bottom, top + Math.max(pr.height, 540)); }
+    if (m.opts.full) { top = 0; bottom = vh; }
     const vs = m.kind === 'vod' && !mini ? _.vodSlot() : null;
-    if (vs && vs.side === 'top') { left = 0; right = vw; top = Math.max(0, Math.round(vs.hole.bottom)); bottom = vh; }
-    else if (vs) left = Math.round(vs.hole.right);
+    if (vs) left = Math.round(vs.hole.right);
     Object.assign(d.style, { left: left + 'px', top: top + 'px', width: Math.max(280, right - left) + 'px', height: (bottom - top) + 'px' });
     m.wrap.style.setProperty('--dlg-l', left + 'px');
     if (m.kind === 'vod') setHole(m, vs ? vs.hole : null);
@@ -277,7 +266,7 @@
     const p = playerEl();
     // 只有显式开启 gap 的弹窗（回放 / 宽屏照片）且 #player 可见时才返回探头缝；提问箱居中打开返回 null
     if (!top || !p || !top.opts.gap) return null;
-    if (top.kind === 'vod' && root.innerWidth >= 761 && !ui.isVodGapVisible()) return null;
+    if (top.kind === 'vod' && !ui.isVodGapVisible()) return null;
     const v = _.visibleRect(p);
     if (v.width < 8 || v.height < 8) return null;
     const dr = top.dlg.getBoundingClientRect();

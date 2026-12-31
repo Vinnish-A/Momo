@@ -30,6 +30,7 @@
   "bed_library": -32.0
  },
  "sounds": {
+  "afterimage": {"file": "/motions/assets/momo-sfx/afterimage.mp3", "kind": "oneshot", "bus": "music", "gain_db": -4},
   "rain_distant": {
    "file": "rain_daytime_courtyard_birds_chatter_loop.mp3",
    "kind": "loop",
@@ -1093,6 +1094,34 @@
     }
    ]
   },
+  "wand_bell": {
+   "kind": "oneshot",
+   "bus": "fx",
+   "gain_db": 0,
+   "variants": [
+    {
+     "file": "real/wand_bell_1.mp3"
+    },
+    {
+     "file": "real/wand_bell_2.mp3"
+    },
+    {
+     "file": "real/wand_bell_3.mp3"
+    },
+    {
+     "file": "real/wand_bell_4.mp3"
+    }
+   ],
+   "source": [
+    {
+     "title": "Cat Collar Bell Shakes Short",
+     "author": "loganzsound",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/loganzsound/sounds/874633/"
+    }
+   ],
+   "proc": "Four isolated shakes from a cat collar bell, last damped in the hand, original speed."
+  },
   "bell": {
    "kind": "oneshot",
    "bus": "ui",
@@ -1309,6 +1338,130 @@
     },
     {
      "file": "pen_roll_desk_2.mp3"
+    }
+   ]
+  },
+  "old_pen_lift": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": 0,
+   "variants": [
+    {
+     "file": "real/old_pen_lift_1.mp3"
+    },
+    {
+     "file": "real/old_pen_lift_2.mp3"
+    },
+    {
+     "file": "real/old_pen_lift_3.mp3"
+    }
+   ],
+   "source": [
+    {
+     "title": "finger tap table counter wood various.wav",
+     "author": "kyles",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/kyles/sounds/452621/"
+    },
+    {
+     "title": "Pencil or Marker writing and scribble on paper",
+     "author": "khenshom",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/khenshom/sounds/530190/"
+    },
+    {
+     "title": "Pen Write Pad_Pen Scribble Pad.wav",
+     "author": "clgood",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/clgood/sounds/688618/"
+    }
+   ]
+  },
+  "old_pen_catch": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": 0,
+   "file": "real/old_pen_catch.mp3",
+   "source": [
+    {
+     "title": "finger tap table counter wood various.wav",
+     "author": "kyles",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/kyles/sounds/452621/"
+    },
+    {
+     "title": "Pencil or Marker writing and scribble on paper",
+     "author": "khenshom",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/khenshom/sounds/530190/"
+    }
+   ]
+  },
+  "old_pen_shift": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": 0,
+   "file": "real/old_pen_shift.mp3",
+   "source": [
+    {
+     "title": "Pen Write Pad_Pen Scribble Pad.wav",
+     "author": "clgood",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/clgood/sounds/688618/"
+    },
+    {
+     "title": "finger tap table counter wood various.wav",
+     "author": "kyles",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/kyles/sounds/452621/"
+    }
+   ]
+  },
+  "old_pen_in": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": 0,
+   "file": "real/old_pen_in.mp3",
+   "source": [
+    {
+     "title": "finger tap table counter wood various.wav",
+     "author": "kyles",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/kyles/sounds/452621/"
+    }
+   ]
+  },
+  "seat_slide": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": 0,
+   "file": "real/seat_slide.mp3",
+   "source": [
+    {
+     "title": "Wooden chair, slide scrape on wood floor.wav",
+     "author": "SpliceSound",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/SpliceSound/sounds/188204/"
+    }
+   ]
+  },
+  "seat_settle": {
+   "kind": "oneshot",
+   "bus": "actions",
+   "gain_db": 0,
+   "file": "real/seat_settle.mp3",
+   "source": [
+    {
+     "title": "Wooden chair, slide scrape on wood floor.wav",
+     "author": "SpliceSound",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/SpliceSound/sounds/188204/"
+    },
+    {
+     "title": "finger tap table counter wood various.wav",
+     "author": "kyles",
+     "license": "CC0 1.0",
+     "url": "https://freesound.org/people/kyles/sounds/452621/"
     }
    ]
   },

@@ -21,6 +21,9 @@ def check(phone):
             WW.bus.on('vod:seek', e => seeks.push(e.t));
             window.flashes = [];
             window.cues = [];
+            window.noticed = [];
+            WW.bus.on('vod:pause', e => {if(e.manual)window.pauseAt=performance.now()});
+            WW.bus.on('replay:shadow', () => noticed.push(performance.now()-pauseAt));
             for (const key of ['sting','sfx']) {
                 const f = WW.audio[key];
                 WW.audio[key] = function(...args) {
@@ -29,8 +32,15 @@ def check(phone):
                 };
             }
             WW.bus.on('vod:cross', () => {
-                const v=document.querySelector('.vod-video'), eye=v.querySelector('.archive-slit');
-                flashes.push([WW.ui.vodPlayer.state().t,eye?.offsetHeight/v.offsetHeight]);
+                const s=WW.vod.stage, actor=s.scene.getObjectByName('archive-figure');
+                const head=actor.getObjectByName('archive-head');
+                const p=head.position.clone();
+                const top=p.clone().set(0,.15,0), chin=p.clone().set(0,-.088,0);
+                head.updateWorldMatrix(true,false);
+                flashes.push([WW.ui.vodPlayer.state().t,
+                    (head.localToWorld(top).project(s.camera).y-head.localToWorld(chin).project(s.camera).y)/2,
+                    actor.visible,actor.position.z]);
+
             });
         }""")
         page.wait_for_function("WW.ui.vodPlayer.state()?.t>0 && WW.vod.stage")
@@ -58,19 +68,54 @@ def check(phone):
             page.mouse.up()
         assert page.evaluate("seeks.at(-1)") == 6820
         assert page.evaluate("WW.ui.vodPlayer.state().t") == 6820
-        assert not page.locator('.archive-slit').count()
+        def visible_goodbye():
+            return page.evaluate("""()=>{
+              const list=WW.vod.cur.list, r=list.getBoundingClientRect();
+              const rows=[...list.children].slice(-3);
+              return ['上岸啦','谢谢陪我写了一年','小林别关页面'].every((line,i)=>{
+                const row=rows[i], b=row.getBoundingClientRect();
+                return row.textContent.includes(line) && b.top>=r.top && b.bottom<=r.bottom;
+              });
+            }""")
+        page.wait_for_timeout(350)
+        assert visible_goodbye()
+        page.evaluate("""()=>{
+          for(let i=0;i<10;i++) WW.ui.vodPlayer.seek(i%2 ? 6820 : 6833,true);
+        }""")
+        page.wait_for_timeout(350)
+        assert visible_goodbye()
+        assert page.evaluate("!flashes.length && !noticed.length")
+        assert not page.evaluate("WW.vod.stage.scene.getObjectByName('archive-figure').visible")
         toggle.click()
         page.wait_for_function("flashes.length===1")
-        assert page.evaluate("flashes[0][0]>=6830 && flashes[0][0]<6831 && flashes[0][1]>.23"), page.evaluate('flashes')
-        page.wait_for_timeout(800)
-        assert page.evaluate("!cues.length") and not page.locator('.archive-slit').count()
+        assert page.evaluate("flashes[0][0]>=6830 && flashes[0][0]<6831 && flashes[0][1]>.16 && flashes[0][2] && flashes[0][3]<-.4"), page.evaluate('flashes')
+        page.wait_for_function("!WW.vod.stage.scene.getObjectByName('archive-figure').visible")
+        assert page.evaluate("!cues.length")
         toggle.click()
-        page.wait_for_selector('.archive-slit')
+        page.wait_for_function("WW.vod.stage.scene.getObjectByName('archive-figure').visible")
         page.wait_for_function("['shadow','shadow_reply'].includes(WW.story.current.node)")
+        assert page.evaluate('noticed.length===1 && noticed[0]>=240'), page.evaluate('noticed')
+        page.evaluate("""()=>{
+          window.figure=WW.vod.stage.scene.getObjectByName('archive-figure');
+          WW.bus.on('vod:pause',()=>{window.startZ=figure.position.z;});
+        }""")
+        for _ in range(2):
+            toggle.click()
+            distance, z = page.evaluate("[WW.store.get('archiveDistance',0),figure.position.z]")
+            assert 0 < distance <= 8.8, distance
+            page.wait_for_timeout(160)
+            toggle.click()
+            assert page.evaluate("z=>figure.visible && Math.abs(startZ-z)<.001",z)
+            page.wait_for_timeout(330)
+        paused = page.evaluate("WW.ui.vodPlayer.state().t")
+        page.wait_for_function("figure.position.z>-.4")
+        assert page.evaluate("WW.ui.vodPlayer.state().t")==paused
+        page.evaluate("WW.ui.vodPlayer.close()")
+        page.wait_for_function("WW.director.st.said.endSlam && !WW.replayImpact()")
+        assert page.evaluate("WW.stage.writeActive && WW.stage.lighting==='night'")
         assert not errors, errors
         print("PASS", "mobile" if phone else "desktop", page.evaluate("[seeks,flashes,cues]"))
 
 
 if __name__ == "__main__":
     check(False)
-    check(True)

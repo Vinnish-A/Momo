@@ -112,6 +112,9 @@
     try {
       const v = await audio()?.voice?.(url, { pan: o.pan, gain: o.gain, close: o.close, behind: o.behind, room: o.room });
       if (v?.analyser) stage()?.mouth?.(v.analyser);
+      // A predecoded aside runs alongside the scene. Only the audio
+      // source knows when the last sample played, even on a slow device.
+      if(maxMs===null)return (await v?.ended)===true;
       const expired = Symbol();
       const result=await Promise.race([v?.ended, ui().live.sleep(maxMs).then(() => expired)]);
       if (result === expired) {
@@ -203,6 +206,15 @@
     }
     return sayUrl(VOICE_DIR+id+'.mp3',original,m.duration*1000,o);
   }
+  X.whisper=async (text,valid)=>{
+    if(!audible()||!valid()||speaking)return false;
+    speaking=true;
+    try{
+      const clip=await tryVoice(text);
+      if(!clip || !audible() || !valid())return false;
+      return await playClip(clip.url,null,{close:true,pan:.34});
+    }finally{speaking=false;}
+  };
   async function sayLive(text,valid) {
     if(!valid())return;
     const clip=audible() && await WW.lag.cover(tryVoice(text));
@@ -331,12 +343,61 @@
     await U.endings.tablematePush(6.4);
   }
   // ---------- Stage 1: Tablemate Clear & Closeup (`push_cup2`) ----------
-  async function clearTable(D,valid) {
+  async function seizeTable(ctx) {
+    const {s,valid}=ctx, S=stage(), U=ui(), A=audio();
+    const {gripTransition}=await import('./old-pen.js');
+    const lower=new Image();
+    lower.src='./img/room/room_night_lower.jpg';
+    const ready=lower.decode();
+    const transfer=gripTransition(valid);
+    const {ask,want}=s.pen_taunt;
+    const voices=[ask,want].map(line=>audible() && tryVoice(line));
+    const release=await transfer;
+    try{await Promise.all([ready,WW.action.settled()]);}
+    catch(error){release();throw error;}
+    if(!valid()){release();return;}
+    const camera=new AbortController();
+    let spoken=Promise.resolve(), lines=0, push;
+    const speak=(index,words)=>()=>{
+      lines++;
+      const clipAtCue=Promise.race([voices[index],sleep(120).then(()=>null)]);
+      spoken=spoken.then(()=>clipAtCue).then(clip=>{
+        if(valid())return sayUrl(clip?.url,words,clip?.duration||estMs(words));
+      });
+    };
+    const off=[
+      S.performer.on('pen_confront_grip',()=>{release();S.hideHer(false,{ms:0});}),
+      S.performer.on('pen_confront_voice',speak(0,ask)),
+      S.performer.on('pen_confront_want',speak(1,want))
+    ];
+    try {
+      chat().chatterOn=false;
+      REGULARS.forEach(w=>chat().silent.add(w));
+      A.music.stop();A.pen(false);A.nearRain(true,6);
+      U.live.danmaku.freeze();
+      root.scrollTo(0,0);
+      doc.documentElement.classList.add('is-table-bell');
+      WW.director.herAway=false;
+      S.mode('tablemate');
+      S.idle(false);
+      U.viewers.show();
+      U.viewers.lit().filter(w=>w!==WW.director.st.name).forEach(w=>U.viewers.lightOut(w));
+      push=U.endings.tablematePush(2.35,lower,camera.signal);
+      const result=await WW.action.perform({id:'pen_confront'},{source:'story'});
+      if(!result.done||lines!==2||!push)throw Error('抢笔同桌动作没有完成');
+      S.idle(true);
+      await Promise.all([spoken,push]);
+    }finally{
+      camera.abort();
+      release();off.forEach(stop=>stop());
+    }
+  }
+  async function clearTable(D,valid,ctx) {
     X.phase = 'tablemate';
     const S = stage();
     ahead('TM01');
     ledger = ledgerPlan(D);          // 带玩家数据的那几句现在就开始合成
-    await restBell();
+    if(ctx.s.pen_taunt)await seizeTable(ctx);else await restBell();
     if(!valid())return;
     for(const id of ['TM01','TM02','TM03']){
       if(!await tell(id,valid))return;
@@ -1126,7 +1187,7 @@
     if(!s.node.startsWith('stay')){breath?.stop?.();breath=null;U.chat.setGhost(null);}
     switch(s.node){
       case 'clear':
-        await clearTable(D,valid);
+        await clearTable(D,valid,ctx);
         return between(valid,true);
       case 'camera':
         if(!await tell('TM05',valid) || !await between(valid,true))return;

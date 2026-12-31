@@ -322,9 +322,11 @@ body.webfull #chat .msg.is-her { background: rgba(240, 196, 210, .08); }
 html.is-tablemate-clear, html.is-tablemate-clear body { overflow: hidden; }
 html.is-tablemate-clear body, html.is-table-bell body, body.ib-page-blackout-on { -webkit-user-select: none; user-select: none; }   /* 盯着她的时候手一拖，整页字都被选中，亮成一块块 */
 /* 铃断的那一帧：网页停死，滚不动，也点不动，只剩输入框还能打字 */
+html.room-disconnected, html.room-disconnected body { overflow: hidden; scrollbar-gutter: auto; cursor: none; }
 html.is-table-bell, html.is-table-bell body { overflow: hidden; scrollbar-gutter: auto; }
 html.is-table-bell #app, html.is-table-bell :is(.qbox-orb, .dm-stack) { pointer-events: none; }
 html.is-table-bell #chat .chat-input { pointer-events: auto; }
+html.is-table-bell #player :is(.ov-sticky, .ww-goal) { visibility: hidden; }
 html.is-table-bell *, html.is-table-bell *::before, html.is-table-bell *::after { animation-play-state: paused !important; transition: none !important; }
 /* 铺满整屏的画面和死亡黑屏不留滚动条那一条白边 */
 html.is-tablemate-clear, html:has(.endings-root.is-dead-end:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; }
@@ -796,6 +798,9 @@ body.route-page .float-pts { bottom: calc(230px + var(--notice-h)); }
 .vod-chat h3 .ic { width: 16px; height: 16px; color: var(--ink-3); }
 .vod-chat .chat-body { flex: 1; }
 .vod-chat .chat-list { padding-bottom: 8px; }
+/* Seek rebuilds up to 280 historical rows. Resolve wrapping before pinning
+   the last line; the live feed's 26px placeholder hides long goodbyes. */
+.vod-chat .msg { content-visibility: visible; }
 .vod-chat.is-off .chat-list { visibility: hidden; }
 .vod-chat .off-note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); font-size: 13px; }
 
@@ -2978,21 +2983,8 @@ body.ib-page-blackout-on .chat-list > .is-new { animation: none; }   /* 新消�
 #chat.is-rammed { z-index: 60; will-change: transform; }
 #chat.is-rammed .dm-panel { overflow: hidden; background: #020306; }
 
-/* 868 播完那一下：脸贴得太近，只剩一只眼、鼻梁和湿头发 */
-.replay-slam { position: fixed; inset: 0; z-index: 2147483000; background: #000; box-shadow: 0 0 0 100vmax #000; overflow: hidden; }
-.replay-slam img { position: absolute; left: 50%; top: 50%; width: max(196vw, 150vh); transform-origin: 40% 41%; filter: contrast(1.5) brightness(1.25) saturate(.55); animation: replay-slam .62s linear both; }
-@keyframes replay-slam {
-  0%, 9% { transform: translate(-40%, -41%) scale(1.12) rotate(-2deg); }
-  18% { transform: translate(-41.5%, -40%) scale(1) rotate(1.5deg); }
-  30% { transform: translate(-39%, -42%) scale(1.06) rotate(-1deg); }
-  45% { transform: translate(-40.6%, -40.6%) scale(1.03); }
-  100% { transform: translate(-40%, -41%) scale(1.22); }
-}
-/* 横屏把脸横过来撞，才填得满 */
-@media (min-aspect-ratio: 1/1) {
-  .replay-slam { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(-82deg) scale(1.34); }
-  .replay-slam img { width: 165vw; max-width: none; }
-}
+/* 关掉 868 后的现场。第一帧的肩头两侧还能看到今晚的直播。 */
+.replay-slam { position:fixed; inset:0; z-index:2147483000; width:100%; height:100%; pointer-events:none; }
 
 /* 同桌共握时手指只抓住纸面，输入框仍独立可用。 */
 .seance-surface { position:absolute; inset:0; z-index:6; touch-action:none; cursor:grab; }

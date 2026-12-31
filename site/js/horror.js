@@ -143,14 +143,13 @@
   function pending(node) {
     return ['pardon', 'desync'].includes(node) && !D.st.said['heard:' + node];
   }
-  async function perform({ node, lines = [] }, waitForRoom) {
+  async function perform({ node, lines = [] }, waitForRoom, ctx) {
     if (!pending(node)) return;
-    D.st.said['heard:' + node] = true;
-    D.save();
+
     const A = WW.audio;
     if (node === 'desync') {
-      await D.fakeBuffer();
-      await wait(21000);
+      await WW.roomTurns.death(ctx);
+      if(!ctx.valid())return;
     } else if (node === 'pardon') {
       const token = WW.fx.hush();
       WW.stage.penRest(true, { look: 'camera' });
@@ -188,6 +187,21 @@
       if (onVideo) ui.live.danmaku.push(who + '：' + line.text, {});
       await wait(node === 'desync' ? 7600 : 3200);
     }
+    if(node==='desync'&&ctx.valid()){
+      // Give the player the next beat. An actual interaction can bring
+      // the outage forward. An idle viewer still gets the same incident.
+      let acted=false;
+      for(const event of ['chat:send','dm:send','qbox:submit','modal:close','ui:chatTab']){
+        ctx.on(event,()=>{acted=true;});
+      }
+      for(let i=0;i<32 && !acted && ctx.valid();i++)await ctx.wait(200);
+      if(!ctx.valid())return;
+      if(acted)await ctx.wait(650);
+      await WW.roomTurns.blackout(ctx);
+    }
+    if(!ctx.valid())return;
+    D.st.said['heard:' + node] = true;
+    D.save();
     if(node==='pardon') {
       await wait(10000);
       ui.chat.setGhost(null);

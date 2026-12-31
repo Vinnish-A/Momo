@@ -3,7 +3,7 @@
 // 所以被踢（director wipeLocal）、清除本站观看记录（store.wipeAll / director.resetAll，只删 ww_s 这个 cookie）都清不掉它；
 // 只有相册页底下的「清空图鉴」会清。解锁不提示、不打点，什么都不显示。
 //
-// 解锁的口子（都按地址对 dex.json 的 src/also，去掉 @2x/_sq/_16x9/_day/_lift/_thumb 后缀再比）：
+// 解锁的口子（都按地址对 dex.json 的 src/also，去掉 @2x/_16x9/_day/_lift/_thumb 后缀再比）：
 //   1 整页的 <img> load（捕获阶段，一个监听）：图加载好以后，等它真的露在屏幕上（在视口里、不透明、页面在前台）才算。
 //     聊天里的照片帖、WW.fx.hit 的图、破框抠图、共享文件夹里点开的图、回放画面、小游戏的图都走这里
 //   2 总线：fx:hit（第一帧）、audio:voiceLine start（预录的句子）、
@@ -54,7 +54,7 @@
     const i = Math.max(p.lastIndexOf('/img/'), p.lastIndexOf('/audio/'));
     if (i < 0) return '';
     p = p.slice(i + 1).toLowerCase();
-    let q; do { q = p; p = p.replace(/(?:@2x|_sq|_16x9|_day|_lift|_thumb)(\.[a-z0-9]+)$/, '$1'); } while (p !== q);
+    let q; do { q = p; p = p.replace(/(?:@2x|_16x9|_day|_lift|_thumb)(\.[a-z0-9]+)$/, '$1'); } while (p !== q);
     return p;
   }
   function index(j) {

@@ -709,7 +709,7 @@ export async function play(g) {
     try {
       const T = WW.stage?._teye;
       if (T && !T.plates && T.loading) await Promise.race([T.loading, g.sleep(4000)]);
-      const PL = T?.plates; plate = PL && (PL.eye_stare_tear || PL.eye_stare) || null;
+      if (T?.tear) plate = await T.tear();
       if (plate && !(plate.boxW > 0 && plate.ic)) plate = null;
     } catch (e) { plate = null; }
     if (!plate) {   // 舞台的拼好的眼睛拿不到：直接用 eye_stare_small_tear（图里自带透明边），几何同舞台里那份

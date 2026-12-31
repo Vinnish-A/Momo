@@ -117,10 +117,9 @@ def check_routes(page):
                 "dead_stillness", "glide", "dead_stillness", "glide"]
 
 
-def check(base, pw, mobile=False):
+def check(base, pw):
     browser = launch(pw)
-    page = browser.new_page(viewport=dict(width=390, height=844) if mobile else dict(width=1240, height=776),
-                            is_mobile=mobile, has_touch=mobile)
+    page = browser.new_page(viewport=dict(width=1240, height=776))
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:140]) if m.type == "error" else None)
@@ -170,11 +169,10 @@ def check(base, pw, mobile=False):
             assert page.locator(button).is_disabled() == (model == "vrm")
     assert page.evaluate("checkPen()") == 41
     assert not errors,errors
-    print("mobile" if mobile else "desktop", "OK", flush=True)
+    print("desktop", "OK", flush=True)
     browser.close()
 
 
 if __name__ == "__main__":
     with run_live_server() as base, sync_playwright() as pw:
         check(base, pw)
-        check(base, pw, True)

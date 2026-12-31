@@ -281,6 +281,7 @@
     }
   }
   function empty(){
+    A.preload(['pound_take']);
     const life=new AbortController();
     // Keep writing audible until the hair retracts, including the quiet
     // interval after the chair animation has finished.
@@ -288,21 +289,20 @@
     let retract,pen;
     const turn=setTimeout(()=>{
       motion('act4_empty_turn',{chair_scratch(){
-        pen=A.sfx('pen_drag',{loop:true,gain:-13,pos:{x:0,y:-.18,z:-1.1}});
+        pen=A.sfx('seat_slide',{gain:-5,pan:-.08});
       }},life.signal);
     },14000);
     const spread=setTimeout(()=>{retract=hair();},50000);
     return ()=>{
       clearTimeout(turn);clearTimeout(spread);
-      life.abort();retract?.();pen?.stop();A.focusPen(null);WW.stage.rig.releaseEmptyChair?.();
+      life.abort();retract?.();pen?.stop();A.focusPen(null);
     };
   }
   // 画面、撞击声和网页的震动落在同一帧。手印留给第五幕。
   function slam(){
     const r=WW.stage.host.getBoundingClientRect();
     const bend=bulge((r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight);
-    A.sfx('pound_heavy',{bus:'fx',gain:3});
-    A.sting({pre:0});
+    A.sfx('pound_take',{bus:'fx',variant:5,gain:0});
     const start=performance.now();
     let raf;
     function ring(){
@@ -325,11 +325,11 @@
     S.hideHer(true,{ms:0});
     try{
       await motion('act4_underdesk_return',{
-        desk_silent(){A.focusPen(null);A.pen(false);},
-        glass_slam(){S.hideHer(false,{ms:0});release=slam();},
+        desk_silent(){A.focusPen(null);A.pen(false);S.sharpen(3.1);},
+        glass_slam(){S.penHolder.setHeroOffscreen(false);S.hideHer(false,{ms:0});release=slam();},
         glass_release:lift
       });
-    }finally{lift();WW.fx.unhush(token);}
+    }finally{lift();S.sharpen(1);WW.fx.unhush(token);}
   }
   function lost(...names){
     const t=WW.traces.data();

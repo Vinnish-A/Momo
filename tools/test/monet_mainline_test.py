@@ -117,7 +117,12 @@ def walk(api):
     # 积分照扣，指令全屋看得见，椅子上那个不动，也没有任何提示
     order = say("sip", "perk", paid=True)
     assert order["decision"] == "unmoved" and not order["reply"] and not order.get("notice")
-    assert order["motions_v2_plan"] is None and order["stage"]["node"] == "woken"
+    assert order["motions_v2_plan"] is None and order["stage"]["node"] == "refund_wait"
+    advance(11)
+    post(story + "/timeout")
+    assert stage()["node"]=="knock"
+    assert say("sip","perk",paid=True)["stage"]["node"]=="wand_check"
+    choose("track_wand")
     settle("hiding")
     advance(stage()["remaining"])
     settle("empty")

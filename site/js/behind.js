@@ -341,6 +341,7 @@ export async function createDoorActor(audio=WW.audio,penArm) {
   const leave = () => { armed=false; canvas.remove(); WW.action.endTrack('wraith'); };
   return {
     // 从看不见到最清楚用 seconds 秒，at 是已经过去的
+    dismiss:leave,
     async show(root, signal, seconds, at) {
       start();
       root.prepend(canvas);

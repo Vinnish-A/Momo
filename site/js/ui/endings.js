@@ -248,30 +248,53 @@
 
   // 铃响以后镜头慢慢推近（第五幕正文 1.1）：直播画面从原来的位置越长越大，公屏、在线名单、顶栏、回放
   // 夹在画面和屏幕边之间，被一点点挤扁，最后挤没。推到头正好是同桌全屏
-  async function tablematePush(seconds) {
+  async function tablematePush(seconds,lower=null,signal) {
     const html = doc.documentElement, slot = doc.getElementById('player-slot');
-    const W = root.innerWidth, H = root.innerHeight, from = slot.getBoundingClientRect();
-    const scale = Math.max(W / from.width, H / from.height);
-    const parts = [];
-    for (let node = slot; node !== doc.body; node = node.parentElement) {
-      for (const other of node.parentElement.children) {
-        const r = other.getBoundingClientRect();
-        if (other === node || !r.width || !r.height || r.top >= H || r.bottom <= 0) continue;
-        const side = r.left >= from.right - 4 ? 'right' : r.top >= from.bottom - 4 ? 'bottom' : r.bottom <= from.top + 4 ? 'top' : 'over';
-        parts.push({ el: other, r, side });
-      }
+    let W, H, from, scale;
+    const parts = [], slotCss = slot.style.cssText, stage=WW.stage;
+    function resetLayout() {
+      for (const {el,css} of parts) el.style.cssText=css;
+      parts.length=0;
+      slot.style.cssText=slotCss;
     }
-    const saved = parts.map(({ el: e }) => e.style.cssText), slotCss = slot.style.cssText;
-    Object.assign(slot.style, { position: 'relative', zIndex: 95, transformOrigin: '0 0' });
-    WW.stage.sharpen(scale);
-    WW.audio.sfx('ib_frame_grip_creak', { bus: 'fx', gain: -13, rate: .6, delay: seconds * .42 });
-    WW.audio.sfx('ib_frame_grip_creak', { bus: 'fx', gain: -7, rate: .8, delay: seconds * .66 });
+    function measure() {
+      resetLayout();
+      W=root.innerWidth;
+      H=root.innerHeight;
+      from=slot.getBoundingClientRect();
+      for (let node = slot; node !== doc.body; node = node.parentElement) {
+        for (const other of node.parentElement.children) {
+          if (other === node || other.classList.contains('underframe-grip')) continue;
+          const r = other.getBoundingClientRect();
+          if (!r.width || !r.height || r.top >= H || r.bottom <= 0) continue;
+          const side = r.left >= from.right - 4 ? 'right' : r.top >= from.bottom - 4 ? 'bottom' : r.bottom <= from.top + 4 ? 'top' : 'over';
+          parts.push({ el: other, css: other.style.cssText, r, side });
+        }
+      }
+      Object.assign(slot.style, { position: 'relative', zIndex: 95, transformOrigin: '0 0' });
+      scale = Math.max(W / from.width, H / from.height);
+      stage.sharpen(scale);
+    }
+    measure();
+    let edge=lower && stage.openDeskEdge(lower);
+    let entered=false;
+    const easeIn=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);};
     const start = performance.now();
     await new Promise((done) => {
       (function step() {
-        const u = Math.min(1, (performance.now() - start) / 1000 / seconds);
-        const e = u * u * (3 - 2 * u) * .75 + u * .25;          // 起步就看得出在动，中间最快，到跟前放慢
-        const s = scale ** e, p = scale > 1.001 ? (s - 1) / (scale - 1) : e;
+        if(signal?.aborted){done();return;}
+        if(W!==root.innerWidth||H!==root.innerHeight)measure();
+        const clip=stage.performer.layers.body;
+        const inShot=clip?.name==='pen_confront';
+        if(inShot)entered=true;
+        const elapsed=lower ? (inShot ? clip.t : entered ? seconds : 0) : (performance.now()-start)/1000;
+        const u = Math.min(1,elapsed / seconds);
+        const p = lower ? easeIn((elapsed-.34)/(seconds-.34)) : easeIn(u)*.75+u*.25;
+        if(edge){
+          edge.reveal(easeIn((elapsed-.35)/.56)*(1-easeIn((elapsed-1.4)/.9)));
+          if(elapsed>=seconds){edge.close();edge=null;}
+        }
+        const s = 1 + (scale - 1) * p;
         const w = from.width * s, h = from.height * s;
         const x = (from.left + from.width / 2) * (1 - p) + W / 2 * p - w / 2;
         const y = (from.top + from.height / 2) * (1 - p) + H / 2 * p - h / 2;
@@ -279,7 +302,7 @@
         slot.style.transform = `translate(${x - from.left}px,${y - from.top}px) scale(${s})`;
         for (const { el: e2, r, side } of parts) {
           const k = side === 'right' ? (W - x - w) / (W - from.right) : side === 'bottom' ? (H - y - h) / (H - from.bottom) : side === 'top' ? y / from.top : 1 - p;
-          const left = Math.max(0, Math.min(1, k)), shiver = side === 'over' ? 0 : (1 - left) * (left > 0 ? 1 : 0) * Math.sin(performance.now() / 23) * .5;
+          const left = Math.max(0, Math.min(lower?1-p:1, k)), shiver = side === 'over' ? 0 : (1 - left) * (left > 0 ? 1 : 0) * Math.sin(performance.now() / 23) * .5;
           e2.style.transformOrigin = side === 'right' ? `${W - r.left}px 50%` : side === 'bottom' ? `50% ${H - r.top}px` : `50% ${-r.top}px`;
           e2.style.transform = side === 'right' ? `scaleX(${left}) skewY(${shiver}deg)` : side === 'over' ? '' : `scaleY(${left}) skewX(${shiver}deg)`;
           e2.style.opacity = side === 'over' ? left : 1;
@@ -290,11 +313,12 @@
         if (u < 1) requestAnimationFrame(step); else done();
       })();
     });
-    parts.forEach(({ el: e }, i) => { e.style.cssText = saved[i]; });
-    slot.style.cssText = slotCss;
+    edge?.close();
+    resetLayout();
     html.classList.remove('is-table-bell');
-    tablemateClear({ active: true });
     WW.stage.sharpen(1);
+    if(signal?.aborted)return;
+    tablemateClear({ active: true });
     doc.getElementById('chat').animate([{ opacity: 0 }, { opacity: 1 }], 700);
   }
 

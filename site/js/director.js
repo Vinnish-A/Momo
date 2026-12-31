@@ -55,7 +55,7 @@
     msgs: [], firstMsg: '', lastMsg: '', said: {},
     qbox: { history: [], closed: false },
     nickDrafts: [], sameName: false, sameNameVod: '', vodsOpened: [],
-    stares: 0, peeks: { banner: 0, scroll: 0, modal: 0 }, glances: { zaima: 0, exit: 0 },
+    stares: 0, glances: { zaima: 0, exit: 0 },
     extra: null, extraOpened: false, s5: false, ended: false, left: false, endedAt: 0,
     voiceHeard: false, devtools: false, insults: 0, controlCounts: {pause:0, mute:0, away:0},
     follow: false, unfollowed: false, gifts: 0, lastLeave: 0, awayLines: [],
@@ -364,6 +364,7 @@
     displayedAct = n;
     enter(n, {resume:true});
     if (n === 1) platformIntro();
+    if (n===2 || n===3) WW.roomTurns.preload();
     if (n === 2) { adNear(); audio()?.preload?.(['thunder','creak_real']); }
     if (n === 3 || n === 4) {
       s3Ambient(); chapterCard(); stopMotionLoop();
@@ -402,7 +403,23 @@
   // 同一个人连续打字要读、要想。接别人的话可以在对方打字时就想好。
   const typingGap = text => Math.min(11500, 3100 + chars(text) * 470);
   async function visitorScene(ctx, returning) {
-    const name=precedentName(), C=chat();
+    const name=precedentName(), C=chat(), dm=ui().dm, note=ctx.s.visitor_dm;
+    let asking=false;
+    const listening=()=>ctx.valid()&&!st.said.visitorGone&&!st.said.visitorQuiet &&
+        st.said.visitorDM && dm.viewing(name) && !document.hidden && !ui().live.isPaused();
+    const whisper=async()=>{
+      if(asking||st.said.visitorVoice||!listening())return;
+      asking=true;
+      try{
+        if(await WW.climax.whisper(note.voice,listening)){
+          st.said.visitorVoice=true;
+          save();
+        }
+      }finally{asking=false;}
+    };
+    for(const event of ['ui:chatTab','dm:thread','audio:ready','player:resumed','player:sound','player:volume']){
+      ctx.on(event,()=>ctx.later(60,whisper));
+    }
     if (returning) {
       C.system(name+' 进入了直播间');
       setViewers(++D.headCount);
@@ -420,15 +437,33 @@
       // 四句挑衅、移出通知和重连必须指向同一个账号。
       const speaker=REGULARS.includes(line.speaker) ? line.speaker : name;
       C.show(speaker,line.text,{now:true,raw2:true});
+      if(returning && publicCount===3){st.said.visitorQuiet=true;save();}
+      if(returning && publicCount===2 && !st.said.askedVisitor) {
+        dm.show(name,note.return,{reply:true});
+        st.said.askedVisitor=true;save();whisper();
+      }
     }
     await sleep(returning ? 5200 : 3600);
     if (!ctx.valid()) return;
     if (!returning) {
+      if(!st.said.visitorDM) {
+        for(const text of note.first.split('\n')){
+          dm.show(name,text,{reply:true});
+          await sleep(1750);
+          if(!ctx.valid())return;
+        }
+        st.said.visitorDM=true;save();whisper();
+        await sleep(3700);
+        if(!ctx.valid())return;
+      }
       showAnonymous('你是真人吗，坐那写一天了','不算吧');
       await precedentBeat();
       return;
     }
+    st.said.visitorGone=true;
+    save();
     ui().viewers.grey(name);
+    ui().dm.setStatus(name,'offline');
     await sleep(12500);
     if (!ctx.valid()) return;
     showAnonymous('刚才那个人死了吗','没有呀，他留下来了');
@@ -518,26 +553,54 @@
     if(!result?.done) throw Error('点播中断');
     famousMoment(2, moment);
   }
-  function sitStill() {
-    const S=stage(), {body,head}=S._perf.layers;
+  // The clock also rings if 芝士 stays. Only the absent branch loses control.
+  async function leaveBody(ctx,phase) {
+    const S=stage();
+    await WW.action.settled();
+    if(!ctx.valid())return;
     S.idle(false);
-    for(const x of [body,head]) if(x) S.cancelClip(x.name);
-  }
-  // 椅子上那个不是她：指令全屋都看得见，积分照扣，像素小人照放，她不动，也没有任何提示。
-  D.orderAbsent=async (channel,text,title)=>{
+    const head=S._perf.layers.head;
+    if(head)S.cancelClip(head.name);
+    if(S.rig.frozen)S.rig.unfreeze();
     D.orderedAbsent=true;
-    sitStill();
-    bus().emit('order:absent',{title});
-    for(let i=0;;i++) {
-      try {
-        const res=await WW.api.v6Step({channel,text,paid:true},{deferStory:true});
-        return WW.story.update(res);
-      } catch(e) {
-        if(i===3) throw e;
-        await sleep(1500);
-      }
-    }
+    if(phase==='settle')S.glitch('hiccup',480,{sound:true});
+    ctx.cleanup(()=>{
+      if(WW.action.current()?.id==='act3_unheld')WW.action.interrupt();
+    });
+    const result=await WW.action.perform({id:'act3_unheld',args:{phase,holdEnd:true}},{source:'story'});
+    if(ctx.valid() && D.orderedAbsent && !result.done)throw Error('椅上姿势中断');
+  }
+  D.reclaimBody=()=>{
+    D.orderedAbsent=false;
+    if(WW.action.current()?.id==='act3_unheld')WW.action.interrupt();
+    if(stage().rig.frozen)stage().rig.unfreeze();
   };
+  // 第一单的扣款和页面积分共存。只在等单结束后退一次，第二单给玩具。
+  D.orderAbsent=async (channel,text,title,cost)=>{
+    D.orderPending=true;
+    const receipt={sid:WW.api.getSid(),cost};
+    const first=WW.story.current.choices.includes('paid_action');
+    if(first)WW.store.set('silentOrder',receipt);
+    try{
+      const res=await WW.api.v6Step({channel,text,paid:true},{deferStory:true});
+      if(res.decision!=='unmoved'){
+        if(first)WW.store.set('silentOrder',null);
+        ui().points.add(cost);
+      }else bus().emit('order:absent',{title});
+      await WW.story.update(res);
+    }finally{D.orderPending=false;}
+  };
+  bus().on('story:sync',s=>{
+    if(D.orderedAbsent && !s.absent && s.away){
+      D.reclaimBody();
+      stage().idle(true);
+    }
+    const paid=WW.store.get('silentOrder');
+    if(!paid||paid.sid!==WW.api.getSid()||s.node==='refund_wait'||D.orderPending&&s.node==='knock')return;
+    WW.store.set('silentOrder',null);
+    ui().points.add(paid.cost);
+    ui().chat.notice('这次没点上，积分已退回');
+  });
   function famousMoment(n, text) {
     const key='famous:'+n;
     if(st.said[key]) return;
@@ -564,10 +627,16 @@
       ui().chat.setGhost?.('', 'act1');
     });
   }
+  let stopEmptyChair;
   D.present=async ctx=>{
     const {s,choose,valid,cleanup,later,on}=ctx;
     const S=stage(), C=chat(), U=ui();
     const node=s.node;
+    if (s.act==='II'||s.guard_old_pen||node==='empty'||s.choices.includes('take_pen')){
+      const pen=await import('./old-pen.js');
+      if(!valid())return;
+      pen.bind(ctx);
+    }
     if (WW.horror.pending(node)) {
       const waitForRoom = async () => {
         while (valid() && (gameBusy() || document.hidden || replayOpen() || D.modalOpen ||
@@ -575,13 +644,27 @@
         return valid();
       };
       if (!await waitForRoom()) return;
-      await WW.horror.perform(s, waitForRoom);
+      await WW.horror.perform(s, waitForRoom, ctx);
       return;
     }
     if (LADDER.includes(node)) return ladder(ctx);
-    if (s.absent) D.calm=true;   // 桌前只剩分身：它好好坐着休息，什么异样都不演
-    else if(D.orderedAbsent) { D.orderedAbsent=false; S.idle(true); }
     cleanup(()=>{D.calm=false;});
+    const returningAtBell=node==='round' && D.orderedAbsent;
+    if (s.act==='III' && s.absent) {
+      D.calm=true;
+      if(node!=='early_bell' && (!D.orderedAbsent || !S.rig.frozen)){
+        await leaveBody(ctx,'hold');
+        if(!valid())return;
+      }
+      if(node==='hiding'||node==='gone')return leaveBody(ctx,'slip');
+    } else if(D.orderedAbsent) {
+      D.reclaimBody();
+      await WW.action.settled();
+      if(!valid())return;
+      if(returningAtBell)await move('act3_resume_writing');
+      S.idle(true);
+      if(!valid())return;
+    }
     if (['archive','rest','negotiate'].includes(node) && !s.absent) callInRoom(ctx);
     switch(node) {
       case 'hello': await zHerHello(valid); return;
@@ -660,11 +743,10 @@
           U.chat.system(`芝士焗饭 点播了 那个（${s.cheese_spent} 积分）`,{kind:'redeem'});
           await sleep(2400);
           if (!valid()) return;
-          await move({id:'finger_heart',args:{reluctant:true}});
-          await sleep(1050);
+          await move({id:'cat_wand',args:{demo:true}});
           if (!valid()) return;
           famousMoment(1, s.famous_moment);
-          await sleep(4200);
+          await sleep(2050);
         } finally {
           C.chatterOn = was;
           S.idle(true);
@@ -764,8 +846,6 @@
           });
         });
         on('replay:shadow',()=>{if(s.choices.includes('pause'))choose('pause');});
-        // 没按过暂停、一直看到底的：撞完回到直播间，缓一口气 27 才来问
-        on('replay:slammed',()=>later(6000,()=>{if(s.choices.includes('pause'))choose('pause');}));
         break;
       }
       case 'shadow': await S.play('look_past',{now:true});await sleep(2000);break;
@@ -790,10 +870,8 @@
       case 'early_bell':
         C.silent.add('芝士焗饭');
         presence('芝士焗饭','grey');
-        if(!D.orderedAbsent) U.points.set(Math.max(80,U.points.get()));   // 到这里至少够点一次最便宜的
-        await sleep(1800);
-        await scriptLines(ctx);
-        await sleep(37000);
+        U.points.set(Math.max(80,U.points.get()));   // 到这里至少够点一次最便宜的
+        if(s.act==='III' && s.absent)await leaveBody(ctx,'settle');
         return;
       case 'borrowed':
         presence('芝士焗饭','watching');
@@ -804,9 +882,15 @@
         U.chat.setDmGhost('芝士焗饭','说不定真是外卖员，开门看一眼呗');
         cleanup(()=>U.chat.setDmGhost('芝士焗饭',null));
         break;
-      case 'hiding':
-        D.orderedAbsent=true; sitStill();   // 刷新回来也一样不动
-        break;
+      case 'refund_wait': return;
+      case 'wand_check': return WW.roomTurns.wand(ctx);
+      case 'pen_stop': {
+        const result=await WW.action.settled();
+        if(!valid())return;
+        if(result&&!result.done)throw Error('夺回旧笔动作中断');
+        await scriptLines(ctx);
+        return;
+      }
       case 'woken':
         await sleep(3600);
         await scriptLines(ctx);
@@ -817,7 +901,7 @@
         U.dm.taken();
         return;
       case 'round':
-        await sleep(4200);
+        if(!returningAtBell)await sleep(4200);
         if(s.saved){
           C.silent.delete('芝士焗饭');
           D.cheeseNow='回来了，没怎么说话';
@@ -835,13 +919,34 @@
         return;
       case 'empty':
         D.herAway=true; S.hideHer(true,{ms:0});audio().pen(true);
-        cleanup(WW.horror.chair());
-        on('modal:close',({kind})=>{if(['vod','qbox','dm'].includes(kind))choose('close_popup');});
+        // Catching the pen issues another empty ticket. The same chair
+        // must keep turning through the cap game.
+        stopEmptyChair??=WW.horror.chair();
+        cleanup(()=>{
+          const next=ctx.signal.reason?.nextNode;
+          if(next==='empty')return;
+          stopEmptyChair();
+          stopEmptyChair=null;
+          if(next!=='back' && next!=='clear')S.rig.releaseEmptyChair?.();
+        });
+        // A short look at an ordinary replay, a DM or a question never
+        // spends the return. Only the completed hidden recording counts.
+        on('vod:end',({id})=>{
+          if(['d0412','d0655','d0868','d0001'].includes(id)) {
+            st.said.finishedHiddenVod=id;
+            save();
+          }
+        });
+        on('vod:close',({id,reason})=>{
+          if(reason!=='story' && id===st.said.finishedHiddenVod)choose('close_popup');
+        });
         await scriptLines(ctx);
         return;
       case 'back':
         // 提问箱里的小游戏还开着：面板挡着画面，等他玩完再从桌下起来
         if(WW.games.running) await new Promise(r=>{const off=bus().on('games:end',()=>{off();r();});});
+        await WW.replayImpact();
+        if(!valid())return;
         await WW.pressure.rise();
         D.herAway=false;
         WW.horror.returned();
@@ -2333,14 +2438,13 @@
     void o; try { S.peekAuto(false); } catch (e) { /* ignore */ }   // 探头由导演按 ui:occlude 决定（冷却、门槛都在 onOcclude）
   }
   function peekAt(target, o = {}) {
-    const S = stage(); if (!S?.peekAround || !(o.climax || peekOk())) return false;
+    const S = stage(); if (!S?.peekAround || D.occVod || WW.vod?.cur || !(o.climax || peekOk())) return false;
     D.occPeekAt = vnow();
     const el = typeof target === 'string' ? document.querySelector(target) : target instanceof Element ? target : null;
     const rect = el || (target && target.left != null ? Object.assign({ px: true }, target) : target && target.w != null ? target : null);   // DOMRect px，或播放器比例 {x, y, w, h}
     if (!rect) return false;
     const po = {}; for (const k of ['side', 'hold', 'ms', 'snap', 'source', 'style']) if (o[k] != null) po[k] = o[k];
     if (!po.source && o.kind) po.source = o.kind;
-    po.photoEyes = !!o.photoEyes;   // 平常的探头是她自己画的眼睛；照片眼睛只留给大场面（回放探头、高潮、专注、梗围攻……）
     // 声音和「她真的探出来了」同一帧：Stage 发 stage:corrupt {kind:'peek', phase:'out'} 时配（onStagePeek）
     try { S.peekAround(rect, po); } catch (e) { return false; }
     return true;
@@ -2364,7 +2468,7 @@
   //   别的遮挡：S2 起盖住脸的，盖满 PEEK.minMs 后按 PEEK.chance 探；探过一次有冷却；S3 起第一次一定探。
   //   停到东西挪开为止（Stage 在遮挡没了的那一帧硬切回去）。滑出去一半、软键盘有自己的探头；toast 不算
   const PEEK_CD = { 2: 45000, 3: 24000, 4: 14000 };
-  const PEEK_SKIP = /^(viewport|keyboard|toast)$/;
+  const PEEK_SKIP = /^(viewport|keyboard|toast|vod)$/;
   function onOcclude(p = {}) {
     const S = stage();
     D.occVod = p.on !== false && (p.source === 'vod' || p.kind === 'vod' || (p.all || []).some((b) => b.source === 'vod' || b.kind === 'vod'));
@@ -2374,7 +2478,7 @@
     D.occLast = D.occluded ? p : null;
     if (!D.occluded) { clearTimeout(occT); occT = 0; return; }
     if (!S?.peekAround || st.s5 || st.ended || WW.climax?.running) return;
-    if (D.vodPeek || (WW.vod?.cur && document.querySelector('.dlg-vod'))) return;   // 回放弹窗走 replayPeek
+    if (D.occVod || D.vodPeek || WW.vod?.cur) { clearTimeout(occT); occT=0; return; }
     if (occT || st.stage < 2) return;
     const o = PEEK[st.stage]; if (!o) return;
     const cd = PEEK_CD[st.stage] || 30000;
@@ -2382,7 +2486,7 @@
     occT = setTimeout(() => {
       occT = 0;
       const q = D.occLast;
-      if (!D.occluded || !q || PEEK_SKIP.test(q.source || '') || q.kind === 'qbox' || miniDockActive() || document.querySelector('.mwrap.mw-qbox, .dlg-qbox') || S.peekState?.on || !peekOk()) return;
+      if (D.occVod || WW.vod?.cur || !D.occluded || !q || PEEK_SKIP.test(q.source || '') || q.kind === 'qbox' || miniDockActive() || document.querySelector('.mwrap.mw-qbox, .dlg-qbox') || S.peekState?.on || !peekOk()) return;
       const first = st.stage >= 3 && !st.said.occPeek3;
       if (!first && Math.random() >= o.chance) { D.occPeekAt = vnow() - cd * 0.6; return; }
       if (peekAt(q.rect, { side: q.freeSide, source: q.source || q.kind || 'overlay' }) && first) { st.said.occPeek3 = true; save(); }
@@ -2522,6 +2626,12 @@
     return gap;
   }
   function replayPeek({ id } = {}) {
+    // A queued occlusion from the question box can fire after the replay
+    // opens. Release it before counting actual playback towards the peek.
+    clearTimeout(occT); occT=0;
+    const live=stage();
+    D.vodPeek?.release();
+    if (live?.peekState?.on) live.peekAround(null);
     // BUG-001 guard: ONLY run when (+st.stage >= 2) after Act 1 Beat 5 gate, #mini-dock is hidden,
     // and WW.ui.modalGapRect() has width >= 48px on the vod modal (never on qbox!).
     if (!st.beat5_completed || !(+st.stage >= 2) || !validVodGapRect()) { D.vodPeek = null; return; }
@@ -2532,17 +2642,21 @@
     const go = always || first || (!st.said.replayPeekLast && Math.random() < 0.35);
     if (!always) { st.said.replayPeekLast = go; save(); }
     if (!go) { D.vodPeek = null; return; }
-    const tok = (D.vodPeek = { id, on: false });
-    let t0 = 0, tBase = null;
+    const tok = (D.vodPeek = { id, on: false, release });
+    let t0 = 0, tBase = null, returnTimer;
     const host = () => document.querySelector('.mwrap.mw-vod .dlg-vod, .dlg-vod');
     const gone = () => D.vodPeek !== tok || !WW.vod?.cur || !host()?.isConnected || !(+st.stage >= 2) || !validVodGapRect();
-    const back = () => {
-      if (!tok.on) return; tok.on = false;
+    function release() {
+      if (D.vodPeek !== tok) return;
+      clearTimeout(returnTimer);
+      D.vodPeek = null;
+      if (!tok.on) return;
       const S = stage();
-      try { S?.peekAround?.(null); if (tok.creep != null && S?.creepPose) S.creepPose(tok.creep); } catch (e) { /* ignore */ }   // 硬切回去写字（坐在原来的位置）
-    };
+      if (S.peekState.src === 'replay') S.peekAround(null);
+      if (tok.creep != null) S.creepPose(tok.creep);
+    }
     const tick = () => {
-      if (gone()) { back(); if (D.vodPeek === tok) D.vodPeek = null; return; }
+      if (gone()) { release(); return; }
       if (!tok.on) {
         const ps = ui().vodPlayer?.state?.();
         // 「真的开始放」：state().playing 一打开就是 true，不算；要看到进度 t 真的往前走了才开始数 3 秒
@@ -2550,16 +2664,18 @@
         const S = stage();
         const free = S?.peekAround && (+st.stage >= 2) && !!validVodGapRect() && !st.s5 && !st.ended && !WW.climax?.running && !D.herStaring && !D.herAway && !S.herHidden && !D.peakOn && !D.rungOn() && !gameBusy();
         if (t0 && performance.now() - t0 >= 3000 && free) {
-          const el = host(), pr = document.getElementById('player')?.getBoundingClientRect(), mr = el.getBoundingClientRect();
-          // 手机的底部弹层（盖住播放器下半截、左右顶满）：她从上沿那一条里起来；电脑：弹窗左边那条缝
-          const side = pr && mr.left <= pr.left + 2 && mr.top > pr.top + 4 ? 'top' : 'left';
           // 她坐到镜头正前方的时候（atmos 的 creep）舞台不让探：先让她回到座位（看不见的那一下），收回来时再放回去
           const k = +S.creep || 0; tok.creep = k > 0.45 && S.creepPose ? k : null;
           try { if (tok.creep != null) S.creepPose(0); } catch (e) { /* ignore */ }
-          let ok = false;
-          try { S.peekAround(el, { style: 'tilt', side, animate: 0, hold: 'until-release', source: 'replay' }); ok = !!S.peekState?.on; } catch (e) { ok = false; }   // 一帧就在那儿（用户：突然出现）
-          if (!ok) ok = peekAt(el, { side, source: 'replay', snap: true, photoEyes: true });
-          if (ok) { tok.on = true; D.occPeekAt = vnow(); if (!always && !st.said.replayPeek1) { st.said.replayPeek1 = true; save(); } }   // 没有声音（用户特意要的例外）：回放照常放
+          S.peekAround(host(), { style:'tilt', side:'left', animate:0, source:'replay' });
+          const ok = S.peekState.on && S.peekState.src==='replay';
+          if (ok) {
+            tok.on = true;
+            // 探头已经入画。从这一帧计时，拖动或暂停录像不改变直播里的五秒。
+            returnTimer = setTimeout(release, 5000);
+            D.occPeekAt = vnow();
+            if (!always && !st.said.replayPeek1) { st.said.replayPeek1 = true; save(); }
+          }
           else { if (tok.creep != null) { try { S.creepPose(tok.creep); } catch (e) { /* ignore */ } tok.creep = null; } t0 = performance.now() - 2000; }   // 这会儿探不了：过一秒再试
         }
       }
@@ -2744,6 +2860,7 @@
     const B = bus();
     wireAware();
     B.on('vod:open', replayPeek);
+    B.on('vod:close', ({ id }) => { if (D.vodPeek?.id === id) D.vodPeek.release(); });
     B.on('ui:occlude', onOcclude);
     B.on('stage:corrupt', onStagePeek);
     B.on('ui:typingAt', onTypingAt);
@@ -2902,48 +3019,10 @@
   }
 
   // ---------- 越过遮挡 ----------
-  const modalLog = [];
-  function onModalOpen({ kind }) {
-    D.modalOpen = true;
-    modalLog.push({ kind, at: now() });
-    while (modalLog.length && now() - modalLog[0].at > 10000) modalLog.shift();
-    if (modalLog.filter((m) => m.kind === kind).length > 2) D.peekBanned = true;    // 你在试它
-    if (!st.beat5_completed || st.stage !== 4 || D.peekBanned || st.peeks.modal >= 2 || WW.climax?.running) return;
-    if (kind === 'nick' || kind === 'qbox') return;
-    clearTimeout(D.peekT);
-    D.peekT = setTimeout(() => {
-      if (!D.modalOpen || document.hidden || miniDockActive() || document.querySelector('.mwrap.mw-qbox, .dlg-qbox')) return;
-      const r = ui().modalGapRect?.();
-      if (!r || r.width < 48 || r.height < 8) return;
-      st.peeks.modal++; save();
-      D.peeking = 'modal';
-      stage()?.peek?.(r, { ms: 1000 }); audio()?.peek?.();
-    }, rand(900, 1600));
-  }
-  function onModalClose() {
-    D.modalOpen = false;
-    clearTimeout(D.peekT);
-    if (D.peeking === 'modal') { D.peeking = null; stage()?.unpeek?.({ ms: 10 }); }
-  }
-  function onScroll({ playerRect }) {
-    D.lastActivity = now();
-    if (!st.beat5_completed || st.stage !== 4 || D.peekBanned || WW.climax?.running) return;
-    const host = document.getElementById('player');
-    if (!host || !playerRect) return;
-    const full = host.getBoundingClientRect().height || 1;
-    const h = playerRect.height ?? (playerRect.bottom - playerRect.top);
-    const strip = h > 18 && h < full * 0.4;
-    clearTimeout(D.scrollT);
-    if (strip && D.peeking !== 'scroll' && st.peeks.scroll < 2) {
-      D.scrollT = setTimeout(() => {
-        st.peeks.scroll++; save();
-        D.peeking = 'scroll';
-        stage()?.peek?.(playerRect, { ms: 1000 }); audio()?.peek?.();
-      }, 450);
-    } else if (!strip && D.peeking === 'scroll') {
-      D.peeking = null; stage()?.unpeek?.({ ms: 10 });
-    }
-  }
+  // ui:occlude、scrollFollow 和 replayPeek 分别处理各自的遮挡。
+  function onModalOpen() { D.modalOpen = true; }
+  function onModalClose() { D.modalOpen = false; }
+  function onScroll() { D.lastActivity = now(); }
 
   // ---------- 猜你喜欢：坏掉的那几格点了也有东西（以前点了没反应） ----------
   // 第868天原片 → 第868天的回放，停在小林那一刻前；第1031天 → 今天的回放（有的话），没有就卡一下，缩略图变成她空着的椅子；
@@ -3067,16 +3146,18 @@
     if (was?.mode === p.mode) return;
     const rest = p.mode === 'break';
     // 第五幕同桌以后她一直盯着人，休息铃响了也不伸懒腰
+    const unheld=WW.story.current.act==='III' && WW.story.current.absent;
+    if(rest && unheld)stage().idle(false);
     if ((was || rest) && !st.s5) stage().mode(rest ? 'break' : 'study');
     if (!was) return;
     audio().sfx('bell');
     if (st.stage > 3) return;
     if (rest) {
-      if (stage()._perf.penInHand && !WW.action.busy()) WW.action.perform('pen_put');
+      if (!unheld && stage()._perf.penInHand && !WW.action.busy()) WW.action.perform('pen_put');
       D.musicIdx = audio().music.current()?.idx ?? 0;
       audio().music.play(Math.floor(Math.random() * 2), { list: 'break' });
     } else {
-      if (!WW.action.busy()) stage().resumeWriting();
+      if (!D.orderedAbsent && !WW.action.busy()) stage().resumeWriting();
       audio().music.play((D.musicIdx || 0) + 1, { list: 'now' });
     }
   };

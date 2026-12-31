@@ -133,6 +133,12 @@
     const kind = m.kind || (m.self ? 'self' : 'viewer');
     const row = el('div', { class: 'msg k-' + kind });
     const rawUser = m.user ? m.user : '';
+    if (kind === 'wand_frame') {
+      const image=el('img',{src:m.cover,alt:'逗猫棒',decoding:'async'});
+      image.style.cssText='display:block;width:100%;max-width:220px;aspect-ratio:16/9;border-radius:6px;object-fit:cover';
+      row.append(el('div',{class:'m-body'},image));
+      return row;
+    }
     if (kind === 'fu' && m.fwd) {
       row.classList.add('is-fwd');
       const av = el('img', { src: _.avatarUrl(m.avatar || (m.self ? self.avatar : null), rawUser), alt: '' });
@@ -292,7 +298,7 @@
       } else if (th.status === 'deleted') {
         input.disabled = true;
         input.placeholder = t('dmDeletedPh') || '该账号已注销，无法发送消息';
-      } else if (th.status === 'offline') {
+      } else if (th.status === 'offline' && !isVisitor(curContact)) {
         input.disabled = true;
         input.placeholder = curContact + ' 已离开直播间';
       } else {
@@ -606,16 +612,22 @@
     }
     return dmState.threads.get(who);
   }
+  const isVisitor = name => !!name && name === WW.director?.st?.said?.precName;
+  const visitorGone = name => isVisitor(name) && WW.director.st.said.visitorGone;
   const dmOpened = () => [...dmState.threads.values()].filter((th) => th.msgs.length || th.name === dmState.current).map((th) => th.name);
   // 走了的人和旧号都不看私聊
-  const unheard = (th) => th.status === 'offline' || DM_OLD.includes(th.name);
+  const unheard = (th) => visitorGone(th.name) || th.status === 'offline' || DM_OLD.includes(th.name);
   // 旧号的窗口刷新后只剩玩家自己发的，回放里漏出来的话不留
   function restoreDm() {
     const saved = _.get('dmThreads', null);
     dmState.threads.clear();
     dmState.seq = Number(saved?.seq) || 0;
     dmState.agreedSignal = new Set(Array.isArray(saved?.signals) ? saved.signals : []);
-    for (const name of [...DM_REGULARS, ...DM_OLD]) {
+    // 聊天栏比导演先加载。这个名字只属于当前存档，不进常驻或转发名单。
+    const visitor = saved?.visitor;
+    const names = [...DM_REGULARS, ...DM_OLD];
+    if (visitor) names.push(visitor);
+    for (const name of names) {
       const row = saved?.threads?.[name];
       if (!row && DM_OLD.includes(name)) continue;
       const th = ensureThread(name);
@@ -625,15 +637,17 @@
         Object.assign(th, row, {name, msgs: rows.filter(Boolean), unread});
       }
     }
-    if (saved) saveDm();
+    if (saved) saveDm(visitor);
   }
-  function saveDm() {
+  function saveDm(visitor = WW.director?.st?.said?.precName) {
     const threads = Object.fromEntries(DM_REGULARS.map((name) => [name, ensureThread(name)]));
     for (const name of DM_OLD) {
       const th = dmState.threads.get(name);
       if (th) threads[name] = { ...th, msgs: th.msgs.filter((m) => m.self) };
     }
-    _.set('dmThreads', {threads, seq: dmState.seq, signals: [...dmState.agreedSignal]});
+    const thread = visitor && dmState.threads.get(visitor);
+    if (thread) threads[visitor] = thread;
+    _.set('dmThreads', {threads, visitor: thread?.name, seq: dmState.seq, signals: [...dmState.agreedSignal]});
   }
   restoreDm();
 
@@ -756,7 +770,7 @@
   }
   function appendDmMessage(who, msg) {
     msg = chatMessage(msg, who);
-    if (!msg || (!msg.self && taken(who))) return null;
+    if (!msg || (!msg.self && (taken(who) || visitorGone(who)))) return null;
     const th = ensureThread(who);
     const entry = Object.assign({
       id: msg.id || ('dmm' + (++dmState.seq)),
@@ -770,7 +784,7 @@
     if (entry.self) {
       entry.read = !!taken(who);
       if (!entry.read && !unheard(th)) setTimeout(() => {
-        if (who === '芝士焗饭' && taken(who)) return;
+        if (dmState.threads.get(who) !== th || taken(who) || unheard(th)) return;
         receipt(entry, true);
       }, 1800);
     } else if (entry.kind === 'text') receipt(th.msgs.findLast(m => m.self), true);
@@ -853,6 +867,7 @@
   }
 
   const dmApi = (ui.dm = ui.dm || {});
+  dmApi.viewing = who => activeTab==='dm' && dmState.current===who;
   dmApi.taken = function () {
     const who = '芝士焗饭';
     if (taken(who)) return;
@@ -863,7 +878,7 @@
     if (last && !last.read) setTimeout(() => receipt(last, true), 6000 + Math.random() * 4000);
   };
   dmApi._workspaceShow = function (from, text, o = {}) {
-    if (taken(from)) return;
+    if (taken(from) || visitorGone(from)) return;
     from = String(from || '27');
     const cleanText = chatMessage({ text: String(text || '') }, from).text;
     if (!cleanText.trim()) return;
@@ -939,15 +954,35 @@
     return { name, status, open: status === 'online' || status === 'offline',
       label: status === 'online' ? '' : statusMeta(status).text, last: msgs.length ? +msgs.at(-1).time : 0 };
   }).sort((a, b) => b.open - a.open || b.last - a.last);
+  // 游客生前只在搭话和求证时分别接一次。两段用同一个私聊窗口。
+  const visitorReplies = new Set();
+  function visitorReply(th) {
+    const {node, visitor_dm: lines} = WW.story.current;
+    const key = node === 'visitor' ? 'alive_reply' : node === 'visitor_return' ? 'urgent_reply' : null;
+    const said = WW.director.st.said;
+    const canSpeak = () => dmState.threads.get(th.name) === th && !unheard(th) &&
+      WW.story.current.node === node && !said.visitorQuiet &&
+      (node === 'visitor' ? !said.precedent : said.askedVisitor);
+    if (!key || !canSpeak() || visitorReplies.has(key) || th[key]) return;
+    visitorReplies.add(key);
+    setTimeout(() => {
+      visitorReplies.delete(key);
+      if (!canSpeak()) return;
+      th[key] = true;
+      dmApi.show(th.name, lines[key], {reply:true});
+    }, 2100);
+  }
+
   dmApi.send = function (to, text, dmOpts = {}) {
     if (!_.named()) { WW.director.askName(); return false; }
     const target = String(to || dmState.current);
     const th = ensureThread(target);
     const val = String(text || '').trim();
-    if (!val || !(th.status === 'online' || (th.status === 'offline' && dmOpts.forwarded_qbox))) return false;
+    if (!val || !(th.status === 'online' || (th.status === 'offline' && (dmOpts.forwarded_qbox || isVisitor(target))))) return false;
     if (!navigator.onLine) { ui.toast('网络断了，连上后再发吧。'); return false; }
     const entry = appendDmMessage(target, { self: true, text: val, time: Date.now() });
-    if (taken(target)) {
+    if (isVisitor(target) || taken(target)) {
+      if (isVisitor(target) && !unheard(th)) visitorReply(th);
       emit('dm:send', { to: target, text: val });
       return true;
     }
@@ -1809,10 +1844,10 @@
     const P = WW.perks, pts = (ui.points && ui.points.get) ? ui.points.get() : Infinity;
     const list = ((P && P.items && P.items()) || (ui.points && ui.points.items) || [])
       .filter((it) => !it.pick && (it.key || it.id) !== 'noise')
-      .map((it) => ({ cmd: '/' + it.cost, fill: '/' + it.cost, label: it.label || it.name, cost: +it.cost }));
+      .map((it) => ({ cmd: '/' + it.cost, fill: '/' + it.cost + (it.key==='cat_wand' ? ' '+it.label : ''), label: it.label || it.name, cost: +it.cost }));
     const cc = (WW.command && WW.command.CUSTOM_COST) || 200;
     list.push({ cmd: '/' + cc + ' …', fill: '/' + cc + ' ', label: '自定义动作', cost: cc, custom: true });
-    list.sort((a, b) => a.cost - b.cost || (a.custom ? 1 : -1));
+    list.sort((a, b) => a.cost - b.cost || (Number(!!a.custom) - Number(!!b.custom)));
     return list.map((x) => Object.assign(x, { short: pts < x.cost }));
   }
   function cmdClose() { cmdQ = null; cmdPick.hidden = true; cmdPick.innerHTML = ''; }
@@ -1835,7 +1870,7 @@
     const items = cmdItems().filter((it) => !q || String(it.cost).startsWith(q));
     if (!items.length) return cmdClose();
     const keep = cmdQ && cmdQ.items[cmdQ.sel];
-    const at = keep ? items.findIndex((x) => x.cmd === keep.cmd) : -1;
+    const at = keep ? items.findIndex((x) => x.fill === keep.fill) : -1;
     cmdQ = { items, sel: at >= 0 ? at : Math.max(0, items.findIndex((x) => !x.short)) };
     cmdPick.hidden = false;
     atClose();

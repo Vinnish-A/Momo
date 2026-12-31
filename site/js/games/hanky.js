@@ -197,10 +197,9 @@ html.safe-mode .wwg-hk-grain{display:none}
     const flashP = safe ? Promise.resolve(null) : G.firstImg(o.collage || ['img/collage/chairface.jpg', ...G.config.collage]).then((im) => im || figP);
     // 她的脸（空白头像里撑满面板 1 秒）：真眼睛 + 黑泪。全黑的眼睛不用（用户觉得滑稽）。横的面板用宽的那张（同一张脸，更清楚）
     // real_wrong：同一张脸做「不对」了——灰的，两只眼睛分得太开、大了一点，瞳孔没有光、直直盯着你，嘴松开微张（不笑），黑泪更重
-    const faceP = safe ? Promise.resolve(null) : G.firstImg(o.faceArt || ['img/scare/hanky_doodle_sq.jpg', 'img/scare/real_wrong_sq.jpg', 'img/scare/real_tears_sq.jpg', 'img/scare/real_sq.jpg']);
     const faceWideP = safe ? Promise.resolve(null) : G.firstImg(o.faceWide || ['img/scare/hanky_doodle.jpg', 'img/scare/real_wrong.jpg', 'img/scare/real_tears.jpg']);
     // 图里要对准的地方：f = 头 / 脸在图里的位置（0..1），p = object-position（裁成竖的、窄的时候留哪一块）
-    for (const ip of [figP, flashP, faceP, faceWideP]) ip.then((im) => { try { if (im) WW.fx?.preload?.([im.src]); } catch (e) { /* ignore */ } });
+    for (const ip of [figP, flashP, faceWideP]) ip.then((im) => { try { if (im) WW.fx?.preload?.([im.src]); } catch (e) { /* ignore */ } });
     const FOCUS = [
       [/behind_you_phone_figure.*_lift/, { f: [0.25, 0.09], p: [0.19, 0.5], w: [0.33, 0.54], fl: 'contrast(1.12) saturate(.7)' }],
       [/behind_you_phone_figure/, { f: [0.25, 0.09], p: [0.19, 0.5], w: [0.33, 0.54] }],
@@ -292,22 +291,20 @@ html.safe-mode .wwg-hk-grain{display:none}
     function layout() {
       const r = B.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      const w = r.width, h = r.height, portrait = h > w * 1.05;
-      bg.style.backgroundImage = `url("${G.asset(portrait ? 'img/games/hanky_room_p.jpg' : 'img/games/hanky_room.jpg')}")`;
-      const lyH = portrait ? 38 : 46;
-      const cy = portrait ? h * 0.47 : h * 0.47;
-      const rx = portrait ? w * 0.29 : Math.min(w * 0.26, h * 0.6);
-      const ry = rx * (portrait ? 0.92 : 0.4);
-      const av = portrait ? Math.round(Math.max(44, Math.min(56, w * 0.135))) : Math.round(Math.max(44, Math.min(68, Math.min(w, h * 1.4) * 0.075)));
+      const w = r.width, h = r.height;
+      bg.style.backgroundImage = `url("${G.asset('img/games/hanky_room.jpg')}")`;
+      const lyH = 46, cy = h * .47;
+      const rx = Math.min(w * .26, h * .6), ry = rx * .4;
+      const av = Math.round(Math.max(44, Math.min(68, Math.min(w, h * 1.4) * .075)));
       const H = av * 2.3;
       const tok = { rx: rx + av * 0.75, ry: ry + av * 0.62 };
       // 它走的圈：比坐的圈大一圈；正下方（你身后）往屏幕外沉，走出画面
       const wrx = rx + av * 1.0, wry = ry + av * 0.7;
       const dip = Math.max(0, h + H * 1.4 - (cy + wry)) + 12;
-      geo = { w, h, cx: w / 2, cy, rx, ry, av, H, tok, wrx, wry, dip, lyH, portrait };
+      geo = { w, h, cx: w / 2, cy, rx, ry, av, H, tok, wrx, wry, dip, lyH };
       B.style.setProperty('--av', av + 'px');
-      B.style.setProperty('--nmf', (portrait ? 12.5 : 14) + 'px');
-      B.style.setProperty('--tb', Math.max(62, Math.min(portrait ? 90 : 116, ry * 1.1)) + 'px');
+      B.style.setProperty('--nmf', '14px');
+      B.style.setProperty('--tb', Math.max(62, Math.min(116, ry * 1.1)) + 'px');
       B.style.setProperty('--turn-y', (cy - av * 0.47) + 'px');
       for (const el2 of floor.querySelectorAll('ellipse')) { el2.setAttribute('cx', geo.cx); el2.setAttribute('cy', geo.cy); }
       const c1 = floor.querySelector('.c1'), c2 = floor.querySelector('.c2');
@@ -695,9 +692,7 @@ html.safe-mode .wwg-hk-grain{display:none}
         sound: [() => hit({ gain: -2, dur: 0.42 }), { name: () => real('glitch_stut', { gain: -5 }, null), delay: fm }],
         content(stg, ctl) {
           const { img, vg } = dress(stg, A2, { filter: 'brightness(1.14) contrast(1.15)', scale: 1.04 });
-          // 竖屏（手机）：照片本来就只露出中间一条，推得少一点、暗部提得多一点——看得出缩在椅子里的那个人形，不只是两点光
-          const tall = frameRect().height > frameRect().width * 1.1;
-          ctl.at(fm, () => { if (img) { img.style.transform = tall ? 'scale(1.6)' : 'scale(2.4)'; img.style.filter = tall ? 'brightness(2.3) contrast(1.35) grayscale(.35)' : 'brightness(1.7) contrast(1.6) grayscale(.35)'; } });
+          ctl.at(fm, () => { if (img) { img.style.transform = 'scale(2.4)'; img.style.filter = 'brightness(1.7) contrast(1.6) grayscale(.35)'; } });
           ctl.at(fm + 520, () => vg?.remove());     // 全黑：只剩一点颗粒
           return null;
         },
@@ -707,19 +702,15 @@ html.safe-mode .wwg-hk-grain{display:none}
     // 空白头像里的脸：从那个小圆圈里一顿一顿地长出来（定格 4 下，每下 125 毫秒），撑满面板（手机：整个页面），
     // 然后一动不动停 1.2 秒，一下缩回去。onHold：撑满的那一帧（声音在这一帧断）
     const FACE_STEP = 125, FACE_STEPS = 3, FACE_HOLD = 1200;
-    async function faceZoom(sq, wide, onHold) {
+    async function faceZoom(im, onHold) {
       if (!fxOk()) { onHold?.(); await g.sleep(FACE_HOLD); return; }
-      const r = frameRect(), tall = r.height > r.width;
-      const im = (!tall && wide) || sq;
+      const r = frameRect();
       const ar = blank.avEl.getBoundingClientRect();
       const ax = ar.left - r.left, ay = ar.top - r.top, sx = ar.width / r.width, sy = ar.height / r.height;
       const h = WW.fx.hit({
-        frame: hitFrame(), image: im.src, pos: im === wide ? '42% 50%' : '50% 42%', ms: FACE_STEP * FACE_STEPS + FACE_HOLD, passThrough: true, stimulus: 'scare', after: 'snap',
+        frame: hitFrame(), image: im.src, pos: '42% 50%', ms: FACE_STEP * FACE_STEPS + FACE_HOLD, passThrough: true, stimulus: 'scare', after: 'snap',
         content(stg, ctl) {
           stg.classList.add('wwg-hk-fx');
-          const img = stg.querySelector('img');
-          // 竖的：方图横着占满（上下留黑），不裁掉半张脸
-          if (img && tall) Object.assign(img.style, { inset: 'auto', left: '-9%', top: '50%', width: '118%', height: 'auto', aspectRatio: '1', transform: 'translateY(-50%)' });
           stg.append(el('div', { class: 'ln' }), grainEl());
           const box = stg.parentNode;
           box.style.transformOrigin = '0 0';
@@ -1045,7 +1036,7 @@ html.safe-mode .wwg-hk-grain{display:none}
       // 它的脸从那个小圆圈里一顿一顿地长出来，八音盒跟着往下塌一个半音；撑满的那一帧，声音一刀断掉，真正的静音里它一动不动看着你 1.2 秒，
       // 一下缩回去。（这里不刺耳：这个游戏唯一的一下刺耳留给「被抓住了」）
       scary = true;
-      const [faceSq, faceWide, sagBuf] = await Promise.all([faceP, faceWideP, sagP]);
+      const [faceWide, sagBuf] = await Promise.all([faceWideP, sagP]);
       await g.sleep(600);
       g.check();
       const tx = tk.x, ty = tk.y;
@@ -1070,7 +1061,7 @@ html.safe-mode .wwg-hk-grain{display:none}
       const cutAll = () => { stopMusic(); sagH?.then((h) => { try { h?.stop?.(); } catch (e) { /* ignore */ } }); silence(true); };
       A.vibrate(safe ? 0 : [120, 60, 200]);
       tk.node.classList.add('nonm');
-      if (!safe && (faceSq || faceWide)) await faceZoom(faceSq || faceWide, faceWide, cutAll);
+      if (!safe && faceWide) await faceZoom(faceWide, cutAll);
       else { cutAll(); await g.sleep(1000); }
       cutAll();
       await g.sleep(1400);

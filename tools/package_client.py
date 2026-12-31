@@ -13,7 +13,7 @@ WEB_DIRS = {'js', 'img', 'audio', 'data', 'fonts', 'css', 'vendor'}
 WEB_FILES = {'index.html', 'CREDITS.md', 'notify-sw.js', 'homepage/index.html', 'play/tongzilou.html'}
 MOTION_DIRS = {'assets', 'controllers', 'fixtures', 'horror', 'models', 'motions',
                'orchestration', 'plans', 'skills', 'stage'}
-IMAGES = {'breach', 'eye', 'games', 'phone', 'real', 'room', 'scare', 'scene', 'vol', 'vr'}
+IMAGES = {'breach', 'eye', 'games', 'phone', 'real', 'room', 'scare', 'scene', 'vr'}
 TEXT = {'.json', '.css', '.js', '.html', '.txt', '.md', '.svg', '.mjs'}
 MEDIA = {'.gif', '.jpg', '.webp', '.png', '.mp3', '.mp4', '.wav', '.woff2', '.vrm', '.glb'}
 REQUIRED = WEB_FILES | {'data/vods.json', 'data/profanity.json', 'models/momo-aloof.vrm',

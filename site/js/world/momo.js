@@ -22,7 +22,7 @@
     clip: null,
     clipSince: now(),
     recent: [],              // 最近 6 个片段名
-    pen: 'hand',             // hand | holder | offscreen | player（滚到你屏幕上了）
+    pen: 'hand',             // hand | desk | holder | offscreen | player（滚到你屏幕上了）
     handsBusy: null,         // 正在占着她手的动作 id（行动层）
     interrupted: null,       // { clip, at, by }
     performed: {},           // 片段/动作 id → 做过几次
@@ -56,7 +56,10 @@
     if (!S || typeof S.on !== 'function' || S.__momoBound) return;
     S.__momoBound = true;
     S.on('clip', onClip);
-    S.on('pendrop', () => { body.pen = 'offscreen'; changed('pen'); });
+    S.on('pendrop', () => {
+      body.pen = S.performer.layers.body?.name === 'act3_unheld' ? 'desk' : 'offscreen';
+      changed('pen');
+    });
     S.on('page', () => { task.pages += 1; task.line = 0; task.pageFull = false; task.from = task.row; changed('task'); });
     S.homework?.(textAt);
     S.on('line', ({ line, full }) => { if (!S.herHidden) { task.line = line; task.pageFull = full; goto(task.row + 1); } });

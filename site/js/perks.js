@@ -11,7 +11,7 @@
 //   WW.perks.state()                  调试
 // 积分来源：新人礼 150、每看 1 分钟 10（sections.js）、每发一条 5（每分钟最多 10）、玩完一个互动 30、第一次关注 50、第一次送热可可 20。
 // 第一幕落笔之后（beat5_completed）：看直播降到每分钟 5，发言不再给分（2026-12-14 定）。这样起哄时正好够一次 /200 自定义动作；
-// 花掉了，第三幕敲桌时只够兑便宜的固定项（/80 喝口热可可）救芝士，要到第四幕才再攒够 200；没花的，第三幕够 /200 把笔扔出来。
+// 芝士的固定演示不扣玩家积分。第三幕她离开时，退款和再次点播由导演按剧情节点结算。
 // 回应只用她已有的接口：stage.play / gaze / headTo / lookPast / turnAway / freezeBody / prop('cup2') / steam、audio.music、
 // chat.herType、voice.name。每个回应要么出声、要么打字，不会两样都有。
 // 发给导演的事件照旧（points:redeem / gift:send / follow），都带 perks:true——导演只记账，回应由这里做。
@@ -64,6 +64,7 @@
     { key: 'song', label: '点一首歌', cost: 120, pick: 'song' },
     { key: 'stretch', label: '伸个懒腰', cost: 150 },
     { key: 'finger_heart', label: '比心', cost: 200 },
+    { key: 'cat_wand', label: '逗猫棒', cost: 200 },
   ];
   P.items = () => ITEMS.map((x) => Object.assign({}, x));
   // 点歌：歌单里挑四首（不含正在放的）
@@ -83,7 +84,7 @@
     const w=WW.action?.window('act1_hype');
     const s=WW.story?.current;
     if (climax() || WW.games?.running) return false;
-    if (s?.absent) return true;
+    if (s?.absent) return s.node==="knock" && S().rig.frozen && !D().orderPending && !s.active;
     if (s?.act === 'I' && !D().st.beat5_completed && !w) return false;
     return !WW.action?.busy() && !w?.ordering && !w?.used &&
       !(s?.active && !w && !D().breakLeft) && !D()?.herAway;
@@ -102,8 +103,8 @@
     if (!it || !P.canRedeem()) return { ok: false };
     const what=extra.title || it.label;
     ui().chat.system(`${myName()} 点播了 ${what}`, {kind:'redeem'});
-    if (WW.story.current.absent) return {ok:true,queued:false,result:D().orderAbsent('perk',key,what)};
-    const id={sip:'sip',song:'read_monitor',stretch:'stretch',finger_heart:'finger_heart'}[key];
+    if (WW.story.current.absent) return {ok:true,queued:false,result:D().orderAbsent('perk',key,what,it.cost)};
+    const id={sip:'sip',song:'read_monitor',stretch:'stretch',finger_heart:'finger_heart',cat_wand:'cat_wand'}[key];
     const order=WW.action.request(id,{source:'perk'});
     if (key==='song') {
       const m=A().music;

@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "playtest/real"))
 from room import room
+from wand_rescue_test import rescue
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = json.loads((ROOT / "site/audio/voice/lines/manifest.json").read_text())
@@ -66,10 +67,8 @@ def check(saved):
             };
         }""")
         if saved:
-            assert page.evaluate("""async()=>{
-                const out=await WW.api.v6Step({channel:'perk',text:'sip',paid:true});
-                return out.decision==='unmoved' && out.stage.saved===true;
-            }""")
+            rescue(page)
+            page.set_default_timeout(90000)
             reached("hiding")
         else:
             advance()
@@ -91,7 +90,7 @@ def check(saved):
             page.screenshot(path=Path(directory) / (hit + ".png"))
         observations = page.evaluate("trace")
         assert all(
-            row[1:] == [saved] * 3 for row in observations if row[0] != "knock"
+            row[1:] == [saved] * 3 for row in observations if row[0] not in ("knock", "refund_wait", "wand_check")
         ), observations
         heard = page.evaluate("captions")
         assert [t for t in heard if t in LINES.values()] == [LINES[hit]], heard

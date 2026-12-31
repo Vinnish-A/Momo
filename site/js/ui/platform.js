@@ -400,22 +400,9 @@
   const recBox = el('section', { class: 'recs', hidden: true, 'aria-labelledby': 'h-recs' });
   const recHost = doc.querySelector('.below-main');
   if (recHost) recHost.prepend(recBox);
-  let recItems = [], recLevel = 0, collage = null, recData = false, recTouched = false;
+  let recItems = [], recLevel = 0, recData = false, recTouched = false;
   const absUrl = (u) => (!u ? '' : /^(https?:|data:|\/)/.test(u) ? u : _.asset(String(u).replace(/^\.\//, '')));
   const REC_PH = ['img/room/room_day.jpg', 'img/room/room_night.jpg', 'img/scene/brb.jpg', 'img/thumbs/d0001.jpg', 'img/thumbs/d0868.jpg', 'img/real/realcam.jpg'];
-  async function loadCollage() {
-    if (collage) return collage;
-    let list = [];
-    try { const r = await fetch(_.asset('img/collage/index.json'), { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); list = (Array.isArray(j) ? j : j.files || []).map((f) => _.asset(/[/]/.test(f) ? f : 'img/collage/' + f)); } } catch (e) { /* ignore */ }
-    if (!list.length) {
-      const names = ['chairface', 'peekshot', 'classphoto', 'mirror', 'emote_mouth'];
-      const pr = names.map((n) => _.asset('img/collage/' + n + '.jpg'));
-      const ok = await Promise.all(pr.map(loadImg));
-      list = pr.filter((_x, i) => ok[i]);
-    }
-    collage = list;
-    return list;
-  }
   const X_ORDER = [2, 4, 1, 5, 0, 3];
   function thumbImg(srcs, i) {
     const list = srcs.filter(Boolean).map(absUrl).concat([_.asset(REC_PH[i % REC_PH.length])]);
@@ -454,20 +441,19 @@
     }
     return slots.filter(Boolean).map((x) => Object.assign({}, x, { bad: (x.level || 0) >= 2 }));
   }
-  async function renderRecs() {
+  function renderRecs() {
     if (!recItems.length) { recBox.hidden = true; return; }
     let shown;
     if (recData) shown = slotsFor(recLevel);
     else {
-      const xs = recLevel ? await loadCollage() : [];
-      const nBad = [0, 1, 3, recItems.length][Math.max(0, Math.min(3, recLevel))];
-      const badSet = new Set(X_ORDER.filter((k) => k < recItems.length).slice(0, nBad));
       const XT = t('recsX') || [];
+      const nBad = [0, 1, 3, recItems.length][Math.max(0, Math.min(3, recLevel))];
+      const badSet = new Set(X_ORDER.filter((k) => k < recItems.length).slice(0, Math.min(nBad, XT.length)));
       let k = 0;
       shown = recItems.map((it, i) => {
         if (!badSet.has(i)) return it;
-        const x = XT[k % XT.length] || {};
-        const out = Object.assign({}, it, { bad: true, title: (it.xtitle || x.t), by: (it.xby || x.by), plays: Math.round((it.plays || 3000) * (7 + i * 3.3)), thumb: xs.length ? xs[k % xs.length] : 'img/eye/eye_open.jpg', fallback: it.thumb });
+        const x = XT[k];
+        const out = Object.assign({}, it, { bad: true, title: (it.xtitle || x.t), by: (it.xby || x.by), plays: Math.round((it.plays || 3000) * (7 + i * 3.3)), thumb: x.thumb, fallback: it.thumb });
         k++;
         return out;
       });
@@ -593,23 +579,21 @@
     return imgCache.get(src);
   }
   const scareUrl = (src) => (/^(https?:|data:|\/)/.test(src) ? src : _.asset(/[./]/.test(src) ? src : 'img/scare/' + src + '.jpg'));
-  const BLACK_EYES = /^(.*?\/?)(?:void|smile)((?:_tears)?)((?:_sq)?)(?:\.(?:png|jpe?g))?$/;
+  const BLACK_EYES = /^(.*?\/?)(?:void|smile)((?:_tears)?)(?:\.(?:png|jpe?g))?$/;
   function scareName(src) {
     if (WW.safeMode) return src || 'void';
     if (!src) { scareName.n = (scareName.n || 0) + 1; return scareName.n % 2 ? 'real' : 'tilt'; }
     if (typeof src !== 'string' || /^(https?:|data:)/.test(src)) return src;
     if (!/[./]/.test(src)) return src.replace(/^(?:void|smile)(_tears)?$/, 'real$1');
-    if (/(^|\/)img\/scare\/(?:void|smile)(?:_tears)?(?:_sq)?\.(?:png|jpe?g)$/.test(src)) return src.replace(BLACK_EYES, (x, dir, tears, sq) => dir + 'real' + tears + sq + '.jpg');
+    if (/(^|\/)img\/scare\/(?:void|smile)(?:_tears)?\.(?:png|jpe?g)$/.test(src)) return src.replace(BLACK_EYES, (x, dir, tears) => dir + 'real' + tears + '.jpg');
     return src;
   }
   const SCARE_SET = ['real', 'tilt', 'real_tears', 'tilt_tears', './img/scare/eye_bleed_bw.jpg'];
   function warm(url) { return loadImg(url).then((ok) => { if (ok) { const im = new Image(); im.src = url; if (im.decode) im.decode().catch(() => {}); } return ok; }); }
   ui.scare = {
     preload(list) {
-      const sq = (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05;
       for (const x of (list == null ? (WW.safeMode ? ['void', 'void_tears'] : SCARE_SET) : [].concat(list))) if (x) {
-        const u = scareUrl(scareName(x));
-        warm(sq && /\/img\/scare\/(?:real|tilt|smile|void)(?:_tears)?\.jpg$/.test(u) ? u.replace(/\.jpg$/, '_sq.jpg') : u);
+        warm(scareUrl(scareName(x)));
       }
     },
     async flash(src, o = {}) {
@@ -618,15 +602,10 @@
       src = scareName(src);
       let url = scareUrl(src);
       if (o.tears && !/[./]/.test(src)) { const tu = scareUrl(src + '_tears'); if (await loadImg(tu)) url = tu; }
-      const narrow = (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05;
-      if (narrow && typeof url === 'string' && /\/img\/scare\/[^/]+\.(?:jpe?g|png)(\?.*)?$/.test(url) && !/_sq\.(?:jpe?g|png)/.test(url)) {
-        const su = url.replace(/\.(jpe?g|png)(\?.*)?$/, '_sq.$1$2'); if (await loadImg(su)) url = su;
-      }
-      const fit = narrow ? 'contain' : 'cover';
       const ms = o.ms != null ? o.ms : 150;
       const safe = !!WW.safeMode;
       emit('ui:scare', { src, ms, safe, via: 'fx' });
-      const h = WW.fx.hit({ image: url, imageFit: fit, ms, motion: o.shake ? 'shake' : null, after: 'snap', sound: o.sound, lead: o.lead });
+      const h = WW.fx.hit({ image: url, imageFit: 'cover', ms, motion: o.shake ? 'shake' : null, after: 'snap', sound: o.sound, lead: o.lead });
       return h.done.then(() => undefined);
     },
   };
@@ -636,18 +615,18 @@
   let cutCur = null;
   const cutUrl = (k) => _.asset('img/scare/' + k + '.png');
   ui.cutout = {
-    preload() { cutMetaP.then((m) => { for (const k of Object.keys(m)) if (WW.safeMode || !/_void$/.test(k)) loadImg(cutUrl(k)); }); },
+    preload() { cutMetaP.then((m) => { for (const k of Object.keys(m)) loadImg(cutUrl(k)); }); },
     async show(name = 'peek_side', target = '#player', o = {}) {
       emit('ui:stimulus', { kind: 'cutout' });
       const meta = await cutMetaP;
-      const key = o.void && WW.safeMode && meta[name + '_void'] ? name + '_void' : name;
+      const key = name;
       const m = meta[key];
       const tg = typeof target === 'string' ? doc.querySelector(target) : target;
       if (!m || !tg || !(await loadImg(cutUrl(key)))) { emit('ui:cutout', { name, missing: true }); return false; }
       ui.cutout.hide();
       const r = tg.getBoundingClientRect(), sx = root.scrollX, sy = root.scrollY;
       const [iw, ih] = m.size, at = o.at != null ? o.at : 0.5;
-      const kind = name.replace(/_void$/, '');
+      const kind = name;
       const edge = kind === 'peek_side' ? (o.edge === 'left' ? 'left' : 'right') : 'top';
       let w, h, L, T;
       if (kind === 'peek_top') { w = o.size || Math.min(r.width * 0.36, 380); h = w * ih / iw; L = r.left + r.width * at - w / 2; T = r.top - h; }

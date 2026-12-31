@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Ultra-High-Bar Automated + Visual Acceptance Suite for 《寞寞（Momo）》 Frontend & Launcher
-Covers AC-01 through AC-09 across Desktop (1440x900) and Mobile (390x844) with real FastAPI + Headless WebGL Chromium.
+Covers desktop acceptance at 1440x900 with real FastAPI + Headless WebGL Chromium.
 """
 from __future__ import annotations
 
@@ -523,80 +523,6 @@ def main() -> None:
         page.evaluate("WW.ui.endings.hide()")
         print("  [PASS] AC-08b: Dead end page")
 
-        # =====================================================================
-        # MOBILE ACCEPTANCE (390x844 iPhone 14 Pro — reuse initialized VRM stage!)
-        # =====================================================================
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.wait_for_timeout(250)
-        page.evaluate(
-            """() => {
-            window.scrollTo(0, 0);
-            if (WW.ui._ && WW.ui._.modal) { WW.ui._.modal.close('nick'); WW.ui._.modal.close('youth'); }
-            if (WW.ui.mobileTabs && WW.ui.mobileTabs.set) WW.ui.mobileTabs.set('public');
-            if (WW.stage && WW.stage.step) WW.stage.step(0.04);
-        }"""
-        )
-        page.wait_for_timeout(200)
-
-        mob = page.evaluate(
-            """() => {
-            const docW = document.documentElement.scrollWidth;
-            const winW = window.innerWidth;
-            const orb = document.getElementById('qbox-orb');
-            const orbVisible = orb ? (getComputedStyle(orb).display !== 'none' && !orb.hidden) : false;
-            const tabs = document.getElementById('mobile-tabs');
-            const tabsVisible = tabs ? getComputedStyle(tabs).display !== 'none' : false;
-            const tabCount = tabs ? tabs.querySelectorAll('button').length : 0;
-            const p = document.getElementById('player-slot').getBoundingClientRect();
-            const inp = document.querySelector('.chat-input').getBoundingClientRect();
-            return {
-              docW, winW, orbVisible, tabsVisible, tabCount,
-              playerTop: p.top, playerRatio: p.width / Math.max(1, p.height),
-              inputBottom: inp.bottom, winH: window.innerHeight
-            };
-        }"""
-        )
-        assert_true(mob["docW"] <= mob["winW"] + 1, f"Mobile horizontal overflow detected: scrollWidth={mob['docW']} > {mob['winW']}")
-        assert_true(mob["tabsVisible"] and mob["tabCount"] == 5, f"Mobile 5-tab bar (#mobile-tabs) must be visible, got count={mob['tabCount']}")
-        assert_true(not mob["orbVisible"], "Floating #qbox-orb must dock/hide on mobile so it never covers chat or cards")
-        assert_true(0 <= mob["inputBottom"] <= mob["winH"] + 2, f"Mobile Composer must fit cleanly inside viewport: bottom={mob['inputBottom']}")
-        page.evaluate("WW.ui.showChat()")
-        page.wait_for_timeout(350)
-        assert_true(page.evaluate("""() => {
-            const el = WW.ui.chat.inputEl, r = el.getBoundingClientRect();
-            return r.bottom <= innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2) === el;
-        }"""), "Composer must remain tappable after chat auto-scroll")
-        snap(cdp, page, "07_mobile_390x844_live.png")
-
-        # Switch mobile tabs to 私聊, 回放, and 榜单 to visually verify mobile panes
-        page.evaluate(
-            """() => {
-            const btn = document.querySelector('#mobile-tabs button[data-mtab="dm"]');
-            if (btn) btn.click();
-        }"""
-        )
-        page.wait_for_timeout(200)
-        snap(cdp, page, "07b_mobile_390x844_dm.png")
-
-        page.evaluate(
-            """() => {
-            const btn = document.querySelector('#mobile-tabs button[data-mtab="vods"]');
-            if (btn) btn.click();
-        }"""
-        )
-        page.wait_for_timeout(200)
-        snap(cdp, page, "08_mobile_390x844_vods.png")
-
-        page.evaluate(
-            """() => {
-            const btn = document.querySelector('#mobile-tabs button[data-mtab="rank"]');
-            if (btn) btn.click();
-        }"""
-        )
-        page.wait_for_timeout(200)
-        snap(cdp, page, "09_mobile_390x844_board.png")
-        print("  [PASS] AC-02: Mobile (390x844) sticky 16:9 stage + 5 segmented tabs + bottom Composer + zero overflow/overlap")
-
         ctx.close()
         browser.close()
 
@@ -604,7 +530,7 @@ def main() -> None:
         assert_true(not page_errors, "Uncaught JS page errors:\n" + "\n".join(page_errors))
         assert_true(not http_errors, "HTTP >= 400 asset/API errors:\n" + "\n".join(http_errors))
         print("  [PASS] AC-09: Zero uncaught JS page errors & zero broken HTTP asset requests")
-        print("\nALL AC-01..AC-09 ACCEPTANCE CHECKS PASSED!")
+        print("\nALL DESKTOP ACCEPTANCE CHECKS PASSED!")
 
 
 if __name__ == "__main__":

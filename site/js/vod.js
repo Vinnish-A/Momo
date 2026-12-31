@@ -608,6 +608,7 @@
         if (s0 && s0.id === vod.id) ongoing(cur, s0.t, s0.rate || 1);
       } catch (e) { console.warn('vod stage', e); }
     }
+    if (V.stage) await WW.mountReplayTrace(V.stage);
     if (vod.clip && vod.audio) await trackReady(cur, 8000);
     if (V.cur !== cur) return;
     ui().vodPlayer?.buffer?.(false);
@@ -753,12 +754,32 @@
       else if (a.do === 'write' || a.do === 'play') hold = null;
       else if ((a.do === 'lookPast' || a.do === 'stare') && hold && hold.a === a) hold = null;
     }
+    if(cur.id==='d0868'){
+      // Seeking bypasses the stop cue. Rebuild the pose before showing
+      // the paused frame, including when scrubbing back out of the scene.
+      runAct(cur,hold?.a || {do:'write'},rate,true);
+      return;
+    }
     if (hold && hold.left > 0.5) runAct(cur, Object.assign({}, hold.a, { ms: Math.round(hold.left * 1000) }), rate);
     else if (hold && hold.a.do === 'stop') runAct(cur, hold.a, rate);
   }
   function later(cur, ms, fn) { (cur.timers ||= []).push(setTimeout(() => { if (V.cur === cur) fn(); }, ms)); }
-  function runAct(cur, a, rate) {
+  function runAct(cur, a, rate, seeking=false) {
     const S = V.stage;
+    if (cur.id==='d0868' && S && ['stop','lookPast','write'].includes(a.do)) {
+      if (a.do==='write') {
+        S.idle(true);
+        if (seeking) S.gaze('desk',{snap:true});
+        S.resumeWriting();
+      } else {
+        // Hold the pen on the page. No stare clip: that keeps writing.
+        S.idle(false);
+        const r=S.host.getBoundingClientRect();
+        const target=a.do==='stop' ? 'desk' : {x:r.left+r.width*.71,y:r.top+r.height*.32};
+        S.gaze(target,{hold:-1,follow:.86,snap:seeking,slow:.29});
+      }
+      return;
+    }
     try {
       switch (a.do) {
         case 'quiet':
@@ -1103,18 +1124,13 @@
     const cur = V.cur;
     if (!cur || cur.id !== id) return;
     const P = ui().vodPlayer;
-    P?.clearChat?.();
     const lines = [];
     for (const e of cur.ev) {
       if (e.t > t) break;
       if (e.line) lines.push(e.line);
       if (e.found && t - e.t < 60) found(cur, e.found);
     }
-    for (const l of lines.slice(-280)) {
-      const msg = lineMsg(l, cur.base);
-      const row = ui().vodPlayer?.pushChat?.(msg);
-      row?.classList.remove('is-new');
-    }
+    P.replaceChat(lines.slice(-280).map(l=>lineMsg(l,cur.base)));
     cur.follow = true;
     follow(cur);
     if (cur.sameAt != null && t > cur.sameAt) cur.sameAt = t + 5;

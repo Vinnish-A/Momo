@@ -70,9 +70,9 @@
 第三幕按 `storyline/act-3` 又重写过一次（2026-12-24），台词以正文为准。节点顺序：
 
 1. `downstairs`：芝士说要下楼。玩家在这之前讲明白了他想错的那件事，就走 `lazy → rest`，是一次真的休息。
-2. `early_bell`：芝士的绿点一灭，铃马上响，钟跳到休息 5:00。从这里到铃再响，`stage.absent` 都是真，桌前只剩分身，`D.calm` 压住所有吓人的小动静。积分不到 80 的补到 80。
+2. `early_bell`：芝士的绿点一灭，铃马上响，钟跳到休息 5:00。她突然离开，画面卡住约半秒。只在 `stage.absent` 为真时演松笔和身体逐渐失去支撑。夺笔或招她回来可提前结束，`D.calm` 压住所有吓人的小动静。积分不到 80 的补到 80。
 3. `borrowed → returned → knock`：假号报平安，芝士连回来求救。敲门声只写在他的字里，页面不出声。
-4. 玩家点了播就进 `woken → hiding`；没人点、劝他开门、叫他关网页就进 `taken → gone`；玩家狠狠犯忌讳、她回来踢人，就进 `recalled → rest`。
+4. 玩家第一次点播进 `refund_wait`，等退款后再点进 `wand_check`。芝士看完羽毛试探进 `woken → hiding`，他失联则进 `taken → gone`。这两条线她仍在门外，继续演滑落。夺笔进 `pen_stop → rest`，犯忌招回进 `recalled → rest`。
 5. 休息满 5 分钟，铃响，进 `round`，接专注力测试。
 
 时限（没人理他 45 秒、最多拖到休息剩 1 分钟）都在 `Monet/scripts/momo/timing.py`，后端自己看钟往下走，页面隔几秒问一次。
@@ -90,8 +90,8 @@
 | 小游戏（在哪一段） | 3D 版人物 | 3D 版场景 | 2D 版和静帧 | 状态 |
 |---|---|---|---|---|
 | 木头人 `muto`（第二段） | 实时渲染的 `momo-aloof.vrm` | 程序生成的她的房间，窗外贴 `room/room_night.jpg`，桌上放 `photo/draft17.jpg` | 没有专用的人物图 | 已用新模型 |
-| 专注力 `focus`（第三段，主线里唯一固定出现的小游戏） | 实时渲染的 `momo-aloof.vrm`；加载失败时退回 `room/creep/fig_corner_night.png` | 程序生成的夜间走廊，加上 `vr/focus/*.jpg` | 探头用的 `games/peek_*`、`scare/peek_*` 已经是新模型；**最后吓人的那张 `scare/jump_focus.jpg` 还是 12-09 的旧图，黑长发，没有发卡** | 有一张旧图 |
-| 找不同 `diff`（第三段；白天 06–18 点代替笔仙） | 没有 3D 版 | 底图是现在的房间底图 | **`games/diff_A_*`、`diff_Bher_*` 是把旧模型合成到现在的底图上，穿白 T 恤，没有发卡**；吓人的脸先用 `scare/real*`（新），再用实时渲染，最后用 `games/face_*`（新） | 底图里的人还是旧模型 |
+| 专注力 `focus` | 第一关使用直播骨架，拐角用同一骨架导出的侧面裁切 | 夜间走廊和 `vr/focus/*.jpg` | `scare/peek_side.png`、`scare/peek_top.png`、`scare/jump_focus.jpg` 出自同一帧 | 与直播探头同源 |
+| 找不同 `diff` | 没有 3D 版 | 直播房间底图 | `games/diff_*` 和 `games/face_*` 已在 Motions 的 `7dfb6c7` 重拍 | 保留现有差异坐标 |
 | 丢手绢 `hanky`（第四段） | 实时渲染的裂口女鬼和 `momo-aloof.vrm` | 程序生成的夜间教室，加上 PBR 贴图 | 2D 底图 `games/hanky_room*.jpg` 是空教室；闪图 `collage/chairface.jpg` 是夜视镜头里椅子上的一团黑影，看不出用的哪个模型 | 没有问题 |
 | 笔仙 `bixian`（第三段；深夜 18–06 点） | 不出现人物 | 木桌贴图，加上手部覆盖层 | — | 没有问题 |
 
@@ -101,9 +101,11 @@
 - `scene/behind_you*`：背影；
 - `eye/eye_stare_small_tear.png`：照片质感的眼睛。
 
-`collage/peekshot.jpg` 用的是旧模型，只有在 `chairface.jpg` 缺失时才会用到。
+### 直播探头和静态素材
 
-`Motions/tools/update_momo_horror_assets.py` 能用新模型重新渲染 `face_*`、`peek_*`、`real*`、`void*`、`smile*`、`tilt*`、`fig_curtain_*`，但**不包括 `diff_*` 和 `jump_focus`**。这两组要先在 Motions 里补上渲染步骤。找不同的 5 处差异坐标记在 `img/games/games.json` 里，换图时要一起核对。
+直播探头使用 `momo-aloof.vrm` 和 `eye/eye_stare_small.png`。头和身体由骨架实时驱动，眼角投影决定贴图大小。普通遮挡、回放和画框边缘都走同一个绘制函数。回放期间普通探头不能插队，关闭回放立即结束。木头人的血泪特写独立按需加载。
+
+更换模型或眼睛后，从 Momo 根目录运行 `python3 -B tools/bake_peek.py`。脚本用隔离的直播间调用 `Motions/tools/bake_peek.js`，按同一帧导出侧面、上沿、专注力贴脸、`collage/peekshot.jpg` 和两张图鉴缩略图。推荐卡和丢手绢也引用这张合照。旧素材批处理已移除重复的探头生成步骤。
 
 ### 容易用混的地方
 

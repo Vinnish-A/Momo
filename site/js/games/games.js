@@ -26,10 +26,10 @@
     // lead 可以改：恐怖静帧的候选（先到先用）；没有就用 img/games/ 里自己渲的
     // 全黑的眼睛用户觉得滑稽，不吓人：只在安全模式里用（安全模式本来就轻）；平时是真眼睛 + 黑泪
     config: {
-      // 窄屏（手机竖着，和 ui.scare 同一个判断）：16:10 的图会把眼睛裁掉 → 用 _sq
-      get scare() { const q = (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05 ? '_sq' : ''; return WW.safeMode ? [`img/scare/void_tears${q}.png`, `img/scare/void${q}.png`] : [`img/scare/real_tears${q}.png`, `img/scare/real${q}.png`]; },
+      get scare() { return WW.safeMode ? ['img/scare/void_tears.png','img/scare/void.png'] : ['img/scare/real_tears.png','img/scare/real.png']; },
       collage: ['img/collage/peekshot.jpg', 'img/collage/chairface.jpg'],
-      peekArt: { top: 'img/scare/peek_top.png', topVoid: 'img/scare/peek_top_void.png', side: 'img/scare/peek_side.png', sideVoid: 'img/scare/peek_side_void.png' },
+      peekArt: { top: 'img/scare/peek_top.png', side: 'img/scare/peek_side.png' },
+      jumpArt: 'img/scare/jump_focus.jpg',
       behind: ['img/scene/behind_you_figure.jpg'],
     },
   };
@@ -1204,9 +1204,9 @@ html.wwg-fs-stage #player{box-shadow:none}
     A.synth.breath().then((x) => A.play(x, { close: true, pan: right ? 0.82 : -0.82, gain: -5 }));
     if (!r || !r.width) return;
     // 她的半张脸（眼睛对着按钮的中心），0.4 秒：亮 70 毫秒、灭 60、再亮 270
-    const art = G.config.peekArt?.side || 'img/scare/peek_side.png';
+    const art = G.config.peekArt.side;
     const h = clamp(r.height * 4.6, 120, 200), w = h * (295 / 662);
-    const ex = (right ? 1 - 0.42 : 0.42) * w, ey = 0.565 * h;
+    const ex = (right ? 1 - 0.30 : 0.30) * w, ey = 0.575 * h;
     const box = el('div', { class: 'wwg-ghost', 'aria-hidden': 'true', style: { left: (r.left + r.width / 2 - ex) + 'px', top: (r.top + r.height / 2 - ey) + 'px', width: w + 'px', transform: right ? 'scaleX(-1)' : 'none' } },
       el('img', { src: asset(art), alt: '' }));
     doc.body.append(box);

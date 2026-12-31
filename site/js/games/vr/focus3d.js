@@ -82,9 +82,8 @@ export async function play(g) {
       for (let k = 0; k < 3; k++) pool.push(W.light({ type: 'point', color: 0xdbe6ef, intensity: 0, distance: 6.5, decay: 1.3, x: 0, y: 2.5, z: 0 }));
       torch = W.flashlight({ intensity: 3.2, range: 9, angle: 0.46, penumbra: 0.6 });
 
-      // 第二关拐角后面的她：半张脸 + 照片眼睛（安全模式才换全黑眼睛那张）
-      const safe = g.safe();
-      peekBB = await W.billboard({ frames: safe ? ['img/scare/peek_side.png', 'img/scare/peek_side_void.png'] : ['img/scare/peek_side.png'], h: 0.82, spin: false, unlit: true, max: 256, cast: false });
+      // 与直播和图鉴同一帧导出的侧边裁切。
+      peekBB = await W.billboard({ src: G.config.peekArt.side, h: 0.82, spin: false, unlit: true, max: 1024, cast: false });
       peekBB.mesh.material.color.setRGB(0.92, 0.94, 1.0);     // 不受光：照片本身就是暗处的光，只让雾吃掉一点
       peekBB.show(false);
       // 她（第一关尽头）：直播里那个模型，背对着你，脸朝墙。加载不了就用照片人影
@@ -273,23 +272,12 @@ export async function play(g) {
   g.onEnd(() => stopHum());
 
   // ---- 她探头（第二关）
-  const narrowScr = () => (window.innerWidth || 1280) < (window.innerHeight || 720) * 1.05;
   const PK = L[1].peek;
-  // 竖屏视野窄：脸大一点、探得更出来（整张半脸都探出来，靠向走廊中线；眼睛差不多在 1.6 米高）、离得近一点才探，这样能占到屏幕宽的四分之一左右
-  const PKN = { k: 1.7, out: 1.0, near: 1.3, from: 4.2, to: 2.0 };
-  let pk = { k: 1, uHide: PK.uHide, uOut: PK.uOut, near: 2.0, from: 7.5, to: 3 };
-  function pkFit() {
-    const n = narrowScr(), k = n ? PKN.k : 1, w = PK.w * k;
-    pk = n ? { k, uHide: w / 2 + 0.06, uOut: w / 2 - w * PKN.out, near: PKN.near, from: PKN.from, to: PKN.to }
-      : { k, uHide: PK.uHide, uOut: PK.uOut, near: 2.0, from: 7.5, to: 3 };
-    peekBB.mesh.scale.set((PK.side === 'left' ? -1 : 1) * k, k, k);     // 拐向左边：图镜像，露出来的半张脸朝着拐角
-  }
-  pkFit();
+  peekBB.mesh.scale.set(PK.side === 'left' ? -1 : 1, 1, 1);
   function peekIn() {
     if (peek || peekDone) return;
     peekDone = g.now() || 1;
-    pkFit();
-    peek = { t0: g.now(), u: pk.uHide, look: 0, frac: 0 };
+    peek = { t0: g.now(), u: PK.uHide, look: 0, frac: 0 };
     peekBB.show(true); peekBB.setFrame(0);
     g.round(3, { peek: 'corner', side: PK.side });
     const at = { x: PK.vx, y: 1.5, z: PK.vz };
@@ -298,8 +286,6 @@ export async function play(g) {
     W.sfx('breath_out', at, { gain: safe ? -8 : 0, delay: 0.45 });
     if (!WW.audio?.started) A.synth.thumpBreath().then((b) => A.play(b, { gain: safe ? -6 : -1, close: true, pan: PK.side === 'right' ? 0.5 : -0.5 }));
     fcLog.push(['in', PK.side]);
-    // 安全模式：探出来 1.3 秒以后眼睛换成全黑的 0.4 秒
-    if (safe && peekBB.frames.length > 1) { g.later(1300, () => { if (peek) peekBB.setFrame(1); }); g.later(1700, () => peekBB.setFrame(0)); }
   }
   function peekOut(why) {
     if (!peek) return;
@@ -311,21 +297,21 @@ export async function play(g) {
     if (!peek) return;
     // 1.2 秒慢慢探出来，然后跟着你微微转一点
     const k = clamp((g.now() - peek.t0) / 1200, 0, 1), e = 1 - Math.pow(1 - k, 2.2);
-    peek.u = lerp(pk.uHide, pk.uOut, e);
+    peek.u = lerp(PK.uHide, PK.uOut, e);
     const m = peekBB.mesh;
     m.position.set(PK.vx + PK.dout[0] * peek.u + PK.inward[0] * 0.08, PK.y0, PK.vz + PK.dout[1] * peek.u + PK.inward[1] * 0.08);
     const ang = Math.atan2(pl.pos.x - m.position.x, pl.pos.z - m.position.z);
     let dy = ang - PK.rotY; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     m.rotation.set(0, PK.rotY + clamp(dy, -0.3, 0.3), PK.tilt, 'YXZ');
     // 测试用：露出来的那一截占屏幕宽多少（拐角到脸的外边）
-    const a = new THREE.Vector3(PK.vx, PK.y0, PK.vz).project(W.camera), b = new THREE.Vector3(PK.vx + PK.dout[0] * (peek.u - PK.w * pk.k / 2), PK.y0, PK.vz + PK.dout[1] * (peek.u - PK.w * pk.k / 2)).project(W.camera);
+    const a = new THREE.Vector3(PK.vx, PK.y0, PK.vz).project(W.camera), b = new THREE.Vector3(PK.vx + PK.dout[0] * (peek.u - PK.w / 2), PK.y0, PK.vz + PK.dout[1] * (peek.u - PK.w / 2)).project(W.camera);
     if (a.z < 1 && b.z < 1) peek.frac = Math.max(peek.frac, Math.min(1, Math.abs(a.x - b.x) / 2));
   });
 
   // ---- 跳脸（WW.fx.hit：前面 0.28 秒房间声掉没，同一帧黑 + 她的脸 + 尖的一声；820 毫秒后硬切到带泪的眼睛，再全黑一下，硬切回来）
-  const JUMP = [G.config.jumpArt, 'img/scare/jump_focus.jpg'].filter(Boolean).map((u) => G.asset(u));
+  const JUMP = G.asset(G.config.jumpArt);
   const EYE = G.asset('img/eye/eye_stare_small_tear.png');
-  try { WW.fx?.preload?.([JUMP[0], EYE]); } catch (e) { /* ignore */ }
+  try { WW.fx?.preload?.([JUMP, EYE]); } catch (e) { /* ignore */ }
   function jumpDue() {
     if (jumped || state !== 'walk' || lv !== 1) return false;
     const s = prog / Lc.len;
@@ -342,8 +328,8 @@ export async function play(g) {
     if (!fx || !fx.hit) { pl.locked = pl.lookLocked = false; noWallUntil = pnow() + 700; return; }
     const h = fx.hit({
       lead: safe ? null : 'silence', leadMs: 280, black: true, hush: !safe,
-      image: [{ src: JUMP[0], at: 0 }].concat(safe ? [] : [{ src: EYE, at: 820 }, { src: null, at: 970 }]),
-      imageFit: narrowScr() ? 'contain' : 'cover', ms: safe ? 600 : 1040, sound: safe ? 'thud' : 'sting', after: 'snap', tail: 900,
+      image: [{ src: JUMP, at: 0 }].concat(safe ? [] : [{ src: EYE, at: 820 }, { src: null, at: 970 }]),
+      imageFit: 'cover', ms: safe ? 600 : 1040, sound: safe ? 'thud' : 'sting', after: 'snap', tail: 900,
       stimulus: 'scare', buzz: safe ? 0 : 450, priority: 2,
       onLand: () => {
         if (!safe) A.synth.thumpBreath().then((b) => A.play(b, { gain: 0, close: true }));
@@ -406,16 +392,15 @@ export async function play(g) {
     }
     // 第二关：专心走了一会儿（走了 2 秒以上、过了三成），拐角在画面里，离 3–7.5 米：她探出来
     if (lv === 1 && !peekDone && s > 0.28 && s < 0.78 && g.now() - tLvWalk > 2000) {
-      pkFit();
       const dv = Math.hypot(PK.vx - pl.pos.x, PK.vz - pl.pos.z);
-      if (dv < pk.from && dv > pk.to) {
+      if (dv < 7.5 && dv > 3) {
         const v = new THREE.Vector3(PK.vx - PK.dout[0] * 0.1, 1.5, PK.vz - PK.dout[1] * 0.1).project(W.camera);
         if (v.z < 1 && Math.abs(v.x) < 0.8 && Math.abs(v.y) < 0.9) peekIn();
       }
     }
     if (peek) {
       const dv = Math.hypot(PK.vx - pl.pos.x, PK.vz - pl.pos.z), out = g.now() - peek.t0;
-      if (dv < pk.near) peekOut('near');
+      if (dv < 2) peekOut('near');
       else if (out > 1800 && stillFor(650)) peekOut('stop');
     }
     if (jumpDue()) { jumpScare(); return; }

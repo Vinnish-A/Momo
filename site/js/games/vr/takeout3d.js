@@ -808,7 +808,7 @@ function wire(X, { g, W, S, H, T }) {
   // 画面和巨响同一帧：灯满亮、脸撑满、一起砸下来
   const slam = (from, o = {}) => {
     S.cut(); X.slamOn(); X.lampK = 1.3; X.frame(0, run);
-    if (!X.herFace(from)) window.WW.fx?.hit?.({ image: window.WW.games.asset('img/scare/' + (X.narrow ? 'tilt_tears_sq' : 'tilt_tears') + '.jpg'), ms: 620, motion: ['stop', 'zoom'], after: 'snap' });
+    if (!X.herFace(from)) window.WW.fx?.hit?.({ image: window.WW.games.asset('img/scare/tilt_tears.jpg'), ms: 620, motion: ['stop', 'zoom'], after: 'snap' });
     X.shake = 0.95; X.fovKick = -9; S.play('hit', { gain: o.hit != null ? o.hit : 4 }); S.play('shriek', { gain: o.cry != null ? o.cry : -9, rate: o.rate || 0.9, wet: 0.5 });
   };
   // 脸没了，灯也炸了；过一会儿才又亮
@@ -867,7 +867,7 @@ function wire(X, { g, W, S, H, T }) {
         const c = eye(), y = X.C.p.yaw, foot = c.y - EYE, put = (f, l, h) => V(c.x - Math.sin(y) * f - Math.cos(y) * l, h, c.z - Math.cos(y) * f + Math.sin(y) * l); X.herOff();
         const v = kind === 'crawl' ? put(0.42, 0, foot + 0.12) : kind === 'hang' ? put(0.72, 0, c.y + 1.36) : kind === 'ear' ? put(0.16, 0.5, foot) : put(0.8, 0, foot - 0.1);
         X.herAt(v, to(v), { act: kind === 'ear' ? 'breath' : kind === 'crawl' ? 'crawl' : 'lunge', flip: kind === 'hang', n: 20 }); const h = X.herHead();
-        lamp0 = li; X.goLamp(li); S.cut(); X.slamOn(); X.lampK = 1.3; X.glare = 1; X.shake = 1; X.fovKick = -10; if (h) X.snapTo(h); else window.WW.fx?.hit?.({ image: window.WW.games.asset('img/scare/' + (X.narrow ? 'tilt_tears_sq' : 'tilt_tears') + '.jpg'), ms: 480, motion: ['stop', 'zoom'], after: 'snap' });
+        lamp0 = li; X.goLamp(li); S.cut(); X.slamOn(); X.lampK = 1.3; X.glare = 1; X.shake = 1; X.fovKick = -10; if (h) X.snapTo(h); else window.WW.fx?.hit?.({ image: window.WW.games.asset('img/scare/tilt_tears.jpg'), ms: 480, motion: ['stop', 'zoom'], after: 'snap' });
         S.play('hit', { gain: 4 }); S.play('shriek', { gain: -9, rate: { lunge: 1.12, crawl: 0.86, hang: 1.2, ear: 1 }[kind], wet: 0.6 });
       });
       at(1.66, () => { X.herOff(); X.lookAt(null, 8); X.lit(false); X.lampK = 1; X.fovKick = 0; S.play('lamp_pop', { at: X.lampPos(), gain: 0 }); });

@@ -1,5 +1,7 @@
 # Momo 开发规范
 
+**只做桌面横屏。** 用户于 2027-01-01 明确要求，游戏开发、镜头构图、键鼠交互、验收、录屏和交付都以桌面横屏为准。不做手机版、竖屏或触屏适配，不跑移动端模拟和真机测试，不交竖屏样片，也不把这些列为待办。历史文档中的双端要求已废止。剧情里角色使用手机的动作照常保留。
+
 这是个人实验项目。我们优先让眼下的玩法成立，让代码容易读，让错误容易复现。允许破坏性修改，不维护旧接口、旧存档和旧部署。
 
 ## 1. 改动放在哪个仓库
@@ -100,10 +102,10 @@
 
 | 改动 | 必须验证的内容 |
 |---|---|
-| Monet | `python3 -m monet check` 和相关的 pytest。核对节点能否到达、错误的选择、各幕之间的隔离和读档后的后果 |
+| Monet | `python3 -B -m monet check scripts/momo` 检查五幕，另跑默认夹具、`tests/summary` 和相关 pytest。核对节点能否到达、错误的选择、各幕之间的隔离和读档后的后果 |
 | Mogents | 相关的 pytest，以及主仓的 `story_questions_test.py`、`room_contract_test.py`。验证输入的判定、实际发给模型的人物卡和最终输出 |
 | Motions | `python3 tools/build.py` 以及相关的预览和冒烟测试。检查过渡、穿模、手和道具、打断，以及声音和画面的时间标记 |
-| Momo | 对应的 Node 测试、`chat_client_test.py`、`frontend_acceptance_test.py`。实际操作桌面端和移动端界面，核对画面、声音、交互和控制台输出 |
+| Momo | 对应的 Node 测试、`chat_client_test.py`、`frontend_acceptance_test.py`。实际操作桌面横屏界面，核对画面、声音、交互和控制台输出。各幕专项回归见[演出验收](storyline/production-art-and-performance.md) |
 | 跨仓库 | `mogents_integration_test.py`，以及在受影响的剧情上做真实操作。覆盖正常路径、被禁止的路径、中断和恢复。要分清哪些是模型模拟的结果，哪些是真实模型的结果，哪些是实际游玩的结果 |
 
 试玩、调试和验收要到某个地方，一律用 Monet 跳到对应节点：页面用 `?at=节点名`，试玩工具用 `--at 节点名`，不从头重玩。修一个断点，就跳到那里验证；发布前再完整玩通一局。

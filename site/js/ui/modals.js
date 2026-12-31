@@ -317,7 +317,13 @@
     if (stick) requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
     return row;
   };
-  vp.clearChat = function () { const st = V; if (!st) return; st.list.innerHTML = ''; st.rows = 0; st.waitNote.hidden = false; };
+  vp.replaceChat = function (messages) {
+    const st=V;
+    const rows=messages.map(m=>_.renderMsg(m)).filter(Boolean);
+    st.list.replaceChildren(...rows);
+    st.rows=rows.length;
+    st.waitNote.hidden=rows.length>0;
+  };
   vp.stageHost = () => (V ? V.stageHost : null);
 
   // ================================================================ 提问箱（悬浮蛋 #qbox-orb，面板贴着蛋弹出 + E 快捷键）

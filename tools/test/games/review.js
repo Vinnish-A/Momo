@@ -1,6 +1,12 @@
 ([game, profile, shots, vr, assist]) => {
   window.kind = game;
-  window.WW = { bus: { on() {}, emit() {} } };
+  // The isolated game harness has no live room. Model the silence and
+  // restore events that focus.js reads during a jump.
+  let audioCut = 'restore';
+  window.WW = {
+    bus: { on() {}, emit() {} },
+    audio: {state: () => ({cut:audioCut}), cut(mode) {audioCut=mode;}, sting() {}}
+  };
   const wait = (ms) => new Promise((r) => native(r, ms)),
     native = window.setTimeout;
   let t = 0,

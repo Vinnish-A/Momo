@@ -1,158 +1,165 @@
+// 868 has two different clocks. The figure in the archive walks while the
+// footage is paused. The live impact starts only after closing the window.
 (function ({ WW }) {
-  const B = WW.bus, D = () => WW.director;
-  const face = '/motions/assets/horror/curtain_peek_juon.png';
-  const silhouette = '/img/room/creep/fig_corner_night.png';
-  // 第一次在椅背和窗帘之间露头。她往前走时，肩膀留在暗处。
-  function behindChair(host, duration) {
-    const body = document.createElement('div');
-    body.className = 'archive-shadow';
-    body.style.cssText = 'position:absolute;z-index:4;pointer-events:none;left:26%;top:6%;width:14.6%;height:43%;' +
-      'background:url('+silhouette+') top center / 100% auto no-repeat;' +
-      'mask-image:radial-gradient(ellipse 59% 61% at 60% 43%,black 48%,transparent 99%)';
-    host.append(body);
-    body.animate([{opacity:1},{opacity:1,offset:.55},{opacity:0}],duration).onfinish = () => body.remove();
+  const B=WW.bus;
+  const models=import('/motions/motions/archive-868.js');
+  const full='d0868', segment='clip_xiaolin';
+  const noticedAfter=.25;
+  const frame=(id,draw)=>WW.action.frame('archive',id,draw,'replay');
+  let archive, pending;
+  WW.replayImpact=()=>pending;
+
+  // Compile and actually draw a frame before attaching the canvas. Closing
+  // while the replay buffers must still show the start of the lunge.
+  async function prepareImpact() {
+    const [{liveImpact},T]=await Promise.all([models,import('three')]);
+    const actor=liveImpact(WW.stage.rig);
+    const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+    const camera=new T.PerspectiveCamera(42,1,.01,3);
+    const scene=new T.Scene();
+    scene.add(actor.root);
+    const canvas=renderer.domElement;
+    canvas.className='replay-slam';
+    let w=0,h=0;
+    function draw(t){
+      if(w!==innerWidth || h!==innerHeight){
+        w=innerWidth; h=innerHeight;
+        renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt(2200000/(w*h))));
+        renderer.setSize(w,h,false);
+        camera.aspect=w/h; camera.updateProjectionMatrix();
+      }
+      actor.pose(t,camera.aspect,WW.safeMode);
+      renderer.render(scene,camera);
+    }
+    const glass=WW.audio.preload(['pound_take']);
+    draw(.1);
+    await glass;
+    return { canvas,draw,dispose(){
+      canvas.remove();
+      actor.dispose(); renderer.dispose(); renderer.forceContextLoss();
+    }};
   }
-  // 同一张脸始终裁在手指以上。
-  function eye(host) {
-    const slit = document.createElement('div');
-    slit.className = 'archive-slit';
-    slit.style.cssText = 'position:absolute;z-index:4;top:0;height:100%;aspect-ratio:.58;pointer-events:none;'+
-      'background:url('+face+') 25% 30% / 220% auto no-repeat;filter:brightness(.63) saturate(.6);'+
-      'mask-image:radial-gradient(ellipse 50% 50%,#000 38%,rgba(0,0,0,.8) 55%,transparent 100%)';
-    host.append(slit);
-    return slit;
+
+  async function slam(shot) {
+    const {canvas,draw,dispose}=await shot;
+    let t=0,last=null,hit=false;
+    const D=WW.director;
+    try {
+      while (t<.47) {
+        const now=await new Promise(requestAnimationFrame);
+        if (D.st.ended || WW.climax?.running || D.kicking) return;
+        if (document.hidden || D.peakOn || WW.ui.launcher?.isOpen() || WW.ui.vodPlayer.isOpen()) { last=null; continue; }
+        if(!canvas.isConnected) {
+          (document.fullscreenElement || document.body).append(canvas);
+        }
+        if(last!=null) t=Math.min(hit ? .47 : .10,t+Math.min(.05,(now-last)/1000));
+        last=now;
+        frame('archive_live_impact',()=>draw(t));
+        if(!hit && t>=.1) {
+          hit=true;
+          WW.audio.sfx('pound_take',{bus:'fx',variant:WW.safeMode?3:6,gain:WW.safeMode?-7:0});
+          D.st.said.endSlam=true;
+          D.save();
+          // The replay has already released its pen rest and the edge peek.
+          // Settle the real host behind the close-up; never wake an empty chair.
+          if(!D.herAway && !WW.story.current.absent && !WW.stage.herHidden &&
+             WW.stage.performer.mode==='study' && !WW.action.busy()) {
+            WW.stage.resumeWriting();
+          }
+        }
+      }
+    } finally {
+      dispose();
+      WW.action.endTrack('archive',hit);
+      pending=null;
+    }
+    B.emit('replay:slammed');
   }
-  let archive, mark, hum, scratch, flash;
+
   function clear() {
-    document.querySelector('.vod-video .archive-shadow')?.remove();
-    flash?.remove(); flash = null;
-    mark?.remove();
-    mark = null;
-    hum?.stop();
-    scratch?.stop();
-    hum = scratch = null;
+    if(!archive?.mode) return;
+    const a=archive;
+    a.figure.root.visible=false;
+    // Seeking or tapping pause without seeing motion never moves her closer.
+    if(a.mode==='approach' && a.noticed){
+      WW.store.set('archiveDistance',Math.min(8.8,a.time));
+    }
+    a.mode=null;
+    a.hum?.stop(); a.scratch?.stop();
+    a.hum=a.scratch=null;
+    WW.action.endTrack('archive');
   }
-  B.on('vod:open', ({ id,vod }) => {
+
+  // Advance from a real, visible frame of the replay WebGL stage. The
+  // performer has its own pause; the curtain, table and chair still occlude.
+  function step(a,now) {
+    if(!a.mode || archive!==a) return;
+    if(document.hidden || WW.ui.launcher?.isOpen()) { a.last=null; return; }
+    const flash=a.mode==='flash';
+    if(a.last!=null) a.time+=Math.min(.09,Math.max(0,now-a.last)/1000);
+    a.last=now;
+    if(flash && a.time>=.38) { clear(); return; }
+    frame('archive_'+a.mode,()=>a.figure.pose(a.time,flash));
+    if(flash)return;
+    a.scratch?.panTo?.(a.figure.root.position.x * 1.4);
+    if(!a.noticed && a.time-a.start>=noticedAfter){
+      a.noticed=true;
+      if(a.id===full)B.emit('replay:shadow');
+    }
+  }
+
+  // Called once at the end of the actual VOD stage load, before playback.
+  WW.mountReplayTrace=async stage=>{
+    const a=archive;
+    if(!a) return;
+    const {recording}=await models;
+    if(archive!==a) return;
+    a.figure=recording(stage);
+    a.off=stage.on('frame',({now})=>step(a,now));
+    a.figure.root.visible=true;
+    stage.renderer.compile(stage.scene,stage.camera);
+    a.figure.root.visible=false;
+  };
+  B.on('vod:open',({id,vod})=>{
+    if(id!==full && id!==segment) return;
+    const at=vod.moments.find(m=>m.id==='xiaolin').at;
+    const shot=id===full && !pending && !WW.director.st.said.endSlam ? prepareImpact():null;
+    archive={id,at,shot};
+    WW.audio.preload(['lamp_hum','glass_creak']);
+  });
+  B.on('vod:close',({id,reason})=>{
+    if(id!==archive?.id)return;
+    const {off,figure,shot}=archive;
+    clear(); off?.(); figure?.dispose();
+    archive=null;
+    if(!shot) return;
+    if(reason==='button'||reason==='close') {
+      pending=slam(shot);
+    } else shot.then(s=>s.dispose());
+  });
+
+  // Crossing this time by scrubbing never emits vod:cross. The flash itself
+  // has no sound cue, including on repeat visits.
+  B.on('vod:cross',({id,moment})=>{
+    const a=archive;
+    if(id!==a?.id || !a.figure || moment!=='xiaolin' || a.mode)return;
+    a.mode='flash'; a.time=0; a.last=null;
+    step(a,performance.now());
+  });
+  B.on('vod:seek',clear);
+  B.on('vod:play',clear);
+  B.on('vod:pause',({id,t,manual})=>{
+    const a=archive;
+    if(!a || a.id!==id)return;
     clear();
-    archive = null;
-    if (id !== 'd0868' && id !== 'clip_xiaolin') return;
-    for (const src of [face, silhouette]) { const preload = new Image(); preload.src = src; }
-    const at = vod.moments.find(m => m.id === 'xiaolin').at;
-    archive = { id, at, last:-1, seen:false, inside:false };
+    if(!manual || !a.figure || t<a.at-14 || t>=a.at+21) return;
+    a.mode='approach';
+    a.noticed=false;
+    a.last=null;
+    a.start=a.time=WW.store.get('archiveDistance',0);
+    step(a,performance.now());
+    a.hum=WW.audio.sfx('lamp_hum',{bus:'fx',gain:6,loop:true});
+    a.scratch=WW.audio.sfx('glass_creak',{gain:-14,pan:a.figure.root.position.x*1.4,loop:true,rate:.76});
   });
-  B.on('vod:close', () => { clear(); archive=null; disarm(); });
-  function inside({id,t}) { return id === archive?.id && t >= archive.at-14 && t < archive.at+21; }
-  // 真正播放过这个点才闪，拖动、悬停不泄露画面。重看同一段仍然能看见。
-  B.on('vod:cross', ({id, moment}) => {
-    if (id !== archive?.id || moment !== 'xiaolin' || mark) return;
-    const host = document.querySelector('.vod-video');
-    behindChair(host, 380);
-    const glint = flash = eye(host);
-    Object.assign(glint.style, FROM[0]);
-    glint.animate([{opacity:.94}, {opacity:.82, offset:.64}, {opacity:0}], 380).onfinish = () => {
-      glint.remove();
-      if (flash === glint) flash = null;
-    };
-  });
-  function advance() {
-    const n = Math.min(3, WW.store.get('archiveDistance',0)+1);
-    WW.store.set('archiveDistance',n);
-    return n;
-  }
-  function position(e) {
-    if (!archive || e.id !== archive.id) return;
-    const here = inside(e);
-    if (here && archive.seen && (!archive.inside || e.t < archive.last-5)) {
-      advance();
-      archive.replayed = true;
-    }
-    archive.seen ||= here;
-    archive.inside = here;
-    archive.last = e.t;
-    if (!here) clear();
-  }
-  B.on('vod:time', position);
-  B.on('vod:seek', e => { clear(); disarm(); position(e); });
-  B.on('vod:play', () => { clear(); disarm(); });
-  B.on('vod:pause', e => {
-    if (!inside(e) || mark) return;
-    position(e);
-    const n = archive.replayed ? WW.store.get('archiveDistance') : advance();
-    archive.replayed = false;
-    document.querySelector('.vod-video .archive-shadow')?.remove();
-    flash?.remove(); flash = null;
-    approach(n-1, [8800,4700,1][n-1]);
-    if (e.manual && e.id === 'd0868') B.emit('replay:shadow');
-  });
-  const CLOSE = { left:'-6%', top:'0%', height:'100%', opacity:1, backgroundSize:'220% auto', backgroundPosition:'25% 30%' };
-  const FROM = [{ left:'31.2%', top:'9%', height:'29%', opacity:.86, backgroundSize:'164% auto', backgroundPosition:'10% 18%' },
-    { left:'16%', top:'16%', height:'45%', opacity:.84 }, CLOSE];
-  function approach(from, duration) {
-    const host = document.querySelector('.vod-video');
-    if (from === 0) behindChair(host, duration * .38);
-    mark = eye(host);
-    hum = WW.audio.sfx('lamp_hum',{bus:'fx',gain:6,loop:true});
-    scratch = WW.audio.sfx('glass_creak',{gain:-14,pan:-.36,loop:true,rate:.76});
-    return mark.animate([FROM[from],CLOSE], { duration, easing:'ease-in', fill:'both' });
-  }
-
-  // 868 播到头（act-2「播完的那一下」）：停在最后一帧，人影接着靠过来；他去关窗口，或者人影到了最近，脸撞满画面，窗口自己关掉。
-  // 他在看别的页面就停着等；走到一半切走，回来重走一遍。整局只撞一次。
-  let armed = null;
-  function disarm() { armed?.abort(); armed = null; }
-  B.on('vod:end', ({id}) => {
-    if (id !== 'd0868' || D().st.said.endSlam || D().peakOn || WW.climax?.running) return;
-    D().vodPeek = null;   // 她先回座位，窗口一关看到的是她在写字
-    const life = armed = new AbortController(), on = { capture:true, signal:life.signal };
-    const slab = new Image();
-    slab.src = face;
-    let walk, timer;
-    const start = () => {
-      clear();
-      clearTimeout(timer);
-      if (document.hidden) return;
-      timer = setTimeout(() => {
-        walk = approach(Math.min(1, Math.max(0, (WW.store.get('archiveDistance') || 0) - 1)), 4200);
-        walk.onfinish = slam;
-      }, 700);
-    };
-    life.signal.addEventListener('abort', () => { clearTimeout(timer); if (walk) walk.onfinish = null; });
-    async function slam() {
-      disarm();
-      D().st.said.endSlam = true;
-      D().save();
-      await slab.decode();
-      const hit = document.createElement('div');
-      hit.className = 'replay-slam';
-      hit.append(slab);
-      (document.fullscreenElement || document.body).append(hit);
-      WW.audio.sfx('pound_heavy', { bus:'fx', gain:3 });
-      WW.audio.sting({ pre:0 });
-      clear();
-      setTimeout(() => {
-        hit.remove();
-        WW.ui.vodPlayer.close('slam');
-        WW.stage.gaze('desk');
-        B.emit('replay:slammed');
-      }, 620);
-    }
-    const shut = '.mw-vod .mback, .mw-vod .icon-btn.x';
-    const grab = e => {
-      // 他去拖进度：先让他接着看，人影退回去，下次播到头再来
-      if (e.type === 'pointerdown' && e.target.closest?.('.mw-vod .scrub')) { clear(); disarm(); return; }
-      if (e.type === 'keydown' ? e.key !== 'Escape' : !e.target.closest?.(shut)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (armed) slam();
-    };
-    for (const type of ['pointerdown','click','keydown']) document.addEventListener(type, grab, on);
-    document.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse' || !mark) return;
-      const x = document.querySelector('.mw-vod .icon-btn.x').getBoundingClientRect();
-      if (e.target.closest?.('.mw-vod .mback') || Math.hypot(e.clientX-x.x-x.width/2, e.clientY-x.y-x.height/2) < 90) slam();
-    }, on);
-    document.addEventListener('visibilitychange', start, on);
-    start();
-  });
-
+  document.addEventListener('visibilitychange',()=>{ if(archive)archive.last=null; });
 })(window);

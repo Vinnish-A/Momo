@@ -119,9 +119,8 @@ export async function play(g) {
   const figBase = `img/scene/behind_you${phoneish ? '_phone' : ''}_figure${light === 'day' ? '_day' : ''}`;
   const figP = G.firstImg([...(phoneish ? [figBase + '_lift.jpg'] : []), figBase + '.jpg', ...(G.config.behind || [])]);
   const flashP = safe ? Promise.resolve(null) : G.firstImg(o.collage || ['img/collage/chairface.jpg', ...G.config.collage]).then((im) => im || figP);
-  const faceP = safe ? Promise.resolve(null) : G.firstImg(o.faceArt || ['img/scare/hanky_doodle_sq.jpg', 'img/scare/real_wrong_sq.jpg', 'img/scare/real_tears_sq.jpg', 'img/scare/real_sq.jpg']);
   const faceWideP = safe ? Promise.resolve(null) : G.firstImg(o.faceWide || ['img/scare/hanky_doodle.jpg', 'img/scare/real_wrong.jpg', 'img/scare/real_tears.jpg']);
-  for (const ip of [figP, flashP, faceP, faceWideP]) ip.then((im) => { try { if (im) WW.fx?.preload?.([im.src]); } catch (e) { /* ignore */ } });
+  for (const ip of [figP, flashP, faceWideP]) ip.then((im) => { try { if (im) WW.fx?.preload?.([im.src]); } catch (e) { /* ignore */ } });
   const FOCUS = [
     [/behind_you_phone_figure.*_lift/, { f: [0.25, 0.09], p: [0.19, 0.5], w: [0.33, 0.54], fl: 'contrast(1.12) saturate(.7)' }],
     [/behind_you_phone_figure/, { f: [0.25, 0.09], p: [0.19, 0.5], w: [0.33, 0.54] }],
@@ -1268,8 +1267,7 @@ export async function play(g) {
       sound: [() => hit({ gain: -2, dur: 0.42 }), { name: () => real('glitch_stut', { gain: -5 }, null), delay: fm }],
       content(stg, ctl) {
         const { img, vg } = dress(stg, A2, { filter: 'brightness(1.14) contrast(1.15)', scale: 1.04 });
-        const tall = frameRect().height > frameRect().width * 1.1;
-        ctl.at(fm, () => { if (img) { img.style.transform = tall ? 'scale(1.6)' : 'scale(2.4)'; img.style.filter = tall ? 'brightness(2.3) contrast(1.35) grayscale(.35)' : 'brightness(1.7) contrast(1.6) grayscale(.35)'; } });
+        ctl.at(fm, () => { if (img) { img.style.transform = 'scale(2.4)'; img.style.filter = 'brightness(1.7) contrast(1.6) grayscale(.35)'; } });
         ctl.at(fm + 520, () => vg?.remove());
         return null;
       },
@@ -1289,18 +1287,15 @@ export async function play(g) {
     const r = Math.max(14, rpx);
     return { left: x - r, top: y - r, width: r * 2, height: r * 2 };
   }
-  async function faceZoom(p, sq, wide, onHold) {
+  async function faceZoom(p, im, onHold) {
     if (!fxOk()) { onHold?.(); await g.sleep(FACE_HOLD); return; }
-    const r = frameRect(), tall = r.height > r.width;
-    const im = (!tall && wide) || sq;
+    const r = frameRect();
     const ar = headRect(p);
     const ax = ar.left, ay = ar.top, sx = ar.width / r.width, sy = ar.height / r.height;
     const h = WW.fx.hit({
-      frame: hitFrame(), image: im.src, pos: im === wide ? '42% 50%' : '50% 42%', ms: FACE_STEP * FACE_STEPS + FACE_HOLD, passThrough: true, stimulus: 'scare', after: 'snap',
+      frame: hitFrame(), image: im.src, pos: '42% 50%', ms: FACE_STEP * FACE_STEPS + FACE_HOLD, passThrough: true, stimulus: 'scare', after: 'snap',
       content(stg, ctl) {
         stg.classList.add('wwg-hk-fx');
-        const img = stg.querySelector('img');
-        if (img && tall) Object.assign(img.style, { inset: 'auto', left: '-9%', top: '50%', width: '118%', height: 'auto', aspectRatio: '1', transform: 'translateY(-50%)' });
         stg.append(el('div', { class: 'ln' }), grainEl());
         const box = stg.parentNode;
         box.style.transformOrigin = '0 0';
@@ -1651,7 +1646,7 @@ export async function play(g) {
   } else {
     scary = true;
     S.phase = 'face';
-    const [faceSq, faceWide, sagBuf] = await Promise.all([faceP, faceWideP, sagP]);
+    const [faceWide, sagBuf] = await Promise.all([faceWideP, sagP]);
     await g.sleep(600);
     g.check();
     // 同一帧：所有人都转过来对着你（你在他们身后），空白的名牌变成你的名字，蜡烛一抖，一圈椅子吱一声，歌往下塌
@@ -1669,7 +1664,7 @@ export async function play(g) {
     }
     const cutAll = () => { stopMusic(); sagH?.then((h) => { try { h?.stop?.(); } catch (e) { /* ignore */ } }); silence(true); };
     A.vibrate(safe ? 0 : [120, 60, 200]);
-    if (!safe && (faceSq || faceWide)) await faceZoom(blank, faceSq || faceWide, faceWide, cutAll);
+    if (!safe && faceWide) await faceZoom(blank, faceWide, cutAll);
     else { cutAll(); await g.sleep(1000); }
     cutAll();
     await g.sleep(1400);

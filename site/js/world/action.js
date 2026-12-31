@@ -265,7 +265,7 @@
     return request(planRequest(spec), Object.assign({ source: 'mogents' }, opt));
   }
 
-  // The corridor and room 314 have independent bodies and advance only on simulation frames.
+  // Independent actors (corridor, room 314, VOD) advance only on simulation frames.
   const tracks = new Map();
   function endTrack(actor, done = true) {
     const rec = tracks.get(actor);
@@ -275,10 +275,10 @@
     emit('action:end', end);
     return end;
   }
-  function frame(actor, id, draw) {
+  function frame(actor, id, draw, source = 'tongzilou') {
     if (tracks.get(actor)?.id !== id) {
       endTrack(actor);
-      const rec = { id, actor, slot:false, startedAt:now(), source:'tongzilou' };
+      const rec = { id, actor, slot:false, startedAt:now(), source };
       tracks.set(actor, rec);
       emit('action:start', rec);
     }

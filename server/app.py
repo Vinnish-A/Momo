@@ -30,7 +30,7 @@ MOTIONS = ROOT / 'Motions'
 MOMO_MODEL = MOTIONS / 'site/models/momo-aloof.vrm'
 MOMO_WRAITH_MODEL = MOTIONS / 'site/models/momo-wraith.vrm'
 MOTION_IMAGES = MOTIONS / 'assets/momo-games/img'
-MOTION_IMAGE_DIRS = ('breach', 'eye', 'games', 'phone', 'real', 'room', 'scare', 'scene', 'vol', 'vr')
+MOTION_IMAGE_DIRS = ('breach', 'eye', 'games', 'phone', 'real', 'room', 'scare', 'scene', 'vr')
 MOTION_VIDEOS = MOTIONS / 'assets/momo-games/video'
 
 log = logging.getLogger('momo')

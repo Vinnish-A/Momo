@@ -632,6 +632,7 @@ export async function createStage(host, opts = {}) {
 
   // ---------- layout: a 16:9 frame that covers the host ----------
   const frame = { hw: 1, hh: 1, vw: 1, vh: 1, ox: 0, oy: 0, dpr: 1 };
+  let lowerView = false;
   let sharp = 1;                       // 画面要被放大多少倍：先画细，推近时不糊（同桌推近）
   let paused = false, stir = false;   // stir：暂停以后只有她还在动（第四幕起慢慢抬头）
   function layout() {
@@ -641,7 +642,7 @@ export async function createStage(host, opts = {}) {
     Object.assign(frame, { hw, hh, vw, vh, ox: (vw - hw) / 2, oy: (vh - hh) / 2 });
     frame.dpr = Math.min(window.devicePixelRatio || 1, o.mode === 'vod' ? 1 : 1.5) * (o.pixelRatio || 1);
     frame.dpr = Math.min(frame.dpr * sharp, Math.max(frame.dpr, Math.sqrt(3.6e6 / (hw * hh))));
-    renderer.setPixelRatio(frame.dpr); renderer.setSize(hw, hh, false);
+    renderer.setPixelRatio(frame.dpr); renderer.setSize(hw, hh * (lowerView ? 1.2 : 1), false);
     fx.width = Math.round(hw * frame.dpr); fx.height = Math.round(hh * frame.dpr);
     Object.assign(room.style, { width: vw + 'px', height: vh + 'px' });
     rain.layout(vw, vh);
@@ -697,7 +698,7 @@ export async function createStage(host, opts = {}) {
       const f = camState.zoomAt || [0.5, 0.42];
       offX = clamp(f[0] * frame.vw * (Z - 1) + frame.ox, 0, frame.vw * Z - frame.hw); offY = clamp(f[1] * frame.vh * (Z - 1) + frame.oy, 0, frame.vh * Z - frame.hh);
     }
-    camera.setViewOffset(frame.vw * Z, frame.vh * Z, offX, offY, frame.hw, frame.hh);
+    camera.setViewOffset(frame.vw * Z, frame.vh * Z, offX, offY, frame.hw, frame.hh * (lowerView ? 1.2 : 1));
     // 手部机位只拍纸面往上 15 cm：她低头、前倾时垂下来的头发和脸不会贴在镜头上糊满画面。翻页时手提着纸抬得更高，那一会儿放到 29 cm，不然手指被切成几截
     camera.near = camState.shot === 'hand' ? Math.max(0.03, effPos.distanceTo(effLook) - (hcam.tall ? 0.29 : 0.15)) : 0.03;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -898,6 +899,8 @@ export async function createStage(host, opts = {}) {
     if (now < loop.frozenUntil) { glitch.skipped += el / 1000; return false; } // hiccup: the picture holds
     let dt = Math.min(el / 1000, directed() || orch.run ? .4 : 1 / 15);
     if (glitch.skipped > 0) { dt = Math.min(0.6, glitch.skipped + dt); glitch.skipped = 0; } // ...then jumps ahead
+    // A slow frame must not swallow the handoff, release or descent.
+    if (perf.layers.body?.name === 'pen_confront') dt = Math.min(dt, 1 / 15);
     if (loop.jumped) { loop.jumped = false; dt = 1 / 60; }
     // 低帧率时补齐演出经过的时间。每次物理步进仍不超过原来的 1/15 秒。
     const steps = Math.ceil(dt * 15);
@@ -1365,128 +1368,8 @@ export async function createStage(host, opts = {}) {
     if (side === 'bottom') return { side, force: { tx: vx, ty: C.b + iod * 0.45, which: 'mid', kind: 'gap', roll: sgn * tilt * 0.8, pitch: -0.1 } };
     return { side, force: { tx: vx, ty: C.t - iod * 0.5, which: 'mid', kind: 'gap', roll: sgn * tilt * 0.8, pitch: 0.12 } };
   }
-  // style 'tilt' (the replay over the player, ending §6.1; the newsreader under the doily): her whole head tipped over
-  // ~40 degrees, all of her face in the strip the panel leaves (left/right/top/bottom of the player), the shoulder leant
-  // into the edge, eyes on the lens, blank, no blink, hair hanging straight down. animate ms (default 1300): she leans in,
-  // slow at first, the last part in two stop-motion jumps, then holds dead still; animate 0: there on this frame. Held
-  // until peekAround(null) / the panel goes (hold: ms to end it by itself), then a hard cut back to writing.
-  // A strip narrower than her face: her face is centred on it all the same and the panel's edge cuts it. Never fails
-  // for want of room; only when she is busy (another special, the hand shot, ...).
-  // 回放露出一只眼时下眼睑挂一道血，手机从上沿露出的双眼不流血。
-  // 眼角和眼睑跟着脸投影，只取照片里的虹膜，瞳孔始终盯住镜头。
+  // 所有直播探头只用小虹膜原图。眼角跟着骨架投影，遮挡决定露出哪一眼。
   const teye = { cv: null, c: null, on: false, eyes: [], plate: null, loading: null, drawn: false };
-  function teyeFallback(b) {
-    // eye_open.jpg (1200x500): the iris painted out to sclera, a small dark iris in its place, no reflection; veins; the
-    // socket darkened and greyed; feathered to nothing outside the eye
-    const W = b.naturalWidth || b.width, H = b.naturalHeight || b.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const c = cv.getContext('2d'), sx = W / 1200, sy = H / 500, ic = [588 * sx, 228 * sy];
-    c.filter = 'saturate(0.45) brightness(0.86) contrast(1.08)'; c.drawImage(b, 0, 0, W, H); c.filter = 'none';
-    // the old iris out: sclera, shaded towards the lids
-    const g0 = c.createRadialGradient(ic[0], ic[1], 0, ic[0], ic[1], 125 * sx); g0.addColorStop(0, '#bfc3c9'); g0.addColorStop(0.75, '#a9adb4'); g0.addColorStop(1, 'rgba(160,163,170,0)');
-    c.save(); c.beginPath(); c.ellipse(ic[0], ic[1] + 4 * sy, 124 * sx, 98 * sy, 0, 0, Math.PI * 2); c.clip(); c.fillStyle = g0; c.fillRect(0, 0, W, H);
-    // under the upper lid a shadow line
-    const gl0 = c.createLinearGradient(0, ic[1] - 100 * sy, 0, ic[1] - 40 * sy); gl0.addColorStop(0, 'rgba(40,36,38,0.75)'); gl0.addColorStop(1, 'rgba(40,36,38,0)'); c.fillStyle = gl0; c.fillRect(0, 0, W, H);
-    // veins: thin grey-red, from the corners in
-    const R = makeRng(41); c.lineCap = 'round';
-    for (let i = 0; i < 26; i++) {
-      const left = i % 2 === 0, x0 = ic[0] + (left ? -1 : 1) * R.range(95, 130) * sx, y0 = ic[1] + R.range(-60, 70) * sy;
-      c.strokeStyle = `rgba(${Math.round(R.range(120, 160))},${Math.round(R.range(40, 60))},${Math.round(R.range(45, 60))},${R.range(0.25, 0.6).toFixed(2)})`; c.lineWidth = R.range(0.6, 1.8) * sx;
-      c.beginPath(); c.moveTo(x0, y0); let x = x0, y = y0; for (let k = 0; k < 5; k++) { x += (left ? 1 : -1) * R.range(8, 18) * sx; y += R.range(-7, 7) * sy; c.lineTo(x, y); } c.stroke();
-    }
-    // the small, near-black iris: the pupil most of it, a thin dull brown ring, no glint
-    const ri = 58 * sx, gi = c.createRadialGradient(ic[0], ic[1], 0, ic[0], ic[1], ri);
-    gi.addColorStop(0, '#040304'); gi.addColorStop(0.62, '#070506'); gi.addColorStop(0.82, '#1c1411'); gi.addColorStop(0.95, '#0d0a09'); gi.addColorStop(1, 'rgba(13,10,9,0)');
-    c.fillStyle = gi; c.beginPath(); c.arc(ic[0], ic[1], ri, 0, Math.PI * 2); c.fill();
-    // a dull wet sheen, low and wide (no point catch-light)
-    const gs = c.createRadialGradient(ic[0] - 30 * sx, ic[1] + 30 * sy, 0, ic[0] - 30 * sx, ic[1] + 30 * sy, 90 * sx); gs.addColorStop(0, 'rgba(220,226,235,0.08)'); gs.addColorStop(1, 'rgba(220,226,235,0)');
-    c.fillStyle = gs; c.fillRect(0, 0, W, H); c.restore();
-    // the lower lid rim a little red and wet
-    c.strokeStyle = 'rgba(120,40,42,0.45)'; c.lineWidth = 3 * sx; c.beginPath(); c.ellipse(ic[0] - 20 * sx, ic[1] + 8 * sy, 250 * sx, 112 * sy, 0, 0.18 * Math.PI, 0.82 * Math.PI); c.stroke();
-    // the socket: bruised grey, deeper under the eye
-    const gk = c.createRadialGradient(ic[0], ic[1] + 30 * sy, 140 * sx, ic[0], ic[1] + 30 * sy, 420 * sx); gk.addColorStop(0, 'rgba(40,38,48,0)'); gk.addColorStop(0.5, 'rgba(36,34,44,0.45)'); gk.addColorStop(1, 'rgba(20,18,24,0.7)');
-    c.globalCompositeOperation = 'multiply'; c.fillStyle = gk; c.fillRect(0, 0, W, H);
-    const gu = c.createRadialGradient(ic[0], ic[1] + 150 * sy, 10 * sx, ic[0], ic[1] + 150 * sy, 300 * sx); gu.addColorStop(0, 'rgba(70,64,80,1)'); gu.addColorStop(1, 'rgba(255,255,255,1)');
-    c.fillStyle = gu; c.fillRect(0, ic[1] + 95 * sy, W, H); c.globalCompositeOperation = 'source-over';
-    return { im: cv, ic, boxW: 606 * sx };
-  }
-  function teyeMask(src, ic, open, ax = 0.78, ay = 0.56) {
-    // feathered ellipse round the eye (a little past the socket): it sinks into her face, not onto it
-    const W = src.width, H = src.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    c.drawImage(src, 0, 0); c.globalCompositeOperation = 'destination-in';
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.setTransform(open * ax, 0, 0, open * ay, ic[0], ic[1] + open * 0.06); c.fillStyle = g; c.fillRect(-1, -1, 2, 2);
-    // the socket's grey runs on into her shadowed skin: the plate's outer ring darkened towards its edge
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop';
-    const d = c.createRadialGradient(ic[0], ic[1], open * 0.36, ic[0], ic[1], open * 0.72); d.addColorStop(0, 'rgba(46,46,62,0)'); d.addColorStop(0.45, 'rgba(46,46,62,0.35)'); d.addColorStop(1, 'rgba(52,52,70,0.75)');
-    c.fillStyle = d; c.fillRect(0, 0, W, H);
-    return cv;
-  }
-  // the photo eye built into an almond opening of her own eye's shape: the photo's sclera (the old big iris painted out
-  // with stamps of its own bloodshot white), a small near-black iris (~21% of the opening, a hair towards the nose: on
-  // the lens), her own thick anime upper lid line and lashes over it, a thin reddened lower lid, the socket around it
-  // in shadow. Her drawn eye is closed underneath while it shows. Inner corner on the right (noseLeft false).
-  function teyeCompose(im, m, tear) {
-    const E = 620, W = 1000, H = 640, ic = [500, 300], ic0 = m.iris_centre_px || [im.naturalWidth / 2, im.naturalHeight * 0.44], ir0 = m.iris_r_px || 160;
-    const R = makeRng(tear ? 77 : 31), ri = E * 0.105, iris = [ic[0] + E * 0.022, ic[1] + E * 0.004];
-    const O = [ic[0] - E / 2, ic[1] - E * 0.015], I = [ic[0] + E / 2, ic[1] + E * 0.025];
-    const upY = iris[1] - ri - E * 0.004, loY = iris[1] + ri + E * 0.15, cy = (apex) => (apex - 0.125 * (O[1] + I[1])) / 0.75;
-    const up = [[ic[0] - E * 0.3, cy(upY)], [ic[0] + E * 0.26, cy(upY)]], lo = [[ic[0] - E * 0.28, cy(loY)], [ic[0] + E * 0.3, cy(loY)]];
-    const almond = (c) => { c.beginPath(); c.moveTo(O[0], O[1]); c.bezierCurveTo(up[0][0], up[0][1], up[1][0], up[1][1], I[0], I[1]); c.bezierCurveTo(lo[1][0], lo[1][1], lo[0][0], lo[0][1], O[0], O[1]); c.closePath(); };
-    const mk = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; };
-    // sclera layer: a dry, dull white, pinker and darker towards the corners; the photo's own white over it as a faint
-    // texture (its big iris masked out); bloodshot from the corners in
-    const sc = mk(), s2 = sc.getContext('2d');
-    const bw = s2.createRadialGradient(iris[0], iris[1], ri, iris[0], iris[1], E * 0.5); bw.addColorStop(0, 'rgb(188,182,180)'); bw.addColorStop(0.55, 'rgb(168,156,155)'); bw.addColorStop(1, 'rgb(128,108,108)');
-    s2.fillStyle = bw; s2.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) { const x = ic[0] + R.range(-0.5, 0.5) * E, y = ic[1] + R.range(-0.2, 0.25) * E, r = R.range(3, 14); s2.fillStyle = R.chance(0.5) ? `rgba(150,96,96,${R.range(0.04, 0.1).toFixed(3)})` : `rgba(210,204,200,${R.range(0.03, 0.08).toFixed(3)})`; s2.beginPath(); s2.arc(x, y, r, 0, Math.PI * 2); s2.fill(); }
-    { const tx = mk(), t2 = tx.getContext('2d'); t2.filter = 'grayscale(0.4) brightness(0.9)'; t2.drawImage(im, ic[0] - ic0[0], ic[1] - ic0[1]); t2.filter = 'none';
-      t2.globalCompositeOperation = 'destination-out'; const hole = t2.createRadialGradient(ic[0], ic[1], ir0 + 10, ic[0], ic[1], ir0 + 60); hole.addColorStop(0, 'rgba(0,0,0,1)'); hole.addColorStop(1, 'rgba(0,0,0,0)'); t2.fillStyle = hole; t2.fillRect(0, 0, W, H);
-      s2.globalAlpha = 0.22; s2.globalCompositeOperation = 'luminosity'; s2.drawImage(tx, 0, 0); s2.globalCompositeOperation = 'source-over'; s2.globalAlpha = 1; }
-    s2.lineCap = 'round';
-    const vein = (x0, y0, dir, n, w, al) => { let x = x0, y = y0, ww = w; s2.strokeStyle = `rgba(${Math.round(R.range(120, 158))},${Math.round(R.range(26, 44))},${Math.round(R.range(30, 44))},${al.toFixed(2)})`;
-      for (let k = 0; k < n; k++) { const nx = x + dir * R.range(8, 20), ny = y + R.range(-8, 8); s2.lineWidth = ww; s2.beginPath(); s2.moveTo(x, y); s2.lineTo(nx, ny); s2.stroke(); if (R.chance(0.3) && ww > 0.9) vein(nx, ny, dir, Math.max(2, n - k - 2), ww * 0.6, al * 0.8); x = nx; y = ny; ww = Math.max(0.6, ww * 0.88); } };
-    for (let i = 0; i < 16; i++) { const fromO = i % 2 === 0; vein(fromO ? O[0] + E * R.range(0.03, 0.1) : I[0] - E * R.range(0.05, 0.1), ic[1] + E * R.range(-0.05, 0.1), fromO ? 1 : -1, 8 + (R() * 7 | 0), R.range(1.2, 2.6), R.range(0.35, 0.7)); }
-    for (let i = 0; i < 6; i++) { const x0 = iris[0] + E * R.range(-0.22, 0.22); vein(x0, loY - E * 0.01, R.chance(0.5) ? 1 : -1, 4, R.range(0.9, 1.6), R.range(0.3, 0.5)); }
-    // shading inside the opening: the corners and under the upper lid in shadow (a ball, not a disc)
-    const v = s2.createRadialGradient(iris[0], ic[1] + E * 0.02, E * 0.12, iris[0], ic[1] + E * 0.02, E * 0.52); v.addColorStop(0, 'rgba(18,10,12,0)'); v.addColorStop(1, 'rgba(18,10,12,0.42)'); s2.fillStyle = v; s2.fillRect(0, 0, W, H);
-    const ul = s2.createLinearGradient(0, upY - E * 0.02, 0, upY + E * 0.1); ul.addColorStop(0, 'rgba(14,9,11,0.5)'); ul.addColorStop(1, 'rgba(14,9,11,0)'); s2.fillStyle = ul; s2.fillRect(0, 0, W, H);
-    // the iris: small, near-black, a soft dark limbal edge into the white, no rim, no glint
-    const ig = s2.createRadialGradient(iris[0], iris[1], 0, iris[0], iris[1], ri * 1.12);
-    ig.addColorStop(0, 'rgb(4,3,4)'); ig.addColorStop(0.55, 'rgb(7,5,6)'); ig.addColorStop(0.82, 'rgba(20,13,14,1)'); ig.addColorStop(0.92, 'rgba(34,22,23,0.85)'); ig.addColorStop(1, 'rgba(50,34,34,0)');
-    s2.fillStyle = ig; s2.beginPath(); s2.arc(iris[0], iris[1], ri * 1.12, 0, Math.PI * 2); s2.fill();
-    for (let i = 0; i < 40; i++) { const a = R.range(0, Math.PI * 2), r0 = ri * R.range(0.45, 0.6), r1 = ri * R.range(0.78, 0.95); s2.strokeStyle = `rgba(40,26,24,${R.range(0.12, 0.3).toFixed(2)})`; s2.lineWidth = R.range(0.6, 1.4); s2.beginPath(); s2.moveTo(iris[0] + Math.cos(a) * r0, iris[1] + Math.sin(a) * r0); s2.lineTo(iris[0] + Math.cos(a + R.range(-0.08, 0.08)) * r1, iris[1] + Math.sin(a) * r1); s2.stroke(); }
-    // the wet inner corner
-    const tc = s2.createRadialGradient(I[0] - E * 0.035, I[1], 0, I[0] - E * 0.035, I[1], E * 0.05); tc.addColorStop(0, 'rgba(140,72,72,0.75)'); tc.addColorStop(1, 'rgba(140,72,72,0)'); s2.fillStyle = tc; s2.fillRect(0, 0, W, H);
-
-    const out = mk(), c = out.getContext('2d');
-    // the socket: sunken, bruised grey-blue, running out into her shadowed face
-    c.save(); c.translate(ic[0], ic[1] + E * 0.03); c.scale(1, 0.62);
-    const so = c.createRadialGradient(0, 0, E * 0.2, 0, 0, E * 0.68); so.addColorStop(0, 'rgba(30,27,40,0.82)'); so.addColorStop(0.5, 'rgba(36,33,48,0.55)'); so.addColorStop(1, 'rgba(40,38,54,0)');
-    c.fillStyle = so; c.fillRect(-E, -E, E * 2, E * 2); c.restore();
-    c.save(); almond(c); c.clip(); c.drawImage(sc, 0, 0); c.restore();
-    // the lower lid: a wet reddened rim, a thin dark line under it
-    const lower = () => { c.beginPath(); c.moveTo(O[0], O[1]); c.bezierCurveTo(lo[0][0], lo[0][1], lo[1][0], lo[1][1], I[0], I[1]); };
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    lower(); c.strokeStyle = tear ? 'rgba(128,46,46,0.55)' : 'rgba(150,50,50,0.72)'; c.lineWidth = E * (tear ? 0.016 : 0.022); c.stroke();
-    c.save(); c.translate(0, E * 0.014); lower(); c.strokeStyle = 'rgba(38,22,24,0.85)'; c.lineWidth = E * 0.011; c.stroke(); c.restore();
-    // her upper lid line: thick and dark, heavier to the outer corner, a few lashes flicking out there
-    const upper = () => { c.beginPath(); c.moveTo(O[0], O[1]); c.bezierCurveTo(up[0][0], up[0][1], up[1][0], up[1][1], I[0], I[1]); };
-    upper(); c.strokeStyle = 'rgb(20,12,14)'; c.lineWidth = E * 0.036; c.stroke();
-    c.save(); c.beginPath(); c.rect(0, 0, ic[0] + E * 0.05, H); c.clip(); upper(); c.lineWidth = E * 0.06; c.stroke(); c.restore();
-    const bz = (t) => { const u = 1 - t; return [u * u * u * O[0] + 3 * u * u * t * up[0][0] + 3 * u * t * t * up[1][0] + t * t * t * I[0], u * u * u * O[1] + 3 * u * u * t * up[0][1] + 3 * u * t * t * up[1][1] + t * t * t * I[1]]; };
-    for (let i = 0; i < 3; i++) {
-      const t = 0.03 + i * 0.07, [x, y] = bz(t), len = E * (0.075 - i * 0.012);
-      c.fillStyle = 'rgb(20,12,14)'; c.beginPath(); c.moveTo(x - E * 0.006, y + E * 0.004); c.quadraticCurveTo(x - len * 0.45, y - len * 0.2, x - len, y - len * 0.42 + i * E * 0.012); c.quadraticCurveTo(x - len * 0.4, y - len * 0.02, x + E * 0.012, y - E * 0.006); c.closePath(); c.fill();
-    }
-    if (tear) {
-      // one thin dark-red line from the lower lid, a little off centre, a bead where it stops
-      const t0 = [iris[0] + E * 0.03, loY + E * 0.012]; let x = t0[0], y = t0[1];
-      c.strokeStyle = 'rgba(92,12,14,0.92)'; c.lineCap = 'round';
-      for (let k = 0; k < 12; k++) { const nx = x + R.range(-2.5, 2.5), ny = y + E * 0.032; c.lineWidth = E * (0.011 - k * 0.0005); c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke(); x = nx; y = ny; }
-      c.fillStyle = 'rgba(80,10,12,0.9)'; c.beginPath(); c.ellipse(x, y + 2, E * 0.008, E * 0.011, 0, 0, Math.PI * 2); c.fill();
-    }
-    return { im: out, ic, boxW: E, noseLeft: false, composed: true };
-  }
   // the small-iris photo eyes (art: eye_stare_small[_tear], ~21% iris, white all round): the photo's own eye opening
   // as an almond just inside its lids; the iris nudged a hair towards the nose (both eyes on the lens, not parallel);
   // her own thick anime upper lid line and lashes along the top, a thin dark lower lid; the photo's skin only faintly,
@@ -1539,37 +1422,34 @@ export async function createStage(host, opts = {}) {
     return { im: out, ic: [ic[0] - dir * E * 0.022, ic[1]], ri, boxW: E, noseLeft: dir > 0, composed: true };
   }
   function teyePlate() {
-    if (teye.plates || teye.loading) return teye.loading;
-    const load = (u) => new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = new URL(u, SITE).href; });
-    teye.loading = (async () => {
-      // the approved small-iris plates' geometry, built in: a browser holding an older cached sidecar (no *_small keys)
-      // fell back to the first, big-iris plates (cream white, a wide dark ring: not the approved eye)
-      const SMALL = { eye_stare_small: { size: [1024, 683], iris_centre_px: [510, 318], iris_r_px: 63, eye_box_px: [193, 154, 798, 456], corner_l_px: [193, 352], corner_r_px: [798, 328], lid_top_y: 154, lid_bot_y: 456, iris_frac_of_opening: 0.208 },
-        eye_stare_small_tear: { size: [1024, 683], iris_centre_px: [513, 310], iris_r_px: 61, eye_box_px: [205, 168, 778, 436], corner_l_px: [205, 378], corner_r_px: [778, 325], lid_top_y: 168, lid_bot_y: 436, iris_frac_of_opening: 0.212 } };
-      let meta = {}; try { meta = (await fetch(new URL('img/eye/eye_stare.json', SITE).href, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))) || {}; } catch (e) { /* no sidecar */ }
-      for (const k in SMALL) if (!meta[k]?.corner_l_px) meta[k] = SMALL[k];
-      const out = {}, ibRaw = {};
-      for (const k of ['eye_stare', 'eye_stare_tear']) {
-        const ks = k.replace('eye_stare', 'eye_stare_small'), ms = meta[ks];
-        if (ms?.corner_l_px && ms?.iris_centre_px) {
-          const im = await load(`img/eye/${ks}.png`);
-          if (im) {
-            ibRaw[k === 'eye_stare_tear' ? 'tear' : 'plain'] = { im, m: ms };
-            try { out[k] = teyeComposeSmall(im, ms, k === 'eye_stare_tear'); continue; } catch (e) { /* the older plates */ }
-          }
-        }
-        const im = await load(`img/eye/${k}.png`); if (!im) continue;
-        const m = meta[k] || {}, ic = m.iris_centre_px || [im.naturalWidth / 2, im.naturalHeight * 0.44];
-        const open = m.open_w_px || im.naturalWidth * 0.6; // corner to corner of the eye itself (~620 of 1024 in these plates)
-        try { out[k] = teyeCompose(im, { ...m, iris_centre_px: ic }, k === 'eye_stare_tear'); } catch (e) { const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); out[k] = { im: teyeMask(cv, ic, open, 0.72, 0.5), ic, boxW: open, noseLeft: !!m.nose_left }; }
+    return teye.loading ||= (async () => {
+      const response = await fetch(new URL('img/eye/eye_stare.json', SITE));
+      if (!response.ok) throw Error('眼睛定位数据加载失败 ' + response.status);
+      const meta = await response.json();
+      const load = async key => {
+        const im = new Image();
+        im.src = new URL('img/eye/' + key + '.png', SITE).href;
+        await im.decode();
+        return { im, m: meta[key] };
+      };
+      const plain = await load('eye_stare_small');
+      teye.ibRaw = { plain };
+      teye.plate = teyeComposeSmall(plain.im, plain.m, false);
+      teye.plates = { eye_stare: teye.plate };
+      // 木头人的特写另有血泪。进入该小游戏时才加载。
+      let tear;
+      teye.tear = () => tear ||= load('eye_stare_small_tear').then(({im,m}) => teyeComposeSmall(im,m,true));
+      // Preserve the corners of the sclera when the entire eye is only
+      // a handful of pixels wide. Do this once, before downsampling.
+      teye.peek = peGrade({...teye.plate});
+      const image=teye.peek.im, c=image.getContext('2d');
+      const pixels=c.getImageData(0,0,image.width,image.height);
+      for(let i=0;i<pixels.data.length;i+=4){
+        for(let j=i;j<i+3;j++)pixels.data[j]*=1.22;
       }
-      if (!out.eye_stare && !out.eye_stare_tear) { const b = await load('img/eye/eye_open.jpg'); if (b) { const f = teyeFallback(b); out.eye_stare = { im: teyeMask(f.im, f.ic, f.boxW), ic: f.ic, boxW: f.boxW, noseLeft: true }; } }
-      teye.plates = out; teye.plate = out.eye_stare || out.eye_stare_tear || null;
-      if (ibRaw.tear || ibRaw.plain) { teye.ibRaw = ibRaw; teye.ibComposed = null; }
+      c.putImageData(pixels,0,0);
     })();
-    return teye.loading;
   }
-  setTimeout(() => { try { teyePlate(); } catch (e) { /* later */ } }, 3000);
   // ---- photoEyes: the same photo eyes for any scare that is her face (scareFace real, stares held >1.5 s, peeks, ...).
   // Requests by key; the newest one's options win: both (default: both when her face is towards the lens, else the near
   // one), plate 'plain' | 'tear', blood (> 0: the thin red line, on one eye only), light (default: cold and dim on her).
@@ -1639,8 +1519,34 @@ export async function createStage(host, opts = {}) {
       c.putImageData(d, 0, 0); P.pe = { ...P, im: cv }; return P.pe;
     } catch (e) { P.pe = null; return P; }
   }
+  function drawPeekEyes(c, project, cameraPos, eyes, gap = 0) {
+    const plate = teye.peek;
+    for (const { I, O, sock } of peGeom(project, eyes, cameraPos)) {
+      const dx = O[0]-I[0], dy = O[1]-I[1];
+      const socket = Math.hypot(dx,dy);
+      // Frame the opening against the visible strip. Bound it to the
+      // socket so the eyelids never grow across her hair or nose.
+      const width = gap ? clamp(.55 * gap, .88 * socket, 1.28 * socket) : .88 * socket;
+      const scale = width / plate.boxW;
+      const mirror = dx < 0 ? -1 : 1;
+      c.save();
+      // Keep subpixel lid edges at small render sizes.
+      if (plate.boxW*scale < 16) {
+        c.imageSmoothingQuality='high';
+        c.filter='brightness(1.2)';
+      }
+      c.translate(sock[0],sock[1]);
+      c.rotate(Math.atan2(dy*mirror,dx*mirror));
+      // Cover the lower rim of the closed VRM eye, including its inner
+      // shadow, without inflating the iris or the eye opening.
+      c.translate(0,plate.boxW*scale*.12);
+      c.scale(mirror*scale,scale);
+      c.drawImage(plate.im,-plate.ic[0],-plate.ic[1]);
+      c.restore();
+    }
+  }
   function teyeDraw() {
-    const act = teye.on ? { eyes: teye.eyes, horror: 'stare', lockGaze: true, blood: teye.eyes.length === 1 ? 1 : 0 } : peActive();
+    const act = teye.on ? { eyes: teye.eyes } : peActive();
     const hasPlateOrProcedural = !!(teye.plate || act?.horror === 'juon' || act?.horror === 'stare' || act?.horror === 'ib_photo');
     const off = ib.boOn || !act || act.hide || !hasPlateOrProcedural || !rig.vrm.scene.visible || camState.shot !== 'stream';
     if (!off !== !!pe.vis) peVisEmit(!off);
@@ -1652,7 +1558,8 @@ export async function createStage(host, opts = {}) {
     if (!teye.cv) { teye.cv = document.createElement('canvas'); Object.assign(teye.cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' }); root.insertBefore(teye.cv, cur.cv || fx); teye.c = teye.cv.getContext('2d'); }
     const W = gl.width, H = gl.height; if (teye.cv.width !== W || teye.cv.height !== H) { teye.cv.width = W; teye.cv.height = H; }
     const c = teye.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    if (act.horror === 'ib_photo' && teye.ibRaw) peDrawIbPhotoEyes(c, curProj, camera.position, act, frame.dpr || 1);
+    if (teye.on) drawPeekEyes(c, curProj, camera.position, act.eyes, pka.gapFraction * W);
+    else if (act.horror === 'ib_photo' && teye.ibRaw) peDrawIbPhotoEyes(c, curProj, camera.position, act, frame.dpr || 1);
     else if (hang.on) { // upside down: drawn the right way up, then the sheet turned over
       const X = hang.sheet ||= document.createElement('canvas'); if (X.width !== W || X.height !== H) { X.width = W; X.height = H; }
       const x = X.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
@@ -1865,7 +1772,7 @@ export async function createStage(host, opts = {}) {
     const surf = getIbSurfaceSockets();
     const hq = head.getWorldQuaternion(new THREE.Quaternion());
     const tgt = rig.eyeOv || rig.fix?.p || camPos;
-    const photoRaw = teye.ibRaw?.plain?.im || teye.ibRaw?.tear?.im || null;
+    const photoRaw = teye.ibRaw?.plain?.im || null;
 
     const eyes = act?.eyes || ['left', 'right'];
     eyes.forEach((w, eIdx) => {
@@ -2206,9 +2113,16 @@ export async function createStage(host, opts = {}) {
     // edge), the other one behind the panel. From the top band: her eyes just above the panel's top edge, the rest of
     // her face under it.
     let which, tx, ty;
-    if (side === 'left' || side === 'right') {
+    const lateral = side === 'left' || side === 'right';
+    const gap = lateral && o.source === 'replay' ? room[side] : 0;
+    const gapFraction = gap / hr.width;
+    // The replay leaves at least 64 CSS pixels free. In a smaller
+    // window, move her shoulder closer to the lens to fill that space.
+    const depth = gap > 0 ? clamp(.072 / gapFraction, .845, .96) : side === 'top' ? .85 : 1;
+    if (lateral) {
       which = side === 'left' ? imgL : imgR;
-      tx = side === 'left' ? C.l - 0.52 * iod : C.r + 0.52 * iod;
+      const inset = gap > 0 ? .4 * gap : .52 * iod;
+      tx = side === 'left' ? C.l - inset : C.r + inset;
       const g0 = side === 'left' ? P0.l : C.r, g1 = side === 'left' ? C.l : P0.r;
       ty = span(P0.t, P0.b, P0.t + (P0.b - P0.t) * (o.eyeAt ?? 0.38), true, { l: g0, r: g1, t: P0.t, b: P0.b }, iod * 1.6);
     } else {
@@ -2223,14 +2137,14 @@ export async function createStage(host, opts = {}) {
     const solveAt = (x, y, wh, rl, kLean) => {
       let best = null;
       for (const lz of [0.12, 0.22, 0.32, 0.42, 0.52]) {
-        const z = lz * kLean, s = solvePeek(full, { force: { tx: x, ty: y, which: wh, kind: 'gap', roll: rl, pitch }, full: true, farK: side === 'top' ? 0.85 : 1, leanZ: side === 'left' ? z : side === 'right' ? -z : sgn * z * 0.3, noPan: true, hipLim: 0.6, hipUp: side === 'top' ? 0.5 : 0.34 }); // (up into the top band: a little nearer, so she need not rise as far)
+        const z = lz * kLean, s = solvePeek(full, { force: { tx: x, ty: y, which: wh, kind: 'gap', roll: rl, pitch }, full: true, farK: depth, leanZ: side === 'left' ? z : side === 'right' ? -z : sgn * z * 0.3, noPan: true, hipLim: 0.6, hipUp: side === 'top' ? 0.5 : 0.34 }); // (up into the top band: a little nearer, so she need not rise as far)
         if (!s) continue; best = s; if (s.over < 0.015) break;
       }
       return best;
     };
     let best = solveAt(tx, ty, which, roll, 1);
     // her eye gap now (writing, head down) is foreshortened: measure it in the solved pose and place the eye again
-    if (best) {
+    if (best && !gap) {
       const ey = rig.probeEyes(best.to), toC = (v) => { const q = v.clone().project(camera); return [hr.left + ((q.x + 1) / 2) * hr.width, hr.top + ((1 - q.y) / 2) * hr.height]; };
       const a = toC(ey.left), b = toC(ey.right), iod2 = Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (iod2 > 4 && Math.abs(iod2 - iod) > iod * 0.08) { const v = side === 'top' || side === 'bottom', b2 = v ? solveAt(tx, side === 'top' ? C.t - 0.95 * iod2 : C.b + 0.95 * iod2, which, roll, 1) : solveAt(side === 'left' ? C.l - 0.55 * iod2 : C.r + 0.55 * iod2, ty, which, roll, 1); if (b2) best = b2; }
@@ -2240,7 +2154,7 @@ export async function createStage(host, opts = {}) {
     let pre = null;
     const hidden = e.mid.x > C.l + iod && e.mid.x < C.r - iod && e.mid.y > C.t + iod && e.mid.y < C.b - iod;
     if (best && hidden && (side === 'left' || side === 'right')) pre = solveAt(side === 'left' ? C.l + 0.9 * iod : C.r - 0.9 * iod, ty + iod * 0.2, which, roll * 0.3, 0.5);
-    return best && { side, sol: best, pre, sx: side === 'left' ? -1 : side === 'right' ? 1 : 0, roll, eyes: which === 'mid' ? ['left', 'right'] : [which] };
+    return best && { side, sol: best, gapFraction, pre, sx: side === 'left' ? -1 : side === 'right' ? 1 : 0, roll, eyes: which === 'mid' ? ['left', 'right'] : [which] };
   }
   function peekTilt(C, o) {
     const t = pkaTiltSolve(C, o); if (!t) return Promise.resolve({ name: 'peek_around', done: false });
@@ -2252,19 +2166,12 @@ export async function createStage(host, opts = {}) {
       from = pre.to; for (const sd of ['R', 'L']) { const h = from[sd]; handHang(h, sd, h.pos.clone()); h.pos.copy(rig.wristFor(sd, h)); h.eff = 'wrist'; }
     }
     perf.typing(false);
-    Object.assign(pka, { on: true, rect: C, side, pan0: camState.panX, src: o.source || o.src || null, occ: !!o._occ, tilt: true, snapPose: { hip: from.hip.clone() } });
+    Object.assign(pka, { on: true, rect: C, side, pan0: camState.panX, src: o.source || o.src || null, occ: !!o._occ, tilt: true, gapFraction: t.gapFraction, snapPose: { hip: from.hip.clone() } });
     const ms = o.animate === false ? 0 : clamp(+(o.animate ?? 0) || 0, 0, 4000); // default: no lean at all, she is just there
-    // the face of the 木头人 reveal at the lens: the close stare (no catch-light, lids wide, flat brows, mouth slack)
-    // with real eyes, pinpoint pupils facing the lens; lit by the cold screen light from below, the lamp
-    // off her, a few locks across her face. The room keeps its light (only hers changes).
-    const vert = side === 'top' || side === 'bottom';
-    peekFace(true, sx, { fall: 0.15, front: 0, bangs: 0, exact: true, face: TILT_FACE }); // the fringe off the eye: the real eye shows whole // (from the top: the bangs pulled back off both eyes, whatever they were) // (from the side the other eye is behind the panel: no locks over the one that shows)
-    pka.tiltLook = { stare: !!pka.keep?.stare0, kind: pka.keep?.kind0, // (as she was before the peek: peekFace has already set the stare; restoring that left the stare on and every later peek 'busy')
-      coldHer: lstate.coldHer || 0, scare: scare.on ? { eyes: scare.asked, tears: scare.tears, smile: scare.smile, tilt: scare.tilt } : null };
-    const look = () => { if (!pka.on || !pka.tiltLook) return; applyScare({ eyes: 'real', tilt: 0 }); for (const k in TILT_FACE) rig.setMorph(k, TILT_FACE[k]); rig.setMorph('Fcl_EYE_Surprised', vert ? 0.75 : 0.62); rig.setMorph('Fcl_EYE_Spread', vert ? 0.5 : 0.44); rig.setMorph('Fcl_EYE_Close_L', 0);
-      lstate.coldHer = 1; applyLights(); rig.unc.eyeOff = [0, 0, 0, 0];
-      if (!safe()) { if (frame.hh < 420) rig.setIrisWarp(0.66, 0, 1.25, 'cut', 0.45, 0.22); else rig.setIrisWarp(0.56, 0, 0.24, 'cut'); } herDim((pka.keep?.dim?.[0] ?? 1) * 0.42, (n) => (/HAIR|Hair/.test(n) ? 0.8 : 1)); teye.eyes = eyes; teye.on = true; rig.hairLight = true; teyeDraw(); teyePlate()?.then?.(() => teyeDraw()); }; // (a small player: the pinpoint pupil is under a pixel there, so a little bigger. Both eyes dead on the lens: the scare's one-eye-off read as a side glance here; her skin in shadow, the whites still white)
-    look(); getRealTex().then(look, () => {});
+    peekFace(true, sx, {fall:.15,front:0,bangs:0,exact:true,face:TILT_FACE,cold:true,dim:.42});
+    teye.eyes = eyes;
+    teye.on = true;
+    rig.hairLight = true;
     env.onPeekFrame = null;
     juEmit('peek', 'start', { side, ms, style: 'tilt' });
     return new Promise((resolve) => {
@@ -2280,12 +2187,14 @@ export async function createStage(host, opts = {}) {
   }
   function peekAround(rect, o = {}) {
     if (rect === null || rect === false) return pkaBack(true);
+    if (o.source !== 'replay' && (window.WW?.vod?.cur || document.querySelector('.mw-vod .dlg-vod')))
+      return Promise.resolve({ name:'peek_around', done:false, busy:true });
     const C = pkaRect(rect, o.units); if (!C) return Promise.resolve({ name: 'peek_around', done: false });
     const re = !!(o.retarget && pka.on && !pka.tilt && pka.src && pka.src === (o.source || o.src));
     if (pka.on && !re) pkaBack(true, true);
     if (!re && pkaBusy()) return Promise.resolve({ name: 'peek_around', done: false, busy: true });
     if (ef.on) efOff();
-    if (o.style === 'tilt') return peekTilt(C, o);
+    if (o.source === 'replay' || o.style === 'tilt') return peekTilt(C, o);
     const sol0 = pkaSolve(C, o.side, o); if (!sol0) return Promise.resolve({ name: 'peek_around', done: false });
     const sol = solvePeek({ left: C.l, top: C.t, right: C.r, bottom: C.b }, { force: sol0.force, full: true }); if (!sol) return Promise.resolve({ name: 'peek_around', done: false });
     const from = makePose(); copyPose(from, perf.P);
@@ -2294,12 +2203,13 @@ export async function createStage(host, opts = {}) {
     perf.typing(false);
     if (o.lookAt && o.lookAt.x != null) { const g = pagePoint(o.lookAt.x, o.lookAt.y); if (g) sol.to.gaze.copy(g); } // eyes on a point on the page, not the lens
     if (re) { const r0 = pka.res; pka.res = null; r0?.({ name: 'peek_around', done: true, moved: true }); }
-    Object.assign(pka, { on: true, rect: C, side: sol0.side, pan0: re ? pka.pan0 : camState.panX, src: o.source || o.src || null, occ: !!o._occ, snapPose: re ? pka.snapPose : { hip: from.hip.clone() } });
+    Object.assign(pka, { on: true, rect: C, side: sol0.side, pan0: re ? pka.pan0 : camState.panX, src: o.source || o.src || null, occ: !!o._occ, gapFraction: 0, snapPose: re ? pka.snapPose : { hip: from.hip.clone() } });
     const ms = clamp(o.ms ?? 2200, re ? 120 : 900, 3400);
     const sx = sol0.side === 'left' ? -1 : sol0.side === 'right' ? 1 : 0, sy = sol0.side === 'top' ? 1 : sol0.side === 'bottom' ? -1 : 0;
-    if (!re) peekFace(true, sx, o.face ? { face: o.face, warp: o.warp, cold: o.cold, dim: o.dim } : {});
+    if (!re) peekFace(true, sx, {face:o.face, cold:true, dim:.42});
     if (!o.silent) juEmit('peek', 'out', { side: sol0.side, ms });
-    if (!re && !safe() && o.photoEyes !== false) peSet('peek', true, { both: sol0.side === 'top' || sol0.side === 'bottom' });
+    teye.eyes = sol0.force.which === 'mid' ? ['left','right'] : [sol0.force.which];
+    teye.on = true;
     return new Promise((resolve) => {
       pka.res = resolve;
       perf.beginPeek({ from, to: sol.to, dur: ms / 1000, blink: false, solution: sol, stop: o.stop ?? 0.8, blank: true, drift: o.drift === false ? null : [0.012 * sx, 0.008 * sy, 0.035], resolve: () => {
@@ -2313,8 +2223,7 @@ export async function createStage(host, opts = {}) {
   // back: snap = hard cut to the writing pose (the obstacle moved or went); else a slow sit-back
   function pkaBack(snap = true, quiet = false) {
     if (!pka.on) return Promise.resolve({ name: 'peek_around', done: false });
-    const wasTilt = !!pka.tilt; pka.on = false; pka.tilt = false; clearTimeout(pka.holdT); peekFace(false); teye.on = false; rig.hairLight = false; peSet('peek', false); teyeDraw();
-    if (pka.tiltLook) { const T = pka.tiltLook; pka.tiltLook = null; applyScare(T.scare); lstate.coldHer = T.coldHer; applyLights(); if (T.stare) stareFace(true, T.kind || 'stare'); }
+    const wasTilt = !!pka.tilt; pka.on = false; pka.tilt = false; clearTimeout(pka.holdT); peekFace(false); teye.on = false; rig.hairLight = false; teyeDraw();
     const res = pka.res; pka.res = null;
     if (!quiet) juEmit('peek', 'back', { snap: !!snap, side: pka.side, ...(wasTilt ? { style: 'tilt' } : {}) });
     if (snap || perf.special?.type !== 'peek') {
@@ -2341,7 +2250,7 @@ export async function createStage(host, opts = {}) {
       else if (gone && (!pka.src || !ev?.source || ev.source === pka.src)) pkaBack(true);
       return;
     }
-    if (!pka.auto) return;
+    if (!pka.auto || ev.source === 'vod') return;
     if (!covered) { clearTimeout(pka.timer); pka.wait = null; return; }
     if (pka.wait && pkaSame(C, pka.wait.C)) { pka.wait.ev = ev; return; } // the same obstacle, still up: keep waiting
     clearTimeout(pka.timer); pka.wait = { C, ev };
@@ -3090,7 +2999,7 @@ export async function createStage(host, opts = {}) {
   const sflCut = (c) => c === 'bottom' || c === 'top';
   function sflEnd() { clearTimeout(sfl.reT); clearTimeout(sfl.wait); sfl.on = false; if (pka.on && pka.src === 'scroll-follow') pkaBack(true, true); }
   function sflStart() {
-    if (!sfl.enabled || sfl.on || !sflCut(sfl.cut) || sfl.frac < 0.2 || sfl.frac > 0.68 || document.hidden || pka.on || pkaBusy() || split.on || bfz.h) return;
+    if (document.querySelector('.mw-vod .dlg-vod') || !sfl.enabled || sfl.on || !sflCut(sfl.cut) || sfl.frac < 0.2 || sfl.frac > 0.68 || document.hidden || pka.on || pkaBusy() || split.on || bfz.h) return;
     const A = aware(); if (!A?.may || !A.may(3)) return;
     sfl.sgn = rng() < 0.5 ? -1 : 1; sfl.last = performance.now(); sfl.cut0 = sfl.cut;
     peekAround(sflHidden(), { face: { ...STARE_SNAP_FACE, Fcl_MTH_A: 0.04 }, warp: [0.62, 0, 0.3, 'cut'], cold: true, dim: 0.55, side: sflSide(), ms: 1000, stop: 0.75, tilt: 0.18, rollSign: sfl.sgn, drift: false, source: 'scroll-follow', silent: true });
@@ -3332,6 +3241,8 @@ export async function createStage(host, opts = {}) {
     const projDpr = (p) => boProj(p).map((v) => v * dpr);
     if (bo.pe.horror === 'ib_photo' && teye.ibRaw) {
       peDrawIbPhotoEyes(c, projDpr, bo.cam.position, { eyes: ['left', 'right'], blood: bLvl, horror: 'ib_photo' }, dpr);
+    } else if (bo.mode === 'peek') {
+      drawPeekEyes(c, projDpr, bo.cam.position, ['left', 'right']);
     } else {
       peDrawReal(c, peGeom(projDpr, ['left', 'right'], bo.cam.position, bo.pe.horror || null), { blood: bLvl, horror: bo.pe.horror || null }, dpr);
     }
@@ -4643,7 +4554,7 @@ vec3 wwStretch(vec3 p) {
     hang.on = true; camState.dim = (camState.dim ?? 1) * 0.82;
     perf.special = { type: 'pose', fill: hangFill, hang: true }; rig.poseHook = hangHook;
     bangsTo(0, true); rig.hairFront = 0; rig.hairFrontDir = null; rig.hairFall = 0; rig.hairBack = 0;
-    peSet('stare', false); peSet('peek', false);
+    peSet('stare', false);
     lstate.coldHer = 1; applyLights(); herDim(0.9, (n) => (/FaceMouth/.test(n) ? 0.03 : 1));
     // upside down her brows curve like a smile, and her own hair is flat cards from under the chin: both off, the hair is drawn
     hang.keep.irisArgs = rig._irisArgs ? [...rig._irisArgs] : null; hang.keep.hid = [];
@@ -5494,7 +5405,7 @@ vec3 wwBangs(vec3 p) {
       }
       if (name === 'cup2_give') return api.prop('cup2', true, { animate: true, ...popt });
       switch (name) {
-        case 'peek': return popt.rect ? api.peek(popt.rect, popt) : Promise.resolve({ name, done: false });
+        case 'peek': return popt.rect ? peekAround(popt.rect, popt) : Promise.resolve({ name, done: false });
         case 'freeze': api.freeze(); return Promise.resolve({ name, done: true });
         case 'slump': return api.slump();
         case 'snap_close': return api.snapClose(popt);
@@ -5545,21 +5456,6 @@ vec3 wwBangs(vec3 p) {
     cursorGlance(x, y) {
       const ray = clientRay(x, y); const pt = ray.o.clone().add(ray.d.multiplyScalar(0.6 / Math.max(0.2, -ray.d.z)));
       return perf.play('cursor_glance', { point: pt });
-    },
-    peek(rect, popt = {}) {
-      if (camState.shot !== 'stream' || rig.frozen) return Promise.resolve({ name: 'peek', done: false });
-      if (perf.special?.type === 'peek') perf.special = null;
-      const sol = solvePeek(rect, popt); if (!sol) return Promise.resolve({ name: 'peek', done: false });
-      const from = makePose(); copyPose(from, perf.P);
-      from.hip.copy(rig.s.hip.x); from.lean.copy(rig.s.lean.x); from.head.copy(rig.s.head.x); from.gaze.copy(rig.s.gazeHead.x);
-      for (const sd of ['R', 'L']) { from[sd].pos.copy(rig.s[sd].wrist.x); from[sd].eff = 'wrist'; }
-      const pan0 = camState.panX;
-      perf.typing(false);
-      return new Promise((resolve) => {
-        perf.beginPeek({ from, to: sol.to, dur: (popt.ms ?? 1000) / 1000, blink: popt.blink ?? false, resolve, solution: sol });
-        env.onPeekFrame = (k, sp) => { if (!sp.back) { camState.panX = pan0 + (sol.panX - pan0) * k; applyCamera(); } };
-        emit('peek', { kind: sol.kind, eye: sol.which, target: sol.target });
-      });
     },
     // peekAround(rect, {side, hold, ms, snap}): something covers the video (a panel, a modal, the page edge): she leans
     // her head and upper body out past its edge, slowly (1.2-2 s, the last part stop-motion), one eye and part of her
@@ -5714,14 +5610,6 @@ vec3 wwBangs(vec3 p) {
       const hold = lopt.hold ?? 1600, follow = clamp(lopt.head ?? 0, 0, 1);
       perf.gaze(pt, { hold, blink: lopt.blink !== false, follow: follow * 0.9, slow: lopt.slow ?? 0.12, eyesAlone: true });
       return new Promise((res) => setTimeout(() => res({ name: 'look_page', done: true }), Math.min(hold, 4000)));
-    },
-    unpeek(popt = {}) {
-      if (perf.special?.type !== 'peek') return Promise.resolve({ name: 'unpeek', done: false });
-      const pan0 = camState.panX;
-      return new Promise((resolve) => {
-        perf.endPeek((popt.ms ?? 900) / 1000, resolve);
-        env.onPeekFrame = (k, sp) => { if (sp.back) { camState.panX = pan0 * (1 - k); applyCamera(); } };
-      });
     },
     freeze() { perf.freeze(); },
     slump() { return perf.slump(); },
@@ -6073,6 +5961,31 @@ vec3 wwBangs(vec3 p) {
     nightfall,
     get dark() { return lighting === 'afternoon' ? fall.k : 1; },
     setSpeed(k) { loop.speed = Math.max(0.05, +k || 1); },
+    // Keep the original 1080 camera rows and expose another 216 below
+    // them. All live geometry, including her fingertips, uses this frustum.
+    openDeskEdge(plate) {
+      const player=host.closest('#player');
+      const overflow=[root,host,player].map(el=>el.style.overflow);
+      const clip=root.style.clipPath;
+      Object.assign(plate.style,{position:'absolute',left:'0',top:'100%',width:'100%',height:'20%'});
+      room.append(plate);
+      lowerView=true;
+      gl.style.height='120%';
+      root.style.clipPath='inset(0)';
+      for(const el of [root,host,player])el.style.overflow='visible';
+      resized();
+      return {
+        reveal(k){root.style.clipPath='inset(0 0 '+(-20*k)+'% 0)';},
+        close(){
+          lowerView=false;
+          gl.style.height='100%';
+          plate.remove();
+          root.style.clipPath=clip;
+          [root,host,player].forEach((el,i)=>el.style.overflow=overflow[i]);
+          resized();
+        }
+      };
+    },
     sharpen(k) { sharp = k; resized(); },
     setFpsCap(n) { loop.cap = Math.max(5, +n || 60); },
     setMini(on) { loop.cap = on ? 30 : (o.fps || (o.mode === 'vod' ? 24 : 60)); },
@@ -6297,7 +6210,7 @@ vec3 wwBangs(vec3 p) {
   setLighting(lighting);
   layout();
   await loadBackground(lighting);
-  try { await teyePlate(); } catch (e) { /* procedural fallback ready */ }
+  await teyePlate();
   perf.idle(o.idle !== false);
   if (o.mode === 'vod') { /* vod instances render cheaper */ }
   loop.last = performance.now();

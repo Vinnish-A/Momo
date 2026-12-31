@@ -236,7 +236,8 @@
   // the hits go first so the first scream / sting / croak lands on its frame (fx audit)
   const PRELOAD_HITS = ['pen_landing', 'cap', 'swallow', 'rings', 'pen_drag', 'scream_hit', 'chicken_scream', 'kick_shriek', 'sting_hit', 'sting_screech', 'croak', 'croak_sting', 'thump_low', 'glitch_stut', 'static_drop', 'ping'];   // ping: bursts on the audio clock need it decoded
   const PRELOAD = [...PRELOAD_HITS, 'rain_distant', 'room_tone', 'lamp_hum', 'rain_window', 'rain_gutter', 'pen', 'ping', 'keys', 'page',
-    'cup_down', 'chair', 'erase', 'gift', 'bell', 'thunder', 'realroom', 'drip',
+    'cup_down', 'chair', 'erase', 'gift', 'bell', 'wand_bell', 'thunder', 'realroom', 'drip',
+    'old_pen_lift', 'old_pen_catch', 'old_pen_shift', 'old_pen_in', 'seat_slide', 'seat_settle',
     'pat', 'pound_heavy', 'pen_holder_tip', 'pen_roll_desk', 'pen_insert_cup', 'finger_desk_tap', 'corridor_iron_knock', 'paper_tear_pen', 'door_crack_long_breath', 'cloth_linen_rustle', 'chicken_phone', 'chicken_broken', 'whisper_quiz', 'cloth_drop', 'dialup', 'phone_drop', 'numbers', 'glitch_burst', 'kids_count', 'key_near', 'scream_tail', 'breath_in', 'pen_tap', 'ib_glass_palm_press', 'ib_frame_grip_creak', 'ib_walkout_pan_steps', 'taunt_cold_chuckle_breath', 'dm_tape_snap_erase', 'leak_near_mic_breath', 'lamp_tungsten_sizzle', 'paper_taut_snap_kick'];
   function preload() {
     getManifest().then(async () => {
@@ -545,7 +546,12 @@
         const pos = opts.pos ? Object.assign({ x: 0, y: 0, z: 0 }, opts.pos) : behindPos(opts);
         g.connect(placeChain(ctx, pos, BUS(opts.bus || 'fx')));
       } else {
-        if (opts.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(opts.pan, -1, 1); g.connect(p); tail = p; }
+        if (opts.pan != null && ctx.createStereoPanner) {
+          const p = ctx.createStereoPanner();
+          p.pan.value = clamp(opts.pan, -1, 1);
+          handle.panTo = x => setP(p.pan, clamp(x, -1, 1), .055);
+          g.connect(p); tail = p;
+        }
         tail.connect(BUS(opts.bus || r.e.bus));
       }
       if (opts.room) {

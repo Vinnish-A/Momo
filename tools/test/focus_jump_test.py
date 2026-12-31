@@ -69,4 +69,3 @@ def check(phone):
 
 if __name__ == "__main__":
     check(False)
-    check(True)

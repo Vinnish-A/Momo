@@ -22,7 +22,6 @@
 .wwg-fc-lv i.on{background:var(--accent,#3c6e91)}
 .wwg-fc-jump{position:fixed;inset:0;z-index:2147483000;background:#000;pointer-events:none;overflow:hidden}
 .wwg-fc-jump img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:none;animation:none}
-.wwg-fc-jump.is-narrow img{object-fit:contain}
 .wwg-fc-jump.is-safe{background:rgba(0,0,0,.5)}
 .wwg-fc-jump.is-safe img{opacity:.45}
 `);
@@ -57,8 +56,7 @@
     const want3d = Boolean(g.opts.force3d || (typeof location !== 'undefined' && /[?&]focus3d=1\b/.test(location.search)));
     if (want3d && !g.opts.flat && !g.opts.storyFocus) { const m = await G.vrImport('js/games/vr/focus3d.js'); const r = m && (await m.play(g)); if (r) return r; }
     const o = g.opts;
-    const light = o.light || G.light();
-    const P = g.open({ title: '专注力测试', minW: 1000, minH: 600, phoneH: 0.86, peekStrip: o.peekStrip ?? (innerWidth < 760 ? 0 : 0.2) });
+    const P = g.open({ title: '专注力测试', minW: 1000, minH: 600, peekStrip: o.peekStrip ?? 0.2 });
     const cv = el('canvas', { class: 'wwg-fc-cv' });
     P.body.append(cv);
     const c = cv.getContext('2d');
@@ -66,36 +64,25 @@
     const tip = el('span', { html: '沿白线走，别碰到边。' });
     const herImg = new Image(); herImg.onload = () => { try { draw(); } catch (e) { /* ignore */ } }; herImg.src = G.avatarOf('寞寞', 'her');
     P.setFoot(el('div', { style: { display: 'contents' } }, lvEl, tip));
-    // 她的头（兜底用的图）
-    // 兜底的图（面板外面没地方、或者没有舞台时，在面板里面从边上探进来）：
-    // 下边：头顶 + 眼睛往上冒（peek_top）；左右：半张脸从边上探进来（peek_side，右边镜像）
-    // 全黑眼睛的那两张（topVoid / sideVoid）只在安全模式里换上去；平时就是不眨眼的正常眼睛，一直盯着
-    const PA = Object.assign({ top: 'img/scare/peek_top.png', topVoid: 'img/scare/peek_top_void.png', side: 'img/scare/peek_side.png', sideVoid: 'img/scare/peek_side_void.png' }, G.config.peekArt || {}, o.peekArt || {});
-    const voidOk = g.safe();
-    const peekImgs = (async () => {
-      const [top, topVoid, side, sideVoid] = await Promise.all([PA.top, voidOk && PA.topVoid, PA.side, voidOk && PA.sideVoid].map((u) => (u ? G.loadImg(G.asset(u)) : null)));
-      return {
-        bottom: top ? [top, topVoid] : [await G.loadImg(G.asset(`img/games/peek_${light}.png`)), voidOk ? await G.loadImg(G.asset(`img/games/peek_void_${light}.png`)) : null],
-        side: side ? [side, sideVoid] : null,
-      };
-    })();
+    // 二维遮挡只按边缘裁切同一次实机探头。
+    const peekImgs = Promise.all([G.config.peekArt.top, G.config.peekArt.side]
+      .map(u => G.loadImg(G.asset(u)))).then(([bottom,side]) => ({bottom,side}));
     if (g.has('breakoutPrepare')) { try { g.S('breakoutPrepare'); } catch (e) { /* ignore */ } }
 
-    // ---- 坐标：虚拟 1000×600 → 画布；竖屏时转 90°
-    let view = { k: 1, ox: 0, oy: 0, rot: false, w: 0, h: 0, dpr: 1 };
+    // ---- 坐标：虚拟 1000×600 → 画布
+    let view = { k: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
     function layout() {
       const r = { width: P.body.clientWidth, height: P.body.clientHeight };
       const dpr = Math.min(2, root.devicePixelRatio || 1);
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-      const rot = r.height > r.width * 1.15;
-      const VW = rot ? 600 : 1000, VH = rot ? 1000 : 600;
+      const VW = 1000, VH = 600;
       const k = Math.min(r.width / VW, r.height / VH) * 0.94;
       // 面板为了留出右边那条变窄了：路的屏幕粗细按原来的面板补回来（最多 1.35 倍）
-      const ws = Math.max(1, Math.min(1.35, (rot ? 0.6 : 0.85) / k));
-      view = { k, ox: (r.width - VW * k) / 2, oy: (r.height - VH * k) / 2, rot, w: r.width, h: r.height, dpr, ws };
+      const ws = Math.max(1, Math.min(1.35, 0.85 / k));
+      view = { k, ox: (r.width - VW * k) / 2, oy: (r.height - VH * k) / 2, w: r.width, h: r.height, dpr, ws };
     }
-    const toScreen = ([x, y]) => (view.rot ? [view.ox + (600 - y) * view.k, view.oy + x * view.k] : [view.ox + x * view.k, view.oy + y * view.k]);
-    const toVirt = (sx, sy) => (view.rot ? [(sy - view.oy) / view.k, 600 - (sx - view.ox) / view.k] : [(sx - view.ox) / view.k, (sy - view.oy) / view.k]);
+    const toScreen = ([x,y]) => [view.ox + x*view.k, view.oy + y*view.k];
+    const toVirt = (sx,sy) => [(sx-view.ox)/view.k, (sy-view.oy)/view.k];
 
     let lv = 0, path = null, state = 'wait', at = 0, best = 0, insideSince = 0, peek = null, peekDone = false, lastMove = 0, speed = 0, lastPt = null, trail = [], flashRed = 0, done = null, lvFails = 0, jumped = false, tEnd = Infinity;
     const setLv = (i) => {
@@ -172,7 +159,7 @@
     }
 
     // ---- 她探头
-    // 离指针最近的边；舞台版要从面板外面探进来，所以那条边外面得有地方（手机上面板占满宽度，就用面板里面的图）
+    // 离指针最近的边；舞台版要从面板外面探进来，所以那条边外面得有地方（就用面板里面的图）
     function nearestEdge(px, py, outside) {
       const r = (outside ? P.root : P.body).getBoundingClientRect();
       const room = { top: r.top, left: r.left, right: innerWidth - r.right };
@@ -189,9 +176,9 @@
       const edge = nearestEdge(px, py, useStage);
       // 直播画面里，她从面板边后面探出来（面板相对 #player 的位置给舞台）
       const pl = document.getElementById('player'), plr = pl && pl.getBoundingClientRect(), pr0 = P.root.getBoundingClientRect();
-      if (g.has('peekAround') && innerWidth >= 760 && plr && plr.width) {
+      if (g.has('peekAround') && plr && plr.width) {
         // 面板相对 #player 的位置，用 player 的比例给（舞台把大于 2 的数当成屏幕像素）
-        // 只给盖住画面的那一部分（手机上面板比画面高得多）
+        // 只给盖住画面的那一部分
         const fx = (v) => Math.max(0, Math.min(1, (v - plr.left) / plr.width)), fy = (v) => Math.max(0, Math.min(1, (v - plr.top) / plr.height));
         const rect = { x: fx(pr0.left), y: fy(pr0.top), w: fx(pr0.right) - fx(pr0.left), h: fy(pr0.bottom) - fy(pr0.top) };
         const side = plr.right - pr0.right > pr0.left - plr.left ? 'right' : 'left';
@@ -217,18 +204,14 @@
         peek.mode = 'img';
         const art = await peekImgs;
         let e2 = edge;
-        if (o.storyFocus && innerWidth < 760) e2 = 'bottom';
         if (e2 !== 'bottom' && !art.side) e2 = 'bottom';
-        const [im, imv] = (e2 === 'bottom' ? art.bottom : art.side) || [];
+        const im = e2 === 'bottom' ? art.bottom : art.side;
         if (!im || !peek || !g.alive) { peek = null; return; }
         peek.edge = e2;
         const br = P.body.getBoundingClientRect();
         const ar = im.naturalHeight / im.naturalWidth;
         let w, h, T;
-        if (o.storyFocus && br.height > br.width) {
-          w = Math.min(130, br.width * 0.35); h = w * ar;
-          T = [`translateY(${-h}px)`, `translateY(${-h * 0.65}px)`];
-        } else if (e2 === 'bottom') {
+        if (e2 === 'bottom') {
           w = Math.max(160, Math.min(320, br.width * 0.36)); h = w * ar;
           const x = Math.max(0, Math.min(br.width - w, px - br.left - w / 2));
           T = [`translate(${x}px,${br.height}px)`, `translate(${x}px,${br.height - h}px)`];
@@ -241,16 +224,10 @@
         const box = el('div', { class: 'wwg-fc-peek' }, el('img', { src: im.src, alt: '' }));
         Object.assign(box.style, { width: w + 'px', left: '0', top: '0', transformOrigin: '50% 50%', transform: T[0] });
         P.body.append(box);
-        peek.box = box; peek.T = T; peek.imv = imv; peek.im = im;
+        peek.box = box; peek.T = T;
         fcLog.push(['in', e2, 'img']);
         requestAnimationFrame(() => requestAnimationFrame(() => { box.style.transition = 'transform 1.2s cubic-bezier(.25,.6,.3,1)'; box.style.transform = T[1]; }));
       }
-      // 1.2 秒探出来以后：舞台上的她，眼睛换成真眼睛 0.4 秒（安全模式还是全黑）；兜底的图在安全模式里才换全黑那张，平时不换
-      g.later(1300, () => {
-        if (!peek) return;
-        if (peek.mode === 'stage') { g.S('scareFace', { eyes: g.safe() ? 'void' : 'real' }); g.later(400, () => g.S('scareFace', null)); }
-        else if (peek.imv) { const img = peek.box.firstChild; img.src = peek.imv.src; g.later(400, () => { if (peek && peek.box) img.src = peek.im.src; }); }
-      });
     }
     function peekOut(why) {
       if (!peek) return;
@@ -264,14 +241,8 @@
       else if (p.box) { p.box.style.transition = 'transform .3s ease-in'; p.box.style.transform = p.T[0]; setTimeout(() => p.box.remove(), 340); }
     }
     // ---- 跳脸
-    // 图：她自己的脸（照片眼睛，jump_focus）；没有就用真眼睛 + 黑泪那张。硬切：不闪白、不放大、不抖，脸就在那儿；最后硬切到一只带泪的眼睛
-    const narrowScr = () => (root.innerWidth || 1280) < (root.innerHeight || 720) * 1.05;
-    const sqOf = (u) => u.replace(/(\/img\/scare\/|^img\/scare\/)((?:real|tilt|smile|void)(?:_tears)?)\.(jpe?g|png)$/, '$1$2_sq.$3');
-    const JUMP = [G.config.jumpArt, 'img/scare/jump_focus.jpg', 'img/scare/real_tears.jpg'].filter(Boolean);
     const jumpImgs = (async () => {
-      let face = null;
-      // 窄屏（和 ui.scare 同一个判断）：有 _sq 的换 _sq；所有图整张放在黑里（contain），不裁眼睛
-      for (const u of JUMP) { face = await G.loadImg(G.asset(narrowScr() ? sqOf(u) : u)); if (face) break; }
+      const face = await G.loadImg(G.asset(G.config.jumpArt));
       const eye = await G.loadImg(G.asset('img/eye/eye_stare_small_tear.png'));
       await Promise.all([face?.decode(), eye?.decode()]);
       return { face, eye };
@@ -303,7 +274,7 @@
         }
         await g.sleep(280);
       } else await g.sleep(0);
-      const box = el('div', { class: 'wwg-fc-jump' + (safe ? ' is-safe' : '') + (narrowScr() ? ' is-narrow' : ''), 'aria-hidden': 'true' }, art.face);
+      const box = el('div', { class: 'wwg-fc-jump' + (safe ? ' is-safe' : ''), 'aria-hidden': 'true' }, art.face);
       (document.fullscreenElement || document.body).append(box);
       WW.ui?.stimulus?.mark?.('scare');
       if (!safe) {
