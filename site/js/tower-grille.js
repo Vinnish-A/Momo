@@ -122,7 +122,7 @@ function strike(audio,g){
 }
 
 export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,audio,hunt,monsterRig,floorHeight,
-  washroom,interactables,eyeHeight,random}){
+  washroom,interactables,random}){
   const y=2.5*floorHeight;
   const racks=[-1,1].map(side=>{
     const rack=grilleKeyRack(pbr);
@@ -185,7 +185,7 @@ export function towerGrilles({worldGroup,vmCamera,pbr,state,voiceLights,action,a
     // 瞄准挂锁才掏钥匙。即使带着钥匙，也可以抓住竖杆故意弄响另一座楼梯。
     if(carried && pz<0){
       g.model.lock.localToWorld(hole.set(0,-.128,-.036));
-      hole.x-=px; hole.y-=py+eyeHeight; hole.z-=pz;
+      hole.x-=px; hole.y-=py+state.eyeHeight; hole.z-=pz;
       ray.set(-Math.sin(a)*Math.cos(pitch),Math.sin(pitch),-Math.cos(a)*Math.cos(pitch));
       const along=hole.dot(ray);
       if(along>0 && along<1.42 && hole.addScaledVector(ray,-along).length()<(g.usingKey?.29:.19)){

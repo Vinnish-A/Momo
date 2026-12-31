@@ -47,6 +47,8 @@ def model_assets():
 
 def source_path(url):
     path = url.split("?")[0]
+    if path == "/dev/tongzilou.html":
+        return "site/play/tongzilou.html"
     if path.startswith("/models/"):
         return "Motions/site" + path
     if path.startswith("/motions/"):

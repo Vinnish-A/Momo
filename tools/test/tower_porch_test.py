@@ -7,8 +7,8 @@ from frontend_acceptance_test import run_live_server
 
 with run_live_server() as base, sync_playwright() as pw:
     b = launch(pw)
-    c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
-    g = c.new_page(); g.set_default_timeout(120000)
+    g = b.new_page(viewport={"width": 1280, "height": 720})
+    g.set_default_timeout(120000)
     errors = []
     g.on('pageerror', lambda e: errors.append(str(e)))
     g.goto(base + '/dev/tongzilou.html?dev&paused=1&exited=27&seed=77&room=0411')
@@ -18,13 +18,12 @@ with run_live_server() as base, sync_playwright() as pw:
       window.hint=()=>{l.step(3,null,true);const e=document.getElementById('diegetic-hint');return e.className.includes('visible')?e.textContent:''};
       window.boxes=()=>l.getPorchMailboxes();
       window.modal=()=>['keypad-modal','carrier-modal'].find(i=>document.getElementById(i).classList.contains('open'))||''}""")
-    cdp = c.new_cdp_session(g)
 
-    def touch(kind, *p):
-        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': p[0], 'y': p[1]}] if p else []})
-
-    def tap(x=195, y=380):
-        touch('touchStart', x, y); touch('touchEnd')
+    def drag_view():
+        g.mouse.move(640, 360)
+        g.mouse.down()
+        g.mouse.move(560, 360, steps=8)
+        g.mouse.up()
 
     def face(box):
         w = box['worldPos']
@@ -40,11 +39,9 @@ with run_live_server() as base, sync_playwright() as pw:
     target = next(x for x in box if x['state'] == 'smooth_ajar' and not x['hasKey'])
     assert not face(target) and g.locator('#reticle').get_attribute('class') == 'focus'
     before = g.evaluate("tongzilouLab.getState().yaw")
-    touch('touchStart', 195, 380)
-    for i in range(1, 9):
-        touch('touchMove', 195 - i * 10, 380)
-    touch('touchEnd')
-    assert abs(g.evaluate("tongzilouLab.getState().yaw") - before) > .15
+    drag_view()
+    drag = g.evaluate("tongzilouLab.getState().yaw") - before
+    assert abs(drag) > .15
     assert [x['yankCount'] for x in g.evaluate("boxes()")] == [x['yankCount'] for x in box]
     assert not any(x['isOpened'] for x in g.evaluate("boxes()") if x['state'] != 'open_broken')
 
@@ -55,7 +52,7 @@ with run_live_server() as base, sync_playwright() as pw:
     for state, sound in sounds.items():
         x = next(x for x in box if x['state'] == state and not x['hasKey'])
         assert not face(x)
-        tap()
+        g.mouse.click(640, 360)
         assert not g.evaluate("hint()"), state
         assert any(key.startswith(sound) for key in g.evaluate("tongzilouLab.getState().recentFoley")), state
         g.evaluate("tongzilouLab.step(90,null,true)")
@@ -63,8 +60,27 @@ with run_live_server() as base, sync_playwright() as pw:
         assert (now['angleDeg'] > 40) == (state == 'smooth_ajar'), (state, now)
     x = next(x for x in box if x['state'] == 'open_broken')
     assert not face(x)
-    tap(); assert g.evaluate("modal()") == 'carrier-modal'
-    g.wait_for_timeout(400); tap(195, 838); assert not g.evaluate("modal()")
+    g.mouse.click(640, 360); assert not g.evaluate("modal()")
+
+    # 同样的拖动距离，半档灵敏度转过的角度减半。
+    g.locator('#view-controls summary').click()
+    g.locator('#look-speed').fill('50')
+    assert g.evaluate("WW.store.get('ui.lookSpeed')") == 50
+    face(target)
+    drag_view()
+    assert math.isclose(g.evaluate("tongzilouLab.getState().yaw") - before, drag / 2, abs_tol=.001)
+
+    # 蹲下后对准最下面一排，镜头和实际命中点一起降低。
+    g.keyboard.press('c')
+    midway = g.evaluate('tongzilouLab.step(6,null,true).eyeHeight')
+    assert .98 < midway < 1.66, midway
+    eye = g.evaluate('tongzilouLab.step(15,null,true).eyeHeight')
+    assert math.isclose(eye, .98)
+    w = box[-1]['worldPos']
+    g.evaluate(f"at({w['x'] + 1.05},{w['z']},Math.PI/2,{math.atan2(w['y'] - eye, 1.05)})")
+    assert not g.evaluate("hint()") and g.locator('#reticle').get_attribute('class') == 'focus'
+    g.keyboard.press('c')
+    assert g.evaluate('tongzilouLab.step(20,null,true).eyeHeight') == 1.66
 
     # 准星：对着催缴单才提示催缴单；背对着不提示；隔着铁门那道墙读不到门里的通知
     g.evaluate("at(-1.3,8,0,-.1)"); assert '催缴单' in g.evaluate("hint()")
@@ -116,8 +132,8 @@ with run_live_server() as base, sync_playwright() as pw:
     assert s['hunt']['events'] == ['doorstep'] and g.evaluate("sounds().includes('breath_creepy')")
     s = g.evaluate("tongzilouLab.step(60,{yaw:Math.PI},true)")
     assert s['hunt']['events'][-1] == 'doorstep-lunge' and not s['endingTriggered'], s['hunt']
-    shown = "['reticle','diegetic-hint','touch-controls'].filter(i=>getComputedStyle(document.getElementById(i)).display!=='none')"
-    assert not g.evaluate(shown), '她扑过来，准星、提示和按键都收掉'
+    shown = "['reticle','diegetic-hint','view-controls'].filter(i=>getComputedStyle(document.getElementById(i)).display!=='none')"
+    assert not g.evaluate(shown), '她扑过来，准星、提示和视角设置都收掉'
     g.evaluate("new MutationObserver(()=>{window.face||=!!document.querySelector('#grabbed canvas')}).observe(document.body,{childList:true,subtree:true})")
     assert g.evaluate("tongzilouLab.step(360,null,true).endingTriggered") == 'DEAD_END'
     # 抓到手：先是她的脸贴满屏幕，再黑，再出死亡页
@@ -125,7 +141,7 @@ with run_live_server() as base, sync_playwright() as pw:
     g.wait_for_selector('#ending-modal.open'); assert g.evaluate('window.face')
     assert not g.evaluate("!!document.getElementById('grabbed')")
     g.click('#ending-restart-btn')
-    assert len(g.evaluate(shown)) == 3, '重来以后按键要回来'
+    assert len(g.evaluate(shown)) == 3, '重来以后准星、提示和视角设置要回来'
 
     # 重试时一直盯着密码盘也会被抓。最后一秒输对则能逃走。
     def keypad():
@@ -155,7 +171,7 @@ with run_live_server() as base, sync_playwright() as pw:
     assert g.inner_text('#kp-lcd-readout') == '----'
     code = g.evaluate("tongzilouLab.getState().keypadCode")
     for digit in code:
-        g.locator(f'[data-kp="{digit}"]').tap()
+        g.locator(f'[data-kp="{digit}"]').click()
     assert not g.evaluate('modal()')
     count = g.evaluate("tongzilouLab.getState().hunt.events.length")
     s = g.evaluate("advance(4*60)")

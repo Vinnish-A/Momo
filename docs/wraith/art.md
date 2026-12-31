@@ -6,11 +6,11 @@
 
 ## 造型依据
 
-12 月 29 日的[发量对照](https://momo.3q.hair/preview/wraith/decay/#back)只用于评图。左边是局部腐化版 `4be15ce`，右边是整体减薄版 `93b76f3`。[旋转和播放动作](https://momo.3q.hair/preview/wraith/decay/model.html?clip=still&view=face)展示右边的模型。两版都在 Motions 的 `wraith/decay-study` 分支，沿用 `914f060` 的短步动作。正式游戏、直播间、真门内人物和身高保持原样。
+12 月 29 日对比过局部腐化版 `4be15ce` 和整体减薄版 `93b76f3`，两者沿用 `914f060` 的短步动作。对应提交保留在 Motions 历史中。查看[现行模型](https://momo.3q.hair/preview/wraith/?clip=still&view=face)。
 
 上一版沿人物左侧的浊眼和受损手臂向上做局部脱发，颈侧的深色区域从衣领延伸到耳后。右腿的腐化集中在膝盖，左腿沿小腿前侧延伸。这次只减发量。正后方看肩背间透出的衣服，斜后方和仰视检查贴头的长发有没有露缝，正面看斜刘海、发卡和两绺长发是否仍能认出。走廊远景相距 4.93 米，两米图仅做渲染比例试拍。
 
-本地用 `python3 -B tools/build_wraith_decay.py 93b76f3 tools/playtest/runs/20261229-hair-density/shots` 重建。取景脚本和日志放在同目录的 `evidence`。上一轮原图保存在 `tools/playtest/runs/20261229-decay/shots`。两次试装中性姿势均检查了 62 对头颈接缝点，最大间距约 0.001 毫米。发片横截面有意收窄，相对原版的最大顶点偏移约 21.39 毫米。该偏移与头颈接缝分开记录，原 G1 和 G2 未重签。
+取景脚本和日志在 `tools/playtest/runs/20261229-hair-density/shots/evidence`。上一轮原图保存在 `tools/playtest/runs/20261229-decay/shots`。两次试装中性姿势均检查了 62 对头颈接缝点，最大间距约 0.001 毫米。发片横截面有意收窄，相对原版的最大顶点偏移约 21.39 毫米。该偏移与头颈接缝分开记录，原 G1 和 G2 未重签。
 
 12 月 28 日的讨论确定了长发和原版寞寞的辨识度，受损范围收窄到肘和悬挂的小臂。衣着可以有别于直播间。真门内是原主播的鬼魂，保持第五幕已有的逆光背影。不要把追逐模型放上椅子，也不要给背影加一段露脸的戏。
 
@@ -33,7 +33,7 @@
 
 ## A0 · 先把能用的东西找全
 
-对照[起身和转身](../../tools/playtest/reports/20261226-room/frames/seat.jpg)与[低头和抬头](../../tools/playtest/reports/20261226-room/frames/stretch-pen.jpg)。再用本次锁定的原版模型拍同角度正面、左右侧面和背面，记录眼距、眉眼到下巴的比例、刘海分缝、发束落点、肩宽和头顶到脚底的高度。写实化时用这些位置检查人物有没有换样。追逐版中性站姿从裸足底到发顶为 1.80 米，屈膝和低头会改变头顶高度。
+对照[起身和转身](../../tools/playtest/reports/20261226-room/frames/seat.jpg)与[低头和抬头](../../tools/playtest/reports/20261226-room/frames/stretch-pen.jpg)。再用本次锁定的原版模型拍同角度正面、左右侧面和背面，记录眼距、眉眼到下巴的比例、刘海分缝、发束落点、肩宽和头顶到脚底的高度。写实化时用这些位置检查人物有没有换样。筒子楼追逐版中性站姿从裸足底到发顶为 2.00 米，屈膝和低头会改变头顶高度。
 
 下表来自 Motions 提交 `4523e5e` 的 [momo-aloof.vrm](../../Motions/site/models/momo-aloof.vrm)。数字用于核对拿到的源模型。面数不计入美术得分。
 

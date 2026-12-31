@@ -17,6 +17,7 @@
 // 结束：蜡烛灭了，「游戏结束 · 本局6人」。黑里只剩名字，你旁边那个名牌。
 import { mount, createPlayer, loadVRM, THREE } from './engine.js';
 import { towerWraith } from './tongzilou-wraith.js';
+import { minigameActor } from '/motions/models/pursuer/model.js';
 import { handkerchiefFigure } from '/motions/motions/wraith.js';
 import { MOMO_MODEL_URL } from '../../character-model.js';
 
@@ -530,7 +531,7 @@ export async function play(g) {
     }
 
     // 5. 常驻用冬装模型。圈外、回头和空座位共用游戏里的裂口女鬼。
-    const actor = towerWraith();
+    const actor = towerWraith(minigameActor);
     W.disposers.push(() => actor.dispose());
     const [skelMod, aloof] = await Promise.all([
       import('three/addons/utils/SkeletonUtils.js'),

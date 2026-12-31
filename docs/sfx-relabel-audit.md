@@ -88,14 +88,14 @@
 
 ## 五、本分支同批新增的纯净物理拟音与扩充库位置
 
-1. **已直接放入 `site/audio/sfx/real/` 的 9 条长镜头纯物理恐怖拟音母带**（零正常人声、零合成振荡器，响度与构成详见 `site/audio/sfx/real/manifest_new_physical_horror_9.json`，未接入 JS 代码）：
-   - `site/audio/sfx/real/wraith_blackout_breaker_shriek.mp3`（4.49 s，跳闸断电 → 220 ms 真空死寂 → 楼梯井真女声长啸）
-   - `site/audio/sfx/real/barefoot_halt_wet_drag_corridor_long.mp3`（14.84 s，暗廊赤脚逼近、两次长死寂停顿与浸水麻衣拖行）
-   - `site/audio/sfx/real/heavy_corridor_drag_and_barefoot_halt_long.mp3`（13.64 s，水泥窄廊重物与湿裙长拖行 → 突兀驻足 → 贴身赤脚跟步）
-   - `site/audio/sfx/real/stairwell_bare_limb_climb_halt_long.mp3`（12.64 s，水泥楼梯间赤手赤脚四肢攀爬、半层平台死寂停顿与急扑）
-   - `site/audio/sfx/real/bixian_slow_circle_to_frantic_rip_long.mp3`（13.24 s，笔仙纸面慢划、诡异停笔 → 失控狂划 → 撕裂崩断硬切）
-   - `site/audio/sfx/real/bixian_ear_phantom_pen_and_cap_long.mp3`（11.44 s，右耳盲区衣袖轻擦、三段慢划停笔与双响按笔帽）
-   - `site/audio/sfx/real/door_stealth_knock_handle_rattle_slam_pound_long.mp3`（14.84 s，隔门试探轻叩、探锁孔慢压门把 → 2.25 s 死寂 → 猛拽锁死门把、重钢门摔合落锁与沉重狂砸）
-   - `site/audio/sfx/real/corridor_relay_cascade_musicbox_shatter_long.mp3`（13.53 s，长廊老开关由远及近逐盏跳灭、卡壳八音盒掐断 → 1.86 s 全黑真空 → 玻璃开裂爆碎）
-   - `site/audio/sfx/real/dark_washroom_drip_and_distant_barefoot_loop.mp3`（14.03 s，暗廊水房错落漏水、老木框微响与远处赤脚停顿潜伏无缝循环）
+1. **保留在 `tools/sound/library/real/` 的 9 条长镜头纯物理恐怖拟音母带**（零正常人声、零合成振荡器，响度与构成详见 `tools/sound/library/real/manifest_new_physical_horror_9.json`，未接入 JS 代码）：
+   - `tools/sound/library/real/wraith_blackout_breaker_shriek.mp3`（4.49 s，跳闸断电 → 220 ms 真空死寂 → 楼梯井真女声长啸）
+   - `tools/sound/library/real/barefoot_halt_wet_drag_corridor_long.mp3`（14.84 s，暗廊赤脚逼近、两次长死寂停顿与浸水麻衣拖行）
+   - `tools/sound/library/real/heavy_corridor_drag_and_barefoot_halt_long.mp3`（13.64 s，水泥窄廊重物与湿裙长拖行 → 突兀驻足 → 贴身赤脚跟步）
+   - `tools/sound/library/real/stairwell_bare_limb_climb_halt_long.mp3`（12.64 s，水泥楼梯间赤手赤脚四肢攀爬、半层平台死寂停顿与急扑）
+   - `tools/sound/library/real/bixian_slow_circle_to_frantic_rip_long.mp3`（13.24 s，笔仙纸面慢划、诡异停笔 → 失控狂划 → 撕裂崩断硬切）
+   - `tools/sound/library/real/bixian_ear_phantom_pen_and_cap_long.mp3`（11.44 s，右耳盲区衣袖轻擦、三段慢划停笔与双响按笔帽）
+   - `tools/sound/library/real/door_stealth_knock_handle_rattle_slam_pound_long.mp3`（14.84 s，隔门试探轻叩、探锁孔慢压门把 → 2.25 s 死寂 → 猛拽锁死门把、重钢门摔合落锁与沉重狂砸）
+   - `tools/sound/library/real/corridor_relay_cascade_musicbox_shatter_long.mp3`（13.53 s，长廊老开关由远及近逐盏跳灭、卡壳八音盒掐断 → 1.86 s 全黑真空 → 玻璃开裂爆碎）
+   - `tools/sound/library/real/dark_washroom_drip_and_distant_barefoot_loop.mp3`（14.03 s，暗廊水房错落漏水、老木框微响与远处赤脚停顿潜伏无缝循环）
 2. **外网已核验 101 条开源真实录音扩充清单与本地一键拉取脚本**：见 `docs/expanded-sfx-catalog.md`、`tools/sound/expanded_sfx_verified_81.json` 与 `tools/sound/pull_and_master_momo_sfx.py`。

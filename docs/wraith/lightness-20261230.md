@@ -97,5 +97,5 @@
 
 - 第一版在水房急停时有一只脚停在空中，再起步时已落稳的脚又响了一次。第三版仍有失衡起身时后脚擦地横移的问题。最终版让低脚先落稳，收脚时再提跟迈步，跨动作保留实际接触记录。
 - 在主仓用 `python3 -B tools/test/wraith_skip_test.py` 检查 20、60 Hz。单独跳步两档各 23 次落脚，支撑段足底最大漂移分别为 6.61、4.19 毫米。原地扑抓时左脚前跨、收回各报一次接触。用 `python3 -B tools/test/wraith_weight_test.py` 检查腕先抬、肘留弯、左脚提跟及伤臂垂落。
-- 用 `python3 -B tools/test/wraith_interruption_test.py /tmp/momo-hop-interrupt` 复测水房，输出目录须未使用。种子 77，17 米等 178、183 步及 20 Hz 的 60、61 步，另测 13 米等 37、41 步及 20 Hz 的 11、12 步。用 `python3 -B tools/test/tower_walk_test.py` 检查速度、过门、直道加速、掌根接地和近扑。预览切换与横竖屏用 `python3 -B tools/test/wraith_viewer_test.py`。
+- 用 `python3 -B tools/test/wraith_interruption_test.py /tmp/momo-hop-interrupt` 复测水房，输出目录须未使用。种子 77，17 米等 178、183 步及 20 Hz 的 60、61 步，另测 13 米等 37、41 步及 20 Hz 的 11、12 步。用 `python3 -B tools/test/tower_walk_test.py` 检查速度、过门、直道加速、掌根接地和近扑。桌面横屏预览切换用 `python3 -B tools/test/wraith_viewer_test.py`。
 - 原灯下，远处的跳步会落在灯与灯之间，有时只能看清轮廓。没有为展示动作修改灯光、照明规则、追逐速度和判死距离。动作专项不代替全关验收或真人试玩。

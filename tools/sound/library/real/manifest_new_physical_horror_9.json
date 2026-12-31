@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated": "2026-12-27",
-  "base": "audio/sfx/",
+  "base": "tools/sound/library/",
   "note": "9 条零正常人声纯物理长镜头恐怖拟音与断电长啸母带，供本地 agents 按需接入 sfx.json、audio.js 或第五幕筒子楼。",
   "files": [
     {

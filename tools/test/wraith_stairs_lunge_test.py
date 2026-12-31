@@ -1,4 +1,4 @@
-"""测短步试做页的最终骨骼和蒙皮。可另读关卡追逐测试的水房脱身帧。"""
+"""测追逐预览页的最终骨骼和蒙皮。可另读关卡追逐测试的水房脱身帧。"""
 
 import argparse
 import itertools
@@ -109,7 +109,7 @@ def check_stride(key, rows):
         bends = [r["bend"][side] for r in rows if side in r["support"]]
         assert bends and min(bends) >= 10, (key, side)
         mean = sum(bends) / len(bends)
-        limit, peak = (45, 55) if key == "rush" else (36, 45)
+        limit, peak = {"drag": (36, 45), "glide": (31, 45), "rush": (45, 55)}[key]
         assert mean <= limit and max(bends) <= peak, (key, side, mean, max(bends))
         print(key, side, "mean / max knee flexion", round(mean, 1), round(max(bends), 1))
 
@@ -185,8 +185,8 @@ def main():
         browser = launch(pw)
         page = browser.new_page(viewport=dict(width=1240, height=776))
         page.route("**/preview/wraith/viewer.js*", inject)
-        url = base + "/preview/wraith/stride/"
-        assert page.goto(url).ok, "请先运行 tools/build_wraith_trial.py"
+        url = base + "/preview/wraith/"
+        assert page.goto(url).ok, url
         page.wait_for_function("window.measureTrial && document.querySelector('#stage canvas[data-model=new]')")
         for key in ("drag", "glide", "rush"):
             for hz in (20, 60):

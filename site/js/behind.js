@@ -115,8 +115,9 @@ export async function createDoorActor(audio=WW.audio,penArm) {
     if(join===1)return;
     const first=rear ? pulse(.015,.21,.34) : pulse(0,.084,.246);
     const second=rear ? pulse(.32,.44,.66) : pulse(.12,.29,.61);
-    camera.position.x=mix(position.x,camera.position.x,join)+weight*(.047*first-.038*second)
-      +(rear?.076*pulse(.17,.40,.75):0);
+    // 背扑第一步先从她脸侧错开，给第二步转入怀里留出空间。
+    const cheek=rear ? .044*pulse(.09,.235,.38)+.076*pulse(.17,.40,.75) : 0;
+    camera.position.x=mix(position.x,camera.position.x,join)+weight*(.047*first-.038*second)+cheek;
     camera.position.y=mix(position.y,camera.position.y,press)+weight*(
       rear ? -.106*first-.086*second : .029*first-.059*second);
     camera.position.z=mix(position.z,camera.position.z,rush);

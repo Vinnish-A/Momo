@@ -1,12 +1,12 @@
 # 第五幕 · 楼梯与迎面扑抓
 
-本轮是[短步试做版](https://momo.3q.hair/preview/wraith/stride/?clip=crawl)的动作专项，沿用[第五幕正文](../storyline/act-5-tablemate-chase-and-endings.md)和[原验收单](acceptance.md)的 32–35、42。角色用原配 VRM。左、右均按她本人看。关卡决定她走多快、何时追上、能否脱身。预览只送入位置、方向、速度与目标。
+本页记录[楼梯和近扑](https://momo.3q.hair/preview/wraith/?clip=crawl)的动作专项，沿用[第五幕正文](../storyline/act-5-tablemate-chase-and-endings.md)和[原验收单](acceptance.md)的 32–35、42。角色用原配 VRM。左、右均按她本人看。关卡决定她走多快、何时追上、能否脱身。预览只送入位置、方向、速度与目标。
 
 ## 走跑和楼梯腿姿返工 · 2026-12-29
 
 用户退回 v10。脚底虽贴阶，支撑膝却一直深弯，快走换重和小跑第一步也会往下坐。新试做版 k10 对应 Motions `914f060`，基线为 `8e5f1a1`。本页公网入口现指向 k10，后文 v10 的录制帧号只用于追溯。
 
-[原速侧面对比](https://momo.3q.hair/preview/wraith/stride/knees.mp4)依次播放上楼、下楼、慢走、快走、小跑和追身加速。左旧右新，同一距离和步速。支撑膝角按髋关节到膝、膝到踝两向量的夹角量，伸直为 0°。只在支撑期间比较，摆脚折腿、扑抓蓄力和远起失衡另看。
+原速侧面对比依次播放上楼、下楼、慢走、快走、小跑和追身加速。左旧右新，同一距离和步速。支撑膝角按髋关节到膝、膝到踝两向量的夹角量，伸直为 0°。只在支撑期间比较，摆脚折腿、扑抓蓄力和远起失衡另看。
 
 | 60 Hz 侧面取样 | 旧版 | 新版 |
 | --- | ---: | ---: |
@@ -19,9 +19,9 @@
 
 东西梯 310 段承重、双档水房接步、走跑和扑抓回归已复测。慢走头骨上下跨度从约 12.5 毫米增至 40.8 毫米。新录制 13 米和 17 米抓获、首脸及尖啸分别在第 121、179 帧。直播坐姿回归首轮写字思考腕角 22° 超过 20°，同一冻结副本原样复跑通过，保留两次记录。未改直播骨架，未查明这次波动的原因。
 
-[走廊身高对照](https://momo.3q.hair/preview/wraith/stride/height.html)用关卡同帧同光照画面，镜头眼高 1.66 米，垂直视野 66°。拍摄时角色直立约 1.62 米，直道小跑时眼骨平均约 1.38 米。1.74、1.80 和 [2.00 米](https://momo.3q.hair/preview/wraith/stride/height.html?cm=200&frame=209)三档仅在拍摄时以脚下为原点等比放大。2 米档在 4.93、3.15、2.56、2.03 米四个距离的右眼骨高度分别为 1.74、1.72、1.66、1.57 米。最后一帧已压低身体准备扑抓。这组旧图只供判断身量。12 月 30 日追逐版正式改为 1.80 米。装配时等比缩放，按新比例将裸足底落到地面，之后再解算动作和接触。中性实测含发顶 1.800001 米。镜头、速度和抓获距离不变。真机与整关仍未签收。
+走廊身高对照用关卡同帧同光照画面，镜头眼高 1.66 米，垂直视野 66°。拍摄时角色直立约 1.62 米，直道小跑时眼骨平均约 1.38 米。1.74、1.80 和 2.00 米三档仅在拍摄时以脚下为原点等比放大。2 米档在 4.93、3.15、2.56、2.03 米四个距离的右眼骨高度分别为 1.74、1.72、1.66、1.57 米。最后一帧已压低身体准备扑抓。这组旧图只供判断身量。12 月 30 日追逐版正式改为 1.80 米。装配时等比缩放，按新比例将裸足底落到地面，之后再解算动作和接触。中性实测含发顶 1.800001 米。镜头、速度和抓获距离不变。真机与整关仍未签收。
 
-[本轮独立报告和素材](../../tools/playtest/runs/20261229-stride-height/)保留 `knee-review.md`、`knee-flat-review.md`、新旧取样、视频及动作补丁。恢复本轮预览用 `python3 -B tools/build_wraith_trial.py 914f060 --videos tools/playtest/runs/20261229-stride-height`。
+[本轮独立报告和素材](../../tools/playtest/runs/20261229-stride-height/)保留 `knee-review.md`、`knee-flat-review.md`、新旧取样、视频及动作补丁。旧试装保留在 Motions 提交 `914f060`。
 
 ## 玩家会看到什么
 
@@ -46,19 +46,18 @@
 2. **上下行分开看。** 正面、侧面和楼上斜视各看连续四步。上行至少左右各一次看见前膝抬起、脚落高阶、屈膝变伸膝、后脚离地。下行须先把脚送过下一级阶沿才落脚。核对上身倾角、伤侧、右手开合、视线，不能只看脚底。记录肩线和躯干轨迹。
 3. **出手。** 分别以 20、60 Hz 取迎面及移动近扑。原地起扑时髋先下降至少 5 厘米，再向前送至少 12 厘米。出手前先有收肩和视线下移。右腕在 0.36 秒内到右肩前至少 35 厘米；前伸时能辨认从低位翻掌，随后手指扣紧。至少一脚接重，支撑脚沿用 20 毫米标准。看身体、右手与衣摆之间有无明显穿插。
 4. **接续。** 13 米直道检查从小跑到近扑，17 米复核一次失衡。用向后脱离的目标复测扑空。最大前伸后 0.65 秒内右腕须收回至少 15 厘米，手指松开，脸和肩有迟到的前倾再回正。近扑退出后能继续走跑。重播、拖回起点、切入楼梯不残留抓姿。不可增加关卡硬直或重置判定距离。
-5. **真实入口。** 预览用桌面和模拟手机视口。再跑筒子楼关卡及实际抓获声画，核对正式判死前没有抓获声画。录音对齐、首张脸、切黑按原验收单。区分原速实录、固定步长回放和模拟视口。本页只签动作专项，完整 G3、G4 仍须另验主游戏回执、重试、全部入口和性能。
+5. **真实入口。** 预览用桌面横屏。再跑筒子楼关卡及实际抓获声画，核对正式判死前没有抓获声画。录音对齐、首张脸、切黑按原验收单。区分原速实录、固定步长回放和模拟视口。本页只签动作专项，完整 G3、G4 仍须另验主游戏回执、重试、全部入口和性能。
 
 每次验收写入版本指纹、原速片、复测方法、观察记录和未验范围。任何硬门槛失败都要记录失败样本、修复后同条件重跑。没有跑到的条目标为未验。
 
-## 怎么复测
+## 复测现行版本
 
-先准备独立的测试副本，主仓和各子模块按[原规程](acceptance.md)就位。只在这个副本里将 Motions 切到下方记录的候选提交。原始动捕来源、署名和改动在该版 `Motions/site/models/pursuer/SOURCES.md`。从主仓根目录执行下列命令。两档水房输入固定为种子 77、13 米、先等 77 或 231 步。换种子、转向时刻或起点时要重新辨认承重窗口。
+先准备独立的测试副本，主仓和各子模块按[原规程](acceptance.md)就位。使用主仓记录的 Motions 提交。原始动捕来源、署名和改动在 `Motions/site/models/pursuer/SOURCES.md`。从主仓根目录执行下列命令。两档水房输入固定为种子 77、13 米、先等 77 或 231 步。换种子、转向时刻或起点时要重新辨认承重窗口。
 
 ```bash
 unset MOMO_LIVE_TEST MOMO_AUDIT_TRACE
 export MOMO_STATE="$(mktemp -d)" MOMO_ACCEPTANCE_SHOTS="$(mktemp -d)"
 evidence="$(mktemp -d)"
-python3 -B tools/build_wraith_trial.py "$(git -C Motions rev-parse HEAD)"
 python3 -B tools/test/wraith_chase_test.py "$evidence/chase" --logic
 python3 -B tools/test/wraith_stairs_lunge_test.py --chase-dir "$evidence/chase"
 python3 -B tools/test/wraith_interruption_test.py "$evidence/break"
@@ -82,9 +81,9 @@ python3 -B "$checks/stairOnly.py" "$checks"
 
 ## 2026-12-29 验收记录
 
-- [上楼](https://momo.3q.hair/preview/wraith/stride/?clip=crawl) · [下楼](https://momo.3q.hair/preview/wraith/stride/?clip=descend) · [迎面扑抓](https://momo.3q.hair/preview/wraith/stride/?clip=lunge) · [扑空回追](https://momo.3q.hair/preview/wraith/stride/?clip=miss)
-- [三机位原速对照](https://momo.3q.hair/preview/wraith/stride/steps-grab.mp4)为 30 Hz 固定步长，共 234 帧。0 秒起看上楼，2 秒下楼，4 秒出手，5.5 秒扑空。三路按同一时间播放。
-- [13 米直道](https://momo.3q.hair/preview/wraith/stride/chase13.mp4)和[17 米远起](https://momo.3q.hair/preview/wraith/stride/chase17.mp4)保留原灯光与游戏混音。含突发尖啸和抓获特写。声画测量依据转码前的原录制和音轨。
+- [上楼](https://momo.3q.hair/preview/wraith/?clip=crawl) · [下楼](https://momo.3q.hair/preview/wraith/?clip=descend) · [迎面扑抓](https://momo.3q.hair/preview/wraith/?clip=lunge) · [扑空回追](https://momo.3q.hair/preview/wraith/?clip=miss)
+- 三机位原速对照为 30 Hz 固定步长，共 234 帧。0 秒起看上楼，2 秒下楼，4 秒出手，5.5 秒扑空。三路按同一时间播放。
+- 13 米直道和17 米远起保留原灯光与游戏混音。含突发尖啸和抓获特写。声画测量依据转码前的原录制和音轨。
 
 | 退回轮次 | 看到的故障 | 修订与同条件复查 |
 | --- | --- | --- |
@@ -96,7 +95,7 @@ python3 -B "$checks/stairOnly.py" "$checks"
 
 ### 历史版 v10（腿姿已退回）
 
-正式基线 Momo `4cd3101`，Motions `12c693b`。短步分支 `wraith/shorter-steps` 的候选提交为 `8e5f1a172c0b5035760f5e0f12d9710e15bdacdb`。动作冻结时 33 个文件的清单 `v10.sha256` 本身的 SHA-256 为 `6acc6190162ceffff54547b005bc9910b0efc4ad9a216f37fbe29e10ecc09736`。发布页的 5 个动作模块逐文件与冻结版比对。共用预览控制器另改了默认片段和手机打开页面时的滚动，已在发布页复测。
+正式基线 Momo `4cd3101`，Motions `12c693b`。短步试装的候选提交为 `8e5f1a172c0b5035760f5e0f12d9710e15bdacdb`。动作冻结时 33 个文件的清单 `v10.sha256` 本身的 SHA-256 为 `6acc6190162ceffff54547b005bc9910b0efc4ad9a216f37fbe29e10ecc09736`。发布页的 5 个动作模块逐文件与冻结版比对。共用预览控制器另改了默认片段和手机打开页面时的滚动，已在发布页复测。
 
 | 项目 | 复测结果 |
 | --- | --- |
@@ -111,8 +110,4 @@ python3 -B "$checks/stairOnly.py" "$checks"
 
 **验收边界。** 结论只覆盖本轮动作和上列样本。右手追向估算的持笔侧，玩家的手和灯暗会挡住最后的扣指。没有手腕碰撞判定。未做真人无提示辨认、实体手机性能、整段混音听辨、主游戏剧情回执与重试、全部共用入口和完整 G3/G4。正式游戏仍沿用原动作版本、速度、抓获距离和结局。
 
-**本地交付。** [证据目录](../../tools/playtest/runs/20261229-stairs-grab/)包含各轮退回、独立报告、取样、动作补丁和三段视频。目录不进版本库。在本机恢复独立预览只需在主仓运行以下命令，无需切换正式子模块。
-
-```bash
-python3 -B tools/build_wraith_trial.py 8e5f1a172c0b5035760f5e0f12d9710e15bdacdb --videos tools/playtest/runs/20261229-stairs-grab
-```
+**本地交付。** [证据目录](../../tools/playtest/runs/20261229-stairs-grab/)包含各轮退回、独立报告、取样、动作补丁和三段视频。目录不进版本库。旧试装的构建工具见 Momo 提交 `ec02b6d`。

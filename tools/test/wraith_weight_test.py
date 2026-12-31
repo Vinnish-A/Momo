@@ -18,6 +18,23 @@ window.measure=(clipName,hz,shots)=>{
   play(false);
   frame('full');
   const bone=k=>ch.bones[ch.boneIndexByName[k]].getWorldPosition(v()).sub(rig.root.position);
+  // 稳态直道只检查实际发顶、头部侧倾和右手位置，不能从模型标称身高推算。
+  const straight=clipName==='glide'||clipName==='rush';
+  const crown=straight ? rig.pursuer.locks.group.children.map(mesh=>[mesh,
+    [...new Set(mesh.geometry.index.array)].filter(i=>mesh.geometry.attributes.position.getY(i)>1.55)]) : [];
+  function posture(){
+    if(!straight)return {};
+    rig.root.updateMatrixWorld(true);
+    const sample=v();
+    let top=0;
+    for(const [mesh,points] of crown)
+      for(const i of points)top=Math.max(top,mesh.getVertexPosition(i,sample).applyMatrix4(mesh.matrixWorld).y);
+    const index=ch.boneIndexByName.head;
+    const q=ch.bones[index].getWorldQuaternion(new T.Quaternion()).multiply(ch.worldRestQuats[index].clone().invert());
+    const finger=bone('mid3R').sub(bone('handR')).normalize();
+    return {crown:top-rig.root.position.y,tilt:Math.asin(Math.abs(v(1,0,0).applyQuaternion(q).y))*180/Math.PI,
+      fingerDown:-finger.y};
+  }
   const rows=[], pictures=[], contacts=[];
   const update=rig.updateSurface;
   rig.updateSurface=p=>{
@@ -33,7 +50,7 @@ window.measure=(clipName,hz,shots)=>{
     const walk=rig.motion.walk;
     const upper=bone('upperArmR').sub(bone('lowerArmR'));
     const lower=bone('handR').sub(bone('lowerArmR'));
-    rows.push({i,time,heightM:rig.standingHeightM,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
+    rows.push({i,time,...posture(),heightM:rig.standingHeightM,angle:arm.angleTo(v(0,-1,0))*180/Math.PI,
       other:bone('handR').toArray(),neck:bone('neck').toArray(),elbowR:bone('lowerArmR').toArray(),
       wrist:wrist.toArray(),elbow:elbow.toArray(),arm:arm.toArray(),
       upperLeft:elbow.clone().sub(bone('upperArmL')).toArray(),
@@ -194,6 +211,22 @@ def main():
                         (dst / f"{clip}-{side}-{i:03}.jpg").write_bytes(
                             base64.b64decode(jpg)
                         )
+                if clip in ("glide", "rush"):
+                    stable = [r for r in rows if 1 <= r["time"] < 3.9]
+                    tops = [r["crown"] for r in stable]
+                    tilt = max(r["tilt"] for r in stable)
+                    mean_top = sum(tops) / len(tops)
+                    print("posture", clip, hz, "crown min/mean/max", min(tops), mean_top, max(tops), "tilt", tilt)
+                    # 只验直道稳态。近扑、过弯、失衡都有各自的重心和视线。
+                    assert rows[0]["heightM"] == 2 and 1.94 < mean_top < 2 and tilt < 2, (clip, hz, mean_top, tilt)
+                    if clip == "glide":
+                        # 腕点在髋下，指尖朝下。前后有摆幅，不能把手贴死在裤缝上。
+                        high = max(r["rightAboveHip"] for r in stable)
+                        down = min(r["fingerDown"] for r in stable)
+                        z = [r["right"][2] for r in stable]
+                        print("walking hand", hz, "above hip", high, "down", down, "swing", max(z)-min(z))
+                        assert high < 0 and down > .65, (hz, high, down)
+                        assert -.2 < min(z) < -.05 and .08 < max(z) < .20, (hz, min(z), max(z))
                 if clip == "rush":
                     check_elbow(rows)
                 report[clip, hz] = measure(rows)
@@ -222,6 +255,8 @@ def main():
                 # 动捕的前摆会抬腕。肘仍要弯曲，不能伸直抓人，后脚须收起。
                 assert 175 < m["upperLeft"] < 260, (hz, m)
                 assert 120 < m["front"] / size < 210, (hz, m)
+                # 身高归一的动捕比例与关卡的实际前摆距离分别验。包含起跑时的峰值。
+                assert .12 < max(r["right"][2] for r in rows) < .21, (hz, m)
                 assert -240 < m["height"] < -140 and 0 < m["frontAngle"] < 110, (hz, m)
                 assert min(m["heelLift"]) > 210, (hz, m)
             elif clip == "chase":

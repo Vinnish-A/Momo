@@ -6,33 +6,11 @@
 
 她还像直播时一样伸手要笔。两肩一起前送，右手翻掌捧高，左边只抬起大臂。她没发现左小臂还垂着，照旧偏头看着玩家。等不到笔，右手略微收回。等玩家再回头，她仍盯着他，脚下已经快得出奇。左右均按她本人看，左小臂只能被带动和碰撞。
 
-## 快跑右肘对照 · 12 月 29 日
+## 现行追身与历史动作
 
-[17 秒三栏视频](https://momo.3q.hair/preview/wraith/elbow/compare.mp4)从左至右是 [Poly Molly 女高中生](https://polymolly.dev/characters/student-jp-f)的 Run、寞寞右肩版 `6aa44bc` 和屈肘版 `8a0281b`。参考角色按左脚着地对齐步相，随寞寞的步频重放。前 11 秒看右侧近景、全身、斜前和正面，最后 6 秒看半速侧面。[交互页](https://momo.3q.hair/preview/wraith/elbow/)保留两版寞寞，源 GLB 只用于本地取样和渲染。运行 `python3 -B tools/build_wraith_steps.py elbow` 从 `art/wraith/elbow` 重建。
+实机动作由 [Motions](../../Motions/site/motions/wraith.js) 调度。[原速快步](https://momo.3q.hair/preview/wraith/?clip=glide)时右手从裤缝外侧前后摆动，指尖松垂。[小跑](https://momo.3q.hair/preview/wraith/?clip=rush)时屈肘，[扑抓](https://momo.3q.hair/preview/wraith/stride-review/grip-live.mp4)时食指先靠近玩家的持笔手。左前臂随惯性摆动。取样来源、授权与烘焙方法见[素材记录](../../Motions/site/models/pursuer/SOURCES.md)，实测见[走廊复验](corridor-review.md)。
 
-肩到肘与腕到肘的两向量夹角在参考原片中约 95°。对比稳定快跑中肘落到肩后 12.5 厘米以外的帧，上一版平均约 123°，本版约 93°。前摆时寞寞的大臂抬得较少，额外折起前臂。20、30、60 Hz 三档快跑的肩、肘关节中心与原版一致。近扑沿当时手位过渡，起势约 0.1 秒的肘点有变化。试装证据在 `tools/playtest/runs/20261229-elbow`。此版已于 12 月 29 日接入正式游戏。以下是此前试装时的记录。
-
-## 右肩摆臂试装 · 12 月 29 日
-
-[右肩预览](https://momo.3q.hair/preview/wraith/shoulder/)可在同一帧切换 Motions 的 `8547533` 和 `6aa44bc`。[原速对照](https://momo.3q.hair/preview/wraith/shoulder/compare.mp4)左旧右新。开头六秒从斜前、侧面和斜后看小跑，接着六秒看快走，后面是折返、急停和上楼。用 `python3 -B tools/build_wraith_steps.py shoulder` 从 `art/wraith/shoulder` 生成预览。正式游戏指针不变。
-
-右腕避开衣服时由前臂侧摆，右肘随上臂绕肩走。胸廓已经转动时，锁骨减少前送。急停、转身、上下楼共用这一套自由摆臂，抓人、撑地仍按掌根目标解算。左侧沿用上次试装。直道小跑 60 Hz 下，右肩相对颈部前后行程从约 87 毫米减到 68 毫米。右肘相对肩的前端从肩后 23 毫米移到肩前 4 毫米，后端从肩后 179 毫米收至 152 毫米。三档步进、实绘和脚本见 `tools/playtest/runs/20261229-shoulder`。沿用上轮左臂专项，未重签整关。
-
-## 走跑肩臂、急停和转身 · 12 月 29 日
-
-[双版本预览](https://momo.3q.hair/preview/wraith/steps/)可暂停在同一帧切换 `503914d` 和 `8547533`，默认显示后者。[26 秒原速对照](https://momo.3q.hair/preview/wraith/steps/compare.mp4)左旧右新。0 秒急停，5 秒右臂，12 秒眼睛，18 秒转身，22 秒左臂。试装使用 [Poly Molly 高中生角色](https://polymolly.dev/characters/student-jp-f)的走跑肩臂数据，按[许可](https://polymolly.dev/license)改绑后嵌入预览。源文件不发布，正式游戏指针不变。
-
-用 `python3 -B tools/build_wraith_steps.py` 从本地 `art/wraith/motion` 生成。构建时核对内嵌 VRM 与公网共用模型。动作证据在 `tools/playtest/runs/20261229-student-step`。旧版快走左肘行程上限与主动摆臂冲突，试装单独测上臂相对肩的行程和小臂相对肘的晃动，未重签整关。
-
-## 少女步态试装 · 12 月 29 日
-
-[原速对照](https://momo.3q.hair/preview/wraith/light/compare.mp4)左侧为发量试装 `93b76f3`，右侧为 Motions 分支 `wraith/light-step` 的 `503914d`。两版用同一模型、速度和机位。依次看快走、小跑侧面、迎面、追近出手、上楼和静立抬头。可单独播放[追近](https://momo.3q.hair/preview/wraith/light/?clip=chase)、[小跑](https://momo.3q.hair/preview/wraith/light/?clip=rush)、[折返](https://momo.3q.hair/preview/wraith/light/?clip=turn)。正式游戏仍用原指针。
-
-参考吉邉尚希的[少女跑姿分解](https://www.clipstudio.net/oekaki/archives/151955)，按落地和蓄力两刻检查双脚。保留已缩短的前后步幅，直道两脚各走一条更窄的线。右手松握，前摆时屈肘，左臂只有上臂跟步。她等人时垂眼，快走与小跑时抬起肩背，失衡和近扑才大幅伏身。仍使用 ACCAD C05 的步相和肢体轨迹，演员年龄不详。备选的 [Satomi](https://www.gameassetstudio.com/ja/asset/asset_0009) 和 [Honoka](https://www.gameassetstudio.com/ja/asset/asset_0007) 均为付费高中生角色包，未引入两包的文件。
-
-同一预览按 60 Hz 取第 45 至 149 帧，取骨盆指向左右上臂根部中点的连线，在侧面量相对竖直方向的平均前倾角。静立从 8.5° 降到 3.0°，快走从 4.2° 降到 1.5°，小跑从 8.7° 降到 3.5°，上楼从 17.0° 降到 8.8°。慢走两版均约 0.9°。这是造型对照，未重签整关。
-
-本地运行 `python3 -B tools/build_wraith_light.py 503914d tools/playtest/runs/20261229-light-step/compare.mp4` 可重建。动作补丁、原速无声对照和测量记录放在同一轮目录。
+12 月 29 日依次试过发量调整 `93b76f3`、轻步 `503914d`、肩臂与急停 `8547533`、右肩 `6aa44bc`、右肘 `8a0281b`。当时用 [Poly Molly 女高中生](https://polymolly.dev/characters/student-jp-f)的 Run 对齐左脚落点，参考吉邉尚希的[少女跑姿分解](https://www.clipstudio.net/oekaki/archives/151955)检查支撑腿与收脚。右肘试装后，稳定快跑时后摆的平均肘内角由约 123° 降至 93°。这些数值属于当时的试装。对照旧动作可以查上述 Motions 提交。
 
 ## 玩家从哪里看见她
 

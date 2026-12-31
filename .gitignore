@@ -39,11 +39,3 @@ tools/playtest/runs/
 /tools/preview/**/*.mp3
 /tools/preview/**/*.jpg
 /tools/preview/glory/
-/tools/preview/wraith/stride/
-/tools/preview/wraith/light/
-/tools/preview/wraith/steps/
-/tools/preview/wraith/elbow/
-/tools/preview/wraith/shoulder/
-/tools/preview/wraith/doorlight/
-/tools/preview/wraith/decay/*
-!/tools/preview/wraith/decay/index.html

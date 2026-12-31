@@ -5,6 +5,7 @@ from math import dist
 from playwright.sync_api import sync_playwright
 
 from frontend_acceptance_test import run_live_server
+from wraith_browser import lab_browser
 
 
 def observe(route):
@@ -41,13 +42,18 @@ TRACE = """async ({hz,start})=>{
     if(a)attempts.add(a);
     const palm=[3540,3497,3485,3480,3481,3486].map(vertex);
     const tip=bone('mid3R'),screen=tip.clone().project(attemptRig.camera);
+    const wrist=bone('handR'),forearm=wrist.clone().sub(bone('lowerArmR'));
+    const palmAxis=bone('mid1R').sub(wrist);
     const fingers=[5065,5011,5019,5068,4936,3692,5036].map(vertex);
     rows.push({i,t,screen:screen.toArray(),strike:!!rig.motion.grasp,
+      wristBend:forearm.angleTo(palmAxis)*180/Math.PI,
+      spread:bone('index3R').distanceTo(bone('little3R')),
       reach:m.x-tip.x,lean:m.x-bone('head').x,reason:s.endingReason,
       touch:Math.min(...fingers.map(q=>Math.hypot(q.x-s.px,q.z-s.pz))),attempts:attempts.size,active:!!a,outcome:a?.outcome,
       caught:s.grabbed,x:m.x,gap:m.x-s.px,hits:rig.contacts.map(c=>c.part),
       front:bone('upperArmR').x-bone('handR').x,grip:bone('mid3R').distanceTo(bone('mid1R')),
-      head:bone('head').y-m.y,hip:bone('hips').y-m.y,brace:rig.motion.bracing,
+      gaze:rig.pursuer.head.focus.getWorldPosition(new T.Vector3()).y-m.y,
+      handHeight:bone('handR').y-m.y,head:bone('head').y-m.y,hip:bone('hips').y-m.y,brace:rig.motion.bracing,
       palm:palm[0].toArray(),height:Math.min(...palm.map(q=>q.y-m.y))});
   }
   return rows;
@@ -66,6 +72,13 @@ def check(rows, hz, expected):
         assert max(r["lean"] for r in strike) > .40
         assert min(r["screen"][0] for r in strike) < -.10 < hit["screen"][0]
         assert all(abs(x)<.65 and abs(y)<.90 and -1<z<1 for x,y,z in (r["screen"] for r in strike))
+        # 扑抓时腕部顺着前臂，食指和小指留出抓握的弧度，不摊成扇形。
+        bend = max(r["wristBend"] for r in strike)
+        assert bend < 15 and .045 < hit["spread"] < .085, (hz, bend, hit["spread"])
+        print(hz, "最大折腕角度", round(bend, 2), "命中指距 mm", round(hit["spread"] * 1000, 1))
+        # 平地近扑不再把脸压到玩家手下。只在实际命中帧比较眼睛和抓取手的高度。
+        assert hit["gaze"] > 1.63 and hit["gaze"] - hit["handHeight"] > .12, hit
+        print(hz, "命中眼高", round(hit["gaze"], 3), "手腕高度", round(hit["handHeight"], 3))
         print(hz, "命中间距", round(hit["gap"], 3), "指尖距玩家中心", round(hit["touch"], 3))
         return
     assert not any(r["caught"] for r in rows[:-1])
@@ -107,8 +120,7 @@ def check(rows, hz, expected):
 
 
 def main():
-    with run_live_server() as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
+    with run_live_server() as base, sync_playwright() as pw, lab_browser(pw) as browser:
         # 抓获会启动独立的死亡镜头。每条实际抓获路线单开一页。
         for hz, cases in product((60, 20), (
             [(1.29, "fall"), (1.21, "stagger"), (1.01, "miss"), (None, "repeat")],
@@ -127,7 +139,6 @@ def main():
                 assert not errors, errors
                 check(rows, hz, expected)
             page.close()
-        browser.close()
 
 
 if __name__ == "__main__":

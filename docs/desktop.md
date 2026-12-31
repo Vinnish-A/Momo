@@ -16,6 +16,12 @@ python3 -B tools/test/client_package_test.py
 
 这份包单独解压后还不能启动游戏。它供内部验证资源布局。剧情会话、六槽快照、模型和语音合成仍依赖服务器。测试用 Playwright 从压缩包响应静态请求，只有 `/api/` 交给临时服务，先从标题页进直播间，再跳到第五幕验证进楼。测试不使用真实模型。
 
+## 实机版本与备选素材
+
+主仓的 Motions 指针决定筒子楼使用的动作、门墙、顶灯和陈设。正式入口和开发试玩共用 `site/play/tongzilou.html`。门廊键鼠交互用 `tools/test/tower_porch_test.py` 复查，追逐与近扑见[走廊验收](wraith/corridor-review.md)。
+
+未启用录音及其授权清单保存在 `tools/sound/library/real/`。接入时将所选文件和对应记录一起移入 `site/audio/sfx/real/` 并核对署名。开发页的录制封面和重烘脚本不进入客户端。
+
 ## 正式入口与资源
 
 | 用途 | 客户端路径 | 来源 |

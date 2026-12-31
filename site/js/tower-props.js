@@ -1,4 +1,5 @@
 // 筒子楼里离玩家近、会被盯着看的几样东西：房门、门里的一截屋子、电表、水房、衬衫。
+import { towerDoors } from '/motions/models/tower-door.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const seeded = n => { let s = n * 7919 + 13; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -14,91 +15,9 @@ export function towerProps(THREE, { pbr, maxAniso }) {
     new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
   const merge = list => mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g));
 
-  // ---------------------------------------------------------------- 房门：刷过几遍漆的老木门
-  const DW = 0.98, DH = 2.08;
-  function doorSkin(paint, seed, couplet) {
-    const W = 512, H = 1088, [c, g] = sheet(W, H), [b, h] = sheet(W, H), rnd = seeded(seed);
-    const wood = pbr.woodDeskDiff.image;
-    g.fillStyle = '#4a3524'; g.fillRect(0, 0, W, H);
-    g.save(); g.translate(W, 0); g.rotate(Math.PI / 2); g.globalAlpha = .9; g.drawImage(wood, 0, 0, H, W); g.restore();
-    g.fillStyle = 'rgba(34,22,12,.45)'; g.fillRect(0, 0, W, H);
-    // 漆单独画一层，再把剥落的地方抠掉，露出底下的木头
-    const [pc, p] = sheet(W, H);
-    p.fillStyle = paint; p.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) {
-      p.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,240,210'},${.015 + rnd() * .035})`;
-      p.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 40 + rnd() * 260);
-    }
-    const grime = p.createLinearGradient(0, H * .72, 0, H);
-    grime.addColorStop(0, 'rgba(12,10,8,0)'); grime.addColorStop(1, 'rgba(12,10,8,.72)');
-    p.fillStyle = grime; p.fillRect(0, 0, W, H);
-    const hold = p.createRadialGradient(W * .88, H * .53, 6, W * .88, H * .53, 90);   // 手常摸的地方发黑
-    hold.addColorStop(0, 'rgba(10,8,6,.62)'); hold.addColorStop(1, 'rgba(10,8,6,0)');
-    p.fillStyle = hold; p.fillRect(0, 0, W, H);
-    h.fillStyle = '#909090'; h.fillRect(0, 0, W, H);
-    p.globalCompositeOperation = 'destination-out'; p.fillStyle = '#000'; h.fillStyle = '#6a6a6a';
-    const flake = (x, y, r) => {
-      const pts = []; const n = 9 + (rnd() * 6 | 0);
-      for (let k = 0; k < n; k++) { const a = k / n * 6.283, q = r * (.45 + rnd() * .75); pts.push([x + Math.cos(a) * q * .62, y + Math.sin(a) * q * 1.5]); }
-      for (const q of [p, h]) { q.beginPath(); pts.forEach(([u, v], k) => k ? q.lineTo(u, v) : q.moveTo(u, v)); q.fill(); }
-    };
-    for (let i = 0; i < 210; i++) {
-      const low = rnd() < .55, edge = rnd() < .4;
-      flake(edge ? (rnd() < .5 ? rnd() * 26 : W - rnd() * 26) : rnd() * W, low ? H * (.72 + rnd() * .28) : rnd() * H, 2 + rnd() * rnd() * (low ? 46 : 22));
-    }
-    g.drawImage(pc, 0, 0);
-    // 上下两块门心板：四边一道亮、一道暗
-    const panel = (x, y, w, hh) => {
-      for (const [q, dark, light] of [[g, 'rgba(0,0,0,.55)', 'rgba(255,235,205,.13)'], [h, '#3c3c3c', '#c4c4c4']]) {
-        q.lineWidth = 7;
-        q.strokeStyle = dark; q.beginPath(); q.moveTo(x, y + hh); q.lineTo(x, y); q.lineTo(x + w, y); q.stroke();
-        q.strokeStyle = light; q.beginPath(); q.moveTo(x + w, y); q.lineTo(x + w, y + hh); q.lineTo(x, y + hh); q.stroke();
-        q.lineWidth = 2; q.strokeStyle = dark; q.strokeRect(x + 15, y + 15, w - 30, hh - 30);
-      }
-    };
-    panel(76, 92, 360, 420); panel(76, 648, 360, 350);
-    // 撕过的春联和福字，只剩胶印和纸边
-    if (couplet) {
-      const scrap = (x, y, w, hh, a) => {
-        g.save(); g.translate(x, y); g.fillStyle = `rgba(${126 + rnd() * 26 | 0},${34 + rnd() * 16 | 0},${26},${a})`;
-        g.beginPath(); g.moveTo(0, 0); g.lineTo(w, rnd() * 5);
-        for (let k = 0; k <= 9; k++) g.lineTo(w - k / 9 * w, hh * (.72 + rnd() * .28));
-        g.fill(); g.fillStyle = 'rgba(226,206,176,.2)'; for (let k = 0; k < 6; k++) g.fillRect(rnd() * w, rnd() * hh * .7, 2 + rnd() * 9, 2 + rnd() * 14);
-        g.restore();
-      };
-      scrap(20, 150, 44, 210, .78); scrap(449, 150, 44, 110 + rnd() * 160, .7); scrap(22, 560, 40, 60, .5);
-      g.save(); g.translate(W / 2, 414); g.rotate(Math.PI / 4 + (rnd() - .5) * .12);
-      g.fillStyle = 'rgba(138,36,27,.8)'; g.fillRect(-66, -66, 132, 132);
-      g.rotate(-Math.PI / 4); g.fillStyle = 'rgba(28,14,10,.85)'; g.font = 'bold 86px "KaiTi","STKaiti",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('福', 0, 4);
-      g.restore();
-      g.fillStyle = '#2f2218'; g.beginPath(); g.moveTo(W / 2 + 20, 344); g.lineTo(W / 2 + 104, 400); g.lineTo(W / 2 + 66, 460); g.lineTo(W / 2 + 34, 424); g.lineTo(W / 2 + 44, 390); g.fill();
-    }
-    return new THREE.MeshStandardMaterial({ map: map(c), bumpMap: map(b, false), bumpScale: 1.6, roughness: .74, metalness: .02 });
-  }
-  const doorEdge = new THREE.MeshStandardMaterial({ map: pbr.woodDeskDiff, color: 0x5a4632, roughness: .85 });
-  const doorSkins = [['#3f5148', 3, true], ['#5b3a28', 5, false], ['#465058', 8, false], ['#4b4a34', 13, false]]
-    .map(([paint, seed, couplet]) => [doorEdge, doorEdge, doorEdge, doorEdge, doorSkin(paint, seed, couplet), doorEdge]);
-  const leafGeo = new THREE.BoxGeometry(DW, DH, .05);
   const metal = new THREE.MeshStandardMaterial({ map: pbr.rust04Diff, normalMap: pbr.rust04Nor, color: 0xe0d6bc, roughness: .42, metalness: .3 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x070707, roughness: .35 });
-  const X = DW - .03 - .085;   // 锁在合页对面
-  const lockGeo = merge([
-    at(new THREE.BoxGeometry(.062, .17, .008), X, .97, .029),                                  // 锁面板
-    at(new THREE.CylinderGeometry(.013, .016, .045, 14), X, 1.0, .054, Math.PI / 2),
-    at(new THREE.SphereGeometry(.027, 18, 12), X, 1.0, .088),                                  // 球形把手
-    at(new THREE.CylinderGeometry(.0125, .0125, .014, 14), X, .925, .036, Math.PI / 2),        // 锁芯
-    at(new THREE.TorusGeometry(.0245, .005, 8, 22), DW / 2 - .03, DH * .71, .027),             // 猫眼的圈
-    ...[.24, 1.0, 1.82].map(y => at(new THREE.CylinderGeometry(.011, .011, .1, 8), -.004, y, .03)) // 合页
-  ]);
-  const holeGeo = merge([
-    at(new THREE.CircleGeometry(.021, 16), DW / 2 - .03, DH * .71, .0262),
-    at(new THREE.BoxGeometry(.003, .012, .002), X, .925, .0436)
-  ]);
-  function door(pivot, n) {
-    const leaf = new THREE.Mesh(leafGeo, doorSkins[n % doorSkins.length]);
-    leaf.position.set(DW / 2 - .03, DH / 2, 0);
-    pivot.add(leaf, new THREE.Mesh(lockGeo, metal), new THREE.Mesh(holeGeo, dark));
-  }
+  const door = towerDoors({pbr, metal, dark, map, sheet, seeded});
 
   // ---------------------------------------------------------------- 开着的门里：看得见门口一截，再往里就黑了
   const mouthGeo = (() => {
@@ -129,42 +48,6 @@ export function towerProps(THREE, { pbr, maxAniso }) {
   })();
   const mouthMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 });
   function doorMouth() { const m = new THREE.Mesh(mouthGeo, mouthMat); m.position.z = -.035; m.receiveShadow = true; return m; }
-
-  // ---------------------------------------------------------------- 电表：铁皮箱、玻璃窗、字轮和转盘
-  const meterFace = (() => {
-    const [c, g] = sheet(384, 512), rnd = seeded(41);
-    g.fillStyle = '#59615a'; g.fillRect(0, 0, 384, 512);
-    g.globalAlpha = .5; g.globalCompositeOperation = 'multiply'; g.drawImage(pbr.rustFineDiff.image, 0, 0, 384, 512);
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 5; g.strokeRect(14, 14, 356, 484);
-    g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 2; g.strokeRect(19, 19, 346, 474);
-    g.fillStyle = '#17191a'; g.fillRect(62, 58, 260, 262);
-    g.fillStyle = '#b9b39b'; g.fillRect(74, 70, 236, 238);
-    g.fillStyle = '#26241f'; g.textAlign = 'center'; g.font = '22px "SimSun","Songti SC",serif'; g.fillText('单相电度表', 192, 102);
-    g.font = '14px serif'; g.fillText('220V  5(10)A  50Hz', 192, 212); g.fillText('DD28   kWh', 192, 292);
-    [...'04172'].forEach((d, i) => {
-      g.fillStyle = i === 4 ? '#7a1d18' : '#0c0c0c'; g.fillRect(88 + i * 42, 122, 38, 54);
-      const s = g.createLinearGradient(0, 122, 0, 176); s.addColorStop(0, 'rgba(0,0,0,.8)'); s.addColorStop(.5, 'rgba(255,255,255,.12)'); s.addColorStop(1, 'rgba(0,0,0,.8)');
-      g.fillStyle = '#e4dfcf'; g.font = 'bold 38px serif'; g.fillText(d, 107 + i * 42, 163); g.fillStyle = s; g.fillRect(88 + i * 42, 122, 38, 54);
-    });
-    g.fillStyle = '#1b1a17'; g.fillRect(100, 232, 184, 24); g.fillStyle = '#9c9c98'; g.fillRect(100, 240, 184, 7); g.fillStyle = '#a3241c'; g.fillRect(170, 240, 14, 7);
-    const glass = g.createLinearGradient(74, 70, 310, 308); glass.addColorStop(0, 'rgba(230,240,240,.26)'); glass.addColorStop(.35, 'rgba(230,240,240,0)'); glass.addColorStop(.6, 'rgba(230,240,240,.1)'); glass.addColorStop(.7, 'rgba(230,240,240,0)');
-    g.fillStyle = glass; g.fillRect(74, 70, 236, 238);
-    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(20,15,10,${rnd() * .22})`; g.fillRect(rnd() * 384, 58 + rnd() * 262, 1 + rnd() * 3, 1 + rnd() * 3); }
-    g.fillStyle = '#0e0f0f'; g.beginPath(); g.arc(192, 372, 12, 0, 7); g.fill();
-    for (const [x, y] of [[36, 36], [348, 36], [36, 476], [348, 476]]) { g.fillStyle = '#2b2d2b'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = '#8c8f88'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 5, y - 4); g.lineTo(x + 5, y + 4); g.stroke(); }
-    g.fillStyle = '#c4b24a'; g.beginPath(); g.moveTo(192, 408); g.lineTo(224, 464); g.lineTo(160, 464); g.fill(); g.fillStyle = '#141310'; g.font = 'bold 40px serif'; g.fillText('⚡', 192, 460);
-    return new THREE.MeshStandardMaterial({ map: map(c), roughness: .48, metalness: .3 });
-  })();
-  const meterSide = new THREE.MeshStandardMaterial({ map: pbr.rustFineDiff, normalMap: pbr.rustFineNor, color: 0x727a72, roughness: .6, metalness: .45 });
-  const meterGeo = new THREE.BoxGeometry(.27, .36, .12);
-  const conduitGeo = merge([[-.05, .018], [.05, .012]].map(([x, r]) => at(new THREE.CylinderGeometry(r, r, 1.2, 8), x, .78, 0)));
-  function meter() {
-    const g = new THREE.Group();
-    const box = new THREE.Mesh(meterGeo, [meterSide, meterSide, meterSide, meterSide, meterFace, meterSide]);
-    box.castShadow = true; g.add(box, new THREE.Mesh(conduitGeo, meterSide));
-    return g;
-  }
 
   // ---------------------------------------------------------------- 水房
   // 平面按真实尺寸铺砖：不管墙多宽，砖都一样大
@@ -391,5 +274,5 @@ export function towerProps(THREE, { pbr, maxAniso }) {
     return floor;
   }
 
-  return { door, doorMouth, meter, washroom, tiled, reflect, shirt, corridorFloor };
+  return { door, doorMouth, washroom, tiled, reflect, shirt, corridorFloor };
 }

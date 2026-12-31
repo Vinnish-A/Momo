@@ -5,7 +5,7 @@ main{display:grid;grid-template-columns:1fr clamp(252px,23vw,330px);height:100dv
 section{display:flex;flex-direction:column;min-width:0}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 41%,#465452 0%,#273433 42%,#111818 87%)}
 #stage.night{background:radial-gradient(ellipse at 50% 41%,#192532,#090e15 58%,#040609)}
-canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas{display:block;width:100%;height:100%;cursor:grab}
 canvas:active{cursor:grabbing}
 header{position:absolute;top:30px;left:32px;pointer-events:none;text-shadow:0 1px 8px #000}
 small,h2 span,output,nav i,nav span{font:12px ui-monospace,monospace;letter-spacing:.06em;color:var(--dim)}
@@ -38,16 +38,6 @@ footer{height:66px;display:flex;align-items:center;gap:10px;background:#131b1a;b
 output{letter-spacing:0;white-space:nowrap;margin-left:8px}
 select{padding:6px}
 #loading{position:absolute;inset:46% auto auto 50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:8px;background:#101817dc;white-space:nowrap}
-@media(max-width:760px) and (orientation:portrait){
-main{display:block;height:auto}section{height:66dvh;min-height:340px}
-header{left:16px;top:14px}h1{font-size:19px}small{font-size:10px}
-.views{left:12px;bottom:10px}#lights{right:12px;top:12px}#rotate{right:12px;bottom:10px;padding:10px 13px}
-button{padding:7px 10px}aside{padding:12px 14px 24px;border:0}
-footer{padding:0 9px;gap:4px;height:52px}output{font-size:11px}#play,#again{width:32px;height:32px}
-h2{display:none}#info{margin:6px 0 9px;text-align:center;font-size:12px}
-nav{display:grid;grid-template-columns:repeat(2,1fr);gap:0 7px}nav button{padding:10px 6px;font-size:13px}nav i{margin-right:6px;font-size:10px}nav span{font-size:10px}
-.tips{margin:14px 0 0}
-}
 @media(max-height:600px) and (orientation:landscape){main{min-height:310px;grid-template-columns:1fr 215px}aside{padding:12px}nav button{padding:8px}#info{margin:4px 0 10px}footer{height:46px}header{top:12px;left:12px}h1{font-size:17px}.views,#rotate{bottom:8px}#lights{top:9px}}
 
 #info{margin-bottom:8px}
@@ -56,10 +46,6 @@ nav{display:grid;grid-template-columns:repeat(2,1fr);gap:0 7px}nav button{paddin
 #screen{position:fixed;inset:0;z-index:10;background:black}
 #screen canvas{cursor:auto}
 #close{position:absolute;right:12px;top:10px;color:#fff9;font-size:23px}
-@media(max-width:760px) and (orientation:portrait){
-.captures button{margin:0 0 6px;padding:6px}
-nav button{padding:8px 6px}
-}
 
 .captures{display:flex;gap:6px}
 .captures button{font-size:12px;padding:10px 2px;letter-spacing:0}

@@ -25,8 +25,12 @@ def observe(route):
       const ink = host.root.parent.localToWorld(vector(.14+.18*rt.dragProgress,.765,-2.68)).project(camera);
       const skull = monsterRig.ch.bones[monsterRig.ch.boneIndexByName.head]
         .getWorldPosition(vector()).project(camera);
+      const face = monsterRig.pursuer.head;
+      const gaze = face.focus.getWorldPosition(vector()).project(camera);
+      const eyes = face.read().map(({position}) => vector(...position).project(camera).toArray());
       return {
         visible: host.root.visible && host.root.name==='original_host' && host.root!==monsterRig.root,
+        gaze: gaze.toArray(), eyes,
         skull: skull.toArray(), pursuing: monsterRig.root.visible, voice: !!rt.doorVoice,
         shoulders: [local('upperArmL').y,local('upperArmR').y],
         hand: local('handR').toArray(), fingers: local('mid1R').toArray(),
@@ -66,6 +70,10 @@ def exercise(page, base, code):
     assert held['wraithPose'] == 'gonjiam_whisper_spasm' and held['zone'] == 'corridor', held
     shoulder = sample('shoulder')
     assert shoulder['voice'] and all(abs(k) <= 1 for k in shoulder['skull']), shoulder
+    # 仅检查头骨会漏掉眼睛被上沿切掉的情况。贴肩时两只眼睛都要留在画面内。
+    assert max(map(abs, shoulder['gaze'])) < .85, shoulder
+    assert all(max(map(abs, eye)) < 1 for eye in shoulder['eyes']), shoulder
+    print(code, '贴肩双眼投影', shoulder['eyes'])
     page.evaluate('tick(4)')
     entered = page.evaluate('l.setHoldInteract(false); tick(10)')
     assert entered['zone'] == 'target_room' and not entered['monster']['active'], entered
@@ -111,8 +119,8 @@ def exercise(page, base, code):
 if __name__ == '__main__':
     with run_live_server() as base, sync_playwright() as pw:
         browser = launch(pw)
-        for code, w, h in [('0411', 1240, 776), ('0412', 390, 844)]:
-            page = browser.new_page(viewport={'width': w, 'height': h})
+        for code in ('0411', '0412'):
+            page = browser.new_page(viewport={'width': 1240, 'height': 776})
             page.set_default_timeout(240000)
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))

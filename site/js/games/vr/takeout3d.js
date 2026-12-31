@@ -5,6 +5,7 @@
 import { mount, THREE } from './engine.js';
 import { createAnatomicalFpvSystem } from './tongzilou-fpv-hand.js';
 import { towerWraith } from './tongzilou-wraith.js';
+import { minigameActor } from '/motions/models/pursuer/model.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 
 const ART = 'img/games/takeout/', SND = 'audio/games/takeout/';
@@ -1068,7 +1069,7 @@ export async function open(g, T, o) {
   P.root.classList.add('wwg-takeout'); P.root.style.animation = 'none'; P.body.append(o.cover);      // 面板不淡入：淡入那一下会露出后面的直播间
   const S = sound(g, W), A = WW.audio, H = hud(g, W, (k) => X.press?.(k)); mark('open');
   const load = async () => {
-    const snd=S.load(), coming=towerWraith();
+    const snd=S.load(), coming=towerWraith(minigameActor);
     W.disposers.push(()=>coming.dispose());
     [X.B, X.denim] = await Promise.all([building(W, T), W.tex('img/games/pbr/denim_fabric_diff.jpg', { repeat: [2, 3], max: 512 })]); if (W.dead) return;
     mark('built'); stageUp(W, X, T); X.up = route(T, true); X.down = route(T, false); await document.fonts?.ready; X.place(); await X.warm(); mark('stairs'); if (W.dead) return;

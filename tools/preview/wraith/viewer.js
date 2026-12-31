@@ -332,14 +332,14 @@ function track() {
   } else if(view==='full') {
     target.copy(actor.rig.root.position);
     target.y+=standing/2;
-    height=2.08;
+    height=standing+.28;
     if(clip in retreatAt){
       target.z+=.16;
-      height=2.2;
+      height=standing+.40;
     }
     if(clip==='lunge'){
       target.z+=.21;
-      height=2.23;
+      height=standing+.43;
     }
   } else if(view==='half') {
     target.y-=clip==='lunge' ? .14 : .29;
@@ -457,7 +457,7 @@ try{
   new ResizeObserver(resize).observe(canvas);
   resize();
   illumination(option('light','clear'));
-  choose(option('clip',document.body.dataset.start||'chase'));
+  choose(option('clip','chase'));
   frame(option('view','full'));
   switchModel(option('model','new'));
   requestAnimationFrame(tick);

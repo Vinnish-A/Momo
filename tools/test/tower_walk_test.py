@@ -97,6 +97,18 @@ def main():
           }
           if(!ran||!lunged||hits.slice(nearStart).some(h=>h.part==='palmR'))
             throw Error('13米常规追逐出现了多余的撑地或没有进入近扑');
+          // 对照录像中的扑抓末步。检查眼睛的世界高度，防止后脚离地前突然压低骨盆。
+          l.applyPreset('monster_chase');
+          place(4,0);
+          start(11.8,0,yaw);
+          rig.blinkCooldown=6;
+          const gaze=[],eye=rig.root.position.clone();
+          for(let i=0;i<275;i++){
+            const s=step();
+            const gap=s.monster.x-s.pos.x;
+            if(gap<1.85)gaze.push(rig.pursuer.head.focus.getWorldPosition(eye).y-s.monster.y);
+            if(gap<1.37)break;
+          }
           // 远起才有一次短撑。量连续步长时隔离熄灯换位。
           l.applyPreset('monster_chase');
           place(4,0);
@@ -111,7 +123,7 @@ def main():
             if([60,154,203,226,262,323].includes(i))shot('chase-'+i);
             if(s.endingTriggered)break;
           }
-          return {first,transitions,steps,hits,corner,path,images};
+          return {first,transitions,steps,hits,corner,path,images,gaze};
         }""",
             len(sys.argv) > 1,
         )
@@ -142,6 +154,9 @@ def main():
                 assert .19 < abs(r["elbow"][0] - first[0]["elbow"][0]) < .265
                 assert 0 < r["neck"][1] - r["hand"][1] < .15
         assert any(r[0] == "sidle" for r in corner), corner
+        gaze = result["gaze"]
+        assert len(gaze) >= 8 and min(gaze) > 1.63, gaze
+        assert max(abs(a-b) for a, b in zip(gaze, gaze[1:])) < .03, gaze
         assert [name for name, _, _ in stages] == [
             "glide",
             "rush",

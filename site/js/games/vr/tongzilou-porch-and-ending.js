@@ -1,3 +1,5 @@
+import { mailboxKey } from '/motions/models/grille-key.js';
+import { mailboxId, mailboxHand, hinge, settleKey } from '/motions/motions/mailbox.js';
 import { ritualHost, stackPen, guardPen } from '/motions/motions/ritual-seated-host.js';
 import { driveWraith } from '/motions/motions/wraith.js';
 // ============================================================================
@@ -1403,66 +1405,6 @@ function makeMailboxDecalTexture(THREE, pbr, info, stateKind, slotIdx, onRust) {
   return tex;
 }
 
-function makeZeroYuanPenFlyerTexture(THREE, maxAniso) {
-  const c = document.createElement('canvas');
-  c.width = 768; c.height = 1020;   // 凑近了要读得清
-  const ctx = c.getContext('2d');
-  ctx.scale(3, 3);
-  ctx.fillStyle = '#c8bf9e';
-  ctx.fillRect(0, 0, 256, 340);
-  // Mold spots
-  for (let i = 0; i < 95; i++) {
-    const x = Math.random() * 256, y = Math.random() * 340, r = 3 + Math.random() * 17;
-    const spot = ctx.createRadialGradient(x, y, 0, x, y, r), rgb = i % 2 ? '74,58,38' : '42,52,38';
-    spot.addColorStop(0, `rgba(${rgb},.24)`); spot.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = spot;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  ctx.fillStyle = '#98221c';
-  ctx.font = 'bold 27px "Noto Sans CJK SC", sans-serif';
-  ctx.fillText('急修开锁 · 换锁芯', 16, 52);
-  ctx.fillStyle = '#1d222c';
-  ctx.font = 'bold 22px "Noto Sans CJK SC", sans-serif';
-  ctx.fillText('特价 0.00元 圆珠笔', 16, 108);
-  ctx.font = '18px "Noto Serif CJK SC", serif';
-  ctx.fillText('凭此单到校门文具店', 18, 148);
-  ctx.fillText('免费领英雄0.5mm一支', 18, 178);
-  ctx.fillText('（深夜自习常备 · 勿丢）', 18, 214);
-  const t = new THREE.CanvasTexture(c);
-  if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = maxAniso;
-  return t;
-}
-
-function makeIntegralCalculusScrapTexture(THREE, maxAniso) {
-  const c = document.createElement('canvas');
-  c.width = 768; c.height = 576;
-  const ctx = c.getContext('2d');
-  ctx.scale(3, 3);
-  ctx.fillStyle = '#cbbd8e';
-  ctx.fillRect(0, 0, 256, 192);
-  // Damp rust ring where the brass key sat
-  const rg = ctx.createRadialGradient(134, 98, 8, 134, 98, 66);
-  rg.addColorStop(0, 'rgba(92, 58, 24, 0.46)');
-  rg.addColorStop(1, 'rgba(92, 58, 24, 0)');
-  ctx.fillStyle = rg;
-  ctx.fillRect(0, 0, 256, 192);
-
-  ctx.strokeStyle = 'rgba(72, 102, 126, 0.35)';
-  for (let y = 28; y < 180; y += 28) {
-    ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(246, y); ctx.stroke();
-  }
-  ctx.fillStyle = '#1b2442';
-  ctx.font = 'italic 22px serif';
-  ctx.fillText('17.  ... ∫₀¹ x²·ln(1+x) dx', 16, 54);
-  ctx.font = '15px monospace';
-  ctx.fillText('= [ x³/3 ln(1+x) ]₀¹ - ...', 18, 92);
-  const t = new THREE.CanvasTexture(c);
-  if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = maxAniso;
-  return t;
-}
-
 export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   const {
     pbr,
@@ -1789,21 +1731,9 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
   const keySlotDef = keyPool[Math.floor(rng() * keyPool.length)] || slotDefs[0];
   const keySlotIndex = keySlotDef.index;
 
-  const flyerTex = makeZeroYuanPenFlyerTexture(THREE, pbr.maxAniso);
-  const flyerMat = new THREE.MeshStandardMaterial({
-    map: flyerTex, roughness: 0.86, side: THREE.DoubleSide
-  });
-  const integralTex = makeIntegralCalculusScrapTexture(THREE, pbr.maxAniso);
-  const integralMat = new THREE.MeshStandardMaterial({
-    map: integralTex, roughness: 0.88, side: THREE.DoubleSide
-  });
   const wetHairMat = new THREE.MeshStandardMaterial({
     color: 0x07080a, roughness: 0.22, metalness: 0.08
   });
-  const milkBagMat = new THREE.MeshStandardMaterial({
-    color: 0xb8bec0, roughness: 0.55, metalness: 0.04
-  });
-
   const mailboxSlots = [];
   const raycastMeshes = [];
   let openBrokenCount = 0;
@@ -1884,32 +1814,14 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     slotRoot.add(hitBox);
 
     // 3) State-Specific Physical Details & 3D Props Inside Cavities
-    let initialAngle = 0, page = null;
+    let initialAngle = 0;
     if (sd.state === 'open_broken') {
       // 40°–68° ajar (`0.70 .. 1.19 rad`) hanging crookedly on one broken hinge, ZERO clicks required!
       initialAngle = 0.72 + (openBrokenCount / 5) * 0.45;
       doorPivot.rotation.x = (openBrokenCount % 2 === 0 ? 1 : -1) * 0.14;
       doorPivot.rotation.z = -0.09;
 
-      // Populate select open slots with moldy 0.00元 ballpoint flyer, wet tangled black hair, or dusty milk bag!
-      const propRoll = openBrokenCount % 3;
-      if (propRoll === 0) {
-        // Curled moldy 0.00元 ballpoint-pen promo flyer protruding slightly onto lip
-        const flyerGeo = new THREE.PlaneGeometry(0.13, 0.17, 6, 4);
-        const fp = flyerGeo.attributes.position;
-        for (let vi = 0; vi < fp.count; vi++) {
-          const ux = fp.getX(vi);
-          fp.setZ(vi, Math.sin(ux * 18.0) * 0.012 + ux * ux * 1.1);
-        }
-        flyerGeo.computeVertexNormals();
-        const flyerProp = new THREE.Mesh(flyerGeo, flyerMat);
-        flyerProp.rotation.x = -Math.PI / 2 + 0.28;
-        flyerProp.rotation.y = 0.12;
-        flyerProp.rotation.z = 0.20;
-        flyerProp.position.set(-0.038, -sd.h / 2 + 0.026, 0.015);
-        slotRoot.add(flyerProp);
-        page = flyerTex.image;
-      } else if (propRoll === 1) {
+      if (openBrokenCount % 3 === 1) {
         // Wet clump of tangled pitch-black hair inside compartment!
         const hairGrp = new THREE.Group();
         for (let hIdx = 0; hIdx < 9; hIdx++) {
@@ -1923,12 +1835,6 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
           hairGrp.add(strand);
         }
         slotRoot.add(hairGrp);
-      } else {
-        // Flattened dusty 1990s plastic milk bag
-        const milkBag = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.14), milkBagMat);
-        milkBag.position.set(-0.08, -sd.h / 2 + 0.012, -0.01);
-        milkBag.rotation.y = 0.22;
-        slotRoot.add(milkBag);
       }
       openBrokenCount++;
     } else if (sd.state === 'welded_rusted_shut') {
@@ -1950,14 +1856,6 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     } else if (sd.state === 'smooth_ajar') {
       // Slightly lifted 3mm (~2.2°) flap
       initialAngle = 0.038;
-      if (sd.index !== keySlotIndex && (sd.index % 2 === 0)) {
-        // Yellowed utility slip with blacked-out name inside
-        const slip = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.14), integralMat);
-        slip.rotation.set(-0.42, Math.PI / 2, 0.08, 'YXZ');   // 斜靠在里面，站着就看得见
-        slip.position.set(-0.12, -sd.h / 2 + 0.072, 0.0);
-        slotRoot.add(slip);
-        page = integralTex.image;
-      }
     } else if (sd.state === 'bent_false_hope_jam') {
       // Tiny metallic glint inside (3D bent steel wire / soda pull-tab) + bent internal tongue!
       const glintTab = new THREE.Mesh(
@@ -1972,37 +1870,29 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       slotRoot.add(glintTab, bentTongue);
     }
 
-    // 4) Seeded Single Corroded Flat-Head Brass Key on Damp Yellowed Integral-Calculus Scrap (`...∫₀¹`)
-    let keyAssembly = null;
-    if (sd.index === keySlotIndex) {
-      const scrapMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.11), integralMat);
-      scrapMesh.rotation.set(-0.42, Math.PI / 2, -0.08, 'YXZ');
-      scrapMesh.position.set(-0.12, -sd.h / 2 + 0.058, 0.012);
-      slotRoot.add(scrapMesh);
-      page = integralTex.image;
-
-      keyAssembly = new THREE.Group();
-      const kBow = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.003, 20), brassLockMat);
-      const kHole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0045, 0.0045, 0.0036, 12),
-        new THREE.MeshBasicMaterial({ color: 0x090807 })
-      );
-      kHole.position.x = -0.005;
-      const kShaft = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.0026, 0.0075), brassLockMat);
-      kShaft.position.x = 0.026;
-      const kBit1 = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0026, 0.0045), brassLockMat);
-      kBit1.position.set(0.039, 0, 0.005);
-      const kBit2 = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.0026, 0.0038), brassLockMat);
-      kBit2.position.set(0.029, 0, 0.0045);
-      keyAssembly.add(kBow, kHole, kShaft, kBit1, kBit2);
-      // Rests at x = -0.048 inside the slot on the `...∫₀¹` scrap; slides forward +1.5cm (`+0.015m` -> `-0.033m` gleaming at the front lip!) when burst/opened!
-      keyAssembly.scale.setScalar(1.22);
-      keyAssembly.position.set(-0.048, -sd.h / 2 + 0.014, 0.016);
-      keyAssembly.rotation.y = -0.22;
-      slotRoot.add(keyAssembly);
+    if (sd.isWide) {
+      // 宽门的轴移到底边，拉片挪到上沿中央。
+      doorPivot.position.y -= flapH / 2;
+      for (const part of doorPivot.children) part.position.y += flapH / 2;
+      for (const tab of [pullLip,pullTab]) {
+        tab.position.set(tab.position.x,flapH-.025,flapW/2);
+        tab.rotation.x = Math.PI/2;
+      }
     }
-
-    doorPivot.rotation.y = -initialAngle; // negative Y swings flap outward toward `+X`!
+    const keyBaseX = -.052;
+    const bed = -sd.h / 2 + .008;
+    const contents = sd.index === keySlotIndex ? mailboxKey(pbr) : null;
+    if (contents) {
+      const {key,light,shadow} = contents;
+      cavFloor.material = darkCavityMat.clone();
+      cavFloor.material.color.setHex(0xa88b6a);
+      cavFloor.material.metalness = .21;
+      key.visible = false;
+      key.position.x = keyBaseX;
+      light.position.y += bed;
+      shadow.position.y += bed;
+      slotRoot.add(key,light,shadow);
+    }
 
     const slotRec = {
       index: sd.index,
@@ -2016,9 +1906,9 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       keyRevealed: false,
       keyPickedUp: false,
       keySlideProgress: 0,
-      keyBaseX: -0.056,
-      keyAssembly,
-      page,
+      keyBaseX, bed, pullLip,
+      keyAssembly: contents?.key, shadow: contents?.shadow, light: contents?.light,
+      reachDelay: 0,
       worldPos: new THREE.Vector3(wallFaceX, sd.y, sd.z),
       doorPivot,
       flapMesh,
@@ -2037,15 +1927,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     hitBox.userData.mailboxSlot = slotRec;
     flapMesh.userData.mailboxSlot = slotRec;
     raycastMeshes.push(hitBox, flapMesh);
-    if (keyAssembly) {
-      keyAssembly.traverse((m) => {
-        if (m.isMesh) {
-          m.userData.brassKeySlot = slotRec;
-          raycastMeshes.push(m);
-        }
-      });
-    }
-
+    hinge(slotRec,initialAngle);
     mailboxSlots.push(slotRec);
   });
 
@@ -2062,10 +1944,35 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     unlockingKeyAnimTimer: -1
   };
 
+  let grasp = null;
+  function reach(slot,take=false) {
+    const same = grasp?.slot === slot && !take && !grasp.take;
+    const time = same ? Math.min(grasp.time,.19) : 0;
+    if (grasp?.take) {
+      grasp.slot.keyAssembly.visible=false;
+      grasp.slot.shadow.visible=false;
+    }
+    grasp = {slot,take,time,hold:false,release:.58};
+    slot.reachDelay = Math.max(0,.18-time);
+  }
+
+  function hand(hands,camera,vm,state,action) {
+    if (!grasp) return;
+    const active = state.zone==='porch' && !state.seized && !state.modalOpen;
+    if (active && action.frame('mailbox', mailboxId, () => mailboxHand(grasp,hands,camera,vm))) return;
+    if (grasp.take) {
+      grasp.slot.keyAssembly.visible=false;
+      grasp.slot.shadow.visible=false;
+    }
+    grasp = null;
+    action.endTrack('mailbox',active);
+  }
+
   function revealKeyIfPresent(slot) {
     if (slot.hasKey && !slot.keyRevealed) {
       slot.keyRevealed = true;
-      audio.playSample('key_brass_slide', { gain: 0.72, rate: 1.0, pan: -0.25, wet: 0.22 });
+      slot.keyAssembly.visible = true;
+      audio.playSample('key_brass_slide', { gain: 0.72, delay: slot.reachDelay+.09, rate: 1.0, pan: -0.25, wet: 0.22 });
     }
   }
 
@@ -2075,7 +1982,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     slot.yankCount = 3;
     slot.targetAngle = (76 * Math.PI) / 180; // 76° burst!
     slot.upstairsEchoTimer = 0.40; // 0.4s later: subtle upstairs stairwell clink/step reaction!
-    audio.playSample('mailbox_rust_burst', { gain: 0.86, rate: 1.0, pan: -0.2, wet: 0.52 });
+    audio.playSample('mailbox_rust_burst', { delay: slot.reachDelay, gain: 0.86, rate: 1.0, pan: -0.2, wet: 0.52 });
     triggerFpvAction('mailbox_rust_burst', 0.58);
     revealKeyIfPresent(slot);
   }
@@ -2088,12 +1995,12 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       pickupBrassKey(slot);
       return;
     }
-    // 开着的格子：有纸就拿起来看，没有就碰一下箱门
+    reach(slot);
+    // 空格只碰一下箱门。
     const look = () => {
       slot.wobble = 0.7;
-      audio.playSample('mailbox_open_smooth_2', { gain: 0.34, rate: 1.16, pan: -0.2, wet: 0.25 });
+      audio.playSample('mailbox_open_smooth_2', { delay: slot.reachDelay, gain: 0.34, rate: 1.16, pan: -0.2, wet: 0.25 });
       triggerFpvAction('mailbox_smooth', 0.45);
-      return slot.page;
     };
 
     switch (slot.state) {
@@ -2102,7 +2009,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
 
       case 'welded_rusted_shut':
         // 0° movement, 0.26s welded thud + stiff FPV left-hand jolt!
-        audio.playSample('mailbox_welded_thud', { gain: 0.74, rate: 0.98 + Math.random() * 0.05, pan: -0.2, maxDur: 0.28, wet: 0.25 });
+        audio.playSample('mailbox_welded_thud', { delay: slot.reachDelay, gain: 0.74, rate: 0.98 + Math.random() * 0.05, pan: -0.2, maxDur: 0.28, wet: 0.25 });
         triggerFpvAction('mailbox_welded', 0.28);
         return;
 
@@ -2111,15 +2018,14 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
           slot.isOpened = true;
           slot.targetAngle = (78 * Math.PI) / 180; // 78° smooth open
           const sfx = (slot.index % 2 === 0) ? 'mailbox_open_smooth_1' : 'mailbox_open_smooth_2';
-          audio.playSample(sfx, { gain: 0.64, rate: 1.0, pan: -0.2, wet: 0.30 });
+          audio.playSample(sfx, { delay: slot.reachDelay, gain: 0.64, rate: 1.0, pan: -0.2, wet: 0.30 });
           triggerFpvAction('mailbox_smooth', 0.75);
           revealKeyIfPresent(slot);
           return;
         }
-        if (slot.page) return look();
         slot.isOpened = false;
         slot.targetAngle = 0.038;
-        audio.playSample('mailbox_open_smooth_2', { gain: 0.42, rate: 1.12, pan: -0.2, wet: 0.25 });
+        audio.playSample('mailbox_open_smooth_2', { delay: slot.reachDelay, gain: 0.42, rate: 1.12, pan: -0.2, wet: 0.25 });
         triggerFpvAction('mailbox_smooth', 0.45);
         return;
 
@@ -2128,13 +2034,13 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         slot.yankCount++;
         if (slot.yankCount === 1) {
           slot.targetAngle = (6.0 * Math.PI) / 180;
-          audio.playSample('mailbox_rust_tug_1', { gain: 0.70, rate: 1.0, pan: -0.2, wet: 0.35 });
+          audio.playSample('mailbox_rust_tug_1', { delay: slot.reachDelay, gain: 0.70, rate: 1.0, pan: -0.2, wet: 0.35 });
           triggerFpvAction('mailbox_rust_tug_1', 0.44);
           return;
         }
         if (slot.yankCount === 2) {
           slot.targetAngle = (13.0 * Math.PI) / 180;
-          audio.playSample('mailbox_rust_tug_2', { gain: 0.76, rate: 1.0, pan: -0.2, wet: 0.38 });
+          audio.playSample('mailbox_rust_tug_2', { delay: slot.reachDelay, gain: 0.76, rate: 1.0, pan: -0.2, wet: 0.38 });
           triggerFpvAction('mailbox_rust_tug_2', 0.48);
           return;
         }
@@ -2145,13 +2051,13 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
         // Opens 1.5cm (11°), jams against bent tongue with rattle, snaps back shut!
         slot.targetAngle = (11.0 * Math.PI) / 180;
         slot.jamSnapTimer = 0.36;
-        audio.playSample('mailbox_jam_rattle', { gain: 0.72, rate: 1.0, pan: -0.2, wet: 0.34 });
+        audio.playSample('mailbox_jam_rattle', { delay: slot.reachDelay, gain: 0.72, rate: 1.0, pan: -0.2, wet: 0.34 });
         triggerFpvAction('mailbox_jam', 0.56);
         return;
 
       case 'locked_cylinder_jiggle':
         slot.jiggleTimer = 0.34;
-        audio.playSample('mailbox_lock_jiggle', { gain: 0.62, rate: 1.0 + (Math.random() - 0.5) * 0.06, pan: -0.2, wet: 0.22 });
+        audio.playSample('mailbox_lock_jiggle', { delay: slot.reachDelay, gain: 0.62, rate: 1.0 + (Math.random() - 0.5) * 0.06, pan: -0.2, wet: 0.22 });
         triggerFpvAction('mailbox_jiggle', 0.36);
         return;
     }
@@ -2163,15 +2069,15 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     slot.keyPickedUp = true;
     porchState.hasPorchKey = true;
     if (typeof onPickupBrassKey === 'function') onPickupBrassKey();
-    if (slot.keyAssembly) slot.keyAssembly.visible = false;
-    audio.playSample('key_brass_slide', { gain: 0.65, rate: 1.18, wet: 0.18 });
+    reach(slot,true);
+    audio.playSample('key_brass_slide', { gain: 0.65, delay:.19, rate: 1.18, wet: 0.18 });
     return true;
   }
 
   function tryKeyUnlockSecurityDoor() {
     if (!porchState.hasPorchKey) {
       audio.playSample('mailbox_lock_jiggle', { gain: 0.58, rate: 0.92, wet: 0.25 });
-      triggerFpvAction('mailbox_jiggle', 0.38);
+      triggerFpvAction('reach_touch', 0.38);
       return false;
     }
     if (porchState.unlockingKeyAnimTimer >= 0) return true;
@@ -2205,9 +2111,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       const hits = raycaster.intersectObjects(raycastMeshes, false);
       if (hits.length > 0) {
         const obj = hits[0].object;
-        if (obj.userData.brassKeySlot && obj.userData.brassKeySlot.keyRevealed && !obj.userData.brassKeySlot.keyPickedUp) {
-          porchState.focusedBrassKey = obj.userData.brassKeySlot;
-        } else if (obj.userData.mailboxSlot) {
+        if (obj.userData.mailboxSlot) {
           const sl = obj.userData.mailboxSlot;
           if (sl.hasKey && sl.keyRevealed && !sl.keyPickedUp) {
             porchState.focusedBrassKey = sl;
@@ -2238,6 +2142,13 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       }
     }
 
+    if (grasp) {
+      grasp.time += dt;
+      const holding = porchState.holdingSlot === grasp.slot;
+      if (grasp.hold && !holding) grasp.release=grasp.time+(grasp.slot.isOpened ? .46 : .26);
+      grasp.hold=holding;
+    }
+
     // 3) Key 90° lock-turn completion -> swing 1F security door open!
     if (porchState.unlockingKeyAnimTimer >= 0) {
       porchState.unlockingKeyAnimTimer -= dt;
@@ -2246,9 +2157,13 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
       }
     }
 
-    // 4) Per-slot door hinge physics, jam snap-back, jiggle, key 1.5cm slide, and 0.4s upstairs stairwell reaction!
+    // 4) Per-slot door hinge physics, jam snap-back, jiggle, key slide, and 0.4s upstairs stairwell reaction!
     for (let i = 0; i < mailboxSlots.length; i++) {
       const sl = mailboxSlots[i];
+      if (sl.reachDelay>0) {
+        sl.reachDelay=Math.max(0,sl.reachDelay-dt);
+        continue;
+      }
 
       if (sl.jamSnapTimer > 0) {
         sl.jamSnapTimer -= dt;
@@ -2270,14 +2185,10 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
 
       const speed = sl.state === 'smooth_ajar' ? 6.2 : (sl.jamSnapTimer <= 0 && sl.state === 'bent_false_hope_jam' ? 18.0 : 12.5);
       sl.angle += (sl.targetAngle - sl.angle) * Math.min(1, dt * speed);
-      sl.doorPivot.rotation.y = -(sl.angle + extraShake);
-
-      // Slide brass key forward 1.5cm (`0.015m`) along sheet-metal floor upon slot opening!
-      if (sl.hasKey && sl.keyRevealed && !sl.keyPickedUp && sl.keyAssembly) {
-        sl.keySlideProgress = Math.min(1.0, sl.keySlideProgress + dt * 3.2);
-        const ease = 1.0 - Math.pow(1.0 - sl.keySlideProgress, 3);
-        sl.keyAssembly.position.x = sl.keyBaseX + 0.015 * ease;
-      }
+      const strain = porchState.holdingSlot===sl
+        ? .067*Math.cos(sl.holdTugSec*10.054)*Math.min(1,sl.holdTugSec*3) : 0;
+      hinge(sl,sl.angle+extraShake+strain);
+      if (sl.hasKey) settleKey(sl,dt,grasp?.take && grasp.slot===sl ? grasp.time : 0);
 
       // 0.4s post-burst chilling subtle upstairs stairwell reaction (railing clink + single paused concrete step above!)
       if (sl.upstairsEchoTimer >= 0) {
@@ -2312,7 +2223,7 @@ export function buildUnitPorchAnd38Mailboxes(THREE, opts) {
     tryKeyUnlockSecurityDoor,
     beginHoldInteract,
     endHoldInteract,
-    updatePorch,
+    updatePorch, hand,
     getPorchFocusOverride
   };
 }

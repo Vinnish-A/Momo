@@ -1238,7 +1238,7 @@ function createAnatomicalFpvSystem(THREE, renderer, maxAniso, pbrOrRustTex) {
 // - Right Hand: 1990s Yellow Hero Ballpoint Pen (with steady True-Door core glow)
 //               + Held Corroded Brass Key Prop + Full Act-5 Action Animator
 // ============================================================================
-const LEFT_ACTIONS = /^(mailbox_|keypad_press|reach_touch|knock_|push_door)/;
+const LEFT_ACTIONS = /^(keypad_press|reach_touch|knock_|push_door)/;
 
 function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
   'use strict';
@@ -1611,12 +1611,6 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     [0.94, 1.16, 0.70,  0.04],
     [1.02, 1.20, 0.74,  0.08]
   ];
-  const L_HOOK_CURLS = [
-    [0.54, 1.32, 0.96, -0.03], // Index & middle hook mailbox pull-tab!
-    [0.58, 1.34, 0.98,  0.00],
-    [1.18, 1.28, 0.86,  0.04],
-    [1.24, 1.32, 0.90,  0.08]
-  ];
   const L_POINT_CURLS = [
     [0.14, 0.18, 0.10, -0.02], // Extended index finger pressing keypad digit!
     [1.14, 1.26, 0.84,  0.01],
@@ -1631,11 +1625,11 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
   ];
 
   function applyLeftHandPose(modes) {
-    const total = Math.max(1, (modes.hook || 0) + (modes.point || 0) + (modes.brace || 0));
-    const h = clamp01(modes.hook || 0) / total, p = clamp01(modes.point || 0) / total, b = clamp01(modes.brace || 0) / total;
-    const base = Math.max(0, 1 - h - p - b);
+    const total = Math.max(1, (modes.point || 0) + (modes.brace || 0));
+    const p = clamp01(modes.point || 0) / total, b = clamp01(modes.brace || 0) / total;
+    const base = Math.max(0, 1 - p - b);
     for (let i = 0; i < 4; i++) {
-      const curl = [0, 1, 2, 3].map(k => L_RUN_CURLS[i][k] * base + L_HOOK_CURLS[i][k] * h + L_POINT_CURLS[i][k] * p + L_BRACE_CURLS[i][k] * b);
+      const curl = [0, 1, 2, 3].map(k => L_RUN_CURLS[i][k] * base + L_POINT_CURLS[i][k] * p + L_BRACE_CURLS[i][k] * b);
       leftRig.setFingerCurl(i, ...curl, 0);
     }
     const mix3 = (fist, open) => fist.map((v, k) => v + (open[k] - v) * b);
@@ -1813,7 +1807,7 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
     let lWristFlex = 0.03 * breathWave;
     let lWristYaw  = 0.0;
 
-    const lModes = { hook: 0, point: 0, brace: 0 };
+    const lModes = { point: 0, brace: 0 };
 
     // 1.0s Viscous True Door heavy push (continuous hold progress 0..1)
     if (trueDoorPush > 0.005) {
@@ -1840,71 +1834,12 @@ function createDualHandFpvRig(THREE, renderer, maxAniso, pbrLib) {
       lModes.brace = Math.max(lModes.brace, listenBlend * 0.85);
     }
 
-    // Discrete Act-5 Left-Hand Actions (6-state mailbox tugs, keypad press, knocks)
+    // Discrete Act-5 Left-Hand Actions (keypad press, knocks)
     if (act && act.type && act.type !== 'none') {
       const u = clamp01(act.t / Math.max(0.01, act.dur));
       const env = Math.sin(Math.min(1.0, u < 0.24 ? (u / 0.24) : (u > 0.76 ? ((1.0 - u) / 0.24) : 1.0)) * Math.PI * 0.5);
 
-      if (act.type === 'mailbox_smooth') {
-        const pullArc = Math.sin(u * Math.PI);
-        lPosX = lerp(lPosX, -0.126, env);
-        lPosY = lerp(lPosY, -0.124 - pullArc * 0.010, env);
-        lPosZ = lerp(lPosZ, -0.356 + pullArc * 0.048, env);
-        lRotX = lerp(lRotX, 0.34 - pullArc * 0.14, env);
-        lRotY = lerp(lRotY, -0.22, env);
-        lRotZ = lerp(lRotZ, 0.66, env);
-        lWristFlex = 0.14 * pullArc;
-        lModes.hook = env * 0.92;
-      } else if (act.type === 'mailbox_welded') {
-        const jolt = Math.sin(u * Math.PI * 3.0) * Math.exp(-u * 3.2);
-        lPosX = lerp(lPosX, -0.124 + jolt * 0.004, env);
-        lPosY = lerp(lPosY, -0.122, env);
-        lPosZ = lerp(lPosZ, -0.355 + Math.max(0, jolt) * 0.012, env);
-        lRotX = lerp(lRotX, 0.36 + jolt * 0.08, env);
-        lRotZ = lerp(lRotZ, 0.68, env);
-        lWristFlex = 0.16 * env;
-        lModes.hook = env;
-      } else if (act.type === 'mailbox_rust_tug_1' || act.type === 'mailbox_rust_tug_2') {
-        const heavy = act.type === 'mailbox_rust_tug_2' ? 1.35 : 1.0;
-        const tremorStrain = Math.sin(nowSec * 78.0) * 0.0038 * heavy * env;
-        const yank = Math.sin(u * Math.PI);
-        lPosX = lerp(lPosX, -0.122 + tremorStrain, env);
-        lPosY = lerp(lPosY, -0.120 - yank * 0.008 * heavy, env);
-        lPosZ = lerp(lPosZ, -0.358 + yank * 0.022 * heavy, env);
-        lRotX = lerp(lRotX, 0.36 - yank * 0.10, env);
-        lRotY = lerp(lRotY, -0.20, env);
-        lRotZ = lerp(lRotZ, 0.65, env);
-        lWristFlex = 0.18 * yank;
-        lModes.hook = env;
-      } else if (act.type === 'mailbox_rust_burst') {
-        // Sudden violent backward recoil when rusted door bursts open to 76°!
-        const recoil = u < 0.22 ? (u / 0.22) : Math.exp(-(u - 0.22) * 3.6);
-        lPosX = lerp(lPosX, -0.132 - recoil * 0.022, env);
-        lPosY = lerp(lPosY, -0.118 + recoil * 0.026, env);
-        lPosZ = lerp(lPosZ, -0.340 + recoil * 0.072, env);
-        lRotX = lerp(lRotX, 0.32 - recoil * 0.24, env);
-        lRotY = lerp(lRotY, -0.28 - recoil * 0.10, env);
-        lRotZ = lerp(lRotZ, 0.72, env);
-        lWristFlex = 0.22 * recoil;
-        lModes.hook = env * 0.85;
-      } else if (act.type === 'mailbox_jam') {
-        // Opens 11°, hits hard metal stop, rattles & snaps shut
-        const pry = u < 0.45 ? Math.sin((u / 0.45) * Math.PI * 0.5) : Math.max(0, 1.0 - (u - 0.45) * 3.0);
-        const rattle = (u > 0.38 && u < 0.75) ? Math.sin(u * 95.0) * 0.004 : 0;
-        lPosX = lerp(lPosX, -0.125 + rattle, env);
-        lPosY = lerp(lPosY, -0.122, env);
-        lPosZ = lerp(lPosZ, -0.354 + pry * 0.024, env);
-        lRotX = lerp(lRotX, 0.35 - pry * 0.08, env);
-        lRotZ = lerp(lRotZ, 0.66, env);
-        lModes.hook = env;
-      } else if (act.type === 'mailbox_jiggle') {
-        const jig = Math.sin(u * Math.PI * 7.0) * (1.0 - u);
-        lPosX = lerp(lPosX, -0.126 + jig * 0.005, env);
-        lPosY = lerp(lPosY, -0.124, env);
-        lPosZ = lerp(lPosZ, -0.352, env);
-        lRotZ = lerp(lRotZ, 0.64 + jig * 0.06, env);
-        lModes.hook = env * 0.85;
-      } else if (act.type === 'keypad_press' || act.type === 'reach_touch') {
+      if (act.type === 'keypad_press' || act.type === 'reach_touch') {
         const tap = Math.sin(u * Math.PI);
         lPosX = lerp(lPosX, -0.106, env);
         lPosY = lerp(lPosY, -0.118, env);
