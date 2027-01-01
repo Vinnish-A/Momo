@@ -16,7 +16,7 @@ SHELL = ROOT / 'tools/desktop'
 COVERS = APP / 'public/platform'
 DESKTOP = ('js/desktop-platform.js','css/desktop-platform.css','js/desktop.js',
            'css/desktop.css','js/desktop-visit.js','platform/nengmao.png','platform/catalog.html','platform/catalog.js',
-           'platform/eviction.js')
+           'platform/eviction.js','platform/directory.js','platform/stare.js','platform/extras.js')
 
 
 def runtime(electron):
@@ -36,10 +36,14 @@ def stage(app, quick):
         files['platform/'+name] = ROOT/'site/platform'/name
     files['avatar.png'] = files['motions/assets/avatar/selfie.png']
     for path in (ROOT/'Motions/site/fixtures/platform').iterdir():
-        if path.suffix in ('.js','.mp3','.glb') and path.name != 'momo.js':
+        if path.suffix in ('.js','.mp3','.glb'):
             files['motions/fixtures/platform/'+path.name] = path
-    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js','gunmu_roll.js'):
+    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js','gunmu_roll.js','platform_stare.js'):
         files['motions/motions/'+name] = ROOT/'Motions/site/motions'/name
+    files['data/quiet_viewers.json']=ROOT/'Monet/scripts/momo/quiet_viewers.json'
+    for clip in (ROOT/'Motions/site/fixtures/platform/clips').iterdir():
+        if clip.suffix in ('.jpg','.webm'):
+            files['platform/'+clip.name]=clip
     for name in DESKTOP:
         files[name] = ROOT/'site'/name
     for name,src in files.items():
@@ -47,11 +51,8 @@ def stage(app, quick):
         path.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(src,path)
     if not quick:
-        cover_module = public/'motions/fixtures/platform/momo.js'
-        shutil.copyfile(ROOT/'Motions/site/fixtures/platform/momo.js',cover_module)
         platform_covers.covers(public,watching=True)
-        cover_module.unlink()
-    for room in (*platform_covers.ROOMS,'watching'):
+    for room in (*platform_covers.ROOMS,'watching','vacant',*('gaze-'+r for r in platform_covers.ROOMS if r!='momo')):
         name = room+'.jpg'
         if quick:
             shutil.copyfile(COVERS/name, public/'platform'/name)

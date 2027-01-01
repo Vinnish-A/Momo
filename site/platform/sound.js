@@ -8,6 +8,20 @@ const tracks={
   kitchen:[['/audio/games/ask/hot_oil_sizzle_or_soda_fizz.mp3',.26]],
   game:[['/audio/sfx/real/heavy_cart_rumble_concrete_roll.mp3',.17]]
 };
+// 轮播画面不带原音轨，环境底声随频道切换，不影响独立的门外声道。
+const ambience = [
+  ['cat dog rabbit peak tennis hoops','rain_daytime_courtyard_birds_chatter_loop',.135],
+  ['reef jelly','real/muffled_sub_rumble_underwater_drone_loop',.12],
+  ['train street city board','real/heavy_cart_rumble_concrete_roll',.11],
+  ['coffee clay robot moon','real/mains_hum_loop',.085],
+  ['paint sketch','mechanical_pencil_writing_voice_at_head',.22],
+  ['falls surf','heavy_rain_or_hvac_airflow_roar_loop',.22],
+  ['fire','bed_campfire',.42],['keys','keys',.11],['rain','real/rain_eaves_drips_loop',.52],
+];
+for(const [ids,path,gain] of ambience)
+  for(const id of ids.split(' '))tracks[id]=[['/audio/sfx/'+path+'.mp3',gain]];
+tracks.wok=tracks.kitchen;
+const breath=[['/audio/sfx/real/breath_ear_slow_loop.mp3',.52]];
 const hits=['/audio/sfx/knock_hit_2.mp3','/audio/sfx/knock_hit_3.mp3','/audio/sfx/knock_hit_4.mp3',
   '/audio/sfx/real/door_pound_metal_1.mp3','/audio/sfx/real/door_pound_metal_2.mp3','/audio/sfx/real/door_pound_metal_4.mp3'];
 
@@ -153,7 +167,7 @@ export class Mixer {
       mic.tap(pair.taps[pair.count++%pair.taps.length]);
     }
   }
-  async tune(room,seconds){
+  async tune(room,seconds,staring=false){
     const key=this.key=Symbol();
     for(const source of this.sources)source.stop();
     this.sources=[];
@@ -161,9 +175,10 @@ export class Mixer {
     this.ears=null;
     if(!room)return;
     const c=this.ctx;
+    const audio=staring ? (room==='asmr'?breath:[]) : tracks[room];
     const [buffers,earSounds]=await Promise.all([
-      Promise.all(tracks[room].map(([path])=>this.load(path))),
-      room==='asmr' ? (this.asmr??=this.earSounds()) : null,
+      Promise.all(audio.map(([path])=>this.load(path))),
+      !staring && room==='asmr' ? (this.asmr??=this.earSounds()) : null,
     ]);
     if(this.key!==key)return;
     const at=c.currentTime;
@@ -174,7 +189,7 @@ export class Mixer {
       if(room==='sing')src.loopEnd=buffers[0].duration;
       const ambient=room==='kitchen' || (room==='study'&&i===0);
       const dest=room==='sing'&&i===1?this.voice:ambient?this.air:this.performance;
-      src.connect(channel(c,dest,tracks[room][i][1]));
+      src.connect(channel(c,dest,audio[i][1]));
       src.start(at,offset%(src.loopEnd||buffer.duration));
       this.sources.push(src);
     });
@@ -186,7 +201,7 @@ export class Mixer {
         taps,count:0,
       };
     }
-    if(room==='game'){
+    if(!staring && room==='game'){
       const engine=this.engine=c.createOscillator();
       engine.type='sawtooth';
       const f=c.createBiquadFilter();f.frequency.value=335;

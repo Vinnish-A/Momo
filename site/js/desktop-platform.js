@@ -55,11 +55,11 @@
     const offAir = WW.store.get('nmOffAir',[]);
     const rail = el('nav', {id:'nm-rail', 'aria-label':'正在直播'});
     for (const [id, room] of Object.entries(rooms)) {
-      if (id === current) continue;
+      if (id === current || room.clip || (rooms[current].clip && id==='gunmu')) continue;
       const tile = el('button', {type:'button', 'data-room':id, title:room.title});
       tile.disabled = offAir.includes(id);
       tile.append(
-        el('img', {src:'/platform/' + id + '.jpg', alt:''}),
+        el('span', {class:'nm-cover', style:{backgroundImage:'url(/platform/'+id+'.jpg)'}}),
         el('span', {}, el('b', {text:room.name}),
           el('small', {}, el('span', {text:room.tag + ' · '}), el('span', {class:'nm-viewers', 'data-count':id, text:room.people.toLocaleString('en-US')}), ' 人')),
       );
@@ -72,9 +72,23 @@
   async function addRail() {
     const {rooms} = await import('/platform/rooms.js');
     document.getElementById('info-bar').after(makeRail(rooms, 'momo', id => WW.desktop.leave(id)));
+    catalog?.paintDirectory();
+  }
+
+  async function loadQuietViewers(){
+    const response=await fetch('/data/quiet_viewers.json');
+    if(!response.ok)throw Error('能猫观众名单 '+response.status);
+    const {names}=await response.json();
+    const icons=['cat','star','default','lamp','umbrella','cocoa'];
+    WW.ui.viewers.setRegulars(names.map((name,i)=>({
+      name,avatar:icons[(name.codePointAt(0)+i)%icons.length],
+      since:Date.now()-(180+(i*137)%837)*86400000,
+      follows:1+(i*31+36)%151
+    })));
   }
 
   function init() {
+    loadQuietViewers();
     addRail();
     document.querySelector('#chat .ci-tools').append(moliButton());
     WW.bus.on('story:sync', refreshMoli);
@@ -96,6 +110,7 @@
   }
 
   WW.desktopPlatform = {
+    returning:()=>catalog?.returning(),
     init, makeRail, moli, moliButton, revealMoli,
     show(room = null) {
       visible = true;

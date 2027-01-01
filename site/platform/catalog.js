@@ -1,5 +1,7 @@
 // 平台管理普通直播。寞寞只有根页面的实机，目录预览不会进房或重连。
 import {rooms, nextLine} from './rooms.js';
+import {begin, end, bow, gaze, haunted, lens, paintDirectory} from './stare.js';
+import {listing} from './directory.js';
 import {feed, screen} from './feed.js';
 import {Mixer} from './sound.js';
 import {audience, offAir} from './eviction.js';
@@ -12,33 +14,24 @@ const levels = JSON.parse(localStorage.getItem('nengmao.volume') || '{}');
 const mixer = new Mixer(), renderer = screen(), video = renderer.domElement;
 const started = performance.now(), clock = () => (performance.now() - started) / 1000;
 const feeds = new Map();
-let current = null, active, viewers, featured = 'asmr', frame, previous = 0;
+let current = null, active, viewers, featured = 'momo', frame, previous = 0;
 
 const svg = paths => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
-const people = svg('<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>');
 const volume = muted => svg('<path d="M3 9h4l5-4v14l-5-4H3z"/>' + (muted ? '<path d="m16 10 5 5m0-5-5 5"/>' : '<path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>'));
-const avatar = id => `<i class="avatar ${id}" style="background-image:url(${id === 'momo' ? '/avatar.png' : id + '.jpg'})"></i>`;
-const eye = id => `<span class="people">${people}<span data-count="${id}">${rooms[id].people.toLocaleString('en-US')}</span></span>`;
-const badge = id => `<span class="badge">${rooms[id].tag}</span>`;
-const cover = id => id==='momo' && parent.WW.store.get('nmRejected') && !parent.WW.pip.on ? 'watching' : id;
-const preview = id => offAir(id)
-  ? `<div class="picture offline" style="background-image:url(${id}.jpg)"><span>已下播</span></div>`
-  : `<div class="picture" style="background-image:url(${cover(id)}.jpg)"><span class="live"><i></i>直播中</span>${eye(id)}</div>`;
-
 function remember(id) {
   if (recent.includes(id)) recent.splice(recent.indexOf(id), 1);
   recent.unshift(id);
   localStorage.setItem('nengmao.recent', JSON.stringify(recent));
 }
 
-function card(id) {
-  const r = rooms[id];
-  return `<button class="card" data-room="${id}" ${offAir(id)?'disabled':''}>${preview(id)}
-    <div class="info">${avatar(id)}<div><b>${r.title}</b><p>${r.name}</p></div>${badge(id)}</div>
-  </button>`;
-}
-
+let clip, tuning=0;
 function stopVideo() {
+  tuning++;
+  if(clip){
+    clip.pause();
+    clip.remove();
+    clip=null;
+  }
   viewers?.stop();
   viewers=null;
   cancelAnimationFrame(frame);
@@ -52,31 +45,48 @@ function draw() {
     elapsed = Math.floor(t);
     counter.textContent = parent.WW.clock.fmtDur(rooms[current].uptime + elapsed);
   }
-  if (dt >= 1 / 40 && !paused) {
+  if (active && dt >= 1 / 40 && !paused) {
     previous = t;
     mixer.update(t);
     const voice = !current && featured === 'sing' ? mixer.preview(t) : mixer.level();
-    active.draw(t, Math.min(.08, dt), voice);
-    if (current==='asmr') mixer.listen(active.channel.audio());
-    if (current==='sing' && !viewers.busy) parent.WW.visit.singing(voice,t);
+    active.draw(t, Math.min(.08, dt), voice, haunted()?gaze(current):null);
+    if (!haunted() && current==='asmr') mixer.listen(active.channel.audio());
+    if (!haunted() && current==='sing' && !viewers.busy) parent.WW.visit.singing(voice,t);
   }
   frame = requestAnimationFrame(draw);
 }
 
 async function watch(id, host) {
-  if (!feeds.has(id)) {
-    feeds.set(id, feed(id, renderer, () => {
-      if (current!==id) return;
+  const turn=++tuning;
+  if(rooms[id].clip && !haunted()){
+    const reel=clip=document.createElement('video');
+    reel.muted=reel.loop=true;
+    reel.poster=id+'.jpg';
+    reel.onloadedmetadata=()=>{
+      reel.currentTime=(clock()+rooms[id].uptime)%reel.duration;
+      if(!paused && clip===reel)reel.play().catch(e=>{if(clip===reel&&!paused)throw e;});
+    };
+    reel.src=id+'.webm';
+    host.prepend(reel);
+    draw();
+    return;
+  }
+  const model=lens(id);
+  if (!feeds.has(model)) {
+    feeds.set(model, feed(model, renderer, () => {
+      if (current!==model || haunted()) return;
       mixer.chop();
-      if (id==='kitchen') parent.WW.visit.action('chop');
+      if (model==='kitchen') parent.WW.visit.action('chop');
     }));
   }
-  const stream = await feeds.get(id);
+  const stream = await feeds.get(model);
+  if(turn!==tuning)return;
+  if(haunted())await stream.prepareGaze();
   // 首次加载模型时可能已经切台或回到寞寞。旧播放器不能把画布抢回来。
-  if (!host.isConnected) return;
+  if (!host.isConnected || turn!==tuning) return;
   active = stream;
   stream.channel.resume?.();
-  if (stream.channel.shots) {
+  if (stream.channel.shots && !rooms[id].clip) {
     if (current) {
       const room = rooms[id], panel = $('#shots');
       function change(index) {
@@ -99,29 +109,48 @@ async function watch(id, host) {
       change(room.shot || 0);
     } else stream.channel.setShot(0);
   }
+  if(rooms[id].clip)stream.channel.setShot?.(0);
+  stream.draw(clock(),.035,0,haunted()?gaze(id):null);
   host.prepend(video);
   viewers?.ready();
   draw();
 }
 
-function directory(history = false, filter = '全部') {
+const query=$('#query');
+let section='home', category='全部';
+
+function directory(history = false) {
+  openDirectory(history ? 'history':'home');
+}
+
+function openDirectory(tab, tag = '全部', hero = 'momo') {
+  section=tab;
+  category=tag;
+  featured=hero;
+  if (tab!=='search') query.value='';
+  refreshDirectory();
+  window.scrollTo(0,0);
+}
+
+function refreshDirectory() {
   setPage(false);
   stopVideo();
-  const list = history ? recent : ids.filter(id => filter === '全部' || rooms[id].tag === filter);
-  const full = !history && filter === '全部';
+  for (const button of document.querySelectorAll('#directory-bar nav button')) {
+    button.classList.toggle('selected', button.id===section);
+  }
   if (offAir(featured)) featured='momo';
-  const feature = rooms[featured];
-  const tabs = ['全部','游戏','音乐','美食','助眠','自习','慢直播'].map(k =>
-    `<button data-filter="${k}" class="${filter === k ? 'on' : ''}">${k}</button>`).join('');
-  const hero = `<section class="spot">
-    <button class="featured" data-room="${featured}">${preview(featured)}
-      <div class="caption"><h2>${feature.title}</h2><p>${avatar(featured)}${feature.name}<i></i>${feature.tag}</p></div>
-    </button>
-    <div class="dots">${ids.filter(id=>!offAir(id)).map(id => `<button data-feature="${id}" class="${featured === id ? 'on' : ''}" title="${rooms[id].title}"></button>`).join('')}</div>
-  </section>`;
-  page.innerHTML = `<div class="headline"><h1>${history ? '最近看过' : '正在直播'}</h1>${history ? '' : `<div class="tabs">${tabs}</div>`}</div>
-    ${list.length ? `<div class="catalog ${full ? 'all' : ''}">${full ? hero : ''}${list.filter(id => !full || id !== featured).map(card).join('')}</div>` : '<p class="empty">还没有观看记录</p>'}`;
-  if (full && featured !== 'momo') watch(featured, $('.featured .picture'));
+  const haunt=haunted();
+  const rankScroll=$('.ladder')?.scrollTop;
+  page.innerHTML=listing({
+    section,filter:category,query:query.value,featured,recent,offAir,haunt,
+    day:parent.WW.clock.dayNumber(), rejected:parent.WW.store.get('nmRejected') && !parent.WW.pip.on,
+    following:id=>id==='momo' ? ui.info.state().following : followed[id],
+  });
+  if (rankScroll && $('.ladder')) $('.ladder').scrollTop=rankScroll;
+  paintDirectory();
+  // 只在入局前播自习室的独立预览。入局后的推荐封面不能代替回房。
+  if (!haunt && $('.featured') && (featured!=='momo' || !parent.WW.story.current))
+    watch(featured, $('.featured .picture'));
 }
 
 // 顶栏、两栏结构、播放器、主播信息和聊天框来自正式房。只把本房有的功能接上去。
@@ -312,9 +341,11 @@ function below(id,r) {
   for(const key of ids){
     if(key===id || offAir(key))continue;
     const room=rooms[key];
-    row.append(layout.recCard({
+    const card=layout.recCard({
       title:room.title,by:room.name,subtitle:room.tag,thumb:'/platform/'+key+'.jpg'
-    },row.children.length,()=>navigate(key)));
+    },row.children.length,()=>navigate(key));
+    card.dataset.recommend=key;
+    row.append(card);
   }
   const title=el('h2',{class:'sec-title',id:'h-recs',text:t('recsTitle')});
   $('.below-main').replaceChildren(el('section',{class:'recs'},el('div',{class:'sec-head'},title),row));
@@ -343,10 +374,12 @@ function player(id) {
   page.replaceChildren();
   mount.append(topbar(id),layout.page());
   const stream=$('#player'), host=$('#stage-host');
-  host.style.background='center / cover url('+id+'.jpg)';
+  if (haunted()){
+    host.style.background='url(gaze-'+lens(id)+'.jpg) 44.444% 0% / 1000% 900%';
+  }else host.style.background='center / cover url('+id+'.jpg)';
   const {badge,badgeText,right,up,count}=layout.overlay();
   badge.hidden=count.hidden=false;
-  badgeText.textContent=r.name;
+  badgeText.textContent=r.name+(r.clip?' · 轮播':'');
   count.innerHTML=icon('user')+'<b>'+r.people+'</b>';
   counter=up;
   elapsed=-1;
@@ -364,7 +397,11 @@ function player(id) {
     play.setAttribute('aria-label',play.title);
     stream.classList.toggle('is-paused',paused);
     mixer.player.gain.value=paused?0:r.volume;
-    if(!paused)active?.channel.resume?.();
+    if(clip && clip.readyState){
+      if(paused)clip.pause();
+      else {clip.currentTime=(clock()+r.uptime)%clip.duration;clip.play();}
+    }
+    if(!paused && !haunted())active?.channel.resume?.();
   });
   ctl.append(play,el('div',{class:'vol'},quiet,range),el('span',{class:'sp'}),shots,expand);
   stream.append(badge,right,el('div',{class:'ov-ui'},ctl));
@@ -400,6 +437,7 @@ function player(id) {
       setTimeout(()=>notice.remove(),3600);
     },
   });
+  paintDirectory();
   watch(id,host);
 }
 
@@ -411,9 +449,7 @@ function navigate(id, history = false) {
   if (id!==current) parent.WW.visit.action('switch');
   current = id;
   document.body.dataset.room = id || '';
-  $('#home').classList.toggle('selected', !id && !history);
-  $('#history').classList.toggle('selected', history);
-  mixer.tune(id, clock);
+  mixer.tune(id, clock, haunted());
   if (id) player(id);
   else directory(history);
   window.scrollTo(0, 0);
@@ -439,13 +475,18 @@ $('#mute').onclick = () => parent.WW.desktop.mute(!!mixer.master.gain.value);
 $('.me').onclick = () => parent.WW.desktop.settings();
 $('#home').onclick = $('#brand').onclick = () => navigate(null);
 $('#history').onclick = () => navigate(null, true);
+$('#following').onclick = () => openDirectory('following');
+const search = () => openDirectory(query.value.trim()?'search':'home');
+$('#lookup').onsubmit = e => { e.preventDefault(); search(); };
+query.oninput = e => { if (!e.isComposing) search(); };
 page.onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
-  const {room, feature, filter} = button.dataset;
+  const {room, feature, filter, rank} = button.dataset;
   if (room) navigate(room);
-  if (feature) { featured = feature; directory(); }
-  if (filter) directory(false, filter);
+  if (rank) navigate(haunted()?'momo':rank);
+  if (feature) openDirectory('home','全部',feature);
+  if (filter) openDirectory('home',filter);
 };
 document.addEventListener('click', () => mixer.ctx.resume(), {once:true, capture:true});
 document.addEventListener('keydown', e => {
@@ -456,15 +497,47 @@ document.addEventListener('keydown', e => {
 });
 
 // 挂着小窗跨幕，不能沿用进入这间时的旧条件。
-let trigger;
-parent.WW.bus.on('story:sync', state=>{
-  const next=state.room.moli?.trigger;
-  if (next===trigger) return;
+let trigger, returning;
+function refreshBroadcast(){
+  if(!parent.WW.desktop.browsing)return;
+  if(!current){refreshDirectory();return;}
+  // 只换镜头和声轨，不重建房内公屏、草稿、音量和焦点。
+  const host=$('#stage-host');
+  const roster=viewers;
+  stopVideo();
+  viewers=roster;
+  $('#shots').replaceChildren();
+  host.style.background=haunted()?'url(gaze-'+lens(current)+'.jpg) 44.444% 0% / 1000% 900%':'center / cover url('+current+'.jpg)';
+  mixer.tune(current,clock,haunted());
+  paintDirectory();
+  watch(current,host);
+}
+function syncRoom(state){
+  const next=state?.room.moli?.trigger;
+  if(next===trigger)return;
   trigger=next;
-  if (viewers && active) viewers.ready();
-});
-
+  viewers?.stop();
+  if(next==='stare'){
+    begin();
+    refreshBroadcast();
+  }else if(haunted()){
+    if(next==='restore'){
+      returning=bow().then(()=>{
+        if(trigger!=='restore')return;
+        end();
+        refreshBroadcast();
+      });
+    }else{
+      end();
+      refreshBroadcast();
+    }
+  }else if(viewers && active)viewers.ready();
+}
+parent.WW.bus.on('story:sync',syncRoom);
+syncRoom(parent.WW.story.current);
 window.catalog = {
+  returning:()=>returning,
+  paintDirectory,
   room: () => current,
   atDoor: () => viewers?.atDoor(),
   show: navigate,

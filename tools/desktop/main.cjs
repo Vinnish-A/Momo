@@ -133,7 +133,17 @@ async function start() {
       autoHideMenuBar: true, alwaysOnTop: true, webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false},
     }};
   });
-  wc.on('did-create-window', child => {
+  wc.on('did-create-window', (child, details) => {
+    if(details.frameName==='nengmao-pip'){
+      // 小窗持有焦点时由剧情收回，把焦点交还原房。玩家切到其他程序则保持暂停。
+      // 渲染器里的 window.close() 直接触发 closed，那时已经不能查询子窗口。
+      let focused=child.isFocused();
+      child.on('focus',()=>{focused=true;});
+      child.on('blur',()=>{focused=false;});
+      child.once('closed',()=>{
+        if(focused && !win.isDestroyed() && !win.isMinimized())win.focus();
+      });
+    }
     child.removeMenu();
     child.setIcon(logo);
     child.webContents.setWindowOpenHandler(() => ({action: 'deny'}));

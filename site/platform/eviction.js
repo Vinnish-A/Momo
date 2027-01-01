@@ -67,10 +67,6 @@ export function audience(id, {stage, mixer, post, black, home}) {
     if (scene || !rule() || desktop.atDoor) return;
     scene = rule().rooms[id];
     if (!scene) return;
-    if (!scene.lines.length) {
-      queue(3400, () => { dark(); queue(670, finish); });
-      return;
-    }
     look();
     queue(id==='game' ? 430 : 760, () => speak(0));
   }
@@ -80,7 +76,7 @@ export function audience(id, {stage, mixer, post, black, home}) {
     if (!trigger || desktop.atDoor) return;
     if (sent) return start();
     if (trigger==='linger') queue(5500, () => { if (desktopPlatform.moli()) start(); });
-    if (trigger==='enter' || trigger==='shutdown') queue(1100, start);
+    if (trigger==='enter') queue(1100, start);
   }
   function message(badge) {
     if (!badge || desktop.atDoor) return;

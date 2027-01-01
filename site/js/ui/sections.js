@@ -31,7 +31,7 @@
   // ---------------------------------------------------------------- 热门名次
   const trendEl = el('span', { class: 'ib-trend', role: 'status' });
   const trend = (ui.trend = {});
-  let tRank = 37, tShown = 37, tRaf = 0;
+  let tRank = root.nengmao ? 1 : 37, tShown = tRank, tRaf = 0;
   function paintTrend(r) {
     trendEl.hidden = r == null;
     if (r == null) return;

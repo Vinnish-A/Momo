@@ -10,7 +10,8 @@
 body{margin:0;background:#101312;color:#ecf1eb;font:15px "Microsoft YaHei UI",sans-serif}
 main{width:min(94vw,1440px,calc((100vh - 164px)*16/9));min-width:990px;margin:auto}
 header,nav,a,button{display:flex;align-items:center}
-header{height:70px;gap:18px}
+header{min-height:70px;gap:10px 14px;flex-wrap:wrap;padding:8px 0}
+header p{font-size:13px}header a{font-size:14px}header a:not(:first-of-type){margin-left:0}
 svg{width:42px}
 h1{font-size:20px;margin:0}
 a{margin-left:auto;color:#c2eb9c;text-decoration:none;gap:10px}
@@ -28,6 +29,8 @@ button[aria-current=true] time{color:#bcf38e}
 <header>
 <svg viewBox="0 0 48 43" aria-hidden="true"><path fill="#b6fa70" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/><path fill="none" stroke="#17241e" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/><path fill="#17241e" d="M21 26v9l8-5z"/></svg>
 <h1>能猫直播 · 五间直播实机演示</h1><p>Windows · 01:32 · 含突发惊吓与敲门声</p>
+<a id="lobby" href="?lobby=59e50f9ca4dc7ade">31 房</a>
+<a id="fourth" href="?fourth=d5dd78be53e3d5fa">第四幕</a>
 <a id="gunmu" href="?roll=20e81569bc74f8d2">滚木</a>
 <a style="margin-left:0" id="asmr" href="?asmr=c19ceb0a113be5be">绒耳 ASMR</a>
 <a style="margin-left:0" id="other" href="?moli=4c225b7e78870e8b">寞莉牌实机</a>
@@ -49,7 +52,15 @@ button[aria-current=true] time{color:#bcf38e}
 <script>
 const video=document.querySelector('video'), download=document.querySelector('a[download]');
 const query=new URLSearchParams(location.search);
-const clip=query.has('roll') ? {
+const clip=query.has('lobby') ? {
+  link:'lobby', name:'31 个直播间', info:'00:35 · 无声',
+  file:'59e50f9ca4dc7ade.mp4',
+  chapters:[[0,'首页与榜单'],[3.6,'全部分类'],[9.3,'逗猫'],[14.6,'列车'],[19.8,'拉花'],[25.1,'关注与历史'],[29.9,'寞寞自习'],[32.2,'常亮的账号']],
+} : query.has('fourth') ? {
+  link:'fourth', name:'第四幕 · 空椅', info:'00:45 · 无声 · 含突发惊吓',
+  file:'d5dd78be53e3d5fa.mp4',
+  chapters:[[0,'全站注视'],[4.2,'靠近'],[7.5,'滚木'],[9.6,'小厨'],[12.3,'赛车'],[15.4,'助眠'],[18,'青禾'],[20.7,'月眠'],[31.4,'回座']],
+} : query.has('roll') ? {
   link:'gunmu', name:'滚木 · 树干过场', info:'00:12 · 无声 · 已跳过等待',
   file:'20e81569bc74f8d2.mp4',
   chapters:[[0,'空房间'],[3,'滚过椅前'],[8.3,'反向滚动']],
@@ -78,7 +89,7 @@ if(clip){
   document.querySelector('nav').replaceChildren(...chapters.map(([at,title])=>{
     const button=document.createElement('button'), time=document.createElement('time');
     button.dataset.at=at;
-    time.textContent='00:'+String(Math.round(at)).padStart(2,'0');
+    time.textContent=[Math.floor(Math.round(at)/60),Math.round(at)%60].map(n=>String(n).padStart(2,'0')).join(':');
     button.append(time,title);
     return button;
   }));

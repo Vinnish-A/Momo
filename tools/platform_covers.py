@@ -74,6 +74,34 @@ def covers(public, *, watching=False):
                     f.draw(10.2,.04,0);
                     photos.watching=shot();
                 }
+                if(watching && id==='momo'){
+                    f.rig.vrm.scene.visible=false;
+                    f.rig.pen.visible=false;
+                    r.render(f.scene,f.camera);
+                    photos.vacant=shot();
+                }
+                if(watching && id!=='momo'){
+                    // 目录和推荐架共用图集，避免为每张卡同时加载骨架并启动渲染器。
+                    await f.prepareGaze();
+                    const w=352,h=198,sheet=document.createElement('canvas');
+                    sheet.width=10*w;sheet.height=9*h;
+                    const ctx=sheet.getContext('2d',{alpha:false});
+                    const frames=[];
+                    for(let row=0;row<8;row++){
+                        const near=row/7;
+                        for(const y of [-1,0,1])for(const x of [-1,0,1])frames.push({x,y,near});
+                        frames.push({blink:1,near});
+                    }
+                    for(let i=1;i<=4;i++)frames.push({bow:i/4,blink:i/4});
+                    for(let i=1;i<=4;i++)frames.push({bow:i/4,blink:i/4,near:1});
+                    r.setSize(w*2,h*2,false);
+                    for(const [i,k] of frames.entries()){
+                        f.draw(8.4,.04,0,{x:0,y:0,near:0,blink:0,bow:0,...k});
+                        ctx.drawImage(r.domElement,i%10*w,Math.floor(i/10)*h,w,h);
+                    }
+                    r.setSize(1280,720,false);
+                    photos['gaze-'+id]=sheet.toDataURL('image/jpeg',.94).split(',')[1];
+                }
                 return photos;
             }""",[room,watching])
             for name, image in data.items():

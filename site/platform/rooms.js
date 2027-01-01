@@ -1,4 +1,6 @@
-// 本地试演中的观众和话题。各房间的公屏按开播时间取样。
+import {extras} from './extras.js';
+
+// 各房间的公屏按开播时间取样。
 export const rooms={
   sing:{subject:'深夜电台',topic:'今晚哼的是《热可可》。',likes:5904,followers:34210,uptime:3921,name:'月眠',title:'把夜晚唱给你听',tag:'音乐',people:2871,delay:4.2,
     chat:['阿栗|耳机戴好了','瓶中船|今天的灯好漂亮','果仁|这首叫什么呀','西河|热可可，上次也哼过的','蓝白|好适合下雨天','灰耳朵|我也去热杯牛奶','瓶中船|拍子比上回慢一点吗','温白开|好听！','阿栗|这个麦克风挺清楚的','团子不圆|戴耳机听很舒服','西河|窗边那一串星星亮了','果仁|我去翻翻歌单']},
@@ -14,6 +16,9 @@ export const rooms={
   study:{subject:'陪伴',topic:'专注 25 分钟，休息 5 分钟。',likes:501,followers:2730,uptime:1861,name:'青禾',title:'窗边自习  ·  25 分钟专注',tag:'自习',people:183,delay:8.8,
     chat:['薄荷|刚到，先背单词','星河|第三轮打卡','风筝|我争取把这套题做完','白桃|一起加油','一勺糖|今天这边也出太阳了','土豆泥|这里好安静','橙子|计时器好可爱','白桃|我也带了本书','星河|这页抄完啦','满月|下一轮开始做真题','云杉|写完一章了','薄荷|下次来默写']}
 };
+for(const [id,room] of Object.entries(extras)){
+  rooms[id]={...room,clip:true,chat:room.topics.flat()};
+}
 for(const room of Object.values(rooms))Object.assign(room,{messages:[],draft:'',volume:.8});
 
 // 同一个人接上一句话的短对话放在一起，每轮抽完才重新洗牌。
@@ -82,6 +87,12 @@ const threads={
 };
 for(const [id,r] of Object.entries(rooms)){
   if (!r.chat.length) continue;
+  if (r.clip) {
+    // 首页打开时已发了前三组共七句。剩下的按组轮换，组间保留停顿。
+    r.queue=[];
+    r.waiting=r.topics.slice(3);
+    continue;
+  }
   r.queue=r.chat.slice(7);
   r.topics=[r.chat.slice(0,3),r.chat.slice(3,5),r.chat.slice(5,7),...r.queue.map(x=>[x]),...threads[id]];
   r.waiting=[];

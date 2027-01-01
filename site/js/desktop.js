@@ -104,15 +104,12 @@
   function updateRail() {
     const moli=state()?.room.moli;
     if (!moli) return;
-    if (moli.trigger!=='shutdown') store.del('nmOffAir');
-    const offAir=store.get('nmOffAir',[]);
-    for (const tile of doc.querySelectorAll('#nm-rail [data-room]')) {
-      tile.disabled=offAir.includes(tile.dataset.room);
-    }
+    store.del('nmOffAir');
+    for (const tile of doc.querySelectorAll('#nm-rail [data-room]')) tile.disabled=false;
   }
   async function afterEviction() {
     const moli=state()?.room.moli;
-    if (!moli || !store.get('nmRejected')) return;
+    if (!moli?.return_line || !store.get('nmRejected')) return;
     const id=await WW.chat.herType(moli.return_line,{
       raw:true, noBody:true, glance:false, typingMs:1320,
       valid:()=>!browsing && !!state()?.room.moli && !state().away && !store.get('nmReplied'),
@@ -151,6 +148,7 @@
       if (!browsing || closing) return;
       if (closingRoom()) await WW.story.changeRoom(false);
       if (!closingRoom()) {
+        if (state()?.node==='back') await catalog.returning();
         showRoom();
         afterEviction();
       }
@@ -176,6 +174,10 @@
     });
   }
   function sync(s) {
+    if (s.act==='IV'){
+      store.del('nmOffAir');
+      store.del('nmRejected');
+    }
     clearTimeout(timer);
     close.hidden = !s.room.can_leave;
     brand.classList.toggle('nm-locked',close.hidden);
@@ -247,7 +249,7 @@
   WW.desktop = {
     enter, leave, mute, trackVisibility, firstWatch, switchSlot,
     settings:()=>ui.launcher.open('home'),
-    quietViewers:()=>WW.director.st.stage>=5 || WW.director.st.ended ? 0 : 318,
+    quietViewers:()=>WW.director.st.stage>=5 || WW.director.st.ended ? 128 : 318,
     get browsing(){return browsing;},
     get atDoor(){return closingRoom() && awayUntil-Date.now()<=8000;},
     get offscreen(){return offscreen();},

@@ -8,7 +8,7 @@ const mime = {
   html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript',
   mjs: 'text/javascript', json: 'application/json', txt: 'text/plain', md: 'text/markdown',
   png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml',
-  mp4: 'video/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', woff2: 'font/woff2',
+  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', woff2: 'font/woff2',
   glb: 'model/gltf-binary', vrm: 'model/gltf-binary',
 };
 

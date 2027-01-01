@@ -4,7 +4,11 @@
 
 ## 能猫 Windows x64 内部实机
 
-[滚木实录](https://momo.3q.hair/preview/nengmao/?roll=20e81569bc74f8d2)约 12 秒。首页的「慢直播」分类可以找到滚木。空房间里有一把木椅，每隔三至五分钟，一截带铁箍的树干从椅前滚过，左右交替。房间不加载人物，不自动生成聊天。录屏展示普通视图和全屏，跳过等待，滚动保持原速，全程无声。
+[首页与 31 个直播间](https://momo.3q.hair/preview/nengmao/?lobby=59e50f9ca4dc7ade)约 35 秒。寞寞自习占主推荐和人气榜首。实录演示搜索、分类、轮播、关注、历史和旧号资料。七间主房由三维场景渲染，另外 24 间用本地无声视频做轮播，播放时由客户端混入环境声。视频来源和许可见 [素材来源](../site/CREDITS.md)。
+
+[第四幕空椅实录](https://momo.3q.hair/preview/nengmao/?fourth=d5dd78be53e3d5fa)约 45 秒，含突发惊吓。测试实例通过隔离服跳到空椅，玩家开着小窗浏览，录制只取主窗口。片中剪去等待，两次实录拼接。回归段由测试直接触发隐藏回放结束的剧情选择，保留实际拍屏与复原速度。另在隔离服独立跑过 180 秒自然回归。两段实录均无声。
+
+[滚木实录](https://momo.3q.hair/preview/nengmao/?roll=20e81569bc74f8d2)约 12 秒。首页的「慢直播」分类可以找到滚木。空房间里有一把木椅，每隔三至五分钟，一截带铁箍的树干从椅前滚过，左右交替。平时房间不加载人物，不自动生成聊天。录屏展示普通视图和全屏，跳过等待，滚动保持原速，全程无声。
 
 [早期空房实录](https://momo.3q.hair/preview/nengmao/?gunmu=8d0d1747900e7492)约 14 秒，保留加入树干前的固定机位画面。
 
@@ -14,9 +18,9 @@
 
 [寞莉牌实机演示](https://momo.3q.hair/preview/nengmao/?moli=4c225b7e78870e8b)约 59 秒。隔离剧情服，Windows 桌面录制。入局前先在厨房发言，对比入局后的摘牌和复戴。四次逐客沿用同一次离场时间，最后回到寞寞房间。录像只演第一幕。第二至第四幕分开用测试剧情跳转验收。
 
-解压 `build/Nengmao-Windows-x64.zip`，运行 `Nengmao-win-x64/Nengmao.exe`。保留同目录运行库。「能猫直播」首页直接列出七间直播，右上角「我」可以进设置和六槽存档。普通房本地渲染，寞寞沿用完整游戏和正式剧情服。平台名为能猫，主播名仍是寞寞。旧的 `Platform-win-x64` 是并行制作的独立试听包，不连接正式剧情。
+解压 `build/Nengmao-Windows-x64.zip`，运行 `Nengmao-win-x64/Nengmao.exe`。保留同目录运行库。「能猫直播」首页列出 31 间房，首屏显示七间主要直播，右上角「我」可以进设置和六槽存档。普通房本地渲染，寞寞沿用完整游戏和正式剧情服。平台名为能猫，主播名仍是寞寞。旧的 `Platform-win-x64` 是并行制作的独立试听包，不连接正式剧情。
 
-初次构建需要 Electron 45.8 Windows x64 运行库和 Playwright Chromium。首次用 `--electron` 传官方运行库 ZIP，后续复用已解压的能猫运行库。默认从现有房间源码重拍封面，`--quick` 使用上次能猫包的封面。七房共用 `site/js/ui/live-layout.js` 和 `site/js/desktop-platform.js`，普通房的机位、首页和混音在 `site/platform/`，动作和场景由 Motions 提供。独立试听不参与正式包构建。正式动作和游戏资源仍取自下方的客户端清单。
+初次构建需要 Electron 45.8 Windows x64 运行库和 Playwright Chromium。首次用 `--electron` 传官方运行库 ZIP，后续复用已解压的能猫运行库。默认从现有房间源码重拍封面，`--quick` 使用上次能猫包的封面。全部房间共用 `site/js/ui/live-layout.js` 和 `site/js/desktop-platform.js`，普通房的机位、首页和混音在 `site/platform/`，动作和场景由 Motions 提供。独立试听不参与正式包构建。正式动作和游戏资源仍取自下方的客户端清单。
 
 ```sh
 python3 -B tools/package_desktop.py --zip

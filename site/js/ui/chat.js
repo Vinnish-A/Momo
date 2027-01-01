@@ -1146,6 +1146,7 @@
     },
     setAllDeceasedGrey(on = true) {
       intState.deceasedGrey = !!on;
+      renderViewers();
       paintIntimacy();
       for (const nm of ['在吗', '橘子汽水', '阿柚', '小林']) {
         viewers.grey(nm, !!on);
@@ -2254,6 +2255,9 @@
       .map((r) => ({ name: r.name, avatar: r.avatar, level: r.level,
         state: intState.extinguished.has(r.name) || (r.deceased && intState.deceasedGrey) ? 'grey' : 'watching' }));
   }
+  // 额外常亮的老号只占在线人数中的固定席位，不进入亲密度榜或铃声的逐人演出。
+  let regulars=[];
+  viewers.setRegulars=rows=>{regulars=rows;renderViewers();};
   // 铃响以后在线名单自己拉开，绿点一个接一个灭
   // 只是看着灭：人都还在，重连回来名单照旧亮着
   const vwOut = new Set();
@@ -2266,7 +2270,7 @@
     row.scrollIntoView({ block: 'nearest' });
   };
   viewers.relight = function () { vwOut.clear(); vwPanel.hidden = true; renderViewers(); };
-  viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length + (WW.desktop?.quietViewers() || 0);
+  viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length + Math.max(0,(WW.desktop?.quietViewers() || 0) - (intState.deceasedGrey ? regulars.length : 0));
   function renderViewers() {
     const n = (headCount != null ? headCount : vList.length) + viewers.idleLit();
     if (ui.live) ui.live.refreshCount();
@@ -2282,6 +2286,11 @@
     vwDirty = false;
     vwPanel.innerHTML = '';
     const rows = vList.concat(idleViewers());
+    if(regulars.length){
+      const names=new Set(rows.map(v=>v.name));
+      const state=intState.deceasedGrey || !WW.desktop.quietViewers()?'grey':'watching';
+      for(const v of regulars)if(!names.has(v.name))rows.push({...v,state});
+    }
     if (!rows.length) { vwPanel.append(el('div', { class: 'vw-empty', text: t('viewersEmpty') })); return; }
     for (const v of rows) {
       const b = el('button', { class: 'vw-row' + (v.state === 'grey' || vwOut.has(v.name) ? ' is-grey' : ''), type: 'button', role: 'listitem', 'data-name': v.name },

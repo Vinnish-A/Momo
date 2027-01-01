@@ -948,6 +948,13 @@
         await scriptLines(ctx);
         return;
       case 'back':
+        if(WW.desktop){
+          await WW.desktopPlatform.returning();
+          if(!valid())return;
+          if(WW.desktop.browsing)await WW.desktop.enter();
+          if(WW.pip.on) WW.pip.close();
+          if(!valid())return;
+        }
         // 提问箱里的小游戏还开着：面板挡着画面，等他玩完再从桌下起来
         if(WW.games.running) await new Promise(r=>{const off=bus().on('games:end',()=>{off();r();});});
         await WW.replayImpact();
@@ -1206,7 +1213,7 @@
   }
   function platformIntro() {
     const U = ui(), B = D.data.beats || {};
-    U.trend?.set?.(st.stage >= 4 && st.said.crowd ? 3 : 37, { instant: true });
+    U.trend?.set?.(WW.desktop ? 1 : st.stage >= 4 && st.said.crowd ? 3 : 37, { instant: true });
     if (st.stage < 4) U.fraud?.set?.(B.fraud?.normal || '【反诈提醒】陌生来电请先沉默三秒，谨防AI换声诈骗');
   }
   function crowdId(anon) {

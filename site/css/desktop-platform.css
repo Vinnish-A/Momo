@@ -37,7 +37,7 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 }
 #nm-rail button:enabled:hover { background: #ecf7ef; }
 #nm-rail button:disabled { filter:grayscale(1); opacity:.55; cursor:default }
-#nm-rail img { width: 40%; aspect-ratio: 16 / 9; border-radius: 5px; }
+#nm-rail .nm-cover { flex-shrink:0; background:center/cover; width: 40%; aspect-ratio: 16 / 9; border-radius: 5px; }
 #nm-rail span { min-width: 0; }
 #nm-rail b, #nm-rail small {
   display: block;
@@ -52,13 +52,13 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 }
 @container (max-width: 980px) {
   #nm-rail button {padding:4px;gap:5px}
-  #nm-rail img {width:34%}
+  #nm-rail .nm-cover {width:34%}
   #nm-rail b {font-size:13px}
   #nm-rail small {font-size:11px}
 }
 @container (max-width: 760px) {
   #nm-rail button {padding:3px;gap:4px}
-  #nm-rail img {width:30%}
+  #nm-rail .nm-cover {width:30%}
   #nm-rail b {font-size:12px}
 }
 @media (min-width: 1240px) and (max-width: 1440px) {
@@ -102,3 +102,19 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 .nm-moli[aria-pressed="false"] .fan-badge {
   color:var(--ink-3); background:transparent; border:1px dashed currentColor;
 }
+
+/* 只替换平台上的镜头和头像，原房的播放器、公屏和历史录像不变。 */
+.nm-occupied .nm-vacant { background: center/cover url(/platform/vacant.jpg) !important; }
+.nm-occupied .nm-stare {
+  background-image: var(--nm-shot) !important;
+  background-size: 1000% 900% !important;
+  background-repeat: no-repeat;
+}
+.nm-occupied :is(.nm-stare,.nm-vacant) > img {visibility:hidden}
+.nm-occupied :is(.channel-avatar, .channel-self-badge + img, #page .avatar, .channel-mark, body.ordinary .brand-mark, #directory-bar .me, .mc-top img, .vw-row img, #member-list .mrow img) {
+  background: url(/platform/gaze-gunmu.jpg) var(--nm-eyes) / 1000% 900% no-repeat !important;
+}
+.nm-occupied :is(.mc-top img,.vw-row img,#member-list .mrow img) {content:url("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=")}
+.nm-occupied .lh-card::before {background:url(/platform/gaze-gunmu.jpg) var(--nm-eyes) / 1000% 900%;content:"";display:block;width:68px;height:38px;border-radius:8px;margin:0 auto 6px}
+.nm-occupied #directory-bar .me {color:transparent!important}
+#stage-host video {width:100%; height:100%; object-fit:cover; display:block}

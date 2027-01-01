@@ -267,3 +267,32 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 
 - `pen_landing.mp3` 剪自 DrDufus 的 [pen drop on desk.wav](https://freesound.org/people/DrDufus/sounds/550868/)（Freesound，CC0 1.0），保留落桌声，滤去低频。
 - `tts_fake_door_female_dialogue_sprite.mp3` 用项目本地 Fun-CosyVoice3 预先合成固定台词。浏览器只播放本局私聊中逐字相符的片段。
+
+## 能猫直播 · 轮播频道
+
+以下素材使用 [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree)，仅用于客户端内的频道画面。横屏取景、剪去音轨、转为 960×540 VP9，另以同一画面制作频道封面。声效来自游戏现有素材。
+
+- `cat` [Pet owner playing with a cute cat](https://mixkit.co/free-stock-video/pet-owner-playing-with-a-cute-cat-1779/)
+- `dog` [Young Corgi chasing after a tennis ball in the park](https://mixkit.co/free-stock-video/young-corgi-chasing-after-a-tennis-ball-in-the-park-45868/)
+- `rabbit` [Gray rabbit and an apple](https://mixkit.co/free-stock-video/gray-rabbit-and-an-apple-25109/)
+- `reef` [Tropical fish in an aquarium](https://mixkit.co/free-stock-video/tropical-fish-in-an-aquarium-45376/)
+- `jelly` [Beuatiful white jellyfish floating through dark ocean waters](https://mixkit.co/free-stock-video/beuatiful-white-jellyfish-floating-through-dark-ocean-waters-45404/)
+- `falls` [Waterfall with greenery and moss](https://mixkit.co/free-stock-video/waterfall-with-greenery-and-moss-45315/)
+- `surf` [Waves crashing ocean background](https://mixkit.co/free-stock-video/waves-crashing-ocean-background-7271/)
+- `train` [Train heading along a rural route](https://mixkit.co/free-stock-video/train-heading-along-a-rural-route-27768/)
+- `rain` [Nighttime park with illuminated streetlights and trees](https://mixkit.co/free-stock-video/nighttime-park-with-illuminated-streetlights-and-trees-100417/)
+- `peak` [Fog on the heights of the snowy mountains](https://mixkit.co/free-stock-video/fog-on-the-heights-of-the-snowy-mountains-4396/)
+- `street` [Pedestrian walk in Tokyo](https://mixkit.co/free-stock-video/pedestrian-walk-in-tokyo-4231/)
+- `city` [Big city at night from an aerial shot](https://mixkit.co/free-stock-video/big-city-at-night-from-an-aerial-shot-49878/)
+- `coffee` [Serving a sparkling cappuccino in a cup](https://mixkit.co/free-stock-video/serving-a-sparkling-cappuccino-in-a-cup-41859/)
+- `clay` [Molding clay pottery wheel close up](https://mixkit.co/free-stock-video/molding-clay-pottery-wheel-close-up-32085/)
+- `paint` [Detail view of an artist painting a picture](https://mixkit.co/free-stock-video/detail-view-of-an-artist-painting-a-picture-40310/)
+- `sketch` [Hand of an artist drawing on a canvas](https://mixkit.co/free-stock-video/hand-of-an-artist-drawing-on-a-canvas-36721/)
+- `hoops` [Ball scoring in a basketball ring with metal mesh](https://mixkit.co/free-stock-video/ball-scoring-in-a-basketball-ring-with-metal-mesh-13733/)
+- `tennis` [Two people playing tennis aerial view](https://mixkit.co/free-stock-video/two-people-playing-tennis-aerial-view-880/)
+- `board` [POV of a longboard on the road](https://mixkit.co/free-stock-video/pov-of-a-longboard-on-the-road-21287/)
+- `robot` [Robot working in an electronics manufacturing facility](https://mixkit.co/free-stock-video/robot-working-in-an-electronics-manufacturing-facility-47258/)
+- `fire` [Burning logs and flames](https://mixkit.co/free-stock-video/burning-logs-and-flames-25027/)
+- `moon` [Full moon with a soft haze](https://mixkit.co/free-stock-video/full-moon-with-a-soft-haze-4433/)
+- `keys` [Typing on a laptop, close up.](https://mixkit.co/free-stock-video/typing-on-a-laptop-close-up-1781/)
+- `wok` [Chef cooking stir fry vegetables on high heat](https://mixkit.co/free-stock-video/chef-cooking-stir-fry-vegetables-on-high-heat-47555/)

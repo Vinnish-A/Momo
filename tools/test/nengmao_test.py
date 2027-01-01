@@ -104,10 +104,22 @@ with room() as p:
     for width,height in ((1280,720),(1920,1080)):
         p.set_viewport_size(dict(width=width,height=height))
         cards=f.locator('#page [data-room]')
-        assert cards.count()==7
-        assert cards.evaluate_all("nodes=>nodes.every(n=>n.getBoundingClientRect().bottom<=innerHeight)")
-    f.locator('.tabs button').filter(has_text='慢直播').click()
+        assert cards.count()==31
+        assert cards.evaluate_all("nodes=>nodes.slice(0,7).every(n=>n.getBoundingClientRect().bottom<=innerHeight)")
+    assert f.locator('.featured').get_attribute('data-room')=='momo'
+    assert f.locator('[data-rank]').first.get_attribute('data-rank')=='momo'
+    f.locator('.featured canvas').wait_for()
+    assert not p.evaluate('!!WW.story.current')
+    assert f.locator('.card .replay').count()==24
+    f.locator('#query').fill('狸花')
     assert f.locator('#page [data-room]').count()==1
+    go('cat')
+    reel=f.locator('#stage-host video')
+    reel.wait_for()
+    reel.evaluate('v=>v.readyState>=2?true:new Promise(ok=>v.onloadeddata=()=>ok(true))')
+    assert reel.evaluate('v=>v.videoWidth===960 && v.loop && v.muted')
+    f.locator('#nm-close').click()
+    f.locator('.tabs button').filter(has_text='慢直播').click()
     assert f.locator('#page [data-room=gunmu]').is_visible()
     f.locator('.tabs button').filter(has_text='助眠').click()
     assert f.locator('#page [data-room]').count()==1
@@ -241,12 +253,12 @@ with room() as p:
     assert not errors,errors[:5]
     print('PASS 失焦暂停、回前台恢复、即时通知一局一次、关窗预约晚九点（模拟系统）')
 
-# 后三幕用真实剧情跳转和普通换房，不写入假剧情状态。
+# 第二、三幕的寞莉牌逐客仍由剧情驱动。
 with room() as p:
     errors=client(p)
     origin=p.evaluate('location.origin')
     f=p.frame_locator('#desktop-platform')
-    for node,trigger in [('archive','linger'),('pardon','enter'),('negotiate','shutdown')]:
+    for node,trigger in [('archive','linger'),('pardon','enter')]:
         p.goto(origin+'/?at='+node+'&nowarm=1',wait_until='domcontentloaded')
         p.wait_for_function('WW.story.current?.room.moli && WW.story.current.room.can_leave',timeout=105000)
         assert p.evaluate('WW.story.current.room.moli.trigger')==trigger
@@ -256,14 +268,64 @@ with room() as p:
         f.locator('.msg.is-her').filter(has_text='两边都关了' if room_id=='asmr' else '房管').wait_for(timeout=17500)
         f.locator('.nm-expelled').wait_for(timeout=8500)
         assert p.evaluate('WW.story.current.away && !WW.story.current.kick.cause')
-        assert f.locator(f'#page [data-room={room_id}]').is_disabled()==(trigger=='shutdown')
-        if trigger=='shutdown':
-            f.locator('#page [data-room=gunmu]').click()
-            f.locator('#player.nm-lost').wait_for(timeout=10000)
-            assert not f.locator('.chat-list .msg').count()
-            f.locator('#page [data-room=gunmu]:disabled').wait_for()
         f.locator('#page [data-room=momo]').first.click()
         p.wait_for_function("!WW.desktop.browsing && !WW.story.current.away")
-        assert p.locator(f'#nm-rail [data-room={room_id}]').is_disabled()==(trigger=='shutdown')
+        assert p.locator(f'#nm-rail [data-room={room_id}]').is_enabled()
         print('PASS',node,trigger,'静默入房、逐客和回房',flush=True)
     assert not errors,errors[:5]
+
+
+# 直接从真实空椅节点进入，确认关播规则被替换，小窗不会吞掉拍屏。
+with room() as p:
+    errors=client(p)
+    f=p.frame_locator('#desktop-platform')
+    p.goto(p.evaluate('location.origin')+'/?at=empty&nowarm=1',wait_until='domcontentloaded')
+    ready='WW.story.current?.room.moli?.trigger==="stare" && WW.director.herAway'
+    p.wait_for_function(ready,timeout=150000)
+    p.reload(wait_until='domcontentloaded')
+    p.wait_for_function(ready,timeout=150000)
+    p.evaluate('WW.ui.viewers.show()')
+    assert p.locator('.vw-row').count()>=132
+    assert p.locator('.vw-row[data-name="林间有雨"]').count()==1
+    assert p.evaluate('WW.ui.intimacy.ranks().length')==8
+    p.evaluate('WW.ui.viewers.relight()')
+    with p.expect_popup():
+        p.evaluate('WW.pip.open()')
+    p.wait_for_function('WW.pip.on')
+    p.evaluate('WW.desktop.leave()')
+    p.evaluate('window.retractHair=WW.pressure.hair()')
+    p.wait_for_timeout(150)
+    p.evaluate('retractHair()')
+    f.locator('.featured .nm-vacant').wait_for()
+    for width,height in ((1280,720),(1920,1080)):
+        p.set_viewport_size(dict(width=width,height=height))
+        assert f.locator('#page .picture.nm-stare').count()==30
+        assert f.locator('[data-rank] b').all_inner_texts()==['寞寞自习']*31
+        def look(x,y):
+            p.mouse.move(x,y)
+            p.wait_for_timeout(250)
+            return f.locator('.card .picture').evaluate_all('nodes=>nodes.map(n=>n.style.backgroundPosition)')
+        left=look(1,1)
+        right=look(width-3,height-2)
+        assert len(left)==30 and all(a!=b for a,b in zip(left,right))
+    f.locator('#page [data-room=gunmu]').click()
+    f.locator('#stage-host canvas').wait_for()
+    f.locator('#message').fill('有人吗')
+    f.locator('#message').press('Enter')
+    p.wait_for_timeout(3900)
+    assert f.locator('.msg').count()==1 and f.locator('#player.nm-lost').count()==0
+    f.locator('#nm-rail [data-room=kitchen]').click()
+    f.locator('#stage-host canvas').wait_for()
+    assert f.locator('#shots button').count()==3
+    assert not p.evaluate('WW.story.current.away')
+    p.evaluate('WW.story.choose("close_popup")')
+    p.wait_for_function('WW.story.current.node==="negotiate" && !WW.pip.on && !WW.desktop.browsing',timeout=70000)
+    assert not p.locator('.nm-occupied,.nm-stare').count()
+    p.evaluate('WW.desktop.leave()')
+    f.locator('.featured').wait_for()
+    assert not f.locator('.nm-stare,.nm-vacant,[data-room]:disabled').count()
+    assert f.locator('[data-rank] b').nth(1).inner_text()=='弯道超车'
+    f.locator('#page [data-room=momo]').first.click()
+    p.wait_for_function('!WW.desktop.browsing && !WW.story.current.away')
+    assert not errors,errors[:5]
+    print('PASS 空椅读档、老号、三十房同步转眼、小窗、回归与恢复',flush=True)

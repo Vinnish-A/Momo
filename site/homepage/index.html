@@ -505,6 +505,20 @@
     var s = Math.floor(Math.max(0, ac.currentTime - t0)); tm.textContent = p2(Math.floor(s / 60)) + ':' + p2(s % 60);
   }, 250);
 
+  if (location.protocol === 'nengmao:') {
+    const feed = new BroadcastChannel('nengmao-portrait');
+    const photo = document.querySelector('.photo');
+    feed.onmessage = ({data}) => {
+      if (!Object.hasOwn(data, 'face')) return;
+      photo.style.background = data.face ? 'url(/platform/gaze-gunmu.jpg) ' + data.face + ' / 1000% 900%' : '';
+      $('hp-photo').style.visibility = data.face ? 'hidden' : '';
+    };
+    feed.postMessage({open:true});
+    window.addEventListener('pointermove', event => {
+      feed.postMessage({pointer:[2*event.clientX/innerWidth-1,2*event.clientY/innerHeight-1]});
+    });
+    window.addEventListener('pagehide', () => feed.close(), {once:true});
+  }
   // ---------------------------------------------------------------- 照片偶尔闪成鬼影版（§8.5）
   if (window.WW && WW.ui && WW.ui.fx) WW.ui.fx.ghostAuto('#hp-photo', { every: [5000, 12000], hold: 0.3, first: 3500 });
 })();

@@ -9,7 +9,7 @@
   const act = () => WW.director.st.stage;
   const name = () => WW.director.st.name;
   let trip, prompt, asks = 0;
-  const incoming = () => trip && left()>8000 && !document.hidden && !prompt;
+  const incoming = () => trip && WW.story.current?.room.moli?.trigger!=='stare' && left()>8000 && !document.hidden && !prompt;
   const portrait = () => el('img',{src:'/motions/assets/avatar/selfie.png',alt:''});
 
   // 每次离开只有一个截止时间。回房和终局同时撤走这次离开的声音、图层和回调。

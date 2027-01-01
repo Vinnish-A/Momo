@@ -14,7 +14,8 @@
   }
   // 头发在画面下沿生根，发梢被聊天记录带走，松手后逐渐滑回来。
   function hair(){
-    const list=$('#chat .chat-list'), canvas=layer(document.body,'canvas','position:fixed;inset:0;z-index:49','spill-hair');
+    // 小窗会把整块公屏搬到另一个 document，原列表仍然是同一个节点。
+    const list=WW.ui.chat.listEl, canvas=layer(document.body,'canvas','position:fixed;inset:0;z-index:49','spill-hair');
     const g=canvas.getContext('2d');
     let frame,dy=0,v=0,previous=list.scrollTop,last=performance.now(),start=last;
     const locks=Array.from({length:4},(_,i)=>Array.from({length:22},(_,j)=>({
@@ -43,6 +44,10 @@
         g.setTransform(d,0,0,d,0,0);
       }
       g.clearRect(0,0,innerWidth,innerHeight);
+      if(list.ownerDocument!==document){
+        frame=requestAnimationFrame(draw);
+        return;
+      }
       const p=$('#player').getBoundingClientRect(), r=list.getBoundingClientRect();
       const down=r.top>=p.bottom-20;
       const reach=r.width?1:.24;

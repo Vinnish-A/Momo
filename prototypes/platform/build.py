@@ -27,7 +27,7 @@ def grab(app):
         copy(texture,'img/games/pbr/'+texture.name)
     copy(SITE/'CREDITS.md','CREDITS.md')
     shutil.copytree(SITE/'vendor',public/'vendor')
-    for name in ('feed.js','rooms.js','main.css','sound.js'):
+    for name in ('feed.js','rooms.js','extras.js','main.css','sound.js'):
         copy(SITE/'platform'/name,'platform/'+name)
     for p in HERE.iterdir():
         if p.suffix in ('.js','.css','.html'):copy(p,'platform/'+p.name)

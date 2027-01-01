@@ -4,7 +4,7 @@ import {isZaima} from './greeting.js';
 import {Mixer} from './sound.js';
 
 const $=selector=>document.querySelector(selector);
-const page=$('#page'), ids=Object.keys(rooms), recent=[];
+const page=$('#page'), ids=Object.keys(rooms).filter(id=>!rooms[id].clip), recent=[];
 const mixer=new Mixer();
 const renderer=screen(), video=renderer.domElement;
 const since=performance.now();
