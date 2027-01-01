@@ -34,8 +34,11 @@
     if (WW.desktop) s = '能猫';
     else if (s && !/寞寞/.test(String(s))) s = null;
     siteName = String(s || t('siteName'));
-    for (const id of ['site-name', 'foot-name']) { const n = doc.getElementById(id); if (n) n.textContent = siteName; }
-    const b = _.$('.brand'); if (b) b.setAttribute('aria-label', siteName);
+    // 桌面端的窗口、页脚属于能猫，直播页左上角保留自习室的标志。
+    const roomName = WW.desktop ? t('siteName') : siteName;
+    doc.getElementById('site-name').textContent = roomName;
+    doc.getElementById('foot-name').textContent = siteName;
+    _.$('.brand').setAttribute('aria-label', roomName);
     applyTitle();
     _.emit('ui:siteName', { name: siteName });
   };

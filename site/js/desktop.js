@@ -255,7 +255,6 @@
   });
   ui.ready.then(()=>{
     ui.setSiteName('能猫');
-    brand.querySelector('img').outerHTML='<img src="/platform/nengmao.png" width="40" height="40" alt="">';
     ui.setFavicon('/platform/nengmao.png');
     brand.title='能猫首页';
     brand.addEventListener('click',e=>{e.preventDefault();leave();});

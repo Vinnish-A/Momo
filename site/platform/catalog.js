@@ -135,7 +135,10 @@ function setPage(live) {
   counter = null;
   paused = false;
 }
-function topbar() {
+function channelMark(id, styleClass) {
+  return el('span',{class:styleClass+' channel-'+id,style:{backgroundImage:'url('+id+'.jpg)'}});
+}
+function topbar(id) {
   const bar = parent.document.querySelector('#topbar').cloneNode(true);
   for (const use of bar.querySelectorAll('use[href^="./"]')) {
     use.setAttribute('href',ui._.asset(use.getAttribute('href')));
@@ -143,6 +146,9 @@ function topbar() {
   const nav = bar.querySelector('.nav');
   const brand = bar.querySelector('.brand');
   brand.classList.remove('nm-locked');
+  brand.querySelector('.brand-mark').replaceWith(channelMark(id,'brand-mark'));
+  brand.querySelector('#site-name').textContent=rooms[id].name;
+  brand.setAttribute('aria-label',rooms[id].name);
   brand.onclick = e => {e.preventDefault(); navigate(null);};
   const live = nav.querySelector('[data-nav=live]');
   live.className='is-on';
@@ -254,7 +260,7 @@ function publicChat(room,like) {
 }
 
 function info(id,r) {
-  const photo=el('span',{class:'channel-avatar channel-'+id,style:{backgroundImage:'url('+id+'.jpg)'}});
+  const photo=channelMark(id,'channel-avatar');
   const {titleEl,tagsEl,likeBtn,followersEl,followBtn}=layout.hostBar($('#info-bar'),photo);
   const share=el('button',{type:'button',class:'act act-share',title:'分享直播间',html:icon('share')+'<span>分享</span>'});
   share.onclick=async()=>{
@@ -307,7 +313,7 @@ function below(id,r) {
     list.append(item);
   }
   $('#profile-card').append(el('div',{class:'pf-top'},
-    el('span',{class:'channel-avatar channel-'+id,style:{backgroundImage:'url('+id+'.jpg)'}}),
+    channelMark(id,'channel-avatar'),
     el('div',{},el('b',{text:r.name}),el('p',{text:r.topic}))));
 }
 
@@ -315,7 +321,7 @@ function player(id) {
   const r=rooms[id];
   setPage(true);
   page.replaceChildren();
-  mount.append(topbar(),layout.page());
+  mount.append(topbar(id),layout.page());
   const stream=$('#player'), host=$('#stage-host');
   host.style.background='center / cover url('+id+'.jpg)';
   const {badge,badgeText,right,up,count}=layout.overlay();

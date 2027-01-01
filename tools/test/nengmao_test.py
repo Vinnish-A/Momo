@@ -62,6 +62,10 @@ def check_layout(p, f):
             if name!='game':
                 f.locator(f'#nm-rail [data-room={name}]').click()
             f.locator('#stage-host canvas').wait_for()
+            room_name={'kitchen':'游动小厨','study':'青禾','sing':'月眠','game':'弯道超车'}[name]
+            assert f.locator('#topbar #site-name').inner_text()==room_name
+            assert f.locator('#topbar .brand-mark.channel-'+name).count()==1
+            assert f.locator('#nm-rail [data-room=momo] b').inner_text()=='寞寞自习'
             if name in ('game','kitchen'):
                 for n in (1,2,0):
                     f.locator('#player').hover()
@@ -89,6 +93,8 @@ with room() as p:
         f.locator(f'[data-room="{name}"]').first.click()
     assert f.locator('#brand').inner_text().strip()=='能猫'
     assert f.locator('#brand img').get_attribute('src')=='/platform/nengmao.png'
+    for key,label in [('momo','寞寞自习'),('kitchen','游动小厨')]:
+        assert label in f.locator(f'#page [data-room={key}]').inner_text()
     assert not p.locator('#launcher-home').is_visible()
     f.locator('.me').click()
     p.locator('.nt-btn.is-main:visible').first.click()
@@ -101,6 +107,9 @@ with room() as p:
     go('momo')
     p.wait_for_function("WW.stage && WW.director.data.beats && !WW.ui.live.gate.isOpen()")
     assert p.evaluate("WW.ui.bell.isOn() && WW.ui.siteName()==='能猫' && !WW.ui.launcher.isOpen()")
+    assert p.locator('#topbar #site-name').inner_text()=='寞寞自习'
+    assert p.locator('#topbar .brand-mark').get_attribute('src').endswith('avatar/selfie.png')
+    assert p.locator('#nm-rail [data-room=kitchen] b').inner_text()=='游动小厨'
     check_layout(p,f)
     p.locator('#nm-rail [data-room=game]').click()
     assert f.locator('#message').input_value()=='草稿'

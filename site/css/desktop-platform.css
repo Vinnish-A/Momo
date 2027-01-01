@@ -61,7 +61,10 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 .ordinary #topbar .brand { pointer-events:auto }
 .channel-avatar {
   display:block; width:52px; height:52px; border-radius:50%; border:2px solid var(--card);
-  box-shadow:0 0 0 2px var(--live); background-size:350%; background-position:50% 20%;
+  box-shadow:0 0 0 2px var(--live);
+}
+.brand-mark, .channel-avatar {
+  background-size:350%; background-position:50% 20%;
 }
 .channel-study {background-size:510%;background-position:49% 20%}
 .channel-game {background-size:890%;background-position:91.5% 82%}
