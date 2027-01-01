@@ -4,9 +4,9 @@
 
 ## 能猫 Windows x64 内部实机
 
-[五房实机演示](https://momo.3q.hair/preview/nengmao/)共 92 秒，1440×810。录制使用 Windows 内部包、隔离剧情服、测试昵称和模拟对话。小窗画面来自同次运行的独立窗口，按时间戳叠回主窗口。播放器可跳到[案板](https://momo.3q.hair/preview/nengmao/7791d1fab69702f0.mp4#t=13.2)、锅内、赛车、夜唱、自习和小窗，保留[上一版](https://momo.3q.hair/preview/nengmao/52866116f095debc.mp4)作对照。MP4 只部署在预览目录，按仓库约定不进 Git 和客户端包。
+[五房实机演示](https://momo.3q.hair/preview/nengmao/)共 92 秒，1440×810。录制使用 Windows 内部包、隔离剧情服、测试昵称和模拟对话。小窗画面来自同次运行的独立窗口，按时间戳叠回主窗口。播放器可跳到[案板](https://momo.3q.hair/preview/nengmao/8f62aebe70d1f44f.mp4#t=13.2)、锅内、赛车、夜唱、自习和小窗，保留[上一版](https://momo.3q.hair/preview/nengmao/52866116f095debc.mp4)作对照。MP4 只部署在预览目录，按仓库约定不进 Git 和客户端包。
 
-解压 `build/Nengmao-Windows-x64.zip`，运行 `Nengmao-win-x64/Nengmao.exe`。保留同目录运行库。首页直接列出五间直播，右上角「我」可以进设置和六槽存档。普通房本地渲染，寞寞沿用完整游戏和正式剧情服。平台名为能猫，主播名仍是寞寞。旧的 `Platform-win-x64` 是并行制作的独立试听包，不连接正式剧情。
+解压 `build/Nengmao-Windows-x64.zip`，运行 `Nengmao-win-x64/Nengmao.exe`。保留同目录运行库。「能猫直播」首页直接列出五间直播，右上角「我」可以进设置和六槽存档。普通房本地渲染，寞寞沿用完整游戏和正式剧情服。平台名为能猫，主播名仍是寞寞。旧的 `Platform-win-x64` 是并行制作的独立试听包，不连接正式剧情。
 
 初次构建需要 Electron 45.8 Windows x64 运行库和 Playwright Chromium。首次用 `--electron` 传官方运行库 ZIP，后续复用已解压的能猫运行库。默认从现有房间源码重拍封面，`--quick` 使用上次能猫包的封面。五房共用 `site/js/ui/live-layout.js` 和 `site/js/desktop-platform.js`，普通房的机位、首页和混音在 `site/platform/`，动作和场景由 Motions 提供。独立试听不参与正式包构建。正式动作和游戏资源仍取自下方的客户端清单。
 

@@ -30,7 +30,7 @@
     addRail();
     frame = document.createElement('iframe');
     frame.id = 'desktop-platform';
-    frame.title = '能猫';
+    frame.title = '能猫直播';
     frame.allow = 'autoplay; fullscreen';
     frame.src = '/platform/catalog.html';
     frame.addEventListener('load', () => {

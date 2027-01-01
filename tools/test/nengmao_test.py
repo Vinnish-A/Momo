@@ -91,7 +91,7 @@ with room() as p:
     f=p.frame_locator('#desktop-platform')
     def go(name):
         f.locator(f'[data-room="{name}"]').first.click()
-    assert f.locator('#brand').inner_text().strip()=='能猫'
+    assert f.locator('#brand').inner_text().strip()=='能猫直播'
     assert f.locator('#brand img').get_attribute('src')=='/platform/nengmao.png'
     for key,label in [('momo','寞寞自习'),('kitchen','游动小厨')]:
         assert label in f.locator(f'#page [data-room={key}]').inner_text()
@@ -155,7 +155,7 @@ with room() as p:
     p.wait_for_function("WW.story.current.node==='dead' && !WW.desktop.browsing")
     assert p.evaluate('WW.desktop.missedDoor')
     assert not errors, errors[:5]
-    print('PASS 能猫首页、设置、六槽、旁观、正式入局、换房、回房、小窗关闭、超时死亡',flush=True)
+    print('PASS 能猫直播首页、设置、六槽、旁观、正式入局、换房、回房、小窗关闭、超时死亡',flush=True)
 
 with room() as p:
     errors=client(p)

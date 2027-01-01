@@ -256,7 +256,7 @@
   ui.ready.then(()=>{
     ui.setSiteName('能猫');
     ui.setFavicon('/platform/nengmao.png');
-    brand.title='能猫首页';
+    brand.title='能猫直播首页';
     brand.addEventListener('click',e=>{e.preventDefault();leave();});
     close.type = master.type = 'button';
     close.id = 'nm-close';
