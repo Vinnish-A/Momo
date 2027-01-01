@@ -44,6 +44,7 @@
   ui.setFavicon = function (url) {
     let l = doc.getElementById('favicon');
     if (!l) { l = el('link', { rel: 'icon', id: 'favicon' }); doc.head.append(l); }
+    if (!url && WW.desktop) url = '/platform/nengmao.png';
     l.type = /\.svg(\?|$)/.test(url || '') ? 'image/svg+xml' : /\.png(\?|$)/.test(url || '') ? 'image/png' : '';
     l.href = url || _.asset('img/ui/favicon.svg');
     blinkFav(l, url && /favicon-eye\.svg/.test(url) ? url : null);
@@ -83,7 +84,7 @@
   function initNotice() {
     const bar = doc.getElementById('notice-bar');
     if (!bar) return;
-    if (_.get('noticeOk', false)) { bar.hidden = true; setNoticeH(0); return; }
+    if (root.nengmao || _.get('noticeOk', false)) { bar.hidden = true; setNoticeH(0); return; }
     bar.innerHTML = '';
     bar.append(el('span', { class: 'nb-t', text: t('notice') }),
       el('button', { class: 'btn', type: 'button', text: t('noticeOk'), onclick: () => {

@@ -31,6 +31,7 @@ function watch(id,host){
   feeds.get(id).then(f=>{
     if(!host.isConnected)return;
     active=f;
+    f.channel.resume?.();
     if(current && f.channel.shots){
       const room=rooms[id], panel=$('#shots');
       function change(index){

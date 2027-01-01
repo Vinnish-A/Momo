@@ -95,6 +95,7 @@
   // 图标画在 64×64 的 canvas 上：底图（平时的头像；第三段起铅笔眼睛，睁或闭）+ 右上角红点和数字（你不在时来了几条）
   const FI = {};
   function favImg(k, src) {
+    if (k === 'b' && WW.desktop) src = '/platform/nengmao.png';
     if (!src) return null;
     let i = FI[k];
     if (!i || i._src !== src) { i = FI[k] = new Image(); i._src = src; i.onload = () => { i._ok = true; }; i.src = src; }

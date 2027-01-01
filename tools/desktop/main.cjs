@@ -6,6 +6,7 @@ const {appId, notifications} = require('./toast.cjs');
 
 const root = path.join(__dirname, 'public');
 const avatar = path.join(root, 'motions/assets/avatar/selfie.png');
+const logo = path.join(root, 'platform/nengmao.png');
 const testing = app.commandLine.hasSwitch('test-server');
 const server = backend(testing ? app.commandLine.getSwitchValue('test-server') : null);
 if (testing && !app.commandLine.getSwitchValue('test-server')) throw new Error('测试服务地址不能为空');
@@ -48,21 +49,47 @@ function connect() {
   win.on('focus', () => wc.send('nm:focus', true));
   win.on('blur', () => wc.send('nm:focus', false));
 
+  ipcMain.on('nm:watch-close', event => { if (trusted(event)) watchClose = true; });
+  let asking = false;
   function finish() {
     clearTimeout(deadline);
     watchClose = false;
     win.close();
   }
-  ipcMain.on('nm:watch-close', event => { if (trusted(event)) watchClose = true; });
+  function armClose(ms=1500) {
+    clearTimeout(deadline);
+    deadline = setTimeout(finish, ms);
+  }
+  ipcMain.on('nm:asking', event => {
+    if (!closing || !trusted(event)) return;
+    asking = true;
+    clearTimeout(deadline);
+  });
+  ipcMain.on('nm:stay', event => {
+    if (!closing || !trusted(event)) return;
+    clearTimeout(deadline);
+    asking = closing = false;
+  });
+  ipcMain.on('nm:leaving', event => {
+    if (!closing || !trusted(event)) return;
+    asking = false;
+    armClose();
+  });
   ipcMain.on('nm:closed', event => { if (closing && trusted(event)) finish(); });
   win.on('close', event => {
     if (!watchClose || wc.isCrashed()) return;
     event.preventDefault();
-    if (closing) return;
-    closing = true;
-    // 只等真实离场回执，不让网络故障阻止退出。
-    deadline = setTimeout(finish, 1500);
-    wc.send('nm:close');
+    if (asking) {
+      // 再关一次主窗口和明确点击退出走相同的离场回执。
+      asking = false;
+      armClose();
+      wc.send('nm:confirm');
+    } else if (!closing) {
+      closing = true;
+      // 普通房刚切换时会同步编译着色器。确认框打开以后不设时限。
+      armClose(8000);
+      wc.send('nm:close');
+    }
   });
   win.on('closed', () => app.quit());
 }
@@ -87,7 +114,7 @@ async function start() {
   protocol.handle('nengmao', handler(root, server));
   win = new BrowserWindow({
     width: 1440, height: 882, minWidth: 1040, minHeight: 640,
-    backgroundColor: '#f7f8fa', icon: avatar, title: '能猫', autoHideMenuBar: true,
+    backgroundColor: '#f7f8fa', icon: logo, title: '能猫', autoHideMenuBar: true,
     webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false,
       preload: path.join(__dirname, 'preload.cjs')},
   });
@@ -108,6 +135,7 @@ async function start() {
   });
   wc.on('did-create-window', child => {
     child.removeMenu();
+    child.setIcon(logo);
     child.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
     child.webContents.on('will-navigate', event => { if (event.url !== origin + 'homepage/') event.preventDefault(); });
   });

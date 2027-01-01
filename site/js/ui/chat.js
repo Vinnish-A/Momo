@@ -125,7 +125,7 @@
     return m;
   }
   _.renderMsg = function (m, opts = {}) {
-    m = chatMessage(m);
+    if (!opts.ordinary) m = chatMessage(m);
     if (!m) return null;
     // 自习君只给操作提示署名。公屏记录、@ 名单和角色听见的对话里都没有这个观众。
     if (m.kind === 'notice') Object.assign(m, {kind:'assistant', user:'自习君',
@@ -161,13 +161,13 @@
     row.append(av);
     const body = el('div', { class: 'm-body' });
     let head = '';
-    const regular = !isSelf && !isHer && getIntimacyRanks().find(r=>r.name===name);
-    const badge = regular ? (regular.level ?? regular.lv) : m.badge || (isSelf ? self.badge : null);
+    const regular = !opts.ordinary && !isSelf && !isHer && getIntimacyRanks().find(r=>r.name===name);
+    const badge = opts.ordinary ? null : regular ? (regular.level ?? regular.lv) : m.badge || (isSelf ? self.badge : null);
     if (isHer) head += `<span class="tag-host">${esc(t('hostTag'))}</span>`;
     else if (badge) head += _.badgeHtml(badge);
-    const stag = isSelf ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
-    if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
-    const fold = isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'clip', 'deleted', 'fu'].includes(kind);
+    const stag = isSelf && !opts.ordinary ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
+    if (name && kind !== 'gift') head += `<span class="m-name" data-user="${esc(name)}" style="color:${esc(isHer ? '' : _.nameColor(name, m.color))}">${esc(name)}</span>` + (isSelf && !opts.ordinary && self.title && opts.selfTitle !== false ? `<span class="m-title">${esc(self.title)}</span>` : '') + (stag ? `<span class="m-stag">${esc(stag)}</span>` : '') + `<span class="m-sep">：</span>`;
+    const fold = !opts.ordinary && isSelf && (opts.folded !== undefined ? opts.folded : self.folded) && !['gift', 'qbox', 'clip', 'deleted', 'fu'].includes(kind);
     if (kind === 'qbox') {
       const q = String(m.text || '').replace(/^（提问箱）问：/, '');
       body.innerHTML = (name ? head : '') + `<span class="m-qbox">${icon('mail')}<em>${esc(t('qboxAsk'))}</em>${esc(q)}</span>`;
@@ -213,9 +213,7 @@
   // ================================================================ 骨架：公屏 / 亲密度榜 / 聊过的人各一个窗口 + 底部输入框
   box.innerHTML = '';
   box.dataset.tab = 'public';
-  const head = el('div', { class: 'chat-head' });
-  const tabBar = el('div', { class: 'chat-tabs', role: 'tablist', 'aria-label': '互动栏切换' });
-  const tabPublicBtn = el('button', { class: 'ctab is-on', type: 'button', role: 'tab', 'data-ctab': 'public', 'aria-selected': 'true', text: t('tabPublic') || '公屏' });
+  const {head, tabBar, tabPublicBtn, bodyWrap, list} = ui.liveLayout.publicChat();
   const tabIntBtn = el('button', { class: 'ctab', type: 'button', role: 'tab', 'data-ctab': 'intimacy', 'aria-selected': 'false', text: t('tabIntimacy') || '亲密度榜' });
   // 聊过的人一人一个窗口，和公屏并排；没聊过就没有
   const dmTabs = el('div', { class: 'dm-tabs' });
@@ -229,8 +227,6 @@
 
   const pin = el('div', { class: 'chat-pin', html: icon('pin') + `<span>${esc(t('pinned'))}</span>` });
   const scArea = el('div', { class: 'sc-area', 'aria-live': 'polite' });
-  const bodyWrap = el('div', { class: 'chat-body' });
-  const list = el('div', { class: 'chat-list', role: 'log', 'aria-live': 'off', tabindex: '0' });
   chat.listEl = list;
   const empty = el('div', { class: 'chat-empty', text: t('chatEmpty') });
   const typingRow = el('div', { class: 'chat-typing', 'aria-live': 'polite' });
@@ -261,13 +257,7 @@
   const ghostRestEl = el('span', { class: 'cg-rest' });
   const ghostTake = el('button', { type: 'button', class: 'cg-take', tabindex: '-1', text: '收下', hidden: true });
   const ghostMirror = el('div', { class: 'ci-ghost-mirror', 'aria-hidden': 'true', hidden: true }, ghostTypedEl, ghostRestEl);
-  const ciField = el('div', { class: 'ci-field' }, input, ghostMirror);
-  const messageLimit = 2000;
-  const cc = el('span', { class: 'cc tnum', text: '0/' + messageLimit });
-  const sendBtn = el('button', { class: 'ci-send', type: 'button', disabled: true, 'aria-label': t('send'), title: t('send'), html: icon('send') });
-  const ciBox = el('div', { class: 'ci-box' }, ciField, cc, ghostTake, sendBtn);
-
-  const emoBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('emotePanel'), title: t('emotePanel'), 'aria-haspopup': 'dialog', html: icon('smile') });
+  const {ciField, messageLimit, cc, sendBtn, ciBox, emoBtn} = ui.liveLayout.composer(input, ghostMirror, ghostTake);
   const giftBtn = el('button', { class: 'icon-btn gift-btn', type: 'button', 'aria-label': t('cocoa'), title: t('cocoa'), 'aria-haspopup': 'dialog',
     html: icon('cocoa') + '<svg class="g-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="g-ring-bg" cx="18" cy="18" r="16"/><circle class="g-ring-fg" cx="18" cy="18" r="16" pathLength="100"/></svg>' });
   const giftCnt = el('span', { class: 'cnt', hidden: true });

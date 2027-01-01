@@ -4,11 +4,11 @@
 
 ## 能猫 Windows x64 内部实机
 
-[五房实机演示](https://momo.3q.hair/preview/nengmao/)共 93 秒，1440×810。录制使用 Windows 内部包、隔离剧情服、测试昵称和模拟对话。小窗画面来自同次运行的独立窗口，按时间戳叠回主窗口。播放器下方可直接跳到赛道、厨房、小窗或第二次离场。MP4 只部署在预览目录，按仓库约定不进 Git 和客户端包。
+[五房实机演示](https://momo.3q.hair/preview/nengmao/)共 92 秒，1440×810。录制使用 Windows 内部包、隔离剧情服、测试昵称和模拟对话。小窗画面来自同次运行的独立窗口，按时间戳叠回主窗口。播放器可跳到[案板](https://momo.3q.hair/preview/nengmao/2965b11aa1f5065b.mp4#t=13.2)、锅内、赛车、夜唱、自习和小窗，保留[上一版](https://momo.3q.hair/preview/nengmao/52866116f095debc.mp4)作对照。MP4 只部署在预览目录，按仓库约定不进 Git 和客户端包。
 
 解压 `build/Nengmao-Windows-x64.zip`，运行 `Nengmao-win-x64/Nengmao.exe`。保留同目录运行库。首页直接列出五间直播，右上角「我」可以进设置和六槽存档。普通房本地渲染，寞寞沿用完整游戏和正式剧情服。平台名为能猫，主播名仍是寞寞。旧的 `Platform-win-x64` 是并行制作的独立试听包，不连接正式剧情。
 
-初次构建需要 Electron 45.8 Windows x64 运行库和 Playwright Chromium。首次用 `--electron` 传官方运行库 ZIP，后续复用已解压的能猫运行库。默认从现有房间源码重拍封面，`--quick` 使用上次能猫包的封面。五房首页、播放器和混音源码统一在 `site/platform/`，动作和场景由 Motions 提供。独立试听不参与正式包构建。正式动作和游戏资源仍取自下方的客户端清单。
+初次构建需要 Electron 45.8 Windows x64 运行库和 Playwright Chromium。首次用 `--electron` 传官方运行库 ZIP，后续复用已解压的能猫运行库。默认从现有房间源码重拍封面，`--quick` 使用上次能猫包的封面。五房共用 `site/js/ui/live-layout.js` 和 `site/js/desktop-platform.js`，普通房的机位、首页和混音在 `site/platform/`，动作和场景由 Motions 提供。独立试听不参与正式包构建。正式动作和游戏资源仍取自下方的客户端清单。
 
 ```sh
 python3 -B tools/package_desktop.py --zip
@@ -23,7 +23,7 @@ python3 -B tools/test/nengmao_test.py
 | 挂着寞寞小窗 | 保留同一局和弹幕，主窗口能看其他房间。此时关小窗才算离场。 |
 | 被踢、模拟断网、同桌、楼内 | 各自沿用原规则，换房按钮不能盖过剧情。 |
 | 最小化、切应用 | 窗口失焦触发后台演出，不提交换房。播放器、平台和通知是不同开关。 |
-| 关闭客户端 | 主进程等离场回执后退出。允许通知的玩家可能收到 Windows 定时提醒。关铃、换档撤销预约。 |
+| 关闭客户端 | 入局后可离场的直播段先询问，确认后主进程等离场回执再退出。允许通知的玩家可能收到 Windows 定时提醒。关铃、换档撤销预约。 |
 
 通知的原生授权、测试模式、点击激活和已知限制见[桌面主进程](../tools/desktop/README.md)。系统开关与免打扰会影响投递。应用源与浏览器分开，旧浏览器存档不会自动迁入。通知偏好及总静音跨槽保留，图鉴只在相册里清除。不要向其他人分发带用户目录的副本。
 

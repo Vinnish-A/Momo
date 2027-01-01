@@ -426,8 +426,11 @@
   }
   window.addEventListener('pagehide',()=>{
     if (!leaving && canDisconnect()) {
-      if (WW.desktop) WW.store.set('nmLeft',true);
-      navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
+      const url='./api/mogents/story/'+api.getSid()+'/leave';
+      if (WW.desktop) {
+        WW.store.set('nmLeft',true);
+        fetch(url,{method:'POST',keepalive:true});
+      } else navigator.sendBeacon(url);
     }
     leaving = true;
   });

@@ -15,13 +15,7 @@
   const fmtDur = (s) => (WW.clock ? WW.clock.fmtDur(s) : String(s));
 
   // ---------------------------------------------------------------- 搭骨架
-  const $ = {};
-  $.badge = el('div', { class: 'ov ov-badge', hidden: true },
-    el('span', { class: 'live', html: '<i></i>' + esc(t('badgeLive')) }),
-    el('span', { class: 'txt' }, ($.badgeText = el('span', { class: 'bt' })), ($.up = el('span', { class: 'up tnum' }))));
-  $.right = el('div', { class: 'ov ov-right' },
-    ($.mic = el('span', { class: 'ov-chip ov-mic', hidden: true })),
-    ($.count = el('span', { class: 'ov-chip ov-count', hidden: true })));
+  const $ = ui.liveLayout.overlay();
   $.pomo = el('div', { class: 'ov ov-pomo', hidden: true });
   $.sticky = el('div', { class: 'ov ov-sticky', hidden: true });
   $.music = el('div', { class: 'ov ov-music', hidden: true });
@@ -332,8 +326,7 @@
   };
 
   // ---------------------------------------------------------------- 平台界面（控制条等）
-  const ctl = el('div', { class: 'ctl', role: 'toolbar', 'aria-label': t('ctl.settings') });
-  const cb = (name, label, onclick) => el('button', { class: 'cb', type: 'button', 'aria-label': label, title: label, html: icon(name), onclick });
+  const {ctl, cb} = ui.liveLayout.controls();
   const cs = { paused: false, volume: 0.8, muted: false, quality: 0, webfull: false, fs: false, music: _.get('music', true), rain: _.get('rain', true), latencyAuto: true };
   const bPlay = cb('pause', t('ctl.pause'), () => live.paused(!cs.paused, 'player'));
   const bVol = cb('volume', t('ctl.mute'), () => setVol(cs.volume, !cs.muted, true));

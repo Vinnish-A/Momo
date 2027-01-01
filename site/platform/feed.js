@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {loadRig, makeRng} from '/motions/stage/rig.js';
 import {Performer} from '/motions/stage/actions.js';
-import {STAGE_CONFIG} from '/js/stage/stage.js';
+import {STAGE_CONFIG,windowRim} from '/js/stage/stage.js';
 import {MOMO_MODEL_URL} from '/js/character-model.js';
 
 export function screen() {
@@ -21,6 +21,14 @@ export async function feed(id, renderer, onChop) {
   const rng = makeRng(id.charCodeAt(0)*73);
   const rig = await loadRig(MOMO_MODEL_URL,scene,cfg,rng);
   const V=THREE.Vector3;
+  // 和自习室正片共用边缘光。方向朝向各自的窗、监听灯和显示器。
+  const [side, color, strength] = {
+    study:[1,0xffdb90,.92], kitchen:[1,0xffba68,.69],
+    sing:[-1,0xcdadff,1.05], game:[1,0x8be0ff,1.12],
+    momo:[-1,0xffac74,.88]
+  }[id];
+  windowRim(rig,new V(.9*side,.42,-.12)).value.setHex(color).multiplyScalar(strength);
+  rig.setGlow(.30);
   const perf = new Performer(rig, {cfg, camera, renderer, camPos:()=>camera.position.clone(),
     points:{monitor:new V(...cfg.monitor.look),window:new V(...cfg.window.pos),curtain:new V(-.54,1.54,-1.34),
       phone:new V(...cfg.phone.pos),keyboard:new V(...cfg.keyboard)}}, rng);

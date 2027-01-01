@@ -22,6 +22,9 @@ def grab(app):
     copy(ART/'assets/avatar/selfie.png','avatar.png')
     copy(ART/'models/momo-aloof.vrm','models/momo-aloof.vrm')
     copy(ART.parents[0]/'assets/momo-games/img/room/room_afternoon.jpg','img/room/room_afternoon.jpg')
+    pbr=ART.parent/'assets/momo-games/img/games/pbr'
+    for texture in [pbr/'CREDITS.md',*pbr.glob('wood_table_worn_*.jpg')]:
+        copy(texture,'img/games/pbr/'+texture.name)
     copy(SITE/'CREDITS.md','CREDITS.md')
     shutil.copytree(SITE/'vendor',public/'vendor')
     for name in ('feed.js','rooms.js','main.css','sound.js'):

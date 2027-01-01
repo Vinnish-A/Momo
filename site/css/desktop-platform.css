@@ -21,6 +21,7 @@ html:has(#desktop-platform:not([hidden])) {
   margin: 10px 82px 0 0;
   container-type: inline-size;
 }
+body.ordinary #nm-rail,
 body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform[hidden]) #nm-rail {
   display: grid;
 }
@@ -46,7 +47,7 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 #nm-rail b { font-size: 14px; }
 #nm-rail small { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
 @container (max-width: 785px) {
-  #nm-rail small span { display: none; }
+  #nm-rail small span:first-child { display: none; }
 }
 @media (min-width: 1240px) and (max-width: 1440px) {
   body.route-live:has(#nm-close:not([hidden])) #info-bar { gap: 10px; }
@@ -55,3 +56,22 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
   #info-bar .ib-meta, #info-bar .ib-actions { gap: 5px; }
   #info-bar .act { gap: 4px; padding-inline: 8px; }
 }
+
+/* 普通主播也使用正片的直播页，封面按各自机位取头像。 */
+.ordinary #topbar .brand { pointer-events:auto }
+.channel-avatar {
+  display:block; width:52px; height:52px; border-radius:50%; border:2px solid var(--card);
+  box-shadow:0 0 0 2px var(--live); background-size:350%; background-position:50% 20%;
+}
+.channel-study {background-size:510%;background-position:49% 20%}
+.channel-game {background-size:890%;background-position:91.5% 82%}
+.channel-kitchen {background-position:50% 28%}
+.ordinary #player:hover .ctl,.ordinary #player:focus-within .ctl {opacity:1;transform:none;pointer-events:auto}
+.ordinary #shots:empty {display:none}
+.ordinary #player:fullscreen {width:100vw;height:100vh;border-radius:0}
+.ordinary #player:fullscreen #stage-host canvas {object-fit:contain;background:black}
+.ordinary #chat .m-name {cursor:text;text-decoration:none}
+.ordinary .mrow {cursor:default}
+.ordinary #player.is-paused .ctl {opacity:1;transform:none;pointer-events:auto}
+.ordinary #profile-card p {margin:4px 0 0;color:var(--ink-2)}
+.ordinary .channel-avatar {flex:none}

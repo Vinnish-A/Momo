@@ -16,7 +16,8 @@ export class Mixer {
   constructor(){
     const c=this.ctx=new AudioContext();
     this.master=channel(c,c.destination);
-    this.player=channel(c,this.master,.8);
+    this.duck=channel(c,this.master);
+    this.player=channel(c,this.duck,.8);
     this.door=channel(c,this.master);
     this.voice=c.createAnalyser();this.voice.fftSize=1024;
     this.data=new Float32Array(1024);

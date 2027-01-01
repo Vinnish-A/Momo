@@ -34,7 +34,7 @@ def client(p):
     p.add_init_script("""if(window===top) {
       window.notices=[];
       window.nengmao={
-        onFocus:f=>window.changeFocus=f, onClose:f=>window.quit=f, onActivate:f=>window.activate=f,
+        onFocus:f=>window.changeFocus=f, onClose:(f,confirm)=>{window.quit=()=>f(()=>{},()=>{});window.confirmExit=confirm}, onActivate:f=>window.activate=f,
         notify:async data=>!!notices.push(['show',data]), schedule:async data=>!!notices.push(['schedule',data]),
         cancel:async tag=>!!notices.push(['cancel',tag])
       };
@@ -43,12 +43,52 @@ def client(p):
     return errors
 
 
+def check_layout(p, f):
+    # 按各元素真实外框核对五房，带入未发完的草稿和公屏消息。
+    # Playwright 定位控制条时可能滚动文档，两次测量都从页首开始。
+    geometry = """root => {
+      root.ownerDocument.defaultView.scrollTo({top:0,behavior:'instant'});
+      return ['#topbar','#player','#info-bar','#nm-rail','#chat','.ci-box'].map(s=>{
+      const b=root.ownerDocument.querySelector(s).getBoundingClientRect();
+      return [b.x,b.y,b.width,b.height].map(Math.round);
+    })}"""
+    for width, height in ((1280,720),(1920,1080)):
+        p.set_viewport_size(dict(width=width,height=height))
+        p.wait_for_function("document.querySelector('#nm-rail').offsetHeight>0")
+        expected=p.locator('#player').evaluate(geometry)
+        assert expected[-1][1]+expected[-1][3] <= height
+        p.locator('#nm-rail [data-room=game]').click()
+        for name in ('game','study','sing','kitchen'):
+            if name!='game':
+                f.locator(f'#nm-rail [data-room={name}]').click()
+            f.locator('#stage-host canvas').wait_for()
+            if name in ('game','kitchen'):
+                for n in (1,2,0):
+                    f.locator('#player').hover()
+                    shot=f.locator('#shots button').nth(n)
+                    shot.click()
+                    assert shot.get_attribute('aria-pressed')=='true'
+            assert f.locator('.msg .m-text mark').count()==0
+            if name=='kitchen' and width==1280:
+                field=f.locator('#message')
+                field.fill('我也想学做汤')
+                field.press('Enter')
+                assert f.locator('.msg.is-self .m-text').last.text_content()=='我也想学做汤'
+                field.fill('案板')
+            actual=f.locator('#player').evaluate(geometry)
+            assert actual==expected,(width,name,actual,expected)
+        f.locator('#nm-rail [data-room=momo]').click()
+        p.wait_for_function("!WW.desktop.browsing")
+    print('PASS 五房同版式、聊天隔离、机位、输入框和换房位置',flush=True)
+
+
 with room() as p:
     errors = client(p)
     f=p.frame_locator('#desktop-platform')
     def go(name):
         f.locator(f'[data-room="{name}"]').first.click()
     assert f.locator('#brand').inner_text().strip()=='能猫'
+    assert f.locator('#brand img').get_attribute('src')=='/platform/nengmao.png'
     assert not p.locator('#launcher-home').is_visible()
     f.locator('.me').click()
     p.locator('.nt-btn.is-main:visible').first.click()
@@ -61,6 +101,7 @@ with room() as p:
     go('momo')
     p.wait_for_function("WW.stage && WW.director.data.beats && !WW.ui.live.gate.isOpen()")
     assert p.evaluate("WW.ui.bell.isOn() && WW.ui.siteName()==='能猫' && !WW.ui.launcher.isOpen()")
+    check_layout(p,f)
     p.locator('#nm-rail [data-room=game]').click()
     assert f.locator('#message').input_value()=='草稿'
     assert p.evaluate("WW.desktop.offscreen && !WW.story.current")
@@ -76,8 +117,17 @@ with room() as p:
     field.fill('在吗')
     field.press('Enter')
     p.wait_for_function('WW.story.current?.room.joined')
+    p.evaluate('window.exitResult=quit();void 0')
+    p.locator('#nm-exit .nm-stay').click()
+    assert not p.evaluate("exitResult")
+    assert not p.evaluate('WW.story.current.away')
     p.evaluate("WW.desktop.leave('study')")
     assert p.evaluate('WW.story.current.room.remaining>55 && WW.desktop.offscreen')
+    p.evaluate('window.exitResult=quit();void 0')
+    p.wait_for_selector('#nm-exit .nm-hand')
+    p.keyboard.press('Escape')
+    assert not p.evaluate('exitResult')
+    assert p.evaluate('WW.story.current.away && WW.desktop.offscreen')
     go('game')
     go('momo')
     p.wait_for_function("!WW.story.current.away && !WW.desktop.browsing")
@@ -105,7 +155,17 @@ with room() as p:
     p.locator('#bell').click()
     p.evaluate("changeFocus(false)")
     p.wait_for_function("WW.story.current.player_paused")
-    assert p.evaluate("WW.meta.notify('青枣，回来吧。',{title:'寞寞'})")
+    p.evaluate("changeFocus(true)")
+    p.wait_for_function("!WW.story.current.player_paused")
+    p.evaluate("WW.desktop.leave('game')")
+    p.wait_for_function("WW.story.current.away")
+    p.frame_locator('#desktop-platform').locator('#message').fill('你好')
+    p.frame_locator('#desktop-platform').locator('#message').press('Enter')
+    p.wait_for_selector('.nm-grip')
+    p.evaluate('changeFocus(false)')
+    p.wait_for_function("notices.some(([k])=>k==='show')",timeout=20000)
+    p.evaluate("changeFocus(true);activate('momo')")
+    p.wait_for_function('!WW.desktop.browsing && !WW.story.current.away')
     assert not p.evaluate("WW.meta.notify('重复')")
     p.evaluate('changeFocus(true)')
     p.wait_for_function("!WW.story.current.player_paused")

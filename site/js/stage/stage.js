@@ -19,6 +19,15 @@ import { MOMO_MODEL_URL } from '../character-model.js';
 
 const SITE = new URL('../../', import.meta.url);
 const V3 = THREE.Vector3;
+const MON = { c: new V3(0.555, 1.2315, 0.06), w: 0.381, h: 0.22, yaw: -1.28, pitch: -0.055 };
+export function placeMonitor(scene, m) {
+  m.rotation.set(MON.pitch, MON.yaw, 0, 'YXZ');
+  m.position.set(0, 0, 0.0085).applyQuaternion(m.quaternion).add(MON.c);
+  scene.add(m);
+}
+export function monitorPanel(material) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), material);
+}
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // ---------------------------------------------------------------------------
@@ -86,6 +95,27 @@ export function applyRoom(cfg, j) {
   cfg.window.panes = j.window.panes_poly.map((poly) => poly.map(P));
   cfg.monitor.glow = j.monitor_glow.map(P); cfg.monitor.glass = j.monitor_glass.map(P);
   cfg.occluders = Object.values(j.occluders).map((poly) => poly.map(P));
+}
+
+export function windowRim(rig, side = new V3(-.9, .42, -.12)) {
+  // The low sun on her: a thin warm edge on the window side only. A toon material tints its shaded side with every light,
+  // so the rim light alone would dye her whole front.
+  const sunC = { value: new THREE.Color(0) };
+  rig.vrm.scene.traverse((q) => {
+    for (const m of q.isMesh ? [].concat(q.material) : []) {
+      if (!m.isMToonMaterial || m.isOutline || m.userData.sunny) continue;
+      m.userData.sunny = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+      m.onBeforeCompile = (sh, x) => {
+        prev?.call(m, sh, x); sh.uniforms.sunC = sunC; sh.uniforms.sunSide = {value: side};
+        const at = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;';
+        sh.fragmentShader = 'uniform vec3 sunC, sunSide;\n' + sh.fragmentShader.replace(at, at + `
+          { float side = dot(normal, normalize(sunSide)), edge = 1.0 - max(0.0, dot(normal, normalize(vViewPosition)));
+            col += sunC * (diffuseColor.rgb + 0.12) * smoothstep(0.35, 0.9, side) * smoothstep(0.3, 0.85, edge); }`);
+      };
+      m.customProgramCacheKey = () => key() + '|sun'; m.needsUpdate = true;
+    }
+  });
+  return sunC;
 }
 
 export async function createStage(host, opts = {}) {
@@ -182,23 +212,7 @@ export async function createStage(host, opts = {}) {
 
   // ---------- the girl ----------
   const rig = await loadRig(o.model, scene, cfg, rng);
-  // The low sun on her: a thin warm edge on the window side only. A toon material tints its shaded side with every light,
-  // so the rim light alone would dye her whole front.
-  const sunC = { value: new THREE.Color(0) };
-  rig.vrm.scene.traverse((q) => {
-    for (const m of q.isMesh ? [].concat(q.material) : []) {
-      if (!m.isMToonMaterial || m.isOutline || m.userData.sunny) continue;
-      m.userData.sunny = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-      m.onBeforeCompile = (sh, x) => {
-        prev?.call(m, sh, x); sh.uniforms.sunC = sunC;
-        const at = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;';
-        sh.fragmentShader = 'uniform vec3 sunC;\n' + sh.fragmentShader.replace(at, at + `
-          { float side = dot(normal, normalize(vec3(-0.9, 0.42, -0.12))), edge = 1.0 - max(0.0, dot(normal, normalize(vViewPosition)));
-            col += sunC * (diffuseColor.rgb + 0.12) * smoothstep(0.35, 0.9, side) * smoothstep(0.3, 0.85, edge); }`);
-      };
-      m.customProgramCacheKey = () => key() + '|sun'; m.needsUpdate = true;
-    }
-  });
+  const sunC = windowRim(rig);
   const d = cfg.desk, occ = rig.deskMask; // the shared desk: hides and cuts her at its rear edge (rig.js)
   const points = {
     monitor: new V3(...(cfg.monitor.look || cfg.monitor.pos)),
@@ -2426,14 +2440,13 @@ export async function createStage(host, opts = {}) {
   // ---------- the monitor screen she reads ----------
   // It is turned to her; the audience sees it from the side. The room picture has the monitor (room.js secondary_monitor)
   // with dark glass; monFace is her live screen at the same place in 3D. The one with a bezel below is only for the dolly.
-  const MON = { c: new V3(0.555, 1.2315, 0.06), w: 0.381, h: 0.22, yaw: -1.28, pitch: -0.055 };
   const monitor3d = new THREE.Group(); monitor3d.visible = false;
   // 首帧和回放用副屏快照。单独预览舞台时没有直播间界面，保留黑玻璃。
   const monDefault = window.WW?.sidescreen?.snapshot() || document.createElement('canvas');
   const monTex = { tex: null, canvas: null, live: false, w: 0, h: 0, dirty: true, last: 0, fps: 30 };
   const monScreenMat = new THREE.MeshBasicMaterial({ toneMapped: false });
   let monScr = null;
-  const monFace = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), monScreenMat);
+  const monFace = monitorPanel(monScreenMat);
   // (re)bind a canvas: a new texture whenever the canvas or its size changes (WebGL2 storage is immutable)
   function monBind(cv) {
     if (monTex.canvas === cv && monTex.w === cv.width && monTex.h === cv.height) return;
@@ -2452,7 +2465,7 @@ export async function createStage(host, opts = {}) {
   }
   function monContentSize() { return monScr ? [MON.w * monScr.scale.x, MON.h * monScr.scale.y] : [MON.w, MON.h]; }
   {
-    for (const m of [monitor3d, monFace]) { m.rotation.set(MON.pitch, MON.yaw, 0, 'YXZ'); m.position.set(0, 0, 0.0085).applyQuaternion(m.quaternion).add(MON.c); scene.add(m); }
+    for (const m of [monitor3d, monFace]) placeMonitor(scene, m);
     const bez = new THREE.Mesh(new THREE.BoxGeometry(MON.w + 0.026, MON.h + 0.026, 0.028), new THREE.MeshLambertMaterial({ color: 0x0b0c0f }));
     bez.position.z = -0.0145; monitor3d.add(bez);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(MON.w, MON.h), new THREE.MeshBasicMaterial({ color: 0x050608, toneMapped: false })); glass.position.z = 0.0001; monitor3d.add(glass);

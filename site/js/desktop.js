@@ -44,6 +44,7 @@
     master.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="' +
       (on ? 'M16 9l6 6m-6 0 6-6' : 'M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12') + '"/></svg>';
     catalog.setMuted(on);
+    WW.visit.mute(on);
     WW.audio.silenceRoom(on || offscreen());
   }
 
@@ -60,6 +61,7 @@
   // 临近超时，灯光照出屏幕右上角的倒影。换频道时倒影始终在同一位置。
   let reflection, awayUntil=0;
   function stopReflection() {
+    WW.visit.stopTrip();
     if (!reflection) return;
     const {controller, layer, arm, reveal, actor} = reflection;
     reflection = null;
@@ -154,9 +156,11 @@
       awayUntil = Date.now()+s.room.remaining*1000;
       if (browsing && !reflection) catalog.door(true);
       reflect(s.room.remaining);
+      WW.visit.start(awayUntil);
       timer = setTimeout(WW.story.refresh, Math.max(100,s.room.remaining*1000+100));
       return;
     }
+    if (s.ending || s.kick.cause || s.act==='V') WW.visit.decide('cancel');
     missedDoor = s.node === 'dead' && store.get('nmLeft',false);
     if (!s.away) { store.del('nmLeft'); stopReflection(); }
     if ((browsing || WW.pip.on) && (s.ending || s.kick.cause || s.act==='V' || (browsing && !s.room.can_leave))) {
@@ -170,7 +174,15 @@
     host.cancel('momo');
     host.cancel('momo-21');
   }
-  async function onClose() {
+  async function onClose(asking,leaving) {
+    const choice=WW.visit.ask();
+    if (choice) {
+      asking();
+      const answer=await choice;
+      if (answer==='return') enter();
+      if (answer!=='exit') return false;
+    }
+    leaving();
     closing = true;
     const s = state(), st = WW.director.st;
     const jobs = [WW.story.closeApp()];
@@ -222,8 +234,11 @@
   mute(muted);
   if (direct) { catalog.hide(); start(); }
   else if (store.get('nmLeft')) start();
-  host.onActivate(()=>enter());
-  host.onClose(onClose);
+  host.onActivate(()=>{
+    WW.visit.decide('cancel');
+    enter();
+  });
+  host.onClose(onClose,()=>WW.visit.decide('exit'));
   bus.on('story:sync',sync);
   bus.on('ui:dm',({action,from,text})=>{
     if (action!=='show' || !browsing || !WW.pip.on || WW.ui.dm.viewing(from)) return;
@@ -240,7 +255,8 @@
   });
   ui.ready.then(()=>{
     ui.setSiteName('能猫');
-    brand.querySelector('img').outerHTML='<svg viewBox="0 0 48 43" width="40" aria-hidden="true"><path fill="#17241e" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/><path fill="none" stroke="#b6fa70" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/><path fill="#b6fa70" d="M21 26v9l8-5z"/></svg>';
+    brand.querySelector('img').outerHTML='<img src="/platform/nengmao.png" width="40" height="40" alt="">';
+    ui.setFavicon('/platform/nengmao.png');
     brand.title='能猫首页';
     brand.addEventListener('click',e=>{e.preventDefault();leave();});
     close.type = master.type = 'button';

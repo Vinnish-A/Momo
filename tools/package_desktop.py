@@ -5,6 +5,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 import argparse
 import platform_covers
 import shutil
+import subprocess
 import package_client as client
 
 ROOT = client.ROOT
@@ -14,7 +15,7 @@ APP = OUT / 'resources/app'
 SHELL = ROOT / 'tools/desktop'
 COVERS = APP / 'public/platform'
 DESKTOP = ('js/desktop-platform.js','css/desktop-platform.css','js/desktop.js',
-           'css/desktop.css','platform/catalog.html','platform/catalog.js')
+           'css/desktop.css','js/desktop-visit.js','platform/nengmao.png','platform/catalog.html','platform/catalog.js')
 
 
 def runtime(electron):
@@ -36,7 +37,8 @@ def stage(app, quick):
     for path in (ROOT/'Motions/site/fixtures/platform').iterdir():
         if path.suffix in ('.js','.mp3') and path.name != 'momo.js':
             files['motions/fixtures/platform/'+path.name] = path
-    files['motions/motions/kitchen_cut.js'] = ROOT/'Motions/site/motions/kitchen_cut.js'
+    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js'):
+        files['motions/motions/'+name] = ROOT/'Motions/site/motions'/name
     for name in DESKTOP:
         files[name] = ROOT/'site'/name
     for name,src in files.items():
@@ -59,6 +61,7 @@ def stage(app, quick):
     content = content.replace('</head>', '''<link rel="stylesheet" href="./css/desktop-platform.css">
 <link rel="stylesheet" href="./css/desktop.css">
 </head>''').replace('</body>', '''<script src="./js/desktop-platform.js"></script>
+<script src="./js/desktop-visit.js"></script>
 <script src="./js/desktop.js"></script>
 </body>''')
     assert 'src="./js/desktop.js"' in content
@@ -92,9 +95,12 @@ if __name__ == '__main__':
     parser.add_argument('--electron',type=Path,help='Electron 45 Windows x64 zip')
     parser.add_argument('--quick',action='store_true',help='reuse covers from the previous Nengmao build')
     parser.add_argument('--zip',action='store_true')
+    parser.add_argument('--rcedit',type=Path,help='rcedit-x64.exe for a fresh Windows runtime')
     args=parser.parse_args()
     APP.parent.mkdir(parents=True,exist_ok=True)
     runtime(args.electron)
+    if args.rcedit:
+        subprocess.run([args.rcedit.resolve(), 'Nengmao.exe', '--set-icon', '../../tools/desktop/nengmao.ico'], cwd=OUT,check=True)
     with TemporaryDirectory(dir=BUILD) as tmp:
         draft=Path(tmp)/'app'
         stage(draft,args.quick)

@@ -411,7 +411,7 @@
     img.addEventListener('error', () => { if (++k < list.length) img.src = list[k]; });
     return img;
   }
-  function recCard(it, i) {
+  function recCard(it, i, visit) {
     const bad = !!it.bad;
     const title = (it.title || '');
     const by = (it.by || '');
@@ -419,10 +419,11 @@
     const th = el('span', { class: 'rec-th' }, thumbImg([it.thumb, it.fallback], i));
     if (it.dur) th.append(el('span', { class: 'rec-dur', text: it.dur }));
     a.append(th, el('span', { class: 'rec-t', text: title }),
-      el('span', { class: 'rec-m', text: by + ' · ' + t('vodPlays', { n: _.fmtCount(it.plays || 0) }) }));
-    a.addEventListener('click', (e) => { e.preventDefault(); emit('ui:recs', { action: 'click', index: i, level: it.level || 0, corrupted: bad, title }); });
+      el('span', { class: 'rec-m', text: by + ' · ' + (it.subtitle || t('vodPlays', { n: _.fmtCount(it.plays || 0) })) }));
+    a.addEventListener('click', (e) => { e.preventDefault(); if (visit) return visit(); emit('ui:recs', { action: 'click', index: i, level: it.level || 0, corrupted: bad, title }); });
     return a;
   }
+  ui.liveLayout.recCard = recCard;
   function slotsFor(L) {
     const lv0 = recItems.filter((x) => !x.level);
     const N = Math.min(6, recItems.length);

@@ -13,10 +13,14 @@ if (process.isMainFrame) {
     onFocus(callback) {
       ipcRenderer.on('nm:focus', (_, active) => callback(active));
     },
-    onClose(callback) {
-      ipcRenderer.once('nm:close', async () => {
-        try { await callback(); }
-        finally { ipcRenderer.send('nm:closed'); }
+    onClose(callback, confirm) {
+      ipcRenderer.on('nm:confirm', () => confirm());
+      ipcRenderer.on('nm:close', async () => {
+        let exit = true;
+        try {
+          exit = (await callback(() => ipcRenderer.send('nm:asking'),
+                                 () => ipcRenderer.send('nm:leaving'))) !== false;
+        } finally { ipcRenderer.send(exit ? 'nm:closed' : 'nm:stay'); }
       });
       ipcRenderer.send('nm:watch-close');
     },

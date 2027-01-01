@@ -21,11 +21,36 @@ def covers(public):
         blank=public/'preview.html'
         blank.write_text('<!doctype html>'+imports)
         p.goto(f'http://127.0.0.1:{server.server_port}/preview.html')
+        # 用开播公屏绘制副屏，只读取离线观众台词。
+        js=Path(__file__).resolve().parents[1]/'site/js'
+        p.add_script_tag(path=str(js/'ui/strings.js'))
+        p.evaluate("""async ()=>{
+            const {rooms}=await import('/platform/rooms.js');
+            const listEl=document.createElement('div');
+            for (const line of rooms.momo.chat.slice(0,5)) {
+                const row=document.createElement('div');
+                row.className='msg';
+                row.innerHTML='<span class="m-name"></span><span class="m-text"></span>';
+                [row.firstChild.textContent,row.lastChild.textContent]=line.split('|');
+                listEl.append(row);
+            }
+            WW.bus={on(){}};
+            WW.ui={_:{t:key=>WW.uiStrings[key]},chat:{listEl},qbox:{history:()=>[]}};
+        }""")
+        p.add_script_tag(path=str(js/'sidescreen.js'))
         for room in ROOMS:
             data=p.evaluate("""async id=>{
                 const {feed,screen}=await import('/platform/feed.js');
                 const r=window.renderer??=screen();
                 const f=await feed(id,r);
+                if(id==='momo'){
+                    const T=await import('three');
+                    const {placeMonitor,monitorPanel}=await import('/js/stage/stage.js');
+                    const map=new T.CanvasTexture(WW.sidescreen.snapshot());
+                    map.colorSpace=T.SRGBColorSpace;
+                    map.anisotropy=r.capabilities.getMaxAnisotropy();
+                    placeMonitor(f.scene,monitorPanel(new T.MeshBasicMaterial({map,toneMapped:false})));
+                }
                 if(id==='study'){
                     // For this presenter's cover and avatar, show her looking up through her glasses.
                     f.perf.gaze(f.camera.position.clone().set(0,2.8,1.3),{hold:10,follow:1,slow:.09});

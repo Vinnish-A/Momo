@@ -14,15 +14,8 @@
   const bar = doc.getElementById('info-bar');
   const info = (ui.info = {});
   const ist = { day: WW.clock.dayNumber(), title: null, tags: t('tags'), followers: 12046, following: !!_.get('follow', false) && (!_.get('autoFollow') || _.get('followedOnce')) };
-  const titleEl = el('h1', { id: 'stream-title' });
-  const tagsEl = el('div', { class: 'ib-meta' });
-  const likeBtn = el('button', { class: 'act act-like', type: 'button', 'aria-label': t('likeAria') });
   const ptsBtn = el('button', { class: 'act act-points', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
   const ptsMenu = el('div', { class: 'menu', role: 'menu', hidden: true });
-  const followersEl = el('span', { class: 'followers' });
-  const followBtn = el('button', { class: 'act act-follow', type: 'button' },
-    el('span', { class: 'follow-off', html: icon('plus') + esc(t('follow')) }),
-    el('span', { class: 'follow-on', html: icon('check') + esc(t('followed')) }));
   const bellBtn = el('button', { class: 'act act-bell', type: 'button', 'aria-pressed': 'true', title: t('liveRemind'), 'aria-label': t('liveRemind'), html: icon('bell') });
   // 手机端单行折叠/展开按钮（桌面端 CSS display:none，不改变任何桌面几何尺寸）
   const foldBtn = el('button', { class: 'ib-fold-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': '展开直播详情', html: icon('chev-d') });
@@ -31,14 +24,9 @@
     foldBtn.setAttribute('aria-expanded', exp ? 'true' : 'false');
     if (ui._fitPhoneChat) requestAnimationFrame(ui._fitPhoneChat);
   });
-  if (bar) {
-    bar.append(
-      el('div', { class: 'ib-host' },
-        el('div', { class: 'ib-av' }, el('img', { src: _.avatarUrl('her'), alt: '' }), el('span', { class: 'lv', text: t('liveDot') })),
-        el('div', { class: 'ib-main' }, titleEl, tagsEl),
-        foldBtn),
-      el('div', { class: 'ib-actions' }, likeBtn, el('div', { class: 'ib-pts-wrap', style: { position: 'relative' } }, ptsBtn, ptsMenu), followersEl, followBtn, bellBtn));
-  }
+  const {titleEl, tagsEl, likeBtn, followersEl, followBtn} = ui.liveLayout.hostBar(
+    bar, el('img', { src: _.avatarUrl('her'), alt: '' }), foldBtn,
+    [el('div', {class:'ib-pts-wrap', style:{position:'relative'}}, ptsBtn, ptsMenu)], bellBtn);
 
   // ---------------------------------------------------------------- 热门名次
   const trendEl = el('span', { class: 'ib-trend', role: 'status' });

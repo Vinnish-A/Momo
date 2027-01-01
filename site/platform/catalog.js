@@ -42,34 +42,51 @@ function stopVideo() {
 
 function draw() {
   const t = clock(), dt = t - previous;
-  if (dt >= 1 / 40) {
+  if (counter && elapsed !== Math.floor(t)) {
+    elapsed = Math.floor(t);
+    counter.textContent = parent.WW.clock.fmtDur(rooms[current].uptime + elapsed);
+  }
+  if (dt >= 1 / 40 && !paused) {
     previous = t;
     mixer.update(t);
-    active.draw(t, Math.min(.08, dt), !current && featured === 'sing' ? mixer.preview(t) : mixer.level());
+    const voice = !current && featured === 'sing' ? mixer.preview(t) : mixer.level();
+    active.draw(t, Math.min(.08, dt), voice);
+    if (current==='sing') parent.WW.visit.singing(voice,t);
   }
   frame = requestAnimationFrame(draw);
 }
 
 async function watch(id, host) {
   if (!feeds.has(id)) {
-    feeds.set(id, feed(id, renderer, () => { if (current === id) mixer.chop(); }));
+    feeds.set(id, feed(id, renderer, () => {
+      if (current!==id) return;
+      mixer.chop();
+      if (id==='kitchen') parent.WW.visit.action('chop');
+    }));
   }
   const stream = await feeds.get(id);
   // 首次加载模型时可能已经切台或回到寞寞。旧播放器不能把画布抢回来。
   if (!host.isConnected) return;
   active = stream;
+  stream.channel.resume?.();
   if (stream.channel.shots) {
     if (current) {
       const room = rooms[id], panel = $('#shots');
       function change(index) {
         room.shot = index;
         stream.channel.setShot(index);
-        [...panel.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+        [...panel.children].forEach((b, i) => {
+          b.setAttribute('aria-pressed', String(i === index));
+          b.classList.toggle('is-on', i === index);
+        });
       }
       stream.channel.shots.forEach((label, index) => {
         const b = document.createElement('button');
         b.textContent = label;
-        b.onclick = () => change(index);
+        b.onclick = () => {
+          if (id==='game' && index!==room.shot) parent.WW.visit.action('camera');
+          change(index);
+        };
         panel.append(b);
       });
       change(room.shot || 0);
@@ -80,6 +97,7 @@ async function watch(id, host) {
 }
 
 function directory(history = false, filter = '全部') {
+  setPage(false);
   stopVideo();
   const list = history ? recent : ids.filter(id => filter === '全部' || rooms[id].tag === filter);
   const full = !history && filter === '全部';
@@ -97,82 +115,259 @@ function directory(history = false, filter = '全部') {
   if (full && featured !== 'momo') watch(featured, $('.featured .picture'));
 }
 
-function line(name, text) {
-  const chat = $('#chat'), bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 22;
-  const row = document.createElement('p'), user = document.createElement('b');
-  user.textContent = name;
-  if (name === '我') row.className = 'mine';
-  row.append(user, document.createTextNode(text));
-  chat.append(row);
-  if (chat.children.length > 100) chat.firstChild.remove();
-  if (bottom || name === '我') chat.scrollTop = chat.scrollHeight;
+// 顶栏、两栏结构、播放器、主播信息和聊天框来自正式房。只把本房有的功能接上去。
+const {ui, desktopPlatform, desktop} = parent.WW;
+const {el, icon, t, fmtCount, renderMsg, avatarUrl} = ui._;
+const layout = ui.liveLayout;
+const mount = $('#app');
+document.body.append(parent.document.getElementById('ui-extra-icons').cloneNode(true));
+const portrait = name => ['star','cat','umbrella','lamp','cocoa','default'][name.codePointAt(0)%6];
+const likes = JSON.parse(localStorage.getItem('nengmao.likes') || '{}');
+const followed = JSON.parse(localStorage.getItem('nengmao.follow') || '{}');
+let elapsed, counter, paused=false;
+function setPage(live) {
+  $('#listing-style').media = live ? 'not all' : 'all';
+  for (const sheet of document.querySelectorAll('.player-style')) sheet.media = live ? 'all' : 'not all';
+  document.body.className = live ? 'route-live ordinary' : '';
+  page.hidden = $('#directory-bar').hidden = live;
+  mount.hidden = !live;
+  mount.replaceChildren();
+  counter = null;
+  paused = false;
 }
-
-function add(room, name, text) {
-  room.messages.push([name, text]);
-  if (room.messages.length > 100) room.messages.shift();
-  if (rooms[current] === room) line(name, text);
-}
-
-function chat(room) {
-  const field = $('#message');
-  field.value = room.draft;
-  field.oninput = () => { room.draft = field.value; };
-  let composing = false;
-  field.oncompositionstart = () => { composing = true; };
-  field.oncompositionend = () => { composing = false; };
-  field.onkeydown = e => {
-    if (composing || e.isComposing || e.keyCode === 229) {
-      if (e.key === 'Enter') e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-  $('form').onsubmit = e => {
+function topbar() {
+  const bar = parent.document.querySelector('#topbar').cloneNode(true);
+  for (const use of bar.querySelectorAll('use[href^="./"]')) {
+    use.setAttribute('href',ui._.asset(use.getAttribute('href')));
+  }
+  const nav = bar.querySelector('.nav');
+  const brand = bar.querySelector('.brand');
+  brand.classList.remove('nm-locked');
+  brand.onclick = e => {e.preventDefault(); navigate(null);};
+  const live = nav.querySelector('[data-nav=live]');
+  live.className='is-on';
+  live.onclick = e=>{e.preventDefault();window.scrollTo(0,0);};
+  const history = el('a',{href:'#',text:$('#history').textContent});
+  history.onclick = e => {e.preventDefault(); navigate(null,true);};
+  const members=nav.querySelector('[data-nav=members]'), about=nav.querySelector('[data-nav=about]');
+  const jumpTo = selector => e=>{
     e.preventDefault();
-    const text = field.value.trim();
-    if (!text || composing) return;
-    add(room, '我', text);
-    field.value = room.draft = '';
-    field.focus();
+    $(selector).scrollIntoView({block:'center',behavior:'smooth'});
   };
+  members.onclick=jumpTo('#sec-members');
+  about.onclick=jumpTo('#profile-card');
+  nav.replaceChildren(live,history,members,about);
+  const actions = bar.querySelector('.topbar-actions');
+  const save = actions.querySelector('#topbar-launcher-btn');
+  save.onclick = () => desktop.settings();
+  const master = actions.querySelector('#nm-master');
+  master.onclick = () => desktop.mute(!!mixer.master.gain.value);
+  const close = actions.querySelector('#nm-close');
+  close.hidden = false;
+  close.onclick = () => navigate(null);
+  const bell=actions.querySelector('#bell');
+  bell.onclick=()=>{
+    ui.bell.el.click();
+    bell.classList.toggle('is-on',ui.bell.isOn());
+    bell.setAttribute('aria-pressed',String(ui.bell.isOn()));
+    bell.querySelector('use').setAttribute('href',ui.bell.el.querySelector('use').getAttribute('href'));
+  };
+  actions.replaceChildren(save,bell,master,close);
+  return bar;
+}
+
+function line(name,text) {
+  const chat = $('.chat-list'), bottom = chat.scrollHeight-chat.scrollTop-chat.clientHeight<22;
+  const mine = name==='我';
+  const pic = portrait(name);
+  const msg = {user:name,text,self:mine,avatar:mine?'me':pic};
+  chat.append(renderMsg(msg,{ordinary:true,selfName:'',atNames:[],mark:false}));
+  if (chat.children.length>100) chat.firstChild.remove();
+  if (bottom || mine) chat.scrollTop=chat.scrollHeight;
+}
+
+function add(room,name,text) {
+  room.messages.push([name,text]);
+  if (room.messages.length>100) room.messages.shift();
+  if (rooms[current]===room) line(name,text);
+}
+
+function publicChat(room,like) {
+  const {head,tabBar,tabPublicBtn,bodyWrap,list}=layout.publicChat();
+  const viewers=el('span',{class:'vw-btn',html:icon('user')+room.people+'人'});
+  tabBar.append(tabPublicBtn);
+  head.append(tabBar,viewers);
+  bodyWrap.append(list);
+  tabPublicBtn.onclick=()=>{list.scrollTop=list.scrollHeight;};
+  const field=el('textarea',{id:'message',rows:1,placeholder:t('inputPh'),'aria-label':t('inputPh')});
+  const {cc,sendBtn,ciBox,emoBtn,messageLimit}=layout.composer(field);
+  const heart=el('button',{type:'button',class:'icon-btn',title:t('likeAria'),html:icon('heart'),onclick:like});
+  const tools=el('div',{class:'ci-tools'},emoBtn,heart,el('span',{class:'like-n tnum'}));
+  const popup=el('div',{class:'chat-pop',hidden:true});
+  const grid=el('div',{class:'emo-grid'});
+  for(const e of t('emotes')){
+    const b=el('button',{type:'button',title:e.name},el('img',{src:ui._.asset('img/emotes/'+e.key+'.png'),alt:''}),el('span',{text:e.name}));
+    b.onclick=()=>{
+      field.setRangeText('['+e.name+']',field.selectionStart,field.selectionEnd,'end');
+      field.oninput();
+      popup.hidden=true;
+      field.focus();
+    };
+    grid.append(b);
+  }
+  popup.append(grid);
+  emoBtn.onclick=()=>{popup.hidden=!popup.hidden;};
+  const area=el('div',{class:'chat-input',style:{position:'relative'}},tools,ciBox,popup);
+  const panel=$('#chat');
+  panel.dataset.tab='public';
+  const pinned=el('div',{class:'chat-pin',html:icon('pin')},el('span',{text:room.topic}));
+  panel.append(head,pinned,bodyWrap,area);
+  field.value=room.draft;
+  let composing=false;
+  field.oncompositionstart=()=>{composing=true;};
+  field.oncompositionend=()=>{composing=false;};
+  field.addEventListener('input',e=>{if(!e.isComposing)parent.WW.visit.action('typing');});
+  field.oninput=()=>{
+    room.draft=field.value;
+    sendBtn.disabled=!room.draft.trim() || room.draft.length>messageLimit;
+    cc.textContent=room.draft.length+'/'+messageLimit;
+    ciBox.classList.toggle('has-text',!!room.draft);
+  };
+  field.oninput();
+  function send(){
+    if (sendBtn.disabled || composing) return;
+    add(room,'我',field.value.trim());
+    parent.WW.visit.action('sent');
+    field.value='';
+    field.oninput();
+    field.focus();
+  }
+  sendBtn.onclick=send;
+  field.onkeydown=e=>{
+    if(composing || e.isComposing || e.keyCode===229){e.stopPropagation();return;}
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+  };
+  field.onfocus=()=>{popup.hidden=true;};
   for (const message of room.messages) line(...message);
-  $('#chat').scrollTop = $('#chat').scrollHeight;
-  if (room.draft) field.focus();
+  list.scrollTop=list.scrollHeight;
+  if(room.draft)field.focus();
+}
+
+function info(id,r) {
+  const photo=el('span',{class:'channel-avatar channel-'+id,style:{backgroundImage:'url('+id+'.jpg)'}});
+  const {titleEl,tagsEl,likeBtn,followersEl,followBtn}=layout.hostBar($('#info-bar'),photo);
+  const share=el('button',{type:'button',class:'act act-share',title:'分享直播间',html:icon('share')+'<span>分享</span>'});
+  share.onclick=async()=>{
+    await navigator.clipboard.writeText('能猫 · '+r.name+' · '+r.title);
+    share.innerHTML=icon('check')+'<span>已复制</span>';
+    setTimeout(()=>{share.innerHTML=icon('share')+'<span>分享</span>';},1600);
+  };
+  likeBtn.after(share);
+  titleEl.textContent=r.title;
+  tagsEl.append(el('span',{class:'host',text:r.name}),el('span',{class:'tag',text:r.tag}),el('span',{class:'tag',text:r.subject}));
+  const show=()=>{
+    const n=fmtCount(r.likes+(likes[id]||0));
+    likeBtn.innerHTML=icon('heart')+'<b class="tnum">'+n+'</b>';
+    $('.like-n').textContent=n;
+    followBtn.classList.toggle('is-on',!!followed[id]);
+    followBtn.setAttribute('aria-pressed',String(!!followed[id]));
+    followersEl.textContent=t('followers',{n:fmtCount(r.followers+(followed[id]?1:0))});
+  };
+  likeBtn.onclick=()=>{
+    likes[id]=(likes[id]||0)+1;
+    localStorage.setItem('nengmao.likes',JSON.stringify(likes));
+    show();
+  };
+  followBtn.onclick=()=>{
+    followed[id]=!followed[id];
+    localStorage.setItem('nengmao.follow',JSON.stringify(followed));
+    show();
+  };
+  publicChat(r,likeBtn.onclick);
+  show();
+}
+
+function below(id,r) {
+  const row=el('div',{class:'recs-row'});
+  for(const key of ids){
+    if(key===id)continue;
+    const room=rooms[key];
+    row.append(layout.recCard({
+      title:room.title,by:room.name,subtitle:room.tag,thumb:'/platform/'+key+'.jpg'
+    },row.children.length,()=>navigate(key)));
+  }
+  const title=el('h2',{class:'sec-title',id:'h-recs',text:t('recsTitle')});
+  $('.below-main').replaceChildren(el('section',{class:'recs'},el('div',{class:'sec-head'},title),row));
+  const list=$('#member-list');
+  // 展示这个频道自己的常客，不向主线账号查询或写入关系。
+  const regulars=new Set(r.chat.map(s=>s.split('|')[0]));
+  for(const name of [...regulars].slice(0,5)){
+    const item=el('li',{class:'mrow'},el('img',{src:avatarUrl(portrait(name),name),alt:''}),
+      el('div',{class:'mi'},el('div',{class:'mn',text:name})),el('span',{class:'ms is-watching',text:'在线'}));
+    list.append(item);
+  }
+  $('#profile-card').append(el('div',{class:'pf-top'},
+    el('span',{class:'channel-avatar channel-'+id,style:{backgroundImage:'url('+id+'.jpg)'}}),
+    el('div',{},el('b',{text:r.name}),el('p',{text:r.topic}))));
 }
 
 function player(id) {
-  const r = rooms[id];
-  page.innerHTML = `<div class="title">${avatar(id)}<div><h1>${r.title}</h1><p>${r.name}${badge(id)}${eye(id)}</p></div>
-    <div class="spacer"></div><button id="close">${svg('<path d="m6 6 12 12M6 18 18 6"/>')}关闭直播间</button></div>
-    <section class="room"><div class="screen">${preview(id)}<div class="controls">
-      <button id="quiet" aria-label="直播静音" title="直播静音"></button><input type="range" min="0" max="100" aria-label="直播音量">
-      <div class="spacer"></div><div id="shots"></div><button id="expand" title="全屏" aria-label="全屏">${svg('<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>')}</button>
-    </div></div>
-    <aside><h3>聊天区</h3><div id="chat"></div><form><input id="message" placeholder="发条弹幕" aria-label="弹幕" maxlength="140" autocomplete="off"><button>发送</button></form></aside></section>
-    <div class="rail">${ids.filter(i => i !== id).map(i => `<button data-room="${i}"><img src="${i}.jpg" alt=""><div><b>${rooms[i].name}</b><p>${rooms[i].tag} · <span data-count="${i}">${rooms[i].people.toLocaleString('en-US')}</span> 人</p></div></button>`).join('')}</div>`;
-  watch(id, $('.screen .picture'));
-  chat(r);
-  $('#close').onclick = () => navigate(null);
-  const range = $('input[type=range]');
-  function setLevel(value) {
-    if (value > 0) r.lastVolume = value;
-    mixer.player.gain.value = levels[id] = r.volume = value;
-    range.value = Math.round(value * 100);
-    $('#quiet').innerHTML = volume(!value);
-    $('#quiet').setAttribute('aria-pressed', String(!value));
-  }
-  setLevel(levels[id] ?? r.volume);
-  const save = () => localStorage.setItem('nengmao.volume', JSON.stringify(levels));
-  range.oninput = () => setLevel(range.value / 100);
-  range.onchange = save;
-  $('#quiet').onclick = () => { setLevel(r.volume ? 0 : r.lastVolume || .8); save(); };
-  $('#expand').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('.screen').requestFullscreen();
+  const r=rooms[id];
+  setPage(true);
+  page.replaceChildren();
+  mount.append(topbar(),layout.page());
+  const stream=$('#player'), host=$('#stage-host');
+  host.style.background='center / cover url('+id+'.jpg)';
+  const {badge,badgeText,right,up,count}=layout.overlay();
+  badge.hidden=count.hidden=false;
+  badgeText.textContent=r.name;
+  count.innerHTML=icon('user')+'<b>'+r.people+'</b>';
+  counter=up;
+  elapsed=-1;
+  const {ctl,cb}=layout.controls();
+  const quiet=cb('volume',t('ctl.mute'));
+  quiet.id='quiet';
+  const range=el('input',{type:'range',min:'0',max:'100','aria-label':t('ctl.volume')});
+  const expand=cb('fullscreen',t('ctl.fullscreen'),()=>document.fullscreenElement?document.exitFullscreen():stream.requestFullscreen());
+  expand.id='expand';
+  const shots=el('div',{class:'cam-seg',id:'shots',role:'group','aria-label':t('camAria')});
+  const play=cb('pause',t('ctl.pause'),()=>{
+    paused=!paused;
+    play.innerHTML=icon(paused?'play':'pause');
+    play.title=paused?t('ctl.play'):t('ctl.pause');
+    play.setAttribute('aria-label',play.title);
+    stream.classList.toggle('is-paused',paused);
+    mixer.player.gain.value=paused?0:r.volume;
+    if(!paused)active?.channel.resume?.();
+  });
+  ctl.append(play,el('div',{class:'vol'},quiet,range),el('span',{class:'sp'}),shots,expand);
+  stream.append(badge,right,el('div',{class:'ov-ui'},ctl));
+  stream.classList.add('ctl-show');
+  setTimeout(()=>stream.classList.remove('ctl-show'),2300);
+  const setLevel=value=>{
+    if (value>0) r.lastVolume=value;
+    levels[id]=r.volume=value;
+    mixer.player.gain.value=paused?0:value;
+    range.value=Math.round(value*100);
+    quiet.innerHTML=icon(value?'volume':'volume-x');
+    quiet.setAttribute('aria-pressed',String(!value));
+  };
+  setLevel(levels[id]??r.volume);
+  const save=()=>localStorage.setItem('nengmao.volume',JSON.stringify(levels));
+  range.oninput=()=>setLevel(range.value/100);
+  range.onchange=save;
+  quiet.onclick=()=>{setLevel(r.volume?0:r.lastVolume||.8);save();if(!r.volume)parent.WW.visit.action('mute');};
+  info(id,r);
+  $('#info-bar').after(desktopPlatform.makeRail(rooms,id,navigate));
+  below(id,r);
+  watch(id,host);
 }
 
 function navigate(id, history = false) {
   if (id) remember(id);
   if (id === 'momo') return parent.WW.desktop.enter();
   stopVideo();
+  if (id!==current) parent.WW.visit.action('switch');
   current = id;
   document.body.dataset.room = id || '';
   $('#home').classList.toggle('selected', !id && !history);
@@ -214,6 +409,7 @@ page.onclick = e => {
 document.addEventListener('click', () => mixer.ctx.resume(), {once:true, capture:true});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !current || e.isComposing || e.keyCode === 229 || e.repeat) return;
+  if ($('.chat-pop:not([hidden])')) { $('.chat-pop').hidden=true; return; }
   if (document.fullscreenElement) document.exitFullscreen();
   else navigate(null);
 });
@@ -225,9 +421,13 @@ window.catalog = {
     if (document.fullscreenElement) document.exitFullscreen();
     stopVideo();
     mixer.tune(null, clock);
+    setPage(false);
     page.replaceChildren();
     current = null;
     document.body.dataset.room = '';
+  },
+  duck(on) {
+    mixer.duck.gain.setTargetAtTime(on ? .24 : 1,mixer.ctx.currentTime,on ? .065 : .35);
   },
   door(on) {
     if (on) {
@@ -237,6 +437,11 @@ window.catalog = {
   },
   setMuted(on) {
     mixer.master.gain.value = on ? 0 : 1;
+    const master = $('#nm-master');
+    if (master) {
+      master.innerHTML = volume(on);
+      master.setAttribute('aria-pressed',String(on));
+    }
     $('#mute').innerHTML = volume(on);
     $('#mute').setAttribute('aria-pressed', String(on));
   },
