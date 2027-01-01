@@ -1,5 +1,9 @@
 # 素材来源
 
+## 滚木 · 树干
+
+[Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk)，Rob Tuytel，Poly Haven，[CC0](https://polyhaven.com/license)。使用 1K glTF 的中段网格和原有树皮、法线、粗糙度贴图。沿原始 X 轴从 0.172 米截到 0.667 米，校直并缩放，补上两端的木纹、年轮和开裂，打包为 `motions/fixtures/platform/gunmu-log.glb`。铁箍与短钉由场景生成。
+
 ## 音乐
 
 站内所有背景音乐都是为这个站原创的：现在的歌单 8 首和休息曲 2 首（钢琴），两年前的歌单 6 首（木吉他），一年前的歌单 6 首（合成器）。和弦、旋律、曲式都是手写的（`tools/music/songs.py`、`tools/music/songs_era.py`），用下面这些免费音色库渲染（`tools/music/lofi.py`），再做 lo-fi 和老录音处理（`tools/music/export_site.py`）。没有用任何现成的曲子、采样循环或人声。

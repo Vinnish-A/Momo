@@ -46,7 +46,7 @@ def sources():
             rel = p.relative_to('site')
             if rel.parts[0] not in MOTION_DIRS and str(rel) not in ('room.js', 'eye-state.js'):
                 continue
-            if rel.is_relative_to('fixtures/platform') or rel.as_posix() in ('motions/kitchen_cut.js', 'motions/platform_sing.js', 'motions/platform_race.js', 'motions/platform_asmr.js'):
+            if rel.is_relative_to('fixtures/platform') or rel.as_posix() in ('motions/kitchen_cut.js', 'motions/platform_sing.js', 'motions/platform_race.js', 'motions/platform_asmr.js', 'motions/gunmu_roll.js'):
                 continue
             if rel.as_posix() in ('fixtures/eighth/render.js', 'fixtures/eighth/work00.jpg', 'motions/index.js') or rel.name.startswith('glory_'):
                 continue

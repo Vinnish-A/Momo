@@ -53,7 +53,8 @@ def grab(app):
     for folder in ('js/stage','platform'):
         for p in (public/folder).glob('*.js'):
             for m in re.findall(r"""['"]/motions/([^'"]+\.js)['"]""",p.read_text()):collect(m)
-    copy(ART/'fixtures/platform/humming.mp3','motions/fixtures/platform/humming.mp3')
+    for name in ('humming.mp3','gunmu-log.glb'):
+        copy(ART/'fixtures/platform'/name,'motions/fixtures/platform/'+name)
     for name in re.findall(r"""['"](/audio/[^'"]+\.mp3)['"]""",(SITE/'platform/sound.js').read_text()):
         copy(SITE/name[1:],name[1:])
 

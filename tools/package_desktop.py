@@ -36,9 +36,9 @@ def stage(app, quick):
         files['platform/'+name] = ROOT/'site/platform'/name
     files['avatar.png'] = files['motions/assets/avatar/selfie.png']
     for path in (ROOT/'Motions/site/fixtures/platform').iterdir():
-        if path.suffix in ('.js','.mp3') and path.name != 'momo.js':
+        if path.suffix in ('.js','.mp3','.glb') and path.name != 'momo.js':
             files['motions/fixtures/platform/'+path.name] = path
-    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js'):
+    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js','gunmu_roll.js'):
         files['motions/motions/'+name] = ROOT/'Motions/site/motions'/name
     for name in DESKTOP:
         files[name] = ROOT/'site'/name
