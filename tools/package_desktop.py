@@ -15,7 +15,8 @@ APP = OUT / 'resources/app'
 SHELL = ROOT / 'tools/desktop'
 COVERS = APP / 'public/platform'
 DESKTOP = ('js/desktop-platform.js','css/desktop-platform.css','js/desktop.js',
-           'css/desktop.css','js/desktop-visit.js','platform/nengmao.png','platform/catalog.html','platform/catalog.js')
+           'css/desktop.css','js/desktop-visit.js','platform/nengmao.png','platform/catalog.html','platform/catalog.js',
+           'platform/eviction.js')
 
 
 def runtime(electron):
@@ -48,9 +49,9 @@ def stage(app, quick):
     if not quick:
         cover_module = public/'motions/fixtures/platform/momo.js'
         shutil.copyfile(ROOT/'Motions/site/fixtures/platform/momo.js',cover_module)
-        platform_covers.covers(public)
+        platform_covers.covers(public,watching=True)
         cover_module.unlink()
-    for room in platform_covers.ROOMS:
+    for room in (*platform_covers.ROOMS,'watching'):
         name = room+'.jpg'
         if quick:
             shutil.copyfile(COVERS/name, public/'platform'/name)

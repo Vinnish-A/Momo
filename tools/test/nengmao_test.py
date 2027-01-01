@@ -78,6 +78,8 @@ def check_layout(p, f):
                 field.fill('我也想学做汤')
                 field.press('Enter')
                 assert f.locator('.msg.is-self .m-text').last.text_content()=='我也想学做汤'
+                assert not f.locator('.msg.is-self .fan-badge').count()
+                assert not f.locator('.nm-moli').is_visible()
                 field.fill('案板')
             actual=f.locator('#player').evaluate(geometry)
             assert actual==expected,(width,name,actual,expected)
@@ -126,6 +128,8 @@ with room() as p:
     field.fill('在吗')
     field.press('Enter')
     p.wait_for_function('WW.story.current?.room.joined')
+    assert p.evaluate("WW.story.current.room.moli.trigger")=='speak'
+    assert p.locator('#chat .nm-moli').get_attribute('aria-pressed')=='true'
     p.evaluate('window.exitResult=quit();void 0')
     p.locator('#nm-exit .nm-stay').click()
     assert not p.evaluate("exitResult")
@@ -147,9 +151,38 @@ with room() as p:
     assert popup.value.locator('#chat').count()==1
     p.evaluate("WW.desktop.leave('kitchen')")
     assert p.evaluate('!WW.desktop.offscreen && !WW.story.current.away')
+    # 戴牌前发过的消息不能补上牌子。小窗开着，别家逐客不会提交主线离开。
+    mark=f.locator('.nm-moli')
+    mark.click()
+    assert mark.get_attribute('aria-pressed')=='false'
+    assert popup.value.locator('.nm-moli').get_attribute('aria-pressed')=='false'
+    field=f.locator('#message')
+    field.fill('今天做什么呀')
+    field.press('Enter')
+    assert mark.get_attribute('aria-pressed')=='true'
+    assert not f.locator('.msg.is-self').first.locator('.fan-badge').count()
+    assert '寞莉' in f.locator('.msg.is-self').last.locator('.fan-badge').inner_text()
+    f.locator('.msg.is-her').filter(has_text='出去一下').wait_for(timeout=12000)
+    f.locator('.nm-expelled').wait_for(timeout=10000)
+    assert p.evaluate('WW.pip.on && !WW.story.current.away && !WW.story.current.kick.cause')
+    go('study')
     popup.value.close()
     p.wait_for_function("WW.story.current.away")
     assert p.evaluate('WW.story.current.room.remaining<=30')
+    field.fill('还有人吗')
+    field.press('Enter')
+    f.locator('.msg.is-her').filter(has_text='句号').wait_for(timeout=13000)
+    mark.click()
+    field.fill('。')
+    field.press('Enter')
+    f.locator('.msg.is-her').filter(has_text='还在。').wait_for(timeout=4000)
+    f.locator('#player.nm-lost').wait_for(timeout=5000)
+    f.locator('.nm-expelled').filter(has_text='下播').wait_for(timeout=6500)
+    assert f.locator('#page [data-room=study]').is_disabled()
+    assert p.evaluate('WW.story.current.away && !WW.story.current.kick.cause')
+    p.evaluate('WW.story.refresh()')
+    p.wait_for_function("WW.story.current.room.remaining < 26", timeout=5000)
+    print('PASS 摘牌、发言复戴、小窗逐客、青禾断播和同次认门',flush=True)
     p.set_extra_http_headers({'x-playtest-seconds':'40'})
     p.evaluate('WW.story.refresh()')
     p.wait_for_function("WW.story.current.node==='dead' && !WW.desktop.browsing")
@@ -183,3 +216,24 @@ with room() as p:
     assert p.evaluate("notices.some(([k,v])=>k==='schedule' && v.tag==='momo-21' && new Date(v.at).getHours()===21)")
     assert not errors,errors[:5]
     print('PASS 失焦暂停、回前台恢复、即时通知一局一次、关窗预约晚九点（模拟系统）')
+
+# 后三幕用真实剧情跳转和普通换房，不写入假剧情状态。
+with room() as p:
+    errors=client(p)
+    origin=p.evaluate('location.origin')
+    f=p.frame_locator('#desktop-platform')
+    for node,trigger in [('archive','linger'),('pardon','enter'),('negotiate','shutdown')]:
+        p.goto(origin+'/?at='+node+'&nowarm=1',wait_until='domcontentloaded')
+        p.wait_for_function('WW.story.current?.room.moli && WW.story.current.room.can_leave',timeout=105000)
+        assert p.evaluate('WW.story.current.room.moli.trigger')==trigger
+        p.evaluate("WW.desktop.leave('game')")
+        f.locator('#stage-host canvas').wait_for()
+        f.locator('.msg.is-her').filter(has_text='房管').wait_for(timeout=17500)
+        f.locator('.nm-expelled').wait_for(timeout=8500)
+        assert p.evaluate('WW.story.current.away && !WW.story.current.kick.cause')
+        assert f.locator('#page [data-room=game]').is_disabled()==(trigger=='shutdown')
+        f.locator('#page [data-room=momo]').first.click()
+        p.wait_for_function("!WW.desktop.browsing && !WW.story.current.away")
+        assert p.locator('#nm-rail [data-room=game]').is_disabled()==(trigger=='shutdown')
+        print('PASS',node,trigger,'静默入房、逐客和回房',flush=True)
+    assert not errors,errors[:5]

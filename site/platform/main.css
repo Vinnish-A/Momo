@@ -111,3 +111,10 @@ form button{background:var(--light);font-weight:600;border-radius:7px;padding:7p
 .spot:has([data-room=study]){background:#1c4036}
 .spot:has([data-room=kitchen]){background:#532c1c}
 .spot:has([data-room=momo]){background:#463333}
+
+/* 房管把玩家送回目录，能猫只留一条短暂的处理回执。 */
+.nm-expelled{position:fixed;z-index:8;top:clamp(78px,10vh,105px);left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:9px;box-shadow:0 6px 24px #20272330;background:#19221ff2;color:white;font-size:15px;pointer-events:none;animation:nm-notice 3.6s both}
+@keyframes nm-notice{0%,100%{opacity:0}5%,88%{opacity:1}}
+.card:disabled{cursor:default;color:var(--muted)}
+.card:disabled .picture{transform:none;filter:grayscale(1)}
+.picture.offline span{position:absolute;inset:0;display:grid;place-items:center;background:#1119;color:#fff;font-size:16px}

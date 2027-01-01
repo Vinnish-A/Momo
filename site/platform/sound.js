@@ -19,10 +19,13 @@ export class Mixer {
     this.duck=channel(c,this.master);
     this.player=channel(c,this.duck,.8);
     this.door=channel(c,this.master);
+    this.air=channel(c,this.player);
+    this.performance=channel(c,this.air);
     this.voice=c.createAnalyser();this.voice.fftSize=1024;
     this.data=new Float32Array(1024);
-    this.voice.connect(this.player);
+    this.voice.connect(this.performance);
     this.cache=new Map();
+    this.dropout=this.load('/audio/sfx/static_drop.mp3');
     this.sources=[];
     this.cuts=Promise.all(['/audio/sfx/real/finger_tap_soft_4.mp3','/audio/sfx/real/finger_tap_soft_6.mp3','/audio/sfx/pen_tap_1.mp3'].map(p=>this.load(p)));
     this.load(tracks.sing[1][0]).then(b=>{this.hum=b;});
@@ -65,7 +68,8 @@ export class Mixer {
       const src=c.createBufferSource();
       src.buffer=buffer;src.loop=true;
       if(room==='sing')src.loopEnd=buffers[0].duration;
-      const dest=room==='sing'&&i===1?this.voice:this.player;
+      const ambient=room==='kitchen' || (room==='study'&&i===0);
+      const dest=room==='sing'&&i===1?this.voice:ambient?this.air:this.performance;
       src.connect(channel(c,dest,tracks[room][i][1]));
       src.start(at,offset%(src.loopEnd||buffer.duration));
       this.sources.push(src);
@@ -75,9 +79,24 @@ export class Mixer {
       engine.type='sawtooth';
       const f=c.createBiquadFilter();f.frequency.value=335;
       engine.frequency.value=96;
-      engine.connect(f).connect(channel(c,this.player,.078));
+      engine.connect(f).connect(channel(c,this.performance,.078));
       engine.start();this.sources.push(engine);
     }
+  }
+  // 主播停唱或停笔时，门外和房间底噪仍然独立。断流才切掉整间的声音。
+  async reject(room){
+    const c=this.ctx, key=this.key;
+    const gain = room==='sing' || room==='study' ? 0 : room==='game' ? .27 : 1;
+    this.performance.gain.setTargetAtTime(gain,c.currentTime,room==='sing' ? .045 : .09);
+    this.air.gain.setTargetAtTime(room==='offline'?0:1,c.currentTime,.012);
+    if(room!=='offline')return;
+    const buffer=await this.dropout;
+    if(key!==this.key)return;
+    const staticNoise=c.createBufferSource();
+    staticNoise.buffer=buffer;
+    staticNoise.connect(channel(c,this.player,.33));
+    staticNoise.start(0,0,.42);
+    this.sources.push(staticNoise);
   }
   update(t){
     const speed=212+27*Math.sin(.9*t)+9*Math.sin(1.8*t);
@@ -90,7 +109,7 @@ export class Mixer {
       const src=this.ctx.createBufferSource();
       src.buffer=buffer;
       src.playbackRate.value=(buffer===buffers[2]?1.65:1.15)+Math.random()*.17;
-      src.connect(channel(this.ctx,this.player,.41));
+      src.connect(channel(this.ctx,this.air,.41));
       src.onended=()=>{this.sources=this.sources.filter(s=>s!==src);};
       this.sources.push(src);
       src.start();

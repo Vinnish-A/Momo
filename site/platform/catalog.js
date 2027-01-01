@@ -2,6 +2,7 @@
 import {rooms, nextLine} from './rooms.js';
 import {feed, screen} from './feed.js';
 import {Mixer} from './sound.js';
+import {audience, offAir} from './eviction.js';
 
 const $ = selector => document.querySelector(selector);
 const page = $('#page'), ids = Object.keys(rooms);
@@ -11,7 +12,7 @@ const levels = JSON.parse(localStorage.getItem('nengmao.volume') || '{}');
 const mixer = new Mixer(), renderer = screen(), video = renderer.domElement;
 const started = performance.now(), clock = () => (performance.now() - started) / 1000;
 const feeds = new Map();
-let current = null, active, featured = 'sing', frame, previous = 0;
+let current = null, active, viewers, featured = 'sing', frame, previous = 0;
 
 const svg = paths => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const people = svg('<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>');
@@ -19,7 +20,10 @@ const volume = muted => svg('<path d="M3 9h4l5-4v14l-5-4H3z"/>' + (muted ? '<pat
 const avatar = id => `<i class="avatar ${id}" style="background-image:url(${id === 'momo' ? '/avatar.png' : id + '.jpg'})"></i>`;
 const eye = id => `<span class="people">${people}<span data-count="${id}">${rooms[id].people.toLocaleString('en-US')}</span></span>`;
 const badge = id => `<span class="badge">${rooms[id].tag}</span>`;
-const preview = id => `<div class="picture" style="background-image:url(${id}.jpg)"><span class="live"><i></i>直播中</span>${eye(id)}</div>`;
+const cover = id => id==='momo' && parent.WW.store.get('nmRejected') && !parent.WW.pip.on ? 'watching' : id;
+const preview = id => offAir(id)
+  ? `<div class="picture offline" style="background-image:url(${id}.jpg)"><span>已下播</span></div>`
+  : `<div class="picture" style="background-image:url(${cover(id)}.jpg)"><span class="live"><i></i>直播中</span>${eye(id)}</div>`;
 
 function remember(id) {
   if (recent.includes(id)) recent.splice(recent.indexOf(id), 1);
@@ -29,12 +33,14 @@ function remember(id) {
 
 function card(id) {
   const r = rooms[id];
-  return `<button class="card" data-room="${id}">${preview(id)}
+  return `<button class="card" data-room="${id}" ${offAir(id)?'disabled':''}>${preview(id)}
     <div class="info">${avatar(id)}<div><b>${r.title}</b><p>${r.name}</p></div>${badge(id)}</div>
   </button>`;
 }
 
 function stopVideo() {
+  viewers?.stop();
+  viewers=null;
   cancelAnimationFrame(frame);
   video.remove();
   active = null;
@@ -51,7 +57,7 @@ function draw() {
     mixer.update(t);
     const voice = !current && featured === 'sing' ? mixer.preview(t) : mixer.level();
     active.draw(t, Math.min(.08, dt), voice);
-    if (current==='sing') parent.WW.visit.singing(voice,t);
+    if (current==='sing' && !viewers.busy) parent.WW.visit.singing(voice,t);
   }
   frame = requestAnimationFrame(draw);
 }
@@ -93,6 +99,7 @@ async function watch(id, host) {
     } else stream.channel.setShot(0);
   }
   host.prepend(video);
+  viewers?.ready();
   draw();
 }
 
@@ -101,6 +108,7 @@ function directory(history = false, filter = '全部') {
   stopVideo();
   const list = history ? recent : ids.filter(id => filter === '全部' || rooms[id].tag === filter);
   const full = !history && filter === '全部';
+  if (offAir(featured)) featured='momo';
   const feature = rooms[featured];
   const tabs = ['全部','游戏','音乐','美食','自习'].map(k =>
     `<button data-filter="${k}" class="${filter === k ? 'on' : ''}">${k}</button>`).join('');
@@ -108,7 +116,7 @@ function directory(history = false, filter = '全部') {
     <button class="featured" data-room="${featured}">${preview(featured)}
       <div class="caption"><h2>${feature.title}</h2><p>${avatar(featured)}${feature.name}<i></i>${feature.tag}</p></div>
     </button>
-    <div class="dots">${ids.map(id => `<button data-feature="${id}" class="${featured === id ? 'on' : ''}" title="${rooms[id].title}"></button>`).join('')}</div>
+    <div class="dots">${ids.filter(id=>!offAir(id)).map(id => `<button data-feature="${id}" class="${featured === id ? 'on' : ''}" title="${rooms[id].title}"></button>`).join('')}</div>
   </section>`;
   page.innerHTML = `<div class="headline"><h1>${history ? '最近看过' : '正在直播'}</h1>${history ? '' : `<div class="tabs">${tabs}</div>`}</div>
     ${list.length ? `<div class="catalog ${full ? 'all' : ''}">${full ? hero : ''}${list.filter(id => !full || id !== featured).map(card).join('')}</div>` : '<p class="empty">还没有观看记录</p>'}`;
@@ -182,33 +190,34 @@ function topbar(id) {
   return bar;
 }
 
-function line(name,text) {
+function line(name,text,{self=false,badge,host,avatar}={}) {
   const chat = $('.chat-list'), bottom = chat.scrollHeight-chat.scrollTop-chat.clientHeight<22;
-  const mine = name==='我';
-  const pic = portrait(name);
-  const msg = {user:name,text,self:mine,avatar:mine?'me':pic};
-  chat.append(renderMsg(msg,{ordinary:true,selfName:'',atNames:[],mark:false}));
+  const msg = {user:name,text,self,badge,avatar:avatar || portrait(name)};
+  if (host) msg.kind='her';
+  const row=renderMsg(msg,{ordinary:true,selfName:'',atNames:[],mark:false});
+  if (host) row.querySelector('.m-av').replaceChildren(channelMark(host,'channel-avatar'));
+  chat.append(row);
   if (chat.children.length>100) chat.firstChild.remove();
-  if (bottom || mine) chat.scrollTop=chat.scrollHeight;
+  if (bottom || self) chat.scrollTop=chat.scrollHeight;
 }
 
-function add(room,name,text) {
-  room.messages.push([name,text]);
+function add(room,name,text,details) {
+  room.messages.push([name,text,details]);
   if (room.messages.length>100) room.messages.shift();
-  if (rooms[current]===room) line(name,text);
+  if (rooms[current]===room) line(name,text,details);
 }
 
 function publicChat(room,like) {
   const {head,tabBar,tabPublicBtn,bodyWrap,list}=layout.publicChat();
-  const viewers=el('span',{class:'vw-btn',html:icon('user')+room.people+'人'});
+  const viewerCount=el('span',{class:'vw-btn',html:icon('user')+room.people+'人'});
   tabBar.append(tabPublicBtn);
-  head.append(tabBar,viewers);
+  head.append(tabBar,viewerCount);
   bodyWrap.append(list);
   tabPublicBtn.onclick=()=>{list.scrollTop=list.scrollHeight;};
   const field=el('textarea',{id:'message',rows:1,placeholder:t('inputPh'),'aria-label':t('inputPh')});
   const {cc,sendBtn,ciBox,emoBtn,messageLimit}=layout.composer(field);
   const heart=el('button',{type:'button',class:'icon-btn',title:t('likeAria'),html:icon('heart'),onclick:like});
-  const tools=el('div',{class:'ci-tools'},emoBtn,heart,el('span',{class:'like-n tnum'}));
+  const tools=el('div',{class:'ci-tools'},emoBtn,heart,el('span',{class:'like-n tnum'}),desktopPlatform.moliButton());
   const popup=el('div',{class:'chat-pop',hidden:true});
   const grid=el('div',{class:'emo-grid'});
   for(const e of t('emotes')){
@@ -242,7 +251,10 @@ function publicChat(room,like) {
   field.oninput();
   function send(){
     if (sendBtn.disabled || composing) return;
-    add(room,'我',field.value.trim());
+    const badge=desktopPlatform.revealMoli();
+    const me=ui.chat.self();
+    add(room,me.name || '我',field.value.trim(),{self:true,badge,avatar:me.name?me.avatar:'me'});
+    viewers.message(badge);
     parent.WW.visit.action('sent');
     field.value='';
     field.oninput();
@@ -296,7 +308,7 @@ function info(id,r) {
 function below(id,r) {
   const row=el('div',{class:'recs-row'});
   for(const key of ids){
-    if(key===id)continue;
+    if(key===id || offAir(key))continue;
     const room=rooms[key];
     row.append(layout.recCard({
       title:room.title,by:room.name,subtitle:room.tag,thumb:'/platform/'+key+'.jpg'
@@ -305,6 +317,12 @@ function below(id,r) {
   const title=el('h2',{class:'sec-title',id:'h-recs',text:t('recsTitle')});
   $('.below-main').replaceChildren(el('section',{class:'recs'},el('div',{class:'sec-head'},title),row));
   const list=$('#member-list');
+  const me=ui.chat.self();
+  if (me.name) {
+    const tag=el('span',{class:'channel-self-badge',html:ui._.badgeHtml(desktopPlatform.moli())});
+    list.append(el('li',{class:'mrow'},el('img',{src:avatarUrl(me.avatar,me.name),alt:''}),
+      el('div',{class:'mi'},el('div',{class:'mn'},tag,me.name)),el('span',{class:'ms is-watching',text:'在线'})));
+  }
   // 展示这个频道自己的常客，不向主线账号查询或写入关系。
   const regulars=new Set(r.chat.map(s=>s.split('|')[0]));
   for(const name of [...regulars].slice(0,5)){
@@ -366,10 +384,25 @@ function player(id) {
   info(id,r);
   $('#info-bar').after(desktopPlatform.makeRail(rooms,id,navigate));
   below(id,r);
+  viewers=audience(id,{
+    stage:()=>active?.channel, mixer,
+    post:({by,text})=>add(r,by,text,by===r.name?{host:id}:undefined),
+    black:on=>stream.classList.toggle('nm-lost',on),
+    home:message=>{
+      if (document.fullscreenElement) document.exitFullscreen();
+      featured='momo';
+      navigate(null);
+      if (!message) return;
+      const notice=el('div',{class:'nm-expelled',role:'status',text:message});
+      page.prepend(notice);
+      setTimeout(()=>notice.remove(),3600);
+    },
+  });
   watch(id,host);
 }
 
 function navigate(id, history = false) {
+  if (id && offAir(id)) return;
   if (id) remember(id);
   if (id === 'momo') return parent.WW.desktop.enter();
   stopVideo();
@@ -394,7 +427,7 @@ setInterval(() => {
   const t = clock();
   for (const id of ordinary) {
     const r = rooms[id];
-    if (t < r.next) continue;
+    if (t < r.next || offAir(id) || (id===current && viewers?.busy)) continue;
     add(r, ...nextLine(r));
     r.next = t + r.delay * (r.queue.length ? .45 + Math.random() * .46 : 1.1 + Math.random() * 1.4);
   }
@@ -420,8 +453,18 @@ document.addEventListener('keydown', e => {
   else navigate(null);
 });
 
+// 挂着小窗跨幕，不能沿用进入这间时的旧条件。
+let trigger;
+parent.WW.bus.on('story:sync', state=>{
+  const next=state.room.moli?.trigger;
+  if (next===trigger) return;
+  trigger=next;
+  if (viewers && active) viewers.ready();
+});
+
 window.catalog = {
   room: () => current,
+  atDoor: () => viewers?.atDoor(),
   show: navigate,
   hide() {
     if (document.fullscreenElement) document.exitFullscreen();

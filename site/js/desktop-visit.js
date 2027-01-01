@@ -52,16 +52,20 @@
     sound(trip,id,.82,true);
     later(trip,2950,()=>catalog().duck(false));
   }
+  function atDoor() {
+    stopTrip();
+    catalog()?.atDoor();
+  }
   function start(deadline) {
+    if (deadline-Date.now()<=8000) { atDoor(); return; }
     if (trip) { trip.deadline=deadline; return; }
-    if (deadline-Date.now()<=8000) return;
     const layer=el('div',{id:'nm-visit',popover:'manual'});
     document.body.append(layer);
     layer.showPopover();
     const here=trip={layer,deadline,jobs:new Set(),sounds:new Set(),swaps:0,keys:0};
     // 关窗重开时只从剩余时间接着演，错过的动静不补。
     const span=left();
-    later(here,span-8000,stopTrip);
+    later(here,span-8000,atDoor);
     if (span>15000) later(here,4900,()=>{ if(incoming()) callBack(); });
     if (span>20500) later(here,Math.min(14900,span*.34),()=>{
       if (incoming()) peer();

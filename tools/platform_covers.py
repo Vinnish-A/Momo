@@ -8,7 +8,7 @@ ROOMS=('sing','momo','kitchen','game','study')
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*_): pass
 
-def covers(public):
+def covers(public, *, watching=False):
     handler=functools.partial(Quiet,directory=str(public))
     with ThreadingHTTPServer(('127.0.0.1',0),handler) as server,sync_playwright() as pw:
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -39,7 +39,7 @@ def covers(public):
         }""")
         p.add_script_tag(path=str(js/'sidescreen.js'))
         for room in ROOMS:
-            data=p.evaluate("""async id=>{
+            data=p.evaluate("""async ([id,watching])=>{
                 const {feed,screen}=await import('/platform/feed.js');
                 const r=window.renderer??=screen();
                 const f=await feed(id,r);
@@ -58,9 +58,19 @@ def covers(public):
                     for(let i=0;i<36;i++)f.perf.update(.05);
                 }
                 f.draw(8.4,.04,.45);
-                return r.domElement.toDataURL('image/jpeg',.93).split(',')[1];
-            }""",room)
-            (public/(room+'.jpg')).write_bytes(base64.b64decode(data))
+                const shot=()=>r.domElement.toDataURL('image/jpeg',.93).split(',')[1];
+                const photos={[id]:shot()};
+                if(watching && id==='momo'){
+                    // 被房管送回首页后换成她盯着镜头的一帧。封面不能接通直播。
+                    f.perf.gaze(f.camera.position.clone(),{hold:-1,blink:false,follow:1,square:true});
+                    for(let i=0;i<36;i++)f.perf.update(.05);
+                    f.draw(10.2,.04,0);
+                    photos.watching=shot();
+                }
+                return photos;
+            }""",[room,watching])
+            for name, image in data.items():
+                (public/(name+'.jpg')).write_bytes(base64.b64decode(image))
         browser.close()
         server.shutdown()
         blank.unlink()

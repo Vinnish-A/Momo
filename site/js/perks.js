@@ -137,7 +137,8 @@
   P.badges = function () {
     const b = [];
     if (ui().info && ui().info.state && ui().info.state().following) b.push({ name: '粉丝', kind: 'follow' });
-    if (st.cups > 0) b.push('寞莉 Lv.' + Math.min(20, st.cups));
+    const badge = WW.desktopPlatform ? WW.desktopPlatform.moli() : st.cups > 0 ? '寞莉 Lv.' + Math.min(20, st.cups) : null;
+    if (badge) b.push(badge);
     return b;
   };
   function paintBadge() { if (ui().chat && ui().chat.setSelf) ui().chat.setSelf({ badge: P.badges() }); }

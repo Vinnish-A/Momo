@@ -28,10 +28,11 @@ button[aria-current=true] time{color:#bcf38e}
 <header>
 <svg viewBox="0 0 48 43" aria-hidden="true"><path fill="#b6fa70" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/><path fill="none" stroke="#17241e" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/><path fill="#17241e" d="M21 26v9l8-5z"/></svg>
 <h1>能猫直播 · 五间直播实机演示</h1><p>Windows · 01:32 · 含突发惊吓与敲门声</p>
-<a href="52866116f095debc.mp4">上一版</a>
+<a id="other" href="?moli=4c225b7e78870e8b">寞莉牌实机</a>
+<a style="margin-left:0" href="52866116f095debc.mp4">上一版</a>
 <a style="margin-left:0" href="8f62aebe70d1f44f.mp4" download="能猫-桌面实机.mp4">下载 MP4 ↓</a>
 </header>
-<video controls preload="metadata" src="8f62aebe70d1f44f.mp4"></video>
+<video controls preload="metadata"></video>
 <nav aria-label="跳转到">
 <button data-at="0"><time>00:00</time>寞寞自习</button>
 <button data-at="6.2"><time>00:06</time>游动小厨</button>
@@ -44,7 +45,26 @@ button[aria-current=true] time{color:#bcf38e}
 </nav>
 </main>
 <script>
-const video=document.querySelector('video'), buttons=[...document.querySelectorAll('button')];
+const video=document.querySelector('video'), download=document.querySelector('a[download]');
+if(new URLSearchParams(location.search).has('moli')){
+  document.title=document.querySelector('h1').textContent='能猫直播 · 寞莉牌';
+  document.querySelector('header p').textContent='Windows · 00:59 · 含突发惊吓与敲门声';
+  const other=document.querySelector('#other');
+  other.textContent='五房实机';
+  other.href='./';
+  download.href='4c225b7e78870e8b.mp4';
+  download.download='能猫-寞莉牌.mp4';
+  const chapters=[[0,'入局前'],[3.4,'在吗'],[10.4,'游动小厨'],[22.1,'弯道超车'],[31.5,'月眠'],[41.5,'青禾'],[54.9,'回房']];
+  document.querySelector('nav').replaceChildren(...chapters.map(([at,title])=>{
+    const button=document.createElement('button'), time=document.createElement('time');
+    button.dataset.at=at;
+    time.textContent='00:'+String(Math.round(at)).padStart(2,'0');
+    button.append(time,title);
+    return button;
+  }));
+}
+video.src=download.href;
+const buttons=[...document.querySelectorAll('button')];
 for(const b of buttons)b.onclick=()=>{video.currentTime=Number(b.dataset.at);video.play()};
 function mark(){const which=buttons.findLast(b=>Number(b.dataset.at)<=video.currentTime);
 for(const b of buttons)b.setAttribute('aria-current',String(b===which))}

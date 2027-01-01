@@ -35,7 +35,8 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
   text-align: left;
   background: var(--card);
 }
-#nm-rail button:hover { background: #ecf7ef; }
+#nm-rail button:enabled:hover { background: #ecf7ef; }
+#nm-rail button:disabled { filter:grayscale(1); opacity:.55; cursor:default }
 #nm-rail img { width: 40%; aspect-ratio: 16 / 9; border-radius: 5px; }
 #nm-rail span { min-width: 0; }
 #nm-rail b, #nm-rail small {
@@ -78,3 +79,13 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 .ordinary #player.is-paused .ctl {opacity:1;transform:none;pointer-events:auto}
 .ordinary #profile-card p {margin:4px 0 0;color:var(--ink-2)}
 .ordinary .channel-avatar {flex:none}
+.ci-tools .nm-moli {
+  margin-left:auto; padding:5px 2px; border:0; border-radius:6px;
+  background:transparent; cursor:pointer;
+}
+.nm-moli[hidden], #chat:not([data-tab="public"]) .nm-moli {display:none}
+.nm-moli .fan-badge {height:21px;font-size:12px;padding-inline:6px}
+.nm-moli:hover .fan-badge {border-color:var(--accent)}
+.nm-moli[aria-pressed="false"] .fan-badge {
+  color:var(--ink-3); background:transparent; border:1px dashed currentColor;
+}

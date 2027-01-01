@@ -162,7 +162,7 @@
     const body = el('div', { class: 'm-body' });
     let head = '';
     const regular = !opts.ordinary && !isSelf && !isHer && getIntimacyRanks().find(r=>r.name===name);
-    const badge = opts.ordinary ? null : regular ? (regular.level ?? regular.lv) : m.badge || (isSelf ? self.badge : null);
+    const badge = opts.ordinary ? m.badge : regular ? (regular.level ?? regular.lv) : m.badge || (isSelf ? self.badge : null);
     if (isHer) head += `<span class="tag-host">${esc(t('hostTag'))}</span>`;
     else if (badge) head += _.badgeHtml(badge);
     const stag = isSelf && !opts.ordinary ? (opts.selfTag !== undefined ? opts.selfTag : self.tag) : null;
@@ -1376,7 +1376,13 @@
     let items = [];
     const PG = Date.now().toString(36) + ':';
     try { items = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { items = []; }
-    const keep = (m) => { const o = {}; for (const [k, v] of Object.entries(m || {})) if (v == null || ['string', 'number', 'boolean'].includes(typeof v)) o[k] = typeof v === 'string' ? v : v; return o; };
+    const keep = (m) => {
+      const o = {};
+      for (const [k,v] of Object.entries(m || {})) {
+        if (v == null || ['string','number','boolean'].includes(typeof v) || (k === 'badge' && Array.isArray(v))) o[k] = v;
+      }
+      return o;
+    };
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.slice(-CAP))); } catch (e) { /* ignore */ } };
     if (items.length) {
       items = items.map(item => ({ ...item, m: chatMessage(item.m) })).filter(item => item.m);
@@ -1438,6 +1444,12 @@
   chat.push = function (m, opts2 = {}) {
     m = m && chatMessage(m);
     if (!m) return null;
+    const mine = m.self || m.kind === 'self';
+    if (mine && WW.desktopPlatform && !opts2.quiet) {
+      if (!m.kind || m.kind === 'viewer' || m.kind === 'self') WW.desktopPlatform.revealMoli();
+      // 留住发送当时的牌子，读档或重排公屏时不能改掉旧消息。
+      m.badge ??= self.badge || [];
+    }
     if (opts2.quiet && opts2.noLog) {
       if (!restoredDay) {
         const last = lastRow();
@@ -1459,7 +1471,6 @@
     if (mentionsMe(m)) { row.classList.add('is-mention'); byId.get(id).mention = true; }
     if (!opts2.noLog) chatLog.add(id, m, byId.get(id).keepTime && m.time != null ? +new Date(m.time) : Date.now());
     if (m.kind === 'gift') logGift(m);
-    const mine = m.self || m.kind === 'self';
     const hers = m.kind === 'her' || m.her || m.user === t('host');
     if (!opts2.quiet && STIM_KINDS.includes(m.kind)) stimulus.mark(m.kind);
     const fd = !isKey && !mine && !hers ? floorDue(m, opts2) : 0;

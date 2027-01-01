@@ -4,12 +4,60 @@
   const WW = window.WW = window.WW || {};
   let frame, catalog, target = null, visible = true, knocking = false, muted = false, people;
 
+  // 牌子随这一局走。摘下只影响下次开口前的显示，切房不会重新佩戴。
+  let removed = false;
+  function moliLabel() {
+    const level = WW.story.current?.room.moli?.level;
+    if (!level) return null;
+    return WW.ui._.t('fanBadge') + ' Lv.' + Math.max(level, Math.min(20, WW.perks.cocoaSent()));
+  }
+  const moli = () => removed ? null : moliLabel();
+  function paintMoli(button, label) {
+    button.hidden = !label;
+    if (!label) return;
+    const action = removed ? '佩戴' : '取消佩戴';
+    button.title = action;
+    button.setAttribute('aria-label', action + label);
+    button.setAttribute('aria-pressed', String(!removed));
+    button.innerHTML = WW.ui._.badgeHtml(label);
+  }
+  function refreshMoli() {
+    const label = moliLabel();
+    if (!label) removed = false;
+    WW.ui.chat.setSelf({badge:WW.perks.badges()});
+    // 小窗会搬走整块公屏，始终从输入框找它。普通房换台时则会重建工具条。
+    const main = WW.ui.chat.inputEl.closest('.chat-input').querySelector('.nm-moli');
+    paintMoli(main, label);
+    const other = frame.contentDocument?.querySelector('.nm-moli');
+    if (other) paintMoli(other, label);
+    const roster=frame.contentDocument?.querySelector('.channel-self-badge');
+    if (roster) roster.innerHTML=WW.ui._.badgeHtml(moli());
+  }
+  function revealMoli() {
+    if (removed) {
+      removed = false;
+      refreshMoli();
+    }
+    return moli();
+  }
+  function moliButton() {
+    const button = WW.ui._.el('button', {class:'nm-moli', type:'button'});
+    button.onclick = () => {
+      removed = !removed;
+      refreshMoli();
+    };
+    paintMoli(button, moliLabel());
+    return button;
+  }
+
   function makeRail(rooms, current, navigate) {
     const {el} = WW.ui._;
+    const offAir = WW.store.get('nmOffAir',[]);
     const rail = el('nav', {id:'nm-rail', 'aria-label':'正在直播'});
     for (const [id, room] of Object.entries(rooms)) {
       if (id === current) continue;
       const tile = el('button', {type:'button', 'data-room':id, title:room.title});
+      tile.disabled = offAir.includes(id);
       tile.append(
         el('img', {src:'/platform/' + id + '.jpg', alt:''}),
         el('span', {}, el('b', {text:room.name}),
@@ -28,6 +76,9 @@
 
   function init() {
     addRail();
+    document.querySelector('#chat .ci-tools').append(moliButton());
+    WW.bus.on('story:sync', refreshMoli);
+    WW.bus.on('gift:send', refreshMoli);
     frame = document.createElement('iframe');
     frame.id = 'desktop-platform';
     frame.title = '能猫直播';
@@ -45,7 +96,7 @@
   }
 
   WW.desktopPlatform = {
-    init, makeRail,
+    init, makeRail, moli, moliButton, revealMoli,
     show(room = null) {
       visible = true;
       target = room;

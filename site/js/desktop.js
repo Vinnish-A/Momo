@@ -100,6 +100,29 @@
       }, Math.max(0,due-performance.now()-8000));
     }, Math.max(0,seconds*1000-14000));
   }
+  // 房管的逐客只记在当前存档里，主线的被踢、回放和失联各走原有流程。
+  function updateRail() {
+    const moli=state()?.room.moli;
+    if (!moli) return;
+    if (moli.trigger!=='shutdown') store.del('nmOffAir');
+    const offAir=store.get('nmOffAir',[]);
+    for (const tile of doc.querySelectorAll('#nm-rail [data-room]')) {
+      tile.disabled=offAir.includes(tile.dataset.room);
+    }
+  }
+  async function afterEviction() {
+    const moli=state()?.room.moli;
+    if (!moli || !store.get('nmRejected')) return;
+    const id=await WW.chat.herType(moli.return_line,{
+      raw:true, noBody:true, glance:false, typingMs:1320,
+      valid:()=>!browsing && !!state()?.room.moli && !state().away && !store.get('nmReplied'),
+    });
+    // 打字中途又切走，留给下一次真正回来的时候。
+    if (id!=null) {
+      store.del('nmRejected');
+      store.set('nmReplied',true);
+    }
+  }
   function showRoom() {
     if (ui.launcher.isOpen()) ui.launcher.close();
     stopReflection();
@@ -110,6 +133,7 @@
     watch();
     start();
     if (!doc.hidden) window.focus();
+    updateRail();
     if (!state() && !direct && !ui.bell.isOn() && !store.get('ui.bellAsked') && !store.get('ui.bell') && !WW.director.st.name) {
       store.set('ui.bellAsked',true);
       ui.bell.hint();
@@ -126,7 +150,10 @@
     return enqueue(async()=>{
       if (!browsing || closing) return;
       if (closingRoom()) await WW.story.changeRoom(false);
-      if (!closingRoom()) showRoom();
+      if (!closingRoom()) {
+        showRoom();
+        afterEviction();
+      }
     });
   }
   function leave(room=null) {
@@ -222,6 +249,7 @@
     settings:()=>ui.launcher.open('home'),
     quietViewers:()=>WW.director.st.stage>=5 || WW.director.st.ended ? 0 : 318,
     get browsing(){return browsing;},
+    get atDoor(){return closingRoom() && awayUntil-Date.now()<=8000;},
     get offscreen(){return offscreen();},
     get missedDoor(){return missedDoor;},
     get silenced(){return muted || offscreen();},
