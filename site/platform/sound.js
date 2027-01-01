@@ -1,5 +1,6 @@
 // 房间推流和门外是两条独立声道。前者跟随播放器，后者只受平台总静音影响。
 const tracks={
+  gunmu:[],
   momo:[['/audio/sfx/real/rain_eaves_drips_loop.mp3',.44],['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.37]],
   asmr:[['/audio/sfx/real/rain_eaves_drips_loop.mp3',.18]],
   study:[['/audio/sfx/rain_daytime_courtyard_birds_chatter_loop.mp3',.34],['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.45]],

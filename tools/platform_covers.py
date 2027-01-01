@@ -4,7 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import base64, functools, re, threading
 from playwright.sync_api import sync_playwright
 
-ROOMS=('asmr','sing','momo','kitchen','game','study')
+ROOMS=('gunmu','asmr','sing','momo','kitchen','game','study')
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*_): pass
 

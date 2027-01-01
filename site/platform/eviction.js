@@ -28,18 +28,18 @@ export function audience(id, {stage, mixer, post, black, home}) {
   }
   function look() {
     const channel = stage();
-    if (reacted || !channel) return;
+    if (reacted || !channel || !scene.lines.length) return;
     channel.reject(true);
     reacted = true;
     mixer.reject(id);
   }
   function finish() {
-    if (!store.get('nmReplied')) store.set('nmRejected', true);
+    if (scene.lines.length && !store.get('nmReplied')) store.set('nmRejected', true);
     home(scene.removed);
   }
   function dark() {
     store.set('nmOffAir', [...store.get('nmOffAir', []), id]);
-    mixer.reject('offline');
+    if (scene.lines.length) mixer.reject('offline');
     black(true);
   }
   function lastWord() {
@@ -66,6 +66,11 @@ export function audience(id, {stage, mixer, post, black, home}) {
   function start() {
     if (scene || !rule() || desktop.atDoor) return;
     scene = rule().rooms[id];
+    if (!scene) return;
+    if (!scene.lines.length) {
+      queue(3400, () => { dark(); queue(670, finish); });
+      return;
+    }
     look();
     queue(id==='game' ? 430 : 760, () => speak(0));
   }

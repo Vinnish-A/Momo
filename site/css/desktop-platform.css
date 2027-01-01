@@ -13,10 +13,10 @@ html:has(#desktop-platform:not([hidden])) {
   color-scheme: light;
 }
 
-/* 留出提问箱的位置。准许切台时，五间普通房共用关房的离场规则。 */
+/* 留出提问箱的位置。准许切台时，六间普通房共用关房的离场规则。 */
 #nm-rail {
   display: none;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(6px, .8vw, 14px);
   margin: 10px 82px 0 0;
   container-type: inline-size;
@@ -47,14 +47,19 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 }
 #nm-rail b { font-size: 14px; }
 #nm-rail small { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
-@container (max-width: 945px) {
+@container (max-width: 1150px) {
   #nm-rail small span:first-child { display: none; }
 }
-@container (max-width: 800px) {
+@container (max-width: 980px) {
   #nm-rail button {padding:4px;gap:5px}
   #nm-rail img {width:34%}
   #nm-rail b {font-size:13px}
   #nm-rail small {font-size:11px}
+}
+@container (max-width: 760px) {
+  #nm-rail button {padding:3px;gap:4px}
+  #nm-rail img {width:30%}
+  #nm-rail b {font-size:12px}
 }
 @media (min-width: 1240px) and (max-width: 1440px) {
   body.route-live:has(#nm-close:not([hidden])) #info-bar { gap: 10px; }
@@ -73,6 +78,7 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 .brand-mark, .channel-avatar {
   background-size:350%; background-position:50% 20%;
 }
+.channel-gunmu {background-size:245%;background-position:50% 50%}
 .channel-asmr {background-size:440%;background-position:50% 22%}
 .channel-study {background-size:510%;background-position:49% 20%}
 .channel-game {background-size:890%;background-position:91.5% 82%}

@@ -28,7 +28,8 @@ button[aria-current=true] time{color:#bcf38e}
 <header>
 <svg viewBox="0 0 48 43" aria-hidden="true"><path fill="#b6fa70" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/><path fill="none" stroke="#17241e" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/><path fill="#17241e" d="M21 26v9l8-5z"/></svg>
 <h1>能猫直播 · 五间直播实机演示</h1><p>Windows · 01:32 · 含突发惊吓与敲门声</p>
-<a id="asmr" href="?asmr=c19ceb0a113be5be">绒耳 ASMR</a>
+<a id="gunmu" href="?gunmu=8d0d1747900e7492">滚木</a>
+<a style="margin-left:0" id="asmr" href="?asmr=c19ceb0a113be5be">绒耳 ASMR</a>
 <a style="margin-left:0" id="other" href="?moli=4c225b7e78870e8b">寞莉牌实机</a>
 <a style="margin-left:0" href="52866116f095debc.mp4">上一版</a>
 <a style="margin-left:0" href="8f62aebe70d1f44f.mp4" download="能猫-桌面实机.mp4">下载 MP4 ↓</a>
@@ -48,7 +49,11 @@ button[aria-current=true] time{color:#bcf38e}
 <script>
 const video=document.querySelector('video'), download=document.querySelector('a[download]');
 const query=new URLSearchParams(location.search);
-const clip=query.has('asmr') ? {
+const clip=query.has('gunmu') ? {
+  link:'gunmu', name:'滚木 · 空房间', info:'00:14 · 固定机位 · 无声',
+  file:'8d0d1747900e7492.mp4',
+  chapters:[[0,'能猫直播'],[2.3,'空房间'],[9.55,'全屏']],
+} : query.has('asmr') ? {
   link:'asmr', name:'绒耳 ASMR', info:'00:37 · 双声道 · 建议戴耳机',
   file:'c19ceb0a113be5be.mp4',
   chapters:[[0,'能猫直播'],[4.05,'左耳刷麦'],[10,'右耳刷麦'],[15.35,'指腹轻敲'],[20.05,'刷毛近景'],[28.6,'直播机位']],

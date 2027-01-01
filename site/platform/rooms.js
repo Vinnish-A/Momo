@@ -8,6 +8,7 @@ export const rooms={
     chat:['三档起步|这辆黄车还是好看','大夏天|贴着内线走啊','阿北|这速度我已经撞了','空空|又是这个图！','罐装冰茶|今天不跑山路了？','小八|听到键盘了哈哈哈','阿北|别看弹幕啦','青石|下个弯注意','奶盖|刚进来就这么刺激','大夏天|稳住！','冰可乐|这个机位有点晕车','十一|弯道才是关键']},
   momo:{name:'寞寞自习',title:'寞寞的自习室',tag:'自习',people:327,delay:10.7,
     chat:['芝士焗饭|告诉大家一个好消息','小满|写完了？','芝士焗饭|标题居中了w','27|。','小满|我去接点水','夜航|嗯','芝士焗饭|我今天得先写完第一段','小满|你不是刚把标题居中吗','芝士焗饭|这叫进展顺利w','27|……','小满|再写一页就休息','芝士焗饭|一页也行w']},
+  gunmu:{subject:'固定机位',name:'滚木',title:'空房间',tag:'慢直播',likes:0,followers:0,uptime:20154,people:1,chat:[]},
   kitchen:{subject:'家常菜',topic:'今天煮番茄浓汤，配烤面包。',likes:2870,followers:9718,uptime:1624,name:'游动小厨',title:'两颗番茄，煮一锅浓汤',tag:'美食',people:896,delay:5.3,
     chat:['虎皮卷|番茄要先剥皮吗','半勺盐|我都是划十字烫一下','云吞面|好想把面包掰进去','阿夏|红色小锅真好看','咸蛋黄|我家也有这个锅！','空碗|隔着屏幕都饿了','甜面酱|闻到了闻到了','虎皮卷|晚上就做这个','猫饼|能加芝士吗','阿夏|蘸烤面包好吃的','半勺盐|小火慢慢收汁','粥粥|来一碗！']},
   study:{subject:'陪伴',topic:'专注 25 分钟，休息 5 分钟。',likes:501,followers:2730,uptime:1861,name:'青禾',title:'窗边自习  ·  25 分钟专注',tag:'自习',people:183,delay:8.8,
@@ -80,6 +81,7 @@ const threads={
   ]
 };
 for(const [id,r] of Object.entries(rooms)){
+  if (!r.chat.length) continue;
   r.queue=r.chat.slice(7);
   r.topics=[r.chat.slice(0,3),r.chat.slice(3,5),r.chat.slice(5,7),...r.queue.map(x=>[x]),...threads[id]];
   r.waiting=[];

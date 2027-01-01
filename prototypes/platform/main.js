@@ -70,7 +70,7 @@ function directory(){
   const list=isHistory?recent:ids.filter(id=>filter==='全部'||rooms[id].tag===filter);
   const full=!isHistory&&filter==='全部';
   const feature=rooms[featured];
-  const tabs=['全部','游戏','音乐','美食','助眠','自习'].map(k=>'<button data-filter="'+k+'" class="'+(filter===k?'on':'')+'">'+k+'</button>').join('');
+  const tabs=['全部','游戏','音乐','美食','助眠','自习','慢直播'].map(k=>'<button data-filter="'+k+'" class="'+(filter===k?'on':'')+'">'+k+'</button>').join('');
   const hero='<section class="spot"><button class="featured" data-room="'+featured+'">'+preview(featured)+
     '<div class="caption"><h2>'+feature.title+'</h2><p>'+avatar(featured)+feature.name+'<i></i>'+feature.tag+'</p></div></button>'+
     '<div class="dots">'+ids.map(id=>'<button data-feature="'+id+'" class="'+(featured===id?'on':'')+'" title="'+rooms[id].title+'"></button>').join('')+'</div></section>';
@@ -168,7 +168,7 @@ for(const r of Object.values(rooms)){
 setInterval(()=>{
   const t=clock();
   for(const r of Object.values(rooms)){
-    if(t<r.next)continue;
+    if(!r.chat.length || t<r.next)continue;
     add(r,...nextLine(r));
     r.next=t+r.delay*(r.queue.length ? .45+Math.random()*.46:1.1+Math.random()*1.4);
   }

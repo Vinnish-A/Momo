@@ -111,7 +111,7 @@ function directory(history = false, filter = '全部') {
   const full = !history && filter === '全部';
   if (offAir(featured)) featured='momo';
   const feature = rooms[featured];
-  const tabs = ['全部','游戏','音乐','美食','助眠','自习'].map(k =>
+  const tabs = ['全部','游戏','音乐','美食','助眠','自习','慢直播'].map(k =>
     `<button data-filter="${k}" class="${filter === k ? 'on' : ''}">${k}</button>`).join('');
   const hero = `<section class="spot">
     <button class="featured" data-room="${featured}">${preview(featured)}
@@ -237,7 +237,8 @@ function publicChat(room,like) {
   const panel=$('#chat');
   panel.dataset.tab='public';
   const pinned=el('div',{class:'chat-pin',html:icon('pin')},el('span',{text:room.topic}));
-  panel.append(head,pinned,bodyWrap,area);
+  panel.append(head,bodyWrap,area);
+  if (room.topic) head.after(pinned);
   field.value=room.draft;
   let composing=false;
   field.oncompositionstart=()=>{composing=true;};
@@ -333,7 +334,7 @@ function below(id,r) {
   }
   $('#profile-card').append(el('div',{class:'pf-top'},
     channelMark(id,'channel-avatar'),
-    el('div',{},el('b',{text:r.name}),el('p',{text:r.topic}))));
+    el('div',{},el('b',{text:r.name}),el('p',{text:r.topic || r.title}))));
 }
 
 function player(id) {
@@ -428,7 +429,7 @@ setInterval(() => {
   const t = clock();
   for (const id of ordinary) {
     const r = rooms[id];
-    if (t < r.next || offAir(id) || (id===current && viewers?.busy)) continue;
+    if (!r.chat.length || t < r.next || offAir(id) || (id===current && viewers?.busy)) continue;
     add(r, ...nextLine(r));
     r.next = t + r.delay * (r.queue.length ? .45 + Math.random() * .46 : 1.1 + Math.random() * 1.4);
   }

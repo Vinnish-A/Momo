@@ -11,13 +11,17 @@ export function screen() {
 }
 
 export async function feed(id, renderer, onChop) {
-  const {setup} = await import('/motions/fixtures/platform/'+id+'.js');
+  const {setup, vacant} = await import('/motions/fixtures/platform/'+id+'.js');
   const scene = new THREE.Scene(), cfg = structuredClone(STAGE_CONFIG);
   scene.background = new THREE.Color(0x263444);
   const camera = new THREE.PerspectiveCamera(30,16/9,.02,40);
   camera.position.set(...cfg.camera.pos);
   camera.lookAt(...cfg.camera.look);
   scene.add(camera);
+  if (vacant) {
+    const channel=await setup({THREE,scene,camera,renderer});
+    return {scene,camera,channel,draw:channel.render};
+  }
   const rng = makeRng(id.charCodeAt(0)*73);
   const rig = await loadRig(MOMO_MODEL_URL,scene,cfg,rng);
   const V=THREE.Vector3;
