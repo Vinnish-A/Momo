@@ -4,7 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import base64, functools, re, threading
 from playwright.sync_api import sync_playwright
 
-ROOMS=('sing','momo','kitchen','game','study')
+ROOMS=('asmr','sing','momo','kitchen','game','study')
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*_): pass
 
@@ -57,7 +57,14 @@ def covers(public, *, watching=False):
                     f.perf.expression('warm_smile',.6,350,2800);
                     for(let i=0;i<36;i++)f.perf.update(.05);
                 }
-                f.draw(8.4,.04,.45);
+                if(id==='asmr'){
+                    // 左麦最后一次刷过时她刚好抬眼，手和刷子按同一时钟预热。
+                    for(let i=0;i<40;i++){
+                        f.channel.before(4.16,1/60);
+                        f.perf.update(1/60);
+                    }
+                    f.draw(4.16,1/60,0);
+                }else f.draw(8.4,.04,.45);
                 const shot=()=>r.domElement.toDataURL('image/jpeg',.93).split(',')[1];
                 const photos={[id]:shot()};
                 if(watching && id==='momo'){

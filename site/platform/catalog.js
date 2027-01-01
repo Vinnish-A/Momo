@@ -12,7 +12,7 @@ const levels = JSON.parse(localStorage.getItem('nengmao.volume') || '{}');
 const mixer = new Mixer(), renderer = screen(), video = renderer.domElement;
 const started = performance.now(), clock = () => (performance.now() - started) / 1000;
 const feeds = new Map();
-let current = null, active, viewers, featured = 'sing', frame, previous = 0;
+let current = null, active, viewers, featured = 'asmr', frame, previous = 0;
 
 const svg = paths => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const people = svg('<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>');
@@ -57,6 +57,7 @@ function draw() {
     mixer.update(t);
     const voice = !current && featured === 'sing' ? mixer.preview(t) : mixer.level();
     active.draw(t, Math.min(.08, dt), voice);
+    if (current==='asmr') mixer.listen(active.channel.audio());
     if (current==='sing' && !viewers.busy) parent.WW.visit.singing(voice,t);
   }
   frame = requestAnimationFrame(draw);
@@ -110,7 +111,7 @@ function directory(history = false, filter = '全部') {
   const full = !history && filter === '全部';
   if (offAir(featured)) featured='momo';
   const feature = rooms[featured];
-  const tabs = ['全部','游戏','音乐','美食','自习'].map(k =>
+  const tabs = ['全部','游戏','音乐','美食','助眠','自习'].map(k =>
     `<button data-filter="${k}" class="${filter === k ? 'on' : ''}">${k}</button>`).join('');
   const hero = `<section class="spot">
     <button class="featured" data-room="${featured}">${preview(featured)}

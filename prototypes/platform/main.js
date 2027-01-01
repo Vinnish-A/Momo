@@ -10,7 +10,7 @@ const renderer=screen(), video=renderer.domElement;
 const since=performance.now();
 const clock=()=> (performance.now()-since)/1000;
 const feeds=new Map();
-let current=null, active=null, joined=false, featured='sing', view='home', filter='全部';
+let current=null, active=null, joined=false, featured='asmr', view='home', filter='全部';
 const svg=paths=>'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
 const people=svg('<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>');
 const volume=muted=>svg('<path d="M3 9h4l5-4v14l-5-4H3z"/>'+(muted?'<path d="m16 10 5 5m0-5-5 5"/>':'<path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>'));
@@ -57,6 +57,7 @@ function draw(){
   previous=t;
   mixer.update(t);
   active?.draw(t,dt,!current&&featured==='sing'?mixer.preview(t):mixer.level());
+  if(current==='asmr')mixer.listen(active.channel.audio());
 }
 function frame(){
   if(active && clock()-previous>=1/40)draw();
@@ -69,7 +70,7 @@ function directory(){
   const list=isHistory?recent:ids.filter(id=>filter==='全部'||rooms[id].tag===filter);
   const full=!isHistory&&filter==='全部';
   const feature=rooms[featured];
-  const tabs=['全部','游戏','音乐','美食','自习'].map(k=>'<button data-filter="'+k+'" class="'+(filter===k?'on':'')+'">'+k+'</button>').join('');
+  const tabs=['全部','游戏','音乐','美食','助眠','自习'].map(k=>'<button data-filter="'+k+'" class="'+(filter===k?'on':'')+'">'+k+'</button>').join('');
   const hero='<section class="spot"><button class="featured" data-room="'+featured+'">'+preview(featured)+
     '<div class="caption"><h2>'+feature.title+'</h2><p>'+avatar(featured)+feature.name+'<i></i>'+feature.tag+'</p></div></button>'+
     '<div class="dots">'+ids.map(id=>'<button data-feature="'+id+'" class="'+(featured===id?'on':'')+'" title="'+rooms[id].title+'"></button>').join('')+'</div></section>';

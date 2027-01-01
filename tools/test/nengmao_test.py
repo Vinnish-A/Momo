@@ -44,7 +44,7 @@ def client(p):
 
 
 def check_layout(p, f):
-    # 按各元素真实外框核对五房，带入未发完的草稿和公屏消息。
+    # 按各元素真实外框核对六房，带入未发完的草稿和公屏消息。
     # Playwright 定位控制条时可能滚动文档，两次测量都从页首开始。
     geometry = """root => {
       root.ownerDocument.defaultView.scrollTo({top:0,behavior:'instant'});
@@ -56,18 +56,20 @@ def check_layout(p, f):
         p.set_viewport_size(dict(width=width,height=height))
         p.wait_for_function("document.querySelector('#nm-rail').offsetHeight>0")
         expected=p.locator('#player').evaluate(geometry)
+        assert p.locator('#nm-rail button').count()==5
         assert expected[-1][1]+expected[-1][3] <= height
         p.locator('#nm-rail [data-room=game]').click()
-        for name in ('game','study','sing','kitchen'):
+        for name in ('game','study','sing','kitchen','asmr'):
             if name!='game':
                 f.locator(f'#nm-rail [data-room={name}]').click()
             f.locator('#stage-host canvas').wait_for()
-            room_name={'kitchen':'游动小厨','study':'青禾','sing':'月眠','game':'弯道超车'}[name]
+            room_name={'asmr':'绒耳','kitchen':'游动小厨','study':'青禾','sing':'月眠','game':'弯道超车'}[name]
             assert f.locator('#topbar #site-name').inner_text()==room_name
+            assert f.locator('#nm-rail b').evaluate_all('nodes=>nodes.length===5 && nodes.every(n=>n.scrollWidth<=n.clientWidth+1)')
             assert f.locator('#topbar .brand-mark.channel-'+name).count()==1
             assert f.locator('#nm-rail [data-room=momo] b').inner_text()=='寞寞自习'
-            if name in ('game','kitchen'):
-                for n in (1,2,0):
+            if name in ('game','kitchen','asmr'):
+                for n in ((1,0) if name=='asmr' else (1,2,0)):
                     f.locator('#player').hover()
                     shot=f.locator('#shots button').nth(n)
                     shot.click()
@@ -85,7 +87,7 @@ def check_layout(p, f):
             assert actual==expected,(width,name,actual,expected)
         f.locator('#nm-rail [data-room=momo]').click()
         p.wait_for_function("!WW.desktop.browsing")
-    print('PASS 五房同版式、聊天隔离、机位、输入框和换房位置',flush=True)
+    print('PASS 六房同版式、聊天隔离、机位、输入框和换房位置',flush=True)
 
 
 with room() as p:
@@ -95,8 +97,17 @@ with room() as p:
         f.locator(f'[data-room="{name}"]').first.click()
     assert f.locator('#brand').inner_text().strip()=='能猫直播'
     assert f.locator('#brand img').get_attribute('src')=='/platform/nengmao.png'
-    for key,label in [('momo','寞寞自习'),('kitchen','游动小厨')]:
+    for key,label in [('momo','寞寞自习'),('kitchen','游动小厨'),('asmr','绒耳')]:
         assert label in f.locator(f'#page [data-room={key}]').inner_text()
+    for width,height in ((1280,720),(1920,1080)):
+        p.set_viewport_size(dict(width=width,height=height))
+        cards=f.locator('#page [data-room]')
+        assert cards.count()==6
+        assert cards.evaluate_all("nodes=>nodes.every(n=>n.getBoundingClientRect().bottom<=innerHeight)")
+    f.locator('.tabs button').filter(has_text='助眠').click()
+    assert f.locator('#page [data-room]').count()==1
+    assert f.locator('#page [data-room=asmr]').is_visible()
+    f.locator('#home').click()
     assert not p.locator('#launcher-home').is_visible()
     f.locator('.me').click()
     p.locator('.nt-btn.is-main:visible').first.click()
@@ -226,14 +237,15 @@ with room() as p:
         p.goto(origin+'/?at='+node+'&nowarm=1',wait_until='domcontentloaded')
         p.wait_for_function('WW.story.current?.room.moli && WW.story.current.room.can_leave',timeout=105000)
         assert p.evaluate('WW.story.current.room.moli.trigger')==trigger
-        p.evaluate("WW.desktop.leave('game')")
+        room_id='asmr' if trigger=='enter' else 'game'
+        p.evaluate("room=>WW.desktop.leave(room)",room_id)
         f.locator('#stage-host canvas').wait_for()
-        f.locator('.msg.is-her').filter(has_text='房管').wait_for(timeout=17500)
+        f.locator('.msg.is-her').filter(has_text='两边都关了' if room_id=='asmr' else '房管').wait_for(timeout=17500)
         f.locator('.nm-expelled').wait_for(timeout=8500)
         assert p.evaluate('WW.story.current.away && !WW.story.current.kick.cause')
-        assert f.locator('#page [data-room=game]').is_disabled()==(trigger=='shutdown')
+        assert f.locator(f'#page [data-room={room_id}]').is_disabled()==(trigger=='shutdown')
         f.locator('#page [data-room=momo]').first.click()
         p.wait_for_function("!WW.desktop.browsing && !WW.story.current.away")
-        assert p.locator('#nm-rail [data-room=game]').is_disabled()==(trigger=='shutdown')
+        assert p.locator(f'#nm-rail [data-room={room_id}]').is_disabled()==(trigger=='shutdown')
         print('PASS',node,trigger,'静默入房、逐客和回房',flush=True)
     assert not errors,errors[:5]

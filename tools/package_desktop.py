@@ -38,7 +38,7 @@ def stage(app, quick):
     for path in (ROOT/'Motions/site/fixtures/platform').iterdir():
         if path.suffix in ('.js','.mp3') and path.name != 'momo.js':
             files['motions/fixtures/platform/'+path.name] = path
-    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js'):
+    for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js'):
         files['motions/motions/'+name] = ROOT/'Motions/site/motions'/name
     for name in DESKTOP:
         files[name] = ROOT/'site'/name

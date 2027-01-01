@@ -23,7 +23,7 @@ export async function feed(id, renderer, onChop) {
   const V=THREE.Vector3;
   // 和自习室正片共用边缘光。方向朝向各自的窗、监听灯和显示器。
   const [side, color, strength] = {
-    study:[1,0xffdb90,.92], kitchen:[1,0xffba68,.69],
+    asmr:[1,0x9fcfff,.80], study:[1,0xffdb90,.92], kitchen:[1,0xffba68,.69],
     sing:[-1,0xcdadff,1.05], game:[1,0x8be0ff,1.12],
     momo:[-1,0xffac74,.88]
   }[id];

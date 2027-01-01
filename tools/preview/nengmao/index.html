@@ -28,7 +28,8 @@ button[aria-current=true] time{color:#bcf38e}
 <header>
 <svg viewBox="0 0 48 43" aria-hidden="true"><path fill="#b6fa70" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/><path fill="none" stroke="#17241e" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/><path fill="#17241e" d="M21 26v9l8-5z"/></svg>
 <h1>能猫直播 · 五间直播实机演示</h1><p>Windows · 01:32 · 含突发惊吓与敲门声</p>
-<a id="other" href="?moli=4c225b7e78870e8b">寞莉牌实机</a>
+<a id="asmr" href="?asmr=c19ceb0a113be5be">绒耳 ASMR</a>
+<a style="margin-left:0" id="other" href="?moli=4c225b7e78870e8b">寞莉牌实机</a>
 <a style="margin-left:0" href="52866116f095debc.mp4">上一版</a>
 <a style="margin-left:0" href="8f62aebe70d1f44f.mp4" download="能猫-桌面实机.mp4">下载 MP4 ↓</a>
 </header>
@@ -46,15 +47,25 @@ button[aria-current=true] time{color:#bcf38e}
 </main>
 <script>
 const video=document.querySelector('video'), download=document.querySelector('a[download]');
-if(new URLSearchParams(location.search).has('moli')){
-  document.title=document.querySelector('h1').textContent='能猫直播 · 寞莉牌';
-  document.querySelector('header p').textContent='Windows · 00:59 · 含突发惊吓与敲门声';
-  const other=document.querySelector('#other');
+const query=new URLSearchParams(location.search);
+const clip=query.has('asmr') ? {
+  link:'asmr', name:'绒耳 ASMR', info:'00:37 · 双声道 · 建议戴耳机',
+  file:'c19ceb0a113be5be.mp4',
+  chapters:[[0,'能猫直播'],[4.05,'左耳刷麦'],[10,'右耳刷麦'],[15.35,'指腹轻敲'],[20.05,'刷毛近景'],[28.6,'直播机位']],
+} : query.has('moli') ? {
+  link:'other', name:'寞莉牌', info:'00:59 · 含突发惊吓与敲门声',
+  file:'4c225b7e78870e8b.mp4',
+  chapters:[[0,'入局前'],[3.4,'在吗'],[10.4,'游动小厨'],[22.1,'弯道超车'],[31.5,'月眠'],[41.5,'青禾'],[54.9,'回房']],
+} : null;
+if(clip){
+  document.title=document.querySelector('h1').textContent='能猫直播 · '+clip.name;
+  document.querySelector('header p').textContent='Windows · '+clip.info;
+  const other=document.getElementById(clip.link);
   other.textContent='五房实机';
   other.href='./';
-  download.href='4c225b7e78870e8b.mp4';
-  download.download='能猫-寞莉牌.mp4';
-  const chapters=[[0,'入局前'],[3.4,'在吗'],[10.4,'游动小厨'],[22.1,'弯道超车'],[31.5,'月眠'],[41.5,'青禾'],[54.9,'回房']];
+  download.href=clip.file;
+  download.download='能猫-'+clip.name+'.mp4';
+  const chapters=clip.chapters;
   document.querySelector('nav').replaceChildren(...chapters.map(([at,title])=>{
     const button=document.createElement('button'), time=document.createElement('time');
     button.dataset.at=at;

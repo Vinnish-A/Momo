@@ -1,6 +1,7 @@
 // 房间推流和门外是两条独立声道。前者跟随播放器，后者只受平台总静音影响。
 const tracks={
   momo:[['/audio/sfx/real/rain_eaves_drips_loop.mp3',.44],['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.37]],
+  asmr:[['/audio/sfx/real/rain_eaves_drips_loop.mp3',.18]],
   study:[['/audio/sfx/rain_daytime_courtyard_birds_chatter_loop.mp3',.34],['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.45]],
   sing:[['/audio/music/now/hot_cocoa.mp3',.77],['/motions/fixtures/platform/humming.mp3',.91]],
   kitchen:[['/audio/games/ask/hot_oil_sizzle_or_soda_fizz.mp3',.26]],
@@ -12,6 +13,86 @@ const hits=['/audio/sfx/knock_hit_2.mp3','/audio/sfx/knock_hit_3.mp3','/audio/sf
 function channel(ctx,dest,level=1){
   const g=ctx.createGain();g.gain.value=level;g.connect(dest);return g;
 }
+// 把两段布料的细擦声分成短片，错开接缝，得到不会随每次往返重复的刷毛底声。
+// 音量和高频随毛刷与网罩的实际接触面积变化，离开网罩就收声。
+function brushTexture(ctx, takes) {
+  const rate=ctx.sampleRate;
+  const buffer=ctx.createBuffer(1,Math.floor(rate*4.73),rate);
+  const out=buffer.getChannelData(0);
+  for(let at=0;at<out.length;at+=Math.round(rate*.035)){
+    const samples=takes[Math.floor(Math.random()*takes.length)].getChannelData(0);
+    const n=Math.floor(rate*(.095+Math.random()*.16));
+    const speed=.58+Math.random()*.46;
+    const start=Math.floor(Math.random()*(samples.length-n*speed-1));
+    let power=0;
+    for(let i=0;i<n;i+=8)power+=samples[start+Math.floor(i*speed)]**2;
+    const gain=.053/Math.sqrt(.001+power*8/n);
+    for(let i=0;i<n;i++){
+      const x=start+i*speed,j=Math.floor(x);
+      const sample=samples[j]+(samples[j+1]-samples[j])*(x-j);
+      out[(at+i)%out.length]+=gain*sample*(.5-.5*Math.cos(2*Math.PI*i/n));
+    }
+  }
+  // 原始布料声里偶有大响和空隙。沿循环两侧一起估计能量，避免某一边忽然轻下去。
+  const power=new Float32Array(out.length);
+  const half=Math.round(rate*.075);
+  let sum=0;
+  for(let i=-half;i<out.length+half;i++){
+    sum+=out[(i+out.length)%out.length]**2;
+    if(i>=half){
+      sum-=out[(i-2*half+out.length)%out.length]**2;
+      power[i-half]=sum/(2*half);
+    }
+  }
+  for(let i=0;i<out.length;i++){
+    const trimmed=out[i]*.071/Math.sqrt(.0004+power[i]);
+    out[i]=.44*Math.tanh(trimmed/.44);
+  }
+  return buffer;
+}
+
+// 近耳保留细节，远耳稍晚、稍暗。画面左边始终对应耳机左声道。
+function ear(ctx,dest,side,texture,offset,sources) {
+  const input=ctx.createGain();
+  const direct=ctx.createStereoPanner();
+  direct.pan.value=side;
+  input.connect(direct).connect(dest);
+  const delay=ctx.createDelay(.01), shade=ctx.createBiquadFilter(), far=ctx.createStereoPanner();
+  delay.delayTime.value=.00054;
+  shade.frequency.value=2150;
+  far.pan.value=-side;
+  input.connect(delay).connect(shade).connect(far).connect(channel(ctx,dest,.24));
+  const source=ctx.createBufferSource(),high=ctx.createBiquadFilter(),low=ctx.createBiquadFilter();
+  source.buffer=texture;
+  source.loop=true;
+  high.type='highpass';
+  high.frequency.value=110;
+  const level=channel(ctx,input,0);
+  source.connect(high).connect(low).connect(level);
+  source.start(0,offset%texture.duration);
+  sources.push(source);
+  return {
+    rub(pressure){
+      const t=ctx.currentTime;
+      low.frequency.setTargetAtTime(2300+4600*pressure,t,.045);
+      const gain=level.gain;
+      gain.cancelScheduledValues(t);
+      gain.setTargetAtTime(.98*pressure,t,.026);
+      // 窗口被最小化、渲染停帧时，最后一帧不能让刷子一直响。
+      gain.setTargetAtTime(0,t+.095,.05);
+    },
+    tap(buffer){
+      const hit=ctx.createBufferSource();
+      hit.buffer=buffer;
+      hit.playbackRate.value=.88+Math.random()*.14;
+      hit.connect(channel(ctx,input,.26));
+      sources.push(hit);
+      hit.onended=()=>{const index=sources.indexOf(hit); if(index>=0)sources.splice(index,1);};
+      hit.start();
+    }
+  };
+}
+
 export class Mixer {
   constructor(){
     const c=this.ctx=new AudioContext();
@@ -53,14 +134,36 @@ export class Mixer {
     for(const v of this.data)sum+=v*v;
     return Math.min(1,Math.sqrt(sum/this.data.length)*8);
   }
+  async earSounds(){
+    const [a,b,...taps]=await Promise.all([
+      '/audio/sfx/cloth_linen_rustle_1.mp3','/audio/sfx/cloth_linen_rustle_2.mp3',
+      '/audio/sfx/real/finger_tap_soft_1.mp3','/audio/sfx/real/finger_tap_soft_3.mp3',
+      '/audio/sfx/real/finger_tap_soft_4.mp3','/audio/sfx/real/finger_tap_soft_5.mp3',
+    ].map(path=>this.load(path)));
+    return {texture:brushTexture(this.ctx,[a,b]),taps};
+  }
+  listen({left,right,tap}){
+    const pair=this.ears;
+    if(!pair)return;
+    pair.left.rub(left);
+    pair.right.rub(right);
+    if(tap){
+      const mic=tap<0?pair.left:pair.right;
+      mic.tap(pair.taps[pair.count++%pair.taps.length]);
+    }
+  }
   async tune(room,seconds){
     const key=this.key=Symbol();
     for(const source of this.sources)source.stop();
     this.sources=[];
     this.engine=null;
+    this.ears=null;
     if(!room)return;
     const c=this.ctx;
-    const buffers=await Promise.all(tracks[room].map(([path])=>this.load(path)));
+    const [buffers,earSounds]=await Promise.all([
+      Promise.all(tracks[room].map(([path])=>this.load(path))),
+      room==='asmr' ? (this.asmr??=this.earSounds()) : null,
+    ]);
     if(this.key!==key)return;
     const at=c.currentTime;
     const offset=seconds()+(room==='sing'?25:room==='study'?12:0);
@@ -74,6 +177,14 @@ export class Mixer {
       src.start(at,offset%(src.loopEnd||buffer.duration));
       this.sources.push(src);
     });
+    if(earSounds){
+      const {texture,taps}=earSounds;
+      this.ears={
+        left:ear(c,this.performance,-1,texture,offset,this.sources),
+        right:ear(c,this.performance,1,texture,offset+1.83,this.sources),
+        taps,count:0,
+      };
+    }
     if(room==='game'){
       const engine=this.engine=c.createOscillator();
       engine.type='sawtooth';
@@ -86,7 +197,7 @@ export class Mixer {
   // 主播停唱或停笔时，门外和房间底噪仍然独立。断流才切掉整间的声音。
   async reject(room){
     const c=this.ctx, key=this.key;
-    const gain = room==='sing' || room==='study' ? 0 : room==='game' ? .27 : 1;
+    const gain = room==='sing' || room==='study' || room==='asmr' ? 0 : room==='game' ? .27 : 1;
     this.performance.gain.setTargetAtTime(gain,c.currentTime,room==='sing' ? .045 : .09);
     this.air.gain.setTargetAtTime(room==='offline'?0:1,c.currentTime,.012);
     if(room!=='offline')return;
@@ -110,7 +221,7 @@ export class Mixer {
       src.buffer=buffer;
       src.playbackRate.value=(buffer===buffers[2]?1.65:1.15)+Math.random()*.17;
       src.connect(channel(this.ctx,this.air,.41));
-      src.onended=()=>{this.sources=this.sources.filter(s=>s!==src);};
+      src.onended=()=>{const index=this.sources.indexOf(src);if(index>=0)this.sources.splice(index,1);};
       this.sources.push(src);
       src.start();
     }
