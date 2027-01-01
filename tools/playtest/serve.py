@@ -49,6 +49,20 @@ def build(model):
     if not model:
         from experiments.recog3 import offline
         from mogents import critical, jest
+        # 私有试玩服不连接模型。起名和陪伴榜共用 Mogents 的本地审核。
+        from mogents.nickname import NicknameGatekeeper, NicknameSessionState
+
+        gate = NicknameGatekeeper(enable_live_probe=False)
+
+        async def offline_name(name, *, sid=""):
+            if not sid:
+                return gate.review(name).public_payload()
+            async with stage_routes.locked(sid) as current:
+                if not hasattr(current, "names"):
+                    current.names = NicknameSessionState()
+                return gate.review(name, current.names).public_payload()
+
+        stage_routes.review_nickname = offline_name
         critical.classify = offline.classify
         jest.read = offline.read
         original_speak = dialogue.speak

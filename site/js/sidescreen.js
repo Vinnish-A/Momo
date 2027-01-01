@@ -78,7 +78,7 @@
     tile(16, 52, w - 20, 29, '#2e3545');
     label('●  ' + t('pinned'), 25, 72, 14, muted);
     let bottom = 337;
-    const list = doc.querySelector('#chat .chat-list');
+    const list = WW.ui.chat.listEl;
     for (let row = list.lastElementChild; row; row = row.previousElementSibling) {
       if (!row.classList.contains('msg')) continue;
       const name = row.querySelector('.m-name')?.textContent;

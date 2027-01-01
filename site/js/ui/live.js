@@ -124,6 +124,7 @@
     st.count = n;
     if (n == null || doc.documentElement.classList.contains('off-air')) { $.count.hidden = true; return; }
     n += ui.viewers?.idleLit?.() || 0;
+    WW.desktopPlatform?.setCount(n);
     $.count.innerHTML = icon('user') + `<b>${esc(_.fmtNum(n))}</b>`;
     $.count.setAttribute('aria-label', t('viewersAria', { n }));
     $.count.hidden = false;
@@ -596,7 +597,7 @@
   function syncPlayback() {
     const scene = WW.story?.current;
     const hidden = doc.hidden && typeof scene?.player_paused === 'boolean' && !scene.away;
-    const on = cs.paused || hidden;
+    const on = cs.paused || hidden || !!WW.desktop?.offscreen;
     if (on === playbackHeld) return;
     playbackHeld = on;
     if (on) st.pausedAt = Date.now();
@@ -606,6 +607,7 @@
   }
   doc.addEventListener('visibilitychange', syncPlayback);
   WW.bus.on('story:node', syncPlayback);
+  WW.bus.on('desktop:watch', syncPlayback);
   live.paused = function (on, by = 'system') {
     on = !!on;
     const was = cs.paused;

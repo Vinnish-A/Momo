@@ -53,7 +53,7 @@
   // 暂停键先停本地。只有服务端明确返回播放状态时才对表，读档和重连也走这里。
   let syncingPlayer = false, playerChanged = false;
   function syncPlayer() {
-    if (!playerChanged || !running || syncingPlayer || typeof current?.player_paused !== 'boolean') return;
+    if (!playerChanged || !running || current?.away || syncingPlayer || typeof current?.player_paused !== 'boolean') return;
     const paused = WW.ui.live.isPaused();
     if (paused === current.player_paused) { playerChanged = false; return; }
     syncingPlayer = true;
@@ -150,6 +150,17 @@
       cleanup(()=>clearTimeout(t));
     };
     const send=(path,body={})=>queue(async()=>{
+      if (!valid()) return;
+      if (s.away && !s.kick.cause && WW.desktop?.offscreen) {
+        // 中途离房时动作可能已经完成。回到原拍后，使用新的票据补交一次。
+        const off=WW.bus.on('story:sync',view=>{
+          if (view.away) return;
+          off();
+          if (valid()) send(path,body);
+        });
+        cleanup(off);
+        return;
+      }
       // Keep the performance alive and hold its receipt until connectivity returns.
       if (!navigator.onLine) await new Promise(resolve => {
         window.addEventListener('online', resolve, {once:true,signal});
@@ -338,7 +349,7 @@
     window.sessionStorage?.removeItem('recovering-slot');
     if(!s.revision && WW.director.st.penNamed) await api.syncSessionState({pen_named:true});
     if(at) history.replaceState({jumpSid:api.getSid()},'');
-    if(s.away && !s.kick.cause) {await api.story('/return');s=await api.story();}
+    if(s.away && !s.kick.cause && !WW.desktop?.offscreen) {await api.story('/return');s=await api.story();}
     WW.store.set('liveSession',api.getSid());
     if(s.scene && (at || s.revision))restoreScene(s);
     running=true;
@@ -375,14 +386,50 @@
     disconnected=false;
     queue(async()=>{
       const s=await api.story();
-      if(s.away && !s.kick.cause) { await api.story('/return'); return render(await api.story()); }
+      if(s.away && !s.kick.cause && !WW.desktop?.offscreen) { await api.story('/return'); return render(await api.story()); }
       render(s);
     });
   });
-  window.addEventListener('pagehide',()=>{
+  // 关房和回房与点播、动作回执共用队列。连点不允许后一条请求先到。
+  let parked=false;
+  function changeRoom(out) {
+    return queue(async () => {
+      if (!running || current.ending) return;
+      if (out) {
+        if (!current.room?.joined || !current.room.can_leave) return;
+        const state=await api.story('/leave',{reason:'switch'});
+        if (!state.away || state.kick.cause || state.node!==current.node) return render(await api.story());
+        WW.store.set('nmLeft',true);
+        parked=true;
+        Object.assign(current,state);
+        sync(current);
+      } else if (current.away && !current.kick.cause) {
+        await api.story('/return');
+        const state=await api.story();
+        const resume=parked && !state.ending && !state.away && state.node===current.node &&
+          state.active?.[0]===current.active?.[0] && state.active?.[1]===current.active?.[1];
+        parked=false;
+        if (!resume) return render(state);
+        Object.assign(current,state);
+        sync(current);
+      }
+    });
+  }
+  function canDisconnect() {
+    return !sessionStorage.getItem('resume-story') && running && !current?.ending && !current?.away && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing',...WW.director.ladder].includes(current?.node);
+  }
+  async function closeApp() {
+    if (leaving || !canDisconnect()) return;
     leaving = true;
-    if(!sessionStorage.getItem('resume-story') && running && !current?.ending && !current?.away && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing',...WW.director.ladder].includes(current?.node))
+    WW.store.set('nmLeft',true);
+    return api.story('/leave');
+  }
+  window.addEventListener('pagehide',()=>{
+    if (!leaving && canDisconnect()) {
+      if (WW.desktop) WW.store.set('nmLeft',true);
       navigator.sendBeacon('./api/mogents/story/'+api.getSid()+'/leave');
+    }
+    leaving = true;
   });
   window.addEventListener('pageshow', event => {
     leaving = false;
@@ -396,5 +443,5 @@
     if (!current?.controls_available || current.active || current.away) return;
     render(await api.story('/controls',{ticket:current.ticket}));
   });
-  WW.story={at,choose:name=>chosen(name),start,update,refresh,asked,shots,controls,get current(){return current;}};
+  WW.story={at,changeRoom,closeApp,choose:name=>chosen(name),start,update,refresh,asked,shots,controls,get current(){return current;}};
 })(window);

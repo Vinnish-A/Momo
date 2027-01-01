@@ -231,6 +231,7 @@
   const scArea = el('div', { class: 'sc-area', 'aria-live': 'polite' });
   const bodyWrap = el('div', { class: 'chat-body' });
   const list = el('div', { class: 'chat-list', role: 'log', 'aria-live': 'off', tabindex: '0' });
+  chat.listEl = list;
   const empty = el('div', { class: 'chat-empty', text: t('chatEmpty') });
   const typingRow = el('div', { class: 'chat-typing', 'aria-live': 'polite' });
   const newBtn = el('button', { class: 'chat-new', type: 'button', hidden: true, html: icon('arrow-down') + esc(t('newMsgs')) });
@@ -2221,8 +2222,9 @@
     const put = (v) => {
       headCount = v;
       const sp = vwBtn.querySelector('span');
-      if (sp) sp.textContent = compactHeadText(v);
-      vwBtn.title = headText(v);
+      const visible = v + viewers.idleLit();
+      if (sp) sp.textContent = compactHeadText(visible);
+      vwBtn.title = headText(visible);
       if (ui.live && ui.live.setCount) ui.live.setCount(v);
     };
     if (!ms && !WW.controlHorror?.frozen) { put(n); renderViewers(); emit('viewers:count', { n }); return n; }
@@ -2263,7 +2265,7 @@
     row.scrollIntoView({ block: 'nearest' });
   };
   viewers.relight = function () { vwOut.clear(); vwPanel.hidden = true; renderViewers(); };
-  viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length;
+  viewers.idleLit = () => idleViewers().filter((v) => v.state !== 'grey').length + (WW.desktop?.quietViewers() || 0);
   function renderViewers() {
     const n = (headCount != null ? headCount : vList.length) + viewers.idleLit();
     if (ui.live) ui.live.refreshCount();

@@ -194,6 +194,11 @@
       Z.hold = true;
       await WW.story.start();
     };
+    if (WW.desktop) {
+      audio().unlock();
+      go().catch(e=>console.error('直播间启动失败', e));
+      return;
+    }
     if (WW.story.at || WW.outside.pending()) {
       audio().unlock();
       return go();
@@ -1168,12 +1173,25 @@
   }
   async function zHerHello(valid) {
     const C = chat(), S = stage(), B = zData();
-    await sleep(rand(700, 1100));
-    S.gaze('camera', { hold: 6000, blink: false });
-    await C.herType(B.her, { raw: true, force: true, noBody: true, glance: false });
-    bus().emit('story:zaima');
-    await sleep(rand(2200, 2800));
-    for (const l of B.after) { if (!valid()) return; mustSay(l.user, l.text); await sleep(rand(1500, 2300)); }
+    // 关窗后回到 hello，只接着说公屏上还没有的几句。
+    if (!st.said.zaimaProgress) {
+      await sleep(rand(700, 1100));
+      if (!valid()) return;
+      S.gaze('camera', { hold: 6000, blink: false });
+      await C.herType(B.her, { raw: true, force: true, noBody: true, glance: false, valid });
+      if (!valid()) return;
+      st.said.zaimaProgress = 1;
+      save();
+      bus().emit('story:zaima');
+      await sleep(rand(2200, 2800));
+    }
+    for (const l of B.after.slice(st.said.zaimaProgress - 1)) {
+      if (!valid()) return;
+      mustSay(l.user, l.text);
+      st.said.zaimaProgress++;
+      save();
+      await sleep(rand(1500, 2300));
+    }
     C.chatterOn = true;
   }
   // 催的时候发了别的：那种一两个字应付的，芝士顶回去；正经说话照样有人接。她盯着你的时候，只认「在吗」

@@ -688,7 +688,7 @@
 
   // ================================================================ 浏览器通知
   const N = root.Notification;
-  ui.notifyState = () => (!N || root.isSecureContext === false ? 'unsupported' : N.permission);
+  ui.notifyState = () => root.nengmao ? (_.get('bell',false) ? 'granted' : 'default') : (!N || root.isSecureContext === false ? 'unsupported' : N.permission);
   const notify = (ui.notify = {});
   notify.enabled = () => {
     const state = ui.notifyState();
@@ -734,7 +734,7 @@
       go.addEventListener('click', (e) => { e.stopPropagation(); ui.bell.enable(); });
       row.append(go);
     }
-    if (!home && state !== 'unsupported') {
+    if (!root.nengmao && !home && state !== 'unsupported') {
       const where = el('button', { class: 'nt-btn', type: 'button', text: t('ntWhere') });
       where.addEventListener('click', (e) => { e.stopPropagation(); notify.help(); });
       row.append(where);

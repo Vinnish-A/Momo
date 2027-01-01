@@ -1,5 +1,5 @@
 // 图鉴（data/dex.json）：玩家真的看到过的鬼图、真的听到过的她那几句。藏在「在吗」个人主页的相册里（homepage/index.html）。
-// 只存解锁位：cookie ww_dex = "1.<base64url 位图>.<称号 0/1>"，十年，SameSite=Lax，path=/。不进 localStorage / sessionStorage，
+// 网页用 ww_dex。能猫应用源不支持 cookie，改存跨局的 nengmao:dex，格式都是 1.<base64url 位图>.<称号 0/1>，
 // 所以被踢（director wipeLocal）、清除本站观看记录（store.wipeAll / director.resetAll，只删 ww_s 这个 cookie）都清不掉它；
 // 只有相册页底下的「清空图鉴」会清。解锁不提示、不打点，什么都不显示。
 //
@@ -30,14 +30,18 @@
   // ---------------------------------------------------------------- cookie
   const b64e = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const b64d = (s) => { try { const t = atob(String(s).replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; } catch (e) { return new Uint8Array(0); } };
+  const desktop = root.location.protocol === 'nengmao:';
+  const saved = () => desktop ? root.localStorage.getItem('nengmao:dex') :
+    /(?:^|;\s*)ww_dex=([^;]*)/.exec(doc.cookie || '')?.[1];
   function readCk() {
-    const m = /(?:^|;\s*)ww_dex=([^;]*)/.exec(doc.cookie || '');
-    const p = m ? decodeURIComponent(m[1]).split('.') : [];
+    const p = decodeURIComponent(saved() || '').split('.');
     bits = p[0] === '1' ? b64d(p[1] || '') : new Uint8Array(0);
     hasTitle = p[0] === '1' && p[2] === '1';
   }
   function writeCk() {
-    try { doc.cookie = `${CK}=1.${b64e(bits)}.${hasTitle ? 1 : 0}; path=/; max-age=${AGE}; SameSite=Lax`; } catch (e) { /* ignore */ }
+    const value = `1.${b64e(bits)}.${hasTitle ? 1 : 0}`;
+    if (desktop) return root.localStorage.setItem('nengmao:dex',value);
+    try { doc.cookie = `${CK}=${value}; path=/; max-age=${AGE}; SameSite=Lax`; } catch (e) { /* ignore */ }
   }
   readCk();
   const bitOn = (n) => n >= 0 && (n >> 3) < bits.length && !!(bits[n >> 3] & (1 << (n & 7)));
@@ -186,13 +190,13 @@
     title: () => hasTitle,
     titleText,
     // 相册页底下「清空图鉴」：位图和称号一起清
-    clear() { bits = new Uint8Array(0); hasTitle = false; try { doc.cookie = `${CK}=; path=/; max-age=0; SameSite=Lax`; } catch (e) { /* ignore */ } for (const fn of subs) { try { fn({ cleared: true, count: 0, total: total(), title: false }); } catch (e) { /* ignore */ } } },
+    clear() { bits = new Uint8Array(0); hasTitle = false; if (desktop) root.localStorage.removeItem('nengmao:dex'); else try { doc.cookie = `${CK}=; path=/; max-age=0; SameSite=Lax`; } catch (e) { /* ignore */ } for (const fn of subs) { try { fn({ cleared: true, count: 0, total: total(), title: false }); } catch (e) { /* ignore */ } } },
     reread() { readCk(); return count(); },
     onChange(fn) { subs.add(fn); return () => subs.delete(fn); },
     dev: {
       fill(k = 0.75) { for (const it of items.slice(0, Math.ceil(items.length * k))) if (!bitOn(it.bit)) bitSet(it.bit); changed(null); return count(); },
       unlock: (id) => unlock(id),
-      state: () => ({ count: count(), total: total(), title: hasTitle, cookie: (/(?:^|;\s*)ww_dex=([^;]*)/.exec(doc.cookie || '') || [])[1] || '' }),
+      state: () => ({ count: count(), total: total(), title: hasTitle, cookie: saved() || '' }),
     },
   };
 })(window);

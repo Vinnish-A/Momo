@@ -205,10 +205,13 @@
 
   // ---------------------------------------------------------------- 系统通知
   // 第二幕起，整局只在后台叫一次。结局的晚九点另算。
-  M.notifyState = () => { try { return 'Notification' in root ? root.Notification.permission : 'unsupported'; } catch (e) { return 'unsupported'; } };
+  M.notifyState = () => { if (root.nengmao) return WW.ui.notifyState(); try { return 'Notification' in root ? root.Notification.permission : 'unsupported'; } catch (e) { return 'unsupported'; } };
   M.sysNotify = () => root.isSecureContext !== false && M.notifyState() === 'granted' && WW.ui.bell.isOn();
   async function sysNotify(body, o, allowed) {
     if (!M.sysNotify()) return false;
+    if (root.nengmao) return root.nengmao.notify({
+      title:o.title || '寞寞', body, tag:o.tag || 'momo', silent:WW.desktop.muted
+    });
     try {
       const n = new root.Notification(o.title || '寞寞自习', { body, icon: WW.ui._.herAvatar, tag: o.tag || 'momo', silent: false });
       n.onclick = () => { try { root.focus(); n.close(); } catch (e) { /* ignore */ } };

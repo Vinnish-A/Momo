@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:">
+  <title>能猫</title>
+  <link rel="stylesheet" href="main.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/","@pixiv/three-vrm":"/vendor/three-vrm/three-vrm.module.js"}}</script>
+</head>
+<body>
+  <header><div class="wrap">
+    <button id="brand" aria-label="能猫首页">
+      <svg viewBox="0 0 48 43" width="44" aria-hidden="true">
+        <path fill="#17241e" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/>
+        <path fill="none" stroke="#b6fa70" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/>
+        <path fill="#b6fa70" d="M21 26v9l8-5z"/>
+      </svg>能猫
+    </button>
+    <nav><button id="home">首页</button><button id="history">最近看过</button></nav>
+    <div class="spacer"></div>
+    <button id="mute" title="平台静音" aria-label="平台静音"></button>
+    <button class="me" title="存档与设置">我</button>
+  </div></header>
+  <main class="wrap" id="page"></main>
+  <script type="module" src="catalog.js"></script>
+</body>
+</html>

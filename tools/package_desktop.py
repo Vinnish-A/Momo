@@ -1,0 +1,105 @@
+"""Build the Windows 能猫 client without replacing the standalone five-room prototype."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
+import argparse
+import platform_covers
+import shutil
+import package_client as client
+
+ROOT = client.ROOT
+BUILD = ROOT / 'build'
+OUT = BUILD / 'Nengmao-win-x64'
+APP = OUT / 'resources/app'
+SHELL = ROOT / 'tools/desktop'
+COVERS = APP / 'public/platform'
+DESKTOP = ('js/desktop-platform.js','css/desktop-platform.css','js/desktop.js',
+           'css/desktop.css','platform/catalog.html','platform/catalog.js')
+
+
+def runtime(electron):
+    if electron:
+        with ZipFile(electron) as archive:
+            archive.extractall(OUT)
+        (OUT / 'electron.exe').replace(OUT / 'Nengmao.exe')
+    if not (OUT / 'Nengmao.exe').is_file():
+        raise FileNotFoundError('Pass --electron for the first build')
+
+
+def stage(app, quick):
+    public = app/'public'
+    files = client.inventory()
+    # Only ship the production room and the catalog assets that it actually imports.
+    for name in ('feed.js','rooms.js','main.css','sound.js'):
+        files['platform/'+name] = ROOT/'site/platform'/name
+    files['avatar.png'] = files['motions/assets/avatar/selfie.png']
+    for path in (ROOT/'Motions/site/fixtures/platform').iterdir():
+        if path.suffix in ('.js','.mp3') and path.name != 'momo.js':
+            files['motions/fixtures/platform/'+path.name] = path
+    files['motions/motions/kitchen_cut.js'] = ROOT/'Motions/site/motions/kitchen_cut.js'
+    for name in DESKTOP:
+        files[name] = ROOT/'site'/name
+    for name,src in files.items():
+        path = public/name
+        path.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(src,path)
+    if not quick:
+        cover_module = public/'motions/fixtures/platform/momo.js'
+        shutil.copyfile(ROOT/'Motions/site/fixtures/platform/momo.js',cover_module)
+        platform_covers.covers(public)
+        cover_module.unlink()
+    for room in platform_covers.ROOMS:
+        name = room+'.jpg'
+        if quick:
+            shutil.copyfile(COVERS/name, public/'platform'/name)
+        else:
+            (public/name).rename(public/'platform'/name)
+    html = public/'index.html'
+    content = html.read_text().replace('<title>寞寞自习 · 直播中</title>', '<title>能猫</title>')
+    content = content.replace('</head>', '''<link rel="stylesheet" href="./css/desktop-platform.css">
+<link rel="stylesheet" href="./css/desktop.css">
+</head>''').replace('</body>', '''<script src="./js/desktop-platform.js"></script>
+<script src="./js/desktop.js"></script>
+</body>''')
+    assert 'src="./js/desktop.js"' in content
+    html.write_text(content)
+    for src in SHELL.iterdir():
+        if src.suffix in ('.cjs','.ps1') or src.name=='package.json':
+            shutil.copyfile(src,app/src.name)
+    for name in ('main.cjs','package.json','preload.cjs'):
+        if not (app/name).is_file():
+            raise FileNotFoundError(name)
+    print('能猫',len(files),'resources',OUT/'Nengmao.exe',flush=True)
+
+
+def bundle():
+    with TemporaryDirectory(dir=BUILD) as folder:
+        path=Path(folder)/'Nengmao-Windows-x64.zip'
+        with ZipFile(path,'w',compresslevel=3) as z:
+            for p in sorted(OUT.rglob('*')):
+                if p.is_file():
+                    mode = ZIP_STORED if p.suffix in client.MEDIA else ZIP_DEFLATED
+                    z.write(p,p.relative_to(BUILD),mode)
+        with ZipFile(path) as z:
+            if bad:=z.testzip():
+                raise ValueError(bad)
+        path.replace(BUILD/path.name)
+        print(BUILD/path.name)
+
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--electron',type=Path,help='Electron 45 Windows x64 zip')
+    parser.add_argument('--quick',action='store_true',help='reuse covers from the previous Nengmao build')
+    parser.add_argument('--zip',action='store_true')
+    args=parser.parse_args()
+    APP.parent.mkdir(parents=True,exist_ok=True)
+    runtime(args.electron)
+    with TemporaryDirectory(dir=BUILD) as tmp:
+        draft=Path(tmp)/'app'
+        stage(draft,args.quick)
+        if APP.exists():
+            APP.rename(Path(tmp)/'previous')
+        draft.rename(APP)
+    if args.zip:
+        bundle()

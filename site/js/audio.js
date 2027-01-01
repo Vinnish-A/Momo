@@ -270,10 +270,11 @@
 
   function buildGraph() {
     const G = {};
-    G.master = gainNode(want.volume, ctx.destination);
+    G.output = gainNode(WW.desktop?.silenced ? 0 : 1, ctx.destination);
+    G.master = gainNode(want.volume, G.output);
     // 暂停期间只放原来的歌，播放器音量仍管得住它。
     G.sceneOut = gainNode(1, G.master);
-    G.speechOut = gainNode(1, ctx.destination);
+    G.speechOut = gainNode(1, G.output);
     G.gate = gainNode(1, G.sceneOut);
     G.testBed = gainNode(1, G.gate);
     G.testVoice = gainNode(1, G.speechOut);
@@ -3398,6 +3399,7 @@
   // ------------------------------------------------------------ public API
   const safe = (fn, name) => function () { try { return fn.apply(null, arguments); } catch (e) { warn(name + ' failed:', e && e.message); return null; } };
   const api = {
+    silenceRoom(on) { if (graph) setF(graph.output.gain, on ? 0 : 1, 0.005); },
     __momo: true,
     init() { return api; },
     get started() { return started; },

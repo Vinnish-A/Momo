@@ -1313,7 +1313,7 @@
       case 'B':return finishEndingB(D);
       case 'dead': {
         // 她等笔等到头：门外的诅咒扑回来，当场就死。刷新回来只留死亡页
-        const waited=!s.kick.cause && waitingForPen.has(from);
+        const waited=!s.kick.cause && (waitingForPen.has(from) || WW.desktop?.missedDoor);
         if(!s.kick.cause && !waited)return deadEnd(D,{ledger:s.death});
         WW.knock.stop();
         await (waited?WW.outside.strikeDead({door:away}):WW.outside.end(s.kick));

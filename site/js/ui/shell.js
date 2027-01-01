@@ -30,9 +30,9 @@
   };
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) ui.titleMention(false); });
   ui.setOnAirTitle = (on) => { onAirTitle = !!on; applyTitle(); };
-  // 站名只会是寞寞的
   ui.setSiteName = function (s) {
-    if (s && !/寞寞/.test(String(s))) s = null;
+    if (WW.desktop) s = '能猫';
+    else if (s && !/寞寞/.test(String(s))) s = null;
     siteName = String(s || t('siteName'));
     for (const id of ['site-name', 'foot-name']) { const n = doc.getElementById(id); if (n) n.textContent = siteName; }
     const b = _.$('.brand'); if (b) b.setAttribute('aria-label', siteName);
@@ -110,7 +110,7 @@
   ui.notice = { reset() { _.set('noticeOk', false); initNotice(); }, render() { if (!_.get('noticeOk', false)) initNotice(); } };
 
   // ---------------------------------------------------------------- 开播提醒（铃铛）
-  const inpageOnly = () => root.isSecureContext === false || !root.Notification;
+  const inpageOnly = () => !root.nengmao && (root.isSecureContext === false || !root.Notification);
   ui.inpageOnly = inpageOnly;
   setInterval(() => {
     if (!_.get('bell', false) || !inpageOnly() || !ui.inpageNotify) return;
@@ -136,6 +136,13 @@
     set(ui.notify.enabled());
     b.addEventListener('click', () => toggleBell());
     function toggleBell() {
+      if (root.nengmao) {
+        const on = !ui.bell.isOn();
+        _.set('bell',on);
+        set(on);
+        _.emit('ui:bell',{on,permission:ui.notifyState()});
+        return;
+      }
       const on = b.classList.contains('is-on');
       if (on) { set(false); _.set('bell', false); _.emit('ui:bell', { on: false, permission: inpageOnly() ? 'unsupported' : N.permission }); return; }
       if (inpageOnly()) {

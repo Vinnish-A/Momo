@@ -18,7 +18,7 @@
     if (u.searchParams.has('fresh')) { wipeAll(); u.searchParams.delete('fresh'); root.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
   } catch (e) { /* ignore */ }
   // 换档在新文档里完成。旧页面的 pagehide 仍会保存离开时间，它不能盖掉选中的档。
-  const shared = new Set(['momo:save_slots', 'momo:active_slot', 'momo:ui.music', 'momo:ui.rain', 'momo:ui.lookSpeed', 'momo:ui.safe',
+  const shared = new Set(['momo:save_slots', 'momo:active_slot', 'momo:ui.music', 'momo:ui.rain', 'momo:ui.lookSpeed', 'momo:ui.safe', 'momo:ui.bell', 'momo:ui.bellAsked', 'momo:ui.platformMuted',
     'momo_sid', 'momo_session_taints']);
   const runKey = k => /^(ww[._]|momo[:_])/.test(k) && !shared.has(k);
   const ss = root.sessionStorage;

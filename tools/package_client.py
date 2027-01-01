@@ -34,6 +34,8 @@ def tracked(repo, *paths):
 def sources():
     for p in tracked(ROOT, 'site'):
         rel = p.relative_to('site')
+        if rel.as_posix() in {'js/desktop.js', 'js/desktop-platform.js', 'css/desktop.css', 'css/desktop-platform.css'}:
+            continue
         if rel.parts[0] in WEB_DIRS or rel.as_posix() in WEB_FILES:
             if rel.as_posix() != 'js/games/vr/README.md':
                 yield rel, ROOT / p
@@ -43,6 +45,8 @@ def sources():
         if p.parts[0] == 'site':
             rel = p.relative_to('site')
             if rel.parts[0] not in MOTION_DIRS and str(rel) not in ('room.js', 'eye-state.js'):
+                continue
+            if rel.is_relative_to('fixtures/platform') or rel.as_posix() == 'motions/kitchen_cut.js':
                 continue
             if rel.as_posix() in ('fixtures/eighth/render.js', 'fixtures/eighth/work00.jpg', 'motions/index.js') or rel.name.startswith('glory_'):
                 continue

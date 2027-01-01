@@ -194,6 +194,7 @@
 
   function switchSlot(mode, idx) {
     // 旧页只指定要进哪一格，存档在 core/store.js 里先于聊天、时钟和舞台加载。
+    WW.desktop?.switchSlot();
     sessionStorage.setItem('resume-story', mode + ':' + idx);
     const url = new URL(location.href);
     url.searchParams.delete('ending');
@@ -396,6 +397,7 @@
   const dead = () => WW.climax?.phase === 'dead_end';
   function enterLiveRoom() {
     if (slotBusy) return;
+    if (WW.desktop && !dead()) { closeLauncher(); return; }
     if (dead()) { currentView = 'saves'; renderPanel(); return; }
     closeLauncher();
     try {
@@ -458,7 +460,7 @@
 
   function renderSavesPanel() {
     const activeIdx = getActiveSlotIdx();
-    const playing = _.named();
+    const playing = _.named() && !WW.story?.current?.away;
     const grid = el('div', { class: 'lh-slots-grid' });
     readSlots().forEach((s, idx) => {
       const no = el('i', { class: 'lhs-no tnum', text: String(idx + 1) });
@@ -515,7 +517,7 @@
         el('button', {
           type: 'button',
           class: 'btn btn-ghost lh-back-btn',
-          html: icon('chev-l') + '<span>返回标题</span>',
+          html: icon('chev-l') + (WW.desktop ? '<span>返回</span>' : '<span>返回标题</span>'),
           onclick: () => { currentView = 'home'; renderPanel(); },
         }),
         el('div', { class: 'lh-subhead-tx' },
@@ -534,7 +536,7 @@
         el('button', {
           type: 'button',
           class: 'btn btn-primary',
-          html: icon('check') + '<span>进入自习室</span>',
+          html: icon('check') + (WW.desktop ? '<span>关闭</span>' : '<span>进入自习室</span>'),
           onclick: enterLiveRoom,
         })
       )
@@ -546,7 +548,15 @@
     panelHost.innerHTML = '';
     if (currentView === 'saves') panelHost.append(renderSavesPanel());
     else if (currentView === 'settings') panelHost.append(renderSettingsPanel());
-    else panelHost.append(renderHomeMenu());
+    else if (WW.desktop) {
+      const panel = renderSettingsPanel();
+      panel.querySelector('.lh-back-btn').onclick = closeLauncher;
+      const saves = el('button', {type:'button', class:'btn btn-primary', text:'存档',
+        onclick:()=>{ currentView='saves'; renderPanel(); }});
+      panel.querySelector('.lh-settings-foot').prepend(saves);
+      panel.querySelector('.lh-toggles').append(ui.notify.tip(true));
+      panelHost.append(panel);
+    } else panelHost.append(renderHomeMenu());
   }
 
   function ensureDom() {
@@ -584,7 +594,7 @@
     try { if (WW.stage) { WW.stage._manual?.(true); WW.stage.pause?.(true); } } catch (e) { /* ignore */ }
     renderPanel();
     rootEl.querySelector('.launcher-scrim').style.opacity = 0.4 + 0.6 * dark();   // 下午别压那么暗
-    startLoop();
+    if (!WW.desktop) startLoop();
     _.emit('launcher:open', { view: currentView });
     return true;
   }
@@ -616,7 +626,7 @@
   function bootLauncher() {
     ensureDom();
     if (sessionStorage.getItem('resume-story')) {sessionStorage.removeItem('resume-story');return;}
-    if (!shouldAutoBypass()) {
+    if (!WW.desktop && !shouldAutoBypass()) {
       openLauncher('home');
     }
   }

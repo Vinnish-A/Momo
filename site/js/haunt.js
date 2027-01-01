@@ -384,7 +384,7 @@
     return W;
   }
   function onHide() {
-    const D = H.D; if (!D) return;
+    const D = H.D; if (!D || WW.desktop?.offscreen) return;
     const st = D.st;
     H.hiddenAt = mono(); H.lastHiddenAt = now(); H.zaimaAt = 0; H.posted = { self: 0, crowd: 0 };
     clear(); endAway();

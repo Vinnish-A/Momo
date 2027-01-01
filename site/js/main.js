@@ -14,7 +14,7 @@ async function boot() {
     WW.stage = await createStage(host, { lighting: WW.lightNow(), mode: 'live', realEyeUrl: './img/eye/iris_real.png', warm: !noWarm });
     WW.stage.idle?.(true);
     WW.momo?.bindStage?.(WW.stage);   // 寞寞自己的身体状态跟着舞台走（js/world/momo.js）
-    if (WW.ui?.launcher?.isOpen?.()) { WW.stage._manual?.(true); WW.stage.pause?.(true); }
+    if (WW.ui?.launcher?.isOpen?.() || WW.desktop?.browsing) { WW.stage._manual?.(true); WW.stage.pause?.(true); }
   } catch (e) {
     console.error('stage failed', e);
     WW.stage = null;
@@ -34,6 +34,7 @@ async function boot() {
     WW.bus.on('music:ended', () => WW.ui.live?.setMusic?.({ ended: true }));
     WW.stage?.on?.('lightning', () => {});
   } catch (e) { console.error('audio wiring', e); }
+  if (WW.desktop) await WW.desktop.firstWatch;
   try { await WW.director.start(); } catch (e) { console.error('director', e); }
   if (WW.stage) { WW.sky.bind(); await WW.sky.place(); }
   // 直播里的歌单：从随便哪一首开始（下播以后和余波由 climax.js 管）

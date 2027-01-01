@@ -46,11 +46,11 @@
 
   const DH = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden');
   const DV = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
-  const realHidden = () => (DH && DH.get ? !!DH.get.call(doc) : false);
+  const realHidden = () => !!WW.desktop?.unfocused || (DH && DH.get ? !!DH.get.call(doc) : false);
   const realState = () => (DV && DV.get ? DV.get.call(doc) : 'visible');
 
   const canCap = () => !!(root.HTMLCanvasElement && HTMLCanvasElement.prototype.captureStream);
-  const canDoc = () => !!(root.isSecureContext && 'documentPictureInPicture' in root);
+  const canDoc = () => !!root.nengmao || !!(root.isSecureContext && 'documentPictureInPicture' in root);
   const canVid = () => !!(doc.pictureInPictureEnabled && canCap() && root.HTMLVideoElement && HTMLVideoElement.prototype.requestPictureInPicture);
   const canIos = () => !doc.pictureInPictureEnabled && canCap() && !!(root.HTMLVideoElement && HTMLVideoElement.prototype.webkitSetPresentationMode);
   const supported = () => canDoc() || canVid() || canIos();
@@ -76,6 +76,7 @@
     if (!shadow) return;
     shadow = false;
     try { delete doc.hidden; delete doc.visibilityState; } catch (e) { /* ignore */ }
+    WW.desktop?.trackVisibility();
     announce(true);
   }
   // 模块们上一次看到的是不是「藏着」：变了才合成一次 visibilitychange
@@ -103,7 +104,7 @@
 
   // ---------------------------------------------------------------- 互动的拍子：等你回来
   function syncHold() {
-    const want = P.on && (realHidden() || !!P.split);        // 分开的时候也压着：她不在椅子上
+    const want = P.on && (realHidden() || !!WW.desktop?.browsing || !!P.split);        // 分开的时候也压着：她不在椅子上
     if (want !== P.holdOn) {
       P.holdOn = want;
       try { const d = D(); if (d && typeof d.holdInteractive === 'function') d.holdInteractive(want); } catch (e) { console.warn('[pip] hold', e); }
@@ -114,6 +115,7 @@
     if (!P.holdOn) P.heldKind = null;
     P.pending = pend || (P.holdOn ? P.heldKind : null) || null;
   }
+  on('desktop:watch', syncHold);
   on('director:interactiveHeld', (p) => { P.heldKind = p && p.on !== false ? p.kind || 'beat' : null; syncHold(); paintHold(); });
   // 等着的那一行：她叫你，还是平台提示
   function holdLine() {
@@ -398,7 +400,9 @@ body.ww-pipw { min-height: 0; padding: 0; }
   function toBottom() { const l = listEl(); if (l) l.scrollTop = l.scrollHeight; }
   async function openDoc() {
     const chatEl = doc.getElementById('chat');
-    const pw = await root.documentPictureInPicture.requestWindow({ width: 420, height: 560 });
+    const pw = root.nengmao
+      ? root.open('about:blank','nengmao-pip','popup,width=420,height=560')
+      : await root.documentPictureInPicture.requestWindow({ width: 420, height: 560 });
     B.win = pw;
     const pd = pw.document;
     pd.title = doc.title;
