@@ -197,6 +197,13 @@ if (ROOT / 'tools/preview/glory').is_dir():
     app.mount('/glory', StaticFiles(directory=ROOT / 'tools/preview/glory', html=True), name='glory-preview')
 
 # 舞台和动作仍直接取自 Motions 子模块。
+# 老观众沿用平台上的头像，网页和安装包里使用同一张原图。
+@app.api_route('/platform/{name}.jpg', methods=['GET', 'HEAD'])
+def replay_portrait(name: str):
+    return FileResponse(MOTIONS / 'site/fixtures/platform/clips' / (name + '.jpg')) if name in PORTRAITS else Response(status_code=404)
+
+
+PORTRAITS = {p.stem for p in (MOTIONS / 'site/fixtures/platform/clips').glob('*.jpg')}
 app.mount('/motions', StaticFiles(directory=MOTIONS / 'site'), name='motions-site')
 app.mount('/', StaticFiles(directory=SITE, html=True), name='site')
 

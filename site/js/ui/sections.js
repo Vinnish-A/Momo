@@ -363,7 +363,7 @@
     if (v.thumb || !WW.stage || !WW.stage.snapshot) return;
     try { v.thumb = WW.stage.snapshot({ width: 384, height: 216, type: 'image/jpeg', quality: 0.8 }); } catch (e) { /* ignore */ }
   }
-  function card(v) {
+  function card(v, match) {
     if (v.today) todayThumb(v);
     const isPinnedHidden = HIDDEN_VOD_IDS.has(v.id);
     const a = el('a', {
@@ -391,7 +391,11 @@
     a.append(th, el('h3', { class: 'vod-title', text: v.title }), meta);
     if (seen != null && seen < (v.plays || 0)) climbPlays(plays.querySelector('b'), seen, v.plays, a);
     if (playsSeen[v.id] !== (v.plays || 0)) { playsSeen[v.id] = v.plays || 0; savePlays(); }
-    a.addEventListener('click', (e) => { e.preventDefault(); openVod(v.id); });
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (match) WW.vod.pendingSeek = {id:v.id,t:Math.max(0,match.t-5)};
+      openVod(v.id);
+    });
     return a;
   }
 
@@ -494,7 +498,8 @@
         const kw = q.toLowerCase();
         out = out.filter((it) => {
           const v = it.vod;
-          return String(v.title || '').toLowerCase().includes(kw) || String(v.desc || '').toLowerCase().includes(kw) || String(it.day).includes(kw);
+          if (v.synthetic) it.match = v.later.find(l => l.user.toLowerCase().includes(kw) || l.text.toLowerCase().includes(kw));
+          return String(v.title || '').toLowerCase().includes(kw) || String(v.desc || '').toLowerCase().includes(kw) || String(it.day).includes(kw) || it.match;
         });
       }
     }
@@ -570,7 +575,7 @@
     if (!slice.length) {
       grid.append(el('div', { class: 'empty', text: '找不到' }));
     } else {
-      for (const it of slice) grid.append(card(it.vod));
+      for (const it of slice) grid.append(card(it.vod,it.match));
     }
     wrap.append(grid);
 

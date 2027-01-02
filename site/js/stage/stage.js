@@ -886,11 +886,12 @@ export async function createStage(host, opts = {}) {
       !perf.ph && rig.phoneState !== 'held' && !perf.typingOn && perf.penInHand &&
       (perf.forceWrite || (perf.writeActive && !perf.writePause)));
   }
+  let replayCue, replayStill = false;
   let penSound = false;
   function syncPen() {
     // 空椅子的笔声由那段剧情自己控制。
     if (absent.on) { penSound = null; return; }
-    const on = writing() && !!rig.penOn && !rig.penMute;
+    const on = !replayCue && writing() && !!rig.penOn && !rig.penMute;
     if (on !== penSound) { penSound = on; emit('pen', { on }); }
   }
   const frameHeld = () => loop.freeze || perf.bodyFrozen === 'room';
@@ -994,7 +995,7 @@ export async function createStage(host, opts = {}) {
       }
     }
     if (camDirty && camState.shot === 'stream' && !dolly.anim) applyCamera();
-    if (corr.act.jerk) jerkStep(dt); else perf.update(dt);
+    if (corr.act.jerk) jerkStep(dt); else if (!replayStill) perf.update(dt);
     const nextInviteZ = perf.layers.body?.name === 'qbox_invite_t5' ? rig._ibCameraDeltaZ ?? 0 : 0;
     if (inviteZ !== nextInviteZ) {
       inviteZ = nextInviteZ;
@@ -5407,6 +5408,45 @@ vec3 wwBangs(vec3 p) {
     faces: () => Object.keys(FACES),
     riseForOrder() { return perf.riseForOrder(); },
     prepareReply() { return perf.prepareReply(); },
+    // 只停下桌前的动作。雨、灯光、播放器和直播间各走自己的时间。
+    replayRest(cue, t, held, seeking) {
+      const changed = replayCue !== cue;
+      replayCue = cue;
+      replayStill = false;
+      const advance = seconds => {
+        const n = Math.ceil(seconds*16);
+        for (let i=0; i<n; i++) perf.update(seconds/n);
+      };
+      perf.paused = false;
+      try {
+        if (seeking && (changed || cue || perf.layers.body?.name?.startsWith('rest_'))) {
+          // 从同一个写字姿势重建，不能把上一段的手、笔或椅背带过来。
+          perf.idle(true);
+          api.resumeWriting();
+          advance(3);
+        }
+        if (cue) {
+          if (changed || seeking) {
+            perf.idle(false);
+            api.play(cue.pose, {now:true,force:true});
+            if (seeking || held) advance(Math.min(t-cue.at,12));
+          }
+          if (held) {
+            const body=perf.layers.body;
+            if (body?.name!==cue.pose || body.params.i!==body.params.steps.length-1)
+              throw Error('回放还没有摆好姿势 '+cue.pose);
+            replayStill=true;
+          }
+        } else if (changed && !seeking) {
+          perf.idle(true);
+          void perf.freeHandsForControls();
+        }
+      } finally {
+        syncPaused();
+        syncPen();
+      }
+      if (seeking) render();
+    },
     resumeWriting() {
       setShot('stream');
       perf.gaze(null);

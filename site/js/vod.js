@@ -374,9 +374,64 @@
     return lineCache[who] ||= [...new Set(V.D.data.vods.vods.flatMap((v) => (v.pool && v.pool[who]) || []).map((x) => (typeof x === 'string' ? x : x.text)).filter((x) => !ONE_DAY.test(x)))];
   }
   const _clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  // 旧号的名字只进当年的公屏。退场日和第二天的问候都按同一份名册定位。
+  const visitsByDay = new Map(), dayScenes = new Map();
+  function indexVisits(viewers) {
+    visitsByDay.clear();
+    dayScenes.clear();
+    for (const [user, row] of Object.entries(viewers)) {
+      const [[first, hello], [recent, news], [last, bye]] = row.visits;
+      visitsByDay.set(first, {user, text:hello, early:true});
+      visitsByDay.set(recent, {user, text:news});
+      visitsByDay.set(last, {user, text:bye, exit:row});
+      if (row.next) visitsByDay.set(last+1, {user:row.next[0], text:row.next[1]});
+    }
+  }
+
+  function archiveDay(day, duration) {
+    if (dayScenes.has(day)) return dayScenes.get(day);
+    const {rests, talk, viewers} = V.D.data.vods.archive;
+    const random = seedRng('room/' + day);
+    const int = n => Math.floor(random()*n);
+    const visit = visitsByDay.get(day);
+    const later = [], breaks = [];
+    function say(t,user,text) {
+      later.push({t,user,text,avatar:viewers[user]?.avatar});
+    }
+    // 每轮专注二十五分钟。放笔、趴下和回来以后起身的时间都留在五分钟内。
+    for (let i=0; i<Math.floor(duration/1800); i++) {
+      const start = i*1800+1500;
+      const exit = visit?.exit?.round === i ? visit.exit : null;
+      const at = start + 5 + int(32);
+      const pose = exit?.pose || rests[int(rests.length)];
+      const still = exit ? at+12 : null;
+      const until = exit ? still+exit.away : at+38+int(194);
+      breaks.push({at,pose,still,until});
+      if (exit) say(at-4-int(12),visit.user,visit.text);
+    }
+    if (visit && !visit.exit) say(visit.early ? 28+int(130) : 220+int(duration-310),visit.user,visit.text);
+    // 普通闲聊也穿插在旧号仍然活跃的日子里。按日期取样，重开和倒带不换人。
+    const guests = Object.keys(viewers).filter(name => {
+      const dates = viewers[name].visits;
+      return name!==visit?.user && day>dates[0][0] && day<dates[2][0];
+    });
+    const rounds = breaks.slice(), topics = talk.slice();
+    const count = Math.min(guests.length,1+int(3));
+    for (let i=0; i<count; i++) {
+      const {at} = rounds.splice(int(rounds.length),1)[0];
+      const [question,reply] = topics.splice(int(topics.length),1)[0];
+      const t = at-1400+int(1280);
+      say(t,guests.splice(int(guests.length),1)[0],question);
+      say(t+6+int(14),'寞寞',reply);
+    }
+    const scene = {breaks,later:later.sort((a,b)=>a.t-b.t)};
+    dayScenes.set(day,scene);
+    return scene;
+  }
+
   function buildSyntheticVod(dayNum) {
     const d = Math.max(1, Math.min(1030, Math.round(+dayNum || 1)));
-    const id = 'd' + String(d).padStart(4, '0');
+    const id = d===1 ? 'opening-day' : 'd' + String(d).padStart(4, '0');
     const R = seedRng('arch_' + id);
     const isWeekendMatinee = d % 11 === 0;
     const lighting = isWeekendMatinee ? 'day' : 'night';
@@ -386,7 +441,17 @@
     const thumb = thumbPool[d % thumbPool.length];
     const pick = (a) => a[Math.floor(R() * a.length)];
     const pool = {};
-    for (const [who, from, to] of CAST) if (d >= from && d <= to) pool[who] = commonLines(who);
+    // 一晚只取几句闲话，别把历年的台词全念一遍。
+    const chatRandom = seedRng('chat/'+d);
+    for (const [who, from, to] of CAST) {
+      if (d<from || d>to) continue;
+      const lines = commonLines(who).slice();
+      const count = who==='寞寞' ? 5 : 8;
+      pool[who] = [];
+      while (lines.length && pool[who].length<count) {
+        pool[who].push(lines.splice(Math.floor(chatRandom()*lines.length),1)[0]);
+      }
+    }
     const people = Object.keys(pool).filter((who) => who !== '寞寞');
     const replay = [{ t: 2 + Math.floor(R() * 3), user: '寞寞', text: lighting === 'day' ? '下午接着写' : pick(['晚自习开始啦', '晚自习', '晚上好呀']), kind: 'her' }];
     let t = replay[0].t;
@@ -395,11 +460,12 @@
       replay.push({ t, user: who, text: pick(HELLO[who]) });
     }
     // 多数场次没有人评论
-    const comments = R() < 0.3 ? [{ at: _clock(600 + Math.floor(R() * 7000)), ...pick(COMMENTS) }] : [];
+    const comments = R() < 0.3 && d>=5 ? [{ at: _clock(600 + Math.floor(R() * 7000)), ...pick(COMMENTS.filter(c => people.includes(c.user))) }] : [];
     return {
       id,
       day: d,
       synthetic: true,
+      ...archiveDay(d,durSec),
       title: dayTitle(d),
       lighting,
       start: isWeekendMatinee ? '14:00' : '21:00',
@@ -418,6 +484,7 @@
   // ---------- 列表 ----------
   V.init = function (D, opts = {}) {
     V.D = D;
+    indexVisits(D.data.vods.archive.viewers);
     const S = D.st;
     S.vodPlays = S.vodPlays || {};
     const rs = runStateApi.get();
@@ -448,7 +515,12 @@
     B.on('vod:open', ({ id }) => open(id));
     B.on('vod:time', ({ id, t, rate }) => tick(id, t, rate));
     B.on('vod:seek', ({ id, t }) => seek(id, t));
-    B.on('vod:rate', ({ rate }) => V.stage?.setSpeed?.(rate));
+    B.on('vod:volume', ({value, muted}) => {
+      if (!V.cur) return;
+      V.cur.volume = muted ? 0 : value;
+      V.cur.sound?.setVolume(V.cur.volume);
+    });
+    B.on('vod:rate', ({ rate }) => { V.stage?.setSpeed?.(rate); V.cur?.sound?.setRate(rate); });
     B.on('vod:play', () => { V.stage?.pause?.(false); WW.audio?.vodPause?.(false); dropSlate(V.cur); });
     B.on('vod:pause', () => { V.stage?.pause?.(true); WW.audio?.vodPause?.(true); });
     B.on('vod:close', close);
@@ -463,6 +535,7 @@
   }
 
   function find(id) {
+    if (id==='opening-day') return buildSyntheticVod(1);
     const hit = V.list.find((v) => v.id === id) || (V.clipVod && V.clipVod.id === id ? V.clipVod : null);
     if (hit) return hit;
     const m = /^d(\d{4})$/.exec(String(id || ''));
@@ -501,21 +574,22 @@
     const normT = (x) => String(x || '').trim();
     const isHum = (x) => HUM.test(normT(x).replace(/[~～！!？?]+$/, ''));
     const count = (x) => { const k = normT(x); said.set(k, (said.get(k) || 0) + 1); if (isHum(k)) hums++; };
-    const ok = (x) => { const k = normT(x); return (said.get(k) || 0) < 2 && !(isHum(k) && hums >= 3); };
+    const uses = vod.synthetic ? 1 : 2;
+    const ok = (x) => { const k = normT(x); return (said.get(k) || 0) < uses && !(isHum(k) && hums >= 3); };
     for (const l of vod.replay || []) count(l.text);
     for (const l of vod.later || []) count(l.text);
     for (const m of vod.moments || []) for (const l of m.lines || []) count(l.text);
     const txt = (x) => (typeof x === 'string' ? x : x.text);
     const leftUses = () => {
       let n = 0; const seen = new Set();
-      for (const u of users) for (const x of p0[u]) { const k = normT(txt(x)); if (seen.has(k) || isHum(k)) continue; seen.add(k); n += Math.max(0, 2 - (said.get(k) || 0)); }
+      for (const u of users) for (const x of p0[u]) { const k = normT(txt(x)); if (seen.has(k) || isHum(k)) continue; seen.add(k); n += Math.max(0, uses - (said.get(k) || 0)); }
       return n + Math.max(0, 3 - hums);
     };
     const t0 = Math.max(60, lastRep) + 2 + R() * 4;
     const budget0 = leftUses();
     const step = (t) => (t < t0 + 540 && out.length < budget0 * 0.4 ? 4 + R() * 7 : Math.max(6, (dur - 4 - t) / Math.max(1, leftUses())) * (0.5 + R()));
     for (let t = t0; t < dur - 4; t += step(t)) {
-      if (inMoment(vod, t)) continue;
+      if (inMoment(vod, t) || (vod.synthetic && vod.later.some(l=>Math.abs(t-l.t)<22))) continue;
       const after = afters.filter((m) => t > m.at).pop();
       const herAfter = after && after.after['寞寞'];
       const p = herAfter ? Object.assign({}, p0, { 寞寞: herAfter.map((x) => (typeof x === 'string' ? x : x)) }) : p0;
@@ -554,7 +628,10 @@
       for (const a of m.acts || []) if (!STATE_ACTS.has(a.do)) ev.push({ t: m.at + a.dt, act: a, m });
       ev.push({ t: momentTime(m), found: m });
     }
-    return ev.sort((a, b) => a.t - b.t);
+    const ordered = ev.sort((a, b) => a.t - b.t);
+    if (!vod.breaks) return ordered;
+    return ordered.filter(e => !isHerUser(e.line.user) ||
+      !vod.breaks.some(b => e.t >= b.at && e.t < b.until+6));
   }
   const STATE_ACTS = new Set(['count', 'cover']);
   function tracksOf(vod) {
@@ -579,6 +656,8 @@
     if (!vod) return;
     if (vod.id === 'd0001' || vod.day === 0) vod = normalizeVodItem(vod, runStateApi.get());
     close();
+    const startAt = V.pendingSeek?.id===id ? V.pendingSeek.t : null;
+    V.pendingSeek = null;
     const S = st();
     const cut = cutoffs(vod);
     const cur = (V.cur = { vod, id: vod.id, lastT: -1, pt: -1, base: baseTime(vod), sameAt: null, cut,
@@ -603,6 +682,9 @@
         V.stage = s;
         s.idle?.(true);
         s.setRain?.(true);
+        if (vod.breaks) s.on('pen', ({on}) => {
+          if (V.cur===cur) cur.sound?.pen(on);
+        });
         if (vod.empty) { if (s.hideHer) s.hideHer(true); else s.shot?.('empty'); }
         const s0 = ui().vodPlayer?.state?.();
         if (s0 && s0.id === vod.id) ongoing(cur, s0.t, s0.rate || 1);
@@ -613,8 +695,13 @@
     if (V.cur !== cur) return;
     ui().vodPlayer?.buffer?.(false);
     const vDay = typeof vod.day === 'number' ? vod.day : 1031;
-    WW.audio?.vod?.({ music: vod.music === null || vDay === 0 ? null : (vod.music || eraMusic(vod)), age: Math.max(0, ((WW.clock ? WW.clock.dayNumber() : 1031) - vDay) / 365) });
-    if (V.pendingSeek && V.pendingSeek.id === vod.id) { const t = V.pendingSeek.t; V.pendingSeek = null; ui().vodPlayer?.seek?.(t, true); }
+    cur.sound = WW.audio?.vod?.({ archive:!!vod.breaks, music: vod.music === null || vDay === 0 ? null : (vod.music || eraMusic(vod)), age: Math.max(0, ((WW.clock ? WW.clock.dayNumber() : 1031) - vDay) / 365) });
+    const playback = ui().vodPlayer.state();
+    cur.sound?.setVolume(cur.volume ?? .8);
+    cur.sound?.setRate(playback.rate);
+    V.stage?.setSpeed(playback.rate);
+    if (!playback.playing) { V.stage?.pause(true); cur.sound?.pause(); }
+    if (startAt != null) ui().vodPlayer.seek(startAt,true);
     if (cur.lastT < 0) tick(vod.id, 0, 1);
   }
 
@@ -720,6 +807,7 @@
       }
       cur.pt = t;
     }
+    archivePose(cur,t,false);
     applyState(cur, t);
     syncTrack(cur, s);
     if (cur.vod.clip && !cur.ended && t >= cur.vod.durSec - 0.05) { cur.ended = true; clipEnd(cur); }
@@ -742,7 +830,17 @@
     S.vodMoments.push(key); V.D?.save?.();
     bus()?.emit('vod:moment', { vod: vodId, id: m.id, key: !!m.key });
   }
+  function archivePose(cur,t,seeking) {
+    if (!cur.vod.breaks || !V.stage) return;
+    const cue = cur.vod.breaks.find(b => b.at<=t && t<b.until);
+    const held = !!cue?.still && t>=cue.still;
+    if (!seeking && cur.rest===cue && cur.held===held) return;
+    cur.rest=cue;
+    cur.held=held;
+    WW.action.replay(V.stage,cue,t,held,seeking);
+  }
   function ongoing(cur, t, rate) {
+    if (cur.vod.breaks) { archivePose(cur,t,true); return; }
     if (!V.stage) return;
     let hold = null;
     for (const e of cur.ev) {
@@ -1138,6 +1236,7 @@
     cur.pt = t;
     applyState(cur, t);
     ongoing(cur, t, P?.state?.()?.rate || 1);
+    cur.sound?.seek(t);
     if (cur.track) { try { cur.track.currentTime = t; } catch (e) { /* ignore */ } }
     if (cur.vod.clip && t < cur.vod.durSec - 0.5) { cur.ended = false; cur.slate?.remove(); cur.slate = null; }
     if (cur.rev) revSeek(cur, t);

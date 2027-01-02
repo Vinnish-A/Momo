@@ -286,7 +286,14 @@
     catch (e) { endTrack(actor, false); throw e; }
   }
 
+  // 回放用自己的舞台和时钟，不占用正在直播的点播窗口。
+  function replay(stage, cue, t, held, seeking) {
+    if (cue && !stage.has(cue.pose)) throw Error('回放动作不存在 '+cue.pose);
+    stage.replayRest(cue, t, held, seeking);
+  }
+
   WW.action = {
+    replay,
     frame, endTrack,
     ready,
     resolve,

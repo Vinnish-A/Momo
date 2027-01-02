@@ -600,9 +600,9 @@
       return segs[k];
     }
     function startSession(r) {
-      const s = { gate: gainNode(0, BUS('actions')), active: new Set(), next: 0, timer: null, r, first: true };
+      const s = { gate: gainNode(0, cfg.output || BUS('actions')), active: new Set(), next: 0, timer: null, r, first: true };
       setP(s.gate.gain, 1, 0.006);
-      if (sound === 'pen') s.gate.connect(graph.closePen);
+      if (sound === 'pen' && !cfg.output) s.gate.connect(graph.closePen);
       s.next = ctx.currentTime + 0.003;
       const fix = delayFix(r);
       const tick = () => {
@@ -3258,6 +3258,7 @@
   function vodStop() {
     const s = vodState; vodState = null;
     if (!s) return;
+    s.pen?.set(false);
     try { s.el.pause(); s.el.removeAttribute('src'); s.el.load(); } catch (e) { /* ignore */ }
     for (const n of s.nodes) { try { n.stop && n.stop(); } catch (e) { /* ignore */ } try { n.disconnect(); } catch (e) { /* ignore */ } }
     if (started) setP(graph.duck.gain, 1, 0.03);
@@ -3278,6 +3279,9 @@
     // chain: in -> (mono) -> hp -> lp -> soft clip -> out ; hiss -> out
     const out = gainNode(db(opts.gain || 0), graph.vod);
     const inp = ctx.createGain();
+    if (opts.archive) s.pen = grainPlayer('pen', {
+      output:inp, rate:()=>s.rate || 1, jitterDb:()=>rnd(-3,0), gap:()=>rnd(.04,.18), enterMid:true,
+    });
     const monoize = age >= 0.5;
     if (monoize) { inp.channelCount = 1; inp.channelCountMode = 'explicit'; inp.channelInterpretation = 'speakers'; }
     const hpF = ctx.createBiquadFilter(); hpF.type = 'highpass'; hpF.frequency.value = 70 + 60 * age;
@@ -3331,8 +3335,13 @@
     return {
       el,
       stop: vodStop,
+      pen(on) { s.pen?.set(on); },
+      setVolume(value) {
+        s.volume = value;
+        if (!s.paused) setP(out.gain, value*db(opts.gain || 0), .01);
+      },
       pause() { s.paused = true; try { el.pause(); } catch (e) { /* ignore */ } setP(out.gain, 0, 0.01); },
-      resume() { s.paused = false; if (!s.noMusic) el.play().catch(() => null); setP(out.gain, db(opts.gain || 0), 0.01); },
+      resume() { s.paused = false; if (!s.noMusic) el.play().catch(() => null); setP(out.gain, (s.volume ?? 1)*db(opts.gain || 0), 0.01); },
       setRate(r) { s.rate = r; try { el.playbackRate = r; } catch (e) { /* ignore */ } },
       seek(t) { try { if (el.duration) el.currentTime = t % el.duration; } catch (e) { /* ignore */ } },
     };
