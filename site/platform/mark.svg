@@ -12,11 +12,12 @@
   </defs>
   <style>
     .tile {fill:url(#sky)}
-    .iris .tile,.closed .tile {fill:url(#night)}
+    .iris .tile,.near .tile,.closed .tile {fill:url(#night)}
     .left .pupil {transform:translate(-45px,3px)}
     .right .pupil {transform:translate(37px,3px)}
-    .lid,.texture,.blink .pupil,.closed .pupil,.iris .pupil {display:none}
-    .blink .lid,.closed .lid,.iris .texture {display:inline}
+    .lid,.texture,.blink .pupil,.closed .pupil,.iris .pupil,.near .pupil {display:none}
+    .blink .lid,.closed .lid,.iris .texture,.near .texture {display:inline}
+    .near .texture {transform-origin:128px 124px;transform:scale(1.57)}
   </style>
   <rect class="tile" width="256" height="256" rx="53"/>
   <path fill="white" d="M128 41C181 41 224 79 224 125S181 212 128 212Q99 212 76 197Q59 207 36 209Q29 209 33 203Q46 188 49 174Q32 154 32 125C32 79 75 41 128 41Z"/>

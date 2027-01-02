@@ -39,8 +39,9 @@ def client(p):
     p.route('**/*', route)
     p.add_init_script("""if(window===top) {
       window.notices=[];
-      window.marks=[];
+      window.marks=[];window.markActs=[];
       window.nengmao={
+        setAct:act=>markActs.push(act),
         setMark:key=>marks.push(key),
         onFocus:f=>window.changeFocus=f, onActivate:f=>window.activate=f,
         onTray:f=>window.changeTray=f,
@@ -483,6 +484,7 @@ with room() as p:
     f.locator('#brand svg.normal').wait_for()
     p.mouse.move(1011,309)
     assert p.evaluate('marks.join()')=='normal'
+    assert p.evaluate('markActs.join()')=='I'
     print("PASS 第一幕初始图标且鼠标不追踪")
     origin=p.evaluate('location.origin')
     for node in ('archive','empty'):
@@ -509,4 +511,5 @@ with room() as p:
             assert p.evaluate("marks.every(k=>['normal','closed','iris'].includes(k))")
             print("PASS 第四幕虹膜、闭眼和停止偏转")
         assert p.evaluate('marks.every((v,i)=>i===0 || v!==marks[i-1])')
+        assert p.evaluate('markActs')==['II' if node=='archive' else 'IV']
         assert not errors,errors[:3]

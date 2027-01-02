@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>寞寞 · 五幕桌面图标</title>
+<link rel="icon" href="normal.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6fc;color:#14203b;font:16px/1.6 "Microsoft YaHei UI","Noto Sans CJK SC",sans-serif}
+main{width:min(93vw,1360px);min-width:920px;margin:auto}
+header,nav,footer{display:flex;align-items:center;gap:16px}
+header{height:100px}h1{font-size:24px;margin:0}header img{width:38px}
+a{color:#1363cf;text-decoration:none;margin-left:auto}
+nav{margin:2vh 0 16px;color:#516380;gap:6px}nav span{margin-right:auto}
+button{font:inherit;border:none;padding:5px 17px;background:none;border-radius:9px;cursor:pointer;color:#395575}
+button[aria-pressed=true]{color:white;background:#1667e6}
+section{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;height:clamp(324px,49vh,550px);padding:0 3%;border-radius:20px;background:radial-gradient(ellipse at 8% 0%,#376fc8,transparent 72%),radial-gradient(ellipse at 76% 132%,#263461,transparent 60%),linear-gradient(115deg,#173566,#0b142b);color:white}
+figure{margin:0;text-align:center}
+figure img{width:var(--size,clamp(112px,11vw,168px));display:block;margin:0 auto 28px;filter:drop-shadow(0 6px 10px #050e2526)}
+figcaption{font-size:17px;font-weight:600}
+footer{font-size:14px;color:#586d88;margin:18px 0}
+</style>
+<main>
+<header><img src="normal.png" alt=""><h1>寞寞 · 五幕桌面图标</h1><a href="./">实机截图与托盘演示 ↗</a></header>
+<nav aria-label="图标大小"><span>Windows 桌面快捷方式</span><button data-size="32">32 px</button><button data-size="48">48 px</button><button data-size="96">96 px</button><button aria-pressed="true">放大对照</button></nav>
+<section>
+<figure><img src="normal.png" alt="正视"><figcaption>第一幕</figcaption></figure>
+<figure><img src="right.png" alt="看向右侧"><figcaption>第二幕</figcaption></figure>
+<figure><img src="left.png" alt="看向左侧"><figcaption>第三幕</figcaption></figure>
+<figure><img src="iris.png" alt="暗色虹膜"><figcaption>第四幕</figcaption></figure>
+<figure><img src="near.png" alt="虹膜贴近"><figcaption>第五幕</figcaption></figure>
+</section>
+<footer>图标取自 Windows 包。切幕或读档时换图，退出后保留最后一幕。<a href="../">查看最初的概念图 ↗</a></footer>
+</main>
+<script>
+const buttons=document.querySelectorAll('nav button');
+for(const button of buttons)button.onclick=()=>{
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+  const size=button.dataset.size;
+  document.querySelector('section').style.setProperty('--size',size?size+'px':'');
+};
+</script>
+</html>

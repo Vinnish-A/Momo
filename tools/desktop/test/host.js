@@ -87,12 +87,27 @@ test('同一通知的进程内点击与系统激活只恢复一次，冷启动�
 });
 
 // 真实的主进程入口和 preload 在两个作用域执行，只有系统窗口、托盘和 IPC 由测试替代。
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(),'momo-host-'));
+test.after(()=>fs.rmSync(testRoot,{recursive:true,force:true}));
 async function shell({noTray=false}={}) {
+  const profile=fs.mkdtempSync(path.join(testRoot,'profile-'));
+  const writes=[];
+  let shortcut;
+  const shortcuts={
+    writeShortcutLink(file,op,options){
+      assert.equal(file,path.join(profile,'test-desktop','寞寞.lnk'));
+      if (op==='create') fs.writeFileSync(file,'',{flag:'wx'});
+      shortcut={...shortcut,...options};
+      writes.push([op,path.basename(options.icon)]);
+      return true;
+    },
+    readShortcutLink(){return shortcut;},
+  };
   const vm = require('node:vm');
   const app = Object.assign(new EventEmitter(), {
     commandLine: {
       hasSwitch: key => key==='test-server',
-      getSwitchValue: key => key==='test-server' ? 'http://127.0.0.1:9333' : 'test-profile',
+      getSwitchValue: key => key==='test-server' ? 'http://127.0.0.1:9333' : profile,
     },
     setName(name){this.name=name;}, setPath(){}, requestSingleInstanceLock:()=>true,
     whenReady:()=>Promise.resolve(), quit(){this.quits++;}, quits:0,
@@ -139,7 +154,7 @@ async function shell({noTray=false}={}) {
     destroy(){this.removed=true;}
   }
   const electron={
-    app, ipcMain, ipcRenderer, Tray:Icon, BrowserWindow:Window, Menu:{buildFromTemplate:items=>items},
+    app, shell:shortcuts, ipcMain, ipcRenderer, Tray:Icon, BrowserWindow:Window, Menu:{buildFromTemplate:items=>items},
     nativeImage:{createFromPath:file=>({
       key:path.basename(file,'.png'),isEmpty:()=>false,resize(){return {key:this.key};}
     })},
@@ -152,14 +167,14 @@ async function shell({noTray=false}={}) {
     const dir=path.join(__dirname,'..');
     vm.runInNewContext(fs.readFileSync(path.join(dir,file),'utf8'),{
       __dirname:dir,require:name=>name==='electron'?electron:require(name.startsWith('.')?'../'+name:name),
-      process:{isMainFrame:true,platform:'win32'},console:{warn:message=>warnings.push(message)},
+      process:{isMainFrame:true,platform:'win32',execPath:path.join(profile,'Momo.exe')},console:{warn:message=>warnings.push(message)},
       setTimeout:(fn,ms)=>{timers.add(ms);return ms;},clearTimeout:id=>timers.delete(id),
     },{filename:file});
   }
   run('main.cjs');
   await new Promise(setImmediate);
   run('preload.cjs');
-  return {host,win,icons,app,ipcMain,warnings,timers};
+  return {host,win,icons,app,ipcMain,warnings,timers,profile,writes,shortcuts};
 }
 
 test('标题栏与关闭弹窗的最小化都挂入同一托盘，单击、双击、菜单和二次启动可还原',async()=>{
@@ -313,4 +328,53 @@ test('确认框打开时重载，下一份文档首次关窗仍询问',async()=>
   assert.equal(asks,2);
   assert.equal(confirms,0);
   assert.equal(timers.size,0);
+});
+
+test('桌面快捷方式只在主文档切幕时换图，眨眼、悬停和重载不落盘',async()=>{
+  const {host,win,ipcMain,writes,warnings,shortcuts}=await shell();
+  const wc=win.webContents;
+  ipcMain.emit('nm:act',{sender:wc,senderFrame:{}},'IV');
+  for(const key of ['bad','../iris','constructor',1,null])host.setAct(key);
+  assert.equal(writes.length,0);
+  host.setAct('I');
+  host.setAct('II');
+  host.setMark('right');
+  host.setMark('blink');
+  host.setMark('normal');
+  wc.emit('did-navigate');
+  host.setAct('II');
+  host.setAct('III');
+  host.setAct('IV');
+  host.setAct('V');
+  host.setAct('I');
+  assert.deepEqual(writes,[
+    ['create','normal.ico'],['update','right.ico'],['update','left.ico'],
+    ['update','iris.ico'],['update','near.ico'],['update','normal.ico'],
+  ]);
+  assert.equal(shortcuts.readShortcutLink().appUserModelId,'Nengmao.Live');
+  assert.equal(warnings.length,0);
+});
+
+test('尊重删除、改图标和同名的其他程序，桌面不可写时仍能玩',async t=>{
+  const {host,profile,writes,shortcuts,warnings}=await shell();
+  host.setAct('I');
+  const link=path.join(profile,'test-desktop','寞寞.lnk');
+  const entry=shortcuts.readShortcutLink();
+  entry.icon='custom.ico';
+  host.setAct('II');
+  entry.icon='';
+  entry.target='another.exe';
+  host.setAct('III');
+  fs.unlinkSync(link);
+  host.setAct('IV');
+  assert.equal(writes.length,1);
+  assert.equal(fs.existsSync(link),false);
+  assert.equal(warnings.length,0);
+  const other=await shell();
+  const warn=t.mock.method(console,'warn',()=>{});
+  other.shortcuts.writeShortcutLink=()=>false;
+  other.host.setAct('IV');
+  assert.equal(warn.mock.callCount(),1);
+  other.host.setMark('iris');
+  assert.equal(other.win.marks.at(-1),'iris');
 });

@@ -40,6 +40,7 @@
   function stage(next) {
     if (act===next)return;
     act=next;
+    nengmao.setAct(act);
     reset();
   }
   WW.desktopMark={
@@ -55,5 +56,7 @@
   WW.bus.on('story:sync',s=>stage(s.act));
   WW.bus.on('desktop:tray',reset);
   const saved=WW.store.get('st');
-  stage(WW.story.at?'I':['I','I','II','III','IV','V'][saved?.stage] || 'I');
+  // 测试跳幕等首份真实剧情快照，不让桌面先闪回第一幕。
+  if (WW.story.at) reset();
+  else stage(['I','I','II','III','IV','V'][saved?.stage] || 'I');
 })();

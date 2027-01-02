@@ -1,7 +1,8 @@
-const {app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, protocol, session, Tray} = require('electron');
+const {app, shell, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, protocol, session, Tray} = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const {origin, local, handler, backend} = require('./protocol.cjs');
+const {desktopShortcut} = require('./shortcut.cjs');
 const {appId, notifications} = require('./toast.cjs');
 
 const root = path.join(__dirname, 'public');
@@ -76,6 +77,12 @@ function connect() {
     mark=key;
     win.setIcon(marks.get(mark).image);
     paintTray();
+  }
+  if (process.platform==='win32') {
+    const desktop=testing ? path.join(profile,'test-desktop') : app.getPath('desktop');
+    if (testing) fs.mkdirSync(desktop,{recursive:true});
+    const setAct=desktopShortcut({shell,desktop,profile,appId,exe:process.execPath,marks:path.join(root,'platform/mark')});
+    ipcMain.on('nm:act',(event,act)=>{if(trusted(event))setAct(act);});
   }
   ipcMain.on('nm:mark', (event,key)=>{if (trusted(event)) setMark(key);});
   function removeTray() {
