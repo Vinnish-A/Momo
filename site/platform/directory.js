@@ -1,4 +1,5 @@
 // 榜单按直播间人气排，封面显示房内实际在线人数，两项数字独立。
+import {records,historyCard} from './history.js';
 import {rooms} from './rooms.js';
 
 const tags = [...new Set(['全部','游戏','音乐','美食','助眠','自习','慢直播', ...Object.values(rooms).map(r=>r.tag)])];
@@ -25,7 +26,7 @@ function leaderboard(haunt,offAir) {
   return `<section class="ranking"><h2>${flame}全站人气榜</h2><div class="ladder">${rows}</div></section>`;
 }
 
-export function listing({section, filter, query, featured, recent, following, haunt, offAir, rejected, day, cover}) {
+export function listing({section, filter, query, featured, following, haunt, offAir, rejected, day, cover}) {
   const title = id => id==='momo' ? '陪你学习的第 '+day+' 天' : rooms[id].title;
   function preview(id) {
     if (offAir(id)) return `<div class="picture offline" style="background-image:${cover(id)}"><span>已下播</span></div>`;
@@ -35,10 +36,10 @@ export function listing({section, filter, query, featured, recent, following, ha
       <span class="people">${people}<span data-count="${id}">${rooms[id].people.toLocaleString('en-US')}</span></span>
     </div>`;
   }
-  function card(id) {
+  function card(id,label='') {
     return `<button class="card" data-room="${id}" ${offAir(id)?'disabled':''} title="${title(id)}">
       ${preview(id)}
-      <b>${title(id)}</b><div class="info">${avatar(id)}<span>${rooms[id].name}</span>${badge(id)}</div>
+      <b>${title(id)}</b><div class="info">${avatar(id)}<span>${rooms[id].name}</span>${label||badge(id)}</div>
     </button>`;
   }
   const full=section==='home' && filter==='全部';
@@ -47,7 +48,11 @@ export function listing({section, filter, query, featured, recent, following, ha
     `<button data-filter="${tag}" aria-pressed="${filter===tag}" class="${filter===tag?'on':''}">${tag}</button>`).join('')}</div>` : '';
   const headline=`<div class="headline"><h1><i aria-hidden="true"></i>${heading}</h1>${tabs}</div>`;
   let list=recommended;
-  if (section==='history') list=recent;
+  if (section==='history'){
+    const entries=records(rooms,haunt);
+    if(entries.length)return headline+'<div class="catalog history-list">'+entries.map(row=>historyCard(row,card,avatar)).join('')+'</div>';
+    list=[];
+  }
   if (section==='following') list=list.filter(following);
   if (section==='search') {
     const index=str=>str.toLowerCase().replace(/\s+/g,'');
@@ -70,5 +75,5 @@ export function listing({section, filter, query, featured, recent, following, ha
     <div class="dots">${picks.filter(id=>!offAir(id)).map(id =>
       `<button data-feature="${id}" class="${featured===id?'on':''}" title="${rooms[id].title}" aria-label="${rooms[id].name}" aria-pressed="${featured===id}"></button>`).join('')}</div>
   </section>${leaderboard(haunt,offAir)}</div>` : '';
-  return headline + hero + `<div class="catalog">${list.filter(id=>!full || id!==featured).map(card).join('')}</div>`;
+  return headline + hero + `<div class="catalog">${list.filter(id=>!full || id!==featured).map(id=>card(id)).join('')}</div>`;
 }

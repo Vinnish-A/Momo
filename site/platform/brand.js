@@ -57,6 +57,27 @@
   WW.bus.on('desktop:tray',reset);
   const saved=WW.store.get('st');
   // 测试跳幕等首份真实剧情快照，不让桌面先闪回第一幕。
+  if (!WW.story.at && !sessionStorage.getItem('nm-opened') && !sessionStorage.getItem('resume-story') &&
+      !sessionStorage.getItem('broadcast-over') && (!saved?.outside || saved.outside.step==='done')) {
+    sessionStorage.setItem('nm-opened','1');
+    const {el}=WW.ui._;
+    const returning=saved?.stage>=2;
+    const start=el('div',{id:'nm-start',class:saved?.stage>=4?'returning':'','aria-hidden':true},
+      el('img',{src:'/platform/mark/'+(saved?.stage>=4?'iris':'normal')+'.png',alt:''}),
+      el('strong',{text:'寞寞'}),
+      el('span',{text:returning?WW.historyScene.return:WW.historyScene.welcome}));
+    document.body.append(start);
+    const done=()=>start.remove();
+    document.addEventListener('pointerdown',done,{once:true,capture:true});
+    const off=WW.bus.on('story:sync',state=>{
+      if(state.kick.cause || state.ending || state.room.remaining!=null && state.room.remaining<=8)done();
+    });
+    window.setTimeout(()=>{
+      off();
+      document.removeEventListener('pointerdown',done,true);
+      if(start.isConnected)start.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'}).finished.then(done);
+    },1100);
+  }
   if (WW.story.at) reset();
   else stage(['I','I','II','III','IV','V'][saved?.stage] || 'I');
 })();

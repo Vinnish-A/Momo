@@ -81,12 +81,7 @@
     const response=await fetch('/data/quiet_viewers.json');
     if(!response.ok)throw Error('寞寞观众名单 '+response.status);
     const {names}=await response.json();
-    const icons=['cat','star','default','lamp','umbrella','cocoa'];
-    WW.ui.viewers.setRegulars(names.map((name,i)=>({
-      name,avatar:icons[(name.codePointAt(0)+i)%icons.length],
-      since:Date.now()-(180+(i*137)%837)*86400000,
-      follows:1+(i*31+36)%151
-    })));
+    WW.ui.viewers.setRegulars(await WW.quietProfiles.load(names));
   }
 
   function init() {
@@ -106,9 +101,12 @@
       catalog.setMuted(muted);
       if (people != null) catalog.setCount(people);
       if (visible) catalog.show(target);
+      else if (!WW.desktop.browsing) catalog.recordStudy();
+      frame.hidden=!visible;
+      document.documentElement.removeAttribute('data-nm-loading');
       catalog.door(knocking);
     });
-    frame.hidden = !visible;
+    frame.hidden = true;
     document.body.append(frame);
   }
 
@@ -124,6 +122,7 @@
       }
       catalog?.show(room);
     },
+    recordStudy:()=>catalog?.recordStudy(),
     hide() {
       visible = false;
       if (frame) frame.hidden = true;

@@ -4,6 +4,10 @@ if (process.isMainFrame) {
   contextBridge.exposeInMainWorld('nengmao', {
     platform: process.platform,
     setAct(act) { ipcRenderer.send('nm:act', act); },
+    setUnread(on) { ipcRenderer.send('nm:unread', on); },
+    onWindowEffect(callback) {
+      ipcRenderer.on('nm:window-effect', (_, ...args) => callback(...args));
+    },
     setMark(key) {
       ipcRenderer.send('nm:mark', key);
     },

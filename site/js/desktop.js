@@ -125,6 +125,7 @@
     if (ui.launcher.isOpen()) ui.launcher.close();
     stopReflection();
     catalog.door(false);
+    if (browsing) catalog.recordStudy();
     catalog.hide();
     browsing = false;
     if (!location.hash || location.hash==='#/') window.scrollTo({top:0,behavior:'instant'});
@@ -223,6 +224,7 @@
   });
   async function onClose(asking,leaving,forceExit=false) {
     forced=forceExit;
+    WW.quietProfiles.close();
     const stage=currentAct(), before=state();
     if (!forced && stage!=='V' && !before?.ending && !before?.kick.cause && !WW.haunt.after) {
       asking();
@@ -296,7 +298,11 @@
   restoreNotice();
   catalog.init();
   mute(muted);
-  if (direct) { catalog.hide(); start(); }
+  if (direct) {
+    catalog.hide();
+    doc.documentElement.removeAttribute('data-nm-loading');
+    start();
+  }
   else if (store.get('nmLeft')) start();
   host.onActivate(()=>{
     WW.visit.decide('cancel');

@@ -1,6 +1,7 @@
 // 平台管理普通直播。寞寞只有根页面的实机，目录预览不会进房或重连。
 import {rooms, nextLine} from './rooms.js';
 import {begin, end, bow, gaze, haunted, paintDirectory} from './stare.js';
+import {remember,refreshTimes,openArchive,ownRoom,ownAudience} from './history.js';
 import {listing} from './directory.js';
 import {feed, screen, streamWeather} from './feed.js';
 import {Mixer} from './sound.js';
@@ -9,7 +10,8 @@ import {audience, offAir} from './eviction.js';
 const $ = selector => document.querySelector(selector);
 const page = $('#page'), ids = Object.keys(rooms);
 const ordinary = ids.filter(id => id !== 'momo');
-const recent = JSON.parse(localStorage.getItem('nengmao.recent') || '[]');
+let mine;
+const channel=id=>id==='mine'?mine:rooms[id];
 const levels = JSON.parse(localStorage.getItem('nengmao.volume') || '{}');
 const mixer = new Mixer(), renderer = screen(), video = renderer.domElement;
 // 每间的开播点各不相同，计时基准和存档都来自寞寞的同一场直播。
@@ -41,12 +43,6 @@ let current = null, active, viewers, featured = 'momo', frame, previous = 0;
 
 const svg = paths => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const volume = muted => svg('<path d="M3 9h4l5-4v14l-5-4H3z"/>' + (muted ? '<path d="m16 10 5 5m0-5-5 5"/>' : '<path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>'));
-function remember(id) {
-  if (recent.includes(id)) recent.splice(recent.indexOf(id), 1);
-  recent.unshift(id);
-  localStorage.setItem('nengmao.recent', JSON.stringify(recent));
-}
-
 let clip, tuning=0;
 function stopVideo() {
   tuning++;
@@ -67,13 +63,17 @@ function draw() {
   const t = clock(), dt = t - previous;
   if (counter && elapsed !== Math.floor(t)) {
     elapsed = Math.floor(t);
-    counter.textContent = parent.WW.clock.fmtDur(rooms[current].uptime + elapsed);
+    counter.textContent = parent.WW.clock.fmtDur(channel(current).uptime + elapsed);
   }
   if (active && dt >= 1 / 40 && !paused) {
     previous = t;
     mixer.update(t);
     const voice = !current ? mixer.preview(t,featured) : mixer.level();
-    active.draw(t, Math.min(.08, dt), voice, haunted()?gaze(current):null,weather());
+    const look=haunted()?gaze(current):null;
+    if(current==='mine' && mine.answeredAt && look){
+      look.near=Math.max(look.near,Math.min(1,(time.gameNow()-mine.answeredAt)/2350));
+    }
+    active.draw(t, Math.min(.08, dt), voice, look,weather());
     if (!haunted() && current==='asmr') mixer.listen(active.channel.audio());
     if (!haunted() && current==='sing' && !viewers.busy) parent.WW.visit.singing(voice,t);
   }
@@ -82,7 +82,7 @@ function draw() {
 
 async function watch(id, host) {
   const turn=++tuning;
-  if(rooms[id].clip && !haunted()){
+  if(!haunted() && rooms[id].clip){
     const reel=clip=document.createElement('video');
     reel.muted=reel.loop=true;
     reel.poster=id+'.jpg';
@@ -133,7 +133,7 @@ async function watch(id, host) {
       change(room.shot || 0);
     } else stream.channel.setShot(0);
   }
-  if(rooms[id].clip)stream.channel.setShot?.(0);
+  if(!haunted() && rooms[id].clip)stream.channel.setShot?.(0);
   stream.draw(clock(),.035,0,haunted()?gaze(id):null,weather());
   host.prepend(video);
   viewers?.ready();
@@ -166,7 +166,7 @@ function refreshDirectory() {
   const haunt=haunted();
   const rankScroll=$('.ladder')?.scrollTop;
   page.innerHTML=listing({
-    section,filter:category,query:query.value,featured,recent,offAir,haunt,cover,
+    section,filter:category,query:query.value,featured,offAir,haunt,cover,
     day:parent.WW.clock.dayNumber(), rejected:parent.WW.store.get('nmRejected') && !parent.WW.pip.on,
     following:id=>id==='momo' ? ui.info.state().following : followed[id],
   });
@@ -188,6 +188,7 @@ const likes = JSON.parse(localStorage.getItem('nengmao.likes') || '{}');
 const followed = JSON.parse(localStorage.getItem('nengmao.follow') || '{}');
 let elapsed, counter, paused=false;
 function setPage(live) {
+  $('#record-detail')?.close();
   $('#listing-style').media = live ? 'not all' : 'all';
   for (const sheet of document.querySelectorAll('.player-style')) sheet.media = live ? 'all' : 'not all';
   document.body.className = live ? 'route-live ordinary' : '';
@@ -198,6 +199,7 @@ function setPage(live) {
   paused = false;
 }
 function channelMark(id, styleClass) {
+  if(id==='mine')return el('span',{class:styleClass+' channel-mine'});
   return el('span',{class:styleClass+' channel-'+id,style:{backgroundImage:'url('+id+'.jpg)'}});
 }
 function topbar(id) {
@@ -209,8 +211,8 @@ function topbar(id) {
   const brand = bar.querySelector('.brand');
   brand.classList.remove('nm-locked');
   brand.querySelector('.brand-mark').replaceWith(channelMark(id,'brand-mark'));
-  brand.querySelector('#site-name').textContent=rooms[id].name;
-  brand.setAttribute('aria-label',rooms[id].name);
+  brand.querySelector('#site-name').textContent=channel(id).name;
+  brand.setAttribute('aria-label',channel(id).name);
   brand.onclick = e => {e.preventDefault(); navigate(null);};
   const live = nav.querySelector('[data-nav=live]');
   live.className='is-on';
@@ -258,7 +260,7 @@ function line(name,text,{self=false,badge,host,avatar}={}) {
 function add(room,name,text,details) {
   room.messages.push([name,text,details]);
   if (room.messages.length>100) room.messages.shift();
-  if (rooms[current]===room) line(name,text,details);
+  if (channel(current)===room) line(name,text,details);
 }
 
 function publicChat(room,like) {
@@ -272,6 +274,7 @@ function publicChat(room,like) {
   const {cc,sendBtn,ciBox,emoBtn,messageLimit}=layout.composer(field);
   const heart=el('button',{type:'button',class:'icon-btn',title:t('likeAria'),html:icon('heart'),onclick:like});
   const tools=el('div',{class:'ci-tools'},emoBtn,heart,el('span',{class:'like-n tnum'}),desktopPlatform.moliButton());
+  if(room===mine)tools.replaceChildren(emoBtn);
   const popup=el('div',{class:'chat-pop',hidden:true});
   const grid=el('div',{class:'emo-grid'});
   for(const e of t('emotes')){
@@ -306,11 +309,14 @@ function publicChat(room,like) {
   field.oninput();
   function send(){
     if (sendBtn.disabled || composing) return;
-    const badge=desktopPlatform.revealMoli();
+    const badge=room===mine?'':desktopPlatform.revealMoli();
     const me=ui.chat.self();
-    add(room,me.name || '我',field.value.trim(),{self:true,badge,avatar:me.name?me.avatar:'me'});
-    viewers.message(badge);
-    parent.WW.visit.action('sent');
+    add(room,me.name || '我',field.value.trim(),{self:true,badge,avatar:me.name?me.avatar:'me',host:room===mine?'mine':null});
+    if(room===mine){
+      room.answeredAt??=time.gameNow();
+      viewers.message(field.value);
+    }else viewers.message(badge);
+    if(room!==mine)parent.WW.visit.action('sent');
     field.value='';
     field.oninput();
     field.focus();
@@ -341,7 +347,7 @@ function info(id,r) {
   const show=()=>{
     const n=fmtCount(r.likes+(likes[id]||0));
     likeBtn.innerHTML=icon('heart')+'<b class="tnum">'+n+'</b>';
-    $('.like-n').textContent=n;
+    if(r!==mine)$('.like-n').textContent=n;
     followBtn.classList.toggle('is-on',!!followed[id]);
     followBtn.setAttribute('aria-pressed',String(!!followed[id]));
     followersEl.textContent=t('followers',{n:fmtCount(r.followers+(followed[id]?1:0))});
@@ -356,6 +362,7 @@ function info(id,r) {
     localStorage.setItem('nengmao.follow',JSON.stringify(followed));
     show();
   };
+  if(r===mine){share.remove();followBtn.remove();likeBtn.remove();}
   publicChat(r,likeBtn.onclick);
   show();
 }
@@ -376,15 +383,15 @@ function below(id,r) {
   $('.below-main').replaceChildren(el('section',{class:'recs'},el('div',{class:'sec-head'},title),row));
   const list=$('#member-list');
   const me=ui.chat.self();
-  if (me.name) {
+  if (me.name && r!==mine) {
     const tag=el('span',{class:'channel-self-badge',html:ui._.badgeHtml(desktopPlatform.moli())});
     list.append(el('li',{class:'mrow'},el('img',{src:avatarUrl(me.avatar,me.name),alt:''}),
       el('div',{class:'mi'},el('div',{class:'mn'},tag,me.name)),el('span',{class:'ms is-watching',text:'在线'})));
   }
   // 展示这个频道自己的常客，不向主线账号查询或写入关系。
-  const regulars=new Set(r.chat.map(s=>s.split('|')[0]));
+  const regulars=new Set(r===mine?[parent.WW.historyScene.mine.viewer]:r.chat.map(s=>s.split('|')[0]));
   for(const name of [...regulars].slice(0,5)){
-    const item=el('li',{class:'mrow'},el('img',{src:avatarUrl(portrait(name),name),alt:''}),
+    const item=el('li',{class:'mrow'},el('img',{src:avatarUrl(r===mine?'her':portrait(name),name),alt:''}),
       el('div',{class:'mi'},el('div',{class:'mn',text:name})),el('span',{class:'ms is-watching',text:'在线'}));
     list.append(item);
   }
@@ -394,7 +401,7 @@ function below(id,r) {
 }
 
 function player(id) {
-  const r=rooms[id];
+  const r=channel(id);
   setPage(true);
   page.replaceChildren();
   mount.append(topbar(id),layout.page());
@@ -448,7 +455,7 @@ function player(id) {
   info(id,r);
   $('#info-bar').after(desktopPlatform.makeRail(rooms,id,navigate));
   below(id,r);
-  viewers=audience(id,{
+  viewers=r===mine?ownAudience(r,(...args)=>add(r,...args)):audience(id,{
     stage:()=>active?.channel, mixer,
     post:({by,text})=>add(r,by,text,by===r.name?{host:id}:undefined),
     black:on=>stream.classList.toggle('nm-lost',on),
@@ -468,7 +475,10 @@ function player(id) {
 
 function navigate(id, history = false) {
   if (id && offAir(id)) return;
-  if (id) remember(id);
+  if(id==='mine'){
+    if(!haunted())return;
+    mine??=ownRoom();
+  }else if(id && id!=='momo')remember(id);
   if (id === 'momo') return parent.WW.desktop.enter();
   stopVideo();
   if (id!==current) parent.WW.visit.action('switch');
@@ -508,7 +518,8 @@ query.oninput = e => { if (!e.isComposing) search(); };
 page.onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
-  const {room, feature, filter, rank} = button.dataset;
+  const {room, feature, filter, rank, archive} = button.dataset;
+  if(archive)return openArchive(archive);
   if (room) navigate(room);
   if (rank) navigate(haunted()?'momo':rank);
   if (feature) openDirectory('home','全部',feature);
@@ -525,6 +536,10 @@ document.addEventListener('keydown', e => {
 // 挂着小窗跨幕，不能沿用进入这间时的旧条件。
 let trigger, returning;
 function refreshBroadcast(){
+  if(!haunted()){
+    mine=null;
+    if(current==='mine')return navigate(null,true);
+  }
   if(!parent.WW.desktop.browsing)return;
   if(!current){refreshDirectory();return;}
   // 只换镜头和声轨，不重建房内公屏、草稿、音量和焦点。
@@ -558,6 +573,7 @@ function syncRoom(state){
       refreshBroadcast();
     }
   }else if(viewers && active)viewers.ready();
+  else if(!current && section==='history' && parent.WW.desktop.browsing)refreshDirectory();
 }
 parent.WW.bus.on('story:sync',syncRoom);
 syncRoom(parent.WW.story.current);
@@ -570,7 +586,9 @@ parent.WW.bus.on('desktop:tray',on=>{
     if (!paused && clip?.readyState) clip.play();
   }
 });
+setInterval(()=>{if(section==='history' && !current && !time.minimized)refreshTimes();},15000);
 window.catalog = {
+  recordStudy:()=>remember('momo'),
   returning:()=>returning,
   paintDirectory,
   room: () => current,

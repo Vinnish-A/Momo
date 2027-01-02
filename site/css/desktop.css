@@ -90,3 +90,11 @@ body:has(#desktop-platform:not([hidden])) .ipn {z-index:10500}
 .nm-compose:focus-within {border-color:#72aeff}
 .nm-compose input {flex:1;min-width:0;outline:none;border:none;background:transparent;font:inherit;padding:0 8px}
 .nm-compose button {padding:7px 14px;background:#e4f1ff;color:#1357ac;border:none;border-radius:7px;cursor:pointer}
+
+html[data-nm-loading] #app{visibility:hidden}
+#nm-start{position:fixed;inset:0;z-index:12000;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(ellipse at top,#edf7ff,white 78%);color:#101d32;pointer-events:none}
+#nm-start img{width:clamp(88px,13vh,135px);filter:drop-shadow(0 10px 19px #067aff1c)}
+#nm-start strong{font-size:clamp(30px,4.8vh,46px);line-height:1.1;letter-spacing:.02em}
+#nm-start span{font-size:clamp(16px,2.1vh,24px);letter-spacing:.14em;color:#576884}
+#nm-start.returning{background:radial-gradient(ellipse at 50% 35%,#152341,#050a17 84%);color:white}
+#nm-start.returning span{color:#cbd9f3}

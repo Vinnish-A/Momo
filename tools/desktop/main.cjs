@@ -16,6 +16,20 @@ function loadMarks() {
     marks.set(key, {image, small:image.resize({width:32, height:32})});
   }
 }
+// 在 32px 托盘副本上画红点。Windows 位图按 BGRA 排列，不改任务栏或快捷方式。
+function trayImage(key,unread) {
+  const entry=marks.get(key);
+  if (!unread) return entry.small;
+  if (!entry.unread) {
+    const pixels=entry.small.toBitmap();
+    for(let y=0;y<=12;y++)for(let x=19;x<32;x++){
+      const radius=(x-25)**2+(y-6)**2;
+      if(radius<=36)pixels.writeUInt32LE(radius<=21 ? 0xffee3148 : 0xffffffff,4*(y*32+x));
+    }
+    entry.unread=nativeImage.createFromBitmap(pixels,{width:32,height:32});
+  }
+  return entry.unread;
+}
 const testing = app.commandLine.hasSwitch('test-server');
 const server = backend(testing ? app.commandLine.getSwitchValue('test-server') : null);
 if (testing && !app.commandLine.getSwitchValue('test-server')) throw new Error('测试服务地址不能为空');
@@ -63,14 +77,15 @@ function connect() {
     child.once('closed',()=>{if(pip===child)pip=null;});
   });
   let tray, background = false, watchTray = false;
-  let hovering = false, trayMark;
+  let hovering = false, trayMark, unread = false;
   // 悬停只改变托盘，移开后恢复当前剧情的图标。主进程只接受已装入的六种状态。
   function paintTray() {
     if (!tray) return;
     const key = hovering ? (mark==='iris' || mark==='closed' ? 'closed' : 'blink') : mark;
-    if (key===trayMark) return;
-    tray.setImage(marks.get(key).small);
-    trayMark=key;
+    const image=trayImage(key,unread);
+    if (image===trayMark) return;
+    tray.setImage(image);
+    trayMark=image;
   }
   function setMark(key) {
     if (key===mark || !marks.has(key)) return;
@@ -82,13 +97,45 @@ function connect() {
     const desktop=testing ? path.join(profile,'test-desktop') : app.getPath('desktop');
     if (testing) fs.mkdirSync(desktop,{recursive:true});
     const setAct=desktopShortcut({shell,desktop,profile,appId,exe:process.execPath,marks:path.join(root,'platform/mark')});
-    ipcMain.on('nm:act',(event,act)=>{if(trusted(event))setAct(act);});
+    let act, near=false, lastMove=0;
+    ipcMain.on('nm:act',(event,next)=>{
+      if (!trusted(event) || !['I','II','III','IV','V'].includes(next)) return;
+      act=next;
+      setAct(act);
+    });
+    wc.on('did-navigate',()=>{act=null;near=false;});
+    // 只取主窗口非客户区的命中类型，不读系统光标位置，也不阻止原生点击。
+    const WM_NCMOUSEMOVE=0xa0, WM_NCMOUSELEAVE=0x2a2, HTCLOSE=20;
+    win.hookWindowMessage(WM_NCMOUSEMOVE,w=>{
+      const over=w.readUInt32LE(0)===HTCLOSE;
+      if(over && !near && act && act!=='I' && !background && !closing)wc.send('nm:window-effect','close');
+      near=over;
+    });
+    win.hookWindowMessage(WM_NCMOUSELEAVE,()=>{near=false;});
+    // will-move 只响应用户拖窗，交给页面的只有本次位移。
+    win.on('will-move',(_,next)=>{
+      if(act!=='III' || background || closing || Date.now()-lastMove<40)return;
+      const prev=win.getBounds();
+      const dx=next.x-prev.x, dy=next.y-prev.y;
+      if(!dx && !dy)return;
+      lastMove=Date.now();
+      wc.send('nm:window-effect','move',dx,dy);
+    });
   }
   ipcMain.on('nm:mark', (event,key)=>{if (trusted(event)) setMark(key);});
+  function setUnread(on) {
+    if(!tray || on===unread)return;
+    unread=on;
+    tray.setToolTip(on?'寞寞 · 1 条未读私信':'寞寞');
+    paintTray();
+  }
+  ipcMain.on('nm:unread',(event,on)=>{
+    if (trusted(event) && background && !closing && typeof on==='boolean') setUnread(on);
+  });
   function removeTray() {
     tray?.destroy();
     tray = null;
-    hovering = false;
+    hovering = unread = false;
   }
   function restored() {
     if (!background || !win.isVisible() || win.isMinimized()) return;
@@ -115,8 +162,8 @@ function connect() {
     pip?.hide();
     if (watchTray) wc.send('nm:tray', true);
     try {
-      trayMark = mark;
-      tray = new Tray(marks.get(mark).small);
+      trayMark = trayImage(mark,false);
+      tray = new Tray(trayMark);
       tray.setToolTip('寞寞');
       tray.on('mouse-enter', ()=>{hovering=true;paintTray();});
       tray.on('mouse-leave', ()=>{hovering=false;paintTray();});
@@ -140,6 +187,7 @@ function connect() {
     // 确认框和它的回调属于上一份文档。换档或重载不能把下一次关窗当作二次确认。
     clearTimeout(deadline);
     listening = watchClose = watchTray = asking = closing = false;
+    setUnread(false);
     setMark('normal');
   });
   win.on('focus', () => {

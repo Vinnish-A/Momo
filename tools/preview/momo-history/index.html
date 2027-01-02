@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>寞寞 · 最近看过</title>
+<link rel="icon" href="../momo-icon-a-ceabf5714df8/live/normal.png">
+<style>
+*{box-sizing:border-box}
+body{background:#0d121d;color:#f1f5ff;margin:0;font:15px/1.5 "Microsoft YaHei UI","Noto Sans CJK SC",sans-serif}
+main{width:min(94vw,1440px,calc((100vh - 170px)*16/9));min-width:970px;margin:auto}
+header,nav,button{display:flex;align-items:center;gap:13px}
+header{height:78px}img{width:38px}h1{font-size:20px;letter-spacing:.02em}span,time{color:#98a9c1;font-variant-numeric:tabular-nums}
+a{color:#90c5ff;text-decoration:none}a:first-of-type{margin-left:auto}
+video{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;background:#111824}
+nav{gap:8px;margin:14px 0}button{cursor:pointer;flex:1;justify-content:center;border-radius:9px;border:1px solid #2c384c;background:#121b2a;color:#d7e4f6;font:inherit;padding:10px 0;gap:6px}
+button[aria-current=true],button:hover{background:#1c3557;border-color:#4799fb;color:white}
+button[aria-current=true] time{color:#8cc7ff}
+</style>
+<main>
+<header><img src="../momo-icon-a-ceabf5714df8/live/normal.png" alt=""><h1>寞寞 · 最近看过</h1><span>Windows 实机 · 00:49 · 无声 · 含第四幕剧透</span><a href="../momo-icon-a-ceabf5714df8/live/desktop.html">桌面图标</a><a href="ec62446e81176ac0.mp4" download="寞寞-最近看过.mp4">下载 MP4 ↓</a></header>
+<video controls preload="metadata" src="ec62446e81176ac0.mp4"></video>
+<nav aria-label="跳转到"></nav>
+</main>
+<script>
+const player=document.querySelector('video');
+const topics=[[0,'启动'],[2.57,'观看历史'],[7.5,'常亮旧号'],[10.9,'留言'],[17.3,'昨天'],[23.67,'1030 天前'],[29.24,'空椅'],[34.5,'你的直播间'],[47.07,'重启']];
+const links=topics.map(([start,name])=>{
+  const b=document.createElement('button'),time=document.createElement('time');
+  time.textContent='00:'+String(Math.round(start)).padStart(2,'0');
+  b.dataset.at=start;b.append(time,name);
+  b.onclick=()=>{player.currentTime=start;player.play()};
+  document.querySelector('nav').append(b);
+  return b;
+});
+function mark(){
+  const current=links.findLast(b=>Number(b.dataset.at)<=player.currentTime);
+  for(const link of links)link.setAttribute('aria-current',String(link===current));
+}
+player.ontimeupdate=mark;
+mark();
+</script>
+</html>

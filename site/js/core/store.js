@@ -9,6 +9,8 @@
   const mem = new Map();
   // 「清除本站观看记录」：resetAll 带着 ?fresh=1 重新打开。别的模块还没加载，这里先把本站存的一切抹干净，再把参数去掉
   const wipeAll = () => {
+    ls?.removeItem('nengmao.recent');
+    ls?.removeItem('nengmao.watchedAt');
     try { if (ls) for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (k && /^(ww[._]|momo[:_])/.test(k)) ls.removeItem(k); } } catch (e) { /* ignore */ }
     try { const ss = root.sessionStorage; for (let i = ss.length - 1; i >= 0; i--) { const k = ss.key(i); if (k && /^(ww[._]|momo[:_])/.test(k)) ss.removeItem(k); } } catch (e) { /* ignore */ }
     try { root.document.cookie = 'ww_s=; path=/; max-age=0'; } catch (e) { /* ignore */ }

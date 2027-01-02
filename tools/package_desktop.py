@@ -17,6 +17,7 @@ SHELL = ROOT / 'tools/desktop'
 COVERS = APP / 'public/platform'
 DESKTOP = ('js/desktop-platform.js','css/desktop-platform.css','js/desktop.js',
            'css/desktop.css','js/desktop-visit.js','platform/brand.js','platform/catalog.html','platform/catalog.js',
+           'platform/history.js','platform/profiles.js','platform/profiles.css','platform/window-effects.js',
            'platform/eviction.js','platform/directory.js','platform/stare.js','platform/extras.js')
 
 
@@ -42,6 +43,9 @@ def stage(app, quick):
     for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js','gunmu_roll.js','platform_stare.js'):
         files['motions/motions/'+name] = ROOT/'Motions/site/motions'/name
     files['data/quiet_viewers.json']=ROOT/'Monet/scripts/momo/quiet_viewers.json'
+    files['data/quiet_profiles.json']=ROOT/'Monet/scripts/momo/quiet_profiles.json'
+    files['js/history-chat.js']=ROOT/'Mogents/mogents/history_chat.js'
+    files['js/history-scene.js']=ROOT/'Monet/scripts/momo/history.js'
     files['js/close-lines.js']=ROOT/'Monet/scripts/momo/close_chat.js'
     files['js/close-chat.js']=ROOT/'Mogents/mogents/close_chat.js'
     for clip in (ROOT/'Motions/site/fixtures/platform/clips').iterdir():
@@ -68,16 +72,22 @@ def stage(app, quick):
             (public/name).rename(public/'platform'/name)
     html = public/'index.html'
     content = html.read_text().replace('<title>寞寞自习 · 直播中</title>', '<title>寞寞</title>')
+    content = content.replace('<html lang="zh-CN">','<html lang="zh-CN" data-nm-loading>')
     content = content.replace('type="image/svg+xml" href="./img/ui/favicon.svg"',
                               'type="image/png" href="./platform/mark/normal.png"')
     content = content.replace('</head>', '''<link rel="stylesheet" href="./css/desktop-platform.css">
 <link rel="stylesheet" href="./css/desktop.css">
-</head>''').replace('</body>', '''<script src="./platform/brand.js"></script>
+<link rel="stylesheet" href="./platform/profiles.css">
+</head>''').replace('</body>', '''<script src="./js/history-scene.js"></script>
+<script src="./js/history-chat.js"></script>
+<script src="./platform/brand.js"></script>
 <script src="./js/desktop-platform.js"></script>
 <script src="./js/close-lines.js"></script>
 <script src="./js/close-chat.js"></script>
 <script src="./js/desktop-visit.js"></script>
+<script src="./platform/profiles.js"></script>
 <script src="./js/desktop.js"></script>
+<script src="./platform/window-effects.js"></script>
 </body>''')
     assert 'src="./js/desktop.js"' in content
     html.write_text(content)

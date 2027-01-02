@@ -2,6 +2,7 @@
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 import sys
+import json
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / 'build/Momo-win-x64/resources/app/public'
@@ -45,6 +46,7 @@ def client(p):
         setMark:key=>marks.push(key),
         onFocus:f=>window.changeFocus=f, onActivate:f=>window.activate=f,
         onTray:f=>window.changeTray=f,
+        onWindowEffect:f=>window.windowEffect=f, setUnread:on=>window.trayUnread=on,
         minimize(){changeFocus(false);changeTray(true)},
         onClose:(f,confirm)=>{window.quit=(force=false)=>f(()=>{},()=>{},force);window.confirmExit=confirm},
         notify:async data=>!!notices.push(['show',data]), schedule:async data=>!!notices.push(['schedule',data]),
@@ -513,3 +515,153 @@ with room() as p:
         assert p.evaluate('marks.every((v,i)=>i===0 || v!==marks[i-1])')
         assert p.evaluate('markActs')==['II' if node=='archive' else 'IV']
         assert not errors,errors[:3]
+
+
+# 切幕生成的异常条目不写入账号真正的观看记录。
+with room() as p:
+    errors=client(p)
+    origin=p.evaluate('location.origin')
+    f=p.frame_locator('#desktop-platform')
+    ids=lambda :f.locator('.history-list button').evaluate_all('a=>a.map(e=>e.dataset.room)')
+    stored=lambda :p.evaluate("JSON.parse(localStorage.getItem('nengmao.recent')||'[]')")
+    def history():
+        f.locator("#page h1").wait_for(timeout=25000)
+        f.locator('#history').click()
+        f.locator('h1').filter(has_text='最近看过').wait_for(timeout=7500)
+        return ids()
+    assert not history()
+    for key in ['cat','game','cat']:
+        f.locator('#home').click()
+        f.locator('#page [data-room='+key+']').click()
+        f.locator('#nm-close').click()
+    assert history()==['cat','game']
+    assert f.locator('time[data-watched]').all_inner_texts()==['刚刚','刚刚']
+    p.evaluate("""()=>{
+      const t=JSON.parse(localStorage.getItem('nengmao.watchedAt'));t.game-=240000;
+      localStorage.setItem('nengmao.watchedAt',JSON.stringify(t));
+    }""")
+    p.reload(wait_until='domcontentloaded')
+    assert history()==['cat','game']
+    assert f.locator('time[data-watched=game]').inner_text()=='4 分钟前'
+    p.evaluate('nengmao.minimize()')
+    before=p.evaluate("JSON.parse(localStorage.getItem('nengmao.watchedAt')).game")
+    p.wait_for_timeout(1300)
+    p.evaluate('changeTray(false);changeFocus(true)')
+    assert p.evaluate("JSON.parse(localStorage.getItem('nengmao.watchedAt')).game")==before
+    print('PASS first history dedup, labels, reload and tray freeze')
+    for node in ['archive','pardon','empty']:
+        p.goto(origin+'/?at='+node+'&nowarm=1',wait_until='domcontentloaded')
+        p.wait_for_function('node=>WW.story.current?.node===node && WW.story.current.room.can_leave',arg=node,timeout=150000)
+        if node=='empty':
+            with p.expect_popup():p.evaluate('WW.pip.open()')
+            p.wait_for_function('WW.pip.on')
+        p.evaluate('WW.desktop.leave()')
+        collected=history()
+        assert 'd1029' in collected and ('d0001' in collected)==(node!='archive')
+        assert ('mine' in collected)==(node=='empty')
+        assert not any(k in stored() for k in ['d0001','d1029','mine'])
+        if node=='empty':
+            assert collected[0]=='mine'
+            f.locator('.history-list [data-room=mine]').click()
+            f.locator('#stage-host canvas').wait_for(timeout=18000)
+            # 先开口再切房，不应吞掉她的第一句话或把回复贴到其他房里。
+            f.locator('#message').fill('在啊')
+            f.locator('#message').press('Enter')
+            f.locator('#nm-rail [data-room=tide]').click()
+            assert not f.locator('.msg').filter(has_text='轮到你回我').count()
+            f.locator('#topbar .nav a').filter(has_text='最近看过').click()
+            f.locator('[data-room=mine]').click()
+            f.locator('.msg').filter(has_text='在吗').wait_for(timeout=6800)
+            f.locator('.msg').filter(has_text='轮到你回我').wait_for(timeout=6800)
+            assert f.locator('#topbar #site-name').inner_text()=='你的直播间'
+            assert not f.locator('#shots button,.nm-moli,.act-share').count()
+            f.locator('#message').fill('今天天气怎么样')
+            f.locator('#message').press('Enter')
+            f.locator('.msg').filter(has_text='你那边也在下雨').wait_for(timeout=6500)
+            assert p.evaluate("!WW.story.current.away")
+            assert 'mine' not in stored()
+            p.evaluate('WW.story.choose("close_popup")')
+            p.wait_for_function('WW.story.current.node==="negotiate" && !WW.pip.on && !WW.desktop.browsing',timeout=70000)
+            p.evaluate('WW.desktop.leave()')
+            assert 'mine' not in history()
+            assert not f.locator('[data-room=mine]').count()
+            print('PASS own room first, chat isolated, cleanup after return')
+        else:
+            archive='d1029' if node=='archive' else 'd0001'
+            active=p.evaluate('id=>WW.ui.vods.isUnlocked(id)',archive)
+            f.locator('[data-archive='+archive+']').click()
+            if not active:
+                f.locator('#record-detail .record-locked').wait_for(timeout=7500)
+                assert not p.evaluate('id=>WW.ui.vods.isUnlocked(id)',archive)
+                f.locator('.record-close').click()
+                assert p.evaluate('WW.desktop.browsing')
+                f.locator('#home').click()
+                f.locator('#page [data-room=momo]').click()
+            p.wait_for_function('!WW.desktop.browsing && !WW.story.current.away')
+            if active:p.wait_for_function('WW.vod.current || WW.vod.stage || document.querySelector("#vod-player")', timeout=18000)
+            print('PASS archive gate')
+        assert not errors,errors[:3]
+
+# 常亮号的时间、留言和礼物要能对得上。
+with room() as p:
+    records=json.loads((WEB/"data/quiet_profiles.json").read_text())
+    assert len(records)==len(set(p['signature'] for p in records.values()))==128
+    assert len({p['posts'][0]['text'] for p in records.values()})==128
+    for name,profile in records.items():
+        assert profile['joined']<min(row['day'] for row in profile['gifts']+profile['posts']+profile['notes'])
+        for note in profile['notes']:
+            sender=records[note['from']]
+            assert sender['joined']<=note['day']<1030 and note['day'] in {row['day'] for row in profile['posts']} and note['day']<=sender['posts'][0]['day']
+        for gift in profile['gifts']:
+            if 'to' in gift:
+                assert dict(day=gift['day'],count=gift['count'],**{'from':name}) in records[gift['to']]['gifts']
+    errs=client(p)
+
+    p.set_viewport_size(dict(width=1280,height=720))
+    f=p.frame_locator('#desktop-platform')
+    f.locator('.featured').click()
+    p.wait_for_function("WW.stage && WW.director.data.beats && !WW.ui.live.gate.isOpen()",timeout=115000)
+    p.evaluate("WW.ui.viewers.show()")
+    p.locator('.vw-row[data-name="今天也要早睡"]').click()
+    p.locator('#quiet-profile').wait_for(timeout=5000)
+    p.locator('.qp-note button').first.click()
+    assert p.locator('#qp-name').inner_text()=='林间有雨'
+    p.locator('.qp-back').click()
+    assert p.locator('#qp-name').inner_text()=='今天也要早睡'
+    p.locator('.qp-gift button').first.click()
+    assert p.locator('#qp-name').inner_text() not in ['今天也要早睡','林间有雨']
+    p.keyboard.press('Escape')
+    p.wait_for_selector('#quiet-profile',state='detached')
+    print('PASS 常亮号主页、互访、返回和关闭',flush=True)
+    p.evaluate('WW.ui.viewers.show()')
+    p.locator('.vw-row[data-name="在吗"]').first.click()
+    assert p.locator('.mcard[aria-label="在吗"]').is_visible()
+    p.evaluate('WW.ui.memberCard.close()')
+    p.evaluate('WW.ui.viewers.show()')
+    p.locator('.vw-row[data-name="夜航"]').first.click()
+    assert p.locator('.mcard[aria-label="夜航"]').is_visible()
+    p.evaluate('WW.ui.memberCard.close()')
+    print('PASS 在吗与夜航仍走原资料卡')
+    for width,height in [(1280,720),(1920,1080)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        print('all',width,p.evaluate('''async names=>{
+       WW.ui.viewers.show();
+       const all=[...document.querySelectorAll('.vw-row')].filter(e=>names.includes(e.dataset.name));let overflow=0;
+       for (const b of all){
+        b.click();const box=document.querySelector('#quiet-profile');
+        if(!box?.open||document.querySelector('#qp-name').textContent!==b.dataset.name)throw Error('row:'+b.dataset.name);
+        if(box.scrollWidth>box.clientWidth+1)overflow++;
+        WW.quietProfiles.close();
+       }
+       if(all.length!==128||overflow)throw Error('coverage '+all.length+' / '+overflow)
+       WW.quietProfiles.open('今天也要早睡');document.documentElement.classList.add('nm-occupied');
+       document.documentElement.style.setProperty('--nm-portrait','44.7% 87.5%');
+       if(!getComputedStyle(document.querySelector('.qp-avatar')).backgroundImage.includes('gaze-momo'))throw Error('overlay');
+       return all.length;
+        }''',list(records)))
+        p.wait_for_timeout(250)
+        p.evaluate("document.documentElement.classList.remove('nm-occupied'); WW.quietProfiles.close()")
+    p.evaluate("WW.ui.intimacy.setAllDeceasedGrey(); WW.quietProfiles.open('林间有雨')")
+    assert p.locator('.qp-status span').first.inner_text()=='离线'
+    print('offline ok',len(errs),errs[:3])
+    assert not errs

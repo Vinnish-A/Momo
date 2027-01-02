@@ -2258,6 +2258,7 @@
   // 额外常亮的老号只占在线人数中的固定席位，不进入亲密度榜或铃声的逐人演出。
   let regulars=[];
   viewers.setRegulars=rows=>{regulars=rows;renderViewers();};
+  viewers.regularsOnline=()=>!intState.deceasedGrey && !!WW.desktop.quietViewers();
   // 铃响以后在线名单自己拉开，绿点一个接一个灭
   // 只是看着灭：人都还在，重连回来名单照旧亮着
   const vwOut = new Set();
@@ -2288,7 +2289,7 @@
     const rows = vList.concat(idleViewers());
     if(regulars.length){
       const names=new Set(rows.map(v=>v.name));
-      const state=intState.deceasedGrey || !WW.desktop.quietViewers()?'grey':'watching';
+      const state=viewers.regularsOnline()?'watching':'grey';
       for(const v of regulars)if(!names.has(v.name))rows.push({...v,state});
     }
     if (!rows.length) { vwPanel.append(el('div', { class: 'vw-empty', text: t('viewersEmpty') })); return; }
@@ -2300,7 +2301,10 @@
       if (v.note) b.querySelector('.nm').append(el('small', { class: 'vw-note', text: v.note }));
       if (v.guest) b.classList.add('is-guest');
       b.append(el('span', { class: 'st', text: t('stateWatching') }));
-      b.addEventListener('click', () => { if (ui.memberCard) ui.memberCard.open(v.name, b, v); });
+      b.addEventListener('click', () => {
+        if(v.quietProfile) WW.quietProfiles.open(v.name);
+        else if(ui.memberCard) ui.memberCard.open(v.name,b,v);
+      });
       b.addEventListener('mouseenter', () => emit('member:hover', { name: v.name, rect: b.getBoundingClientRect(), from: 'viewers' }));
       vwPanel.append(b);
     }

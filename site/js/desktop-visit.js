@@ -9,7 +9,7 @@
   const left = () => trip ? trip.deadline - WW.clock.gameNow() : 0;
   const act = () => WW.director.st.stage;
   const name = () => WW.director.st.name;
-  let trip, prompt, thread, backgroundVoice;
+  let trip, prompt, thread, backgroundVoice, unread, trayCard;
   const incoming = () => trip && WW.story.current?.room.moli?.trigger!=='stare' && left()>8000 && !document.hidden && !prompt;
   const portrait = () => el('img',{src:'/motions/assets/avatar/selfie.png',alt:''});
 
@@ -90,6 +90,7 @@
     card.onclick=()=>WW.desktop.enter();
     trip.layer.append(card);
     later(trip,1150,()=>{
+      if(!card.isConnected)return;
       if (!incoming()) return card.remove();
       txt.textContent=name()+'，回来吧。';
       sound(trip,'ping',.42);
@@ -337,18 +338,52 @@
   }
 
   // 托盘里的喊声不占直播的声道。这里刻意用系统时间，和冻结的剧情计时分开。
+  function clearUnread() {
+    trayCard?.close();
+    trayCard=null;
+    if(!unread)return;
+    unread=null;
+    window.nengmao.setUnread(false);
+  }
+  function revealUnread() {
+    if(!unread || WW.clock.minimized || document.hidden)return;
+    const s=WW.story.current;
+    if(s?.minimized)return;
+    const {text,at}=unread;
+    clearUnread();
+    if(!WW.meta.sysNotify() || s?.ending || s?.kick.cause || WW.ui.live.controls.state().paused)return;
+    // 与离房私信一样，只在本窗口展示，不建立调查会话，不向公屏发送。
+    if(trip){
+      trip.message=true;
+      trip.layer.querySelector('.nm-whisper')?.remove();
+    }
+    trayCard=WW.ui.inpageNotify({kind:'dm',from:'寞寞',avatar:'her',text,at,ms:8400,
+      beat:true,onClick:()=>WW.desktop.enter()});
+  }
+  document.addEventListener('visibilitychange',revealUnread);
+  WW.bus.on('ui:bell',({on})=>{if(!on)clearUnread();});
+  WW.bus.on('player:pause',({paused})=>{if(paused)quiet();});
   function quiet() {
+    clearUnread();
+    stopVoice();
+  }
+  function stopVoice() {
     if(!backgroundVoice)return;
     window.clearTimeout(backgroundVoice.timer);
     backgroundVoice.clip?.pause();
     backgroundVoice=null;
   }
   function tray(on,stage) {
+    if(!on){
+      stopVoice();
+      revealUnread();
+      return;
+    }
     quiet();
-    if(!on)return;
     decide('cancel');
     const bank=WW.closeLines[stage];
-    if(!bank || WW.director.st.ended || WW.story.current?.kick.cause)return;
+    if(!bank || WW.director.st.ended || WW.story.current?.ending || WW.story.current?.kick.cause ||
+        WW.ui.live.controls.state().paused)return;
     const st=WW.story.current?WW.director.st:WW.store.get('st');
     const here=backgroundVoice={};
     const valid=()=>here===backgroundVoice;
@@ -370,12 +405,22 @@
       }
     }
     here.timer=window.setTimeout(async()=>{
-      if(WW.meta.sysNotify()) window.nengmao.notify({title:'寞寞',body:call,tag:'momo',silent:WW.desktop.muted});
+      if(WW.meta.sysNotify()) {
+        window.nengmao.notify({title:'寞寞',body:call,tag:'momo',silent:WW.desktop.muted});
+        if(Math.random()<.35) {
+          unread={text:call,at:Date.now()};
+          window.nengmao.setUnread(true);
+        }
+      }
       await play(call,'CH21');
       if(valid())here.timer=window.setTimeout(()=>play(pick(bank.curse),stage==='II'?'CH12':'CH10'),12000);
     },5200);
   }
   function reset(){quiet();thread=null;decide('cancel');}
-  WW.bus.on('story:sync',s=>{if(thread && s.act!==thread.act)thread=null;});
+  WW.bus.on('story:sync',s=>{
+    if(thread && s.act!==thread.act)thread=null;
+    if(s.ending || s.kick.cause)quiet();
+    else revealUnread();
+  });
   WW.visit={start,stopTrip,mute,action,singing,ask,decide,setting,tray,quiet,reset,canNotify:()=>!!trip && left()>8000 && !prompt};
 })();

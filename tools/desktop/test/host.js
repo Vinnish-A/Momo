@@ -130,6 +130,8 @@ async function shell({noTray=false}={}) {
     destroyed=false;
     constructor({title,icon}){super();win=this;this.title=title;this.marks=[icon.key];}
     setIcon(image){this.marks.push(image.key);}
+    hookWindowMessage(id,callback){this.on('wm'+id,callback);}
+    getBounds(){return {x:40,y:20,width:1440,height:882};}
     removeMenu(){}
     async loadURL(){}
     minimize(){this.minimized=true;this.emit('blur');this.emit('minimize');}
@@ -155,9 +157,17 @@ async function shell({noTray=false}={}) {
   }
   const electron={
     app, shell:shortcuts, ipcMain, ipcRenderer, Tray:Icon, BrowserWindow:Window, Menu:{buildFromTemplate:items=>items},
-    nativeImage:{createFromPath:file=>({
-      key:path.basename(file,'.png'),isEmpty:()=>false,resize(){return {key:this.key};}
-    })},
+    nativeImage:{
+      createFromPath:file=>({
+        key:path.basename(file,'.png'),isEmpty:()=>false,
+        resize(){return {key:this.key,toBitmap:()=>Buffer.alloc(4096)};}
+      }),
+      createFromBitmap(pixels){
+        assert.equal(pixels.readUInt32LE((6*32+25)*4),0xffee3148);
+        assert.equal(pixels.readUInt32LE(0),0);
+        return {key:'unread'};
+      },
+    },
     contextBridge:{exposeInMainWorld(name,value){host=value;}},
     protocol:{registerSchemesAsPrivileged(){},handle(){}},
     session:{defaultSession:{setPermissionCheckHandler(){},setPermissionRequestHandler(){}}},
@@ -240,6 +250,60 @@ test('托盘悬停合眼，切幕和移开跟随当前主窗口，重建后不�
   host.minimize();
   host.setMark('normal');
   assert.deepEqual(icons[1].marks,['iris','normal']);
+});
+
+test('只送主窗口原生关闭按钮和第三幕手动拖窗事件，最小化、重载和退出后停送',async()=>{
+  const {host,win}=await shell();
+  const events=[];
+  host.onWindowEffect((...args)=>events.push(args));
+  const hit=type=>win.emit('wm160',Buffer.from([type,0,0,0,0,0,0,0]));
+  const leave=()=>win.emit('wm674');
+  const drag=()=>win.emit('will-move',{}, {x:80,y:10});
+  host.setAct('I');
+  hit(20);leave();drag();
+  host.setAct('II');
+  hit(2);hit(20);hit(20);leave();drag();
+  assert.deepEqual(events,[['close']]);
+  host.setAct('III');
+  drag();hit(20);leave();
+  assert.deepEqual(events,[['close'],['move',40,-10],['close']]);
+  host.minimize();
+  hit(20);leave();drag();
+  win.restore();win.show();
+  win.webContents.emit('did-navigate');
+  hit(20);leave();drag();
+  host.setAct('IV');
+  host.onClose(asking=>{asking();return new Promise(()=>{});});
+  win.close();
+  hit(20);
+  assert.equal(events.length,3);
+  assert.equal(win.focuses,0);
+});
+
+test('未读红点只随本次托盘，悬停和换幕保留，恢复清掉，子页不能伪造',async()=>{
+  const {host,win,icons,ipcMain}=await shell();
+  host.setUnread(true);
+  host.minimize();
+  const icon=icons[0];
+  ipcMain.emit('nm:unread',{sender:win.webContents,senderFrame:{}},true);
+  host.setUnread('1');
+  assert.equal(icon.tip,'寞寞');
+  host.setUnread(true);
+  host.setUnread(true);
+  assert.equal(icon.tip,'寞寞 · 1 条未读私信');
+  assert.deepEqual(icon.marks,['normal','unread']);
+  icon.emit('mouse-enter');
+  host.setMark('iris');
+  assert.equal(icon.marks.at(-1),'unread');
+  assert.deepEqual(win.marks,['normal','iris']);
+  host.setUnread(false);
+  assert.equal(icon.marks.at(-1),'closed');
+  assert.equal(icon.tip,'寞寞');
+  host.setUnread(true);
+  icon.emit('click');
+  host.minimize();
+  assert.deepEqual(icons[1].marks,['iris']);
+  assert.equal(icons[1].tip,'寞寞');
 });
 
 test('托盘初始化异常时仍能从任务栏还原，启动中提前最小化也收到后台状态',async()=>{

@@ -1,0 +1,63 @@
+/* 桌面端旧号主页。和资料卡一样保留原房的配色及明暗模式。 */
+html:has(#quiet-profile[open]){overflow:hidden}
+#quiet-profile {
+  margin:auto;padding:0;border:0;border-radius:18px;box-shadow:0 20px 74px #0c142644;
+  width:min(806px,84vw);max-height:calc(100vh - 68px);overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;color:var(--ink);background:var(--paper);font-family:inherit;font-size:14px;line-height:1.6;
+}
+#quiet-profile::backdrop{background:rgb(10 16 28 / .52)}
+#quiet-profile :is(h2,h3,p){margin:0}
+#quiet-profile button{background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0}
+#quiet-profile button:focus-visible{outline:2px solid #629ffa;outline-offset:3px;border-radius:5px}
+#quiet-profile .qp-head{position:relative;isolation:isolate;background:#222b3d;color:white}
+.qp-cover,.qp-head::after{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover}
+.qp-head::after{content:"";z-index:-1;background:linear-gradient(180deg,#0e182584,transparent 36%,#10192ec7 93%)}
+.qp-bar,.qp-bio,.qp-counts,.qp-status,.qp-note>div,.qp-gift>div,.qp-user,.qp-gift p{display:flex;align-items:center}
+.qp-bar{padding:15px 22px;gap:18px;font-size:14px;font-weight:600}
+#quiet-profile .qp-bar button{display:flex;align-items:center;justify-content:center;gap:4px;background:#08152657;border-radius:18px;height:32px;padding:0 12px}
+#quiet-profile .qp-bar button:hover{background:#04102492}
+#quiet-profile .qp-bar .qp-close{margin-left:auto;width:32px;padding:0}
+.qp-bar svg{width:18px;height:18px}
+.qp-bio{padding:21px 28px;gap:17px;text-shadow:0 1px 5px #0008}
+.qp-avatar{display:block;object-fit:cover;border-radius:50%;width:26px;height:26px}
+.qp-bio>.qp-avatar{width:72px;height:72px;border:3px solid #fffe}
+.qp-bio h2{font-size:23px;line-height:1.5}
+.qp-bio p{font-size:14px;letter-spacing:.02em}
+.qp-counts{margin-left:auto;text-align:center;font-size:12px;gap:22px}
+.qp-counts b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.qp-status{justify-content:space-between;padding:11px 28px;background:var(--card);font-size:13px;color:var(--ink-3)}
+.qp-status span:first-child:before{content:"";display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;vertical-align:2px;margin-right:8px}
+.qp-online{color:var(--ok)}
+.qp-content{display:grid;grid-template-columns:minmax(0,1fr) 302px;align-items:start;padding:18px;gap:16px}
+.qp-content section{background:var(--card);padding:15px 19px 17px;border-radius:12px}
+.qp-content section+section{margin-top:14px}
+.qp-content h3{font-size:15px;line-height:1.45}
+.qp-content article{padding-top:9px;color:var(--ink-2);font-size:14px;line-height:1.67}
+.qp-content article+article{border-top:1px solid var(--line);margin-top:11px}
+.qp-content time,.qp-content small,.qp-content .qp-none{font-size:12px;color:var(--ink-3)}
+.qp-content .qp-none{padding-top:12px}
+.qp-note>div{justify-content:space-between}
+.qp-note p{padding:5px 0 0 34px}
+.qp-user{gap:8px}
+.qp-user b{font-weight:600;color:var(--accent-ink)}
+.qp-user:hover b{text-decoration:underline}
+.qp-gift{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:5px}
+.qp-content .qp-gift+.qp-gift{margin-top:6px;padding-top:5px}
+.qp-gift time{grid-column:1/-1}
+.qp-gift>div{gap:6px;font-size:13px}
+.qp-gift .qp-user{gap:6px}
+.qp-gift p{gap:4px;font-size:12px}
+.qp-gift p img{width:21px;height:21px}
+@media(max-height:800px){
+  .qp-bar{padding:9px 20px}
+  .qp-bio{padding:14px 24px}
+  .qp-status{padding:8px 24px}
+  .qp-content{padding:14px;gap:14px}
+  .qp-content article{padding-top:5px}
+  .qp-content section{padding:12px 16px}
+  .qp-content section+section{margin-top:12px}
+}
+.nm-occupied #quiet-profile .qp-avatar{
+  content:url("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=");
+  background:url(/platform/gaze-momo.jpg) var(--nm-portrait) / auto 900% no-repeat;
+}
