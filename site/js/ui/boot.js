@@ -31,8 +31,6 @@
   ui.useSiteData = function (site) {
     ui.pages.setData(site);
     if (site.fanart && ui.fanart) ui.fanart.set(site.fanart);
-    if (site.redeem && ui.points) ui.points.setItems(site.redeem.map((r) => ({ id: r.id || r.key, key: r.key || r.id, label: (r.label || r.name), cost: r.cost })));
-    if (site.noise && ui.points) ui.points.noise = site.noise;
   };
 
   function mergeSeededQa(list) {

@@ -1844,9 +1844,9 @@
   inputArea.append(cmdPick);
   let cmdQ = null;
   function cmdItems() {
-    const P = WW.perks, pts = (ui.points && ui.points.get) ? ui.points.get() : Infinity;
-    const list = ((P && P.items && P.items()) || (ui.points && ui.points.items) || [])
-      .filter((it) => !it.pick && (it.key || it.id) !== 'noise')
+    const pts = (ui.points && ui.points.get) ? ui.points.get() : Infinity;
+    const list = WW.perks.items()
+      .filter((it) => !it.pick)
       .map((it) => ({ cmd: '/' + it.cost, fill: '/' + it.cost + (it.key==='cat_wand' ? ' '+it.label : ''), label: it.label || it.name, cost: +it.cost }));
     const cc = (WW.command && WW.command.CUSTOM_COST) || 200;
     list.push({ cmd: '/' + cc + ' …', fill: '/' + cc + ' ', label: '自定义动作', cost: cc, custom: true });

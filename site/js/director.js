@@ -300,7 +300,7 @@
   D.resetAll = resetAll;
   async function askRestart() {
     const U = ui();
-    const v = U.sys?.tip ? await U.sys.tip({ title: '清除本站观看记录', text: '会清除你在本站留下的昵称、聊天和观看记录。清除后刷新页面，就像第一次来。', buttons: [{ label: '取消', value: 'no', primary: false }, { label: '清除', value: 'yes' }] }) : (confirm('重新开始？') ? 'yes' : 'no');
+    const v = U.sys?.tip ? await U.sys.tip({ title: '清除观看记录', text: '清除后，你的昵称、积分、存档、聊天记录和观看进度都会被删除。确定要重新开始吗？', buttons: [{ label: '取消', value: 'no', primary: false }, { label: '清除', value: 'yes' }] }) : (confirm('重新开始？') ? 'yes' : 'no');
     if (v === 'yes') resetAll();
   }
   D.askRestart = askRestart;

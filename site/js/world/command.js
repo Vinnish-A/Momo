@@ -88,10 +88,10 @@
 
   function preset(n) {
     const P = points();
-    const items = (WW.perks && WW.perks.items && WW.perks.items()) || (P && P.items) || [];
+    const items = WW.perks.items();
     const it = items.find((x) => +x.cost === n);
     if (!it) { notice(`没有 /${n} 这一项`); return { ok: false, why: 'no_item' }; }
-    if (it.pick || (it.key || it.id) === 'noise') { notice('这一项请在积分菜单里点'); return { ok: false, why: 'pick' }; }
+    if (it.pick) { notice('这一项请在积分菜单里点'); return { ok: false, why: 'pick' }; }
     if (P && P.get() < it.cost) return short(it.cost);
     if (P && P.redeemKey) return P.redeemKey(it.key || it.id);
     if (!charge(it.cost)) return short(it.cost);

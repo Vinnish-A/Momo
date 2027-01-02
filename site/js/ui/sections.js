@@ -116,7 +116,7 @@
   renderInfo();
 
   // ================================================================ 积分
-  const points = (ui.points = { n: +_.get('points', 0), auto: true, items: null });
+  const points = (ui.points = { n: +_.get('points', 0), auto: true });
   if (!isFinite(points.n)) points.n = 0;
   const ptsWord = () => t('points', { n: '' }).trim();
   const costText = (n) => n + ptsWord();
@@ -161,19 +161,15 @@
   };
   _.on('action:window', () => { if (!ptsMenu.hidden) buildPts(); });
   _.on('story:named', () => renderPts());
-  points.setItems = (items) => { points.items = items; };
-  const itemsNow = () => (WW.perks && WW.perks.items ? WW.perks.items() : points.items || t('redeem'));
-  async function subMenu(it) {
-    const song = it.pick === 'song';
-    const list = song ? (WW.perks && WW.perks.songs ? await WW.perks.songs() : []) : ((ui.siteJson && ui.siteJson.noise) || points.noise || t('noise') || []);
+  async function songMenu(it) {
+    const list = await WW.perks.songs();
     ptsMenu.innerHTML = '';
-    const back = el('button', { class: 'menu-back', type: 'button', html: icon('chev-l') + esc(t('noiseBack')) });
+    const back = el('button', { class: 'menu-back', type: 'button', html: icon('chev-l') + esc(t('songBack')) });
     back.addEventListener('click', (e) => { e.stopPropagation(); buildPts(); const f = ptsMenu.querySelector('.menu-item'); if (f) f.focus(); });
-    const head = song ? t('songPick') : t('noisePick'), nm = (it.label || it.name);
-    ptsMenu.append(el('h4', { html: `${esc(head)}<small>${esc(nm === head ? costText(it.cost) : nm + ' · ' + costText(it.cost))}</small>` }), back);
+    ptsMenu.append(el('h4', { html: `${esc(it.label)}<small>${esc(costText(it.cost))}</small>` }), back);
     for (const n of list) {
-      const b = el('button', { class: 'menu-item', type: 'button', role: 'menuitem' }, song ? el('span', { class: 'song-n', html: icon('music') + `<span>${esc(n.name)}</span>` }) : el('span', { text: (n.name || n.label || n.key) }));
-      b.addEventListener('click', () => redeem(it, song ? { song: n.idx, title: n.name } : { noise: n.key }));
+      const b = el('button', { class: 'menu-item', type: 'button', role: 'menuitem' }, el('span', { class: 'song-n', html: icon('music') + `<span>${esc(n.name)}</span>` }));
+      b.addEventListener('click', () => redeem(it, { song: n.idx, title: n.name }));
       ptsMenu.append(b);
     }
     const f = ptsMenu.querySelector('.menu-item'); if (f) f.focus();
@@ -192,7 +188,7 @@
   }
   // 点播指令 /80 用的：按 key 兑换（和点菜单一样扣分、排队、发 points:redeem）
   points.redeemKey = function (key, extra) {
-    const it = (itemsNow() || []).find((x) => (x.key || x.id) === key);
+    const it = WW.perks.items().find((x) => (x.key || x.id) === key);
     if (!it) return { ok: false, why: 'no_item' };
     if (points.n < it.cost) return { ok: false, why: 'short' };
     const PK = WW.perks;
@@ -206,14 +202,14 @@
     ptsMenu.append(el('h4', { html: `${esc(t('redeemTitle'))}<small>${esc(closed ? t('redeemClosed') : t('redeemHint'))}</small>` }));
     const q = PK && PK.queue ? PK.queue() : [];
     if (q.length) ptsMenu.append(el('div', { class: 'menu-queue', html: icon('clock') + `<span>${esc(t('redeemQueueHead', { n: q.length }))}</span><em>${esc(q.map((x) => x.label).join('、'))}</em>` }));
-    for (const it of itemsNow()) {
+    for (const it of PK.items()) {
       const short = points.n < it.cost;
       const b = el('button', { class: 'menu-item', type: 'button', role: 'menuitem', disabled: short || closed ? true : null },
         el('span', { text: (it.label || it.name) }),
         el('span', { class: 'cost', text: short ? t('redeemShort', { n: it.cost - points.n }) : costText(it.cost) }));
       b.addEventListener('click', (e) => {
         if (points.n < it.cost || closed) return;
-        if (it.pick || (it.key || it.id) === 'noise') { e.stopPropagation(); subMenu(it); return; }
+        if (it.pick === 'song') { e.stopPropagation(); songMenu(it); return; }
         redeem(it);
       });
       ptsMenu.append(b);
