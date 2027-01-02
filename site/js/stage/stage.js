@@ -4852,7 +4852,9 @@ vec3 wwBangs(vec3 p) {
     for (const [u, v, soft] of cfoc.base) u.value = soft != null ? v + (soft - v) * k : Math.max(v, ow) * (1 - 0.92 * k);
     for (const [u, v] of cfoc.col || []) u.value.copy(v).multiplyScalar(1 - k); // (no soft highlight blobs on the near hair)
     // the approach's lift: as her face comes up the camera finds focus on it (the payoff has to read)
-    const lift = apr.on && apr.lift ? clamp(apr.lift.fixed ?? apr.lift.k ?? 0, 0, 1) : 0, kb = hang.on ? 0 : k * (1 - 0.9 * lift); // (hangFace: the lens is on her face)
+    const lift = apr.on && apr.lift ? clamp(apr.lift.fixed ?? apr.lift.k ?? 0, 0, 1) : 0;
+    // 贴玻璃的回座和倒挂一样，焦点在脸上。不能给同画布里的桌面和副屏一起虚焦。
+    const kb = hang.on || perf.layers.body?.name === 'act4_underdesk_return' ? 0 : k * (1 - 0.9 * lift);
     const bl = kb * 0.3 * Math.max(3, frame.hh * 0.0095), filt = kb > 0.01 ? `blur(${bl.toFixed(1)}px) brightness(${(1 - 0.4 * kb).toFixed(2)})` : '';
     if (gl.style.filter !== filt) gl.style.filter = filt;
     if (cur.cv && cur.cv.style.filter !== filt) cur.cv.style.filter = filt;

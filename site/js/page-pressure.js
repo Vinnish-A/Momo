@@ -326,15 +326,21 @@
     const S=WW.stage,token=WW.fx.hush();
     let release;
     const lift=()=>{release?.();release=null;};
+    const reveal=()=>{S.penHolder.setHeroOffscreen(false);S.hideHer(false,{ms:0});};
     S.shot('stream');
     S.hideHer(true,{ms:0});
     try{
       await motion('act4_underdesk_return',{
-        desk_silent(){A.focusPen(null);A.pen(false);S.sharpen(3.1);},
-        glass_slam(){S.penHolder.setHeroOffscreen(false);S.hideHer(false,{ms:0});release=slam();},
+        desk_silent(){A.focusPen(null);A.pen(false);},
+        glass_slam(){reveal();release=slam();},
         glass_release:lift
       });
-    }finally{lift();S.sharpen(1);WW.fx.unhush(token);}
+    }finally{
+      // 静默阶段被打断也要解开舞台的隐藏状态，否则下次切镜会再次消失。
+      if(S.herHidden)reveal();
+      lift();
+      WW.fx.unhush(token);
+    }
   }
   function lost(...names){
     const t=WW.traces.data();

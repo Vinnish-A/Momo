@@ -8,7 +8,7 @@ let lastFace;
 window.addEventListener('pagehide',()=>{end();album.close();},{once:true});
 album.onmessage=({data})=>{
   if(!haunted())return;
-  if(data.open && lastFace!=null)album.postMessage({face:pos(lastFace)});
+  if(data.open && lastFace!=null)album.postMessage({face:pos(lastFace,240/150)});
   if(data.pointer){[x,y]=data.pointer;reset();}
 };
 const faces=['gunmu','study','sing','game','asmr','kitchen'];
@@ -41,7 +41,11 @@ function cell({x,y,blink,bow,near}){
   if(bow)return 79+(near>.5?4:0)+Math.ceil(bow*4);
   return Math.round(near*7)*10+(blink>.44 ? 9 : 4+3*Math.round(y*1.45)+Math.round(x*1.45));
 }
-const pos=i=>100*(i%10)/9+'% '+100*Math.floor(i/10)/8+'%';
+// 图集每格 16:9。按容器高度等比缩放，窄容器从每格正中裁出头像。
+function pos(i, aspect=16/9){
+  const width=aspect/(16/9);
+  return 100*(i%10+(1-width)/2)/(10-width)+'% '+100*Math.floor(i/10)/8+'%';
+}
 function paint(now){
   if(hover && !hover.matches(':hover'))reset();
   const id=hover?.dataset.room||hover?.dataset.recommend;
@@ -52,8 +56,11 @@ function paint(now){
   const face=cell({...gaze('gunmu',now),near:1});
   if(face!==lastFace){
     lastFace=face;
-    for(const doc of docs) doc.documentElement.style.setProperty('--nm-eyes',pos(face));
-    album.postMessage({face:pos(face)});
+    for(const doc of docs){
+      doc.documentElement.style.setProperty('--nm-eyes',pos(face));
+      doc.documentElement.style.setProperty('--nm-portrait',pos(face,1));
+    }
+    album.postMessage({face:pos(face,240/150)});
   }
   for(const tile of tiles){
     const i=cell(gaze(tile.id,now));
@@ -112,6 +119,7 @@ export function end(){
     doc.removeEventListener('pointerleave',reset);
     doc.documentElement.classList.remove('nm-occupied');
     doc.documentElement.style.removeProperty('--nm-eyes');
+    doc.documentElement.style.removeProperty('--nm-portrait');
     for(const el of doc.querySelectorAll('.nm-stare,.nm-vacant')){
       el.classList.remove('nm-stare','nm-vacant');
       el.style.removeProperty('--nm-shot');

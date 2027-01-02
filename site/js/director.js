@@ -959,8 +959,9 @@
         if(WW.games.running) await new Promise(r=>{const off=bus().on('games:end',()=>{off();r();});});
         await WW.replayImpact();
         if(!valid())return;
-        await WW.pressure.rise();
-        D.herAway=false;
+        try { await WW.pressure.rise(); }
+        finally { D.herAway=false; }
+        if(!valid())return;
         WW.horror.returned();
         return;
       case 'negotiate':

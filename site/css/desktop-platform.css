@@ -112,7 +112,7 @@ body.route-live:not(.webfull):has(#nm-close:not([hidden])):has(#desktop-platform
 }
 .nm-occupied :is(.nm-stare,.nm-vacant) > img {visibility:hidden}
 .nm-occupied :is(.channel-avatar, .channel-self-badge + img, #page .avatar, .channel-mark, body.ordinary .brand-mark, #directory-bar .me, .mc-top img, .vw-row img, #member-list .mrow img) {
-  background: url(/platform/gaze-gunmu.jpg) var(--nm-eyes) / 1000% 900% no-repeat !important;
+  background: url(/platform/gaze-gunmu.jpg) var(--nm-portrait) / auto 900% no-repeat !important;
 }
 .nm-occupied :is(.mc-top img,.vw-row img,#member-list .mrow img) {content:url("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=")}
 .nm-occupied .lh-card::before {background:url(/platform/gaze-gunmu.jpg) var(--nm-eyes) / 1000% 900%;content:"";display:block;width:68px;height:38px;border-radius:8px;margin:0 auto 6px}
