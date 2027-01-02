@@ -91,6 +91,10 @@ export function bind(ctx){
     prop.setHeroOffscreen(true);
     return;
   }
+  // 从画面内落鼠时，即使没抓中笔也不能拖选便签或外面的网页文字。
+  const player = document.getElementById('player');
+  player.addEventListener('selectstart',e=>e.preventDefault(),{signal});
+  player.addEventListener('dragstart',e=>e.preventDefault(),{signal});
   function remember(e){pointer.x=e.clientX;pointer.y=e.clientY;}
   const target=document.createElement('div');
   target.className='old-pen-hit';

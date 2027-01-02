@@ -965,8 +965,13 @@
           if(!valid())return;
         }
         // 提问箱里的小游戏还开着：面板挡着画面，等他玩完再从桌下起来
-        if(WW.games.running) await new Promise(r=>{const off=bus().on('games:end',()=>{off();r();});});
         await WW.replayImpact();
+        // 游戏的结束卡、全屏恢复和直播画面分属不同帧。真正回到自习室后再起身。
+        while (valid() && (WW.games.running || D.gameOn || WW.games.fs.settling() ||
+               document.hidden || U.live.isPaused() || U.launcher.isOpen())) await ctx.wait(80);
+        if(!valid())return;
+        if (!document.body.classList.contains('route-live')) U.go('/');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if(!valid())return;
         try { await WW.pressure.rise(); }
         finally { D.herAway=false; }

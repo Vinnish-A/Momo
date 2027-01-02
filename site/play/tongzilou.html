@@ -495,6 +495,7 @@
   <script src="../js/core/bus.js"></script>
   <script src="../js/world/action.js"></script>
   <script src="../js/core/store.js"></script>
+  <script src="../js/core/clock.js"></script>
   <script src="../js/dex.js" data-passive></script>
   <script type="module">
     import { ceremonySound } from '../js/room-reprises.js';
@@ -5078,6 +5079,7 @@
       state.modalOpen = false;
       if (state.grabbed) audio.setSafeRoomShelter(false);     // 死的时候声音全断了，雨和底噪重新起
       state.seized = state.grabbed = false;
+      state.wallContact = false;
       wrap.classList.remove('seized');
       document.querySelectorAll('.overlay-backdrop.open').forEach((el) => el.classList.remove('open'));
 
@@ -5364,6 +5366,7 @@
       const isSprinting = sprintTime > 1e-9;
 
       const oldX = state.px, oldZ = state.pz;
+      let contact = false;
       if (moving) {
         const mag = Math.hypot(moveF, moveR);
         const nf = moveF / mag, nr = moveR / mag;
@@ -5375,11 +5378,22 @@
         const dz = (fwdZ * nf + rightZ * nr) * distance;
 
         const res = resolveWalkablePosition(state.px, state.py, state.pz, state.px + dx, state.pz + dz, true);
+        // 衣服蹭到墙只响一声。不参与声控灯、追逐感知或位移计算。
+        if (state.zone === 'corridor' && res.zone === 'corridor' && distance > 0) {
+          const blockedX = state.px + dx - res.x, blockedZ = state.pz + dz - res.z;
+          const blocked = Math.hypot(blockedX, blockedZ);
+          contact = blocked > distance * (state.wallContact ? .35 : .68);
+          if (contact && !state.wallContact && !overrideInput) {
+            const side = (blockedX * rightX + blockedZ * rightZ) / blocked;
+            audio.playSample('cloth_linen_rustle_1', {offset:.06, maxDur:.21, gain:isSprinting ? .3 : .18, rate:.87, pan:.46*side});
+          }
+        }
         state.px = res.x; state.py = res.y; state.pz = res.z;
         state.floor = res.floor; state.zone = res.zone;
         if (state.zone === 'corridor' && state.floor === 1) hasEnteredCorridorOnce = true;
       }
 
+      state.wallContact = contact;
       const movedDist = Math.hypot(state.px - oldX, state.pz - oldZ);
       state.measuredSpeed = movedDist / Math.max(0.0001, dt);
       state.smoothSpeed += (state.measuredSpeed - state.smoothSpeed) * Math.min(1, dt * 11.5);
@@ -5784,6 +5798,10 @@
       whenAssetsReady: () => Promise.all([pbr.whenReady(), wraithActor.ready(), herFace, residentsReady, writersReady, audio.whenDecodedReady(), doorSpeech.ready, ceremony.ready, obituaries.ready]),
       setPaused: (flag) => {
         state.paused = Boolean(flag);
+        if (!state.paused && rafId === null && frameLoop) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(frameLoop);
+        }
         if (state.paused && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
         renderFrame();
       },
@@ -5943,7 +5961,7 @@
       runVerification: runMotionVerificationSuite
     };
 
-    let rafId = null, lastTime = 0;
+    let rafId = null, lastTime = 0, frameLoop;
     function startApp() {
       document.getElementById('trial')?.remove();
       try {
@@ -5957,7 +5975,7 @@
 
       if (rafId !== null) cancelAnimationFrame(rafId);
       lastTime = performance.now();
-      function loop(now) {
+      frameLoop = function loop(now) {
         if (state.paused) { rafId = null; return; }
         rafId = requestAnimationFrame(loop);
         // 低帧率也按真实经过的时间走路。每个碰撞步最多 50ms，切回前台不补走。
@@ -5972,9 +5990,9 @@
           if(state.grabbed)return;
         }
         renderFrame();
-      }
+      };
       if (!state.paused) {
-        rafId = requestAnimationFrame(loop);
+        rafId = requestAnimationFrame(frameLoop);
       } else {
         renderFrame();
       }

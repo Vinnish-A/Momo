@@ -18,6 +18,8 @@
     let portrait, ended=false, lastAt, time=0, seen=false, revealAt;
     let best=-Infinity, nextFrame=0, chime;
     let inputLeft=Infinity,inputRight=-Infinity,direction=0,returned=false;
+    // 铃声只跟随玩具的惯性，不读取眼睛位置、判定结果或累计进度。
+    let swingDir=0, swingEdge;
     let playTime=0,lastSweep=-1,resolve;
     const done=new Promise(r=>resolve=r);
     const frozen=stage.rig.frozen;
@@ -94,7 +96,21 @@
       const speed=latest ? Math.hypot(x-latest.x,y-latest.y)/Math.max(.01,dt) : 0;
       const turn=dx*previousDX<-.018 || (prevSpeed>.11 && speed<.06);
       const caught=state.holding&&!held;
-      if (caught || (!state.holding && time-rang>.33 && (turn || speed>.18&&prevSpeed<.12))) {
+      let ring = turn || speed>.18 && prevSpeed<.12;
+      if (absent) {
+        ring=false;
+        if (state.pointer) {
+          swingEdge ??= x;
+          const pull=x-swingEdge;
+          if (pull*swingDir>0) swingEdge=x;
+          else if (Math.abs(pull)>.009) {
+            ring=true;
+            swingDir=Math.sign(pull);
+            swingEdge=x;
+          }
+        }
+      }
+      if (caught || (!state.holding && time-rang>(absent ? .16 : .33) && ring)) {
         rang=time;
         if(caught)chime?.stop();
         chime=WW.audio.sfx('wand_bell',{variant:caught?4:1+Math.floor(Math.random()*3),

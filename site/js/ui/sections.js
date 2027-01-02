@@ -393,7 +393,7 @@
     if (playsSeen[v.id] !== (v.plays || 0)) { playsSeen[v.id] = v.plays || 0; savePlays(); }
     a.addEventListener('click', (e) => {
       e.preventDefault();
-      if (match) WW.vod.pendingSeek = {id:v.id,t:Math.max(0,match.t-5)};
+      if (match && !isPinnedHidden) WW.vod.pendingSeek = {id:v.id,t:Math.max(0,match.t-5)};
       openVod(v.id);
     });
     return a;
@@ -481,6 +481,12 @@
     return items;
   }
 
+  function matchChat(v, term, nameOnly = false) {
+    if (v.day > 0 && !v.today && !v.generated && !v.clip) {
+      return WW.vod.searchChat(v, term, nameOnly);
+    }
+  }
+
   function filterArchiveItems(all) {
     let out = all;
     const r = archState.range;
@@ -494,11 +500,19 @@
       if (exactNum) {
         const targetDay = +exactNum[1];
         out = out.filter(it => it.day === targetDay);
+        // 27 既是天数也是昵称。明确写「第 27 天」仍然只查日期。
+        if (q === '27') {
+          for (const it of all) {
+            if (it.day === 27) continue;
+            it.match = matchChat(it.vod, q, true);
+            if (it.match) out.push(it);
+          }
+        }
       } else {
         const kw = q.toLowerCase();
         out = out.filter((it) => {
           const v = it.vod;
-          if (v.synthetic) it.match = v.later.find(l => l.user.toLowerCase().includes(kw) || l.text.toLowerCase().includes(kw));
+          it.match = matchChat(v, kw);
           return String(v.title || '').toLowerCase().includes(kw) || String(v.desc || '').toLowerCase().includes(kw) || String(it.day).includes(kw) || it.match;
         });
       }

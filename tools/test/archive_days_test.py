@@ -48,6 +48,15 @@ with room(at='archive') as page:
         return page.locator('#vod-grid-page .vod-card')
     assert search('1').first.get_attribute('data-id')=='opening-day'
     assert search('0').count()==0
+    assert search('868').count()==0
+    assert search('芝士焗饭').first.get_attribute('data-id')=='d1030'
+    assert search('第27天').count()==1
+    assert search('27').count()>1
+    assert not page.evaluate("WW.ui.vods.isUnlocked('d0868') || WW.ui.vods.isUnlocked('d0001')")
+    assert page.evaluate('''()=>{
+      const v=WW.vod.find('d1030'), first=v.replay.find(l=>l.user==='芝士焗饭');
+      return first && WW.vod.searchChat(v,first.user).t===first.t && WW.vod.searchChat(v,first.text.toLowerCase());
+    }''')
     cards=search('今天也要早睡')
     assert cards.count()>=3
     page.locator('#vod-grid-page [data-id="d0758"]').click()

@@ -461,11 +461,12 @@
     }
     // 多数场次没有人评论
     const comments = R() < 0.3 && d>=5 ? [{ at: _clock(600 + Math.floor(R() * 7000)), ...pick(COMMENTS.filter(c => people.includes(c.user))) }] : [];
+    const scene = archiveDay(d,durSec);
     return {
       id,
       day: d,
       synthetic: true,
-      ...archiveDay(d,durSec),
+      breaks: scene.breaks, later: scene.later,
       title: dayTitle(d),
       lighting,
       start: isWeekendMatinee ? '14:00' : '21:00',
@@ -633,6 +634,26 @@
     return ordered.filter(e => !isHerUser(e.line.user) ||
       !vod.breaks.some(b => e.t >= b.at && e.t < b.until+6));
   }
+  // 检索和播放从同一条时间线取公屏，候选池里没有实际播出的句子不算。
+  V.searchChat = function (vod, keyword, nameOnly = false) {
+    const scene = vod.synthetic && dayScenes.get(vod.day);
+    function matches({user = '', text = ''}) {
+      if (nameOnly) return user === keyword;
+      return user.toLowerCase().includes(keyword) || text.toLowerCase().includes(keyword);
+    }
+    // 先筛候选，避免每次输入冷门昵称都生成一千场完整弹幕。
+    if (scene && !scene.publicChat && !vod.replay.some(matches) && !vod.later.some(matches)) {
+      const possible = Object.entries(vod.pool).some(([user, lines]) =>
+        matches({user}) || (!nameOnly && lines.some(text => matches({text}))));
+      if (!possible) return;
+    }
+    const lines = scene?.publicChat || eventsOf(vod, cutoffs(vod))
+      .filter(e => e.line && e.t >= 0 && e.t < vod.durSec &&
+        !['system', 'deleted', 'recall'].includes(e.line.kind))
+      .map(e => e.line);
+    if (scene) scene.publicChat = lines;
+    return lines.find(matches);
+  };
   const STATE_ACTS = new Set(['count', 'cover']);
   function tracksOf(vod) {
     const tr = { count: [], cover: [] };

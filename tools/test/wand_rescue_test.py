@@ -51,6 +51,14 @@ def rescue(page, phone=False, folder=None, late=False):
     page.wait_for_function("WW.story.current.node==='wand_check' && !!WW.wand.active")
     assert page.evaluate("WW.ui.points.get()")==initial-80
     assert page.evaluate("WW.stage.rig.frozen && !WW.stage._perf.penInHand && !WW.story.current.saved")
+    page.evaluate('''()=>{
+        window.rings=0;
+        const sfx=WW.audio.sfx;
+        WW.audio.sfx=function(name,...args){
+            if(name==='wand_bell') rings++;
+            return sfx.call(this,name,...args);
+        };
+    }''')
     rect=page.locator('.cat-wand').bounding_box()
     left,top,width,height=page.evaluate("WW.stage.headBox(.04)")
     # This puts the accepted crossing inside the last 1.35 seconds, so the
@@ -74,6 +82,7 @@ def rescue(page, phone=False, folder=None, late=False):
             assert page.evaluate("!reveals.length && !WW.story.current.saved && !!WW.wand.active")
         if page.evaluate("reveals.length"): break
     page.wait_for_function("reveals.length>=2")
+    assert page.evaluate("rings") >= 2
     events=page.evaluate("reveals")
     assert page.evaluate("rescueAt!==null && rescueAt<=reveals[0][1] && !!WW.wand.active"),events
     elapsed_play=events[0][1]-page.evaluate("startedPlaying")

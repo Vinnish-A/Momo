@@ -539,7 +539,15 @@
     }
   }
 
+  let pendingReturn = false;
+  _.on('story:node', ({node}) => {
+    if (!pendingReturn || node === 'back') return;
+    pendingReturn = false;
+    if (node === 'negotiate') qb.open();
+  });
   qb.open = function () {
+    // 赢得的提问和手动打开都等回座动作结算，不能用面板挡住拍屏。
+    if (WW.story.current?.node === 'back') { pendingReturn = true; return; }
     if (Q.modal || WW.games?.running || WW.director.gameOn) return;
     // 额度用完以后再来碰提问箱：不开箱，回直播间陪她玩一局（qbox.js invite）
     if (!Q.pending && qb.isLocked()) { WW.qbox.invite(); return; }

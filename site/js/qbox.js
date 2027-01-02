@@ -215,6 +215,9 @@
     const stage = director.st.stage;
     const current = () => state() === box && !director.st.ended && stage === director.st.stage;
     const S = WW.stage, D = director, C = WW.chat, U = WW.ui;
+    const waitForReturn = async () => {
+      while (current() && WW.story.current?.node === 'back') await sleep(100);
+    };
     const control = { release: false };
     const leave = () => { ui.close(); U.go('/'); };
     let posing = null, hushed = null, again = false;
@@ -226,7 +229,8 @@
     };
     try {
       // 她正从桌下起来：别拿游戏盖住，等她起来
-      while (WW.story.current?.node === 'back' && D.herAway) await sleep(200);
+      await waitForReturn();
+      if (!current()) return;
       // 上一局没赢（输了、挂机、中途退出）：不升级，也不再邀请，直接再开一局；回执没送到的那一局只补回执
       if (box.retry || box.completed) {
         leave();
@@ -287,6 +291,8 @@
     }
 
     async function finish() {
+      await waitForReturn();
+      if (!current()) return;
       const result = await challenge();
       if (!current()) return;
       box.retry = result !== 'win';
@@ -294,6 +300,8 @@
       const line = box.foundOut ? 'GM07' : 'GM05';
       if (result === 'win') box.foundOut = false;
       director.save();
+      await waitForReturn();
+      if (!current()) return;
       // 她还在说，玩家又来点箱子：不等她说完
       if (result === 'lose' && !box.quitAtIntro) await Promise.race([WW.climax.say('GM06'), new Promise(done => { hurry = () => { again = true; done(); }; })]);
       hurry = null;
