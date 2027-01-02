@@ -590,14 +590,19 @@
   function syncPlayback() {
     const scene = WW.story?.current;
     const hidden = doc.hidden && typeof scene?.player_paused === 'boolean' && !scene.away;
-    const on = cs.paused || hidden || !!WW.desktop?.offscreen;
+    const on = WW.clock.minimized || cs.paused || hidden || !!WW.desktop?.offscreen;
     if (on === playbackHeld) return;
     playbackHeld = on;
     if (on) st.pausedAt = Date.now();
-    else if (st.start != null) st.start += Date.now() - st.pausedAt;
+    // 桌面直播的开播时间不会因为切台而改变。剧情暂停和第 1031 天的钟点仍单独处理。
+    else if (st.start != null && (!WW.desktop || st.clockAt != null)) st.start += Date.now() - st.pausedAt;
     if (!DM.frozen) for (const it of DM.items) it.anim[on ? 'pause' : 'play']();
     WW.bus.emit(on ? 'player:held' : 'player:resumed');
   }
+  WW.bus.on('desktop:tray',on=>{
+    if (!on && st.start!=null && st.clockAt==null) st.start=WW.clock.streamStart;
+    syncPlayback();
+  });
   doc.addEventListener('visibilitychange', syncPlayback);
   WW.bus.on('story:node', syncPlayback);
   WW.bus.on('desktop:watch', syncPlayback);

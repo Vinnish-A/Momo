@@ -148,6 +148,7 @@
     });
   }
   WW.voice = {
+    tray: (text,st) => WW.api.tts(text,readingFor(text,st?.name,st?.reading)).catch(e=>{console.warn("后台语音合成失败",e.name);return null;}),
     clip: X.clip,
     // 在她伸手时备好配音。到动作落点还没拿到，就让字幕先说完，不拖住手。
     prepareControl(text) {

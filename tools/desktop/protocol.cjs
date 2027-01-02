@@ -21,7 +21,7 @@ const routes = {
   POST: [
     /^\/api\/(?:session|name|log|tts|board\/(?:progress|forget)|regs\/(?:tick|attempt|ended))$/,
     /^\/api\/mogents\/(?:turn|v6-step|forget|qbox\/reopen|session-state|verify-door|ghost-pen)$/,
-    /^\/api\/mogents\/story\/[a-zA-Z0-9_-]{8,48}\/(?:choose\/[a-zA-Z0-9_-]+|(?:save|restore)\/[1-6]|settle|pause|resume|timeout|replay_open|replay_control|game_start|game_end|retry|asked|touch|screen|shots|controls|leave|return)$/,
+    /^\/api\/mogents\/story\/[a-zA-Z0-9_-]{8,48}\/(?:choose\/[a-zA-Z0-9_-]+|(?:save|restore)\/[1-6]|settle|pause|resume|minimize|restore|timeout|replay_open|replay_control|game_start|game_end|retry|asked|touch|screen|shots|controls|leave|return)$/,
   ],
 };
 

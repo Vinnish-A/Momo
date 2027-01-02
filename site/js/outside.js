@@ -79,7 +79,7 @@
   async function out(n, { door = false } = {}) {
     dark();
     const t = words(), back = reenter();
-    setTimeout(() => { if (t.isConnected) strike(t, true); }, door ? 5200 : 3000);
+    WW.clock.later(() => { if (t.isConnected) strike(t, true); }, door ? 5200 : 3000);
     keep(true);
     if (!door) {
       back.onclick = () => { back.disabled = true; };
@@ -88,10 +88,10 @@
     const stop = WW.horror.pound(3.6);
     const voice = A().voice('./audio/voice/lines/TM34.mp3', { close: true, delay: 3.7 });
     await new Promise(resolve => {
-      const timer = setTimeout(resolve, 5000);
+      const timer = WW.clock.later(resolve, 5000);
       back.onclick = () => {
         back.disabled = true;
-        clearTimeout(timer);
+        WW.clock.cancel(timer);
         stop();
         voice.stop();
         resolve();
@@ -109,7 +109,7 @@
 
   // 在外面等。s.kick.remaining 是服务端算的，刷新回来接着数
   function present({ s, send, cleanup, later }) {
-    const n = s.kick.times, left = s.kick.remaining * 1000, until = performance.now() + left;
+    const n = s.kick.times, left = s.kick.remaining * 1000, until = WW.clock.gameNow() + left;
     mark(n, 'wait', s.kick.cause);
     dark();
     if (!root.querySelector('.bo-t')) strike(words(), false);

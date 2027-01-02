@@ -20,7 +20,16 @@
     else { hidTotal += Date.now() - hidAt; hidAt = 0; for (const [id, o] of VT) if (!o.tm) vArm(id, o); }
   }
   document.addEventListener('visibilitychange', clock);
-  let pausedAt;
+  let pausedAt, trayAt;
+  WW.bus.on('desktop:tray',on=>{
+    // 在别房时播放器始终暂停，恢复托盘不会再触发 player:resumed。天色也要扣掉这一段。
+    if (on) trayAt=Date.now();
+    else if (held && D.pomo) {
+      const gap=Date.now()-Math.max(trayAt,pausedAt);
+      D.pomo.endsAt+=gap;
+      pausedAt+=gap;
+    }
+  });
   WW.bus.on('player:held', () => { pausedAt = Date.now(); held = true; clock(); });
   WW.bus.on('player:resumed', () => {
     if (held && D.pomo) {

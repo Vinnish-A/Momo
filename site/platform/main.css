@@ -54,6 +54,9 @@ h1{font-size:clamp(22px,1.75vw,32px);letter-spacing:-.5px}
 .avatar.asmr{background-size:440%;background-position:50% 22%}
 .avatar.sing{background-position:50% 20%}
 .avatar.kitchen{background-position:50% 28%}
+.avatar.lantern{background-size:480%;background-position:50% 34%}
+.avatar.vinyl{background-size:440%;background-position:52% 18%}
+.avatar.tide{background-size:460%;background-position:76% 44%}
 
 .badge{display:inline-block;flex:none;margin-left:auto;color:#5f6966;border:1px solid #dce3df;padding:1px 7px;font-size:12px;border-radius:5px}
 .live,.picture .people{display:flex;align-items:center;gap:5px;color:white;background:#10161991;position:absolute;top:11px;left:11px;font-size:12px;line-height:23px;padding:0 8px;border-radius:6px}
@@ -214,7 +217,6 @@ body:has(#directory-bar){
   .card .picture .people{font-size:var(--sub-font);line-height:1.75;right:3.7%;bottom:6.5%;top:auto;padding:0 5px;border-radius:5px;gap:2px}
   .card[data-room=game] .picture .people{bottom:auto;top:6.5%;right:50%;transform:translateX(50%)}
   .card .live{display:none}
-  .replay{position:absolute;top:7%;left:4%;color:white;background:#12161da8;padding:0 6px;line-height:1.65;border-radius:4px;font-size:var(--sub-font)}
   .card b{font-size:var(--room-font);margin:.53em 0 .37em;line-height:1.45}
   .info{padding:0;gap:6px;font-size:var(--sub-font);color:var(--muted)}
   .info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

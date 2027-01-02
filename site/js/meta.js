@@ -242,7 +242,7 @@
   }
   let notifying = false;
   M.notify = async function (body, o = {}) {
-    const allowed = () => o.after || (stageN() >= 2 && nameOf() && doc.hidden && !offAir() &&
+    const allowed = () => o.after || (!WW.clock.minimized && stageN() >= 2 && nameOf() && doc.hidden && !offAir() &&
       !held() && !climax() && !WW.ui.live.controls.state().paused && !WW.games?.running && !M.pip && !M.pipAway &&
       (!WW.story.current?.away || (o.door && WW.visit?.canNotify())) && !M.D.kicking && !count('notifN'));
     if (!body || notifying || !allowed()) return false;

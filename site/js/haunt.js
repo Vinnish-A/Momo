@@ -6,7 +6,9 @@
   const WW = (root.WW = root.WW || {});
   const doc = root.document;
   const now = () => Date.now();
-  const mono = () => (root.performance && root.performance.now ? root.performance.now() : Date.now());   // 时长用单调时钟
+  // 普通切屏仍计时。收进托盘时停下离开演出，托盘叫名另由 desktop-visit 调度。
+  const {later:setTimeout, cancel:clearTimeout} = WW.clock || {later:root.setTimeout, cancel:root.clearTimeout};
+  const mono = WW.clock?.gameNow || (() => root.performance.now());
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => (a && a.length ? a[Math.floor(Math.random() * a.length)] : null);
   const emit = (e, p) => { try { WW.bus?.emit(e, p); } catch (err) { /* ignore */ } };
@@ -429,8 +431,8 @@
     untab();
     hush();
     if (!H.hiddenAt) return;
-    // 走了多久：单调时钟和墙上的钟取大的（手机锁屏睡着时单调时钟可能不走；电脑校时会让墙上的钟往回跳）
-    const away = Math.round(Math.max(mono() - H.hiddenAt, now() - H.lastHiddenAt));
+    // lastHiddenAt 是录像里用的真实时间，不能把托盘里过去的时间又加到离开时长。
+    const away = Math.round(Math.max(mono() - H.hiddenAt, WW.desktop ? 0 : now() - H.lastHiddenAt));
     H.hiddenAt = 0;
     const pip = !!(WW.meta && WW.meta.pipAway);          // 你开着小窗走的：你一直看着她
     // 手机可能挂起后台计时器。先补记这一次，免得第八次回来先演一遍空椅子。
@@ -533,11 +535,11 @@
   // ---------------------------------------------------------------- 余波：晚上九点，页面还开着
   // 系统通知「{名字}，我在。」（一天一条，几个标签页也只一条）；发不了系统通知（http 站点 / 没允许）就是页面里的一张卡片。发 meta:nine 给导演
   function schedule21() {
-    clearTimeout(H.t21);
+    root.clearTimeout(H.t21);
     const d = new Date(), t = new Date(d);
     t.setHours(21, 0, 0, 0);
     if (t <= d) t.setDate(t.getDate() + 1);
-    H.t21 = setTimeout(() => { fire21(); schedule21(); }, t - d + 400);
+    H.t21 = root.setTimeout(() => { fire21(); schedule21(); }, t - d + 400);
   }
   function fire21() {
     const st = H.D && H.D.st;

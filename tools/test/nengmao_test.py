@@ -8,6 +8,12 @@ WEB = ROOT / 'build/Nengmao-win-x64/resources/app/public'
 sys.path.insert(0, str(ROOT / 'tools/playtest/real'))
 from room import room
 
+CHANNELS = {'game':'弯道超车', 'study':'青禾', 'sing':'月眠', 'kitchen':'游动小厨',
+            'asmr':'绒耳', 'gunmu':'滚木', 'lantern':'纸灯', 'vinyl':'听雨黑胶', 'tide':'潮汐缸'}
+TITLES = {'kitchen':'尽情地享受吧', 'asmr':'ASMR · 雨天刷麦与轻敲'}
+SHOTS = {'game':3, 'kitchen':3, 'asmr':2, 'lantern':2, 'vinyl':2, 'tide':2}
+TOTAL = 1 + len(CHANNELS) + 24
+
 
 def client(p):
     origin = p.evaluate('location.origin')
@@ -34,7 +40,10 @@ def client(p):
     p.add_init_script("""if(window===top) {
       window.notices=[];
       window.nengmao={
-        onFocus:f=>window.changeFocus=f, onClose:(f,confirm)=>{window.quit=()=>f(()=>{},()=>{});window.confirmExit=confirm}, onActivate:f=>window.activate=f,
+        onFocus:f=>window.changeFocus=f, onActivate:f=>window.activate=f,
+        onTray:f=>window.changeTray=f,
+        minimize(){changeFocus(false);changeTray(true)},
+        onClose:(f,confirm)=>{window.quit=(force=false)=>f(()=>{},()=>{},force);window.confirmExit=confirm},
         notify:async data=>!!notices.push(['show',data]), schedule:async data=>!!notices.push(['schedule',data]),
         cancel:async tag=>!!notices.push(['cancel',tag])
       };
@@ -43,8 +52,66 @@ def client(p):
     return errors
 
 
+def check_sky(p, phase):
+    # 主舞台、主房侧栏、平台目录和推荐共用同一场雨和封面时段。
+    suffix = {'afternoon':'','twilight':'-twilight','night':'-night'}[phase]
+    initial=p.evaluate('WW.stage.weather.dark')
+    p.wait_for_function("""({initial,phase,ids,suffix})=>{
+      const {dark,rain}=WW.stage.weather;
+      if(phase==='twilight'){
+        if(!(dark>initial && dark<1))return false;
+      }else if(dark!==(phase==='night'?1:0))return false;
+      if(Math.abs(rain-(dark<.5?.78+.24*dark:.8+.2*dark))>.001)return false;
+      return [document,document.querySelector('#desktop-platform').contentDocument].every(doc=>
+        ids.every(id=>doc.documentElement.style.getPropertyValue('--nm-cover-'+id).includes('/platform/'+id+suffix+'.jpg')));
+    }""", arg=dict(initial=initial,phase=phase,ids=['momo',*CHANNELS],suffix=suffix), timeout=7000)
+
+
+def check_clock(f):
+    # 各房开始直播的时刻不同，离开再进房不能从头计时。
+    assert f.locator('#player .ov-badge .up').evaluate("""async n=>{
+      const {rooms}=await import('/platform/rooms.js');
+      const clock=parent.WW.clock;
+      const id=document.body.dataset.room;
+      const elapsed=Math.floor((clock.wallNow-clock.platformStart)/1000);
+      return [elapsed,elapsed-1].some(t=>clock.fmtDur(rooms[id].uptime+t)===n.textContent);
+    }""")
+
+
+def check_tray(p, from_dialog):
+    with p.expect_response('**/api/mogents/story/*/minimize') as minimized:
+        if from_dialog:
+            p.evaluate('window.exitResult=quit();void 0')
+            p.locator('#nm-exit input[value=tray]').check()
+            p.locator('#nm-exit input[type=checkbox]').check()
+            p.locator('#nm-exit .nm-quit').click()
+            assert not p.evaluate('exitResult')
+            assert p.evaluate("localStorage.getItem('nengmao.close')")=='tray'
+        else:
+            p.evaluate('nengmao.minimize()')
+    assert minimized.value.ok
+    p.wait_for_function('WW.story.current.minimized && WW.clock.minimized')
+    now=p.evaluate('WW.clock.gameNow()')
+    remaining=p.evaluate('WW.story.current.room.remaining')
+    if from_dialog:
+        f=p.frame_locator('#desktop-platform')
+        check_clock(f)
+        shown=f.locator('#player .ov-badge .up').text_content()
+    p.wait_for_timeout(1400)
+    assert now==p.evaluate('WW.clock.gameNow()')
+    if from_dialog:
+        assert shown==f.locator('#player .ov-badge .up').text_content()
+    with p.expect_response('**/api/mogents/story/*/restore') as restored:
+        p.evaluate('changeTray(false);changeFocus(true)')
+    assert restored.value.ok
+    p.wait_for_function('!WW.story.current.minimized && !WW.clock.minimized')
+    p.wait_for_function('now=>WW.clock.gameNow()>now',arg=now)
+    if remaining is not None:
+        assert abs(remaining-p.evaluate('WW.story.current.room.remaining'))<1
+
+
 def check_layout(p, f):
-    # 按各元素真实外框核对七房，带入未发完的草稿和公屏消息。
+    # 按各元素真实外框核对十房，带入未发完的草稿和公屏消息。
     # Playwright 定位控制条时可能滚动文档，两次测量都从页首开始。
     geometry = """root => {
       root.ownerDocument.defaultView.scrollTo({top:0,behavior:'instant'});
@@ -56,20 +123,24 @@ def check_layout(p, f):
         p.set_viewport_size(dict(width=width,height=height))
         p.wait_for_function("document.querySelector('#nm-rail').offsetHeight>0")
         expected=p.locator('#player').evaluate(geometry)
-        assert p.locator('#nm-rail button').count()==6
+        assert p.locator('#nm-rail button').count()==len(CHANNELS)
         assert expected[-1][1]+expected[-1][3] <= height
         p.locator('#nm-rail [data-room=game]').click()
-        for name in ('game','study','sing','kitchen','asmr','gunmu'):
+        for name,room_name in CHANNELS.items():
             if name!='game':
                 f.locator(f'#nm-rail [data-room={name}]').click()
             f.locator('#stage-host canvas').wait_for()
-            room_name={'gunmu':'滚木','asmr':'绒耳','kitchen':'游动小厨','study':'青禾','sing':'月眠','game':'弯道超车'}[name]
+            check_clock(f)
             assert f.locator('#topbar #site-name').inner_text()==room_name
-            assert f.locator('#nm-rail b').evaluate_all('nodes=>nodes.length===6 && nodes.every(n=>n.scrollWidth<=n.clientWidth+1)')
+            if name in TITLES:
+                assert f.locator('#stream-title').inner_text()==TITLES[name]
+            assert f.locator('#nm-rail b').count()==len(CHANNELS)
+            assert f.locator('#nm-rail b').evaluate_all('nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)')
             assert f.locator('#topbar .brand-mark.channel-'+name).count()==1
             assert f.locator('#nm-rail [data-room=momo] b').inner_text()=='寞寞自习'
-            if name in ('game','kitchen','asmr'):
-                for n in ((1,0) if name=='asmr' else (1,2,0)):
+            assert f.locator('#shots button').count()==SHOTS.get(name,0)
+            if name in SHOTS:
+                for n in (*range(1,SHOTS[name]),0):
                     f.locator('#player').hover()
                     shot=f.locator('#shots button').nth(n)
                     shot.click()
@@ -89,7 +160,7 @@ def check_layout(p, f):
             assert actual==expected,(width,name,actual,expected)
         f.locator('#nm-rail [data-room=momo]').click()
         p.wait_for_function("!WW.desktop.browsing")
-    print('PASS 七房同版式、聊天隔离、机位、输入框和换房位置',flush=True)
+    print('PASS 十房同版式、标题、聊天隔离、机位、输入框和换房位置',flush=True)
 
 
 with room() as p:
@@ -99,18 +170,23 @@ with room() as p:
         f.locator(f'[data-room="{name}"]').first.click()
     assert f.locator('#brand').inner_text().strip()=='能猫直播'
     assert f.locator('#brand img').get_attribute('src')=='/platform/nengmao.png'
-    for key,label in [('momo','寞寞自习'),('kitchen','游动小厨'),('asmr','绒耳'),('gunmu','滚木')]:
+    for key,label in [('momo','寞寞自习'),*CHANNELS.items()]:
         assert label in f.locator(f'#page [data-room={key}]').inner_text()
+    for key,title in TITLES.items():
+        assert f.locator(f'#page [data-room={key}] b').inner_text()==title
+    listing=f.locator('#page').inner_text()
+    assert '雨夜' not in listing and '轮播' not in listing
     for width,height in ((1280,720),(1920,1080)):
         p.set_viewport_size(dict(width=width,height=height))
         cards=f.locator('#page [data-room]')
-        assert cards.count()==31
+        assert cards.count()==TOTAL
         assert cards.evaluate_all("nodes=>nodes.slice(0,7).every(n=>n.getBoundingClientRect().bottom<=innerHeight)")
     assert f.locator('.featured').get_attribute('data-room')=='momo'
     assert f.locator('[data-rank]').first.get_attribute('data-rank')=='momo'
     f.locator('.featured canvas').wait_for()
     assert not p.evaluate('!!WW.story.current')
-    assert f.locator('.card .replay').count()==24
+    assert not f.locator('.card .replay').count()
+    assert f.locator('.card .live').count()==len(CHANNELS)
     f.locator('#query').fill('狸花')
     assert f.locator('#page [data-room]').count()==1
     go('cat')
@@ -118,6 +194,7 @@ with room() as p:
     reel.wait_for()
     reel.evaluate('v=>v.readyState>=2?true:new Promise(ok=>v.onloadeddata=()=>ok(true))')
     assert reel.evaluate('v=>v.videoWidth===960 && v.loop && v.muted')
+    assert f.locator('#nm-rail button').count()==len(CHANNELS)+1
     f.locator('#nm-close').click()
     f.locator('.tabs button').filter(has_text='慢直播').click()
     assert f.locator('#page [data-room=gunmu]').is_visible()
@@ -159,16 +236,22 @@ with room() as p:
     assert p.evaluate("WW.story.current.room.moli.trigger")=='speak'
     assert p.locator('#chat .nm-moli').get_attribute('aria-pressed')=='true'
     p.evaluate('window.exitResult=quit();void 0')
+    p.locator('#nm-exit input[value=exit]').check()
+    assert p.locator('#nm-exit input[type=checkbox]').count()==1
     p.locator('#nm-exit .nm-stay').click()
     assert not p.evaluate("exitResult")
     assert not p.evaluate('WW.story.current.away')
     p.evaluate("WW.desktop.leave('study')")
     assert p.evaluate('WW.story.current.room.remaining>55 && WW.desktop.offscreen')
+    check_sky(p,'afternoon')
     p.evaluate('window.exitResult=quit();void 0')
-    p.wait_for_selector('#nm-exit .nm-hand')
+    p.wait_for_selector('#nm-exit input[value=tray]')
     p.keyboard.press('Escape')
     assert not p.evaluate('exitResult')
     assert p.evaluate('WW.story.current.away && WW.desktop.offscreen')
+    check_tray(p,True)
+    assert p.evaluate('WW.story.current.away && WW.desktop.offscreen')
+    print('PASS 下午换台、第一幕关窗取消、托盘冻结认门与恢复',flush=True)
     go('gunmu')
     f.locator('#stage-host canvas').wait_for()
     f.locator('#message').fill('有人吗')
@@ -230,6 +313,7 @@ with room() as p:
     errors=client(p)
     p.goto(p.evaluate('location.origin')+'/?at=archive&nowarm=1',wait_until='domcontentloaded')
     p.wait_for_function("WW.story.current?.node==='archive' && WW.meta.inited",timeout=150000)
+    check_tray(p,False)
     p.locator('#bell').click()
     p.evaluate("changeFocus(false)")
     p.wait_for_function("WW.story.current.player_paused")
@@ -248,7 +332,7 @@ with room() as p:
     p.evaluate('changeFocus(true)')
     p.wait_for_function("!WW.story.current.player_paused")
     assert p.evaluate("notices.filter(([k])=>k==='show').length===1")
-    p.evaluate("WW.haunt.after=true; window.quit()")
+    p.evaluate("WW.haunt.after=true; window.quit(true)")
     assert p.evaluate("notices.some(([k,v])=>k==='schedule' && v.tag==='momo-21' && new Date(v.at).getHours()===21)")
     assert not errors,errors[:5]
     print('PASS 失焦暂停、回前台恢复、即时通知一局一次、关窗预约晚九点（模拟系统）')
@@ -262,9 +346,23 @@ with room() as p:
         p.goto(origin+'/?at='+node+'&nowarm=1',wait_until='domcontentloaded')
         p.wait_for_function('WW.story.current?.room.moli && WW.story.current.room.can_leave',timeout=105000)
         assert p.evaluate('WW.story.current.room.moli.trigger')==trigger
+        p.evaluate('window.exitResult=quit();void 0')
+        p.wait_for_selector('#nm-exit .nm-stay')
+        assert not p.locator('#nm-exit input[type=radio]').count()
+        if node=='pardon':
+            reply=p.locator('#nm-exit input[type=text]')
+            reply.fill('我还在')
+            reply.press('Enter')
+            assert p.locator('#nm-exit .nm-mine').inner_text()=='我还在'
+            p.locator('#nm-exit .nm-her').nth(1).wait_for(timeout=7000)
+        else:
+            assert p.locator('#nm-exit .nm-emote').is_visible()
+        p.locator('#nm-exit .nm-stay').click()
+        assert not p.evaluate('exitResult')
         room_id='asmr' if trigger=='enter' else 'game'
         p.evaluate("room=>WW.desktop.leave(room)",room_id)
         f.locator('#stage-host canvas').wait_for()
+        check_sky(p,'twilight' if node=='archive' else 'night')
         f.locator('.msg.is-her').filter(has_text='两边都关了' if room_id=='asmr' else '房管').wait_for(timeout=17500)
         f.locator('.nm-expelled').wait_for(timeout=8500)
         assert p.evaluate('WW.story.current.away && !WW.story.current.kick.cause')
@@ -297,17 +395,24 @@ with room() as p:
     p.wait_for_timeout(150)
     p.evaluate('retractHair()')
     f.locator('.featured .nm-vacant').wait_for()
+    check_sky(p,'night')
     for width,height in ((1280,720),(1920,1080)):
         p.set_viewport_size(dict(width=width,height=height))
-        assert f.locator('#page .picture.nm-stare').count()==30
-        assert f.locator('[data-rank] b').all_inner_texts()==['寞寞自习']*31
+        assert f.locator('#page .picture.nm-stare').count()==TOTAL-1
+        assert f.locator('#page .picture.nm-stare').evaluate_all(
+            "nodes=>nodes.every(n=>getComputedStyle(n).backgroundImage.includes('gaze-momo.jpg'))")
+        assert f.locator('[data-rank] b').all_inner_texts()==['寞寞自习']*TOTAL
         def look(x,y):
             p.mouse.move(x,y)
             p.wait_for_timeout(250)
             return f.locator('.card .picture').evaluate_all('nodes=>nodes.map(n=>n.style.backgroundPosition)')
         left=look(1,1)
         right=look(width-3,height-2)
-        assert len(left)==30 and all(a!=b for a,b in zip(left,right))
+        assert len(left)==TOTAL-1 and all(a!=b for a,b in zip(left,right))
+    f.locator('#page [data-room=cat]').click()
+    f.locator('#stage-host canvas').wait_for()
+    assert not f.locator('#stage-host video,#shots button').count()
+    f.locator('#nm-close').click()
     f.locator('#page [data-room=gunmu]').click()
     f.locator('#stage-host canvas').wait_for()
     f.locator('#message').fill('有人吗')
@@ -316,7 +421,7 @@ with room() as p:
     assert f.locator('.msg').count()==1 and f.locator('#player.nm-lost').count()==0
     f.locator('#nm-rail [data-room=kitchen]').click()
     f.locator('#stage-host canvas').wait_for()
-    assert f.locator('#shots button').count()==3
+    assert not f.locator('#shots button').count()
     assert not p.evaluate('WW.story.current.away')
     p.evaluate('WW.story.choose("close_popup")')
     p.wait_for_function('WW.story.current.node==="negotiate" && !WW.pip.on && !WW.desktop.browsing',timeout=70000)
@@ -325,7 +430,44 @@ with room() as p:
     f.locator('.featured').wait_for()
     assert not f.locator('.nm-stare,.nm-vacant,[data-room]:disabled').count()
     assert f.locator('[data-rank] b').nth(1).inner_text()=='弯道超车'
+    f.locator('#page [data-room=cat]').click()
+    f.locator('#stage-host video').wait_for()
+    assert not f.locator('#stage-host canvas').count()
+    f.locator('#nm-close').click()
     f.locator('#page [data-room=momo]').first.click()
     p.wait_for_function('!WW.desktop.browsing && !WW.story.current.away')
     assert not errors,errors[:5]
-    print('PASS 空椅读档、老号、三十房同步转眼、小窗、回归与恢复',flush=True)
+    print('PASS 空椅读档、老号、三十三房同步转眼、小窗、回归与恢复',flush=True)
+
+# 托盘里的系统时间独立于剧情，语音服务和通知只在本地截获。
+with room() as p:
+    errors=client(p)
+    p.goto(p.evaluate('location.origin')+'/?at=archive&nowarm=1',wait_until='domcontentloaded')
+    p.wait_for_function("WW.story.current?.node==='archive' && WW.meta.inited",timeout=150000)
+    p.locator('#bell').click()
+    p.evaluate("WW.desktop.leave('tide')")
+    p.frame_locator('#desktop-platform').locator('#stage-host canvas').wait_for()
+    p.evaluate("""()=>{
+      window.calls=[];
+      WW.voice.tray=async text=>{calls.push(text);return null;};
+      nengmao.minimize();
+    }""")
+    p.wait_for_function("WW.story.current.minimized")
+    held=p.evaluate('[WW.clock.gameNow(),WW.sky.dark,WW.story.current.room.remaining]')
+    p.wait_for_function("calls.length===2",timeout=28000)
+    assert p.evaluate("calls.every(s=>s.includes(WW.director.st.name))")
+    assert p.evaluate("notices.filter(([k])=>k==='show').length===1")
+    assert p.evaluate("notices.some(([k,v])=>k==='show' && v.body===calls[0])")
+    assert p.evaluate('[WW.clock.gameNow(),WW.sky.dark,WW.story.current.room.remaining]')==held
+    p.evaluate('changeTray(false);changeFocus(true)')
+    p.wait_for_function("!WW.story.current.minimized")
+    assert p.evaluate("WW.desktop.browsing && WW.story.current.away")
+    assert abs(held[2]-p.evaluate("WW.story.current.room.remaining"))<1
+    assert abs(held[1]-p.evaluate("WW.sky.dark"))<.01
+    p.evaluate('window.exitResult=quit();void 0')
+    p.wait_for_selector('#nm-exit .nm-emote')
+    assert p.evaluate('!WW.desktop.browsing && !WW.story.current.away')
+    p.keyboard.press('Escape')
+    assert not p.evaluate('exitResult')
+    assert not errors,errors[:5]
+    print('PASS 托盘通知与两次后台语音，离房与天色冻结，恢复后关闭主窗先回自习室')

@@ -29,7 +29,8 @@ button[aria-current=true] time{color:#bcf38e}
 <header>
 <svg viewBox="0 0 48 43" aria-hidden="true"><path fill="#b6fa70" d="M1 23 4 5Q5 0 10 3L19 9Q26 8 31 9L39 4Q44 1 45 7L47 25Q46 41 25 41T1 23"/><path fill="none" stroke="#17241e" stroke-width="3" stroke-linecap="round" d="m10 21 6 2 4-3m8 0 5 3 5-2"/><path fill="#17241e" d="M21 26v9l8-5z"/></svg>
 <h1>能猫直播 · 五间直播实机演示</h1><p>Windows · 01:32 · 含突发惊吓与敲门声</p>
-<a id="lobby" href="?lobby=59e50f9ca4dc7ade">31 房</a>
+<a id="window" href="?window=99030f7b308df4da">新版实机</a>
+<a style="margin-left:0" id="lobby" href="?lobby=59e50f9ca4dc7ade">31 房</a>
 <a id="fourth" href="?fourth=3c54986e36caf0f6">第四幕</a>
 <a id="gunmu" href="?roll=20e81569bc74f8d2">滚木</a>
 <a style="margin-left:0" id="asmr" href="?asmr=c19ceb0a113be5be">绒耳 ASMR</a>
@@ -52,7 +53,11 @@ button[aria-current=true] time{color:#bcf38e}
 <script>
 const video=document.querySelector('video'), download=document.querySelector('a[download]');
 const query=new URLSearchParams(location.search);
-const clip=query.has('lobby') ? {
+const clip=query.has('window') ? {
+  link:'window', name:'关窗与换台', info:'01:08 · 无声 · 含惊吓',
+  file:'99030f7b308df4da.mp4',
+  chapters:[[0,'能猫首页'],[2.2,'关主窗口'],[5,'纸灯'],[10.6,'听雨黑胶'],[16.2,'潮汐缸'],[21.7,'雨天入夜'],[37.5,'挽留'],[40.7,'私聊'],[53.6,'空椅']],
+} : query.has('lobby') ? {
   link:'lobby', name:'31 个直播间', info:'00:35 · 无声',
   file:'59e50f9ca4dc7ade.mp4',
   chapters:[[0,'首页与榜单'],[3.6,'全部分类'],[9.3,'逗猫'],[14.6,'列车'],[19.8,'拉花'],[25.1,'关注与历史'],[29.9,'寞寞自习'],[32.2,'常亮的账号']],

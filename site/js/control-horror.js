@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const { WW } = window, doc = document;
+  const {later:setTimeout, cancel:clearTimeout} = WW.clock;
   const scene = () => WW.story.current;
   const controls = () => WW.ui.live.controls.state();
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -36,7 +37,7 @@
   }
 
   function note(kind) {
-    const now = performance.now();
+    const now = WW.clock.gameNow();
     if (playing || due() || !inRoom() || now-(last.get(kind) ?? -Infinity) < 2000) return;
     last.set(kind,now);
     const d = WW.director, n = ++d.st.controlCounts[kind];
@@ -140,10 +141,10 @@
     const url = URL.createObjectURL(take.blob);
     try {
       await new Promise((resolve,reject) => {
-        const timeout = setTimeout(()=>reject(Error('近镜头解码超时')), 3500);
+        const timeout = window.setTimeout(()=>reject(Error('近镜头解码超时')), 3500);
         video.onloadedmetadata = () => { video.currentTime = 275/30; };
-        video.onseeked = () => { clearTimeout(timeout); resolve(); };
-        video.onerror = () => { clearTimeout(timeout); reject(video.error); };
+        video.onseeked = () => { window.clearTimeout(timeout); resolve(); };
+        video.onerror = () => { window.clearTimeout(timeout); reject(video.error); };
         video.src = url;
       });
     } catch (error) {

@@ -2,6 +2,7 @@
 (function (root) {
   const WW = (root.WW = root.WW || {});
   const DAY = 86400000;
+  const headStart = (1 * 3600 + 47 * 60 + 12) * 1000;
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const store = () => WW.store;
   function firstVisit() {
@@ -35,11 +36,43 @@
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
   }
-  WW.clock = { DAY, tonight, today, dayNumber, nextStream, shiftTo, streamTime, dayDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
+  // 只有托盘会冻结整个平台。通知和后台声音继续使用系统计时器。
+  let heldAt=null, spent=0;
+  const pending=new Set();
+  const gameNow=()=> (heldAt ?? Date.now())-spent;
+  function arm(job) {
+    job.id=root.setTimeout(()=>{pending.delete(job); job.fn();},Math.max(0,job.due-gameNow()));
+  }
+  function later(fn,ms=0) {
+    const job={fn,due:gameNow()+ms};
+    pending.add(job);
+    if (heldAt===null) arm(job);
+    return job;
+  }
+  function cancel(job) {
+    if (pending.delete(job)) root.clearTimeout(job.id);
+  }
+  function tray(on) {
+    if (on===(heldAt!==null)) return;
+    if (on) {
+      heldAt=Date.now();
+      for (const job of pending) root.clearTimeout(job.id);
+    } else {
+      const gap=Date.now()-heldAt;
+      spent+=gap;
+      heldAt=null;
+      const start=store().get('streamStart');
+      if (start) store().set('streamStart',start+gap);
+      for (const job of pending) arm(job);
+    }
+  }
+  WW.clock = { gameNow, later, cancel, tray, get minimized(){return heldAt!==null;},
+    get wallNow(){return heldAt ?? Date.now();}, DAY, tonight, today, dayNumber, nextStream, shiftTo, streamTime, dayDate, fmtDate, fmtTime, fmtDur, firstVisit, midnight,
+    get platformStart() { return this.streamStart + headStart; },
     // 这一场开播时间：进站时刻 − 1:47:12。存下来，刷新不变。
     get streamStart() {
       let s = store()?.get('streamStart');
-      if (!s || Date.now() - s > 20 * 3600 * 1000) { s = Date.now() - (1 * 3600 + 47 * 60 + 12) * 1000; store()?.set('streamStart', s); }
+      if (!s || this.wallNow - s > 20 * 3600 * 1000) { s = this.wallNow - headStart; store()?.set('streamStart', s); }
       return s;
     },
   };

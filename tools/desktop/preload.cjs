@@ -13,13 +13,20 @@ if (process.isMainFrame) {
     onFocus(callback) {
       ipcRenderer.on('nm:focus', (_, active) => callback(active));
     },
+    minimize() {
+      ipcRenderer.send('nm:minimize');
+    },
+    onTray(callback) {
+      ipcRenderer.on('nm:tray', (_, background) => callback(background));
+      ipcRenderer.send('nm:watch-tray');
+    },
     onClose(callback, confirm) {
       ipcRenderer.on('nm:confirm', () => confirm());
-      ipcRenderer.on('nm:close', async () => {
+      ipcRenderer.on('nm:close', async (_, forceExit) => {
         let exit = true;
         try {
           exit = (await callback(() => ipcRenderer.send('nm:asking'),
-                                 () => ipcRenderer.send('nm:leaving'))) !== false;
+                                 () => ipcRenderer.send('nm:leaving'), forceExit)) !== false;
         } finally { ipcRenderer.send(exit ? 'nm:closed' : 'nm:stay'); }
       });
       ipcRenderer.send('nm:watch-close');

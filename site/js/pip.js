@@ -61,8 +61,9 @@
   let shadow = false, announced = false, synth = false;
   // 那些必须动手的东西（出现在主页面上）
   const SURF = '.wwg-panel, .wwg-intro, .wwg-pop, .mwrap, .rr, .ww-share-pop, [data-needs-hands]';
+  WW.bus.on('desktop:tray',()=>{if(shadow)announce();});
   function suspendWanted() {
-    return realHidden() && !!P.surface;
+    return WW.clock.minimized || (realHidden() && !!P.surface);
   }
   function effHidden() { return P.on ? suspendWanted() : realHidden(); }
   function shadowOn() {

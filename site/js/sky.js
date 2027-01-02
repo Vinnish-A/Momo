@@ -10,22 +10,27 @@
   const st = () => WW.director.st;
   const clip = { open: false, at: 0, from: 0, closed: false };
 
+  // 桌面首页会早于导演启动，先取本槽已保存的天色，首次对齐舞台后只看实况。
+  let placed=false;
+  const saved=root.nengmao ? WW.store.get('st') : null;
   function dark() {
-    const s = st();
+    const s = (!placed && saved && !WW.story.at && !st().visits) ? saved : st();
     if (s.stage >= 3 || s.s5 || s.ended) return 1;
     if (s.stage < 2) return 0;
     if (SEEN.includes(WW.story.current?.node) || (s.vodPlays?.d0868 && !clip.open)) return 1;
     const p = WW.director.pomo;
-    const at = p?.mode === 'focus' ? FOCUS - (p.endsAt - Date.now()) / 1000 : FROM;
+    const at = p?.mode === 'focus' ? FOCUS - (p.endsAt - WW.clock.wallNow) / 1000 : FROM;
     const k = Math.max(s.dark || 0, 0.95 * Math.min(1, Math.max(0, (at - FROM) / (LAST - FROM))));
-    return clip.open ? Math.max(k, clip.from + (1 - clip.from) * Math.min(1, (performance.now() - clip.at) / CLIP)) : k;
+    return clip.open ? Math.max(k, clip.from + (1 - clip.from) * Math.min(1, (WW.clock.gameNow() - clip.at) / CLIP)) : k;
   }
 
   let shown = null, busy = false, fresh = true;     // fresh：刚打开页面，剧情还没对上，直接摆过去，不慢慢走
   // 每次只挪一点点，跳得多（刚进第三幕）就分几秒走完
   async function step() {
     const S = WW.stage;
-    if (!S || busy || S.buffering || WW.ui.live.isPaused() || !S.nightfall) return;
+    // 换台只暂停自习室的表演。看着其他直播时，天色仍由同一个番茄钟推进。
+    const offscreen=WW.desktop?.offscreen && !document.hidden && !WW.ui.live.controls.state().paused;
+    if (WW.clock.minimized || !S || busy || S.buffering || (WW.ui.live.isPaused() && !offscreen) || !S.nightfall) return;
     shown ??= S.dark;
     const to = dark(), gap = to - shown;
     if (Math.abs(gap) < 0.002 && !(to === 1 && S.lighting !== 'night')) return;
@@ -38,9 +43,10 @@
   WW.sky = {
     get dark() { return dark(); },
     // 开场用：舞台建好以后、揭开之前，直接摆成现在该有的天色
-    async place() { shown = dark(); await WW.stage.nightfall(shown); },
+    get placed() { return placed; },
+    async place() { shown = dark(); await WW.stage.nightfall(shown); placed=true; },
     bind() {
-      WW.bus.on('vod:open', ({ id }) => { if (id === 'd0868' && st().stage === 2 && !clip.open) Object.assign(clip, { open: true, from: shown, at: performance.now() }); });
+      WW.bus.on('vod:open', ({ id }) => { if (id === 'd0868' && st().stage === 2 && !clip.open) Object.assign(clip, { open: true, from: shown, at: WW.clock.gameNow() }); });
       WW.bus.on('vod:close', () => { if (clip.open) { clip.open = false; shown = st().dark = 1; WW.director.save(); WW.stage.nightfall(1); } });
       const first = WW.bus.on('story:sync', () => { first?.(); setTimeout(() => { fresh = false; }, 1500); });
       setInterval(step, 100);

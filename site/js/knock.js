@@ -13,13 +13,13 @@
   const DARK = 0.6;              // 最后这半秒全黑，一点声音都没有
   const BACK = 13.5;             // 她走了以后，离死还剩这么久，砸门声开始往回走
   let mode = '', dead = Infinity, base = WHOLE, step = 0, sat = 0, next = 0, timer = null, bend = null, edge = null, shade = null;
-  const left = () => (dead - performance.now()) / 1000;
+  const left = () => (dead - WW.clock.gameNow()) / 1000;
 
   // 一下砸门。force 0–1：多重；far 0–1：多远。画面、窗口和声音落在同一帧
   function hit(force, far = 0) {
     A().sfx('pound_heavy', { pos: { x: -0.7 - far * 5, y: 0, z: 1.3 + far * 9 }, gain: -8 + 12 * force - 9 * far, rate: 1.02 - 0.16 * force - 0.12 * far });
     if (force > 0.55) A().sfx('thump_low', { gain: -16 + 14 * force - 10 * far, rate: 1.1 });
-    setTimeout(() => mode && shake(force * (1 - far * 0.75)), A().lag() * 1000);
+    WW.clock.later(() => mode && shake(force * (1 - far * 0.75)), A().lag() * 1000);
   }
   // 震的是网页里的一块块东西。她贴在屏幕上，纹丝不动
   function shake(k) {
@@ -84,7 +84,8 @@
   }
 
   function tick() {
-    const now = performance.now(), rem = left();
+    if (WW.clock.minimized) return;
+    const now = WW.clock.gameNow(), rem = left();
     if (mode === 'sit') {              // 她托着腮伸着手：外面一开始是试探，等到她站起来已经在砸了
       const k = clamp((now - sat) / 15000);
       if (now >= next) { hit(.06 + .34 * k * k); next = now + (k > .55 && Math.random() < .5 ? rand(260, 420) : 1000 * rand(2.5 - 1.5 * k, 3.3 - 1.9 * k)); }
@@ -106,20 +107,20 @@
 
   function to(m) {
     if (!timer) timer = setInterval(tick, 16);
-    mode = m; next = performance.now() + 250;
+    mode = m; next = WW.clock.gameNow() + 250;
   }
   WW.knock = {
     // 她刚伸手要笔
-    sit() { sat = performance.now(); step = 0; to('sit'); },
+    sit() { sat = WW.clock.gameNow(); step = 0; to('sit'); },
     // 她探出窗口，手伸到头了
     up() { if (left() < DARK) dead = Infinity; base = left(); to('up'); },      // 机子卡，她要笔要得慢，原先那三十秒已经走完了：等服务端重新起算
     // 剩下多少秒。拖着笔的时候服务端停表，这里也停住，她就停在那一步盯着笔
-    clock(sec) { dead = sec == null ? Infinity : performance.now() + sec * 1000; base = sec ?? base; },
+    clock(sec) { dead = sec == null ? Infinity : WW.clock.gameNow() + sec * 1000; base = sec ?? base; },
     // 第一颗绿点灭了：门外那只手被人拽走，砸了一半的声音一下子远了
     away() {
       if (mode === 'back') return;
       settle(); to('back');
-      hit(.5, .55); setTimeout(() => mode === 'back' && hit(.4, .9), 700); setTimeout(() => mode === 'back' && hit(.3, 1), 1900);
+      hit(.5, .55); WW.clock.later(() => mode === 'back' && hit(.4, .9), 700); WW.clock.later(() => mode === 'back' && hit(.3, 1), 1900);
       next = 0;
     },
     stop() { if (mode === 'dark') A().cut('restore'); clearInterval(timer); timer = null; settle(); mode = ''; dead = Infinity; edge?.remove(); if (shade) { shade.remove(); document.documentElement.style.background = document.documentElement.style.scrollbarColor = ''; } edge = shade = null; },

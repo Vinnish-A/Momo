@@ -50,16 +50,18 @@
     return button;
   }
 
+  // 首页、侧栏和推荐共享三张实景封面。缩略图不启动独立的直播时钟。
+  const cover = id=>'var(--nm-cover-'+id+',url(/platform/'+id+'.jpg))';
   function makeRail(rooms, current, navigate) {
     const {el} = WW.ui._;
     const offAir = WW.store.get('nmOffAir',[]);
     const rail = el('nav', {id:'nm-rail', 'aria-label':'正在直播'});
     for (const [id, room] of Object.entries(rooms)) {
-      if (id === current || room.clip || (rooms[current].clip && id==='gunmu')) continue;
+      if (id === current || room.clip) continue;
       const tile = el('button', {type:'button', 'data-room':id, title:room.title});
       tile.disabled = offAir.includes(id);
       tile.append(
-        el('span', {class:'nm-cover', style:{backgroundImage:'url(/platform/'+id+'.jpg)'}}),
+        el('span', {class:'nm-cover', style:{backgroundImage:cover(id)}}),
         el('span', {}, el('b', {text:room.name}),
           el('small', {}, el('span', {text:room.tag + ' · '}), el('span', {class:'nm-viewers', 'data-count':id, text:room.people.toLocaleString('en-US')}), ' 人')),
       );
@@ -111,7 +113,7 @@
 
   WW.desktopPlatform = {
     returning:()=>catalog?.returning(),
-    init, makeRail, moli, moliButton, revealMoli,
+    init, makeRail, cover, moli, moliButton, revealMoli,
     show(room = null) {
       visible = true;
       target = room;

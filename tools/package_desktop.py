@@ -41,6 +41,8 @@ def stage(app, quick):
     for name in ('kitchen_cut.js','platform_sing.js','platform_race.js','platform_asmr.js','gunmu_roll.js','platform_stare.js'):
         files['motions/motions/'+name] = ROOT/'Motions/site/motions'/name
     files['data/quiet_viewers.json']=ROOT/'Monet/scripts/momo/quiet_viewers.json'
+    files['js/close-lines.js']=ROOT/'Monet/scripts/momo/close_chat.js'
+    files['js/close-chat.js']=ROOT/'Mogents/mogents/close_chat.js'
     for clip in (ROOT/'Motions/site/fixtures/platform/clips').iterdir():
         if clip.suffix in ('.jpg','.webm'):
             files['platform/'+clip.name]=clip
@@ -52,7 +54,8 @@ def stage(app, quick):
         shutil.copyfile(src,path)
     if not quick:
         platform_covers.covers(public,watching=True)
-    for room in (*platform_covers.ROOMS,'watching','vacant',*('gaze-'+r for r in platform_covers.ROOMS if r!='momo')):
+    covers=[name+suffix for name in (*platform_covers.ROOMS,'watching') for suffix in ('','-twilight','-night')]
+    for room in (*covers,'vacant','gaze-momo'):
         name = room+'.jpg'
         if quick:
             shutil.copyfile(COVERS/name, public/'platform'/name)
@@ -63,6 +66,8 @@ def stage(app, quick):
     content = content.replace('</head>', '''<link rel="stylesheet" href="./css/desktop-platform.css">
 <link rel="stylesheet" href="./css/desktop.css">
 </head>''').replace('</body>', '''<script src="./js/desktop-platform.js"></script>
+<script src="./js/close-lines.js"></script>
+<script src="./js/close-chat.js"></script>
 <script src="./js/desktop-visit.js"></script>
 <script src="./js/desktop.js"></script>
 </body>''')

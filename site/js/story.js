@@ -1,6 +1,7 @@
 // One ticket owns one performance, including its listeners and timers.
 (function ({WW}) {
   const api = WW.api;
+  const {later:setTimeout,cancel:clearTimeout}=WW.clock;
   const at = new URLSearchParams(window.location?.search).get('at');
   const resumeJump = at && window.history.state?.jumpSid;
   let current, active, chosen, serial = Promise.resolve(), running = false;
@@ -218,7 +219,7 @@
       let due, timer;
       const arm=(sec)=>{
         clearTimeout(timer);
-        due=performance.now()+sec*1000;
+        due=WW.clock.gameNow()+sec*1000;
         timer=setTimeout(()=>{if(valid()) late().catch(error);},Math.ceil(sec*1000)+(canMiss ? 0 : 80));
       };
       cleanup(()=>clearTimeout(timer));
@@ -227,7 +228,7 @@
       on('player:held',()=>{if(stopped()){ clearTimeout(timer); due=0; }});
       on('story:sync',({remaining, player_paused})=>{
         if (player_paused || stopped()) { clearTimeout(timer); due=0; return; }
-        if(remaining==null || Math.abs(performance.now()+remaining*1000-due)<400)return;
+        if(remaining==null || Math.abs(WW.clock.gameNow()+remaining*1000-due)<400)return;
         arm(remaining);
         WW.knock.clock(remaining);
       });
@@ -334,6 +335,10 @@
     }
     await api.syncSessionState({seed:WW.runState.get().seed});
     let s=at && !resumeJump ? await api.story('/jump',{node:at}) : await api.story();
+    if (WW.desktop && !!s.minimized!==WW.clock.minimized){
+      await api.story(WW.clock.minimized?'/minimize':'/restore');
+      s=await api.story();
+    }
     // 上一版重启会丢掉整间房。不能拿开局的剧情套在后几幕的聊天记录上。
     const {st}=WW.director;
     if(!at && st.stage > 1 && s.act==='I') {
@@ -415,6 +420,15 @@
       }
     });
   }
+  function minimize(on) {
+    return queue(async()=>{
+      if (!running || leaving) return;
+      const s=await api.story(on?'/minimize':'/restore');
+      if (s.ticket!==current.ticket) return render(s);
+      Object.assign(current,s);
+      sync(current);
+    });
+  }
   function canDisconnect() {
     return !sessionStorage.getItem('resume-story') && running && !current?.ending && !current?.away && !WW.crossPen?.portalArmed && !current?.scene?.checkpoint && !['landing',...WW.director.ladder].includes(current?.node);
   }
@@ -446,5 +460,5 @@
     if (!current?.controls_available || current.active || current.away) return;
     render(await api.story('/controls',{ticket:current.ticket}));
   });
-  WW.story={at,changeRoom,closeApp,choose:name=>chosen(name),start,update,refresh,asked,shots,controls,get current(){return current;}};
+  WW.story={at,minimize,changeRoom,closeApp,choose:name=>chosen(name),start,update,refresh,asked,shots,controls,get current(){return current;}};
 })(window);

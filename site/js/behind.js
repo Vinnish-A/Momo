@@ -13,8 +13,8 @@ const ease = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 
 const wait = (ms, signal) => new Promise((resolve, reject) => {
   signal.throwIfAborted();
-  const stop = () => { clearTimeout(id); reject(signal.reason); };
-  const id = setTimeout(() => { signal.removeEventListener('abort', stop); resolve(); }, ms);
+  const stop = () => { WW.clock.cancel(id); reject(signal.reason); };
+  const id = WW.clock.later(() => { signal.removeEventListener('abort', stop); resolve(); }, ms);
   signal.addEventListener('abort', stop, { once: true });
 });
 
@@ -300,10 +300,11 @@ export async function createDoorActor(audio=WW.audio,penArm) {
   // hitch：卡一下最多算多少秒。扑脸不能让卡顿吃掉
   const run = (signal, seconds, step, hitch = Infinity, impact, presented, cut=Infinity) => new Promise((resolve, reject) => {
     signal.throwIfAborted();
-    let t = 0, last = performance.now(), id;
+    let t = 0, last = WW.clock.gameNow(), id;
     const stop = () => { cancelAnimationFrame(id); reject(signal.reason); };
     signal.addEventListener('abort', stop, { once: true });
-    (function tick(now) {
+    (function tick() {
+      const now = WW.clock.gameNow();
       const dt = Math.max(0, now - last) / 1000; last = now;
       const next=t+Math.min(hitch,dt);
       // 低帧率跨过硬切点时，仍把对视的首帧完整画出来，重音也在这一帧落下。
@@ -320,7 +321,7 @@ export async function createDoorActor(audio=WW.audio,penArm) {
       presented?.(t);
       if (t < seconds) id = requestAnimationFrame(tick);
       else { signal.removeEventListener('abort', stop); resolve(); }
-    })(last);
+    })();
   });
   const start = () => { Object.assign(monster, { mode: 'away', gaze: 0 }); rig.initialized = false; light = loom = rush = jolt = 0; push = 1; armed = false;
     // 上一次的姿势会把长头发甩出去：回到原位，趁黑垂好
@@ -438,7 +439,7 @@ async function door(signal, hits, seconds) {
 // 第一次先安静两秒，敲三组三下，再拍门。第二次直接拍门。最后一秒门声停下来，接八秒显脸。
 export async function approach(root, signal, n, until) {
   signal.throwIfAborted();
-  const left = (until - performance.now()) / 1000;
+  const left = (until - WW.clock.gameNow()) / 1000;
   const hits = [];
   const hit = (remaining, ...sound) => {
     if (left >= remaining) hits.push([left - remaining, ...sound]);
@@ -459,7 +460,7 @@ export async function approach(root, signal, n, until) {
   if (left > 8) await door(signal, hits, left - 8);
   const her = await prepare();
   signal.throwIfAborted();
-  const seconds = (until - performance.now()) / 1000;
+  const seconds = (until - WW.clock.gameNow()) / 1000;
   if (seconds > 0) await her.show(root, signal, 8, 8 - seconds);
 }
 

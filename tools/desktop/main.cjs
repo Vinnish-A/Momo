@@ -1,4 +1,4 @@
-const {app, BrowserWindow, dialog, ipcMain, Notification, protocol, session} = require('electron');
+const {app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, protocol, session, Tray} = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const {origin, local, handler, backend} = require('./protocol.cjs');
@@ -30,7 +30,7 @@ function front() {
 function connect() {
   const wc = win.webContents;
   const trusted = event => event.sender === wc && event.senderFrame === wc.mainFrame && local(wc.getURL());
-  let listening = false, pending, watchClose = false, closing = false, deadline;
+  let listening = false, pending, watchClose = false, closing = false, asking = false, deadline;
   function activate(tag) {
     front();
     if (listening) wc.send('nm:activate', tag);
@@ -45,12 +45,76 @@ function connect() {
     listening = true;
     if (pending) { activate(pending); pending = null; }
   });
-  wc.on('did-navigate', () => { listening = false; watchClose = false; });
-  win.on('focus', () => wc.send('nm:focus', true));
+  // 标题栏和关闭弹窗都先走原生最小化。托盘图标和菜单就绪后再隐藏任务栏入口。
+  // 小窗随主窗口收起，保留播放器和当前房间。关闭小窗会触发离场。
+  let pip;
+  wc.on('did-create-window',(child,details)=>{
+    if(details.frameName!=='nengmao-pip')return;
+    pip=child;
+    child.once('closed',()=>{if(pip===child)pip=null;});
+  });
+  let tray, background = false, watchTray = false;
+  function removeTray() {
+    tray?.destroy();
+    tray = null;
+  }
+  function restored() {
+    if (!background || !win.isVisible() || win.isMinimized()) return;
+    background = false;
+    pip?.showInactive();
+    removeTray();
+    if (watchTray) wc.send('nm:tray', false);
+  }
+  function exitTray() {
+    if (!watchClose || wc.isCrashed()) return finish();
+    requestClose(true);
+  }
+  ipcMain.on('nm:watch-tray', event => {
+    if (!trusted(event)) return;
+    watchTray = true;
+    if (background) wc.send('nm:tray', true);
+  });
+  ipcMain.on('nm:minimize', event => {
+    if (trusted(event) && !background) win.minimize();
+  });
+  win.on('minimize', () => {
+    if (background) return;
+    background = true;
+    pip?.hide();
+    if (watchTray) wc.send('nm:tray', true);
+    try {
+      const icon = nativeImage.createFromPath(logo);
+      if (icon.isEmpty()) throw new Error('能猫图标加载失败');
+      tray = new Tray(icon.resize({width:32, height:32}));
+      tray.setToolTip('能猫直播');
+      tray.on('click', front);
+      tray.on('double-click', front);
+      tray.setContextMenu(Menu.buildFromTemplate([
+        {label:'打开能猫', click:front},
+        {type:'separator'},
+        {label:'退出能猫', click:exitTray},
+      ]));
+    } catch (error) {
+      removeTray();
+      console.warn('无法创建能猫托盘，窗口保留在任务栏', error.message);
+      return;
+    }
+    win.hide();
+  });
+  win.on('show', restored);
+  win.on('restore', restored);
+  wc.on('did-navigate', () => {
+    // 确认框和它的回调属于上一份文档。换档或重载不能把下一次关窗当作二次确认。
+    clearTimeout(deadline);
+    listening = watchClose = watchTray = asking = closing = false;
+  });
+  win.on('focus', () => {
+    wc.send('nm:focus', true);
+    restored();
+  });
   win.on('blur', () => wc.send('nm:focus', false));
 
   ipcMain.on('nm:watch-close', event => { if (trusted(event)) watchClose = true; });
-  let asking = false;
   function finish() {
     clearTimeout(deadline);
     watchClose = false;
@@ -76,9 +140,7 @@ function connect() {
     armClose();
   });
   ipcMain.on('nm:closed', event => { if (closing && trusted(event)) finish(); });
-  win.on('close', event => {
-    if (!watchClose || wc.isCrashed()) return;
-    event.preventDefault();
+  function requestClose(forceExit) {
     if (asking) {
       // 再关一次主窗口和明确点击退出走相同的离场回执。
       asking = false;
@@ -88,10 +150,19 @@ function connect() {
       closing = true;
       // 普通房刚切换时会同步编译着色器。确认框打开以后不设时限。
       armClose(8000);
-      wc.send('nm:close');
+      wc.send('nm:close', forceExit);
     }
+  }
+  win.on('close', event => {
+    if (!watchClose || wc.isCrashed()) return;
+    event.preventDefault();
+    requestClose(background);
   });
-  win.on('closed', () => app.quit());
+  win.on('closed', () => {
+    clearTimeout(deadline);
+    removeTray();
+    app.quit();
+  });
 }
 
 function permissions() {
@@ -141,7 +212,7 @@ async function start() {
       child.on('focus',()=>{focused=true;});
       child.on('blur',()=>{focused=false;});
       child.once('closed',()=>{
-        if(focused && !win.isDestroyed() && !win.isMinimized())win.focus();
+        if(focused && !win.isDestroyed() && win.isVisible() && !win.isMinimized())win.focus();
       });
     }
     child.removeMenu();

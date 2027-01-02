@@ -60,9 +60,33 @@ body:has(#desktop-platform:not([hidden])) .ipn {z-index:10500}
 .nm-stay {border:1px solid #a6e963; background:#b7f876}
 .nm-stay:hover {background:#a9ee62}
 .nm-choice button:focus-visible {outline:2px solid #347837;outline-offset:3px}
-.nm-hand {position:absolute; pointer-events:none; width:158px; right:7px; top:-51px; filter:drop-shadow(0 5px 4px #0209126e); animation:nm-knuckle .28s cubic-bezier(.18,.87,.24,1.17) both}
+#nm-exit.nm-watched::backdrop {background:#06100f5e;backdrop-filter:none}
+.nm-peek {position:absolute;left:36px;bottom:98%;width:min(200px,28vh);opacity:0;pointer-events:none;transform:translateY(88%)}
+.nm-looking .nm-peek {opacity:1;transform:translateY(0);transition:transform 1.35s cubic-bezier(.24,.69,.22,1)}
+.nm-held .nm-peek {transform:translateY(-2%);transition-duration:.09s}
+.nm-watched .nm-plea img {content:url("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=");background:url(/platform/gaze-momo.jpg) var(--nm-portrait) / auto 900% no-repeat}
+.nm-hand {position:absolute; pointer-events:none; width:134px; right:0; top:-75px; filter:drop-shadow(0 5px 4px #0209126e); animation:nm-knuckle .28s cubic-bezier(.18,.87,.24,1.17) both}
 @keyframes nm-knuckle {from{transform:translateY(-24px);opacity:0}}
 
 .ordinary .m-av .channel-avatar{width:100%;height:100%;border:0;box-shadow:none}
 .ordinary #player.nm-lost #stage-host{background:#08090a!important}
 .ordinary #player.nm-lost #stage-host canvas,.ordinary #player.nm-lost .ov{visibility:hidden}
+
+.nm-question label {display:flex;align-items:center;gap:9px;padding:7px 0;cursor:pointer}
+.nm-question label input {width:16px;height:16px;margin:0;accent-color:#448532}
+.nm-question .nm-remember {color:#67736c;font-size:13px;margin-top:12px;border-top:1px solid #ebefec;padding:17px 0 0}
+.nm-preference select {border:1px solid #dce3dc;border-radius:7px;background:white;padding:5px 8px;font:inherit}
+.nm-emote {text-align:center;padding:35px}
+.nm-emote>div:first-child {font-size:32px;color:#42534a}
+.nm-emote .nm-choice {justify-content:center}
+.nm-question .nm-plea {padding:0;min-height:0;background:transparent}
+.nm-plea b {font-size:16px;color:#182e23}
+.nm-plea small {font-size:12px;color:#61756a}
+.nm-log {height:clamp(115px,24vh,245px);overflow:auto;scrollbar-width:thin;margin:15px -10px 6px;padding:12px 10px;background:#f5f7f6;border-radius:10px}
+.nm-log p {max-width:84%;width:fit-content;padding:9px 12px;color:#1f3025;font-size:14px;line-height:1.55;overflow-wrap:anywhere;margin:0 0 10px}
+.nm-her {background:white;border-radius:3px 13px 13px}
+.nm-log .nm-mine {margin-left:auto;background:#d7fab0;border-radius:13px 3px 13px 13px}
+.nm-compose {display:flex;margin:0 -10px;padding:5px;gap:5px;border:1px solid #d9e1dc;border-radius:10px}
+.nm-compose:focus-within {border-color:#8abf63}
+.nm-compose input {flex:1;min-width:0;outline:none;border:none;background:transparent;font:inherit;padding:0 8px}
+.nm-compose button {padding:7px 14px;background:#e7f7d9;color:#295819;border:none;border-radius:7px;cursor:pointer}

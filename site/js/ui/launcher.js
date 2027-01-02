@@ -554,7 +554,7 @@
       const saves = el('button', {type:'button', class:'btn btn-primary', text:'存档',
         onclick:()=>{ currentView='saves'; renderPanel(); }});
       panel.querySelector('.lh-settings-foot').prepend(saves);
-      panel.querySelector('.lh-toggles').append(ui.notify.tip(true));
+      panel.querySelector('.lh-toggles').append(WW.visit.setting(),ui.notify.tip(true));
       panelHost.append(panel);
     } else panelHost.append(renderHomeMenu());
   }

@@ -1,6 +1,9 @@
 // 房间推流和门外是两条独立声道。前者跟随播放器，后者只受平台总静音影响。
 const tracks={
   gunmu:[],
+  lantern:[['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.34]],
+  vinyl:[['/audio/music/now/rainy_tuesday.mp3',.74]],
+  tide:[['/audio/sfx/real/muffled_sub_rumble_underwater_drone_loop.mp3',.12]],
   momo:[['/audio/sfx/real/rain_eaves_drips_loop.mp3',.44],['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.37]],
   asmr:[['/audio/sfx/real/rain_eaves_drips_loop.mp3',.18]],
   study:[['/audio/sfx/rain_daytime_courtyard_birds_chatter_loop.mp3',.34],['/audio/sfx/mechanical_pencil_writing_voice_at_head.mp3',.45]],
@@ -20,8 +23,11 @@ const ambience = [
 ];
 for(const [ids,path,gain] of ambience)
   for(const id of ids.split(' '))tracks[id]=[['/audio/sfx/'+path+'.mp3',gain]];
-tracks.wok=tracks.kitchen;
+tracks.wok=tracks.kitchen.slice();
 const breath=[['/audio/sfx/real/breath_ear_slow_loop.mp3',.52]];
+// 直播房间共用窗外雨声。轮播保留录制时的环境，滚木一直静音。
+const rainPath='/audio/sfx/real/rain_eaves_drips_loop.mp3';
+for(const room of ['sing','study','game','kitchen','lantern','vinyl','tide'])tracks[room].push([rainPath,room==='study'?.32:.12]);
 const hits=['/audio/sfx/knock_hit_2.mp3','/audio/sfx/knock_hit_3.mp3','/audio/sfx/knock_hit_4.mp3',
   '/audio/sfx/real/door_pound_metal_1.mp3','/audio/sfx/real/door_pound_metal_2.mp3','/audio/sfx/real/door_pound_metal_4.mp3'];
 
@@ -117,6 +123,8 @@ export class Mixer {
     this.door=channel(c,this.master);
     this.air=channel(c,this.player);
     this.performance=channel(c,this.air);
+    this.rain=channel(c,this.air,.78);
+    this.courtyard=channel(c,this.air);
     this.voice=c.createAnalyser();this.voice.fftSize=1024;
     this.data=new Float32Array(1024);
     this.voice.connect(this.performance);
@@ -125,6 +133,7 @@ export class Mixer {
     this.sources=[];
     this.cuts=Promise.all(['/audio/sfx/real/finger_tap_soft_4.mp3','/audio/sfx/real/finger_tap_soft_6.mp3','/audio/sfx/pen_tap_1.mp3'].map(p=>this.load(p)));
     this.load(tracks.sing[1][0]).then(b=>{this.hum=b;});
+    this.load(tracks.vinyl[0][0]).then(b=>{this.record=b;});
     this.ready=Promise.all(hits.map(p=>this.load(p)));
   }
   load(path){
@@ -135,10 +144,11 @@ export class Mixer {
     return this.cache.get(path);
   }
   // 首页无声预览仍读人声轨的实际波形。
-  preview(t){
-    if(!this.hum)return 0;
-    const samples=this.hum.getChannelData(0);
-    const at=Math.floor(this.hum.sampleRate*((t+25)%this.hum.duration));
+  preview(t,id='sing'){
+    const track=id==='sing'?this.hum:id==='vinyl'?this.record:null;
+    if(!track)return 0;
+    const samples=track.getChannelData(0);
+    const at=Math.floor(track.sampleRate*((t+(id==='sing'?25:0))%track.duration));
     let sum=0;
     for(let i=at;i<Math.min(samples.length,at+1024);i++)sum+=samples[i]*samples[i];
     return Math.min(1,Math.sqrt(sum/1024)*8);
@@ -167,6 +177,15 @@ export class Mixer {
       mic.tap(pair.taps[pair.count++%pair.taps.length]);
     }
   }
+  weather({dark,rain,held}){
+    const level=held?0:rain;
+    if(this.rainLevel===level && this.dark===dark)return;
+    this.rainLevel=level;
+    this.dark=dark;
+    const t=this.ctx.currentTime;
+    this.rain.gain.setTargetAtTime(level,t,.1);
+    this.courtyard.gain.setTargetAtTime(level*Math.max(0,1-dark*1.7),t,.2);
+  }
   async tune(room,seconds,staring=false){
     const key=this.key=Symbol();
     for(const source of this.sources)source.stop();
@@ -186,9 +205,12 @@ export class Mixer {
     buffers.forEach((buffer,i)=>{
       const src=c.createBufferSource();
       src.buffer=buffer;src.loop=true;
-      if(room==='sing')src.loopEnd=buffers[0].duration;
-      const ambient=room==='kitchen' || (room==='study'&&i===0);
-      const dest=room==='sing'&&i===1?this.voice:ambient?this.air:this.performance;
+      if(room==='sing' && i<2)src.loopEnd=buffers[0].duration;
+      let dest=this.performance;
+      if(audio[i][0]===rainPath && room!=='rain')dest=this.rain;
+      else if(room==='study' && i===0)dest=this.courtyard;
+      else if(room==='kitchen')dest=this.air;
+      else if(room==='sing' && i===1 || room==='vinyl' && i===0)dest=this.voice;
       src.connect(channel(c,dest,audio[i][1]));
       src.start(at,offset%(src.loopEnd||buffer.duration));
       this.sources.push(src);
@@ -260,12 +282,12 @@ export class Mixer {
       src.connect(filter).connect(pan).connect(channel(c,group,.52+near*.77));
       src.start();
       const delay=[350,440,3650,385,1920,360,315,3900][i++%8];
-      this.timer=setTimeout(strike,delay*(1-near*.36));
+      this.timer=parent.WW.clock.later(strike,delay*(1-near*.36));
     };
-    if(group===this.group)this.timer=setTimeout(strike,2100);
+    if(group===this.group)this.timer=parent.WW.clock.later(strike,2100);
   }
   back(){
-    clearTimeout(this.timer);
+    parent.WW.clock.cancel(this.timer);
     this.group?.disconnect();
     this.group=null;
   }

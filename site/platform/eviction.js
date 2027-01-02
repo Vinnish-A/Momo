@@ -5,6 +5,7 @@ export const offAir = id => store.get('nmOffAir', []).includes(id);
 
 // 同一间内切镜、连发都不重启。换台撤掉未完成的演出。
 export function audience(id, {stage, mixer, post, black, home}) {
+  const {later:setTimeout,cancel:clearTimeout}=parent.WW.clock;
   let timer, scene, waiting, reacted, sent;
   const queue = (ms, act) => {
     clearTimeout(timer);

@@ -4,6 +4,7 @@
   const {WW, nengmao: host} = window;
   const {bus, ui, store, desktopPlatform: catalog} = WW;
   const doc = document;
+  const {later:setTimeout,cancel:clearTimeout}=WW.clock;
   const resume = sessionStorage.getItem('resume-story') || sessionStorage.getItem('broadcast-over');
   const outside = store.get('st')?.outside;
   const pending = outside && outside.step !== 'done';
@@ -78,7 +79,7 @@
     layer.popover = 'manual';
     const controller = new AbortController();
     const {signal} = controller;
-    const due = performance.now()+seconds*1000;
+    const due = WW.clock.gameNow()+seconds*1000;
     const fx = reflection = {controller,layer};
     fx.arm = setTimeout(async()=>{
       const module = await import('./behind.js');
@@ -95,9 +96,9 @@
           layer.hidePopover();
           layer.showPopover();
         },{signal});
-        try { await actor.show(layer,signal,8,Math.max(0,8-(due-performance.now())/1000)); }
+        try { await actor.show(layer,signal,8,Math.max(0,8-(due-WW.clock.gameNow())/1000)); }
         catch (err) { if (!signal.aborted) throw err; }
-      }, Math.max(0,due-performance.now()-8000));
+      }, Math.max(0,due-WW.clock.gameNow()-8000));
     }, Math.max(0,seconds*1000-14000));
   }
   // 房管的逐客只记在当前存档里，主线的被踢、回放和失联各走原有流程。
@@ -182,14 +183,14 @@
     close.hidden = !s.room.can_leave;
     brand.classList.toggle('nm-locked',close.hidden);
     if (s.room.remaining != null) {
-      awayUntil = Date.now()+s.room.remaining*1000;
+      awayUntil = WW.clock.gameNow()+s.room.remaining*1000;
       if (browsing && !reflection) catalog.door(true);
       reflect(s.room.remaining);
       WW.visit.start(awayUntil);
       timer = setTimeout(WW.story.refresh, Math.max(100,s.room.remaining*1000+100));
       return;
     }
-    if (s.ending || s.kick.cause || s.act==='V') WW.visit.decide('cancel');
+    if (s.ending || s.kick.cause || s.act==='V' || s.node==='back') WW.visit.decide('cancel');
     missedDoor = s.node === 'dead' && store.get('nmLeft',false);
     if (!s.away) { store.del('nmLeft'); stopReflection(); }
     if ((browsing || WW.pip.on) && (s.ending || s.kick.cause || s.act==='V' || (browsing && !s.room.can_leave))) {
@@ -199,20 +200,53 @@
     }
   }
   function switchSlot() {
+    WW.visit.reset();
     clearTimeout(timer);
     host.cancel('momo');
     host.cancel('momo-21');
   }
-  async function onClose(asking,leaving) {
-    const choice=WW.visit.ask();
-    if (choice) {
+  const currentAct=()=>state()?.act || ['I','I','II','III','IV','V'][store.get('st')?.stage||1];
+  let forced=false, afterSlam;
+  function finishSlam() {
+    return new Promise(resolve=>{
+      const off=bus.on('story:sync',s=>{if(s.node!=='back')afterSlam();});
+      afterSlam=()=>{off();afterSlam=null;resolve();};
+    });
+  }
+  host.onTray(on=>{
+    if(WW.clock.minimized===on || closing)return;
+    if(on)afterSlam?.();
+    WW.clock.tray(on);
+    WW.story.minimize(on);
+    WW.visit.tray(on,currentAct());
+    bus.emit('desktop:tray',on);
+  });
+  async function onClose(asking,leaving,forceExit=false) {
+    forced=forceExit;
+    const stage=currentAct(), before=state();
+    if (!forced && stage!=='V' && !before?.ending && !before?.kick.cause && !WW.haunt.after) {
       asking();
-      const answer=await choice;
-      if (answer==='return') enter();
-      if (answer!=='exit') return false;
+      const away=browsing || !!before?.away;
+      if(stage!=='I'){
+        if(ui.launcher.isOpen())ui.launcher.close();
+        if(away)await enter();
+        if(WW.pip.on)await WW.pip.close();
+        if(away && !doc.hidden)await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      }
+      // 回房回执可能已切到拍屏、被踢或终局，不把上一幕的私聊盖上去。
+      if(!forced && !WW.clock.minimized && state()?.node==='back')await finishSlam();
+      const live=state(), act=currentAct();
+      if(!forced && !live?.ending && !live?.kick.cause && act!=='V'){
+        if(WW.clock.minimized)return false;
+        const answer=await WW.visit.ask(act,away);
+        if(answer==='tray')host.minimize();
+        if(answer!=='exit')return false;
+      }
     }
     leaving();
     closing = true;
+    WW.visit.quiet();
+    if(WW.clock.minimized)await WW.story.minimize(false);
     const s = state(), st = WW.director.st;
     const jobs = [WW.story.closeApp()];
     if (ui.bell?.isOn() && st?.name) {
@@ -222,7 +256,7 @@
         if (+at<=Date.now()) at.setDate(at.getDate()+1);
         jobs.push(host.schedule({title:'寞寞',body:st.name+'，九点了，你的位置还空着',
           tag:'momo-21', at:+at, silent:muted}));
-      } else if (s?.room.joined && (s.room.can_leave || (closingRoom() && awayUntil-Date.now()>13000)) &&
+      } else if (s?.room.joined && (s.room.can_leave || (closingRoom() && awayUntil-WW.clock.gameNow()>13000)) &&
           st.stage>=2 && !WW.games?.running &&
           !st.said['meta:notifN'] && !ui.live.controls.state().paused) {
         const at=Date.now()+12000;
@@ -251,7 +285,7 @@
     settings:()=>ui.launcher.open('home'),
     quietViewers:()=>WW.director.st.stage>=5 || WW.director.st.ended ? 128 : 318,
     get browsing(){return browsing;},
-    get atDoor(){return closingRoom() && awayUntil-Date.now()<=8000;},
+    get atDoor(){return closingRoom() && awayUntil-WW.clock.gameNow()<=8000;},
     get offscreen(){return offscreen();},
     get missedDoor(){return missedDoor;},
     get silenced(){return muted || offscreen();},
@@ -268,7 +302,7 @@
     WW.visit.decide('cancel');
     enter();
   });
-  host.onClose(onClose,()=>WW.visit.decide('exit'));
+  host.onClose(onClose,()=>{forced=true;afterSlam?.();WW.visit.decide('exit');});
   bus.on('story:sync',sync);
   bus.on('ui:dm',({action,from,text})=>{
     if (action!=='show' || !browsing || !WW.pip.on || WW.ui.dm.viewing(from)) return;

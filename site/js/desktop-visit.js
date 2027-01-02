@@ -2,13 +2,14 @@
 (() => {
   'use strict';
   const {WW} = window;
+  const {later:setTimeout,cancel:clearTimeout}=WW.clock;
   const {el} = WW.ui._;
   const frame = () => document.getElementById('desktop-platform');
   const catalog = () => frame()?.contentWindow.catalog;
-  const left = () => trip ? trip.deadline - Date.now() : 0;
+  const left = () => trip ? trip.deadline - WW.clock.gameNow() : 0;
   const act = () => WW.director.st.stage;
   const name = () => WW.director.st.name;
-  let trip, prompt, asks = 0;
+  let trip, prompt, thread, backgroundVoice;
   const incoming = () => trip && WW.story.current?.room.moli?.trigger!=='stare' && left()>8000 && !document.hidden && !prompt;
   const portrait = () => el('img',{src:'/motions/assets/avatar/selfie.png',alt:''});
 
@@ -36,6 +37,7 @@
     });
   }
   function mute(on) {
+    if (on) backgroundVoice?.clip?.pause();
     for (const scope of [trip,prompt]) if (scope)
       for (const clip of scope.sounds) clip.muted=on;
   }
@@ -57,7 +59,7 @@
     catalog()?.atDoor();
   }
   function start(deadline) {
-    if (deadline-Date.now()<=8000) { atDoor(); return; }
+    if (deadline-WW.clock.gameNow()<=8000) { atDoor(); return; }
     if (trip) { trip.deadline=deadline; return; }
     const layer=el('div',{id:'nm-visit',popover:'manual'});
     document.body.append(layer);
@@ -199,14 +201,14 @@
   }
   document.addEventListener('visibilitychange',()=>{
     if (!trip) return;
-    if (document.hidden) {trip.hiddenAt=Date.now();background();}
+    if (document.hidden) {trip.hiddenAt=WW.clock.gameNow();background();}
     else {
       if (trip.reminder) {
         clearTimeout(trip.reminder);
         trip.jobs.delete(trip.reminder);
         trip.reminder=null;
       }
-      if (trip.hiddenAt && Date.now()-trip.hiddenAt>2000) later(trip,380,peer);
+      if (trip.hiddenAt && WW.clock.gameNow()-trip.hiddenAt>2000) later(trip,380,peer);
     }
   });
   document.addEventListener('fullscreenchange',()=>{
@@ -219,50 +221,161 @@
     if (!prompt) return;
     const old=prompt;
     prompt=null;
+    WW.bus.emit('desktop:exit-look',null);
     old.layer.close();
     stop(old);
     old.done(result);
   }
-  function ask() {
-    const s=WW.story.current;
-    if (!s?.room.joined || s.ending || s.kick.cause || s.act==='V' ||
-        WW.haunt.after || !(s.room.can_leave || s.room.remaining!=null)) return null;
-    const away=!!trip || s.room.remaining!=null;
-    const quit=el('button',{type:'button',text:'退出能猫',class:'nm-quit'});
-    const stay=el('button',{type:'button',text:away?'回到自习室':'留下',class:'nm-stay'});
-    const typing=el('span',{text:'正在输入……'});
-    const line=el('div',{class:'nm-plea'},portrait(),el('div',{},el('b',{text:'寞寞'}),typing));
-    const panel=el('div',{class:'nm-question'},
-      el('div',{class:'nm-app'},el('img',{src:'/platform/nengmao.png',alt:''}),el('b',{text:'能猫'})),
-      el('h2',{id:'nm-ask-title',text:'要退出能猫吗？'}),line,el('div',{class:'nm-choice'},quit,stay));
+  const preference='nengmao.close';
+  const options={tray:'最小化到系统托盘',exit:'退出能猫'};
+  function setting() {
+    const select=el('select',{'aria-label':'关闭主窗口'},
+      ...Object.entries({'':'每次询问',...options}).map(([value,text])=>el('option',{value,text})));
+    select.value=localStorage.getItem(preference)||'';
+    select.onchange=()=>localStorage.setItem(preference,select.value);
+    return el('label',{class:'lh-toggle-row nm-preference'},'关闭主窗口',select);
+  }
+  function conversation(panel,scope,act,away,empty) {
+    const context={name:name(),empty,away};
+    if (thread?.act!==act) thread={act,dm:WW.closeChat(act,context),history:[]};
+    const {dm,history}=thread;
+    const status=el('small');
+    const log=el('div',{class:'nm-log',role:'log'});
+    const field=el('input',{type:'text',maxlength:160,autocomplete:'off','aria-label':'寞寞'});
+    const form=el('form',{class:'nm-compose'},field,el('button',{type:'submit',text:'发送'}));
+    panel.append(el('div',{class:'nm-plea'},portrait(),el('b',{id:'nm-ask-title',text:'寞寞'}),status),log,form);
+    const append=({text,mine})=>{
+      log.append(el('p',{class:mine?'nm-mine':'nm-her',text}));
+      if(log.childElementCount>24) log.firstChild.remove();
+      log.scrollTop=log.scrollHeight;
+    };
+    history.forEach(append);
+    const say=(text,mine=false)=>{
+      const msg={text,mine};
+      history.push(msg);
+      if(history.length>24)history.shift();
+      append(msg);
+    };
+    const waiting=[];
+    function type(){
+      status.textContent='正在输入……';
+      later(scope,Math.min(1550,440+waiting[0].length*42),()=>{
+        say(waiting.shift());
+        sound(scope,'ping',.24);
+        if(waiting.length)type();
+        else status.textContent='';
+      });
+    }
+    function respond(text){ if(waiting.push(text)===1)type(); }
+    respond(dm.open(context));
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const text=field.value.trim();
+      if(!text)return;
+      field.value='';
+      say(text,true);
+      respond(dm.reply(text));
+      field.focus();
+    };
+    return field;
+  }
+  function ask(act,away) {
+    if(act==='I'){
+      const remembered=localStorage.getItem(preference);
+      if(Object.hasOwn(options,remembered))return Promise.resolve(remembered);
+    }
+    const first=act==='I', empty=WW.story.current?.room.moli?.trigger==='stare';
+    const button=(text,cls)=>el('button',{type:'button',text,class:cls});
+    const quit=button(first?'确定':'退出能猫','nm-quit');
+    const stay=button(first?'取消':'留下','nm-stay');
+    const panel=el('div',{class:'nm-question'});
     const dialog=el('dialog',{id:'nm-exit','aria-labelledby':'nm-ask-title'},panel);
+    const result=new Promise(done=>{prompt={done,layer:dialog,jobs:new Set(),sounds:new Set()};});
+    const scope=prompt;
     dialog.oncancel=e=>{e.preventDefault();decide('cancel');};
+    dialog.onkeydown=e=>e.stopPropagation();
+    stay.onclick=()=>decide('cancel');
     quit.onclick=()=>decide('exit');
-    stay.onclick=()=>decide(away?'return':'cancel');
-    const result=new Promise(done=>{
-      const scope=prompt={done,layer:dialog,jobs:new Set(),sounds:new Set()};
-      document.body.append(dialog);
-      dialog.showModal();
-      stay.focus({preventScroll:true});
-      const repeat=asks++>0;
-      const words=repeat?'别走。':away?'不回来了吗？':'你要走了吗？';
-      later(scope,680,()=>{
-        typing.textContent='';
-        for (const [i,c] of [...(name()+'，'+words)].entries()) later(scope,i*110,()=>{
-          typing.textContent+=c;
-          if (i%2===0) sound(scope,'pen_tap_3',.24);
+    let focus=stay;
+    if(first){
+      const remember=el('input',{type:'checkbox'});
+      panel.append(el('div',{class:'nm-app'},el('img',{src:'/platform/nengmao.png',alt:''}),el('b',{text:'能猫直播'})),
+        el('h2',{id:'nm-ask-title',text:'关闭主窗口'}),
+        ...Object.entries(options).map(([value,text])=>el('label',{},
+          el('input',{type:'radio',name:'close',value,checked:value==='tray'}),text)),
+        el('label',{class:'nm-remember'},remember,'记住我的选择'));
+      quit.onclick=()=>{
+        const value=panel.querySelector('input:checked').value;
+        if(remember.checked)localStorage.setItem(preference,value);
+        decide(value);
+      };
+    }else if(act==='II'){
+      panel.classList.add('nm-emote');
+      panel.append(el('div',{text:'(｡•́︿•̀｡)'}),el('h2',{id:'nm-ask-title',text:'真的要走吗？'}));
+    }else{
+      const repeat=thread?.act===act;
+      focus=conversation(panel,scope,act,away,empty);
+      if(empty){
+        dialog.classList.add('nm-watched');
+        WW.bus.emit('desktop:exit-look',quit);
+      }
+      if(repeat || empty){
+        dialog.prepend(el('img',{class:'nm-peek',src:'/img/scare/peek_top.png',alt:''}));
+        later(scope,repeat?460:1160,()=>dialog.classList.add('nm-looking'));
+        later(scope,2250,()=>{
+          dialog.classList.add('nm-held');
+          sound(scope,'pound_glass_1',.66);
+          panel.append(el('img',{class:'nm-hand',src:'/img/scare/hand_edge.png',alt:''}));
         });
-      });
-      later(scope,2250,()=>{
-        if (act()<2 && !away) return;
-        dialog.classList.add('nm-held');
-        sound(scope,'pound_glass_1',.66);
-        const hand=el('img',{class:'nm-hand',src:'/img/scare/hand_edge.png',alt:''});
-        panel.append(hand);
-        if (act()>=2 && (away || repeat)) later(scope,450,()=>sound(scope,'CH21',.65,true));
-      });
-    });
+      }
+    }
+    panel.append(el('div',{class:'nm-choice'},quit,stay));
+    document.body.append(dialog);
+    dialog.showModal();
+    focus.focus({preventScroll:true});
     return result;
   }
-  WW.visit={start,stopTrip,mute,action,singing,ask,decide,canNotify:()=>!!trip && left()>8000 && !prompt};
+
+  // 托盘里的喊声不占直播的声道。这里刻意用系统时间，和冻结的剧情计时分开。
+  function quiet() {
+    if(!backgroundVoice)return;
+    window.clearTimeout(backgroundVoice.timer);
+    backgroundVoice.clip?.pause();
+    backgroundVoice=null;
+  }
+  function tray(on,stage) {
+    quiet();
+    if(!on)return;
+    decide('cancel');
+    const bank=WW.closeLines[stage];
+    if(!bank || WW.director.st.ended || WW.story.current?.kick.cause)return;
+    const st=WW.story.current?WW.director.st:WW.store.get('st');
+    const here=backgroundVoice={};
+    const valid=()=>here===backgroundVoice;
+    const pick=lines=>lines[Math.floor(Math.random()*lines.length)].replace('{name}',()=>st?.name?st.name+'，':'');
+    const call=pick(bank.notify);
+    async function play(text,fallback){
+      if(!valid() || WW.desktop.muted || !WW.audio.state().vox)return;
+      let url;
+      try {
+        url=await WW.voice.tray(text,st);
+        if(!valid() || WW.desktop.muted)return;
+        const clip=here.clip=new Audio(url || '/audio/voice/lines/'+fallback+'.mp3');
+        clip.volume=Math.min(1,WW.audio.state().vox);
+        await clip.play();
+      }catch(e){
+        if(e.name!=='AbortError')console.warn('能猫后台声音',e.name);
+      }finally{
+        if(url) URL.revokeObjectURL(url);
+      }
+    }
+    here.timer=window.setTimeout(async()=>{
+      if(WW.meta.sysNotify()) window.nengmao.notify({title:'寞寞',body:call,tag:'momo',silent:WW.desktop.muted});
+      await play(call,'CH21');
+      if(valid())here.timer=window.setTimeout(()=>play(pick(bank.curse),stage==='II'?'CH12':'CH10'),12000);
+    },5200);
+  }
+  function reset(){quiet();thread=null;decide('cancel');}
+  WW.bus.on('story:sync',s=>{if(thread && s.act!==thread.act)thread=null;});
+  WW.visit={start,stopTrip,mute,action,singing,ask,decide,setting,tray,quiet,reset,canNotify:()=>!!trip && left()>8000 && !prompt};
 })();

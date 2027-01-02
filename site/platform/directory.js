@@ -2,7 +2,7 @@
 import {rooms} from './rooms.js';
 
 const tags = [...new Set(['全部','游戏','音乐','美食','助眠','自习','慢直播', ...Object.values(rooms).map(r=>r.tag)])];
-const featuredHeat = {momo:1286000, game:327000, sing:182000, asmr:96000, kitchen:68000, study:8300, gunmu:1};
+const featuredHeat = {momo:1286000, game:327000, sing:182000, asmr:96000, kitchen:68000, study:8300, gunmu:1, lantern:43000, vinyl:82000, tide:24000};
 const picks = Object.keys(featuredHeat);
 const score = id => rooms[id].heat ?? featuredHeat[id];
 const ranking = Object.keys(rooms).sort((a,b)=>score(b)-score(a));
@@ -25,13 +25,13 @@ function leaderboard(haunt,offAir) {
   return `<section class="ranking"><h2>${flame}全站人气榜</h2><div class="ladder">${rows}</div></section>`;
 }
 
-export function listing({section, filter, query, featured, recent, following, haunt, offAir, rejected, day}) {
+export function listing({section, filter, query, featured, recent, following, haunt, offAir, rejected, day, cover}) {
   const title = id => id==='momo' ? '陪你学习的第 '+day+' 天' : rooms[id].title;
   function preview(id) {
-    if (offAir(id)) return `<div class="picture offline" style="background-image:url(${id}.jpg)"><span>已下播</span></div>`;
-    const cover=id==='momo' ? (haunt?'vacant':rejected?'watching':id) : id;
-    return `<div class="picture" style="background-image:url(${cover}.jpg)">
-      ${rooms[id].clip ? '<span class="replay">轮播</span>' : '<span class="live"><i></i>直播中</span>'}
+    if (offAir(id)) return `<div class="picture offline" style="background-image:${cover(id)}"><span>已下播</span></div>`;
+    const image=id==='momo' ? (haunt?'vacant':rejected?'watching':id) : id;
+    return `<div class="picture" style="background-image:${cover(image)}">
+      ${rooms[id].clip ? '' : '<span class="live"><i></i>直播中</span>'}
       <span class="people">${people}<span data-count="${id}">${rooms[id].people.toLocaleString('en-US')}</span></span>
     </div>`;
   }

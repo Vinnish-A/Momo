@@ -1,13 +1,49 @@
 import * as THREE from 'three';
 import {loadRig, makeRng} from '/motions/stage/rig.js';
 import {Performer} from '/motions/stage/actions.js';
-import {STAGE_CONFIG,windowRim,monitorPanel,placeMonitor} from '/js/stage/stage.js';
+import {Rain} from '/js/stage/rain.js';
+import {STAGE_CONFIG,applyRoom,windowRim,monitorPanel,placeMonitor,streamWeather} from '/js/stage/stage.js';
 import {MOMO_MODEL_URL} from '/js/character-model.js';
 
+export {streamWeather};
+const afternoon=streamWeather();
 export function screen() {
   const r = new THREE.WebGLRenderer({alpha:true,antialias:true});
   r.setSize(1280,720,false);
   return r;
+}
+
+// 首页只复用正片的窗框坐标和雨滴绘制，不启动第二份导演或聊天。
+async function previewRain(scene,cfg){
+  const res=await fetch('/img/room/room.json');
+  if(!res.ok)throw Error('自习室窗框 '+res.status);
+  applyRoom(cfg,await res.json());
+  const rain=new Rain(document.createElement('div'),cfg.window,makeRng(94));
+  rain.layout(1280,720);
+  const texture=new THREE.CanvasTexture(rain.cv);
+  texture.generateMipmaps=false;
+  texture.minFilter=THREE.LinearFilter;
+  const [x,y,w,h]=cfg.window.rect;
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(w*2,h*2),new THREE.ShaderMaterial({
+    uniforms:{pane:{value:texture}},
+    vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}',
+    fragmentShader:'varying vec2 vUv; uniform sampler2D pane; void main(){gl_FragColor=texture2D(pane,vUv);}',
+    transparent:true,depthWrite:false
+  }));
+  glass.geometry.translate(2*x+w-1,1-2*y-h,0);
+  glass.frustumCulled=false;
+  glass.renderOrder=-90;
+  scene.add(glass);
+  let last;
+  return (sky,t)=>{
+    const {dark}=sky;
+    if(dark<.5)rain.blend('afternoon','twilight',2*dark);
+    else rain.blend('twilight','night',2*dark-1);
+    rain.setLevel(sky.rain);
+    rain.draw(last===undefined ? 0 : Math.min(.08,Math.max(0,t-last)));
+    texture.needsUpdate=true;
+    last=t;
+  };
 }
 
 export async function feed(id, renderer, onChop) {
@@ -22,20 +58,29 @@ export async function feed(id, renderer, onChop) {
   const V=THREE.Vector3;
   function act(stream){
     const {channel,rig}=stream;
-    let stare,preparing,shot=0;
-    if(channel.setShot){
-      // 机位可能先于第四幕选好，保留它，退出凝视后仍从这个机位继续。
-      const select=channel.setShot;
-      channel.setShot=index=>{shot=index;select(index);};
+    let stare,preparing,lastDark,weatherTime=0;
+    const preview=id==='momo' ? {
+      prepareGaze(){
+        return preparing??=import('/motions/fixtures/platform/stare.js').then(({stageStare})=>{
+          stare=stageStare({...stream,renderer,cfg});
+        });
+      },
+      restoreGaze(){stare?.restore();},
+    } : null;
+    function setWeather(sky,t){
+      if(!sky.held)weatherTime=t;
+      channel.weather(sky,weatherTime);
+      if(id==='momo')drops(sky,weatherTime);
+      if(rig && sky.dark!==lastDark){
+        lastDark=sky.dark;
+        if(lastDark<.5)edge.copy(warm).lerp(dusk,lastDark*2);
+        else edge.copy(dusk).lerp(cool,lastDark*2-1);
+        rig.setGlow(.30-.12*lastDark);
+      }
     }
-    const prepareGaze=()=>preparing??=(async()=>{
-      const {stageStare}=await import('/motions/fixtures/platform/stare.js');
-      // 空房平时不加载人物。她入座时只把人物加入房间，书桌道具留在组内。
-      const model=rig??await loadRig(MOMO_MODEL_URL,new THREE.Group(),cfg,rng);
-      stare=stageStare({...stream,id,renderer,rig:model,advance});
-    })();
-    return {...stream,prepareGaze,draw(t,dt,voice,gaze){
-      if(gaze)return stare.draw(dt,gaze,shot);
+    return {...stream,...preview,setWeather,draw(t,dt,voice,gaze,sky=afternoon){
+      setWeather(sky,t);
+      if(gaze)return stare.draw(dt,gaze);
       stare?.restore();
       if(!vacant)advance(t,dt,voice);
       if(channel.render)channel.render(t);
@@ -51,15 +96,19 @@ export async function feed(id, renderer, onChop) {
   const [side, color, strength] = {
     asmr:[1,0x9fcfff,.80], study:[1,0xffdb90,.92], kitchen:[1,0xffba68,.69],
     sing:[-1,0xcdadff,1.05], game:[1,0x8be0ff,1.12],
-    momo:[-1,0xffac74,.88]
+    lantern:[1,0x9aafff,.62], vinyl:[1,0x8fbcde,.78], momo:[-1,0xffac74,.88]
   }[id];
-  windowRim(rig,new V(.9*side,.42,-.12)).value.setHex(color).multiplyScalar(strength);
+  const edge=windowRim(rig,new V(.9*side,.42,-.12)).value;
+  const warm=new THREE.Color(0xffb47d).multiplyScalar(id==='game'?.50:.87);
+  const dusk=new THREE.Color(0xf08b93).multiplyScalar(.69);
+  const cool=new THREE.Color(['study','kitchen','momo'].includes(id)?0x8aaaf0:color).multiplyScalar(strength*.74);
   rig.setGlow(.30);
   const perf = new Performer(rig, {cfg, camera, renderer, camPos:()=>camera.position.clone(),
     points:{monitor:new V(...cfg.monitor.look),window:new V(...cfg.window.pos),curtain:new V(-.54,1.54,-1.34),
       phone:new V(...cfg.phone.pos),keyboard:new V(...cfg.keyboard)}}, rng);
   perf.idle(false);
   const channel = await setup({THREE,scene,camera,rig,perf,renderer,cfg,onChop});
+  const drops=id==='momo' ? await previewRain(scene,cfg) : null;
   if(id==='momo' && parent!==window){
     const map=new THREE.CanvasTexture(parent.WW.sidescreen.snapshot());
     map.colorSpace=THREE.SRGBColorSpace;

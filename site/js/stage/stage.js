@@ -71,6 +71,12 @@ const LIGHTS = {
   twilight: { hemi: [0xa49cc2, 0x24202e, 0.42], lamp: [0xf4e2d0, 0.13], bounce: [0xa89cb0, 0.08], mon: [0xa2b6f6, 0.18], rim: [0xd49cb4, 0.42], key: [0xffe8dc, 0.35], sun: [0xff7e88, 0.9], rain: 0.9, monGlow: 0.7, glow: 0.24, fig: 0x0c0a12, figK: 0.48 },
   day: { hemi: [0xd6dce6, 0x585a5e, 0.86], lamp: [0xf0f0f0, 0.0], bounce: [0xc8ccd4, 0.1], mon: [0xc8d8ff, 0.12], rim: [0xdde4ee, 0.42], key: [0xdfe5ee, 0.26], sun: [0x000000, 0], rain: 0.6, monGlow: 0.22, glow: 0.45, fig: 0x1e2024, figK: 0.26 },
 };
+// 封面拍摄与舞台尚未就绪时沿用直播间的天色表。
+export function streamWeather(dark=0){
+  const mid=LIGHTS.twilight.rain;
+  const rain=dark<.5 ? mid+(1-2*dark)*(LIGHTS.afternoon.rain-mid) : mid+(2*dark-1)*(LIGHTS.night.rain-mid);
+  return {dark,rain,held:false};
+}
 // lights(mode): multipliers over the time-of-day table. room = brightness of the room picture; out = the lamp-off picture.
 const LMODES = {
   normal: { lamp: 1, hemi: 1, rim: 1, key: 1, bounce: 1, mon: 1, glow: 1, room: 1, out: 0, monFx: 1 },
@@ -5975,6 +5981,7 @@ vec3 wwBangs(vec3 p) {
     setLighting(name) { setLighting(name); return loadBackground(name); },
     nightfall,
     get dark() { return lighting === 'afternoon' ? fall.k : 1; },
+    get weather() { return {dark:this.dark,rain:rain.level,held:rainHeld}; },
     setSpeed(k) { loop.speed = Math.max(0.05, +k || 1); },
     // Keep the original 1080 camera rows and expose another 216 below
     // them. All live geometry, including her fingertips, uses this frustum.

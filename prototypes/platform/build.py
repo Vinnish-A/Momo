@@ -21,7 +21,10 @@ def grab(app):
         shutil.copyfile(HERE/name,app/name)
     copy(ART/'assets/avatar/selfie.png','avatar.png')
     copy(ART/'models/momo-aloof.vrm','models/momo-aloof.vrm')
-    copy(ART.parents[0]/'assets/momo-games/img/room/room_afternoon.jpg','img/room/room_afternoon.jpg')
+    copy(ART.parent/'assets/momo-games/img/room/room.json','img/room/room.json')
+    for phase in ('afternoon','twilight','night'):
+        src='img/room/room_'+phase+'.jpg'
+        copy(ART.parent/'assets/momo-games'/src,src)
     pbr=ART.parent/'assets/momo-games/img/games/pbr'
     for texture in [pbr/'CREDITS.md',*pbr.glob('wood_table_worn_*.jpg'),*pbr.glob('old_wood_floor_*.jpg'),*pbr.glob('painted_plaster_wall_*.jpg')]:
         copy(texture,'img/games/pbr/'+texture.name)

@@ -50,6 +50,7 @@ test('仅透传实机 API，上传正文、查询、取消信号与响应状态�
   const post = suffix => host(new Request(url + suffix, {method:'POST', body:'{}', signal:ctrl.signal}));
   for (const item of ['session', 'name', 'log', 'tts', 'board/progress', 'regs/tick', 'mogents/turn',
     'mogents/v6-step', path + 'leave', path + 'return', path + 'pause', path + 'resume',
+    path + 'minimize', path + 'restore',
     path + 'choose/zaima', path + 'save/6', path + 'restore/1']) {
     assert.equal((await post(item)).status, 409);
     assert.equal(requested.at(-1).url, server + '/api/' + item);
@@ -58,7 +59,7 @@ test('仅透传实机 API，上传正文、查询、取消信号与响应状态�
   assert.equal((await host(new Request(url + 'mogents/ledger?sid=testslot'))).status, 409);
   assert.equal(requested.at(-1).url, server + '/api/mogents/ledger?sid=testslot');
   const count = requested.length;
-  for (const item of ['admin', path + 'jump', path + 'save/7', 'other']) assert.equal((await post(item)).status, 403);
+  for (const item of ['admin', path + 'jump', path + 'save/7', path + 'restore/7', path + 'minimize/1', 'other']) assert.equal((await post(item)).status, 403);
   assert.equal(requested.length, count);
   ctrl.abort();
   assert.equal(requested[0].signal.aborted, true);
@@ -83,4 +84,193 @@ test('同一通知的进程内点击与系统激活只恢复一次，冷启动�
   assert.deepEqual(seen, ['momo', 'momo-21']);
   assert.throws(() => toast({tag:'x', title:'寞寞', body:'测试'}, '/tmp/avatar.png'));
   assert.equal(service.schedule({at: Date.now() - 100}), false);
+});
+
+// 真实的主进程入口和 preload 在两个作用域执行，只有系统窗口、托盘和 IPC 由测试替代。
+async function shell({noTray=false}={}) {
+  const vm = require('node:vm');
+  const app = Object.assign(new EventEmitter(), {
+    commandLine: {
+      hasSwitch: key => key==='test-server',
+      getSwitchValue: key => key==='test-server' ? 'http://127.0.0.1:9333' : 'test-profile',
+    },
+    setName(){}, setPath(){}, requestSingleInstanceLock:()=>true,
+    whenReady:()=>Promise.resolve(), quit(){this.quits++;}, quits:0,
+  });
+  const ipcMain = Object.assign(new EventEmitter(), {handle(){}});
+  const ipcRenderer = new EventEmitter();
+  const wc = Object.assign(new EventEmitter(), {
+    mainFrame:{}, isCrashed:()=>false, getURL:()=>origin,
+    send:(channel,...args)=>ipcRenderer.emit(channel,{},...args),
+    setWindowOpenHandler(){},
+  });
+  ipcRenderer.send=(channel,...args)=>ipcMain.emit(channel,{sender:wc,senderFrame:wc.mainFrame},...args);
+  const icons=[],warnings=[];
+  let win,host;
+  class Window extends EventEmitter {
+    webContents=wc;
+    minimized=false;
+    visible=true;
+    focuses=0;
+    destroyed=false;
+    constructor(){super();win=this;}
+    removeMenu(){}
+    async loadURL(){}
+    minimize(){this.minimized=true;this.emit('blur');this.emit('minimize');}
+    hide(){this.visible=false;}
+    show(){this.visible=true;this.emit('show');}
+    restore(){this.minimized=false;this.emit('restore');}
+    focus(){this.focuses++;this.emit('focus');}
+    isMinimized(){return this.minimized;}
+    isVisible(){return this.visible&&!this.minimized;}
+    isDestroyed(){return this.destroyed;}
+    close(){
+      let cancel=false;
+      this.emit('close',{preventDefault(){cancel=true;}});
+      if(!cancel){this.destroyed=true;this.emit('closed');}
+    }
+  }
+  class Icon extends EventEmitter {
+    constructor(){super();icons.push(this);}
+    setToolTip(text){this.tip=text;}
+    setContextMenu(menu){if(noTray)throw Error('托盘不可用');this.menu=menu;}
+    destroy(){this.removed=true;}
+  }
+  const electron={
+    app, ipcMain, ipcRenderer, Tray:Icon, BrowserWindow:Window, Menu:{buildFromTemplate:items=>items},
+    nativeImage:{createFromPath:()=>({isEmpty:()=>false, resize:()=>({})})},
+    contextBridge:{exposeInMainWorld(name,value){host=value;}},
+    protocol:{registerSchemesAsPrivileged(){},handle(){}},
+    session:{defaultSession:{setPermissionCheckHandler(){},setPermissionRequestHandler(){}}},
+  };
+  const timers=new Set();
+  function run(file){
+    const dir=path.join(__dirname,'..');
+    vm.runInNewContext(fs.readFileSync(path.join(dir,file),'utf8'),{
+      __dirname:dir,require:name=>name==='electron'?electron:require(name.startsWith('.')?'../'+name:name),
+      process:{isMainFrame:true,platform:'win32'},console:{warn:message=>warnings.push(message)},
+      setTimeout:(fn,ms)=>{timers.add(ms);return ms;},clearTimeout:id=>timers.delete(id),
+    },{filename:file});
+  }
+  run('main.cjs');
+  await new Promise(setImmediate);
+  run('preload.cjs');
+  return {host,win,icons,app,ipcMain,warnings,timers};
+}
+
+test('标题栏与关闭弹窗的最小化都挂入同一托盘，单击、双击、菜单和二次启动可还原',async()=>{
+  const {host,win,icons,ipcMain,app}=await shell();
+  const states=[];
+  host.onTray(on=>states.push(on));
+  ipcMain.emit('nm:minimize',{sender:win.webContents,senderFrame:{}});
+  assert.equal(icons.length,0);
+  let closed=0;
+  host.onClose(asking=>{closed++;asking();host.minimize();return false;});
+  for(const restore of [i=>i.emit('click'),i=>i.emit('double-click'),i=>i.menu[0].click(),()=>app.emit('second-instance')]){
+    const focus=win.focuses;
+    if(!closed)win.close();else win.minimize();
+    await new Promise(setImmediate);
+    assert.equal(win.visible,false);
+    assert.equal(win.focuses,focus);
+    assert.equal(win.destroyed,false);
+    assert.equal(icons.length,focus+1);
+    const icon=icons.at(-1);
+    assert.equal(icon.tip,'能猫直播');
+    assert.equal(icon.menu[0].label,'打开能猫');
+    assert.equal(icon.menu[2].label,'退出能猫');
+    restore(icon);
+    assert.ok(win.isVisible());
+    assert.ok(icon.removed);
+    assert.equal(win.focuses,focus+1);
+  }
+  assert.deepEqual(states,[true,false,true,false,true,false,true,false]);
+  assert.equal(closed,1);
+});
+
+test('托盘初始化异常时仍能从任务栏还原，启动中提前最小化也收到后台状态',async()=>{
+  const {host,win,icons,warnings}=await shell({noTray:true});
+  const states=[];
+  win.minimize();
+  host.onTray(on=>states.push(on));
+  assert.equal(warnings.length,1);
+  assert.ok(icons[0].removed);
+  assert.ok(win.minimized && win.visible);
+  win.restore();
+  assert.deepEqual(states,[true,false]);
+});
+
+test('托盘退出跳过挽留，后台等待离场回执，完成才清理图标',async()=>{
+  const {host,win,icons,app,timers}=await shell();
+  let done,force;
+  host.onClose((asking,leaving,forceExit)=>{
+    force=forceExit;
+    leaving();
+    return new Promise(resolve=>{done=resolve;});
+  });
+  host.minimize();
+  const icon=icons[0];
+  icon.menu[2].click();
+  assert.equal(force,true);
+  assert.equal(win.destroyed,false);
+  assert.deepEqual([...timers],[1500]);
+  done();
+  await new Promise(setImmediate);
+  assert.equal(app.quits,1);
+  assert.equal(win.focuses,0);
+  assert.ok(win.destroyed && icon.removed);
+  assert.equal(timers.size,0);
+});
+
+test('挽留弹窗期间再按一次关闭，仍然确认原请求且只退出一次',async()=>{
+  const {host,win,app,timers}=await shell();
+  let confirm,asks=0;
+  host.onClose(async(asking,leaving,forceExit)=>{
+    assert.equal(forceExit,false);
+    asks++;
+    asking();
+    await new Promise(resolve=>{confirm=resolve;});
+    leaving();
+  },()=>confirm());
+  win.close();
+  assert.equal(timers.size,0);
+  assert.equal(win.destroyed,false);
+  win.close();
+  await new Promise(setImmediate);
+  assert.equal(asks,1);
+  assert.equal(app.quits,1);
+});
+
+test('托盘收起小窗后原样恢复，不关闭小窗或抢焦点',async()=>{
+  const {host,win,icons}=await shell();
+  const states=[];
+  const child=Object.assign(new EventEmitter(),{
+    removeMenu(){},setIcon(){},isFocused:()=>false,
+    webContents:Object.assign(new EventEmitter(),{setWindowOpenHandler(){}}),
+    hide:()=>states.push('hide'),showInactive:()=>states.push('restore'),
+  });
+  win.webContents.emit('did-create-window',child,{frameName:'nengmao-pip'});
+  host.minimize();
+  icons.at(-1).emit('click');
+  child.emit('closed');
+  host.minimize();
+  icons.at(-1).emit('click');
+  assert.deepEqual(states,['hide','restore']);
+});
+
+test('确认框打开时重载，下一份文档首次关窗仍询问',async()=>{
+  const {host,win,timers,ipcMain}=await shell();
+  let asks=0,confirms=0;
+  host.onClose(asking=>{
+    asks++;
+    asking();
+    return new Promise(()=>{});
+  },()=>{confirms++;});
+  win.close();
+  win.webContents.emit('did-navigate');
+  // 新页面的 preload 会重新注册关窗监听。
+  ipcMain.emit('nm:watch-close',{sender:win.webContents,senderFrame:win.webContents.mainFrame});
+  win.close();
+  assert.equal(asks,2);
+  assert.equal(confirms,0);
+  assert.equal(timers.size,0);
 });

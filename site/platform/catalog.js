@@ -1,8 +1,8 @@
 // 平台管理普通直播。寞寞只有根页面的实机，目录预览不会进房或重连。
 import {rooms, nextLine} from './rooms.js';
-import {begin, end, bow, gaze, haunted, lens, paintDirectory} from './stare.js';
+import {begin, end, bow, gaze, haunted, paintDirectory} from './stare.js';
 import {listing} from './directory.js';
-import {feed, screen} from './feed.js';
+import {feed, screen, streamWeather} from './feed.js';
 import {Mixer} from './sound.js';
 import {audience, offAir} from './eviction.js';
 
@@ -12,7 +12,30 @@ const ordinary = ids.filter(id => id !== 'momo');
 const recent = JSON.parse(localStorage.getItem('nengmao.recent') || '[]');
 const levels = JSON.parse(localStorage.getItem('nengmao.volume') || '{}');
 const mixer = new Mixer(), renderer = screen(), video = renderer.domElement;
-const started = performance.now(), clock = () => (performance.now() - started) / 1000;
+// 每间的开播点各不相同，计时基准和存档都来自寞寞的同一场直播。
+const time=parent.WW.clock;
+const started=time.gameNow()-(time.wallNow-time.platformStart);
+const clock=()=>Math.max(0,(time.gameNow()-started)/1000);
+const weather = () => parent.WW.sky.placed ? parent.WW.stage.weather : streamWeather(parent.WW.sky.dark);
+const {cover}=parent.WW.desktopPlatform;
+const liveCovers=ids.filter(id=>!rooms[id].clip).concat('watching');
+let lastDark;
+function paintSky(){
+  const sky=weather();
+  mixer.weather(sky);
+  const dark=Math.round(sky.dark*100)/100;
+  if(dark===lastDark)return;
+  lastDark=dark;
+  const mix=dark<=.5 ? dark*2 : dark*2-1;
+  for(const id of liveCovers){
+    const asset=suffix=>'url("/platform/'+id+suffix+'.jpg")';
+    const a=asset(dark<=.5?'':'-twilight'),b=asset(dark<=.5?'-twilight':'-night');
+    const image=mix===0?a:mix===1?b:'-webkit-cross-fade('+a+','+b+','+mix+')';
+    for(const doc of [parent.document,document])doc.documentElement.style.setProperty('--nm-cover-'+id,image);
+  }
+}
+paintSky();
+setInterval(paintSky,150);
 const feeds = new Map();
 let current = null, active, viewers, featured = 'momo', frame, previous = 0;
 
@@ -35,6 +58,7 @@ function stopVideo() {
   viewers?.stop();
   viewers=null;
   cancelAnimationFrame(frame);
+  active?.restoreGaze?.();
   video.remove();
   active = null;
 }
@@ -48,8 +72,8 @@ function draw() {
   if (active && dt >= 1 / 40 && !paused) {
     previous = t;
     mixer.update(t);
-    const voice = !current && featured === 'sing' ? mixer.preview(t) : mixer.level();
-    active.draw(t, Math.min(.08, dt), voice, haunted()?gaze(current):null);
+    const voice = !current ? mixer.preview(t,featured) : mixer.level();
+    active.draw(t, Math.min(.08, dt), voice, haunted()?gaze(current):null,weather());
     if (!haunted() && current==='asmr') mixer.listen(active.channel.audio());
     if (!haunted() && current==='sing' && !viewers.busy) parent.WW.visit.singing(voice,t);
   }
@@ -64,14 +88,14 @@ async function watch(id, host) {
     reel.poster=id+'.jpg';
     reel.onloadedmetadata=()=>{
       reel.currentTime=(clock()+rooms[id].uptime)%reel.duration;
-      if(!paused && clip===reel)reel.play().catch(e=>{if(clip===reel&&!paused)throw e;});
+      if(!time.minimized && !paused && clip===reel)reel.play().catch(e=>{if(clip===reel&&!paused)throw e;});
     };
     reel.src=id+'.webm';
     host.prepend(reel);
     draw();
     return;
   }
-  const model=lens(id);
+  const model=haunted()?'momo':id;
   if (!feeds.has(model)) {
     feeds.set(model, feed(model, renderer, () => {
       if (current!==model || haunted()) return;
@@ -86,7 +110,7 @@ async function watch(id, host) {
   if (!host.isConnected || turn!==tuning) return;
   active = stream;
   stream.channel.resume?.();
-  if (stream.channel.shots && !rooms[id].clip) {
+  if (stream.channel.shots && !haunted() && !rooms[id].clip) {
     if (current) {
       const room = rooms[id], panel = $('#shots');
       function change(index) {
@@ -110,7 +134,7 @@ async function watch(id, host) {
     } else stream.channel.setShot(0);
   }
   if(rooms[id].clip)stream.channel.setShot?.(0);
-  stream.draw(clock(),.035,0,haunted()?gaze(id):null);
+  stream.draw(clock(),.035,0,haunted()?gaze(id):null,weather());
   host.prepend(video);
   viewers?.ready();
   draw();
@@ -142,7 +166,7 @@ function refreshDirectory() {
   const haunt=haunted();
   const rankScroll=$('.ladder')?.scrollTop;
   page.innerHTML=listing({
-    section,filter:category,query:query.value,featured,recent,offAir,haunt,
+    section,filter:category,query:query.value,featured,recent,offAir,haunt,cover,
     day:parent.WW.clock.dayNumber(), rejected:parent.WW.store.get('nmRejected') && !parent.WW.pip.on,
     following:id=>id==='momo' ? ui.info.state().following : followed[id],
   });
@@ -345,6 +369,7 @@ function below(id,r) {
       title:room.title,by:room.name,subtitle:room.tag,thumb:'/platform/'+key+'.jpg'
     },row.children.length,()=>navigate(key));
     card.dataset.recommend=key;
+    if(!room.clip)card.querySelector('img').style.content=cover(key);
     row.append(card);
   }
   const title=el('h2',{class:'sec-title',id:'h-recs',text:t('recsTitle')});
@@ -375,11 +400,11 @@ function player(id) {
   mount.append(topbar(id),layout.page());
   const stream=$('#player'), host=$('#stage-host');
   if (haunted()){
-    host.style.background='url(gaze-'+lens(id)+'.jpg) 44.444% 0% / 1000% 900%';
-  }else host.style.background='center / cover url('+id+'.jpg)';
+    host.style.background='url(gaze-momo.jpg) 44.444% 0% / 1000% 900%';
+  }else host.style.background='center / cover '+cover(id);
   const {badge,badgeText,right,up,count}=layout.overlay();
   badge.hidden=count.hidden=false;
-  badgeText.textContent=r.name+(r.clip?' · 轮播':'');
+  badgeText.textContent=r.name;
   count.innerHTML=icon('user')+'<b>'+r.people+'</b>';
   counter=up;
   elapsed=-1;
@@ -449,6 +474,7 @@ function navigate(id, history = false) {
   if (id!==current) parent.WW.visit.action('switch');
   current = id;
   document.body.dataset.room = id || '';
+  paintSky();
   mixer.tune(id, clock, haunted());
   if (id) player(id);
   else directory(history);
@@ -459,7 +485,7 @@ function navigate(id, history = false) {
 for (const id of ordinary) {
   const r = rooms[id];
   for (const msg of r.chat.slice(0, 7)) add(r, ...msg.split('|'));
-  r.next = r.delay;
+  r.next = clock()+r.delay;
 }
 setInterval(() => {
   const t = clock();
@@ -507,7 +533,7 @@ function refreshBroadcast(){
   stopVideo();
   viewers=roster;
   $('#shots').replaceChildren();
-  host.style.background=haunted()?'url(gaze-'+lens(current)+'.jpg) 44.444% 0% / 1000% 900%':'center / cover url('+current+'.jpg)';
+  host.style.background=haunted()?'url(gaze-momo.jpg) 44.444% 0% / 1000% 900%':'center / cover '+cover(current);
   mixer.tune(current,clock,haunted());
   paintDirectory();
   watch(current,host);
@@ -535,6 +561,15 @@ function syncRoom(state){
 }
 parent.WW.bus.on('story:sync',syncRoom);
 syncRoom(parent.WW.story.current);
+parent.WW.bus.on('desktop:tray',on=>{
+  if (on) {
+    clip?.pause();
+    mixer.ctx.suspend();
+  } else {
+    mixer.ctx.resume();
+    if (!paused && clip?.readyState) clip.play();
+  }
+});
 window.catalog = {
   returning:()=>returning,
   paintDirectory,
