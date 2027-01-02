@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" class="normal">
+  <defs>
+    <linearGradient id="sky" x1=".21" y1="0" x2=".72" y2="1">
+      <stop stop-color="#11ceff"/>
+      <stop offset="1" stop-color="#0664fa"/>
+    </linearGradient>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#142349"/>
+      <stop offset="1" stop-color="#060e26"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="128" cy="124" r="49"/></clipPath>
+  </defs>
+  <style>
+    .tile {fill:url(#sky)}
+    .iris .tile,.closed .tile {fill:url(#night)}
+    .left .pupil {transform:translate(-45px,3px)}
+    .right .pupil {transform:translate(37px,3px)}
+    .lid,.texture,.blink .pupil,.closed .pupil,.iris .pupil {display:none}
+    .blink .lid,.closed .lid,.iris .texture {display:inline}
+  </style>
+  <rect class="tile" width="256" height="256" rx="53"/>
+  <path fill="white" d="M128 41C181 41 224 79 224 125S181 212 128 212Q99 212 76 197Q59 207 36 209Q29 209 33 203Q46 188 49 174Q32 154 32 125C32 79 75 41 128 41Z"/>
+  <g class="pupil">
+    <circle cx="133" cy="119" r="39" fill="#042bcf"/>
+    <circle cx="119" cy="100" r="9.5" fill="white"/>
+  </g>
+  <path class="lid" d="M83 121Q128 159 173 121" fill="none" stroke="#102982" stroke-width="15" stroke-linecap="round"/>
+  <g class="texture" clip-path="url(#disc)">
+    <circle cx="128" cy="124" r="49" fill="#82a1bd"/>
+    <image href="iris_real.png" x="19" y="22" width="429" height="200" preserveAspectRatio="none" opacity=".78"/>
+    <circle cx="128" cy="124" r="10" fill="#070c17"/>
+  </g>
+</svg>

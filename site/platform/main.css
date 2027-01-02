@@ -123,16 +123,16 @@ form button{background:var(--light);font-weight:600;border-radius:7px;padding:7p
 .spot:has([data-room=kitchen]){background:#532c1c}
 .spot:has([data-room=momo]){background:#463333}
 
-/* 房管把玩家送回目录，能猫只留一条短暂的处理回执。 */
+/* 房管把玩家送回目录，寞寞只留一条短暂的处理回执。 */
 .nm-expelled{position:fixed;z-index:8;top:clamp(78px,10vh,105px);left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:9px;box-shadow:0 6px 24px #20272330;background:#19221ff2;color:white;font-size:15px;pointer-events:none;animation:nm-notice 3.6s both}
 @keyframes nm-notice{0%,100%{opacity:0}5%,88%{opacity:1}}
 .card:disabled{cursor:default;color:var(--muted)}
 .card:disabled .picture{transform:none;filter:grayscale(1)}
 .picture.offline span{position:absolute;inset:0;display:grid;place-items:center;background:#1119;color:#fff;font-size:16px}
 
-/* 能猫的目录。独立试听页也加载本文件，保留它自己的布局。 */
+/* 寞寞的目录。独立试听页也加载本文件，保留它自己的布局。 */
 body:has(#directory-bar){
-  --ink:#15261f;--muted:#68766f;--green:#23754a;
+  --ink:#141c2e;--muted:#656f82;--accent:#1266ed;--light:#64caff;
   --gap:clamp(12px,1.95vh,23px);
   --room-font:clamp(14px,1.57vh,19px);
   --sub-font:clamp(12px,1.38vh,15px);
@@ -142,33 +142,37 @@ body:has(#directory-bar){
 #directory-bar{
   box-shadow:0 2px 9px #1e342506;position:sticky;top:0;z-index:4;
   .wrap{height:clamp(54px,8.2vh,80px)}
-  #brand{font-size:clamp(22px,2.75vh,30px);letter-spacing:-1px}
-  #brand img{width:clamp(35px,4.8vh,47px);height:auto}
+  #brand{font-size:clamp(22px,2.75vh,30px);letter-spacing:0;color:#111722;white-space:nowrap}
+  #brand svg{width:clamp(35px,4.8vh,47px);height:auto}
+  #brand .pupil{transition:transform 95ms ease-out}
+  button:focus-visible{outline-color:var(--accent)}
+  button:not(#brand):hover{color:var(--accent)}
+  #mute:hover,.tabs button:hover{background:#edf5ff}
   nav{margin-left:clamp(35px,4vw,95px);gap:clamp(24px,2.65vw,50px)}
   nav button{font-size:clamp(15px,1.67vh,19px)}
-  .selected{color:var(--green)}
-  .selected:after{bottom:0;left:0;width:100%;height:3px;border-radius:4px 4px 0 0;background:#4fc97a}
+  .selected{color:var(--accent)}
+  .selected:after{bottom:0;left:0;width:100%;height:3px;border-radius:4px 4px 0 0;background:var(--accent)}
   form{height:clamp(34px,4.35vh,44px);margin:0 3vw 0 auto;padding:0 0 0 8px;width:clamp(260px,24vw,465px);
     font-size:clamp(13px,1.5vh,16px);border:1px solid transparent;background:#f2f4f6;border-radius:24px;overflow:hidden}
-  form:focus-within{border-color:#429957;background:white}
+  form:focus-within{border-color:#4d96f9;background:white}
   input:focus-visible{outline:0}
-  form button{background:transparent;color:#344139;display:grid;place-items:center;height:100%}
-  form button:hover{background:#dee8e2}
+  form button{background:transparent;color:#334666;display:grid;place-items:center;height:100%}
+  form button:hover{background:#ddeafd}
   form svg{width:18px}
-  .me{margin-left:clamp(12px,1.6vw,30px);background:#ddf5c7;color:#214f37;width:clamp(33px,4.1vh,42px);aspect-ratio:1/1}
-  .me:hover{background:#c9f0a1}
+  .me{margin-left:clamp(12px,1.6vw,30px);background:#deedff;color:#1257ac;width:clamp(33px,4.1vh,42px);aspect-ratio:1/1}
+  .me:hover{background:#cfe2ff}
 }
 #directory-bar + #page{
   --radius:clamp(9px,1.4vh,16px);
   padding-bottom:34px;
   .headline{height:clamp(57px,8.4vh,90px);margin:0;gap:clamp(20px,2.8vw,55px)}
   h1{font-size:clamp(20px,2.43vh,28px);display:flex;align-items:center;gap:10px;white-space:nowrap}
-  h1 i{display:block;width:.22em;height:.94em;border-radius:1em;position:relative;background:#3bb664;margin:0 .32em}
+  h1 i{display:block;width:.22em;height:.94em;border-radius:1em;position:relative;background:#1684fa;margin:0 .32em}
   h1 i:before,h1 i:after{content:"";position:absolute;top:18%;left:-158%;width:100%;height:64%;background:inherit;border-radius:inherit}
   h1 i:after{left:158%}
   .tabs{gap:.4vw;overflow:auto;scrollbar-width:none}
   .tabs button{font-size:var(--room-font);padding:5px clamp(10px,1.1vw,21px);white-space:nowrap}
-  .tabs button.on{color:#144629;font-weight:bold;background:#d0f6b3}
+  .tabs button.on{color:#125bca;font-weight:bold;background:#dbeeff}
   .showcase{display:grid;grid-template-columns:1.65fr 1fr;gap:var(--gap);margin-bottom:calc(1.3 * var(--gap))}
   .spot{grid-row:auto;aspect-ratio:16/9;border-radius:var(--radius)}
   .featured .picture{height:100%}
@@ -192,7 +196,7 @@ body:has(#directory-bar){
   .ranking svg{width:1.17em;height:1.17em;color:#ff712e}
   .ladder{display:grid;grid-auto-rows:calc(100% / 7);flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#dce1e0 transparent;padding-bottom:1.5%}
   .ladder button{display:flex;align-items:center;gap:3%;padding:0 5% 0 3.6%;font-size:var(--room-font);min-width:0}
-  .ladder button:hover{background:#eaf5ed;color:#16793c}
+  .ladder button:hover{background:#edf5ff;color:#175aba}
   .ladder b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44%;font-weight:500}
   .ladder button:first-child b{font-weight:bold}
   .avatar{position:relative;overflow:hidden;background-size:cover;background-position:center}

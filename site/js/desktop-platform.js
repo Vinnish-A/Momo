@@ -79,7 +79,7 @@
 
   async function loadQuietViewers(){
     const response=await fetch('/data/quiet_viewers.json');
-    if(!response.ok)throw Error('能猫观众名单 '+response.status);
+    if(!response.ok)throw Error('寞寞观众名单 '+response.status);
     const {names}=await response.json();
     const icons=['cat','star','default','lamp','umbrella','cocoa'];
     WW.ui.viewers.setRegulars(names.map((name,i)=>({
@@ -97,10 +97,11 @@
     WW.bus.on('gift:send', refreshMoli);
     frame = document.createElement('iframe');
     frame.id = 'desktop-platform';
-    frame.title = '能猫直播';
+    frame.title = '寞寞';
     frame.allow = 'autoplay; fullscreen';
     frame.src = '/platform/catalog.html';
     frame.addEventListener('load', () => {
+      WW.desktopMark.attach(frame.contentDocument);
       catalog = frame.contentWindow.catalog;
       catalog.setMuted(muted);
       if (people != null) catalog.setCount(people);

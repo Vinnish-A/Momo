@@ -268,7 +268,7 @@ See `img/games/pbr/CREDITS.md` for full Poly Haven CC0 photogrammetry PBR textur
 - `pen_landing.mp3` 剪自 DrDufus 的 [pen drop on desk.wav](https://freesound.org/people/DrDufus/sounds/550868/)（Freesound，CC0 1.0），保留落桌声，滤去低频。
 - `tts_fake_door_female_dialogue_sprite.mp3` 用项目本地 Fun-CosyVoice3 预先合成固定台词。浏览器只播放本局私聊中逐字相符的片段。
 
-## 能猫直播 · 轮播频道
+## 寞寞 · 轮播频道
 
 以下素材使用 [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree)，仅用于客户端内的频道画面。横屏取景、剪去音轨、转为 960×540 VP9，另以同一画面制作频道封面。声效来自游戏现有素材。
 

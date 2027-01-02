@@ -94,7 +94,7 @@ async function shell({noTray=false}={}) {
       hasSwitch: key => key==='test-server',
       getSwitchValue: key => key==='test-server' ? 'http://127.0.0.1:9333' : 'test-profile',
     },
-    setName(){}, setPath(){}, requestSingleInstanceLock:()=>true,
+    setName(name){this.name=name;}, setPath(){}, requestSingleInstanceLock:()=>true,
     whenReady:()=>Promise.resolve(), quit(){this.quits++;}, quits:0,
   });
   const ipcMain = Object.assign(new EventEmitter(), {handle(){}});
@@ -113,7 +113,8 @@ async function shell({noTray=false}={}) {
     visible=true;
     focuses=0;
     destroyed=false;
-    constructor(){super();win=this;}
+    constructor({title,icon}){super();win=this;this.title=title;this.marks=[icon.key];}
+    setIcon(image){this.marks.push(image.key);}
     removeMenu(){}
     async loadURL(){}
     minimize(){this.minimized=true;this.emit('blur');this.emit('minimize');}
@@ -131,14 +132,17 @@ async function shell({noTray=false}={}) {
     }
   }
   class Icon extends EventEmitter {
-    constructor(){super();icons.push(this);}
+    constructor(image){super();icons.push(this);this.marks=[image.key];}
+    setImage(image){this.marks.push(image.key);}
     setToolTip(text){this.tip=text;}
     setContextMenu(menu){if(noTray)throw Error('托盘不可用');this.menu=menu;}
     destroy(){this.removed=true;}
   }
   const electron={
     app, ipcMain, ipcRenderer, Tray:Icon, BrowserWindow:Window, Menu:{buildFromTemplate:items=>items},
-    nativeImage:{createFromPath:()=>({isEmpty:()=>false, resize:()=>({})})},
+    nativeImage:{createFromPath:file=>({
+      key:path.basename(file,'.png'),isEmpty:()=>false,resize(){return {key:this.key};}
+    })},
     contextBridge:{exposeInMainWorld(name,value){host=value;}},
     protocol:{registerSchemesAsPrivileged(){},handle(){}},
     session:{defaultSession:{setPermissionCheckHandler(){},setPermissionRequestHandler(){}}},
@@ -175,9 +179,9 @@ test('标题栏与关闭弹窗的最小化都挂入同一托盘，单击、双�
     assert.equal(win.destroyed,false);
     assert.equal(icons.length,focus+1);
     const icon=icons.at(-1);
-    assert.equal(icon.tip,'能猫直播');
-    assert.equal(icon.menu[0].label,'打开能猫');
-    assert.equal(icon.menu[2].label,'退出能猫');
+    assert.equal(icon.tip,'寞寞');
+    assert.equal(icon.menu[0].label,'打开寞寞');
+    assert.equal(icon.menu[2].label,'退出寞寞');
     restore(icon);
     assert.ok(win.isVisible());
     assert.ok(icon.removed);
@@ -185,6 +189,42 @@ test('标题栏与关闭弹窗的最小化都挂入同一托盘，单击、双�
   }
   assert.deepEqual(states,[true,false,true,false,true,false,true,false]);
   assert.equal(closed,1);
+});
+
+test('寞寞主窗口只接受主文档的六种图标，重复状态不重绘，换档重置',async()=>{
+  const {host,win,app,ipcMain}=await shell();
+  assert.equal(app.name,'寞寞');
+  assert.equal(win.title,'寞寞');
+  const wc=win.webContents;
+  ipcMain.emit('nm:mark',{sender:wc,senderFrame:{}},'left');
+  ipcMain.emit('nm:mark',{sender:{},senderFrame:wc.mainFrame},'right');
+  wc.getURL=()=>'about:blank';
+  host.setMark('blink');
+  wc.getURL=()=>origin;
+  for(const key of ['normal','../left','toString',null,'left','left','right','blink','iris','closed'])host.setMark(key);
+  wc.emit('did-navigate');
+  assert.deepEqual(win.marks,['normal','left','right','blink','iris','closed','normal']);
+});
+
+test('托盘悬停合眼，切幕和移开跟随当前主窗口，重建后不残留悬停',async()=>{
+  const {host,win,icons}=await shell();
+  host.setMark('left');
+  host.minimize();
+  const icon=icons[0];
+  icon.emit('mouse-enter');
+  icon.emit('mouse-enter');
+  host.setMark('right');
+  icon.emit('mouse-leave');
+  host.setMark('iris');
+  icon.emit('mouse-enter');
+  icon.emit('mouse-leave');
+  icon.emit('mouse-enter');
+  assert.deepEqual(icon.marks,['left','blink','right','iris','closed','iris','closed']);
+  assert.deepEqual(win.marks,['normal','left','right','iris']);
+  icon.emit('click');
+  host.minimize();
+  host.setMark('normal');
+  assert.deepEqual(icons[1].marks,['iris','normal']);
 });
 
 test('托盘初始化异常时仍能从任务栏还原，启动中提前最小化也收到后台状态',async()=>{

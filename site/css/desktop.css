@@ -6,8 +6,8 @@
 #nm-master,#nm-close {display:inline-flex;align-items:center;justify-content:center;height:34px;color:#17241e;background:transparent;cursor:pointer}
 #nm-close {border:1px solid #dae3df;border-radius:8px;padding:0 12px;font-size:13px}
 #nm-master {width:34px;border:none;border-radius:50%}
-#nm-master:hover,#nm-close:hover {background:#ecf7ef}
-#nm-master[aria-pressed=true] {background:#d1f8be}
+#nm-master:hover,#nm-close:hover {background:#eaf4ff}
+#nm-master[aria-pressed=true] {background:#cfe6ff}
 #nm-close[hidden],#desktop-platform[hidden] {display:none}
 #nm-glass {margin:0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;position:fixed;inset:0;z-index:11500;pointer-events:none;animation:nm-near 8s ease-in both}
 @keyframes nm-near {0%{background:transparent} 100%{background:rgba(8,8,10,.6)}}
@@ -57,9 +57,9 @@ body:has(#desktop-platform:not([hidden])) .ipn {z-index:10500}
 .nm-choice button {font:600 14px "Microsoft YaHei UI",sans-serif; height:39px; min-width:96px; border-radius:9px; padding:0 17px; cursor:pointer; color:#17241e}
 .nm-quit {background:white;border:1px solid #d4ded9}
 .nm-quit:hover {background:#eff3f0}
-.nm-stay {border:1px solid #a6e963; background:#b7f876}
-.nm-stay:hover {background:#a9ee62}
-.nm-choice button:focus-visible {outline:2px solid #347837;outline-offset:3px}
+.nm-choice .nm-stay {color:white;border:1px solid #116deb; background:#1477f6}
+.nm-choice .nm-stay:hover {background:#095fd5}
+.nm-choice button:focus-visible {outline:2px solid #185eba;outline-offset:3px}
 #nm-exit.nm-watched::backdrop {background:#06100f5e;backdrop-filter:none}
 .nm-peek {position:absolute;left:36px;bottom:98%;width:min(200px,28vh);opacity:0;pointer-events:none;transform:translateY(88%)}
 .nm-looking .nm-peek {opacity:1;transform:translateY(0);transition:transform 1.35s cubic-bezier(.24,.69,.22,1)}
@@ -73,7 +73,7 @@ body:has(#desktop-platform:not([hidden])) .ipn {z-index:10500}
 .ordinary #player.nm-lost #stage-host canvas,.ordinary #player.nm-lost .ov{visibility:hidden}
 
 .nm-question label {display:flex;align-items:center;gap:9px;padding:7px 0;cursor:pointer}
-.nm-question label input {width:16px;height:16px;margin:0;accent-color:#448532}
+.nm-question label input {width:16px;height:16px;margin:0;accent-color:#1670ec}
 .nm-question .nm-remember {color:#67736c;font-size:13px;margin-top:12px;border-top:1px solid #ebefec;padding:17px 0 0}
 .nm-preference select {border:1px solid #dce3dc;border-radius:7px;background:white;padding:5px 8px;font:inherit}
 .nm-emote {text-align:center;padding:35px}
@@ -85,8 +85,8 @@ body:has(#desktop-platform:not([hidden])) .ipn {z-index:10500}
 .nm-log {height:clamp(115px,24vh,245px);overflow:auto;scrollbar-width:thin;margin:15px -10px 6px;padding:12px 10px;background:#f5f7f6;border-radius:10px}
 .nm-log p {max-width:84%;width:fit-content;padding:9px 12px;color:#1f3025;font-size:14px;line-height:1.55;overflow-wrap:anywhere;margin:0 0 10px}
 .nm-her {background:white;border-radius:3px 13px 13px}
-.nm-log .nm-mine {margin-left:auto;background:#d7fab0;border-radius:13px 3px 13px 13px}
+.nm-log .nm-mine {margin-left:auto;background:#cfe8ff;border-radius:13px 3px 13px 13px}
 .nm-compose {display:flex;margin:0 -10px;padding:5px;gap:5px;border:1px solid #d9e1dc;border-radius:10px}
-.nm-compose:focus-within {border-color:#8abf63}
+.nm-compose:focus-within {border-color:#72aeff}
 .nm-compose input {flex:1;min-width:0;outline:none;border:none;background:transparent;font:inherit;padding:0 8px}
-.nm-compose button {padding:7px 14px;background:#e7f7d9;color:#295819;border:none;border-radius:7px;cursor:pointer}
+.nm-compose button {padding:7px 14px;background:#e4f1ff;color:#1357ac;border:none;border-radius:7px;cursor:pointer}

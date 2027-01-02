@@ -1,4 +1,4 @@
-// 只有玩家这一份能猫能听见她。普通主播、观众和各房公屏都不参与。
+// 只有玩家这一份寞寞能听见她。普通主播、观众和各房公屏都不参与。
 (() => {
   'use strict';
   const {WW} = window;
@@ -33,7 +33,7 @@
     clip.onended=()=>scope.sounds.delete(clip);
     clip.play().catch(err=>{
       scope.sounds.delete(clip);
-      if (err.name!=='AbortError') console.warn('能猫演出音频',path,err.name);
+      if (err.name!=='AbortError') console.warn('寞寞演出音频',path,err.name);
     });
   }
   function mute(on) {
@@ -80,7 +80,7 @@
     });
     if(document.hidden) background();
   }
-  // 这条是她在能猫里找玩家的私信，不把它写进别的主播的聊天记录。
+  // 这条是她在寞寞里找玩家的私信，不把它写进别的主播的聊天记录。
   function callBack() {
     if (!incoming() || trip.message || act()<2 || !name()) return;
     trip.message=true;
@@ -227,7 +227,7 @@
     old.done(result);
   }
   const preference='nengmao.close';
-  const options={tray:'最小化到系统托盘',exit:'退出能猫'};
+  const options={tray:'最小化到系统托盘',exit:'退出寞寞'};
   function setting() {
     const select=el('select',{'aria-label':'关闭主窗口'},
       ...Object.entries({'':'每次询问',...options}).map(([value,text])=>el('option',{value,text})));
@@ -286,7 +286,7 @@
     }
     const first=act==='I', empty=WW.story.current?.room.moli?.trigger==='stare';
     const button=(text,cls)=>el('button',{type:'button',text,class:cls});
-    const quit=button(first?'确定':'退出能猫','nm-quit');
+    const quit=button(first?'确定':'退出寞寞','nm-quit');
     const stay=button(first?'取消':'留下','nm-stay');
     const panel=el('div',{class:'nm-question'});
     const dialog=el('dialog',{id:'nm-exit','aria-labelledby':'nm-ask-title'},panel);
@@ -299,7 +299,7 @@
     let focus=stay;
     if(first){
       const remember=el('input',{type:'checkbox'});
-      panel.append(el('div',{class:'nm-app'},el('img',{src:'/platform/nengmao.png',alt:''}),el('b',{text:'能猫直播'})),
+      panel.append(el('div',{class:'nm-app'},el('img',{src:'/platform/mark/normal.png',alt:''}),el('b',{text:'寞寞'})),
         el('h2',{id:'nm-ask-title',text:'关闭主窗口'}),
         ...Object.entries(options).map(([value,text])=>el('label',{},
           el('input',{type:'radio',name:'close',value,checked:value==='tray'}),text)),
@@ -364,7 +364,7 @@
         clip.volume=Math.min(1,WW.audio.state().vox);
         await clip.play();
       }catch(e){
-        if(e.name!=='AbortError')console.warn('能猫后台声音',e.name);
+        if(e.name!=='AbortError')console.warn('寞寞后台声音',e.name);
       }finally{
         if(url) URL.revokeObjectURL(url);
       }

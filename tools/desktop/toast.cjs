@@ -44,7 +44,7 @@ function notifications(Notification, icon, activate) {
     if (!supported || !tags.has(tag)) return false;
     // 取消必须排在同一标签的预约之后，否则快速回房还会再响一次。
     const task = (queues.get(tag) || Promise.resolve()).then(() => scheduled({tag, ...job}))
-      .catch(error => { console.error('能猫定时通知失败', error.code); return false; });
+      .catch(error => { console.error('寞寞定时通知失败', error.code); return false; });
     queues.set(tag, task);
     return task;
   }
@@ -56,7 +56,7 @@ function notifications(Notification, icon, activate) {
       items.set(tag, note);
       return new Promise(resolve => {
         note.once('show', () => resolve(true));
-        note.once('failed', () => { console.error('能猫通知发送失败'); resolve(false); });
+        note.once('failed', () => { console.error('寞寞通知发送失败'); resolve(false); });
         note.once('click', () => click(tag));
         note.show();
       });

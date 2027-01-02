@@ -4,7 +4,7 @@ from urllib.parse import urlsplit, unquote
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / 'build/Nengmao-win-x64/resources/app/public'
+WEB = ROOT / 'build/Momo-win-x64/resources/app/public'
 sys.path.insert(0, str(ROOT / 'tools/playtest/real'))
 from room import room
 
@@ -39,7 +39,9 @@ def client(p):
     p.route('**/*', route)
     p.add_init_script("""if(window===top) {
       window.notices=[];
+      window.marks=[];
       window.nengmao={
+        setMark:key=>marks.push(key),
         onFocus:f=>window.changeFocus=f, onActivate:f=>window.activate=f,
         onTray:f=>window.changeTray=f,
         minimize(){changeFocus(false);changeTray(true)},
@@ -168,8 +170,10 @@ with room() as p:
     f=p.frame_locator('#desktop-platform')
     def go(name):
         f.locator(f'[data-room="{name}"]').first.click()
-    assert f.locator('#brand').inner_text().strip()=='能猫直播'
-    assert f.locator('#brand img').get_attribute('src')=='/platform/nengmao.png'
+    assert f.locator('#brand').inner_text().strip()=='寞寞'
+    assert f.locator('#brand').get_attribute('title')=='总有人在等你。'
+    assert f.locator('#brand svg').get_attribute('class')=='normal'
+    assert p.title()=='寞寞'
     for key,label in [('momo','寞寞自习'),*CHANNELS.items()]:
         assert label in f.locator(f'#page [data-room={key}]').inner_text()
     for key,title in TITLES.items():
@@ -213,7 +217,7 @@ with room() as p:
     f.locator('#message').fill('草稿')
     go('momo')
     p.wait_for_function("WW.stage && WW.director.data.beats && !WW.ui.live.gate.isOpen()")
-    assert p.evaluate("WW.ui.bell.isOn() && WW.ui.siteName()==='能猫' && !WW.ui.launcher.isOpen()")
+    assert p.evaluate("WW.ui.bell.isOn() && WW.ui.siteName()==='寞寞' && !WW.ui.launcher.isOpen()")
     assert p.locator('#topbar #site-name').inner_text()=='寞寞自习'
     assert p.locator('#topbar .brand-mark').get_attribute('src').endswith('avatar/selfie.png')
     assert p.locator('#nm-rail [data-room=kitchen] b').inner_text()=='游动小厨'
@@ -307,7 +311,7 @@ with room() as p:
     p.wait_for_function("WW.story.current.node==='dead' && !WW.desktop.browsing")
     assert p.evaluate('WW.desktop.missedDoor')
     assert not errors, errors[:5]
-    print('PASS 能猫直播首页、设置、六槽、旁观、正式入局、换房、回房、小窗关闭、超时死亡',flush=True)
+    print('PASS 寞寞首页、设置、六槽、旁观、正式入局、换房、回房、小窗关闭、超时死亡',flush=True)
 
 with room() as p:
     errors=client(p)
@@ -471,3 +475,38 @@ with room() as p:
     assert not p.evaluate('exitResult')
     assert not errors,errors[:5]
     print('PASS 托盘通知与两次后台语音，离房与天色冻结，恢复后关闭主窗先回自习室')
+
+# 首页字标与主进程共用六个图标状态。
+with room() as p:
+    errors=client(p)
+    f=p.frame_locator('#desktop-platform')
+    f.locator('#brand svg.normal').wait_for()
+    p.mouse.move(1011,309)
+    assert p.evaluate('marks.join()')=='normal'
+    print("PASS 第一幕初始图标且鼠标不追踪")
+    origin=p.evaluate('location.origin')
+    for node in ('archive','empty'):
+        p.goto(origin+'/?at='+node+'&nowarm=1',wait_until='domcontentloaded')
+        p.wait_for_function('n=>WW.story.current?.node===n && WW.story.current.room.can_leave',arg=node,timeout=150000)
+        p.evaluate('WW.desktop.leave()')
+        logo=f.locator('#brand svg')
+        logo.wait_for()
+        if node=='archive':
+            width=p.viewport_size['width']
+            for x,key in [(90,'left'),(width-90,'right'),(width//2,'normal')]:
+                p.mouse.move(x,343)
+                p.wait_for_function('key=>marks.at(-1)===key',arg=key,timeout=3000)
+                assert logo.get_attribute('class')==key
+                assert p.evaluate('WW.desktopMark.url').endswith('/'+key+'.png')
+                assert p.locator('#favicon').get_attribute('href').endswith('/'+key+'.png')
+            p.wait_for_function("marks.includes('blink') && marks.at(-1)==='normal'",timeout=9500)
+            print("PASS 第二幕左右、回正、眨眼和图标联动")
+        else:
+            p.wait_for_function("marks.includes('closed') && marks.at(-1)==='iris'",timeout=9500)
+            assert logo.get_attribute('class')=='iris'
+            p.mouse.move(3,3)
+            p.mouse.move(1196,420)
+            assert p.evaluate("marks.every(k=>['normal','closed','iris'].includes(k))")
+            print("PASS 第四幕虹膜、闭眼和停止偏转")
+        assert p.evaluate('marks.every((v,i)=>i===0 || v!==marks[i-1])')
+        assert not errors,errors[:3]

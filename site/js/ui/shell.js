@@ -14,7 +14,7 @@
   let pageTitle = null;
   let onAirTitle = true;
   let atTitle = false;
-  const baseTitle = () => (pageTitle ? t('titlePage', { page: pageTitle, site: siteName }) : onAirTitle ? t('titleLive', { site: siteName }) : siteName);
+  const baseTitle = () => WW.desktop ? siteName : (pageTitle ? t('titlePage', { page: pageTitle, site: siteName }) : onAirTitle ? t('titleLive', { site: siteName }) : siteName);
   function applyTitle() {
     if (titleOverride != null) { doc.title = titleOverride; return; }
     doc.title = (atTitle && doc.hidden ? t('titleAt') : '') + baseTitle();
@@ -31,10 +31,10 @@
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) ui.titleMention(false); });
   ui.setOnAirTitle = (on) => { onAirTitle = !!on; applyTitle(); };
   ui.setSiteName = function (s) {
-    if (WW.desktop) s = '能猫';
+    if (WW.desktop) s = '寞寞';
     else if (s && !/寞寞/.test(String(s))) s = null;
     siteName = String(s || t('siteName'));
-    // 桌面端的窗口、页脚属于能猫，直播页左上角保留自习室的标志。
+    // 桌面端的窗口、页脚属于寞寞，直播页左上角保留自习室的标志。
     const roomName = WW.desktop ? t('siteName') : siteName;
     doc.getElementById('site-name').textContent = roomName;
     doc.getElementById('foot-name').textContent = siteName;
@@ -47,7 +47,7 @@
   ui.setFavicon = function (url) {
     let l = doc.getElementById('favicon');
     if (!l) { l = el('link', { rel: 'icon', id: 'favicon' }); doc.head.append(l); }
-    if (!url && WW.desktop) url = '/platform/nengmao.png';
+    if (!url && WW.desktop) url = WW.desktopMark.url;
     l.type = /\.svg(\?|$)/.test(url || '') ? 'image/svg+xml' : /\.png(\?|$)/.test(url || '') ? 'image/png' : '';
     l.href = url || _.asset('img/ui/favicon.svg');
     blinkFav(l, url && /favicon-eye\.svg/.test(url) ? url : null);

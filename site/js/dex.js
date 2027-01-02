@@ -1,5 +1,5 @@
 // 图鉴（data/dex.json）：玩家真的看到过的鬼图、真的听到过的她那几句。藏在「在吗」个人主页的相册里（homepage/index.html）。
-// 网页用 ww_dex。能猫应用源不支持 cookie，改存跨局的 nengmao:dex，格式都是 1.<base64url 位图>.<称号 0/1>，
+// 网页用 ww_dex。寞寞应用源不支持 cookie，改存跨局的 nengmao:dex，格式都是 1.<base64url 位图>.<称号 0/1>，
 // 所以被踢（director wipeLocal）、清除本站观看记录（store.wipeAll / director.resetAll，只删 ww_s 这个 cookie）都清不掉它；
 // 只有相册页底下的「清空图鉴」会清。解锁不提示、不打点，什么都不显示。
 //

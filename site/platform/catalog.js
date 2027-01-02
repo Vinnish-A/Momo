@@ -331,7 +331,7 @@ function info(id,r) {
   const {titleEl,tagsEl,likeBtn,followersEl,followBtn}=layout.hostBar($('#info-bar'),photo);
   const share=el('button',{type:'button',class:'act act-share',title:'分享直播间',html:icon('share')+'<span>分享</span>'});
   share.onclick=async()=>{
-    await navigator.clipboard.writeText('能猫 · '+r.name+' · '+r.title);
+    await navigator.clipboard.writeText('寞寞 · '+r.name+' · '+r.title);
     share.innerHTML=icon('check')+'<span>已复制</span>';
     setTimeout(()=>{share.innerHTML=icon('share')+'<span>分享</span>';},1600);
   };

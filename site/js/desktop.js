@@ -1,4 +1,4 @@
-// 能猫只在桌面包加载。平台目录和寞寞的舞台共用一局，始终只有一份剧情。
+// 寞寞只在桌面包加载。平台目录和寞寞的舞台共用一局，始终只有一份剧情。
 (() => {
   'use strict';
   const {WW, nengmao: host} = window;
@@ -140,7 +140,7 @@
   }
   function enqueue(fn) {
     const op = transition.then(fn);
-    transition = op.catch(e=>console.error('能猫换房失败', e.name));
+    transition = op.catch(e=>console.error('寞寞换房失败', e.name));
     return op;
   }
   function enter() {
@@ -265,7 +265,7 @@
       }
     }
     await Promise.allSettled(jobs).then(results=>{
-      for (const r of results) if (r.status==='rejected' || r.value===false) console.warn('能猫关闭回执未送达');
+      for (const r of results) if (r.status==='rejected' || r.value===false) console.warn('寞寞关闭回执未送达');
     });
   }
   function restoreNotice() {
@@ -318,9 +318,9 @@
     else watch();
   });
   ui.ready.then(()=>{
-    ui.setSiteName('能猫');
-    ui.setFavicon('/platform/nengmao.png');
-    brand.title='能猫直播首页';
+    ui.setSiteName('寞寞');
+    ui.setFavicon(WW.desktopMark.url);
+    brand.title='寞寞首页';
     brand.addEventListener('click',e=>{e.preventDefault();leave();});
     close.type = master.type = 'button';
     close.id = 'nm-close';
@@ -331,7 +331,7 @@
     doc.querySelector('.topbar-actions').append(master,close);
     doc.querySelector('#foot-launcher').textContent='存档 / 设置';
     doc.querySelector('#topbar-launcher-btn').title='存档管理';
-    doc.querySelector('#launcher-home').setAttribute('aria-label','能猫 · 存档与设置');
+    doc.querySelector('#launcher-home').setAttribute('aria-label','寞寞 · 存档与设置');
     if (browsing) watch();
   });
 })();

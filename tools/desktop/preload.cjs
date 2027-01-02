@@ -3,6 +3,9 @@ const {contextBridge, ipcRenderer} = require('electron');
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld('nengmao', {
     platform: process.platform,
+    setMark(key) {
+      ipcRenderer.send('nm:mark', key);
+    },
     notify: data => ipcRenderer.invoke('nm:notify', data),
     schedule: data => ipcRenderer.invoke('nm:schedule', data),
     cancel: tag => ipcRenderer.invoke('nm:cancel', tag),

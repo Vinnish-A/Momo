@@ -6,14 +6,22 @@ const {appId, notifications} = require('./toast.cjs');
 
 const root = path.join(__dirname, 'public');
 const avatar = path.join(root, 'motions/assets/avatar/selfie.png');
-const logo = path.join(root, 'platform/nengmao.png');
+const marks = new Map();
+let mark = 'normal';
+function loadMarks() {
+  for (const key of ['normal','left','right','blink','iris','closed']) {
+    const image = nativeImage.createFromPath(path.join(root, 'platform/mark', key + '.png'));
+    if (image.isEmpty()) throw new Error('寞寞图标加载失败 ' + key);
+    marks.set(key, {image, small:image.resize({width:32, height:32})});
+  }
+}
 const testing = app.commandLine.hasSwitch('test-server');
 const server = backend(testing ? app.commandLine.getSwitchValue('test-server') : null);
 if (testing && !app.commandLine.getSwitchValue('test-server')) throw new Error('测试服务地址不能为空');
 const profile = testing ? app.commandLine.getSwitchValue('user-data-dir') ||
   fs.mkdtempSync(path.join(app.getPath('temp'), 'nengmao-test-')) : path.join(app.getPath('appData'), 'NengmaoLive');
 app.setPath('userData', profile);
-app.setName('能猫');
+app.setName('寞寞');
 if (!testing && process.platform === 'win32') app.setAppUserModelId(appId);
 protocol.registerSchemesAsPrivileged([{scheme: 'nengmao', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true,
@@ -54,9 +62,26 @@ function connect() {
     child.once('closed',()=>{if(pip===child)pip=null;});
   });
   let tray, background = false, watchTray = false;
+  let hovering = false, trayMark;
+  // 悬停只改变托盘，移开后恢复当前剧情的图标。主进程只接受已装入的六种状态。
+  function paintTray() {
+    if (!tray) return;
+    const key = hovering ? (mark==='iris' || mark==='closed' ? 'closed' : 'blink') : mark;
+    if (key===trayMark) return;
+    tray.setImage(marks.get(key).small);
+    trayMark=key;
+  }
+  function setMark(key) {
+    if (key===mark || !marks.has(key)) return;
+    mark=key;
+    win.setIcon(marks.get(mark).image);
+    paintTray();
+  }
+  ipcMain.on('nm:mark', (event,key)=>{if (trusted(event)) setMark(key);});
   function removeTray() {
     tray?.destroy();
     tray = null;
+    hovering = false;
   }
   function restored() {
     if (!background || !win.isVisible() || win.isMinimized()) return;
@@ -83,20 +108,21 @@ function connect() {
     pip?.hide();
     if (watchTray) wc.send('nm:tray', true);
     try {
-      const icon = nativeImage.createFromPath(logo);
-      if (icon.isEmpty()) throw new Error('能猫图标加载失败');
-      tray = new Tray(icon.resize({width:32, height:32}));
-      tray.setToolTip('能猫直播');
+      trayMark = mark;
+      tray = new Tray(marks.get(mark).small);
+      tray.setToolTip('寞寞');
+      tray.on('mouse-enter', ()=>{hovering=true;paintTray();});
+      tray.on('mouse-leave', ()=>{hovering=false;paintTray();});
       tray.on('click', front);
       tray.on('double-click', front);
       tray.setContextMenu(Menu.buildFromTemplate([
-        {label:'打开能猫', click:front},
+        {label:'打开寞寞', click:front},
         {type:'separator'},
-        {label:'退出能猫', click:exitTray},
+        {label:'退出寞寞', click:exitTray},
       ]));
     } catch (error) {
       removeTray();
-      console.warn('无法创建能猫托盘，窗口保留在任务栏', error.message);
+      console.warn('无法创建寞寞托盘，窗口保留在任务栏', error.message);
       return;
     }
     win.hide();
@@ -107,6 +133,7 @@ function connect() {
     // 确认框和它的回调属于上一份文档。换档或重载不能把下一次关窗当作二次确认。
     clearTimeout(deadline);
     listening = watchClose = watchTray = asking = closing = false;
+    setMark('normal');
   });
   win.on('focus', () => {
     wc.send('nm:focus', true);
@@ -175,7 +202,7 @@ function permissions() {
     // 同桌只在主页面请求一次视频，允许后由 climax.js 立即停止轨道。
     if (testing || !details.isMainFrame || details.mediaTypes?.join() !== 'video') return decide(false);
     dialog.showMessageBox(win, {
-      type: 'question', title: '能猫', message: '允许能猫使用摄像头吗？',
+      type: 'question', title: '寞寞', message: '允许寞寞使用摄像头吗？',
       buttons: ['允许', '拒绝'], defaultId: 1, cancelId: 1,
     }).then(({response}) => decide(response === 0));
   });
@@ -183,9 +210,10 @@ function permissions() {
 
 async function start() {
   protocol.handle('nengmao', handler(root, server));
+  loadMarks();
   win = new BrowserWindow({
     width: 1440, height: 882, minWidth: 1040, minHeight: 640,
-    backgroundColor: '#f7f8fa', icon: logo, title: '能猫', autoHideMenuBar: true,
+    backgroundColor: '#f7f8fa', icon: marks.get(mark).image, title: '寞寞', autoHideMenuBar: true,
     webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false,
       preload: path.join(__dirname, 'preload.cjs')},
   });
@@ -216,7 +244,7 @@ async function start() {
       });
     }
     child.removeMenu();
-    child.setIcon(logo);
+    child.setIcon(marks.get(mark).image);
     child.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
     child.webContents.on('will-navigate', event => { if (event.url !== origin + 'homepage/') event.preventDefault(); });
   });

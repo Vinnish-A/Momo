@@ -1,21 +1,22 @@
-"""Build the Windows 能猫 client without replacing the standalone five-room prototype."""
+"""Build the Windows 寞寞 client without replacing the standalone five-room prototype."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 import argparse
 import platform_covers
+import platform_mark
 import shutil
 import subprocess
 import package_client as client
 
 ROOT = client.ROOT
 BUILD = ROOT / 'build'
-OUT = BUILD / 'Nengmao-win-x64'
+OUT = BUILD / 'Momo-win-x64'
 APP = OUT / 'resources/app'
 SHELL = ROOT / 'tools/desktop'
 COVERS = APP / 'public/platform'
 DESKTOP = ('js/desktop-platform.js','css/desktop-platform.css','js/desktop.js',
-           'css/desktop.css','js/desktop-visit.js','platform/nengmao.png','platform/catalog.html','platform/catalog.js',
+           'css/desktop.css','js/desktop-visit.js','platform/brand.js','platform/catalog.html','platform/catalog.js',
            'platform/eviction.js','platform/directory.js','platform/stare.js','platform/extras.js')
 
 
@@ -23,8 +24,8 @@ def runtime(electron):
     if electron:
         with ZipFile(electron) as archive:
             archive.extractall(OUT)
-        (OUT / 'electron.exe').replace(OUT / 'Nengmao.exe')
-    if not (OUT / 'Nengmao.exe').is_file():
+        (OUT / 'electron.exe').replace(OUT / 'Momo.exe')
+    if not (OUT / 'Momo.exe').is_file():
         raise FileNotFoundError('Pass --electron for the first build')
 
 
@@ -52,6 +53,10 @@ def stage(app, quick):
         path = public/name
         path.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(src,path)
+    platform_mark.render(public, BUILD/'Momo.ico')
+    catalog = public/'platform/catalog.html'
+    mark = (ROOT/'site/platform/mark.svg').read_text().replace('iris_real.png','/img/eye/iris_real.png')
+    catalog.write_text(catalog.read_text().replace('<!-- platform-mark -->',mark))
     if not quick:
         platform_covers.covers(public,watching=True)
     covers=[name+suffix for name in (*platform_covers.ROOMS,'watching') for suffix in ('','-twilight','-night')]
@@ -62,10 +67,13 @@ def stage(app, quick):
         else:
             (public/name).rename(public/'platform'/name)
     html = public/'index.html'
-    content = html.read_text().replace('<title>寞寞自习 · 直播中</title>', '<title>能猫</title>')
+    content = html.read_text().replace('<title>寞寞自习 · 直播中</title>', '<title>寞寞</title>')
+    content = content.replace('type="image/svg+xml" href="./img/ui/favicon.svg"',
+                              'type="image/png" href="./platform/mark/normal.png"')
     content = content.replace('</head>', '''<link rel="stylesheet" href="./css/desktop-platform.css">
 <link rel="stylesheet" href="./css/desktop.css">
-</head>''').replace('</body>', '''<script src="./js/desktop-platform.js"></script>
+</head>''').replace('</body>', '''<script src="./platform/brand.js"></script>
+<script src="./js/desktop-platform.js"></script>
 <script src="./js/close-lines.js"></script>
 <script src="./js/close-chat.js"></script>
 <script src="./js/desktop-visit.js"></script>
@@ -79,12 +87,12 @@ def stage(app, quick):
     for name in ('main.cjs','package.json','preload.cjs'):
         if not (app/name).is_file():
             raise FileNotFoundError(name)
-    print('能猫',len(files),'resources',OUT/'Nengmao.exe',flush=True)
+    print('寞寞',len(files),'resources',OUT/'Momo.exe',flush=True)
 
 
 def bundle():
     with TemporaryDirectory(dir=BUILD) as folder:
-        path=Path(folder)/'Nengmao-Windows-x64.zip'
+        path=Path(folder)/'Momo-Windows-x64.zip'
         with ZipFile(path,'w',compresslevel=3) as z:
             for p in sorted(OUT.rglob('*')):
                 if p.is_file():
@@ -100,17 +108,21 @@ def bundle():
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--electron',type=Path,help='Electron 45 Windows x64 zip')
-    parser.add_argument('--quick',action='store_true',help='reuse covers from the previous Nengmao build')
+    parser.add_argument('--quick',action='store_true',help='reuse covers from the previous Momo build')
     parser.add_argument('--zip',action='store_true')
     parser.add_argument('--rcedit',type=Path,help='rcedit-x64.exe for a fresh Windows runtime')
     args=parser.parse_args()
     APP.parent.mkdir(parents=True,exist_ok=True)
     runtime(args.electron)
-    if args.rcedit:
-        subprocess.run([args.rcedit.resolve(), 'Nengmao.exe', '--set-icon', '../../tools/desktop/nengmao.ico'], cwd=OUT,check=True)
     with TemporaryDirectory(dir=BUILD) as tmp:
         draft=Path(tmp)/'app'
         stage(draft,args.quick)
+        if args.rcedit:
+            subprocess.run([args.rcedit.resolve(), 'Momo.exe', '--set-icon', '../Momo.ico',
+                            '--set-version-string', 'ProductName', '寞寞',
+                            '--set-version-string', 'FileDescription', '寞寞',
+                            '--set-version-string', 'OriginalFilename', 'Momo.exe',
+                            '--set-version-string', 'InternalName', 'Momo'], cwd=OUT,check=True)
         if APP.exists():
             APP.rename(Path(tmp)/'previous')
         draft.rename(APP)
